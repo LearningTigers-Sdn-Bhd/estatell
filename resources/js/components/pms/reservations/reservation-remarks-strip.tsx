@@ -28,17 +28,23 @@ function remarkItems(body: string): string[] {
  * The booking's remarks under the page header, on every tab, in one row from laptop width up (2 columns on a tablet,
  * stacked on a phone), so the work area below keeps its height. Each kind is a chip: its icon, its first line and "+N"
  * for the other lines; the kind's label is the accessible name. A click or tap opens the whole remark, one bullet per
- * line. Dietary uses the warning tone, as on the reservation cards. Nothing shows without remarks. See
+ * line. The unit panel shows the room's own the same way. Dietary uses the warning tone, as on the reservation cards. Nothing shows without remarks. See
  * docs/12-reservations/16-remarks.md.
  */
-export function ReservationRemarksStrip({ remarks }: { remarks: Remark[] }) {
+export function ReservationRemarksStrip({
+    remarks,
+    label = 'Remarks',
+}: {
+    remarks: Remark[];
+    label?: string;
+}) {
     if (remarks.length === 0) {
         return null;
     }
 
     return (
         <ul
-            aria-label="Remarks"
+            aria-label={label}
             className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4"
         >
             {remarks.map((remark) => (

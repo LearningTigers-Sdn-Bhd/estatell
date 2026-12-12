@@ -528,6 +528,7 @@ class ReservationController extends Controller
                 && $unit->stay_type === StayType::Overnight
                 && $unit->roomType->sell_unit === SellUnit::Room,
             taxWaiverForm: $this->taxWaiverForm($user, $reservation, $unit),
+            canEditRemarks: $user->can(PermissionEnum::ReservationsManage->value),
         );
     }
 

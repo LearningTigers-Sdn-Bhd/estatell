@@ -59,7 +59,7 @@ class ArrivalsReport implements HasTotals, Report
                 ->when($boats, fn ($query) => $query->with('boatTrips'))
                 ->when($transfers, fn ($query) => $query->with('transfers.transportRoute'))
                 ->with([
-                    'reservation.creator', 'reservation.salesPerson', 'reservation.marketSegment', 'reservation.remarks',
+                    'reservation.creator', 'reservation.salesPerson', 'reservation.marketSegment', 'reservation.remarks', 'remarks',
                     'ratePlan.inclusions' => fn ($inclusions) => $inclusions->whereNotNull('meal_period_id')->with('mealPeriod'),
                 ])
                 ->withCount('nights')

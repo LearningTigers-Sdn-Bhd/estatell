@@ -1,8 +1,10 @@
 import { Link } from '@inertiajs/react';
-import { Diamond } from 'lucide-react';
+import { ArrowLeftRight, Diamond } from 'lucide-react';
+import { useState } from 'react';
 import { DateText } from '@/components/pms/date-text';
 import { MoneyText } from '@/components/pms/money-text';
 import { RoomTotalLabel } from '@/components/pms/room-total-label';
+import { SwapRoomDialog } from '@/components/pms/reservations/swap-room-dialog';
 import { StatusBadge } from '@/components/pms/status-badge';
 import { buttonVariants } from '@/components/ui/button';
 import { Button } from '@/components/ui/button';
@@ -149,7 +151,8 @@ function FolioMoney({
  * A Sheet on the right with a stay at a glance: who, when, where, the balance flag, the other units of its group
  * booking, and a money box with the room total, paid and balance. The summary comes from the loaded stays; only the
  * money figures are asked for.
- * Check in, check out, move and payments are done on the reservation page.
+ * With `canManageReservations`, a Confirmed or Checked-in stay has **Swap room**, which opens the reservation page's
+ * Swap room dialog. Check in, check out and payments are done on the reservation page.
  */
 export function StayPeekSheet({
     stay,
@@ -157,6 +160,7 @@ export function StayPeekSheet({
     rooms,
     currency,
     canViewReservations,
+    canManageReservations = false,
     onSelect,
     onClose,
 }: {
@@ -165,9 +169,15 @@ export function StayPeekSheet({
     rooms: App.Data.StayView.RoomRowData[];
     currency: App.Data.Property.CurrencyData | null;
     canViewReservations: boolean;
+    canManageReservations?: boolean;
     onSelect: (unitId: number) => void;
     onClose: () => void;
 }) {
+    const [swapping, setSwapping] = useState(false);
+    const canSwap =
+        canManageReservations &&
+        stay !== null &&
+        ['confirmed', 'checked_in'].includes(stay.status.value);
     const mates = stay ? groupMates(stays, stay) : [];
     const places = stay ? placesOf(stay, rooms) : [];
     const nights = stay ? nightCount(stay.arrivalDate, stay.departureDate) : 0;
@@ -290,6 +300,15 @@ export function StayPeekSheet({
                                     })}
                                     currency={currency}
                                 />
+                                {canSwap && (
+                                    <Button
+                                        variant="outline"
+                                        onClick={() => setSwapping(true)}
+                                    >
+                                        <ArrowLeftRight data-icon="inline-start" />
+                                        Swap room
+                                    </Button>
+                                )}
                                 <Link
                                     href={show.url({
                                         reservation: stay.reservationId,
@@ -305,6 +324,23 @@ export function StayPeekSheet({
                     </>
                 )}
             </SheetContent>
+            {stay && canSwap && (
+                <SwapRoomDialog
+                    open={swapping}
+                    onOpenChange={setSwapping}
+                    reservationId={stay.reservationId}
+                    unit={{
+                        id: stay.unitId,
+                        roomType:
+                            rooms.find(
+                                (room) => room.roomTypeId === stay.roomTypeId,
+                            )?.roomTypeName ?? '',
+                        primaryGuest: stay.guestLabel,
+                        arrival: stay.arrivalDate,
+                        departure: stay.departureDate,
+                    }}
+                />
+            )}
         </Sheet>
     );
 }

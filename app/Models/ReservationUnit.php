@@ -35,6 +35,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property int|null $discount_id
  * @property bool $late_arrival_expected
  * @property bool $no_post Staff blocked room charges on this stay (cash only), so POS cannot post to it.
+ * @property string|null $notes Notes of this unit alone. The whole booking's are on the reservation.
  * @property CarbonImmutable|null $checked_in_at
  * @property CarbonImmutable|null $welcome_sent_at
  * @property CarbonImmutable|null $checked_out_at
@@ -191,6 +192,16 @@ class ReservationUnit extends Model
     public function addOns(): HasMany
     {
         return $this->hasMany(UnitAddOn::class);
+    }
+
+    /**
+     * The remarks of this unit alone. The whole booking's are on the reservation.
+     *
+     * @return HasMany<ReservationUnitRemark, $this>
+     */
+    public function remarks(): HasMany
+    {
+        return $this->hasMany(ReservationUnitRemark::class);
     }
 
     /**

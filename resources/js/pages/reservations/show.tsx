@@ -744,6 +744,8 @@ export default function ReservationShow({
                                 autoAssignRooms={autoAssignRooms}
                                 currency={currency}
                                 onOpenUnit={openUnit}
+                                canEditNotes={canManage}
+                                remarkKinds={remarkKinds}
                             />
                         ) : (
                             <UnitsTab
@@ -766,6 +768,7 @@ export default function ReservationShow({
                                 currency={currency}
                                 hasBoats={hasBoats}
                                 boatDepartures={boatDepartures}
+                                remarkKinds={remarkKinds}
                             />
                         )}
                     </Workspace>

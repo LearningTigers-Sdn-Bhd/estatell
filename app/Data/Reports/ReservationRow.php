@@ -5,11 +5,11 @@ namespace App\Data\Reports;
 use App\Data\Reservations\ReservationGroupData;
 use App\Enums\RemarkKind;
 use App\Models\Reservation;
-use App\Models\ReservationRemark;
 use App\Models\ReservationUnit;
 use App\Services\Meals\MealPlanLabel;
 use App\Services\Reservations\ReservationGroups;
 use App\Services\Reservations\StayLabel;
+use App\Services\Reservations\UnitRemarks;
 use Brick\Math\BigDecimal;
 use Carbon\CarbonImmutable;
 use Spatie\LaravelData\Data;
@@ -128,8 +128,7 @@ class ReservationRow extends Data implements ReportRow
         $arrival = $unit?->arrival_date->toDateString() ?? $reservation->getAttribute('first_arrival');
         $departure = $unit?->departure_date->toDateString() ?? $reservation->getAttribute('last_departure');
         $mealPlans = app(MealPlanLabel::class);
-        $remark = fn (RemarkKind $kind): ?string => $reservation->remarks
-            ->first(fn (ReservationRemark $remark): bool => $remark->kind === $kind && $remark->body !== '')?->body;
+        $remark = fn (RemarkKind $kind): ?string => app(UnitRemarks::class)->text($reservation, $counted, $kind);
 
         return new self(
             key: $unit === null ? $reservation->id : app(ReservationGroups::class)->rowKey($reservation),
