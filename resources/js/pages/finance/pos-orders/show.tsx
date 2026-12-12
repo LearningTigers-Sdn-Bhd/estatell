@@ -1,6 +1,7 @@
 import { Head, Link } from '@inertiajs/react';
 import { BedDouble, FileText, Printer, Undo2, Wallet } from 'lucide-react';
 import { useState } from 'react';
+import { useCameFrom } from '@/hooks/use-came-from';
 import { PageHeader } from '@/components/pms/page-header';
 import { StatCard } from '@/components/pms/stat-card';
 import { StatusBadge } from '@/components/pms/status-badge';
@@ -44,6 +45,10 @@ export default function PosOrdersShow({
     tenders,
     currency,
 }: Props) {
+    const back = useCameFrom(show.url({ order: order.id }), {
+        href: index.url(),
+        label: 'POS receipts',
+    });
     const [refunding, setRefunding] = useState(false);
     const [invoicing, setInvoicing] = useState(false);
     const [swapping, setSwapping] = useState(false);
@@ -59,7 +64,7 @@ export default function PosOrdersShow({
                 <PageHeader
                     title={`Receipt ${order.orderNumber ?? ''}`}
                     description={`${order.outletName} · ${order.businessDate ?? ''}`}
-                    back={{ href: index(), label: 'POS receipts' }}
+                    back={back}
                     badge={
                         <StatusBadge
                             status={{

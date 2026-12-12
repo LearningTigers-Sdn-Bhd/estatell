@@ -12,6 +12,7 @@ import {
     Wallet,
 } from 'lucide-react';
 import { useState } from 'react';
+import { useCameFrom } from '@/hooks/use-came-from';
 import { ChoiceCards } from '@/components/pms/choice-cards';
 import { AddOldSystemBalanceDialog } from '@/components/pms/city-ledger/add-old-system-balance-dialog';
 import { billingChoices } from '@/components/pms/city-ledger/billing-choices';
@@ -646,6 +647,10 @@ export default function CompanyShow({
     canRecordPayment?: boolean;
     statement?: App.Data.CityLedger.StatementData | null;
 }) {
+    const back = useCameFrom(show.url({ company: company.id }), {
+        href: index.url(),
+        label: 'Companies',
+    });
     const readOnly = !canManage;
     const form = (section: 'details' | 'credit') =>
         update.form({ company: company.id, section });
@@ -658,7 +663,7 @@ export default function CompanyShow({
                 <PageHeader
                     title={company.name}
                     description={company.typeLabel}
-                    back={{ href: index(), label: 'Companies' }}
+                    back={back}
                     badge={
                         <>
                             <StatusBadge status={company.status} />

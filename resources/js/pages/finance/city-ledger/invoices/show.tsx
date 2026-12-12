@@ -30,6 +30,7 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import { useCanCorrectMoney } from '@/hooks/use-is-impersonating';
+import { useCameFrom } from '@/hooks/use-came-from';
 import { cn } from '@/lib/utils';
 import { show as showCompany } from '@/routes/finance/city-ledger/companies';
 import {
@@ -125,6 +126,10 @@ export default function InvoiceShow({
     currency: App.Data.Property.CurrencyData | null;
     openCreditNote: boolean;
 }) {
+    const back = useCameFrom(show.url({ invoice: invoice.row.id }), {
+        href: index.url(),
+        label: 'Invoices',
+    });
     const canCorrectMoney = useCanCorrectMoney();
     const {
         crediting,
@@ -166,7 +171,7 @@ export default function InvoiceShow({
                             {row.companyName}
                         </Link>
                     }
-                    back={{ href: index(), label: 'Invoices' }}
+                    back={back}
                     badge={
                         <>
                             <StatusBadge status={row.status} />

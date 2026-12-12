@@ -5,6 +5,7 @@ import {
     GuestIdentityFields,
     emptyGuestIdentity,
 } from '@/components/pms/guest-identity-fields';
+import { useCameFrom } from '@/hooks/use-came-from';
 import { DateText } from '@/components/pms/date-text';
 import { AnonymizeGuestDialog } from '@/components/pms/guests/anonymize-guest-dialog';
 import type { DocumentFormOptions } from '@/components/pms/guests/document-sheet';
@@ -197,6 +198,10 @@ export default function GuestShow({
     canMerge,
     canAnonymize,
 }: Props) {
+    const back = useCameFrom(show.url({ guest: guest.id }), {
+        href: index.url(),
+        label: 'Guests',
+    });
     const isAnonymized = guest.anonymizedAt !== null;
     const tabs = guestTabs(guest, canViewDocuments);
 
@@ -229,7 +234,7 @@ export default function GuestShow({
                                     isBlacklisted={guest.blacklistedAt !== null}
                                 />
                             }
-                            back={{ href: index.url(), label: 'Guests' }}
+                            back={back}
                             actions={
                                 <>
                                     {canManage && !isAnonymized && (

@@ -251,6 +251,18 @@ Staff set unit owners up under `/p/{code}/settings/unit-owners` (`settings.unit-
 
 Owner statements add three owner routes: `GET /owner/{code}/statements` (`owner.statements`), `GET /owner/{code}/statements/{month}` (`owner.statement`) and `GET /owner/{code}/statements/{month}/pdf` (`owner.statement.pdf`). See [Owner portal](37-owner-statements/05-owner-portal.md#routes). Staff routes are under `/p/{code}/finance/owner-statements` and `/p/{code}/finance/property-costs` (`finance.owner-statements.*`, `finance.property-costs.*`), listed in [Staff pages](37-owner-statements/04-staff-pages.md#routes). Staff routes use `unit-owners`. Owner routes use `unit-owner`.
 
+## Back arrow on record pages
+
+A record page's back arrow goes to the page staff opened it from, not always to its list. Record pages: reservation, guest, company, city ledger invoice, e-invoice and POS receipt.
+
+- Before each full GET visit, `app.tsx` notes the page being left: its address bar URL (with the filters Timeline View and Room View keep there) and its title. Partial reloads, prefetches and posts do not count.
+- `useCameFrom(base, fallback)` keeps that page in session storage under the record's path (`/p/{code}/reservations/12`). Tabs, sub-pages, saves, redirects and reloads under that path keep it.
+- Coming back from a page the record opened (its guest page, for example) keeps the first page, so two pages never point at each other.
+- With no page (a link opened in a new browser tab, an email link), the arrow goes to the record's list, as before.
+- The browser's Back and Forward are not a click away from a page, so a record entered that way keeps the page it has.
+- Session storage keeps the 50 newest records. Only paths from this app are kept: `//host` never counts. The breadcrumb does not change.
+- Logic and tests: `resources/js/lib/came-from.ts`.
+
 ## Sessions
 
 - Sessions live in Redis. `SESSION_LIFETIME` stays 120 minutes. "Remember me" stays (Laravel's 400-day cookie).

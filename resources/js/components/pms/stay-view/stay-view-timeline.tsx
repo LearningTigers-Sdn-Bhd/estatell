@@ -1,4 +1,5 @@
 import { DndContext, DragOverlay } from '@dnd-kit/core';
+import { router } from '@inertiajs/react';
 import { ArrowLeftRight } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import type { PointerEvent, ReactNode, Ref } from 'react';
@@ -8,6 +9,7 @@ import type { DateGridHandle } from '@/components/pms/grid/date-grid';
 import type { PinnedGrid } from '@/components/pms/grid/use-column-pinned';
 import { useScreenSize, useShortScreen } from '@/hooks/use-screen-size';
 import { cn } from '@/lib/utils';
+import { show as reservationShow } from '@/routes/reservations';
 import { cellActions, takenNights } from './bookable-cell';
 import type { CellAction } from './bookable-cell';
 import { BlockBar } from './block-bar';
@@ -21,6 +23,7 @@ import {
     rowIndexAt,
 } from './pick-nights';
 import type { NightPick } from './pick-nights';
+import { clickOrDoubleClick } from './click-or-double-click';
 import { cellValues, facilityUnitKey, headingTotals } from './cell-values';
 import type { CellValue } from './cell-values';
 import { DayUseBar } from './day-use-bar';
@@ -256,6 +259,9 @@ export function StayViewTimeline({
     const [hoveredReservation, setHoveredReservation] = useState<number | null>(
         null,
     );
+    const [stayClicks] = useState(() => clickOrDoubleClick());
+
+    useEffect(() => stayClicks.cancel, [stayClicks]);
 
     const dates = useMemo(() => {
         const length = windowLength({ from: window.from, to: window.to });
@@ -953,8 +959,28 @@ export function StayViewTimeline({
     const stayMovedFromKey = stayMove
         ? rowOnNight(stayMove.stay, stayMove.stay.arrivalDate)
         : null;
-    const openStay = (unitId: number) =>
-        timelineDrag.isClickAfterDrop() ? undefined : onOpenStay(unitId);
+    /**
+     * A click opens the peek sheet. With `reservations.view` it waits a moment, so a double click can open the
+     * reservation instead. A keyboard click or a touch tap (`now`) never waits. A drag drops the waiting click.
+     */
+    const openStay = (unitId: number, now: boolean) => {
+        if (timelineDrag.isClickAfterDrop()) {
+            return;
+        }
+
+        if (now || !canViewReservations) {
+            stayClicks.cancel();
+            onOpenStay(unitId);
+
+            return;
+        }
+
+        stayClicks.click(() => onOpenStay(unitId));
+    };
+    const openReservation = (reservationId: number) =>
+        stayClicks.doubleClick(() =>
+            router.visit(reservationShow.url({ reservation: reservationId })),
+        );
     const showsPrices = priceInGroups || pinnedType !== null;
     // Rates are on, but the rooms on screen are of several room types, so no price is right for all of them.
     const ratesHint =
@@ -964,6 +990,7 @@ export function StayViewTimeline({
         <DndContext
             sensors={timelineDrag.sensors}
             onDragStart={(event) => {
+                stayClicks.cancel();
                 timelineDrag.onDragStart(event);
                 edgeDrag.onDragStart(event);
             }}
@@ -1228,6 +1255,11 @@ export function StayViewTimeline({
                                             )}
                                             onHover={setHoveredReservation}
                                             onOpen={openStay}
+                                            onOpenReservation={
+                                                canViewReservations
+                                                    ? openReservation
+                                                    : undefined
+                                            }
                                         />
                                     ) : null,
                                 )}
