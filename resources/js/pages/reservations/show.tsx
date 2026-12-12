@@ -11,6 +11,7 @@ import {
     Star,
     Users,
 } from 'lucide-react';
+import { useCameFrom } from '@/hooks/use-came-from';
 import type { EnumOption } from '@/components/pms/enum-select';
 import { BookingSourceBadge } from '@/components/pms/booking-source-badge';
 import { DateText } from '@/components/pms/date-text';
@@ -336,6 +337,10 @@ export default function ReservationShow({
     guestEmails,
     activity,
 }: Props) {
+    const back = useCameFrom(show.url({ reservation: reservation.id }), {
+        href: index.url(),
+        label: 'Reservations',
+    });
     const tabs = reservationTabs(
         reservation.id,
         hasFacilities,
@@ -538,7 +543,7 @@ export default function ReservationShow({
                             />
                         </>
                     }
-                    back={{ href: index.url(), label: 'Reservations' }}
+                    back={back}
                     actions={
                         <ReservationActions
                             linkedStays={
