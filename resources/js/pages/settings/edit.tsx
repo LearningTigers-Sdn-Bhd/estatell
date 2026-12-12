@@ -265,7 +265,8 @@ export default function PropertySettings({
                     >
                         {tab === 'profile' && profile && (
                             <SettingsSection
-                                key={tab}
+                                // A new saved location remounts the form, so Coordinates shows it and is not sent again as a change.
+                                key={`${tab}:${profile.coordinates}`}
                                 guardUnsavedChanges
                                 saveBar
                                 form={PropertySettingsController.updateProfile.form()}
@@ -398,6 +399,42 @@ export default function PropertySettings({
                                                         }
                                                     />
                                                 </FieldGroup>
+                                            </FieldGroup>
+                                        </FieldSet>
+                                        <FieldSet>
+                                            <FieldLegend>Location</FieldLegend>
+                                            <FieldGroup>
+                                                <SettingsInput
+                                                    name="google_maps_url"
+                                                    label={
+                                                        <>
+                                                            Google Maps link{' '}
+                                                            <OptionalBadge />
+                                                        </>
+                                                    }
+                                                    value={
+                                                        profile.googleMapsUrl
+                                                    }
+                                                    placeholder="https://maps.app.goo.gl/..."
+                                                    description="Open your property on Google Maps, tap Share and copy the link. Guests use it for directions, and your booking website shows the map."
+                                                    error={
+                                                        errors.google_maps_url
+                                                    }
+                                                />
+                                                <SettingsInput
+                                                    name="coordinates"
+                                                    label={
+                                                        <>
+                                                            Coordinates{' '}
+                                                            <OptionalBadge />
+                                                        </>
+                                                    }
+                                                    value={profile.coordinates}
+                                                    placeholder="e.g. 5.9788, 116.0753"
+                                                    description="Read from the link. Type them only when the link has no location or the pin is wrong: on Google Maps, press and hold the place, then copy the numbers shown."
+
+                                                    error={errors.coordinates}
+                                                />
                                             </FieldGroup>
                                         </FieldSet>
                                         <FieldSet>

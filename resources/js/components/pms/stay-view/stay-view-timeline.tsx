@@ -1,4 +1,5 @@
 import { DndContext, DragOverlay } from '@dnd-kit/core';
+import { ArrowLeftRight } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import type { PointerEvent, ReactNode, Ref } from 'react';
 import { buildDateColumns } from '@/components/pms/grid/date-columns';
@@ -87,6 +88,7 @@ import { StayBar } from './stay-bar';
 import { windowLength } from './stay-view-url';
 import { inventoryByKind, orderForPosition } from './summarize-inventory';
 import { TimelineDatesDialog } from './timeline-dates-dialog';
+import { SwapRoomDialog } from '@/components/pms/reservations/swap-room-dialog';
 import { TimelineMoveDialog } from './timeline-move-dialog';
 import { TimelineMoveStayDialog } from './timeline-move-stay-dialog';
 import { unassignedLanes } from './unassigned-lane';
@@ -965,8 +967,8 @@ export function StayViewTimeline({
                 timelineDrag.onDragStart(event);
                 edgeDrag.onDragStart(event);
             }}
-            onDragEnd={() => {
-                timelineDrag.onDragEnd();
+            onDragEnd={(event) => {
+                timelineDrag.onDragEnd(event);
                 edgeDrag.onDragEnd();
             }}
             onDragCancel={() => {
@@ -1212,10 +1214,12 @@ export function StayViewTimeline({
                                             columnWidth={columnWidth}
                                             oneLine={layout === 'compact'}
                                             highlighted={
-                                                hoveredReservation !== null &&
-                                                stay.groupName !== null &&
-                                                stay.reservationId ===
-                                                    hoveredReservation
+                                                drag?.swapUnitId ===
+                                                    stay.unitId ||
+                                                (hoveredReservation !== null &&
+                                                    stay.groupName !== null &&
+                                                    stay.reservationId ===
+                                                        hoveredReservation)
                                             }
                                             canDrag={timelineDrag.canDrag(stay)}
                                             handles={edgeDrag.handlesFor(
@@ -1419,11 +1423,39 @@ export function StayViewTimeline({
                 dropAnimation={null}
             >
                 {drag && (
-                    <div className="flex size-full items-center truncate border-y border-l-4 border-ring bg-background px-2 text-xs shadow-md">
-                        {drag.stay.guestLabel ?? 'No guest named'}
+                    <div className="flex size-full items-center gap-1 truncate border-y border-l-4 border-ring bg-background px-2 text-xs shadow-md">
+                        {drag.swapUnitId !== null && (
+                            <ArrowLeftRight
+                                aria-hidden
+                                className="size-3 shrink-0"
+                            />
+                        )}
+                        {drag.swapUnitId !== null
+                            ? `Swap with ${stays.find((stay) => stay.unitId === drag.swapUnitId)?.guestLabel ?? 'this guest'}`
+                            : (drag.stay.guestLabel ?? 'No guest named')}
                     </div>
                 )}
             </DragOverlay>
+            {timelineDrag.swap && (
+                <SwapRoomDialog
+                    open
+                    onOpenChange={(open) => !open && timelineDrag.closeSwap()}
+                    reservationId={timelineDrag.swap.stay.reservationId}
+                    unit={{
+                        id: timelineDrag.swap.stay.unitId,
+                        roomType:
+                            rooms.find(
+                                (room) =>
+                                    room.roomTypeId ===
+                                    timelineDrag.swap?.stay.roomTypeId,
+                            )?.roomTypeName ?? '',
+                        primaryGuest: timelineDrag.swap.stay.guestLabel,
+                        arrival: timelineDrag.swap.stay.arrivalDate,
+                        departure: timelineDrag.swap.stay.departureDate,
+                    }}
+                    initialOtherUnitId={timelineDrag.swap.otherUnitId}
+                />
+            )}
             <TimelineMoveDialog
                 move={move}
                 target={move ? roomByKey.get(move.drop.rowKey) : undefined}

@@ -757,8 +757,8 @@ class RimbaLodgeSeeder extends Seeder
 
         $mapsUrl = 'https://www.google.com/maps/search/?api=1&query=5.5108,118.1964';
 
-        app(SaveBookingWebsiteGeneral::class)($property, $owner, (string) $property->slug, $mapsUrl, new MapsPlace(self::NAME, '5.5108', '118.1964', $mapsUrl));
-        app(UpdatePropertyProfile::class)($owner, $property, ['about' => self::ABOUT]);
+        app(SaveBookingWebsiteGeneral::class)($property, $owner, (string) $property->slug);
+        app(UpdatePropertyProfile::class)($owner, $property, ['about' => self::ABOUT], $mapsUrl, new MapsPlace(self::NAME, '5.5108', '118.1964', $mapsUrl));
     }
 
     private int $sourceCursor = 0;

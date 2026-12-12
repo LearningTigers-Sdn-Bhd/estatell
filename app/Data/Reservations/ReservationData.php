@@ -3,11 +3,9 @@
 namespace App\Data\Reservations;
 
 use App\Data\Shared\BadgeData;
-use App\Enums\RemarkKind;
 use App\Enums\ReservationStatus;
 use App\Enums\StayType;
 use App\Models\Reservation;
-use App\Models\ReservationRemark;
 use Spatie\LaravelData\Data;
 
 /**
@@ -111,17 +109,6 @@ class ReservationData extends Data
      */
     private static function remarksInOrder(Reservation $reservation): array
     {
-        $byKind = $reservation->remarks->keyBy(fn (ReservationRemark $remark): string => $remark->kind->value);
-        $remarks = [];
-
-        foreach (RemarkKind::cases() as $kind) {
-            $remark = $byKind->get($kind->value);
-
-            if ($remark !== null) {
-                $remarks[] = ReservationRemarkData::fromModel($remark);
-            }
-        }
-
-        return $remarks;
+        return ReservationRemarkData::inOrder($reservation->remarks);
     }
 }

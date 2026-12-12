@@ -465,7 +465,7 @@ test('the arrivals rows cost the same number of queries however many bookings fi
         Model::preventLazyLoading(false);
     }
 
-    expect($many)->toBe($few)->and($few)->toBeLessThanOrEqual(16);
+    expect($many)->toBe($few)->and($few)->toBeLessThanOrEqual(17);
 });
 
 test('with Transfers on, Pick-up and Drop-off show the road transfers of the room, and are hidden by default', function () {

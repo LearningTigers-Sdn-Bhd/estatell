@@ -12,11 +12,11 @@ use App\Enums\Tone;
 use App\Models\Property;
 use App\Models\RatePlan;
 use App\Models\Reservation;
-use App\Models\ReservationRemark;
 use App\Models\ReservationUnit;
 use App\Services\Meals\MealPlanLabel;
 use App\Services\Reservations\ReservationGroups;
 use App\Services\Reservations\StayLabel;
+use App\Services\Reservations\UnitRemarks;
 use Brick\Math\BigDecimal;
 use Carbon\CarbonImmutable;
 use Spatie\LaravelData\Data;
@@ -103,8 +103,7 @@ class ReservationListItemData extends Data
         $balance = (string) $reservation->getAttribute('balance');
         $firstArrival = $unit?->arrival_date->toDateString() ?? $reservation->getAttribute('first_arrival');
         $mealPlans = app(MealPlanLabel::class);
-        $remark = fn (RemarkKind $kind): ?string => $reservation->remarks
-            ->first(fn (ReservationRemark $remark): bool => $remark->kind === $kind && $remark->body !== '')?->body;
+        $remark = fn (RemarkKind $kind): ?string => app(UnitRemarks::class)->text($reservation, $counted, $kind);
         $lastDeparture = $unit?->departure_date->toDateString() ?? $reservation->getAttribute('last_departure');
 
         return new self(

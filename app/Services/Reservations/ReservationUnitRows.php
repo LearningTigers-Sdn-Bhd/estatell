@@ -8,8 +8,8 @@ use App\Models\ReservationUnit;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 
 /**
- * The rows of the All view on the Units tab, in three queries however many units there are (the rate plans, the
- * nights and the day use blocks), and two more for the boat trips and their departures when `$boats` is on. It builds on the unit list of `ReservationOverview`, so the room and the primary
+ * The rows of the All view on the Units tab, in four queries however many units there are (the rate plans, the
+ * nights, the day use blocks and the unit remarks), and two more for the boat trips and their departures when `$boats` is on. It builds on the unit list of `ReservationOverview`, so the room and the primary
  * guest are not read again. See docs/12-reservations/06-reservation-page.md#all-and-grouped-views.
  */
 class ReservationUnitRows
@@ -22,7 +22,7 @@ class ReservationUnitRows
      */
     public function rows(EloquentCollection $units, array $options, bool $boats = false): array
     {
-        $units->load(['ratePlan', 'nights', 'dayUse', ...($boats ? ['boatTrips.boatDeparture'] : [])]);
+        $units->load(['ratePlan', 'nights', 'dayUse', 'remarks', ...($boats ? ['boatTrips.boatDeparture'] : [])]);
         $byId = collect($options)->keyBy('id');
 
         return array_values($units

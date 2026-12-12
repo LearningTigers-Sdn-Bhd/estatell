@@ -69,13 +69,16 @@ The property's identity, edited on the Details page, **Profile** tab (`/p/{code}
 │ Type [ Resort ] Country [ Malaysia ]│ ╰─────╯ View Edit │
 │ Address [ Lot 12, Jalan Pantai… ]   │         Delete    │
 │         [ Postcode ] [ City ] [ ▾ ] │                   │
+│ Google Maps link [ https://maps… ]  │                   │
+│ Coordinates [ 5.9788, 116.0753 ]    │                   │
 │ Phone [ +60 88 123 456 ] Email […]  │ PNG/JPEG, square  │
 └─────────────────────────────────────┴───────────────────┘
                  [ Discard ] [ Save ]   (floats while changed)
 ```
 
 - Fields: name, address, contact phone and email, and the About text (up to 3000 characters, empty clears it). The registered name, numbers and licences are on the [Business licence](#business-licence) tab. The name and address use the Basics rules (`SavePropertyBasicsRequest::identityRules()`).
-- The logo sits in the right rail. Fields are grouped into Property (name, About, then type and country in one row), Address and Contact. On desktop, postcode, city and state share one row; phone and email share another. Fields stack on mobile, and the logo comes after the form. One **Save** in the floating bar saves everything.
+- The logo sits in the right rail. Fields are grouped into Property (name, About, then type and country in one row), Address, Location and Contact. On desktop, postcode, city and state share one row; phone and email share another. Fields stack on mobile, and the logo comes after the form. One **Save** in the floating bar saves everything.
+- **Location** (changed 2026-12-12 07:34 GMT+8): the Google Maps link and Coordinates. Every property can set them, with or without the booking engine. The link is read as in [Reading a Google Maps link](../29-booking-engine/06-content-registries.md#reading-a-google-maps-link), with the property's own name when the link has none. Coordinates shows the saved location as "lat, lng". Typed coordinates win over the link only when they differ from the saved ones, so the prefilled value never hides a new link's location. Removing the link clears the coordinates. Before this change the link was on Booking website › General.
 - Type and country are shown as disabled fields and are not sent on save. They seeded the currency, taxes and presets. Before Basics is complete, the tab links to Basics like the other tabs.
 - `UpdatePropertyProfile` (`app/Actions/Property/`) saves the fields and logs `property.updated` with the changed fields. A save that changes nothing is not logged. It does not change `document_prefix`.
 - Printed documents read these values through [Printing settings](05-printing-settings.md). Empty values show "Not set" there with a link back to this tab.

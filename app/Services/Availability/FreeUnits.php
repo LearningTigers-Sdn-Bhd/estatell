@@ -121,8 +121,10 @@ class FreeUnits
 
     /**
      * The first night of the stay on which the room or bed is not free, or null when it is free on every night.
+     *
+     * @param  int|list<int>|null  $exceptUnitId  The reservation units whose own assignments do not count: two for a room swap.
      */
-    public function firstTakenNight(RoomType $roomType, int $unitId, CarbonInterface $arrival, CarbonInterface $departure, ?int $exceptUnitId = null, ?string $arrivalTime = null, ?string $departureTime = null): ?CarbonImmutable
+    public function firstTakenNight(RoomType $roomType, int $unitId, CarbonInterface $arrival, CarbonInterface $departure, int|array|null $exceptUnitId = null, ?string $arrivalTime = null, ?string $departureTime = null): ?CarbonImmutable
     {
         $stay = $this->stay($arrival, $departure);
 
@@ -232,9 +234,10 @@ class FreeUnits
      * between. Beds are never taken by a day use.
      *
      * @param  array<int, list<int>>  $unitsByRoom
+     * @param  int|list<int>|null  $exceptUnitId
      * @return array<int, list<string>>
      */
-    private function takenNights(RoomType $roomType, array $unitsByRoom, Period $stay, ?int $exceptUnitId, ?string $arrivalTime, ?string $departureTime): array
+    private function takenNights(RoomType $roomType, array $unitsByRoom, Period $stay, int|array|null $exceptUnitId, ?string $arrivalTime, ?string $departureTime): array
     {
         $taken = [];
 
@@ -250,7 +253,7 @@ class FreeUnits
             ->where('reservation_units.room_type_id', $roomType->id)
             ->whereIn('reservation_units.status', array_map(fn (UnitStatus $status): string => $status->value, UnitStatus::holdingInventory()))
             ->whereBetween('unit_nights.date', [$stay->includedStart()->format('Y-m-d'), $stay->includedEnd()->format('Y-m-d')])
-            ->when($exceptUnitId !== null, fn ($query) => $query->where('reservation_units.id', '!=', $exceptUnitId))
+            ->when($exceptUnitId !== null, fn ($query) => $query->whereNotIn('reservation_units.id', (array) $exceptUnitId))
             ->where(fn ($query) => $query->whereNotNull('unit_nights.room_id')->orWhereNotNull('unit_nights.bed_id'))
             ->get(['unit_nights.room_id', 'unit_nights.bed_id', 'unit_nights.date']);
 
@@ -267,9 +270,10 @@ class FreeUnits
 
     /**
      * @param  array<int, list<int>>  $unitsByRoom
+     * @param  int|list<int>|null  $exceptUnitId
      * @return array<int, list<string>> The nights taken by live day use blocks not vacated early, by room id.
      */
-    private function takenByDayUse(RoomType $roomType, array $unitsByRoom, Period $stay, ?int $exceptUnitId, ?string $arrivalTime, ?string $departureTime): array
+    private function takenByDayUse(RoomType $roomType, array $unitsByRoom, Period $stay, int|array|null $exceptUnitId, ?string $arrivalTime, ?string $departureTime): array
     {
         if ($roomType->sell_unit !== SellUnit::Room || $unitsByRoom === []) {
             return [];
@@ -289,7 +293,7 @@ class FreeUnits
             ->whereNull('unit_day_uses.released_at')
             ->whereNull('unit_day_uses.vacated_at')
             ->whereBetween('unit_day_uses.date', [$first, $departureDate])
-            ->when($exceptUnitId !== null, fn ($query) => $query->where('reservation_units.id', '!=', $exceptUnitId))
+            ->when($exceptUnitId !== null, fn ($query) => $query->whereNotIn('reservation_units.id', (array) $exceptUnitId))
             ->get(['unit_day_uses.room_id', 'unit_day_uses.date', 'unit_day_uses.starts_at', 'unit_day_uses.ends_at']);
         $taken = [];
 

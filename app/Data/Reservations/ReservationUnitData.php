@@ -25,7 +25,8 @@ use Spatie\LaravelData\Data;
  * `canSetBoatOut` say whether the unit panel shows Change for them. `hasPriceOverride` shows the price override note,
  * with `priceOverrideReason` when one was given. `canChangeGuests` shows Change on the Guests row.
  * `taxWaivers` lists the taxes the unit is not charged, and `taxWaiverForm` feeds the Taxes paid elsewhere Dialog (null
- * when the user may not waive taxes).
+ * when the user may not waive taxes). `notes` and `remarks` are the unit's own, apart from the booking's, and
+ * `canEditRemarks` shows Edit on them.
  */
 class ReservationUnitData extends Data
 {
@@ -35,6 +36,7 @@ class ReservationUnitData extends Data
      * @param  list<ReservationNightData>  $nights
      * @param  list<UnitActionData>  $actions
      * @param  list<UnitTaxWaiverData>  $taxWaivers
+     * @param  list<ReservationRemarkData>  $remarks
      */
     public function __construct(
         public int $id,
@@ -71,13 +73,16 @@ class ReservationUnitData extends Data
         public bool $canChangeGuests = false,
         public array $taxWaivers = [],
         public ?UnitTaxWaiverFormData $taxWaiverForm = null,
+        public ?string $notes = null,
+        public array $remarks = [],
+        public bool $canEditRemarks = false,
     ) {}
 
     /**
      * @param  list<UnitActionData>  $actions
      * @param  list<int>  $chargedNightIds
      */
-    public static function fromModel(ReservationUnit $unit, bool $canViewGuest, ?string $overrideReason, ?string $overrideBy, array $actions = [], bool $canChangePrice = false, array $chargedNightIds = [], bool $canSetBoatIn = false, bool $canSetBoatOut = false, bool $hasPriceOverride = false, bool $canChangeGuests = false, ?UnitTaxWaiverFormData $taxWaiverForm = null): self
+    public static function fromModel(ReservationUnit $unit, bool $canViewGuest, ?string $overrideReason, ?string $overrideBy, array $actions = [], bool $canChangePrice = false, array $chargedNightIds = [], bool $canSetBoatIn = false, bool $canSetBoatOut = false, bool $hasPriceOverride = false, bool $canChangeGuests = false, ?UnitTaxWaiverFormData $taxWaiverForm = null, bool $canEditRemarks = false): self
     {
         $isDayUse = $unit->stay_type === StayType::DayUse;
         $trips = $unit->relationLoaded('boatTrips') ? $unit->boatTrips : collect();
@@ -123,6 +128,9 @@ class ReservationUnitData extends Data
             canChangeGuests: $canChangeGuests,
             taxWaivers: array_values($unit->loadMissing('taxWaivers.tax')->taxWaivers->sortBy('tax_id')->map(UnitTaxWaiverData::fromModel(...))->all()),
             taxWaiverForm: $taxWaiverForm,
+            notes: $unit->notes,
+            remarks: ReservationRemarkData::inOrder($unit->loadMissing('remarks')->remarks),
+            canEditRemarks: $canEditRemarks,
         );
     }
 

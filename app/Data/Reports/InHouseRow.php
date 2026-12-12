@@ -3,10 +3,10 @@
 namespace App\Data\Reports;
 
 use App\Enums\RemarkKind;
-use App\Models\ReservationRemark;
 use App\Models\ReservationUnit;
 use App\Services\Meals\MealPlanLabel;
 use App\Services\Reservations\StayLabel;
+use App\Services\Reservations\UnitRemarks;
 use Carbon\CarbonImmutable;
 use Spatie\LaravelData\Data;
 
@@ -94,7 +94,7 @@ class InHouseRow extends Data implements ReportRow
     }
 
     /**
-     * Expects `ratePlan.inclusions.mealPeriod` and the reservation's `remarks`.
+     * Expects `ratePlan.inclusions.mealPeriod` and the `remarks` of the reservation and the unit.
      *
      * @param  string|null  $room  The room number or bed label of the report date, when one is assigned.
      * @param  array{total: string, paid: string, billed: string, balance: string}  $money  The total, paid, billed and balance of the reservation.
@@ -119,8 +119,7 @@ class InHouseRow extends Data implements ReportRow
             children: $unit->children,
             company: $reservation->company?->name,
             meal_plan: app(MealPlanLabel::class)->forRatePlan($unit->ratePlan),
-            dietary_remarks: $reservation->remarks
-                ->first(fn (ReservationRemark $remark): bool => $remark->kind === RemarkKind::Dietary && $remark->body !== '')?->body,
+            dietary_remarks: app(UnitRemarks::class)->text($reservation, [$unit], RemarkKind::Dietary),
             total: $money['total'],
             paid: $money['paid'],
             billed: $money['billed'],

@@ -98,6 +98,30 @@ class ReservationRefusals
     }
 
     /**
+     * The errors of the Swap room Dialog. A refusal of a field it does not have shows on the guest picked.
+     *
+     * @return array<string, string>
+     */
+    public function swapErrors(AssignmentResult $result): array
+    {
+        $message = match ($result->refusal) {
+            AssignmentResult::REFUSAL_SWAP_UNIT_NOT_FOUND => __('Choose a guest to swap with.'),
+            AssignmentResult::REFUSAL_SWAP_NO_ROOM => __('Each guest needs one room or bed for the rest of the stay before a swap.'),
+            AssignmentResult::REFUSAL_SWAP_WHOLE_DORM => __('A bed of a whole dorm booking cannot be swapped.'),
+            AssignmentResult::REFUSAL_SWAP_ROOM_TAKEN => __(':place is taken on :date, so these stays cannot swap.', ['place' => $result->place, 'date' => $result->date?->format('d M Y')]),
+            AssignmentResult::REFUSAL_UNIT_NOT_OPEN => __('One of the stays is closed, so it cannot change.'),
+            AssignmentResult::REFUSAL_DAY_USE_UNIT => __('A day use stay cannot be swapped.'),
+            AssignmentResult::REFUSAL_NIGHT_IN_PAST => __('One of the stays has no night left to swap.'),
+            AssignmentResult::REFUSAL_ROOM_TYPE_NOT_ALLOWED => __('The room types differ, and one of them is not sold on the other guest\'s rate plan.'),
+            AssignmentResult::REFUSAL_WHOLE_STAY_REQUIRED => __('Different room types can swap only before either stay starts.'),
+            AssignmentResult::REFUSAL_UNCHANGED => __('Both guests are already in this room.'),
+            default => null,
+        };
+
+        return $message === null ? $this->unitErrors((string) $result->refusal, $result->date) : ['other_unit_id' => $message];
+    }
+
+    /**
      * The errors of the Change price Dialog: a refusal of a field it does not have shows at the top of the form.
      *
      * @return array<string, string>

@@ -29,9 +29,12 @@ use App\Http\Requests\Property\UpdatePropertySettingsRequest;
 use App\Models\MealPeriod;
 use App\Models\Property;
 use App\Models\PropertyAgeGroup;
+use App\Services\BookingEngine\GoogleMapsLink;
+use App\Services\BookingEngine\InvalidMapsLink;
 use App\Services\Property\CurrencyOptions;
 use App\Services\Property\SettingsLock;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
@@ -49,11 +52,26 @@ class PropertySettingsController extends Controller
         ]);
     }
 
-    public function updateProfile(UpdatePropertyProfileRequest $request, Property $property, UpdatePropertyProfile $updatePropertyProfile): RedirectResponse
+    public function updateProfile(UpdatePropertyProfileRequest $request, Property $property, UpdatePropertyProfile $updatePropertyProfile, GoogleMapsLink $googleMapsLink): RedirectResponse
     {
         abort_if($property->settings === null, 404);
 
-        $updatePropertyProfile($request->user(), $property, $request->validated());
+        $googleMapsUrl = $request->filled('google_maps_url') ? $request->string('google_maps_url')->toString() : null;
+        $coordinates = $request->filled('coordinates') ? $request->string('coordinates')->toString() : null;
+        $place = null;
+
+        // The form shows the saved coordinates, so they win over the link only when the user changed them.
+        $coordinatesChanged = $coordinates !== null && $coordinates !== PropertyProfileData::coordinatesOf($property);
+
+        if ($googleMapsUrl !== null && ($googleMapsUrl !== $property->google_maps_url || $coordinatesChanged || $property->latitude === null)) {
+            try {
+                $place = $googleMapsLink->parse($googleMapsUrl, $coordinates, $property->name, $coordinatesChanged);
+            } catch (InvalidMapsLink $exception) {
+                throw ValidationException::withMessages(['google_maps_url' => $exception->getMessage()]);
+            }
+        }
+
+        $updatePropertyProfile($request->user(), $property, $request->safe()->except(['google_maps_url', 'coordinates']), $googleMapsUrl, $place);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Property profile saved.')]);
 

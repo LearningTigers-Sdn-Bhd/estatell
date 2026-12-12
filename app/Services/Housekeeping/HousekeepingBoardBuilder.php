@@ -116,6 +116,7 @@ class HousekeepingBoardBuilder
                 'reservation:id,booker_guest_id',
                 'reservation.booker:id,full_name',
                 'reservation.remarks' => fn ($query) => $query->where('kind', RemarkKind::Housekeeping->value),
+                'remarks' => fn ($query) => $query->where('kind', RemarkKind::Housekeeping->value),
             ])
             ->get();
 
@@ -203,7 +204,7 @@ class HousekeepingBoardBuilder
                 'departureTime' => $departing === null ? null : substr($departing->departure_time, 0, 5),
                 'isStayOver' => $present !== null,
                 'stay' => $stay,
-                // The booking's housekeeping remark of the guests who sleep here tonight, or of those arriving.
+                // The housekeeping remarks (the booking's and the room's) of the guests who sleep here tonight, or of those arriving.
                 'guestRemark' => $this->guestRemark($party),
                 // A dorm row shows these counts in place of one bed's guest and dates. One unit is one bed.
                 'counts' => $this->counts($entries, $date),
@@ -242,15 +243,15 @@ class HousekeepingBoardBuilder
     }
 
     /**
-     * The housekeeping remarks of the party's bookings, each once, joined with " · ". Expects `reservation.remarks`
-     * loaded with the housekeeping kind only. See docs/12-reservations/16-remarks.md.
+     * The housekeeping remarks of the party's bookings and units, each once, joined with " · ". Expects
+     * `reservation.remarks` and `remarks` loaded with the housekeeping kind only. See docs/12-reservations/16-remarks.md.
      *
      * @param  Collection<int, ReservationUnit>  $party
      */
     private function guestRemark(Collection $party): ?string
     {
         $remarks = $party
-            ->flatMap(fn (ReservationUnit $unit) => $unit->reservation->remarks->pluck('body'))
+            ->flatMap(fn (ReservationUnit $unit) => [...$unit->reservation->remarks->pluck('body'), ...$unit->remarks->pluck('body')])
             ->unique()
             ->values();
 

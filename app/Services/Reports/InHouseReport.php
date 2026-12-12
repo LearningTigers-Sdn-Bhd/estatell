@@ -47,6 +47,7 @@ class InHouseReport implements HasTotals, Report
             $this->query($property, $filters)
                 ->with([
                     'reservation.remarks' => fn ($remarks) => $remarks->where('kind', RemarkKind::Dietary->value),
+                    'remarks' => fn ($remarks) => $remarks->where('kind', RemarkKind::Dietary->value),
                     'ratePlan.inclusions' => fn ($inclusions) => $inclusions->whereNotNull('meal_period_id')->with('mealPeriod'),
                 ])
                 ->orderBy('id'),
