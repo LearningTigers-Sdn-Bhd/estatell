@@ -67,7 +67,10 @@ export function SavedPricesGrid({
             rows={rows}
             columns={columns}
             renderLabel={(row) => (
-                <span className="truncate text-sm font-medium">
+                <span
+                    title={row.roomType.name}
+                    className="line-clamp-2 text-sm leading-tight font-medium"
+                >
                     {row.roomType.name}
                 </span>
             )}
