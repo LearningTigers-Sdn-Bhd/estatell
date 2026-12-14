@@ -1,18 +1,28 @@
 <?php
 
+use App\Actions\Payments\RequestOnlineRefund;
 use App\Enums\GatewayPaymentStatus;
+use App\Enums\GatewayRefundStatus;
 use App\Enums\PaymentMethodType;
 use App\Enums\PaymentPurpose;
 use App\Enums\SystemTransactionCode;
+use App\Models\ConciergeQuote;
+use App\Models\ConciergeQuoteRoom;
 use App\Models\Folio;
 use App\Models\GatewayPayment;
+use App\Models\GatewayRefund;
 use App\Models\Payment;
 use App\Models\PaymentMethod;
+use App\Models\ReservationUnit;
+use App\Models\Room;
 use App\Models\TransactionCode;
+use App\Services\Concierge\ConciergeQuoteStays;
 use App\Services\Payments\CurlecGateway;
+use Inertia\Testing\AssertableInertia as Assert;
 
 require_once __DIR__.'/../Support/ConciergeSetup.php';
 require_once __DIR__.'/../Support/CurlecSetup.php';
+require_once __DIR__.'/../Support/ConciergeQuoteSetup.php';
 
 /**
  * A stay that owes a RM 100 deposit, with the ID done, an Online payment method and the fake gateway.
@@ -164,4 +174,83 @@ it('still posts booking engine payments the way it did', function () {
 
     expect($order->refresh()->status)->toBe(GatewayPaymentStatus::Paid)
         ->and($order->reservation_unit_id)->toBeNull();
+});
+
+/**
+ * A quote of two Deluxe Double rooms on the breakfast plan (2 nights at 130), booked through its page, with a RM 100 deposit
+ * a room, an Online payment method and the fake gateway. Each room owes 360.00.
+ *
+ * @return array{token: string, rooms: list<ReservationUnit>, gateway: FakeCurlecGateway}
+ */
+function conciergeTwoRoomQuoteBooked(): array
+{
+    config(['services.curlec.key_id' => 'rzp_test_key', 'services.curlec.key_secret' => CURLEC_KEY_SECRET, 'services.curlec.webhook_secret' => CURLEC_WEBHOOK_SECRET, 'services.curlec.account' => 'primary']);
+    $setup = conciergeQuoteSetup();
+    $property = $setup['property'];
+    $property->settings->forceFill(['security_deposit_amount' => '100.00'])->save();
+    Room::factory()->for($property)->create(['room_type_id' => $setup['type']->id, 'number' => '102']);
+    $quote = ConciergeQuote::factory()
+        ->has(ConciergeQuoteRoom::factory()->count(2)->sequence(['position' => 1, 'adults' => 2], ['position' => 2, 'adults' => 1])->state(['room_type_id' => $setup['type']->id, 'line_total' => '260.00']), 'rooms')
+        ->create(['property_id' => $property->id, 'rate_plan_id' => $setup['breakfast']->id, 'arrival_date' => '2026-11-02', 'departure_date' => '2026-11-04', 'quoted_total' => '520.00']);
+    $code = TransactionCode::factory()->for($property)->system(SystemTransactionCode::OnlinePayment)->create();
+    PaymentMethod::factory()->create(['property_id' => $property->id, 'transaction_code_id' => $code->id, 'name' => 'Online', 'type' => PaymentMethodType::Online, 'requires_reference' => false]);
+    $gateway = new FakeCurlecGateway;
+    app()->instance(CurlecGateway::class, $gateway);
+
+    $location = (string) bookQuote($property, $quote)->assertSessionHasNoErrors()->headers->get('Location');
+    $rooms = ReservationUnit::query()->where('reservation_id', $quote->refresh()->reservation_id)->orderBy('id')->get()->all();
+
+    return ['token' => basename($location), 'rooms' => $rooms, 'gateway' => $gateway];
+}
+
+it('asks for every room of a quote on the first room page, in one order', function () {
+    ['token' => $token, 'rooms' => $rooms, 'gateway' => $gateway] = conciergeTwoRoomQuoteBooked();
+
+    $this->get("/c/{$token}")->assertInertia(fn (Assert $page) => $page->where('stay.step', 'payment')->where('stay.shortfall', '720.00'));
+    $this->postJson("/c/{$token}/payment")->assertOk()->assertJsonPath('amount', 72000);
+
+    expect($rooms)->toHaveCount(2)
+        ->and(GatewayPayment::query()->sole()->reservation_unit_id)->toBe($rooms[0]->id)
+        ->and($gateway->orders)->toHaveCount(1);
+});
+
+it('posts one payment for a quote on each room folio, once, whichever way the news arrives', function () {
+    ['token' => $token, 'rooms' => $rooms] = conciergeTwoRoomQuoteBooked();
+    $order = $this->postJson("/c/{$token}/payment")->json('order_id');
+    $body = ['razorpay_order_id' => $order, 'razorpay_payment_id' => 'pay_set', 'razorpay_signature' => conciergeSignature($order, 'pay_set')];
+
+    $this->post("/c/{$token}/payment/confirm", $body)->assertRedirect("/c/{$token}");
+    $this->post("/c/{$token}/payment/confirm", $body)->assertRedirect("/c/{$token}");
+    postCurlecWebhook(curlecOrderPaid($order, 'pay_set'))->assertOk();
+
+    $payments = Payment::query()->where('reference', 'pay_set')->orderBy('id')->get();
+    expect($payments)->toHaveCount(2)
+        ->and($payments->map(fn (Payment $payment): array => [$payment->folio->reservation_unit_id, $payment->amount, $payment->purpose])->all())
+        ->toBe([[$rooms[0]->id, '360.00', PaymentPurpose::Advance], [$rooms[1]->id, '360.00', PaymentPurpose::Advance]])
+        ->and(app(ConciergeQuoteStays::class)->shortfall($rooms[0]))->toBe('0.00');
+});
+
+it('puts what a room no longer owes on the first room, so the folios add up to the order', function () {
+    ['token' => $token, 'rooms' => $rooms] = conciergeTwoRoomQuoteBooked();
+    $order = $this->postJson("/c/{$token}/payment")->json('order_id');
+    $settings = $rooms[0]->property->settings;
+    $settings->forceFill(['security_deposit_amount' => '0.00'])->save();
+
+    postCurlecWebhook(curlecOrderPaid($order, 'pay_change'))->assertOk();
+
+    expect(Payment::query()->where('reference', 'pay_change')->orderBy('id')->get()->map(fn (Payment $payment): array => [$payment->folio->reservation_unit_id, $payment->amount])->all())
+        ->toBe([[$rooms[0]->id, '460.00'], [$rooms[1]->id, '260.00']]);
+});
+
+it('refunds one room part of a quote payment on its own', function () {
+    ['token' => $token, 'rooms' => $rooms, 'gateway' => $gateway] = conciergeTwoRoomQuoteBooked();
+    $order = $this->postJson("/c/{$token}/payment")->json('order_id');
+    postCurlecWebhook(curlecOrderPaid($order, 'pay_part'))->assertOk();
+    $secondRoom = Payment::query()->where('reference', 'pay_part')->whereHas('folio', fn ($folios) => $folios->where('reservation_unit_id', $rooms[1]->id))->sole();
+
+    $result = app(RequestOnlineRefund::class)(null, GatewayPayment::query()->sole(), [['payment' => $secondRoom, 'amount' => '360.00']], '360.00', 'room-2-refund');
+
+    expect($result->refusal)->toBeNull()
+        ->and(GatewayRefund::query()->sole()->amount)->toBe('360.00')
+        ->and(GatewayRefund::query()->sole()->status)->toBe(GatewayRefundStatus::Pending);
 });

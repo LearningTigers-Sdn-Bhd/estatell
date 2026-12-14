@@ -1,6 +1,6 @@
 # AI assistant
 
-> **In progress.** Researched on 2026-11-20, decided on 2026-11-24, merged in #229 on 2026-11-25. Built: the feature flag, the scopes, the Places, Capabilities, General and Usage tabs with the status rail, the 80% cap notice, the 90-day purge, each hotel's own OpenAI key, the Concierge lobby and stay chat, the handover to staff, the Chat handovers inbox and the chat API for n8n. Still open: the booking website chat and the staff helper (WIP, behind switches), and the PDPA check before launch. Planned on 2026-12-03: the navbar handover button, the WhatsApp number, the inbox column layout and [chat contacts](06-contacts.md). The build items are in [checklist.md](../checklist.md#35-ai-assistant).
+> **In progress.** Researched on 2026-11-20, decided on 2026-11-24, merged in #229 on 2026-11-25. Built: the feature flag, the scopes, the Places, Capabilities, General and Usage tabs with the status rail, the 80% cap notice, the 90-day purge, each hotel's own OpenAI key, the Concierge lobby and stay chat, the handover to staff, the Chat handovers inbox and the chat API for n8n. Still open: the booking website chat and the staff helper (WIP, behind switches), and the PDPA check before launch. Planned on 2026-12-03: the navbar handover button, the WhatsApp number, the inbox column layout and [chat contacts](06-contacts.md). Planned on 2026-12-14: [room sets](03-places-and-routes.md#room-sets), several rooms in one quote for a party no single room fits. The build items are in [checklist.md](../checklist.md#35-ai-assistant).
 
 ## Purpose
 
@@ -25,14 +25,14 @@ Guests ask the same questions every day: breakfast, parking, pets, a room for ne
 
 ## Terms
 
-| Term       | Means                                                                                                      |
-| ---------- | ---------------------------------------------------------------------------------------------------------- |
-| Place      | Where the assistant answers: Concierge lobby, Concierge stay, Booking engine, Staff, API                   |
-| Thread     | One chat with one person in one place, kept as an `ai_threads` row                                         |
-| Turn       | One message in and one reply out, with every tool the agent called for it. One row in `ai_turns`           |
-| Tool       | A PHP class the model may call. Each tool calls an existing Service or Action                              |
-| Handover   | The assistant stops and tells staff. Staff get a notification and the `ai.escalated` webhook fires         |
-| Quote link | A link the assistant sends with a room, a plan and dates filled in. Nothing is booked until the guest acts |
+| Term       | Means                                                                                                                      |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Place      | Where the assistant answers: Concierge lobby, Concierge stay, Booking engine, Staff, API                                   |
+| Thread     | One chat with one person in one place, kept as an `ai_threads` row                                                         |
+| Turn       | One message in and one reply out, with every tool the agent called for it. One row in `ai_turns`                           |
+| Tool       | A PHP class the model may call. Each tool calls an existing Service or Action                                              |
+| Handover   | The assistant stops and tells staff. Staff get a notification and the `ai.escalated` webhook fires                         |
+| Quote link | A link the assistant sends with a room (or a room set), a plan and dates filled in. Nothing is booked until the guest acts |
 
 ## Places
 
@@ -105,18 +105,18 @@ property_ai_scopes   id, property_id, scope (AiScope), allowed (bool, default fa
 
 **Settings › AI assistant** is a fixed-height `Workspace` with tab links, like Settings › Concierge: the tab and a right rail each scroll on their own, and the page does not scroll. Every page sets the layout `variant: 'fixed'`. General is the first tab, and the AI assistant link opens it (`settings/ai-assistant`).
 
-| Tab          | Holds                                                                                                     |
-| ------------ | --------------------------------------------------------------------------------------------------------- |
-| General      | The hotel's [OpenAI key](#api-key), the monthly cap and the handover message (`settings/ai-assistant`)    |
-| Places       | The switch for each allowed place (`settings/ai-assistant/places`)                                        |
-| Capabilities | The switch for each allowed capability (`settings/ai-assistant/capabilities`)                             |
-| Usage        | The hotel's [spend and usage](04-usage-and-cost.md#usage-tab) for a month (`settings/ai-assistant/usage`) |
+| Tab          | Holds                                                                                                                                   |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
+| General      | The hotel's [OpenAI key](#api-key), the monthly cap, the handover message and the max rooms in one chat quote (`settings/ai-assistant`) |
+| Places       | The switch for each allowed place (`settings/ai-assistant/places`)                                                                      |
+| Capabilities | The switch for each allowed capability (`settings/ai-assistant/capabilities`)                                                           |
+| Usage        | The hotel's [spend and usage](04-usage-and-cost.md#usage-tab) for a month (`settings/ai-assistant/usage`)                               |
 
 Each tab is its own URL and sends only its own data, plus `status` for the rail. The chat API has no tab here: its connections are on the admin property page (see [Chat API for n8n](03-places-and-routes.md#chat-api-for-n8n)). Decided 2026-11-24: one General tab for the key, the cap and the handover message, replacing the earlier Handover and API key tabs (the earlier rule was "tabs by kind of setting, not one General tab").
 
 **Status rail.** Every tab shows the same 20rem rail (`AiAssistantStatusData`): a warning when no key is saved or OpenAI refused it (with a link to General on the other tabs), the masked key, its status and last test, how many places are on, the chat API line while it is on ("Set up by Estatell" and the number of active connections, read only), this month's estimated spend against the cap with a bar, and **Test key**. The spend is `AiMonthlyUsage`, the same sum the cap check uses; the [Usage tab](04-usage-and-cost.md#usage-tab) adds the breakdown.
 
-The Places and Capabilities tabs show a switch only for a scope the admin allows and whose needed features are on. The others are hidden. With no key saved, the Places switches are disabled and the rail says why. The handover message is `property_settings.ai_handover_message` (text, nullable); empty uses the built-in text "Good question! I've passed this to our front desk so they can help you personally. You can also contact them directly." The assistant's knowledge is the Concierge content (FAQs, policies, amenities and so on), so there is no separate knowledge page. See [Knowledge](02-agent-and-tools.md#knowledge).
+The Places and Capabilities tabs show a switch only for a scope the admin allows and whose needed features are on. The others are hidden. With no key saved, the Places switches are disabled and the rail says why. The handover message is `property_settings.ai_handover_message` (text, nullable); empty uses the built-in text "Good question! I've passed this to our front desk so they can help you personally. You can also contact them directly." **Max rooms in one chat quote** is `property_settings.ai_max_quote_rooms` (small integer, default 4, CHECK 1 to 10): the most rooms a [room set](03-places-and-routes.md#room-sets) may have. A larger party is handed over to the front desk as a group booking, and 1 keeps one room per quote. Decided 2026-12-14, in place of a fixed limit, because hotel sizes differ. The assistant's knowledge is the Concierge content (FAQs, policies, amenities and so on), so there is no separate knowledge page. See [Knowledge](02-agent-and-tools.md#knowledge).
 
 ## API key
 

@@ -11,6 +11,18 @@ import type { EnumOption } from '@/components/pms/enum-select';
 import { lobby } from '@/routes/concierge';
 import { book, returning } from '@/routes/concierge/quote';
 
+const nights = (count: number) =>
+    `${count} ${count === 1 ? 'night' : 'nights'}`;
+
+/** "2 adults" or "1 adult, 2 children". */
+function party(adults: number, childAges: number[]): string {
+    const grown = `${adults} ${adults === 1 ? 'adult' : 'adults'}`;
+
+    return childAges.length === 0
+        ? grown
+        : `${grown}, ${childAges.length} ${childAges.length === 1 ? 'child' : 'children'}`;
+}
+
 function money(amount: string, currency: string): string {
     return new Intl.NumberFormat(undefined, {
         style: 'currency',
@@ -57,6 +69,7 @@ export default function ConciergeQuote({
         label: 'Home',
     };
     const route = { property: property.code, quote: quote.token };
+    const isSet = quote.rooms.length > 1;
 
     if (quote.expired || quote.total === null) {
         return (
@@ -67,7 +80,9 @@ export default function ConciergeQuote({
                     title={
                         quote.expired
                             ? 'This quote has expired'
-                            : 'This room is no longer available'
+                            : isSet
+                              ? 'These rooms are no longer available'
+                              : 'This room is no longer available'
                     }
                     body="Prices and rooms change. Ask us again in the chat for a new quote, or ask the front desk."
                 />
@@ -81,7 +96,7 @@ export default function ConciergeQuote({
         <GuestFrame
             back={home}
             title="Your quote"
-            description="Tell us who is staying. Your room is booked when you continue, then you pay the whole stay."
+            description={`Tell us who is staying. Your ${isSet ? 'rooms are' : 'room is'} booked when you continue, then you pay the whole stay.`}
         >
             {changed && (
                 <Alert>
@@ -95,7 +110,7 @@ export default function ConciergeQuote({
             )}
             <section
                 className="flex items-center gap-4 rounded-2xl border border-border/40 bg-card p-5"
-                aria-label="Your room"
+                aria-label={isSet ? 'Your rooms' : 'Your room'}
             >
                 <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-muted/60 text-primary">
                     <BedDouble
@@ -111,14 +126,31 @@ export default function ConciergeQuote({
                     <p className="text-sm text-muted-foreground">
                         {quote.ratePlanName}
                     </p>
-                    <p className="text-sm text-muted-foreground">
-                        {friendlyDate(quote.arrivalDate)} to{' '}
-                        {friendlyDate(quote.departureDate)} · {quote.nights}{' '}
-                        {quote.nights === 1 ? 'night' : 'nights'} ·{' '}
-                        {quote.adults} {quote.adults === 1 ? 'adult' : 'adults'}
-                        {quote.childAges.length > 0 &&
-                            `, ${quote.childAges.length} ${quote.childAges.length === 1 ? 'child' : 'children'}`}
-                    </p>
+                    {isSet ? (
+                        <>
+                            <p className="text-sm text-muted-foreground">
+                                {friendlyDate(quote.arrivalDate)} to{' '}
+                                {friendlyDate(quote.departureDate)},{' '}
+                                {nights(quote.nights)}
+                            </p>
+                            {quote.rooms.map((room, index) => (
+                                <p
+                                    key={index}
+                                    className="text-sm text-muted-foreground"
+                                >
+                                    Room {index + 1}:{' '}
+                                    {party(room.adults, room.childAges)}
+                                </p>
+                            ))}
+                        </>
+                    ) : (
+                        <p className="text-sm text-muted-foreground">
+                            {friendlyDate(quote.arrivalDate)} to{' '}
+                            {friendlyDate(quote.departureDate)} ·{' '}
+                            {nights(quote.nights)} ·{' '}
+                            {party(quote.adults, quote.childAges)}
+                        </p>
+                    )}
                 </div>
                 <p className="text-xl font-semibold tabular-nums">
                     {money(quote.total, quote.currency)}

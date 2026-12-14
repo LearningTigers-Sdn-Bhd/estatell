@@ -13,10 +13,33 @@ type Room = {
     current_choice?: boolean;
 };
 
+type SetRoom = {
+    room_type_id: number;
+    room: string;
+    adults: number;
+    child_ages: number[];
+};
+
+type SetPlan = {
+    rate_plan_id: number;
+    plan: string;
+    total: string;
+    currency: string;
+    current_choice?: boolean;
+};
+
+type RoomSet = {
+    name: string;
+    room_type_ids: number[];
+    rooms: SetRoom[];
+    plans: SetPlan[];
+};
+
 type Rooms = {
     nights: number;
     adults: number;
     rooms: Room[];
+    room_sets?: RoomSet[];
 };
 
 type Quote = {
@@ -28,6 +51,7 @@ type Quote = {
     departure_date: string;
     adults: number;
     child_ages?: number[];
+    rooms?: { room: string; adults: number; child_ages: number[] }[];
     total: string;
     currency: string;
 };
@@ -39,6 +63,19 @@ function party(adults: number, childAges: number[] = []): string {
     return childAges.length === 0
         ? grown
         : `${grown}, ${childAges.length} ${childAges.length === 1 ? 'child' : 'children'}`;
+}
+
+/** "Room 1: 2 adults", one line per room of a set. */
+function RoomLines({
+    rooms,
+}: {
+    rooms: { adults: number; child_ages: number[] }[];
+}) {
+    return rooms.map((room, index) => (
+        <p key={index} className="text-sm text-muted-foreground">
+            Room {index + 1}: {party(room.adults, room.child_ages)}
+        </p>
+    ));
 }
 
 type SentRequest = {
@@ -76,7 +113,8 @@ const shortDate = (date: string) =>
 
 /**
  * The rooms `CheckRoomsAndPrices` found, drawn from its output so the price on screen always comes from the server, not from
- * the model's words. Choose sends the room as the guest's next message.
+ * the model's words. Choose sends the room as the guest's next message. When no single room fits, it draws the room sets
+ * instead: one card per set, with who sleeps where and a row per plan.
  */
 export function RoomOptionsCard({
     output,
@@ -89,11 +127,76 @@ export function RoomOptionsCard({
 }) {
     const data = toolOutput<Rooms>(output);
 
-    if (!data || data.rooms.length === 0) {
+    if (!data) {
         return null;
     }
 
     const stay = `${data.nights} ${data.nights === 1 ? 'night' : 'nights'}`;
+
+    if (data.rooms.length === 0) {
+        return (data.room_sets ?? []).length === 0 ? null : (
+            <div className="flex flex-col gap-2">
+                {data.room_sets?.map((set) => (
+                    <section
+                        key={set.room_type_ids.join('-')}
+                        aria-label={set.name}
+                        className="rounded-xl border bg-card"
+                    >
+                        <div className="p-3">
+                            <p className="font-medium text-pretty">
+                                {set.name}
+                            </p>
+                            <RoomLines rooms={set.rooms} />
+                        </div>
+                        <ul className="flex flex-col divide-y border-t">
+                            {set.plans.map((plan) => (
+                                <li
+                                    key={plan.rate_plan_id}
+                                    className="flex items-center gap-3 p-3"
+                                >
+                                    <div className="min-w-0 flex-1">
+                                        <p className="flex flex-wrap items-center gap-2 font-medium text-pretty">
+                                            {plan.plan}
+                                            {plan.current_choice && (
+                                                <Badge variant="secondary">
+                                                    Your choice
+                                                </Badge>
+                                            )}
+                                        </p>
+                                        <p className="text-sm text-muted-foreground">
+                                            {stay}
+                                        </p>
+                                    </div>
+                                    <div className="text-right">
+                                        <p className="font-medium tabular-nums">
+                                            {money(plan.total, plan.currency)}
+                                        </p>
+                                        <p className="text-sm text-muted-foreground">
+                                            in total
+                                        </p>
+                                    </div>
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        disabled={disabled}
+                                        focusableWhenDisabled
+                                        onClick={() =>
+                                            onChoose(
+                                                `${set.name}, ${plan.plan}, please`,
+                                            )
+                                        }
+                                    >
+                                        Choose
+                                    </Button>
+                                </li>
+                            ))}
+                        </ul>
+                    </section>
+                ))}
+            </div>
+        );
+    }
 
     return (
         <ul className="flex flex-col divide-y rounded-xl border bg-card">
@@ -142,6 +245,8 @@ export function QuoteLinkCard({ output }: { output: unknown }) {
         return null;
     }
 
+    const isSet = (quote.rooms ?? []).length > 1;
+
     return (
         <section
             aria-label="Your quote"
@@ -157,9 +262,11 @@ export function QuoteLinkCard({ output }: { output: unknown }) {
                     <p className="text-sm text-muted-foreground">
                         {quote.plan}
                     </p>
+                    {isSet && <RoomLines rooms={quote.rooms ?? []} />}
                     <p className="text-sm text-muted-foreground tabular-nums">
                         {shortDate(quote.arrival_date)} to{' '}
-                        {shortDate(quote.departure_date)} ·{' '}
+                        {shortDate(quote.departure_date)}
+                        {isSet ? ', ' : ' · '}
                         {party(quote.adults, quote.child_ages)}
                     </p>
                 </div>

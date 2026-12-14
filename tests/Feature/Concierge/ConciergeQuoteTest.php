@@ -2,6 +2,7 @@
 
 use App\Actions\Concierge\CreateConciergeQuote;
 use App\Data\Kiosk\KioskWalkInData;
+use App\Data\Kiosk\KioskWalkInRoomData;
 use App\Enums\AiScope;
 use App\Events\ConciergeQuoteBooked;
 use App\Features\AiAssistant;
@@ -42,7 +43,7 @@ test('walk-ins still get the cheapest plan while quotes list only plans sold onl
 test('a quote saves the plan price for 24 hours and books nothing', function () {
     $setup = conciergeQuoteSetup();
 
-    $result = app(CreateConciergeQuote::class)($setup['property'], $setup['type']->id, $setup['breakfast']->id, CarbonImmutable::parse('2026-11-02'), CarbonImmutable::parse('2026-11-04'), 2);
+    $result = app(CreateConciergeQuote::class)($setup['property'], $setup['breakfast']->id, CarbonImmutable::parse('2026-11-02'), CarbonImmutable::parse('2026-11-04'), [new KioskWalkInRoomData($setup['type']->id, 2)]);
 
     expect($result->refusal)->toBeNull()
         ->and($result->quote)->rate_plan_id->toBe($setup['breakfast']->id)
@@ -55,7 +56,7 @@ test('a quote saves the plan price for 24 hours and books nothing', function () 
 test('a quote is refused outside the booking window, on a plan not sold online, or on bad dates', function (string $arrival, string $departure, string $plan, string $refusal) {
     $setup = conciergeQuoteSetup();
 
-    $result = app(CreateConciergeQuote::class)($setup['property'], $setup['type']->id, $setup[$plan]->id, CarbonImmutable::parse($arrival), CarbonImmutable::parse($departure), 2);
+    $result = app(CreateConciergeQuote::class)($setup['property'], $setup[$plan]->id, CarbonImmutable::parse($arrival), CarbonImmutable::parse($departure), [new KioskWalkInRoomData($setup['type']->id, 2)]);
 
     expect($result->refusal)->toBe($refusal)
         ->and(ConciergeQuote::query()->count())->toBe(0);
@@ -89,6 +90,32 @@ test('the quote page shows an expired quote or a room no longer free without a p
         ->assertInertia(fn (Assert $page) => $page->where('quote.expired', true)->where('quote.total', null));
     $this->get("/stay/{$setup['property']->code}/quote/{$offline->token}")
         ->assertInertia(fn (Assert $page) => $page->where('quote.expired', false)->where('quote.total', null));
+});
+
+test('the quote page of a room set lists each room with one total, and no price when a room is gone', function () {
+    $setup = roomSetSetup();
+    $quote = app(CreateConciergeQuote::class)($setup['property'], $setup['breakfast']->id, CarbonImmutable::parse('2026-11-02'), CarbonImmutable::parse('2026-11-04'), [
+        new KioskWalkInRoomData($setup['type']->id, 2),
+        new KioskWalkInRoomData($setup['type']->id, 1, [5]),
+    ])->quote;
+
+    $this->get("/stay/{$setup['property']->code}/quote/{$quote->token}")
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->component('concierge/quote')
+            ->where('quote.roomTypeName', '2× Deluxe Double')
+            ->where('quote.adults', 3)
+            ->where('quote.childAges', [5])
+            ->where('quote.rooms', [
+                ['roomTypeName' => 'Deluxe Double', 'adults' => 2, 'childAges' => []],
+                ['roomTypeName' => 'Deluxe Double', 'adults' => 1, 'childAges' => [5]],
+            ])
+            ->where('quote.quotedTotal', '520.00')
+            ->where('quote.total', '520.00'));
+
+    $setup['type']->forceFill(['max_children' => 0])->save();
+
+    $this->get("/stay/{$setup['property']->code}/quote/{$quote->token}")
+        ->assertInertia(fn (Assert $page) => $page->where('quote.total', null));
 });
 
 test('the quote routes answer 404 for another property, or while the AI assistant or RoomQuotes is off', function () {
@@ -192,4 +219,17 @@ test('a quote stay asks for the whole stay with its taxes and the deposit, not o
 
     $this->get($location)->assertInertia(fn (Assert $page) => $page->where('stay.step', 'payment')->where('stay.shortfall', '380.80'));
     expect(app(SelfCheckInPayment::class)->shortfall($stay))->toBe('120.80');
+});
+
+test('a room set quote is refused when too few units are free or it passes the room limit', function () {
+    $setup = conciergeQuoteSetup();
+    $rooms = [new KioskWalkInRoomData($setup['type']->id, 2), new KioskWalkInRoomData($setup['type']->id, 1)];
+    $create = fn (): ?string => app(CreateConciergeQuote::class)($setup['property'], $setup['breakfast']->id, CarbonImmutable::parse('2026-11-02'), CarbonImmutable::parse('2026-11-04'), $rooms)->refusal;
+
+    expect($create())->toBe('no_room_available');
+
+    $setup['property']->settings->forceFill(['ai_max_quote_rooms' => 1])->save();
+
+    expect($create())->toBe('too_many_rooms')
+        ->and(ConciergeQuote::query()->count())->toBe(0);
 });

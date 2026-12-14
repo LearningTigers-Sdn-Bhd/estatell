@@ -104,13 +104,13 @@ A Curlec order is for a booking hold or for a stay. `gateway_payments.reservatio
 
 Stay payments are Live by default. A property can switch on `property_settings.concierge_test_payments_enabled` (Settings › Concierge › Guest actions › Test payments, off by default). New orders then use Curlec's Test keys and are saved with mode Test, so no real money moves; each payment keeps its mode, so its refund and webhook use the same keys. It is separate from the booking website's payment mode.
 
-1. `StartStayPayment` creates the order for the shortfall. A guest who retries with the same amount due gets the same unpaid order.
+1. `StartStayPayment` creates the order for the shortfall (`ConciergeQuoteStays::shortfall`). A stay booked from a quote with several rooms owes the whole bill and deposit of every room, on the first room's page, in one order. A guest who retries with the same amount due gets the same unpaid order.
 2. The page opens Curlec's checkout. When it finishes, the page posts the order id, payment id and signature to `payment/confirm`.
-3. `ConfirmStayPayment` checks the signature and that the order is this stay's, then `RecordStayPayment` posts an Advance with the Online method on the unit folio. The folio line key is `online:{order}:{unit}`.
+3. `ConfirmStayPayment` checks the signature and that the order is this stay's, then `RecordStayPayment` posts an Advance with the Online method on the unit folio. The folio line key is `online:{order}:{unit}`. For a quote with several rooms it posts one Advance on each room's folio: every other room gets what it still owes, and the rest goes on the first room, so the folios add up to the order even if a bill changed after the order was made. If any part is refused, none is posted and the order stays Paid.
 4. Curlec's `order.paid` webhook runs the same `RecordStayPayment`, so a guest who closes the tab is still credited. Calling it twice posts once.
 5. Money that was taken but could not be posted alerts the admins (`AlertOnlinePaymentProblem`) and the webhook event is retried.
 
-Refunding a stay payment uses the existing refund code, which finds the order by the payment's reference.
+Refunding a stay payment uses the existing refund code, which finds the order by the payment's reference. One room's part of a quote payment can be refunded on its own.
 
 To verify: the checkout script address in `payment-step.tsx` is Razorpay's, which Curlec documents. Check it against Curlec's current docs before the first live payment.
 
@@ -250,11 +250,11 @@ A property that sells day use (an active room type sold per room and an active D
 - **Location check:** a property can switch on `property_settings.concierge_location_check_enabled` (off by default). Then, when the property has coordinates, the page asks the browser for the guest's position and `CheckInConciergeStay` refuses `location_required` (none sent) or `too_far_away` (more than 50 m from the property). A property with no coordinates, or with the switch off, asks nothing.
 - The walk-in switch is `property_settings.concierge_walk_in_enabled`, off by default and separate from the kiosk's switch.
 - The arrival is always the business date. A search is 1 to 8 adults and 1 to 14 nights, with no children.
-- At most `BookConciergeWalkIn::MAX_OPEN_HOLDS` (10) holds can be open at once, and a booking is throttled to 6 per 10 minutes per address.
+- At most `BookConciergeWalkIn::MAX_OPEN_HOLDS` (10) unpaid walk-ins can be open at once (the rooms of one reservation count once), and a booking is throttled to 6 per 10 minutes per address.
 
 ### Quote links
 
-A guest the AI assistant quoted books a future stay on `GET /stay/{code}/quote/{quote}`, with the walk-in details form and the walk-in booking code (`ConfirmConciergeWalkIn` with the quote's rate plan). The walk-in switch is not needed: the AI assistant's RoomQuotes scope is the switch. A quote stay pays the **whole stay** on its Payment step: the unit's whole bill with its taxes, plus the security deposit (`SelfCheckInPayment::shortfall` with `wholeStay`, decided 2026-11-24). Its Payment and Hold expired steps say "confirm your booking" and "ask us again in the chat". See [Quote links](../35-ai-assistant/03-places-and-routes.md#quote-links).
+A guest the AI assistant quoted books a future stay on `GET /stay/{code}/quote/{quote}`, with the walk-in details form and the walk-in booking code (`ConfirmConciergeWalkIn` with the quote's rate plan). A quote for a [room set](../35-ai-assistant/03-places-and-routes.md#room-sets) books all its rooms in one reservation, all or none, and pays them in one payment on the first room's stay page. The walk-in switch is not needed: the AI assistant's RoomQuotes scope is the switch. A quote stay pays the **whole stay** on its Payment step: the unit's whole bill with its taxes, plus the security deposit (`SelfCheckInPayment::shortfall` with `wholeStay`, decided 2026-11-24). Its Payment and Hold expired steps say "confirm your booking" and "ask us again in the chat". See [Quote links](../35-ai-assistant/03-places-and-routes.md#quote-links).
 
 ## Safety
 

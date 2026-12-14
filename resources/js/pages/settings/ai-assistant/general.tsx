@@ -1,5 +1,5 @@
 import { Form, Head } from '@inertiajs/react';
-import { Gauge, KeyRound, MessageSquareShare } from 'lucide-react';
+import { BedDouble, Gauge, KeyRound, MessageSquareShare } from 'lucide-react';
 import { useState } from 'react';
 import {
     AiAssistantShell,
@@ -34,6 +34,7 @@ import {
 import { Spinner } from '@/components/ui/spinner';
 import { update as updateHandover } from '@/routes/settings/ai-assistant/handover-message';
 import { destroy, update } from '@/routes/settings/ai-assistant/key';
+import { update as updateMaxRooms } from '@/routes/settings/ai-assistant/max-quote-rooms';
 import { update as updateCap } from '@/routes/settings/ai-assistant/monthly-cap';
 
 /** The submit button inside a single input or text box. */
@@ -102,8 +103,8 @@ function RemoveKey() {
 }
 
 /**
- * Settings › AI assistant › General: the hotel's own OpenAI key, the monthly cap and the handover message. Each section
- * saves on its own. See docs/35-ai-assistant/01-overview.md#settings.
+ * Settings › AI assistant › General: the hotel's own OpenAI key, the monthly cap, the handover message and the max rooms
+ * in one chat quote. Each section saves on its own. See docs/35-ai-assistant/01-overview.md#settings.
  */
 export default function AiAssistantGeneral({
     settings,
@@ -247,6 +248,50 @@ export default function AiAssistantGeneral({
                                 </FieldDescription>
                                 <FieldError>
                                     {errors.handover_message}
+                                </FieldError>
+                            </Field>
+                        )}
+                    </SettingsSection>
+                    <SettingsSection
+                        form={updateMaxRooms.form()}
+                        title="Max rooms in one chat quote"
+                        icon={BedDouble}
+                        description="When a party needs more rooms than this, the assistant passes the chat to staff as a group booking."
+                        headerClassName="ps-2 pt-2"
+                        submitLabel="Save max rooms"
+                        submitInField
+                        contentClassName="grid gap-5 md:grid-cols-2"
+                    >
+                        {(errors, { processing }) => (
+                            <Field data-invalid={!!errors.max_quote_rooms}>
+                                <FieldLabel htmlFor="max_quote_rooms">
+                                    Max rooms
+                                </FieldLabel>
+                                <InputGroup>
+                                    <InputGroupInput
+                                        id="max_quote_rooms"
+                                        name="max_quote_rooms"
+                                        type="number"
+                                        min={1}
+                                        max={10}
+                                        step={1}
+                                        required
+                                        defaultValue={settings.maxQuoteRooms}
+                                        placeholder="e.g. 4"
+                                        aria-invalid={!!errors.max_quote_rooms}
+                                    />
+                                    <InputGroupAddon align="inline-end">
+                                        <SaveButton
+                                            label="Save max rooms"
+                                            processing={processing}
+                                        />
+                                    </InputGroupAddon>
+                                </InputGroup>
+                                <FieldDescription>
+                                    From 1 to 10. Set 1 to quote one room only.
+                                </FieldDescription>
+                                <FieldError>
+                                    {errors.max_quote_rooms}
                                 </FieldError>
                             </Field>
                         )}

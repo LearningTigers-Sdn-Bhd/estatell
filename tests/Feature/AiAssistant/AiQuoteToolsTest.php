@@ -95,7 +95,7 @@ test('CheckRoomsAndPrices names the current choice when that plan is not free', 
         ->and($result['current_choice_unavailable'])->toBe('Deluxe Double, Staff rate');
 });
 
-test('a quote with children keeps their ages, counts an older child as an adult and books them', function () {
+test('a quote saves its room 1 with the children\'s ages, counts an older child as an adult and books them', function () {
     $setup = conciergeQuoteSetup();
     PropertyAgeGroup::factory()->for($setup['property'])->create(['label' => 'Infant', 'min_age' => 0, 'max_age' => 3]);
     PropertyAgeGroup::factory()->for($setup['property'])->create(['label' => 'Child', 'min_age' => 4, 'max_age' => 11]);
@@ -104,13 +104,17 @@ test('a quote with children keeps their ages, counts an older child as an adult 
     $checked = json_decode((string) app(CheckRoomsAndPrices::class, ['property' => $setup['property']])->handle(new ToolRequest($input)), true);
     $sent = json_decode((string) app(SendQuoteLink::class, ['property' => $setup['property']])
         ->handle(new ToolRequest([...$input, 'room_type_id' => $setup['type']->id, 'rate_plan_id' => $setup['roomOnly']->id])), true);
-    $quote = ConciergeQuote::query()->with('children')->sole();
+    $quote = ConciergeQuote::query()->with('rooms.children')->sole();
+    $room = $quote->rooms->sole();
 
     expect($checked['adults'])->toBe(2)
         ->and($checked['child_ages'])->toBe([1])
         ->and($sent['child_ages'])->toBe([1])
-        ->and($quote->adults)->toBe(2)
-        ->and($quote->children->pluck('age')->all())->toBe([1]);
+        ->and($room->position)->toBe(1)
+        ->and($room->room_type_id)->toBe($setup['type']->id)
+        ->and($room->adults)->toBe(2)
+        ->and($room->line_total)->toBe($quote->quoted_total)
+        ->and($room->children->pluck('age')->all())->toBe([1]);
 
     bookQuote($setup['property'], $quote)->assertSessionHasNoErrors();
 
@@ -200,4 +204,97 @@ test('the instructions give today at the property', function () {
 
     expect(app(AssistantInstructions::class)->for($thread))->toContain('Today at the property is Wednesday 14 October 2026 (2026-10-14).')
         ->toContain('"nov" is November 2026, "jul" is July 2027. Never ask the guest which year.');
+});
+
+test('CheckRoomsAndPrices offers room sets and the age note when no single room fits', function () {
+    $setup = roomSetSetup();
+    PropertyAgeGroup::factory()->for($setup['property'])->create(['label' => 'Child', 'min_age' => 4, 'max_age' => 11]);
+    $tool = app(CheckRoomsAndPrices::class, ['property' => $setup['property']]);
+
+    $result = json_decode((string) $tool->handle(new ToolRequest(quoteToolInput(['child_ages' => [14]]))), true);
+    $typeId = $setup['type']->id;
+
+    expect($result['rooms'])->toBe([])
+        ->and($result['age_note'])->toBe('Guests aged 12 and above count as adults, so your child counts as an adult.')
+        ->and($result['note'])->toContain('room sets')
+        ->and($result['room_sets'])->toBe([[
+            'name' => '2× Deluxe Double',
+            'room_type_ids' => [$typeId, $typeId],
+            'rooms' => [
+                ['room_type_id' => $typeId, 'room' => 'Deluxe Double', 'adults' => 2, 'child_ages' => []],
+                ['room_type_id' => $typeId, 'room' => 'Deluxe Double', 'adults' => 1, 'child_ages' => []],
+            ],
+            'plans' => [
+                ['rate_plan_id' => $setup['roomOnly']->id, 'plan' => 'Room only', 'total' => '400.00', 'currency' => 'MYR', 'current_choice' => false],
+                ['rate_plan_id' => $setup['breakfast']->id, 'plan' => 'With breakfast', 'total' => '520.00', 'currency' => 'MYR', 'current_choice' => false],
+            ],
+        ]]);
+});
+
+test('the age note names no cut-off for an age between two groups, and every age without groups', function () {
+    $setup = conciergeQuoteSetup();
+    $tool = app(CheckRoomsAndPrices::class, ['property' => $setup['property']]);
+    $note = fn (array $ages = [8]): ?string => json_decode((string) $tool->handle(new ToolRequest(quoteToolInput(['adults' => 1, 'child_ages' => $ages]))), true)['age_note'];
+
+    expect($note())->toBe('Guests of every age count as adults, so your child counts as an adult.')
+        ->and($note([8, 10]))->toBe('Guests of every age count as adults, so your children count as adults.');
+
+    PropertyAgeGroup::factory()->for($setup['property'])->create(['label' => 'Infant', 'min_age' => 0, 'max_age' => 3]);
+    PropertyAgeGroup::factory()->for($setup['property'])->create(['label' => 'Teen', 'min_age' => 12, 'max_age' => 17]);
+
+    expect($note())->toBeNull();
+});
+
+test('CheckRoomsAndPrices hands over a party above the room limit, and offers no sets in the booking engine chat', function () {
+    $setup = roomSetSetup();
+    $setup['property']->settings->forceFill(['ai_max_quote_rooms' => 1])->save();
+
+    $result = json_decode((string) app(CheckRoomsAndPrices::class, ['property' => $setup['property']])->handle(new ToolRequest(quoteToolInput(['adults' => 3]))), true);
+
+    expect($result['room_sets'])->toBe([])
+        ->and($result['note'])->toContain('Hand over for a group booking');
+
+    $setup['property']->settings->forceFill(['ai_max_quote_rooms' => 4])->save();
+    $thread = AiThread::factory()->for($setup['property'])->create(['place' => AiPlace::BookingEngine]);
+
+    $result = json_decode((string) app(CheckRoomsAndPrices::class, ['property' => $setup['property'], 'thread' => $thread])->handle(new ToolRequest(quoteToolInput(['adults' => 3]))), true);
+
+    expect($result['room_sets'])->toBe([]);
+});
+
+test('SendQuoteLink books a room set the server works out again, and marks it the current choice', function () {
+    $setup = roomSetSetup();
+    $typeId = $setup['type']->id;
+    $thread = AiThread::factory()->for($setup['property'])->create();
+
+    $sent = json_decode((string) app(SendQuoteLink::class, ['property' => $setup['property']])
+        ->handle(new ToolRequest(quoteToolInput(['adults' => 3, 'room_type_ids' => [$typeId, $typeId], 'rate_plan_id' => $setup['breakfast']->id]))), true);
+    $quote = ConciergeQuote::query()->with('rooms')->sole();
+
+    expect($sent)->sent->toBeTrue()
+        ->room->toBe('2× Deluxe Double')
+        ->total->toBe('520.00')
+        ->rooms->toBe([
+            ['room' => 'Deluxe Double', 'adults' => 2, 'child_ages' => []],
+            ['room' => 'Deluxe Double', 'adults' => 1, 'child_ages' => []],
+        ])
+        ->and($quote->rooms->pluck('line_total')->all())->toBe(['260.00', '260.00']);
+
+    $quote->update(['ai_turn_id' => AiTurn::factory()->create(['ai_thread_id' => $thread->id])->id]);
+    $checked = json_decode((string) app(CheckRoomsAndPrices::class, ['property' => $setup['property'], 'thread' => $thread])->handle(new ToolRequest(quoteToolInput(['adults' => 3]))), true);
+
+    expect(array_column($checked['room_sets'][0]['plans'], 'current_choice'))->toBe([false, true])
+        ->and($checked['current_choice_unavailable'])->toBeNull();
+});
+
+test('SendQuoteLink refuses a room set that is not offered for the party', function () {
+    $setup = roomSetSetup();
+    $other = RoomType::factory()->for($setup['property'])->create();
+
+    $sent = json_decode((string) app(SendQuoteLink::class, ['property' => $setup['property']])
+        ->handle(new ToolRequest(quoteToolInput(['adults' => 3, 'room_type_ids' => [$setup['type']->id, $other->id], 'rate_plan_id' => $setup['breakfast']->id]))), true);
+
+    expect($sent['sent'])->toBeFalse()
+        ->and($sent['note'])->toContain('Check rooms again')
+        ->and(ConciergeQuote::query()->count())->toBe(0);
 });

@@ -42,6 +42,7 @@ test('the settings page and its routes answer 404 while the AI assistant feature
     $this->actingAs($owner)->get(route('settings.ai-assistant.index', $code))->assertNotFound();
     $this->actingAs($owner)->put(route('settings.ai-assistant.scopes.update', $code), ['scopes' => ['staff' => true]])->assertNotFound();
     $this->actingAs($owner)->put(route('settings.ai-assistant.handover-message.update', $code), ['handover_message' => 'Hi'])->assertNotFound();
+    $this->actingAs($owner)->put(route('settings.ai-assistant.max-quote-rooms.update', $code), ['max_quote_rooms' => 2])->assertNotFound();
 });
 
 test('the settings page needs settings.manage and is scoped to the property', function () {
@@ -81,6 +82,7 @@ test('each tab shows only its own allowed scopes whose feature is on', function 
             ->component('settings/ai-assistant/general')
             ->missing('settings.scopes')
             ->where('settings.handoverMessage', null)
+            ->where('settings.maxQuoteRooms', 4)
             ->where('settings.defaultHandoverMessage', "Good question! I've passed this to our front desk so they can help you personally. You can also contact them directly."));
 });
 
@@ -132,6 +134,34 @@ test('the hotel saves the handover message, and blank clears it', function () {
     $this->actingAs($owner)->put($url, ['handover_message' => ''])->assertRedirect();
     expect($property->settings()->first()->ai_handover_message)->toBeNull()
         ->and(Activity::query()->where('event', 'ai-assistant.handover-message-saved')->count())->toBe(2);
+});
+
+test('the hotel sets the max rooms in one chat quote, and an unchanged value logs nothing', function () {
+    ['owner' => $owner, 'property' => $property] = aiAssistantSetup();
+    $url = route('settings.ai-assistant.max-quote-rooms.update', $property->code);
+
+    $this->actingAs($owner)->put($url, ['max_quote_rooms' => 2])->assertRedirect();
+    $this->actingAs($owner)->put($url, ['max_quote_rooms' => 2])->assertRedirect();
+
+    expect($property->settings()->first()->ai_max_quote_rooms)->toBe(2)
+        ->and(Activity::query()->where('event', 'ai-assistant.max-quote-rooms-set')->count())->toBe(1);
+});
+
+test('the max rooms in one chat quote must be 1 to 10', function (mixed $value) {
+    ['owner' => $owner, 'property' => $property] = aiAssistantSetup();
+
+    $this->actingAs($owner)
+        ->put(route('settings.ai-assistant.max-quote-rooms.update', $property->code), ['max_quote_rooms' => $value])
+        ->assertSessionHasErrors('max_quote_rooms');
+})->with([0, 11, 2.5, '', null]);
+
+test('only staff with settings.manage set the max rooms in one chat quote', function () {
+    ['property' => $property] = aiAssistantSetup();
+    $staff = User::factory()->for($property)->withPermissions([PermissionEnum::ReservationsView])->create();
+
+    $this->actingAs($staff)
+        ->put(route('settings.ai-assistant.max-quote-rooms.update', $property->code), ['max_quote_rooms' => 2])
+        ->assertForbidden();
 });
 
 test('a scope is on only with the feature, its required feature and place, both layers, and a key', function () {
