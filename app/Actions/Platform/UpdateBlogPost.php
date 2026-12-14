@@ -16,11 +16,13 @@ class UpdateBlogPost
      * Save changes and render the HTML again. The slug changes only while the post has never been published, so a link
      * that search engines or readers already have keeps working.
      *
-     * @param  array{title: string, slug?: string|null, excerpt: string, body_markdown: string, seo_title?: string|null, seo_description?: string|null}  $data
+     * @param  array{title: string, slug?: string|null, excerpt: string, body_markdown?: string|null, seo_title?: string|null, seo_description?: string|null}  $data
      */
     public function __invoke(User $admin, BlogPost $post, array $data): BlogPost
     {
-        return DB::transaction(function () use ($admin, $post, $data): BlogPost {
+        $markdown = $data['body_markdown'] ?? '';
+
+        return DB::transaction(function () use ($admin, $post, $data, $markdown): BlogPost {
             $post = BlogPost::query()->lockForUpdate()->findOrFail($post->id);
 
             $slug = $post->published_at === null && filled($data['slug'] ?? null) && $data['slug'] !== $post->slug
@@ -31,8 +33,8 @@ class UpdateBlogPost
                 'title' => $data['title'],
                 'slug' => $slug,
                 'excerpt' => $data['excerpt'],
-                'body_markdown' => $data['body_markdown'],
-                'body_html' => $this->markdown->toHtml($data['body_markdown']),
+                'body_markdown' => $markdown,
+                'body_html' => $this->markdown->toHtml($markdown),
                 'seo_title' => $data['seo_title'] ?? null,
                 'seo_description' => $data['seo_description'] ?? null,
             ]);

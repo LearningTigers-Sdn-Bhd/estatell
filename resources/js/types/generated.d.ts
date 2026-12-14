@@ -3880,6 +3880,29 @@ export type AcceptPartnerInvitationData = {
 name: string,
 password: string,
 };
+export type AdminBlogPostData = {
+id: number,
+title: string,
+slug: string,
+slugLocked: boolean,
+excerpt: string,
+bodyMarkdown: string,
+seoTitle: string | null,
+seoDescription: string | null,
+status: App.Data.Shared.BadgeData,
+published: boolean,
+publishedAt: string | null,
+coverUrl: string | null,
+updatedAt: string,
+};
+export type AdminBlogPostRowData = {
+id: number,
+title: string,
+slug: string,
+status: App.Data.Shared.BadgeData,
+publishedAt: string | null,
+updatedAt: string,
+};
 export type AdminContactEnquiryRowData = {
 id: number,
 receivedAt: string,
@@ -8014,6 +8037,7 @@ export type AuditStep = 'claim_business_date' | 'resolve_missed_arrivals' | 'res
 export type AuditStepStatus = 'running' | 'completed' | 'failed';
 export type AuditTrigger = 'scheduled' | 'manual';
 export type BillingMode = 'master_pays' | 'master_pays_all' | 'each_pays';
+export type BlogPostPublishRefusal = 'already_published' | 'no_text';
 export type BlogPostStatus = 'draft' | 'published';
 export type BookableOnlineResult = 'saved' | 'not-available' | 'last-plan';
 export type BookingChangeKind = 'new' | 'cancellation' | 'amendment' | 'no-show';

@@ -11,6 +11,7 @@ use App\Enums\AiThreadStatus;
 use App\Enums\ArInvoiceStatus;
 use App\Enums\ArrivalImportOutcome;
 use App\Enums\AuditStatus;
+use App\Enums\BlogPostStatus;
 use App\Enums\BookingChangeKind;
 use App\Enums\BookingEngineMode;
 use App\Enums\ChannelAlertEvent;
@@ -247,6 +248,11 @@ class BadgeData extends Data
     }
 
     public static function fromGuestEmailSendStatus(GuestEmailSendStatus $status): self
+    {
+        return new self($status->value, $status->label(), $status->tone());
+    }
+
+    public static function fromBlogPostStatus(BlogPostStatus $status): self
     {
         return new self($status->value, $status->label(), $status->tone());
     }

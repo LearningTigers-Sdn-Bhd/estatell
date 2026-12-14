@@ -46,6 +46,8 @@ class BlogPost extends Model implements HasMedia
 
     public const array IMAGE_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
+    public const array IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp'];
+
     /**
      * @return array<string, string>
      */
@@ -82,6 +84,8 @@ class BlogPost extends Model implements HasMedia
     public function registerMediaConversions(?Media $media = null): void
     {
         $this->addMediaConversion('thumb')->performOnCollections(self::COVER)->nonQueued()->width(400);
-        $this->addMediaConversion('web')->performOnCollections(self::COVER, self::IMAGES)->width(1600);
+        $this->addMediaConversion('web')->performOnCollections(self::COVER)->width(1600);
+        // Inline images: the editor puts this URL in the Markdown right after the upload, so it must exist at once.
+        $this->addMediaConversion('inline')->performOnCollections(self::IMAGES)->nonQueued()->width(1600);
     }
 }

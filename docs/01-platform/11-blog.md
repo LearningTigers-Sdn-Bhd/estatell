@@ -34,7 +34,7 @@ Platform admins write posts for the public blog at `/blog`. Posts help hotel own
 | `status`          | string(20)  | `BlogPostStatus`: `draft`, `published`. Default `draft`.           |
 | `published_at`    | timestamp   | Set on the first publish. A CHECK refuses `published` without it.  |
 
-Media collections on `BlogPost`: `cover` (one file, `thumb` 400 px and `web` 1600 px) and `images` (inline, `web` 1600 px). JPEG, PNG or WebP, up to 5 MB, on the public media disk.
+Media collections on `BlogPost`: `cover` (one file, `thumb` 400 px and `web` 1600 px) and `images` (inline, `inline` 1600 px, made at upload so the URL works at once). JPEG, PNG or WebP, up to 5 MB, on the public media disk.
 
 `BlogPost::published()` is what the public sees: status `published` and `published_at` in the past.
 
@@ -51,12 +51,48 @@ Media collections on `BlogPost`: `cover` (one file, `thumb` 400 px and `web` 160
 
 All in `app/Actions/Platform/`. Each writes an activity log entry with the admin as causer.
 
-| Action              | What it does                                                                                                   | Event                   |
-| ------------------- | -------------------------------------------------------------------------------------------------------------- | ----------------------- |
-| `CreateBlogPost`    | Saves a draft. With no slug, `BlogPostSlug` makes one from the title and adds `-2`, `-3` when it is taken.     | `blog-post.created`     |
-| `UpdateBlogPost`    | Saves changes and renders the HTML again. The slug changes only while the post was never published.            | `blog-post.updated`     |
-| `PublishBlogPost`   | Draft to published. The first publish sets `published_at`; a later publish keeps it. Already published: false. | `blog-post.published`   |
-| `UnpublishBlogPost` | Published to draft. Keeps `published_at` and the slug. Already a draft: false.                                 | `blog-post.unpublished` |
-| `DeleteBlogPost`    | Deletes the post and its images. The log keeps the slug.                                                       | `blog-post.deleted`     |
+| Action                | What it does                                                                                                                                                                               | Event                      |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------- |
+| `CreateBlogPost`      | Saves a draft from a title and excerpt. The body may come later. With no slug, `BlogPostSlug` makes one from the title and adds `-2`, `-3` when it is taken.                               | `blog-post.created`        |
+| `UpdateBlogPost`      | Saves changes and renders the HTML again. The slug changes only while the post was never published.                                                                                        | `blog-post.updated`        |
+| `PublishBlogPost`     | Draft to published. The first publish sets `published_at`; a later publish keeps it. Returns a `BlogPostPublishRefusal` instead: `already_published`, or `no_text` when the body is empty. | `blog-post.published`      |
+| `UnpublishBlogPost`   | Published to draft. Keeps `published_at` and the slug. Already a draft: false.                                                                                                             | `blog-post.unpublished`    |
+| `DeleteBlogPost`      | Deletes the post and its images. The log keeps the slug.                                                                                                                                   | `blog-post.deleted`        |
+| `UploadBlogPostCover` | Stores the cover, replacing the one before it.                                                                                                                                             | `blog-post.cover-uploaded` |
+| `RemoveBlogPostCover` | Removes the cover. No cover: false.                                                                                                                                                        | `blog-post.cover-removed`  |
+| `UploadBlogPostImage` | Stores an image for the body and returns its `inline` URL.                                                                                                                                 | `blog-post.image-uploaded` |
 
 Why the slug locks: once a post was public, search engines and readers have its link. Changing it would break the link.
+
+## Admin pages
+
+Platform admins only (`can:admin`). Every write route carries `support.2fa`. The sidebar item is **Blog**, in the Content group.
+
+| Route                                   | Name                      | What it does                                                      |
+| --------------------------------------- | ------------------------- | ----------------------------------------------------------------- |
+| `GET /admin/blog`                       | `admin.blog.index`        | The list                                                          |
+| `POST /admin/blog`                      | `admin.blog.store`        | New draft from the New post dialog, then opens the editor         |
+| `GET /admin/blog/{id}`                  | `admin.blog.edit`         | The editor                                                        |
+| `PUT /admin/blog/{id}`                  | `admin.blog.update`       | Save the post                                                     |
+| `DELETE /admin/blog/{id}`               | `admin.blog.destroy`      | Delete for good                                                   |
+| `POST /admin/blog/{id}/publish`         | `admin.blog.publish`      | Publish, or a toast with the refusal                              |
+| `POST /admin/blog/{id}/unpublish`       | `admin.blog.unpublish`    | Back to draft                                                     |
+| `POST`, `DELETE /admin/blog/{id}/cover` | `admin.blog.cover.*`      | Upload or remove the cover                                        |
+| `POST /admin/blog/{id}/images`          | `admin.blog.images.store` | Upload an inline image. Answers JSON `{ url }`, not a page visit. |
+
+**List** (`admin/blog/index`): every post loads once, newest change first; search by title or URL filters in the browser. Columns: post (title and `/blog/{slug}`), status, published date, last changed. The title opens the editor. The ⋯ menu has Edit, Publish or Move to draft, and Delete (AlertDialog that names the post).
+
+**New post** is a Dialog with Title and Excerpt. It creates a draft and opens the editor.
+
+**Editor** (`admin/blog/edit`), a fixed-height `Workspace`:
+
+- Header: title, status badge, back to Blog, **Publish** or **Move to draft** (off while there are unsaved changes), and ⋯ › Delete post.
+- Main panel: Title, Excerpt and Text. Text has two tabs, **Rich text** (Tiptap with a toolbar: heading, subheading, bold, italic, strikethrough, inline code, link, bulleted and numbered lists, quote, code block, divider, image, undo, redo) and **Markdown** (a plain textarea). Both edit the same Markdown. Opening a post never marks it as changed.
+- Rail: **Cover image** (saves as soon as a file is picked), and **Address and search**: URL (locked once published), Search title (70 characters, empty uses the title) and Search description (160 characters, empty uses the excerpt).
+- The floating Save bar and the unsaved changes guard, as on Settings › Emails.
+- An inline image gets the file name as its alt text.
+- The text is limited to 100,000 characters of Markdown.
+
+Text styles live in the `.blog-prose` class in `resources/css/app.css`, so the editor and the public post look the same.
+
+Inline images stay with the post until it is deleted, even when the text no longer uses them. The editor page loads Tiptap in its own chunk (about 160 kB gzipped); no other page loads it.

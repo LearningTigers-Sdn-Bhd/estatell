@@ -167,7 +167,7 @@ Planned on 2026-12-14. Branch `feat/blog`, one branch for all items. Docs: [Blog
 
 - [x] `chore(deps): add tiptap editor packages` — `@tiptap/react`, `@tiptap/pm`, `@tiptap/starter-kit`, `@tiptap/markdown`, `@tiptap/extension-image`.
 - [x] `feat(blog): store blog posts as markdown` — `blog_posts`, `BlogPost`, `BlogPostStatus`, `BlogMarkdown`, `BlogPostSlug` and the Create, Update, Publish, Unpublish and Delete Actions. Docs: [Data](01-platform/11-blog.md#data).
-- [ ] `feat(admin): write blog posts in a rich text editor` — `/admin/blog` list and edit pages, the Tiptap editor with Rich text and Markdown tabs, cover and inline image uploads, the sidebar item. Needs: store blog posts as markdown.
+- [x] `feat(admin): write blog posts in a rich text editor` — `/admin/blog` list and edit pages, the Tiptap editor with Rich text and Markdown tabs, cover and inline image uploads, the sidebar item. Docs: [Admin pages](01-platform/11-blog.md#admin-pages).
 - [ ] `feat(admin): import and export blog posts as md files` — `.md` upload with front matter, `.md` download. Needs: the editor item.
 - [ ] `feat(blog): public blog pages for search engines` — `/blog` and `/blog/{slug}` with SSR, "Estatell Team", a table of contents, BlogPosting data, share images, robots.txt, sitemap and llms.txt, navbar and footer links. Needs: store blog posts as markdown.
 
@@ -374,6 +374,7 @@ Topics on hold. Each one needs a planning session and its docs before it gets co
 
 | Commit     | Subject                                                                              |
 | ---------- | ------------------------------------------------------------------------------------ |
+| `43cade04` | feat(blog): store blog posts as markdown                                             |
 | `b1c7f595` | chore(deps): add tiptap editor packages                                              |
 | `e4531a85` | feat(platform): add the admin dashboard                                              |
 | `e880da86` | feat(platform): group the admin sidebar                                              |

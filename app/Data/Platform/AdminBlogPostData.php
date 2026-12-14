@@ -1,0 +1,52 @@
+<?php
+
+namespace App\Data\Platform;
+
+use App\Data\Shared\BadgeData;
+use App\Enums\BlogPostStatus;
+use App\Models\BlogPost;
+use Spatie\LaravelData\Data;
+
+/**
+ * A blog post on the admin edit page. `slugLocked` is true once the post has been published, because its link is public.
+ * `updatedAt` changes on each save, so the page can start the form again from the saved copy.
+ */
+class AdminBlogPostData extends Data
+{
+    public function __construct(
+        public int $id,
+        public string $title,
+        public string $slug,
+        public bool $slugLocked,
+        public string $excerpt,
+        public string $bodyMarkdown,
+        public ?string $seoTitle,
+        public ?string $seoDescription,
+        public BadgeData $status,
+        public bool $published,
+        public ?string $publishedAt,
+        public ?string $coverUrl,
+        public string $updatedAt,
+    ) {}
+
+    public static function fromModel(BlogPost $post): self
+    {
+        $cover = $post->getFirstMedia(BlogPost::COVER);
+
+        return new self(
+            id: $post->id,
+            title: $post->title,
+            slug: $post->slug,
+            slugLocked: $post->published_at !== null,
+            excerpt: $post->excerpt,
+            bodyMarkdown: $post->body_markdown,
+            seoTitle: $post->seo_title,
+            seoDescription: $post->seo_description,
+            status: BadgeData::fromBlogPostStatus($post->status),
+            published: $post->status === BlogPostStatus::Published,
+            publishedAt: $post->published_at?->format('Y-m-d H:i'),
+            coverUrl: $cover?->getUrl('thumb'),
+            updatedAt: $post->updated_at?->format('Y-m-d H:i:s') ?? '',
+        );
+    }
+}

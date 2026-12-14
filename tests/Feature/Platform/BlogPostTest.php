@@ -5,6 +5,7 @@ use App\Actions\Platform\DeleteBlogPost;
 use App\Actions\Platform\PublishBlogPost;
 use App\Actions\Platform\UnpublishBlogPost;
 use App\Actions\Platform\UpdateBlogPost;
+use App\Enums\BlogPostPublishRefusal;
 use App\Enums\BlogPostStatus;
 use App\Models\BlogPost;
 use App\Models\User;
@@ -90,7 +91,7 @@ test('publishing sets the publish time once and keeps it when published again', 
     $admin = User::factory()->admin()->create();
     $post = BlogPost::factory()->create();
 
-    expect(app(PublishBlogPost::class)($admin, $post))->toBeTrue();
+    expect(app(PublishBlogPost::class)($admin, $post))->toBeNull();
     $firstPublishedAt = $post->refresh()->published_at;
     expect($post->status)->toBe(BlogPostStatus::Published)->and($firstPublishedAt)->toEqual(now());
 
@@ -108,10 +109,19 @@ test('publishing a published post or unpublishing a draft changes nothing', func
     $published = BlogPost::factory()->published()->create();
     $draft = BlogPost::factory()->create();
 
-    expect(app(PublishBlogPost::class)($admin, $published))->toBeFalse()
+    expect(app(PublishBlogPost::class)($admin, $published))->toBe(BlogPostPublishRefusal::AlreadyPublished)
         ->and(app(UnpublishBlogPost::class)($admin, $draft))->toBeFalse();
     $this->assertDatabaseMissing('activity_log', ['event' => 'blog-post.published']);
     $this->assertDatabaseMissing('activity_log', ['event' => 'blog-post.unpublished']);
+});
+
+test('a post with no text cannot be published', function () {
+    $admin = User::factory()->admin()->create();
+    $post = app(CreateBlogPost::class)($admin, ['title' => 'Coming soon', 'excerpt' => 'Soon.']);
+
+    expect(app(PublishBlogPost::class)($admin, $post))->toBe(BlogPostPublishRefusal::NoText)
+        ->and($post->refresh()->status)->toBe(BlogPostStatus::Draft);
+    $this->assertDatabaseMissing('activity_log', ['event' => 'blog-post.published']);
 });
 
 test('the public scope shows only published posts', function () {

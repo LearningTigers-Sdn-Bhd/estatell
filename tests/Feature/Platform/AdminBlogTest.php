@@ -1,0 +1,195 @@
+<?php
+
+use App\Enums\BlogPostStatus;
+use App\Models\BlogPost;
+use App\Models\User;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Inertia\Testing\AssertableInertia as Assert;
+
+beforeEach(function () {
+    Storage::fake(config('filesystems.public_media'));
+});
+
+test('an admin sees every post on the blog list', function () {
+    BlogPost::factory()->published()->create(['title' => 'Live post']);
+    BlogPost::factory()->create(['title' => 'Draft post']);
+
+    $this->actingAs(User::factory()->admin()->create())
+        ->get(route('admin.blog.index'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('admin/blog/index')
+            ->has('posts', 2)
+        );
+});
+
+test('an admin starts a draft and lands in the editor', function () {
+    $this->actingAs(User::factory()->admin()->create())
+        ->post(route('admin.blog.store'), ['title' => 'Direct bookings in 2027', 'excerpt' => 'What changes.'])
+        ->assertRedirect(route('admin.blog.edit', BlogPost::query()->sole()));
+
+    expect(BlogPost::query()->sole())
+        ->slug->toBe('direct-bookings-in-2027')
+        ->status->toBe(BlogPostStatus::Draft);
+});
+
+test('a new draft needs a title and an excerpt', function () {
+    $this->actingAs(User::factory()->admin()->create())
+        ->post(route('admin.blog.store'), ['title' => '', 'excerpt' => ''])
+        ->assertSessionHasErrors(['title', 'excerpt']);
+
+    expect(BlogPost::query()->count())->toBe(0);
+});
+
+test('the editor gets the post with its markdown', function () {
+    $post = BlogPost::factory()->create(['body_markdown' => '## Hello']);
+
+    $this->actingAs(User::factory()->admin()->create())
+        ->get(route('admin.blog.edit', $post))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('admin/blog/edit')
+            ->where('post.bodyMarkdown', '## Hello')
+            ->where('post.slugLocked', false)
+            ->where('post.coverUrl', null)
+            ->where('imageMaxKb', BlogPost::IMAGE_MAX_KB)
+        );
+});
+
+test('saving the editor renders the HTML again', function () {
+    $post = BlogPost::factory()->create();
+
+    $this->actingAs(User::factory()->admin()->create())
+        ->put(route('admin.blog.update', $post), [
+            'title' => 'New title',
+            'slug' => 'new-title',
+            'excerpt' => 'New excerpt.',
+            'body_markdown' => '**Bold** words',
+            'seo_title' => '',
+            'seo_description' => 'For search.',
+        ])
+        ->assertRedirect(route('admin.blog.edit', $post))
+        ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Post saved.']);
+
+    expect($post->refresh())
+        ->title->toBe('New title')
+        ->slug->toBe('new-title')
+        ->body_html->toContain('<strong>Bold</strong>')
+        ->seo_title->toBeNull()
+        ->seo_description->toBe('For search.');
+});
+
+test('a slug must be lower case with dashes and not used by another post', function () {
+    BlogPost::factory()->create(['slug' => 'taken']);
+    $post = BlogPost::factory()->create();
+    $admin = User::factory()->admin()->create();
+
+    $this->actingAs($admin)
+        ->put(route('admin.blog.update', $post), ['title' => 'T', 'excerpt' => 'E', 'slug' => 'Not OK!'])
+        ->assertSessionHasErrors(['slug' => 'Use lower-case letters, numbers and single dashes only.']);
+
+    $this->actingAs($admin)
+        ->put(route('admin.blog.update', $post), ['title' => 'T', 'excerpt' => 'E', 'slug' => 'taken'])
+        ->assertSessionHasErrors(['slug' => 'Another post already uses this URL.']);
+});
+
+test('publishing an empty post shows why it was refused', function () {
+    $post = BlogPost::factory()->create(['body_markdown' => '']);
+
+    $this->actingAs(User::factory()->admin()->create())
+        ->post(route('admin.blog.publish', $post))
+        ->assertInertiaFlash('toast', ['type' => 'error', 'message' => 'Write the post before you publish it.']);
+
+    expect($post->refresh()->status)->toBe(BlogPostStatus::Draft);
+});
+
+test('an admin publishes a post and moves it back to draft', function () {
+    $post = BlogPost::factory()->create();
+    $admin = User::factory()->admin()->create();
+
+    $this->actingAs($admin)
+        ->post(route('admin.blog.publish', $post))
+        ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Post published.']);
+    expect($post->refresh()->status)->toBe(BlogPostStatus::Published);
+
+    $this->actingAs($admin)
+        ->post(route('admin.blog.unpublish', $post))
+        ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Post moved back to draft.']);
+    expect($post->refresh()->status)->toBe(BlogPostStatus::Draft);
+});
+
+test('an admin uploads and removes the cover image', function () {
+    $post = BlogPost::factory()->create();
+    $admin = User::factory()->admin()->create();
+
+    $this->actingAs($admin)
+        ->post(route('admin.blog.cover.store', $post), ['image' => UploadedFile::fake()->image('cover.jpg', 1600, 900)])
+        ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Cover image uploaded.']);
+    expect($post->refresh()->getMedia(BlogPost::COVER))->toHaveCount(1);
+
+    $this->actingAs($admin)
+        ->delete(route('admin.blog.cover.destroy', $post))
+        ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Cover image removed.']);
+    expect($post->refresh()->getMedia(BlogPost::COVER))->toHaveCount(0);
+});
+
+test('a file that is not an image is refused', function () {
+    $post = BlogPost::factory()->create();
+
+    $this->actingAs(User::factory()->admin()->create())
+        ->post(route('admin.blog.cover.store', $post), ['image' => UploadedFile::fake()->create('notes.pdf', 10, 'application/pdf')])
+        ->assertSessionHasErrors(['image' => 'The image must be a JPEG, PNG or WebP file.']);
+
+    expect($post->refresh()->getMedia(BlogPost::COVER))->toHaveCount(0);
+});
+
+test('an image for the post body comes back as a URL for the markdown', function () {
+    $post = BlogPost::factory()->create();
+
+    $url = $this->actingAs(User::factory()->admin()->create())
+        ->post(route('admin.blog.images.store', $post), ['image' => UploadedFile::fake()->image('room.png', 2000, 1200)])
+        ->assertOk()
+        ->json('url');
+
+    expect($url)->toBe($post->refresh()->getFirstMedia(BlogPost::IMAGES)->getUrl('inline'));
+});
+
+test('an admin deletes a post', function () {
+    $post = BlogPost::factory()->create();
+
+    $this->actingAs(User::factory()->admin()->create())
+        ->delete(route('admin.blog.destroy', $post))
+        ->assertRedirect(route('admin.blog.index'))
+        ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Post deleted.']);
+
+    $this->assertModelMissing($post);
+});
+
+test('blog writes require support two factor when enabled', function () {
+    config(['estatell.support_require_two_factor' => true]);
+    $post = BlogPost::factory()->create();
+
+    $this->actingAs(User::factory()->admin()->create())
+        ->from(route('admin.blog.edit', $post))
+        ->post(route('admin.blog.publish', $post))
+        ->assertInertiaFlash('toast', ['type' => 'error', 'message' => 'Two-factor required for this action.']);
+
+    expect($post->refresh()->status)->toBe(BlogPostStatus::Draft);
+});
+
+test('staff and guests cannot reach the blog admin', function () {
+    $post = BlogPost::factory()->create();
+
+    $this->get(route('admin.blog.index'))->assertRedirect(route('login'));
+
+    $this->actingAs(User::factory()->create());
+    $this->get(route('admin.blog.index'))->assertNotFound();
+    $this->get(route('admin.blog.edit', $post))->assertNotFound();
+    $this->post(route('admin.blog.store'), ['title' => 'T', 'excerpt' => 'E'])->assertNotFound();
+    $this->post(route('admin.blog.publish', $post))->assertNotFound();
+    $this->delete(route('admin.blog.destroy', $post))->assertNotFound();
+    $this->post(route('admin.blog.images.store', $post), ['image' => UploadedFile::fake()->image('x.jpg')])->assertNotFound();
+
+    expect($post->refresh()->status)->toBe(BlogPostStatus::Draft);
+});
