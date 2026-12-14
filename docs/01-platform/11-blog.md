@@ -179,6 +179,17 @@ Both live in the editor header's ⋯ menu, above Delete post: **Import .md file*
 - Links: Blog in the landing navbar (desktop and mobile) and in the landing footer.
 - Covers and inline images are on the public media disk under `blog/` (`BlogMediaPathGenerator`, set in `media-library.custom_path_generators`). Production uses the `public` disk, so they are served from `/storage/blog/`. robots.txt allows only that folder, so Google can show blog images, while booking site photos stay out of image search.
 
+## Starter posts
+
+`BlogPostSeeder` seeds the blog's first posts. Run it by hand (`php artisan db:seed --class=BlogPostSeeder`); `DatabaseSeeder` does not call it.
+
+- Three categories: `operations`, `direct-bookings` and `guest-experience`, with three published posts each.
+- Each post is a `.md` file in `database/seeders/blog/{category}/{slug}.md`, in the [import format](#import-and-export). Edit the file, or import it in the admin.
+- Posts take turns by category, four days apart, published at 09:00 Malaysia time.
+- Safe to run again: an existing category or post slug is left as it is.
+- Each post teaches first. At most one sentence at the end names Estatell and links to one service page. No prices, fees, statistics or claims about automatic rates.
+- `tests/Feature/Seeders/BlogPostSeederTest.php` checks every file against the Details tab rules and allows only `/services/{slug}` links.
+
 ## Build plan
 
 | #   | Commit                                                             | Status           |
@@ -206,6 +217,7 @@ Both live in the editor header's ⋯ menu, above Delete post: **Import .md file*
 | 21  | `feat(admin): pick or add a blog category from the editor`         | Done, `b14a5969` |
 | 22  | `feat(blog): show blog categories on the public blog`              | Done             |
 | 23  | `fix(blog): render the blog pages on the server`                   | Done             |
+| 24  | `chore(blog): seed starter posts in three categories`              | Done             |
 
 Status on 2026-12-14:
 
