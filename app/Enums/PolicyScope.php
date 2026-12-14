@@ -3,7 +3,8 @@
 namespace App\Enums;
 
 /**
- * Which nights a room revenue policy charges.
+ * Which nights a room revenue policy charges. Nightly is for no-show only: each night the guest misses is charged on
+ * its own, and the rest of the stay stays held until the guest arrives or the last night passes.
  */
 enum PolicyScope: string
 {
@@ -11,6 +12,7 @@ enum PolicyScope: string
     case WholeStay = 'whole_stay';
     case UnusedNights = 'unused_nights';
     case OneCharge = 'one_charge';
+    case Nightly = 'nightly';
 
     public function label(): string
     {
@@ -19,6 +21,7 @@ enum PolicyScope: string
             self::WholeStay => __('Whole stay'),
             self::UnusedNights => __('Unused nights'),
             self::OneCharge => __('One charge'),
+            self::Nightly => __('Nightly'),
         };
     }
 
@@ -30,7 +33,7 @@ enum PolicyScope: string
     public static function allowedFor(SystemTransactionCode $code): array
     {
         return match ($code) {
-            SystemTransactionCode::NoShowRevenue,
+            SystemTransactionCode::NoShowRevenue => [self::Nightly, self::WholeStay],
             SystemTransactionCode::CancellationRevenue => [self::FirstNight, self::WholeStay],
             SystemTransactionCode::EarlyDepartureRevenue => [self::UnusedNights],
             SystemTransactionCode::LateCheckoutRevenue => [self::OneCharge],

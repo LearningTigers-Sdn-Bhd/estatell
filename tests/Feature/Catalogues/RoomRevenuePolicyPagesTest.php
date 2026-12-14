@@ -60,7 +60,7 @@ test('each policy tab renders its form, options and a free preview', function (s
             ->where('navigation.active', 'products')
             ->tap(fn (Assert $page) => expect(navItem($page, 'products', 'Room revenue')['active'])->toBeTrue()));
 })->with([
-    'no-show' => ['no-show', ['first_night', 'whole_stay']],
+    'no-show' => ['no-show', ['nightly', 'whole_stay']],
     'cancellation' => ['cancellation', ['first_night', 'whole_stay']],
     'early departure' => ['early-departure', ['unused_nights']],
     'late check-out' => ['late-checkout', ['one_charge']],
@@ -135,7 +135,7 @@ test('the example separates included taxes from the policy charge', function () 
     $property = policyProperty($owner);
     $property->taxes()->where('code', 'SST')->update(['is_inclusive' => true]);
 
-    $this->actingAs($owner)->postJson(route('settings.room-revenue.policies.preview', [$property->code, 'no-show']), policyInput(['charge_mode' => 'fixed_amount', 'amount' => '108']))
+    $this->actingAs($owner)->postJson(route('settings.room-revenue.policies.preview', [$property->code, 'no-show']), policyInput(['charge_mode' => 'fixed_amount', 'amount' => '108', 'applies_to' => 'nightly']))
         ->assertJsonPath('lines.0.net', '108.00')
         ->assertJsonPath('lines.0.taxBreakdown.localNet', '100.00')
         ->assertJsonPath('lines.0.taxBreakdown.lines.0.inclusive', true)
@@ -268,10 +268,10 @@ test('turning own taxes off links the code to the Taxes tab selection again', fu
     $property = policyProperty($owner);
     $sst = $property->taxes()->where('code', 'SST')->sole();
     $url = route('settings.room-revenue.policies.update', [$property->code, 'no-show']);
-    $this->actingAs($owner)->put($url, policyInput(['own_taxes' => true, 'tax_ids' => []]));
+    $this->actingAs($owner)->put($url, policyInput(['own_taxes' => true, 'tax_ids' => [], 'applies_to' => 'nightly']));
     expect(codeTaxIds($property, SystemTransactionCode::NoShowRevenue))->toBe([]);
 
-    $this->put($url, policyInput(['own_taxes' => false, 'tax_ids' => [999]]))->assertSessionHasNoErrors();
+    $this->put($url, policyInput(['own_taxes' => false, 'tax_ids' => [999], 'applies_to' => 'nightly']))->assertSessionHasNoErrors();
 
     expect(codeTaxIds($property, SystemTransactionCode::NoShowRevenue))->toBe([$sst->id])
         ->and($property->roomRevenuePolicies()->where('code', SystemTransactionCode::NoShowRevenue->value)->sole()->own_taxes)->toBeFalse();
@@ -308,4 +308,17 @@ test('the preview uses the unsaved own taxes', function () {
         ->assertJsonPath('lines.0.foreignTotal', '310.00')
         ->assertJsonPath('lines.0.taxBreakdown.lines.0.localAmount', null)
         ->assertJsonPath('lines.0.taxBreakdown.lines.0.foreignAmount', '10.00');
+});
+
+test('a nightly no-show example shows one missed night and a guest who never comes', function () {
+    $owner = User::factory()->owner()->create();
+    $property = policyProperty($owner);
+
+    $this->actingAs($owner)->postJson(route('settings.room-revenue.policies.preview', [$property->code, 'no-show']), policyInput(['charge_mode' => 'fixed_amount', 'amount' => '40', 'applies_to' => 'nightly', 'own_taxes' => true, 'tax_ids' => []]))
+        ->assertJsonPath('lines.0.label', 'Guest misses night 1 and arrives on night 2')
+        ->assertJsonPath('lines.0.net', '40.00')
+        ->assertJsonPath('lines.0.steps.0', 'Fixed fee × 1 missed night = MYR 40.00.')
+        ->assertJsonPath('lines.1.label', 'Guest does not arrive on any night')
+        ->assertJsonPath('lines.1.net', '120.00')
+        ->assertJsonPath('lines.1.steps.0', 'Fixed fee × 3 missed nights = MYR 120.00.');
 });

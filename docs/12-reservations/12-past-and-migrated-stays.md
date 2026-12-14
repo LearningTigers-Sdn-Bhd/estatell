@@ -112,6 +112,8 @@ Entering a past stay changes no closed night audit. Its occupancy stays out of t
 
 With **Keep as late arrival**, a unit due on the 8th that checks in on the 10th today gets only the nights from the 10th. `CheckInUnit` now calls `PostMissedNights` after the check-in, so the 8th and 9th post too, each with its own service date. This closes a gap: before this change those nights were never charged (a test showed it, then the fix closed it).
 
+A night marked `no_show` by a [Nightly no-show](../06-catalogues/06-room-revenue.md#nightly-no-show) is skipped: its no-show fee already covers it.
+
 Staff who do not want to charge the missed nights reverse them on the folio, or use Change dates before check-in. No new choice is added to the check-in Dialog.
 
 ## Migrated stay

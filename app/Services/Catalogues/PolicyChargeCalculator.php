@@ -27,7 +27,7 @@ use InvalidArgumentException;
  * an online booking saved its own terms (`CancellationPolicy`). A day use unit has no nights: its block counts as one night priced at
  * `unit_day_uses.amount`, so First night, Whole stay and One charge all give the block price and Unused nights gives
  * nothing. Current rate prices the block again with `RateQuoteService::quoteDayUse()` and keeps the booked amount when
- * that is refused.
+ * that is refused. A Nightly no-show charges each missed night not charged yet, up to the business date (`NoShowNights`).
  */
 class PolicyChargeCalculator
 {
@@ -35,6 +35,7 @@ class PolicyChargeCalculator
         private RateQuoteService $rateQuoteService,
         private CurrentBusinessDate $currentBusinessDate,
         private CancellationSteps $cancellationSteps,
+        private NoShowNights $noShowNights,
     ) {}
 
     /**
@@ -69,6 +70,10 @@ class PolicyChargeCalculator
 
         if ($unit->stay_type === StayType::DayUse) {
             return $this->dayUseCharge($policy, $unit, $zero);
+        }
+
+        if ($policy->applies_to === PolicyScope::Nightly) {
+            return new PolicyCharge($this->missedNightsTotal($policy, $unit, $zero));
         }
 
         $nights = $this->chargedNights($policy, $unit, $newDeparture);
@@ -113,6 +118,28 @@ class PolicyChargeCalculator
     }
 
     /**
+     * What a Nightly no-show charges for one missed night: the percent of that night, or the fixed amount once per night.
+     */
+    public function nightCharge(RoomRevenuePolicy $policy, ReservationUnit $unit, UnitNight $night): Money
+    {
+        $zero = Money::zero($unit->property->settings->currency->getCurrencyCode());
+
+        return $this->amount($policy, $this->baseAmount($policy, $unit, new EloquentCollection([$night]), $zero));
+    }
+
+    /**
+     * The nights missed up to the business date (the arrival date when there is none) that are not charged yet, each
+     * charged on its own, so the total is what `ChargeNoShowNights` posts.
+     */
+    private function missedNightsTotal(RoomRevenuePolicy $policy, ReservationUnit $unit, Money $zero): Money
+    {
+        $upTo = $this->currentBusinessDate->date($unit->property()->firstOrFail()) ?? $unit->arrival_date;
+
+        return $this->noShowNights->missed($unit, $upTo)
+            ->reduce(fn (Money $sum, UnitNight $night): Money => $sum->plus($this->nightCharge($policy, $unit, $night)), $zero);
+    }
+
+    /**
      * What the policy charges when the nights it covers add up to `$base`. A fixed amount ignores `$base`.
      */
     public function amount(RoomRevenuePolicy $policy, Money $base): Money
@@ -146,6 +173,7 @@ class PolicyChargeCalculator
             PolicyScope::FirstNight => $nights->take(1),
             PolicyScope::WholeStay => $nights,
             PolicyScope::OneCharge => $nights->slice(-1),
+            PolicyScope::Nightly => throw new InvalidArgumentException('A Nightly policy is charged by missedNightsTotal().'),
             PolicyScope::UnusedNights => $this->unusedNights($nights, $newDeparture),
         };
     }

@@ -40,7 +40,7 @@ class SeedRoomRevenuePolicies
     private function defaultsFor(SystemTransactionCode $code): array
     {
         return match ($code) {
-            SystemTransactionCode::NoShowRevenue => [PolicyScope::FirstNight, 'No charge for a no-show.', 'Tiada caj untuk tidak hadir.'],
+            SystemTransactionCode::NoShowRevenue => [PolicyScope::Nightly, 'No charge for a no-show.', 'Tiada caj untuk tidak hadir.'],
             SystemTransactionCode::CancellationRevenue => [PolicyScope::FirstNight, 'No charge for cancellation.', 'Tiada caj untuk pembatalan.'],
             SystemTransactionCode::EarlyDepartureRevenue => [PolicyScope::UnusedNights, 'No charge for early departure.', 'Tiada caj untuk berlepas awal.'],
             SystemTransactionCode::LateCheckoutRevenue => [PolicyScope::OneCharge, 'No charge for late check-out.', 'Tiada caj untuk daftar keluar lewat.'],
