@@ -163,13 +163,13 @@ On hold, not in this PR: custom emails, Send email and rules (`CustomGuestEmails
 
 ### Blog
 
-Planned on 2026-12-14. Branch `feat/blog`, one branch for all items. Docs: [Blog](01-platform/11-blog.md).
+Planned on 2026-12-14. Branch `feat/blog`, one branch for all items, not pushed yet. Docs: [Blog](01-platform/11-blog.md), [Build plan](01-platform/11-blog.md#build-plan).
 
 - [x] `chore(deps): add tiptap editor packages` — `@tiptap/react`, `@tiptap/pm`, `@tiptap/starter-kit`, `@tiptap/markdown`, `@tiptap/extension-image`.
 - [x] `feat(blog): store blog posts as markdown` — `blog_posts`, `BlogPost`, `BlogPostStatus`, `BlogMarkdown`, `BlogPostSlug` and the Create, Update, Publish, Unpublish and Delete Actions. Docs: [Data](01-platform/11-blog.md#data).
 - [x] `feat(admin): write blog posts in a rich text editor` — `/admin/blog` list and edit pages, the Tiptap editor with Rich text and Markdown tabs, cover and inline image uploads, the sidebar item. Docs: [Admin pages](01-platform/11-blog.md#admin-pages).
-- [ ] `feat(admin): import and export blog posts as md files` — `.md` upload with front matter, `.md` download. Needs: the editor item.
-- [ ] `feat(blog): public blog pages for search engines` — `/blog` and `/blog/{slug}` with SSR, "Estatell Team", a table of contents, BlogPosting data, share images, robots.txt, sitemap and llms.txt, navbar and footer links. Needs: store blog posts as markdown.
+- [ ] `feat(admin): import and export blog posts as md files` — `.md` upload with front matter, `.md` download. Needs: the editor item. Docs: [Import and export](01-platform/11-blog.md#import-and-export-planned).
+- [ ] `feat(blog): public blog pages for search engines` — `/blog` and `/blog/{slug}` with SSR, "Estatell Team", a table of contents, BlogPosting data, share images, robots.txt, sitemap and llms.txt, navbar and footer links. Needs: store blog posts as markdown. Docs: [Public pages](01-platform/11-blog.md#public-pages-planned).
 
 ## Next
 
@@ -374,6 +374,7 @@ Topics on hold. Each one needs a planning session and its docs before it gets co
 
 | Commit     | Subject                                                                              |
 | ---------- | ------------------------------------------------------------------------------------ |
+| `1c629629` | feat(admin): write blog posts in a rich text editor                                  |
 | `43cade04` | feat(blog): store blog posts as markdown                                             |
 | `b1c7f595` | chore(deps): add tiptap editor packages                                              |
 | `e4531a85` | feat(platform): add the admin dashboard                                              |

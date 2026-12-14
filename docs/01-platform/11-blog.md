@@ -96,3 +96,35 @@ Platform admins only (`can:admin`). Every write route carries `support.2fa`. The
 Text styles live in the `.blog-prose` class in `resources/css/app.css`, so the editor and the public post look the same.
 
 Inline images stay with the post until it is deleted, even when the text no longer uses them. The editor page loads Tiptap in its own chunk (about 160 kB gzipped); no other page loads it.
+
+## Import and export (planned)
+
+- **Import:** on the editor, upload one `.md` file. YAML front matter fills the fields; the rest becomes the text. Read with `league/commonmark`'s front matter support (`symfony/yaml` is already installed).
+- Front matter keys: `title`, `slug`, `excerpt`, `seo_title`, `seo_description`. Unknown keys are ignored. A bad front matter block is refused with a message, and nothing changes.
+- Import fills the form only. The admin still presses Save, so the unsaved changes guard works as usual.
+- **Export:** download the saved post as `{slug}.md`, with the same front matter keys.
+- Images in an imported file must already be online (an `https` URL). Uploading the files a `.md` links to is not planned.
+
+## Public pages (planned)
+
+- `/blog`: published posts, newest first, with cover, title, excerpt and date. `/blog/{slug}`: one post. Both are server-rendered (SSR) like the service pages. A draft or unknown slug is a 404.
+- The byline is "Estatell Team". The post shows its cover, the `body_html` in `.blog-prose`, and a table of contents from the `h2` and `h3` ids.
+- Meta: `seo_title` or `title`, `seo_description` or `excerpt`, the cover `web` image as the share image, and BlogPosting structured data.
+- `SearchEngineController`: `Allow: /blog` in robots.txt, every published post in the sitemap, and the posts in llms.txt.
+- Links to Blog in the landing navbar and footer.
+
+## Build plan
+
+| #   | Commit                                                  | Status           |
+| --- | ------------------------------------------------------- | ---------------- |
+| 1   | `chore(deps): add tiptap editor packages`               | Done, `b1c7f595` |
+| 2   | `feat(blog): store blog posts as markdown`              | Done, `43cade04` |
+| 3   | `feat(admin): write blog posts in a rich text editor`   | Done, `1c629629` |
+| 4   | `feat(admin): import and export blog posts as md files` | Next             |
+| 5   | `feat(blog): public blog pages for search engines`      | After 4          |
+
+Status on 2026-12-14:
+
+- The migration ran on the local dev database.
+- Not checked in a browser yet. Restart `npm run dev` first (Tiptap was installed while it ran), then try `/admin/blog`.
+- Open, later: alt text for inline images (today the file name), removing inline images the text no longer uses, tables in the editor.
