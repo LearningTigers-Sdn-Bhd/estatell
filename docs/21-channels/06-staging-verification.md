@@ -110,6 +110,24 @@ Checked again 2026-11-23 against the Channex documentation (Room Types, Rate Pla
 
 Record results here, then mark which `ota_channels` support native dorms and finish `NativeDormStrategy`.
 
+## Channel Manager run (2026-12-14)
+
+Kopi Lane Hostel (ES1107) on staging, with the Booking.com test hotel `6519420`. `5868189` was taken by another account ("channel with the same settings already exists").
+
+| Step                                                  | Result                                                                                                                                              |
+| ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Connect `6519420`                                     | Draft. Needs `CHANNEX_GROUP_ID`: without it Channex answers 403                                                                                     |
+| Check readiness before mapping                        | "Channel mapping: required" (an `entity` problem with a `relation`, no `title`)                                                                     |
+| Map                                                   | 5 lines: Private Double on Double Room (two plans, 1 and 2 guests), 4-Bed Dorm on Single Room. Mapping MYR plans to the GBP test hotel was accepted |
+| Check readiness after mapping                         | Ready                                                                                                                                               |
+| Full refresh, then Activate                           | Active at Channex                                                                                                                                   |
+| Booking CRS: new, modified (2 to 3 nights), cancelled | One reservation, changed in place, then cancelled. Source "Offline"                                                                                 |
+| Inventory check                                       | Matched, after the fix below                                                                                                                        |
+
+**Found:** Channex's `stop_sell` reads on for a day with no free room, even when we sent it off. The 4-Bed Dorm was full on 18 and 19 Jan 2027, so the check showed a difference. The check now reads `stop_sell_manual`.
+
+**Not done:** a real Booking.com test booking (`https://secure.booking.com/book.html?hotel_id=6519420&test=1`, Visa 4111 1111 1111 1111, CVC 123). It needs a person in a browser.
+
 ## Sources
 
 - https://docs.channex.io/api-v.1-documentation/channel-api

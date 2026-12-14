@@ -27,7 +27,7 @@ Both have the tabs **Overview**, **Inventory**, **Bookings**, **Channels** and *
 
 ## Rules
 
-- **Inventory check:** the page reads Channex (`GET /availability`, `GET /restrictions`) after it opens, and on **Check again**. One read is kept for 60 seconds, so a property is read once a minute at most for each screen of dates. Nothing is changed. A room or price Channex does not hold is a difference. When Channex holds nothing for the property, the page says it could not check (decided 2026-12-11 14:35 GMT+8).
+- **Inventory check:** the page reads Channex (`GET /availability`, `GET /restrictions`) after it opens, and on **Check again**. One read is kept for 60 seconds, so a property is read once a minute at most for each screen of dates. Nothing is changed. A room or price Channex does not hold is a difference. When Channex holds nothing for the property, the page says it could not check (decided 2026-12-11 14:35 GMT+8). Stop sell is compared with Channex's `stop_sell_manual`: its `stop_sell` is also on for every day with no free room, so a sold-out day would always look different (found on staging 2026-12-14).
 - **Per-person plans** show the price at the top number of guests.
 - **Bookings** come from our own `channel_booking_revisions`, so Channex's masking of guest details does not matter. The guest name is the reservation's when there is one, so an anonymised guest stays anonymised.
 - **Separate Data classes** for the two sides (`Admin…` and `Hotel…` in `app/Data/Channels/Dashboard`). Hotels never get Channex's name or IDs, hotel IDs, OTA codes, errors, task IDs, alerts or unsaved bookings. A test checks every hotel page.

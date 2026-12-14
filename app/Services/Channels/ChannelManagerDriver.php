@@ -68,7 +68,8 @@ interface ChannelManagerDriver
     public function availability(string $externalPropertyId, string $from, string $to): array;
 
     /**
-     * The prices and restrictions the provider holds, by its rate plan id and date.
+     * The prices and restrictions the provider holds, by its rate plan id and date. `stop_sell` is the value that was
+     * sent, not a day closed only because it has no free room.
      *
      * @return array<string, array<string, array<string, mixed>>>
      *

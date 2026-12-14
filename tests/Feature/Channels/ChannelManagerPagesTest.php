@@ -214,10 +214,15 @@ test('the inventory grid shows what estatell sends and marks what the channels h
         [$dates, $available, $rates] = [$grid['dates'], $grid['rooms'][0]['available'], array_column($grid['rooms'][0]['plans'][0]['days'], 'rate')];
         $page->where('grid.from', '2026-10-20')->has('grid.dates', 14)->missing('check');
     });
-    $day = ['stop_sell' => false, 'closed_to_arrival' => false, 'closed_to_departure' => false, 'min_stay_arrival' => 1, 'max_stay' => 0];
+    $day = ['stop_sell' => false, 'stop_sell_manual' => false, 'closed_to_arrival' => false, 'closed_to_departure' => false, 'min_stay_arrival' => 1, 'max_stay' => 0];
     fakeChannelInventory(
         [...array_combine($dates, $available), '2026-10-20' => $available[0] + 3],
-        [...array_map(fn (?string $rate): array => [...$day, 'rate' => $rate, 'stop_sell' => $rate === null], array_combine($dates, $rates)), '2026-10-20' => [...$day, 'rate' => '1.00']],
+        [
+            ...array_map(fn (?string $rate): array => [...$day, 'rate' => $rate, 'stop_sell' => $rate === null, 'stop_sell_manual' => $rate === null], array_combine($dates, $rates)),
+            '2026-10-20' => [...$day, 'rate' => '1.00'],
+            // Channex reads a sold-out day as stopped, though we sent it open: not a difference.
+            $dates[1] => [...$day, 'rate' => $rates[1], 'stop_sell' => true, 'stop_sell_manual' => $rates[1] === null],
+        ],
     );
     $room = $setup['roomType']->id;
     $plan = $setup['plan']->id;

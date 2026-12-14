@@ -114,9 +114,22 @@ class ChannexDriver implements ChannelManagerDriver
         return $this->client->get('/availability', ['filter' => $this->between($externalPropertyId, $from, $to)])['data'] ?? [];
     }
 
+    /**
+     * `stop_sell` is read as `stop_sell_manual`: Channex reads a day with no free room or no price as stopped whatever
+     * was sent, so only the manual value says what we sent.
+     */
     public function restrictions(string $externalPropertyId, string $from, string $to): array
     {
-        return $this->client->get('/restrictions', ['filter' => [...$this->between($externalPropertyId, $from, $to), 'restrictions' => 'rate,stop_sell,closed_to_arrival,closed_to_departure,min_stay_arrival,max_stay']])['data'] ?? [];
+        $plans = $this->client->get('/restrictions', ['filter' => [...$this->between($externalPropertyId, $from, $to), 'restrictions' => 'rate,stop_sell_manual,closed_to_arrival,closed_to_departure,min_stay_arrival,max_stay']])['data'] ?? [];
+
+        return array_map(fn (array $days): array => array_map(function (array $day): array {
+            if (array_key_exists('stop_sell_manual', $day)) {
+                $day['stop_sell'] = $day['stop_sell_manual'];
+                unset($day['stop_sell_manual']);
+            }
+
+            return $day;
+        }, $days), array_filter($plans, is_array(...)));
     }
 
     /**
