@@ -1,12 +1,11 @@
 import { Link } from '@inertiajs/react';
 import { ArrowLeft } from 'lucide-react';
-import { formatBusinessDay } from '@/lib/business-date';
 import { category as categoryRoute, index, show } from '@/routes/blog';
 import { BrandGrid } from './brand-grid';
 import { Closing } from './closing';
 import { Navbar } from './navbar';
 import { PageMeta, useSiteUrl } from './seo';
-import { Container, HeaderPhoto } from './ui';
+import { Container, formatPostDate, HeaderPhoto } from './ui';
 
 function schemaNodes(
     post: App.Data.Platform.BlogPostPageData,
@@ -127,10 +126,13 @@ export function BlogPostPage({
                         <p className="mt-6 max-w-2xl text-base leading-relaxed text-foreground/75 sm:text-lg">
                             {post.excerpt}
                         </p>
-                        <p className="mt-6 text-sm text-foreground/75 sm:mt-8">
-                            Estatell Team ·{' '}
-                            <time dateTime={post.publishedAt}>
-                                {formatBusinessDay(post.publishedOn)}
+                        <p className="mt-6 flex flex-wrap items-baseline gap-x-3 text-sm sm:mt-8">
+                            <span className="font-medium">Estatell Team</span>
+                            <time
+                                dateTime={post.publishedAt}
+                                className="text-foreground/60 tabular-nums"
+                            >
+                                {formatPostDate(post.publishedOn)}
                             </time>
                         </p>
                     </Container>

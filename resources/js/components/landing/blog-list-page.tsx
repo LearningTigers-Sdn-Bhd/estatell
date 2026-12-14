@@ -1,12 +1,11 @@
 import { Link } from '@inertiajs/react';
 import { ArrowUpRight } from 'lucide-react';
-import { formatBusinessDay } from '@/lib/business-date';
 import { category as categoryRoute, index, show } from '@/routes/blog';
 import { BrandGrid } from './brand-grid';
 import { Closing } from './closing';
 import { Navbar } from './navbar';
 import { PageMeta, useSiteUrl } from './seo';
-import { Container, HeaderPhoto } from './ui';
+import { Container, formatPostDate, HeaderPhoto } from './ui';
 
 const description =
     'Guides and news from Estatell for independent and boutique hotels: running the front desk, selling direct and working with OTAs.';
@@ -243,15 +242,15 @@ export function BlogListPage({
                                                 <CoverTile title={post.title} />
                                             )}
                                         </div>
-                                        <p className="text-sm text-foreground/70">
-                                            {post.category && (
-                                                <span className="font-medium tracking-wider text-chart-1 uppercase">
-                                                    {post.category.name} ·{' '}
-                                                </span>
-                                            )}
-                                            Estatell Team ·{' '}
-                                            <time dateTime={post.publishedOn}>
-                                                {formatBusinessDay(
+                                        <p className="flex items-baseline justify-between gap-4 text-xs">
+                                            <span className="font-semibold tracking-widest text-primary uppercase">
+                                                {post.category?.name}
+                                            </span>
+                                            <time
+                                                dateTime={post.publishedOn}
+                                                className="shrink-0 text-foreground/60 tabular-nums"
+                                            >
+                                                {formatPostDate(
                                                     post.publishedOn,
                                                 )}
                                             </time>

@@ -33,3 +33,13 @@ export function HeaderPhoto({ src }: { src: string }) {
         </div>
     );
 }
+
+/** A blog date (`2026-11-30`) as "30 Nov 2026". Read as UTC, so it never shifts a day. */
+export function formatPostDate(day: string): string {
+    return new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'UTC',
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+    }).format(new Date(`${day}T00:00:00Z`));
+}
