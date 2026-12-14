@@ -160,6 +160,8 @@ Route::middleware(['auth', 'can:admin'])->prefix('admin')->name('admin.')->group
     Route::put('blog/{blogPost}/content', [BlogPostController::class, 'updateContent'])->whereNumber('blogPost')->middleware('support.2fa')->name('blog.content.update');
     Route::post('blog/{blogPost}/preview', [BlogPostController::class, 'preview'])->whereNumber('blogPost')->name('blog.preview');
     Route::delete('blog/{blogPost}', [BlogPostController::class, 'destroy'])->whereNumber('blogPost')->middleware('support.2fa')->name('blog.destroy');
+    Route::post('blog/{blogPost}/import', [BlogPostController::class, 'import'])->whereNumber('blogPost')->middleware('support.2fa')->name('blog.import');
+    Route::get('blog/{blogPost}/export', [BlogPostController::class, 'export'])->whereNumber('blogPost')->name('blog.export');
     Route::post('blog/{blogPost}/publish', [BlogPostController::class, 'publish'])->whereNumber('blogPost')->middleware('support.2fa')->name('blog.publish');
     Route::post('blog/{blogPost}/unpublish', [BlogPostController::class, 'unpublish'])->whereNumber('blogPost')->middleware('support.2fa')->name('blog.unpublish');
     Route::post('blog/{blogPost}/cover', [BlogPostImageController::class, 'storeCover'])->whereNumber('blogPost')->middleware('support.2fa')->name('blog.cover.store');

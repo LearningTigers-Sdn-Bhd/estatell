@@ -27,6 +27,16 @@ class UpdateBlogPostRequest extends FormRequest
         /** @var BlogPost $post */
         $post = $this->route('blogPost');
 
+        return self::fieldRules($post);
+    }
+
+    /**
+     * The Details tab rules, shared with an imported `.md` file.
+     *
+     * @return array<string, ValidationRule|array<mixed>|string>
+     */
+    public static function fieldRules(BlogPost $post): array
+    {
         return [
             'title' => ['required', 'string', 'max:150'],
             'slug' => ['nullable', 'string', 'max:'.BlogPostSlug::MAX_LENGTH, 'regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/', Rule::unique('blog_posts', 'slug')->ignore($post->id)],

@@ -1,7 +1,9 @@
 import { Head, router, useForm, useHttp } from '@inertiajs/react';
 import {
+    Download,
     EyeOff,
     FileText,
+    FileUp,
     MoreHorizontal,
     PenLine,
     Save,
@@ -16,6 +18,7 @@ import { BlogCoverCard } from '@/components/pms/blog/blog-cover-card';
 import { BlogPostPreview } from '@/components/pms/blog/blog-post-preview';
 import type { BlogPostPreviewValues } from '@/components/pms/blog/blog-post-preview';
 import { DeleteBlogPostDialog } from '@/components/pms/blog/delete-blog-post-dialog';
+import { ImportBlogPostDialog } from '@/components/pms/blog/import-blog-post-dialog';
 import { OptionalBadge } from '@/components/pms/optional-badge';
 import { PageHeader } from '@/components/pms/page-header';
 import { PanelHeading } from '@/components/pms/panel-heading';
@@ -32,6 +35,7 @@ import {
     DropdownMenu,
     DropdownMenuContent,
     DropdownMenuItem,
+    DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import {
@@ -55,6 +59,7 @@ import { dashboard } from '@/routes/admin';
 import {
     content,
     edit,
+    exportMethod,
     index,
     preview,
     publish,
@@ -138,6 +143,7 @@ function BlogPostShell({
     children: ReactNode;
 }) {
     const [deleting, setDeleting] = useState(false);
+    const [importing, setImporting] = useState(false);
     const [changingStatus, setChangingStatus] = useState(false);
 
     const changeStatus = () =>
@@ -200,6 +206,26 @@ function BlogPostShell({
                                 </DropdownMenuTrigger>
                                 <DropdownMenuContent align="end">
                                     <DropdownMenuItem
+                                        disabled={dirty}
+                                        onClick={() => setImporting(true)}
+                                    >
+                                        <FileUp />
+                                        Import .md file
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem
+                                        disabled={dirty}
+                                        render={
+                                            <a
+                                                href={exportMethod.url(post.id)}
+                                                download
+                                            />
+                                        }
+                                    >
+                                        <Download />
+                                        Export .md file
+                                    </DropdownMenuItem>
+                                    <DropdownMenuSeparator />
+                                    <DropdownMenuItem
                                         variant="destructive"
                                         onClick={() => setDeleting(true)}
                                     >
@@ -246,6 +272,16 @@ function BlogPostShell({
                     </Workspace>
                 </TabLinks>
             </div>
+
+            <ImportBlogPostDialog
+                post={{
+                    id: post.id,
+                    title: post.title,
+                    published: post.published,
+                }}
+                open={importing}
+                onOpenChange={setImporting}
+            />
 
             <DeleteBlogPostDialog
                 post={

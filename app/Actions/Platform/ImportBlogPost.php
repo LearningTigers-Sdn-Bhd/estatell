@@ -1,0 +1,49 @@
+<?php
+
+namespace App\Actions\Platform;
+
+use App\Models\BlogPost;
+use App\Models\User;
+use App\Services\Landing\BlogMarkdown;
+use App\Services\Landing\BlogPostSlug;
+use Illuminate\Support\Facades\DB;
+
+class ImportBlogPost
+{
+    public function __construct(private BlogPostSlug $slugs, private BlogMarkdown $markdown) {}
+
+    /**
+     * Save both editor tabs from an imported `.md` file and render the HTML again. The slug follows the same lock as
+     * UpdateBlogPost: it changes only while the post has never been published.
+     *
+     * @param  array{title: string, slug: string|null, excerpt: string, seo_title: string|null, seo_description: string|null}  $data
+     */
+    public function __invoke(User $admin, BlogPost $post, array $data, string $markdown): BlogPost
+    {
+        return DB::transaction(function () use ($admin, $post, $data, $markdown): BlogPost {
+            $post = BlogPost::query()->lockForUpdate()->findOrFail($post->id);
+
+            $slug = $post->published_at === null && filled($data['slug']) && $data['slug'] !== $post->slug
+                ? $this->slugs->uniqueFrom($data['slug'], $post->id)
+                : $post->slug;
+
+            $post->update([
+                'title' => $data['title'],
+                'slug' => $slug,
+                'excerpt' => $data['excerpt'],
+                'seo_title' => $data['seo_title'],
+                'seo_description' => $data['seo_description'],
+                'body_markdown' => $markdown,
+                'body_html' => $this->markdown->toHtml($markdown),
+            ]);
+
+            activity()
+                ->performedOn($post)
+                ->causedBy($admin)
+                ->event('blog-post.imported')
+                ->log('Blog post imported');
+
+            return $post;
+        });
+    }
+}

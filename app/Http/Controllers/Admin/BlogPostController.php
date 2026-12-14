@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Actions\Platform\CreateBlogPost;
 use App\Actions\Platform\DeleteBlogPost;
+use App\Actions\Platform\ImportBlogPost;
 use App\Actions\Platform\PublishBlogPost;
 use App\Actions\Platform\UnpublishBlogPost;
 use App\Actions\Platform\UpdateBlogPost;
@@ -11,17 +12,20 @@ use App\Actions\Platform\UpdateBlogPostContent;
 use App\Data\Platform\AdminBlogPostData;
 use App\Data\Platform\AdminBlogPostRowData;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\ImportBlogPostRequest;
 use App\Http\Requests\Admin\StoreBlogPostRequest;
 use App\Http\Requests\Admin\UpdateBlogPostContentRequest;
 use App\Http\Requests\Admin\UpdateBlogPostRequest;
 use App\Models\BlogPost;
 use App\Services\Landing\BlogMarkdown;
+use App\Services\Landing\BlogPostFile;
 use App\Services\Landing\ServicePages;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class BlogPostController extends Controller
 {
@@ -85,6 +89,34 @@ class BlogPostController extends Controller
     public function preview(UpdateBlogPostContentRequest $request, BlogPost $blogPost, BlogMarkdown $markdown): JsonResponse
     {
         return response()->json(['html' => $markdown->toHtml($request->markdown() ?? '')]);
+    }
+
+    /**
+     * Replace both tabs from a `.md` file, then back to the open tab.
+     */
+    public function import(ImportBlogPostRequest $request, BlogPost $blogPost, ImportBlogPost $importPost): RedirectResponse
+    {
+        $post = $importPost($request->user(), $blogPost, $request->fields(), $request->markdown());
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => $request->slugIgnored()
+            ? __('Post imported. The URL stays /blog/:slug because the post was published.', ['slug' => $post->slug])
+            : __('Post imported.')]);
+
+        return back(fallback: route('admin.blog.edit', $post));
+    }
+
+    /**
+     * Download the saved post as a `.md` file.
+     */
+    public function export(BlogPost $blogPost, BlogPostFile $file): StreamedResponse
+    {
+        return response()->streamDownload(
+            function () use ($blogPost, $file): void {
+                echo $file->write($blogPost);
+            },
+            $file->fileName($blogPost),
+            ['Content-Type' => 'text/markdown; charset=UTF-8'],
+        );
     }
 
     public function publish(Request $request, BlogPost $blogPost, PublishBlogPost $publishPost): RedirectResponse

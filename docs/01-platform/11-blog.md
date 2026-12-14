@@ -62,6 +62,7 @@ All in `app/Actions/Platform/`. Each writes an activity log entry with the admin
 | `UploadBlogPostCover`   | Stores the cover, replacing the one before it.                                                                                                                                             | `blog-post.cover-uploaded`  |
 | `RemoveBlogPostCover`   | Removes the cover. No cover: false.                                                                                                                                                        | `blog-post.cover-removed`   |
 | `UploadBlogPostImage`   | Stores an image for the body and returns its `inline` URL.                                                                                                                                 | `blog-post.image-uploaded`  |
+| `ImportBlogPost`        | Saves both tabs from a `.md` file. See [Import and export](#import-and-export).                                                                                                            | `blog-post.imported`        |
 
 Why the slug locks: once a post was public, search engines and readers have its link. Changing it would break the link.
 
@@ -83,6 +84,8 @@ Platform admins only (`can:admin`). Every write route carries `support.2fa`. The
 | `POST /admin/blog/{id}/unpublish`       | `admin.blog.unpublish`      | Back to draft                                                                         |
 | `POST`, `DELETE /admin/blog/{id}/cover` | `admin.blog.cover.*`        | Upload or remove the cover                                                            |
 | `POST /admin/blog/{id}/images`          | `admin.blog.images.store`   | Upload an inline image. Answers JSON `{ url }`, not a page visit.                     |
+| `POST /admin/blog/{id}/import`          | `admin.blog.import`         | Import a `.md` file, then back to the open tab with a toast                           |
+| `GET /admin/blog/{id}/export`           | `admin.blog.export`         | Download the saved post as `{slug}.md`                                                |
 
 **List** (`admin/blog/index`): every post loads once, newest change first; search by title or URL filters in the browser. Above the search bar, four stat tiles in the dashboard tile style, with plain titles (no links), count from the loaded rows: All posts, Published, Drafts and Last published (date and title). Columns: Published (a switch that publishes or moves the post back to draft; it follows the server, so a refused publish stays off and the toast says why), post (title and `/blog/{slug}`), published on, last changed. The title opens the editor. The ⋯ menu has Edit and Delete (AlertDialog that names the post). With no posts, the table keeps its header and shows the empty state as its only row.
 
@@ -103,13 +106,22 @@ Text styles come from shadcn Typeset: `resources/css/typeset.css` (copied unchan
 
 Inline images stay with the post until it is deleted, even when the text no longer uses them. The editor page loads Tiptap in its own chunk (about 172 kB gzipped), and only on the Content tab; no other page loads it.
 
-## Import and export (planned)
+## Import and export
 
-- **Import:** on the editor, upload one `.md` file. YAML front matter fills the fields; the rest becomes the text. Read with `league/commonmark`'s front matter support (`symfony/yaml` is already installed).
-- Front matter keys: `title`, `slug`, `excerpt`, `seo_title`, `seo_description`. Unknown keys are ignored. A bad front matter block is refused with a message, and nothing changes.
-- Import fills the form only. The admin still presses Save, so the unsaved changes guard works as usual.
-- **Export:** download the saved post as `{slug}.md`, with the same front matter keys.
+Both live in the editor header's ⋯ menu, above Delete post: **Import .md file** and **Export .md file**. Both are off while the open tab has unsaved changes, like Publish.
+
+**File format.** One `.md` file: YAML front matter, then the text. Front matter keys: `title`, `slug`, `excerpt`, `seo_title`, `seo_description`. Unknown keys are ignored. Read with `league/commonmark`'s front matter support (`symfony/yaml` is already installed).
+
+**Import** saves on the server. `BlogPostFile` reads the file; `ImportBlogPostRequest` checks it with the Details tab rules (`UpdateBlogPostRequest::fieldRules`). It does not fill the form, because one file covers both tabs and each tab saves only its own fields.
+
+- Import opens an AlertDialog (`ImportBlogPostDialog`) that says the file replaces the title, excerpt, search fields and text of this post, and on a published post that the changes go live at once. The admin picks the file in the dialog and presses Import. A refusal shows under the file field.
+- `ImportBlogPost` reads the file, checks the front matter with the same rules as the Details tab, and saves both tabs in one transaction. It renders the HTML again, like a Content save.
+- A key missing from the file keeps the current value. The text after the front matter always replaces the body.
+- The slug follows the URL lock: on a post that was ever published, the file's `slug` is ignored and the toast says so.
+- Refused with a message, and nothing changes: a file that is not `.md`, over 1 MB, bad YAML, a field that breaks a rule, or text over 100,000 characters.
 - Images in an imported file must already be online (an `https` URL). Uploading the files a `.md` links to is not planned.
+
+**Export** downloads the saved post as `{slug}.md` (`text/markdown`): the front matter with the same keys, written with `symfony/yaml`, then `body_markdown`. Empty search fields are left out. Inline image URLs are absolute, so a file exported and imported again keeps its images.
 
 ## Public pages (planned)
 
@@ -121,13 +133,15 @@ Inline images stay with the post until it is deleted, even when the text no long
 
 ## Build plan
 
-| #   | Commit                                                  | Status           |
-| --- | ------------------------------------------------------- | ---------------- |
-| 1   | `chore(deps): add tiptap editor packages`               | Done, `b1c7f595` |
-| 2   | `feat(blog): store blog posts as markdown`              | Done, `43cade04` |
-| 3   | `feat(admin): write blog posts in a rich text editor`   | Done, `1c629629` |
-| 4   | `feat(admin): import and export blog posts as md files` | Next             |
-| 5   | `feat(blog): public blog pages for search engines`      | After 4          |
+| #   | Commit                                                             | Status           |
+| --- | ------------------------------------------------------------------ | ---------------- |
+| 1   | `chore(deps): add tiptap editor packages`                          | Done, `b1c7f595` |
+| 2   | `feat(blog): store blog posts as markdown`                         | Done, `43cade04` |
+| 3   | `feat(admin): write blog posts in a rich text editor`              | Done, `1c629629` |
+| 4   | `feat(admin): split the blog editor into Details and Content tabs` | Done, `af948345` |
+| 5   | `feat(admin): add tables and a text style menu to the blog editor` | Done, `21fec448` |
+| 6   | `feat(admin): import and export blog posts as md files`            | Done             |
+| 7   | `feat(blog): public blog pages for search engines`                 | Next             |
 
 Status on 2026-12-14:
 
