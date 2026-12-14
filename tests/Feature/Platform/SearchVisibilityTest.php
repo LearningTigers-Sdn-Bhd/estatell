@@ -110,6 +110,8 @@ test('in production robots.txt lets crawlers reach the public pages and points a
         ->assertSee('Allow: /llms.txt')
         ->assertSee('Allow: /build/')
         ->assertSee('Allow: /images/')
+        ->assertSee('Allow: /storage/blog/')
+        ->assertDontSee('Allow: /storage/\n', false)
         ->assertSee('Allow: /favicon.ico')
         ->assertSee('Allow: /icon.png')
         ->assertSee('Sitemap: https://estatell.example/sitemap.xml');

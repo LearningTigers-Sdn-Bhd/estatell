@@ -138,7 +138,7 @@ Both live in the editor header's ⋯ menu, above Delete post: **Import .md file*
 - Meta, through `PageMeta`: the title is `seo_title` or `title`, the description is `seo_description` or `excerpt`, `og:type` is `article`, and the share image is the cover (1600 × 900), or the home share image when there is no cover. JSON-LD: a `Blog` node on the list, and `BlogPosting` (author and publisher: the Estatell Organization) with a `BreadcrumbList` on a post.
 - `SearchEngineController`: `Allow: /blog` in robots.txt (production only); `/blog` and every published post with `<lastmod>` in the sitemap; a `## Blog` section in llms.txt with each post and its excerpt, left out when there are no posts.
 - Links: Blog in the landing navbar (desktop and mobile) and in the landing footer.
-- Open: when `MEDIA_PUBLIC_DISK` is the local `public` disk, covers are served from `/storage/`, which robots.txt does not allow, so Google may not show the cover in results. On R2 the images are on their own host, and this does not apply. Not checked on production yet.
+- Covers and inline images are on the public media disk under `blog/` (`BlogMediaPathGenerator`, set in `media-library.custom_path_generators`). Production uses the `public` disk, so they are served from `/storage/blog/`. robots.txt allows only that folder, so Google can show blog images, while booking site photos stay out of image search.
 
 ## Build plan
 
@@ -150,7 +150,8 @@ Both live in the editor header's ⋯ menu, above Delete post: **Import .md file*
 | 4   | `feat(admin): split the blog editor into Details and Content tabs` | Done, `af948345` |
 | 5   | `feat(admin): add tables and a text style menu to the blog editor` | Done, `21fec448` |
 | 6   | `feat(admin): import and export blog posts as md files`            | Done, `866e0ca8` |
-| 7   | `feat(blog): public blog pages for search engines`                 | Done             |
+| 7   | `feat(blog): public blog pages for search engines`                 | Done, `7f5d1bf5` |
+| 8   | `style(blog): brand headers and a tile for posts without a cover`  | Done, `737d5512` |
 
 Status on 2026-12-14:
 

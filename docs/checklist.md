@@ -172,6 +172,8 @@ Planned on 2026-12-14. Branch `feat/blog`, one branch for all items, not pushed 
 - [x] `feat(admin): add tables and a text style menu to the blog editor` — adds `@tiptap/extension-table` and `@tiptap/extension-list`. Paragraph, Heading and Subheading menu, task lists, a Table menu, clear formatting, Underline off, a text box that fills the panel, a word count and a fullscreen mode. Docs: [Admin pages](01-platform/11-blog.md#admin-pages).
 - [x] `feat(admin): import and export blog posts as md files` — Import and Export in the editor ⋯ menu. `ImportBlogPost` saves both tabs from a `.md` file with front matter, after an AlertDialog; `.md` download of the saved post. Needs: the editor item. Docs: [Import and export](01-platform/11-blog.md#import-and-export).
 - [x] `feat(blog): public blog pages for search engines` — `/blog` and `/blog/{slug}` with SSR, "Estatell Team", a table of contents, BlogPosting data, share images, robots.txt, sitemap and llms.txt, navbar and footer links. Needs: store blog posts as markdown. Docs: [Public pages](01-platform/11-blog.md#public-pages).
+- [x] `style(blog): brand headers and a tile for posts without a cover` — a lobby photo behind the list header; the post header uses the cover, or `BrandGrid` without one; a brand tile for posts with no cover; blog pages render without the staff app layout. Docs: [Public pages](01-platform/11-blog.md#public-pages).
+- [x] `fix(blog): let crawlers reach blog images only` — blog media under `storage/blog/` (`BlogMediaPathGenerator`) and `Allow: /storage/blog/` in robots.txt; booking site photos stay blocked. Docs say production uses the `public` disk. Docs: [Public pages](01-platform/11-blog.md#public-pages).
 
 ## Next
 

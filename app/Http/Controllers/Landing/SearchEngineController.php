@@ -19,6 +19,7 @@ class SearchEngineController extends Controller
     /**
      * Only production is open to crawlers. The demo and any staging copy must never be indexed. The assets stay open too:
      * Google renders a page with its styles, scripts and images, and reads the icon for the search result.
+     * Of the public media disk only blog images are open (`/storage/blog/`); booking site photos stay out of image search.
      */
     public function robots(): Response
     {
@@ -35,6 +36,7 @@ class SearchEngineController extends Controller
                 'Allow: /llms.txt',
                 'Allow: /build/',
                 'Allow: /images/',
+                'Allow: /storage/blog/',
                 'Allow: /favicon.ico',
                 'Allow: /icon.png',
                 'Allow: /apple-touch-icon.png',

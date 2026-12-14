@@ -196,7 +196,8 @@ test('an image for the post body comes back as a URL for the markdown', function
         ->assertOk()
         ->json('url');
 
-    expect($url)->toBe($post->refresh()->getFirstMedia(BlogPost::IMAGES)->getUrl('inline'));
+    expect($url)->toBe($post->refresh()->getFirstMedia(BlogPost::IMAGES)->getUrl('inline'))
+        ->and($url)->toContain('/storage/blog/');
 });
 
 test('an admin deletes a post', function () {
