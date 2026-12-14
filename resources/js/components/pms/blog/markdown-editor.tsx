@@ -379,7 +379,7 @@ export function MarkdownEditor({
         editorProps: {
             attributes: {
                 id,
-                class: 'blog-prose min-h-96 px-4 py-3 outline-none',
+                class: 'typeset typeset-blog min-h-96 px-4 py-3 outline-none',
                 'aria-label': 'Post text',
                 ...(invalid ? { 'aria-invalid': 'true' } : {}),
             },

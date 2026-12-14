@@ -93,7 +93,7 @@ Platform admins only (`can:admin`). Every write route carries `support.2fa`. The
 - An inline image gets the file name as its alt text.
 - The text is limited to 100,000 characters of Markdown.
 
-Text styles live in the `.blog-prose` class in `resources/css/app.css`, so the editor and the public post look the same.
+Text styles come from shadcn Typeset: `resources/css/typeset.css` (copied unchanged from shadcn, so an update is a plain copy) and the `.typeset-blog` preset in `resources/css/app.css` (from the shadcn Typeset builder: Geist headings, Instrument Sans text, JetBrains Mono code, 16 px, leading 1.75, 2em between blocks; plus emerald links, tight headings and task lists without bullets). The editor and the public post both use `typeset typeset-blog`, so they look the same. Change the look in the preset, not in `typeset.css`.
 
 Inline images stay with the post until it is deleted, even when the text no longer uses them. The editor page loads Tiptap in its own chunk (about 160 kB gzipped); no other page loads it.
 
@@ -108,7 +108,7 @@ Inline images stay with the post until it is deleted, even when the text no long
 ## Public pages (planned)
 
 - `/blog`: published posts, newest first, with cover, title, excerpt and date. `/blog/{slug}`: one post. Both are server-rendered (SSR) like the service pages. A draft or unknown slug is a 404.
-- The byline is "Estatell Team". The post shows its cover, the `body_html` in `.blog-prose`, and a table of contents from the `h2` and `h3` ids.
+- The byline is "Estatell Team". The post shows its cover, the `body_html` in `typeset typeset-blog` with a measure of 80ch (Typeset sets no width; the page wrapper does), and a table of contents from the `h2` and `h3` ids.
 - Meta: `seo_title` or `title`, `seo_description` or `excerpt`, the cover `web` image as the share image, and BlogPosting structured data.
 - `SearchEngineController`: `Allow: /blog` in robots.txt, every published post in the sitemap, and the posts in llms.txt.
 - Links to Blog in the landing navbar and footer.

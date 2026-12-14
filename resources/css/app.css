@@ -3,6 +3,7 @@
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
 @import './theme-packages.css';
+@import './typeset.css';
 
 @source '../views';
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
@@ -727,68 +728,28 @@ body:has([data-pos-register]) [data-slot='toast-viewport'] {
     }
 }
 
-/* Blog post text: the admin editor and the public post page show the same HTML, so they share these styles. */
-.blog-prose {
-    @apply flex flex-col gap-4 text-base leading-7 text-foreground;
+/* Blog post text: the admin editor and the public post page show the same HTML, so they share this Typeset preset (typeset.css). */
+@layer components {
+    .typeset-blog {
+        --typeset-font-mono: 'JetBrains Mono', var(--font-mono);
+        --typeset-size: 16px;
+        --typeset-leading: 1.75;
+        --typeset-flow: 2em;
 
-    h2 {
-        @apply mt-6 font-heading text-2xl font-semibold tracking-tight;
-    }
-
-    h3 {
-        @apply mt-4 font-heading text-xl font-semibold tracking-tight;
-    }
-
-    a {
-        @apply font-medium text-primary underline underline-offset-4;
-    }
-
-    ul {
-        @apply flex list-disc flex-col gap-1 pl-6;
-    }
-
-    ol {
-        @apply flex list-decimal flex-col gap-1 pl-6;
-    }
-
-    blockquote {
-        @apply border-l-2 border-border pl-4 text-muted-foreground italic;
-    }
-
-    code {
-        @apply rounded-sm bg-muted px-1 py-0.5 font-mono text-sm;
-    }
-
-    pre {
-        @apply overflow-x-auto rounded-lg bg-muted p-4 text-sm;
-
-        code {
-            @apply bg-transparent p-0;
+        :where(h1, h2, h3, h4) {
+            @apply tracking-tight;
         }
-    }
 
-    hr {
-        @apply border-border;
-    }
+        a {
+            @apply text-primary decoration-current;
+        }
 
-    img {
-        @apply h-auto max-w-full rounded-lg;
-    }
+        li:has(> input[type='checkbox']) {
+            @apply list-none;
+        }
 
-    img.ProseMirror-selectednode {
-        @apply ring-2 ring-ring;
-    }
-
-    table {
-        @apply w-full border-collapse text-sm tabular-nums;
-    }
-
-    th,
-    td {
-        @apply border border-border px-3 py-2 text-left;
-    }
-
-    th {
-        @apply bg-muted font-medium;
+        img.ProseMirror-selectednode {
+            @apply ring-2 ring-ring;
+        }
     }
 }

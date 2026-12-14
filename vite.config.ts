@@ -19,6 +19,13 @@ export default defineConfig(({ command }) => ({
                 bunny('Geist', {
                     weights: [400, 500, 600],
                 }),
+                // Code in blog posts (the .typeset-blog preset). Not preloaded: a browser downloads it only on a
+                // page that shows code.
+                bunny('JetBrains Mono', {
+                    weights: [400],
+                    preload: false,
+                    optimizedFallbacks: false,
+                }),
                 // The official logo fonts, for the landing page only. Not preloaded: a browser downloads them only
                 // on a page that uses them.
                 bunny('Poppins', {
