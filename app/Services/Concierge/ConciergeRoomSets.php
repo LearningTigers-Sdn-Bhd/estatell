@@ -153,10 +153,13 @@ class ConciergeRoomSets
      * each within its limits. Null when the party does not fit these rooms.
      *
      * @param  list<RoomType>  $types
-     * @return list<ConciergeRoomSetRoom>|null
+     * @return non-empty-list<ConciergeRoomSetRoom>|null
      */
     private function place(array $types, KioskWalkInData $search): ?array
     {
+        if ($types === []) {
+            return null;
+        }
         $adults = array_fill(0, count($types), 1);
         $children = array_fill(0, count($types), []);
         $adultsLeft = $search->adults - count($types);
@@ -220,7 +223,10 @@ class ConciergeRoomSets
         return $result;
     }
 
-    private function allowsRooms(RatePlan $plan, int $rooms): bool
+    /**
+     * Whether the plan's Rooms per booking allows a booking of `$rooms` rooms.
+     */
+    public function allowsRooms(RatePlan $plan, int $rooms): bool
     {
         return ($plan->min_rooms === null || $rooms >= $plan->min_rooms) && ($plan->max_rooms === null || $rooms <= $plan->max_rooms);
     }

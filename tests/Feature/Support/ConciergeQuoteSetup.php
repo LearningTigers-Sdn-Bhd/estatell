@@ -55,6 +55,21 @@ function conciergeQuoteSetup(): array
     return ['property' => $property, 'type' => $type, 'room' => $room, ...$plans];
 }
 
+/**
+ * The quote setup with Deluxe Double cut to 2 adults and 1 child, and a second free room (102), so 3 adults need two
+ * rooms. Room only is 100 a night, With breakfast 130.
+ *
+ * @return array<string, mixed>
+ */
+function roomSetSetup(): array
+{
+    $setup = conciergeQuoteSetup();
+    $setup['type']->forceFill(['max_adults' => 2, 'max_children' => 1])->save();
+    Room::factory()->for($setup['property'])->create(['room_type_id' => $setup['type']->id, 'number' => '102']);
+
+    return $setup;
+}
+
 function quotePlan(Property $property, RoomType $type, string $name, string $amount, bool $online): RatePlan
 {
     $plan = RatePlan::factory()->for($property)->state(['name' => $name, 'bookable_online' => $online])->create();

@@ -3,11 +3,18 @@
 namespace App\Ai\Tools;
 
 use App\Data\Kiosk\KioskWalkInData;
+use App\Enums\AiPlace;
 use App\Models\AiThread;
 use App\Models\AiTurn;
+use App\Models\ConciergeQuote;
 use App\Models\Property;
 use App\Services\BookingEngine\BookingWindow;
 use App\Services\Concierge\ConciergeQuotes;
+use App\Services\Concierge\ConciergeRoomSet;
+use App\Services\Concierge\ConciergeRoomSetList;
+use App\Services\Concierge\ConciergeRoomSetPlan;
+use App\Services\Concierge\ConciergeRoomSetRoom;
+use App\Services\Concierge\ConciergeRoomSets;
 use App\Services\Kiosk\KioskWalkIn;
 use App\Services\Kiosk\KioskWalkInOffer;
 use App\Services\Property\GuestAges;
@@ -20,8 +27,10 @@ use Stringable;
 /**
  * The rooms free for a stay and their prices, one per room type and plan sold online, priced as the booking will charge,
  * children by age. When the chat has an open quote link, its room and plan is marked `current_choice` and comes first,
- * or `current_choice_unavailable` names it when it is not free. The chat draws the rooms as cards from this result.
- * See docs/35-ai-assistant/03-places-and-routes.md#quote-links.
+ * or `current_choice_unavailable` names it when it is not free. When no single room fits the party, `room_sets` lists
+ * rooms that fit it together (not in the booking engine chat), and `age_note` says when a child counted as an adult.
+ * The chat draws the rooms as cards from this result. See docs/35-ai-assistant/03-places-and-routes.md#quote-links
+ * and #room-sets.
  */
 class CheckRoomsAndPrices implements Tool
 {
@@ -31,6 +40,7 @@ class CheckRoomsAndPrices implements Tool
         private readonly BookingWindow $window,
         private readonly GuestAges $ages,
         private readonly ConciergeQuotes $quotes,
+        private readonly ConciergeRoomSets $roomSets,
         private readonly ?AiThread $thread = null,
     ) {}
 
@@ -40,9 +50,10 @@ class CheckRoomsAndPrices implements Tool
             .'When the guest gives an arrival and a number of nights, work out the departure date yourself (12 November and 2 nights is 12 to 14 November); never ask for a check-out date the guest already gave as nights. '
             .'It needs the number of adults: if the guest gave none, or only a total ("4 people", "my family"), ask how many adults and whether any children are coming. When the guest gives a number of adults, take it that no children are coming unless they say so. '
             .'Any baby, infant, toddler, kid, child, son or daughter (anak, bayi, budak, 小孩, 宝宝) means children are coming: ask the age of each in one short question, then pass child_ages. '
-            .'Then offer the guest the rooms it returns. If no room fits the party, say so and offer other dates or the front desk. '
+            .'Then offer the guest the rooms it returns. When rooms is empty but room_sets is not, no single room fits the party: offer the room sets. When both are empty, follow the note. '
+            .'When age_note is set, repeat it once as it is written. '
             .'When a room has current_choice, it is the room and plan of the link already sent: show it first as "Your current choice" with its price and ask the guest to reply yes to keep it, then list the others under "Or pick another". When current_choice_unavailable is set, first say that room and plan is not free, then list the others. '
-            .'To book one, use SendQuoteLink with its room_type_id and rate_plan_id and the same adults and child_ages.';
+            .'To book one, use SendQuoteLink with its room_type_id and rate_plan_id and the same adults and child_ages. To book a room set, pass the room_type_id of every room of the set as room_type_ids instead.';
     }
 
     public function handle(Request $request): Stringable|string
@@ -67,6 +78,7 @@ class CheckRoomsAndPrices implements Tool
             $this->property->id,
             array_values(AiTurn::query()->where('ai_thread_id', $this->thread->id)->pluck('id')->map(fn (mixed $id): int => (int) $id)->all()),
         );
+        $currentTypeIds = $current === null ? [] : array_values($current->rooms->pluck('room_type_id')->map(fn (mixed $id): int => (int) $id)->sort()->all());
         $rooms = array_values(array_map(fn (KioskWalkInOffer $offer): array => [
             'room_type_id' => $offer->roomType->id,
             'rate_plan_id' => $offer->ratePlan->id,
@@ -74,10 +86,13 @@ class CheckRoomsAndPrices implements Tool
             'plan' => $offer->ratePlan->name,
             'total' => (string) $offer->total->getAmount(),
             'currency' => $offer->total->getCurrency()->getCurrencyCode(),
-            'current_choice' => $current !== null && $current->rooms->firstOrFail()->room_type_id === $offer->roomType->id && $current->rate_plan_id === $offer->ratePlan->id,
+            'current_choice' => $current !== null && $currentTypeIds === [$offer->roomType->id] && $current->rate_plan_id === $offer->ratePlan->id,
         ], array_filter($this->walkIn->quotable($this->property, $search), fn (KioskWalkInOffer $offer): bool => $offer->available)));
         usort($rooms, fn (array $a, array $b): int => $b['current_choice'] <=> $a['current_choice']);
-        $currentShown = collect($rooms)->contains('current_choice', true);
+        $sets = $rooms === [] && $this->thread?->place !== AiPlace::BookingEngine ? $this->roomSets->forParty($this->property, $search) : ConciergeRoomSetList::none();
+        $roomSets = $this->roomSetsJson($sets, $current, $currentTypeIds);
+        $currentShown = collect($rooms)->contains('current_choice', true)
+            || collect($roomSets)->contains(fn (array $set): bool => collect($set['plans'])->contains('current_choice', true));
 
         return $this->json([
             'arrival_date' => $arrival->toDateString(),
@@ -86,9 +101,70 @@ class CheckRoomsAndPrices implements Tool
             'adults' => $search->adults,
             'child_ages' => $search->childAges,
             'rooms' => $rooms,
-            'current_choice_unavailable' => $current !== null && ! $currentShown ? $current->rooms->firstOrFail()->roomType->name.', '.$current->ratePlan->name : null,
-            'note' => $rooms === [] ? 'No room is free for these dates. Suggest other dates, or hand over.' : 'Totals are for the whole stay.',
+            'room_sets' => $roomSets,
+            'age_note' => $this->ageNote($party['countedAsAdults']),
+            'current_choice_unavailable' => $current !== null && ! $currentShown ? $this->currentName($current) : null,
+            'note' => match (true) {
+                $rooms !== [] => 'Totals are for the whole stay.',
+                $roomSets !== [] => 'No single room fits this party. Offer the room sets: each total is for all the rooms of the set for the whole stay.',
+                $sets->overLimit => 'This party needs more rooms than a chat quote can hold. Hand over for a group booking.',
+                default => 'No room is free for these dates. Suggest other dates, or hand over.',
+            },
         ]);
+    }
+
+    /**
+     * The room sets as the model reads them, the plan of the chat's open link marked `current_choice`.
+     *
+     * @param  list<int>  $currentTypeIds
+     * @return list<array{name: string, room_type_ids: list<int>, rooms: list<array<string, mixed>>, plans: list<array<string, mixed>>}>
+     */
+    private function roomSetsJson(ConciergeRoomSetList $sets, ?ConciergeQuote $current, array $currentTypeIds): array
+    {
+        return array_map(fn (ConciergeRoomSet $set): array => [
+            'name' => $set->label(),
+            'room_type_ids' => array_map(fn (ConciergeRoomSetRoom $room): int => $room->roomType->id, $set->rooms),
+            'rooms' => array_map(fn (ConciergeRoomSetRoom $room): array => [
+                'room_type_id' => $room->roomType->id,
+                'room' => $room->roomType->name,
+                'adults' => $room->adults,
+                'child_ages' => $room->childAges,
+            ], $set->rooms),
+            'plans' => array_map(fn (ConciergeRoomSetPlan $plan): array => [
+                'rate_plan_id' => $plan->ratePlan->id,
+                'plan' => $plan->ratePlan->name,
+                'total' => (string) $plan->total->getAmount(),
+                'currency' => $plan->total->getCurrency()->getCurrencyCode(),
+                'current_choice' => $current !== null && $currentTypeIds === $set->roomTypeIds() && $current->rate_plan_id === $plan->ratePlan->id,
+            ], $set->plans),
+        ], $sets->sets);
+    }
+
+    /**
+     * Why a child counts as an adult, named from the property's age groups, or null when no child did. Null too when the
+     * age falls in a gap between two groups, as no one cut-off age explains it.
+     *
+     * @param  list<int>  $countedAsAdults
+     */
+    private function ageNote(array $countedAsAdults): ?string
+    {
+        if ($countedAsAdults === []) {
+            return null;
+        }
+        $from = $this->ages->adultsFrom($this->property);
+
+        return match (true) {
+            $from === null => 'This hotel counts guests of every age as adults.',
+            min($countedAsAdults) >= $from => "Guests {$from} and up count as adults.",
+            default => null,
+        };
+    }
+
+    private function currentName(ConciergeQuote $current): string
+    {
+        $names = array_values($current->rooms->sortBy('position')->map(fn ($room): string => $room->roomType->name)->all());
+
+        return ConciergeRoomSet::labelFor($names).', '.$current->ratePlan->name;
     }
 
     public function schema(JsonSchema $schema): array
