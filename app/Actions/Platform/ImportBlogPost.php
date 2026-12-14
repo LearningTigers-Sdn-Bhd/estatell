@@ -19,7 +19,7 @@ class ImportBlogPost
     /**
      * Save both editor tabs from an imported `.md` file and render the HTML again. The slug follows the same lock as
      * UpdateBlogPost: it changes only while the post has never been published. Inline images neither the old nor the new
-     * text uses are deleted, as on a Content save.
+     * text uses are deleted after the commit, as on a Content save.
      *
      * @param  array{title: string, slug: string|null, excerpt: string, blog_category_id: int|null, seo_title: string|null, seo_description: string|null}  $data
      */
@@ -44,7 +44,8 @@ class ImportBlogPost
                 'body_html' => $this->markdown->toHtml($markdown),
             ]);
 
-            ($this->removeUnusedImages)($post, $oldMarkdown, $markdown);
+            // Image files cannot roll back, so they go only once the new text is saved.
+            DB::afterCommit(fn () => ($this->removeUnusedImages)($post, $oldMarkdown, $markdown));
 
             activity()
                 ->performedOn($post)

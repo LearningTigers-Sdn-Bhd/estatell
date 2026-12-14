@@ -1,10 +1,14 @@
 <?php
 
+use App\Actions\Platform\ImportBlogPost;
 use App\Models\BlogCategory;
 use App\Models\BlogPost;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Spatie\Activitylog\Models\Activity;
+use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 function blogMarkdownFile(string $contents, string $name = 'post.md'): UploadedFile
 {
@@ -165,4 +169,37 @@ test('an export writes the category URL', function () {
     $response = $this->actingAs(User::factory()->admin()->create())->get(route('admin.blog.export', $post));
 
     expect($response->streamedContent())->toContain("category: pricing\n");
+});
+
+test('an import deletes unused inline images only once the new text is saved', function () {
+    Storage::fake(config('filesystems.public_media'));
+    $admin = User::factory()->admin()->create();
+    $post = BlogPost::factory()->create(['body_markdown' => '']);
+    $upload = fn (string $name): string => $this->actingAs($admin)
+        ->post(route('admin.blog.images.store', $post), ['image' => UploadedFile::fake()->image($name)])
+        ->json('url');
+    $kept = $upload('kept.png');
+    $upload('unused.png');
+    $fields = ['title' => $post->title, 'slug' => null, 'excerpt' => $post->excerpt, 'blog_category_id' => null, 'seo_title' => null, 'seo_description' => null];
+
+    try {
+        DB::transaction(function () use ($admin, $post, $fields, $kept): void {
+            app(ImportBlogPost::class)($admin, $post, $fields, "![Kept]({$kept})");
+
+            throw new RuntimeException('The save failed.');
+        });
+    } catch (RuntimeException) {
+    }
+
+    $images = $post->refresh()->getMedia(BlogPost::IMAGES);
+    expect($images)->toHaveCount(2)
+        ->and($images->every(fn (Media $media): bool => Storage::disk($media->disk)->exists($media->getPathRelativeToRoot())))->toBeTrue();
+
+    $this->actingAs($admin)
+        ->post(route('admin.blog.import', $post), ['file' => blogMarkdownFile("![Kept]({$kept})")])
+        ->assertSessionHasNoErrors();
+
+    $images = $post->refresh()->getMedia(BlogPost::IMAGES);
+    expect($images)->toHaveCount(1)
+        ->and($images->first()->getUrl('inline'))->toBe($kept);
 });

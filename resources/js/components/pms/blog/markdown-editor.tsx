@@ -301,25 +301,31 @@ function ImageButton({
         }
 
         http.transform(() => ({ image: file }));
-        http.post(uploadUrl)
-            .then(({ url }) =>
+        const failed = (message?: string) =>
+            toast.add({
+                title:
+                    message ??
+                    'Upload failed. Check your connection and try again.',
+                type: 'error',
+            });
+
+        // A refused file (422) resolves with no response and hands its messages to onError.
+        http.post(uploadUrl, { onError: (errors) => failed(errors.image) })
+            .then((response) => {
+                if (!response) {
+                    return;
+                }
+
                 editor
                     .chain()
                     .focus()
                     .setImage({
-                        src: url,
+                        src: response.url,
                         alt: file.name.replace(/\.[^.]+$/, ''),
                     })
-                    .run(),
-            )
-            .catch(() =>
-                toast.add({
-                    title:
-                        http.errors.image ??
-                        'Upload failed. Check your connection and try again.',
-                    type: 'error',
-                }),
-            )
+                    .run();
+            })
+            .catch(() => failed())
             .finally(() => {
                 if (fileInput.current) {
                     fileInput.current.value = '';

@@ -13,7 +13,7 @@ import {
     SlidersHorizontal,
     Trash2,
 } from 'lucide-react';
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { BlogCoverCard } from '@/components/pms/blog/blog-cover-card';
 import { BlogPostPreview } from '@/components/pms/blog/blog-post-preview';
@@ -725,16 +725,25 @@ function useBodyPreview(post: Post, markdown: string) {
         for: post.bodyMarkdown,
         html: post.bodyHtml,
     });
+    // The text of the latest request. A slower answer for older text is dropped.
+    const latest = useRef(post.bodyMarkdown);
 
     useEffect(() => {
         if (markdown === shown.for) {
+            latest.current = markdown;
+
             return;
         }
 
         const timer = window.setTimeout(() => {
+            latest.current = markdown;
             http.transform(() => ({ body_markdown: markdown }));
             http.post(preview.url(post.id))
-                .then(({ html }) => setShown({ for: markdown, html }))
+                .then((response) => {
+                    if (response && latest.current === markdown) {
+                        setShown({ for: markdown, html: response.html });
+                    }
+                })
                 .catch(() => undefined);
         }, PREVIEW_DELAY_MS);
 
