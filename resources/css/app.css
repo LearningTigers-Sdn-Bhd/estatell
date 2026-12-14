@@ -3,6 +3,7 @@
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
 @import './theme-packages.css';
+@import './typeset.css';
 
 @source '../views';
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
@@ -724,5 +725,52 @@ body:has([data-pos-register]) [data-slot='toast-viewport'] {
 @media (max-width: 1023px) {
     body:has([data-pos-register]) [data-slot='toast-viewport'] {
         bottom: 6rem;
+    }
+}
+
+/* Blog post text: the admin editor and the public post page show the same HTML, so they share this Typeset preset (typeset.css). */
+@layer components {
+    .typeset-blog {
+        --typeset-font-mono: 'JetBrains Mono', var(--font-mono);
+        --typeset-size: 16px;
+        --typeset-leading: 1.75;
+        --typeset-flow: 2em;
+
+        :where(h1, h2, h3, h4) {
+            @apply tracking-tight;
+        }
+
+        a {
+            @apply text-primary decoration-current;
+        }
+
+        li:has(> input[type='checkbox']) {
+            @apply list-none;
+        }
+
+        img.ProseMirror-selectednode {
+            @apply ring-2 ring-ring;
+        }
+
+        /* The editor's task lists (Tiptap markup); the public page uses the GFM markup above. */
+        ul[data-type='taskList'] {
+            @apply list-none ps-0;
+        }
+
+        ul[data-type='taskList'] > li {
+            @apply flex items-start gap-2;
+        }
+
+        ul[data-type='taskList'] > li > label {
+            @apply mt-[0.4em] select-none;
+        }
+
+        ul[data-type='taskList'] > li > div {
+            @apply min-w-0 flex-1;
+        }
+
+        :is(td, th).selectedCell {
+            @apply bg-muted;
+        }
     }
 }

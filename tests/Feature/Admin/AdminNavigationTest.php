@@ -24,7 +24,9 @@ test('admin pages share the admin navigation in groups', function () {
                 'badge' => null,
             ])
             ->where('adminNavigation.2.label', 'Content')
-            ->has('adminNavigation.2.items', 3)
+            ->has('adminNavigation.2.items', 4)
+            ->where('adminNavigation.2.items.2.title', 'Blog')
+            ->where('adminNavigation.2.items.2.href', '/admin/blog')
             ->where('adminNavigation.3.label', 'Integrations')
             ->where('adminNavigation.3.items.1.title', 'Webhooks')
             ->where('adminNavigation.3.items.1.href', '/admin/webhooks')

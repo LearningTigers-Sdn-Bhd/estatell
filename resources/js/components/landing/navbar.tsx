@@ -11,6 +11,7 @@ const links = [
     { href: '/#platform', label: 'Platform' },
     { href: '/#save-ota', label: 'Savings' },
     { href: '/#plans', label: 'Pricing' },
+    { href: '/blog', label: 'Blog' },
     { href: '/contact', label: 'Contact Us' },
 ];
 

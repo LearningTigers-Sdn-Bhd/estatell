@@ -16,41 +16,72 @@ import { FieldError } from '@/components/ui/field';
 import { Slider } from '@/components/ui/slider';
 import { Spinner } from '@/components/ui/spinner';
 import { cropImage } from '@/lib/crop-image';
-import { store } from '@/routes/settings/logo';
+import type { CropImageType } from '@/lib/crop-image';
 
 /** An image to crop: an object URL and its file type. */
-export type LogoSource = { url: string; type: 'image/png' | 'image/jpeg' };
+export type ImageSource = { url: string; type: CropImageType };
+
+/** Where the cropped file goes and how it is shaped. */
+export type ImageCropTarget = {
+    /** The dialog title, for example "Crop logo". */
+    title: string;
+    /** Width divided by height: 1 for a square logo, 16 / 9 for a cover. */
+    aspect: number;
+    /** The widest saved file, in pixels. */
+    maxWidth: number;
+    /** The POST URL of the upload. */
+    uploadUrl: string;
+    /** The form field of the file, which is also the key of its validation error. */
+    field: string;
+    /** The file name without extension, for example "logo". */
+    fileName: string;
+    /** Rounds the crop frame to match where the image is shown. */
+    cropAreaClassName?: string;
+    /** Keeps the page's state after the upload, for a page with an unsaved form (the blog editor). */
+    preserveState?: boolean;
+};
 
 const MIN_ZOOM = 1;
 const MAX_ZOOM = 4;
 
+const EXTENSIONS: Record<CropImageType, string> = {
+    'image/png': 'png',
+    'image/jpeg': 'jpg',
+    'image/webp': 'webp',
+};
+
 /**
- * Crops a logo to a square and uploads it. The image always fills the square: it cannot zoom out or move past its
- * edges.
+ * Crops an image to the target's shape and uploads it. The image always fills the frame: it cannot zoom out or move
+ * past its edges. Used for the property logo (square) and the blog cover (16:9).
  */
-export function LogoCropDialog({
+export function ImageCropDialog({
+    target,
     source,
     open,
     onOpenChange,
     onChooseAnother,
 }: {
-    source: LogoSource | null;
+    target: ImageCropTarget;
+    source: ImageSource | null;
     open: boolean;
     onOpenChange: (open: boolean) => void;
     onChooseAnother?: () => void;
 }) {
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-md">
+            <DialogContent
+                className={target.aspect > 1 ? 'sm:max-w-xl' : 'sm:max-w-md'}
+            >
                 <DialogHeader>
-                    <DialogTitle>Crop logo</DialogTitle>
+                    <DialogTitle>{target.title}</DialogTitle>
                     <DialogDescription>
                         Drag to move. Zoom to fit.
                     </DialogDescription>
                 </DialogHeader>
                 {source && (
-                    <LogoCropper
+                    <ImageCropper
                         key={source.url}
+                        target={target}
                         source={source}
                         onChooseAnother={onChooseAnother}
                         onCancel={() => onOpenChange(false)}
@@ -62,13 +93,15 @@ export function LogoCropDialog({
     );
 }
 
-function LogoCropper({
+function ImageCropper({
+    target,
     source,
     onChooseAnother,
     onCancel,
     onSaved,
 }: {
-    source: LogoSource;
+    target: ImageCropTarget;
+    source: ImageSource;
     onChooseAnother?: () => void;
     onCancel: () => void;
     onSaved: () => void;
@@ -88,21 +121,28 @@ function LogoCropper({
         setSaving(true);
 
         try {
-            const blob = await cropImage(source.url, area, source.type);
-            const extension = source.type === 'image/png' ? 'png' : 'jpg';
+            const blob = await cropImage(
+                source.url,
+                area,
+                source.type,
+                target.maxWidth,
+            );
 
             router.post(
-                store.url(),
+                target.uploadUrl,
                 {
-                    logo: new File([blob], `logo.${extension}`, {
-                        type: source.type,
-                    }),
+                    [target.field]: new File(
+                        [blob],
+                        `${target.fileName}.${EXTENSIONS[source.type]}`,
+                        { type: source.type },
+                    ),
                 },
                 {
                     forceFormData: true,
                     preserveScroll: true,
+                    preserveState: target.preserveState ?? false,
                     onSuccess: onSaved,
-                    onError: (errors) => setError(errors.logo),
+                    onError: (errors) => setError(errors[target.field]),
                     onFinish: () => setSaving(false),
                 },
             );
@@ -125,8 +165,8 @@ function LogoCropper({
                     zoom={zoom}
                     minZoom={MIN_ZOOM}
                     maxZoom={MAX_ZOOM}
-                    aspect={1}
-                    classes={{ cropAreaClassName: 'rounded-2xl' }}
+                    aspect={target.aspect}
+                    classes={{ cropAreaClassName: target.cropAreaClassName }}
                     cropperProps={{ 'aria-label': 'Crop area' }}
                     onCropChange={setCrop}
                     onZoomChange={setZoom}

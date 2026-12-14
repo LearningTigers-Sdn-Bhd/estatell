@@ -1,10 +1,13 @@
 import { Form } from '@inertiajs/react';
 import { Eye, ImageIcon, Pencil, Trash2, Upload } from 'lucide-react';
-import type { LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { PanelHeading } from '@/components/pms/panel-heading';
-import { LogoCropDialog } from '@/components/pms/settings/logo-crop-dialog';
-import type { LogoSource } from '@/components/pms/settings/logo-crop-dialog';
+import { ImageCropDialog } from '@/components/pms/image-crop-dialog';
+import type {
+    ImageCropTarget,
+    ImageSource,
+} from '@/components/pms/image-crop-dialog';
+import { ImageTileAction } from '@/components/pms/image-tile-action';
 import {
     AlertDialog,
     AlertDialogCancel,
@@ -24,19 +27,25 @@ import {
 } from '@/components/ui/dialog';
 import { Field, FieldDescription, FieldError } from '@/components/ui/field';
 import { Spinner } from '@/components/ui/spinner';
-import {
-    Tooltip,
-    TooltipContent,
-    TooltipTrigger,
-} from '@/components/ui/tooltip';
-import { destroy } from '@/routes/settings/logo';
+import { LOGO_MAX_SIZE } from '@/lib/crop-image';
+import { destroy, store } from '@/routes/settings/logo';
 
 /** The largest file the browser accepts before cropping. Only the small cropped file is uploaded. */
 const MAX_PICK_BYTES = 10 * 1024 * 1024;
 
 const ACCEPTED_TYPES = ['image/png', 'image/jpeg'] as const;
 
-function isAcceptedType(type: string): type is LogoSource['type'] {
+const CROP_TARGET: ImageCropTarget = {
+    title: 'Crop logo',
+    aspect: 1,
+    maxWidth: LOGO_MAX_SIZE,
+    uploadUrl: store.url(),
+    field: 'logo',
+    fileName: 'logo',
+    cropAreaClassName: 'rounded-2xl',
+};
+
+function isAcceptedType(type: string): type is ImageSource['type'] {
     return (ACCEPTED_TYPES as readonly string[]).includes(type);
 }
 
@@ -56,7 +65,7 @@ export function PropertyLogoField({
     subtitle?: string;
 }) {
     const fileInput = useRef<HTMLInputElement>(null);
-    const [source, setSource] = useState<LogoSource | null>(null);
+    const [source, setSource] = useState<ImageSource | null>(null);
     const [cropOpen, setCropOpen] = useState(false);
     const [viewOpen, setViewOpen] = useState(false);
     const [removeOpen, setRemoveOpen] = useState(false);
@@ -145,18 +154,18 @@ export function PropertyLogoField({
                                 className="size-full object-contain"
                             />
                             <div className="absolute inset-0 flex items-center justify-center gap-1 bg-foreground/60 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100">
-                                <TileAction
+                                <ImageTileAction
                                     icon={Eye}
                                     label="View logo"
                                     onClick={() => setViewOpen(true)}
                                 />
-                                <TileAction
+                                <ImageTileAction
                                     icon={Pencil}
                                     label="Edit logo"
                                     loading={loadingCurrent}
                                     onClick={editCurrent}
                                 />
-                                <TileAction
+                                <ImageTileAction
                                     icon={Trash2}
                                     label="Delete logo"
                                     onClick={() => setRemoveOpen(true)}
@@ -166,7 +175,7 @@ export function PropertyLogoField({
                     ) : (
                         <button
                             type="button"
-                            className="flex size-32 flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-muted-foreground/40 bg-card text-muted-foreground transition-colors outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50"
+                            className="flex size-32 flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-muted-foreground/40 bg-card text-muted-foreground transition-colors outline-none hover:border-muted-foreground/70 hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
                             onClick={pickFile}
                         >
                             <Upload className="size-5" />
@@ -188,7 +197,8 @@ export function PropertyLogoField({
                 <FieldError>{error}</FieldError>
             </Field>
 
-            <LogoCropDialog
+            <ImageCropDialog
+                target={CROP_TARGET}
                 source={source}
                 open={cropOpen}
                 onOpenChange={setCropOpen}
@@ -247,38 +257,5 @@ export function PropertyLogoField({
                 </AlertDialogContent>
             </AlertDialog>
         </section>
-    );
-}
-
-function TileAction({
-    icon: Icon,
-    label,
-    loading = false,
-    onClick,
-}: {
-    icon: LucideIcon;
-    label: string;
-    loading?: boolean;
-    onClick: () => void;
-}) {
-    return (
-        <Tooltip>
-            <TooltipTrigger
-                render={
-                    <Button
-                        type="button"
-                        variant="secondary"
-                        size="icon-sm"
-                        aria-label={label}
-                        disabled={loading}
-                        focusableWhenDisabled
-                        onClick={onClick}
-                    />
-                }
-            >
-                {loading ? <Spinner /> : <Icon />}
-            </TooltipTrigger>
-            <TooltipContent>{label}</TooltipContent>
-        </Tooltip>
     );
 }
