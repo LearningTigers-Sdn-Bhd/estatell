@@ -4121,6 +4121,31 @@ export type AdminWaitingPropertyData = {
 sentOn: string,
 warningsCount: number,
 };
+export type BlogHeadingData = {
+id: string,
+text: string,
+level: number,
+};
+export type BlogPostCardData = {
+title: string,
+slug: string,
+excerpt: string,
+publishedOn: string,
+coverUrl: string | null,
+};
+export type BlogPostPageData = {
+title: string,
+slug: string,
+excerpt: string,
+bodyHtml: string,
+searchTitle: string,
+searchDescription: string,
+publishedOn: string,
+publishedAt: string,
+updatedAt: string,
+coverUrl: string | null,
+headings: App.Data.Platform.BlogHeadingData[],
+};
 export type BookingEngineModeData = {
 mode: App.Enums.BookingEngineMode,
 options: {

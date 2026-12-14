@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\BlogPost;
 use App\Services\Landing\ServicePages;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -65,6 +66,21 @@ test('sitemap.xml lists the home page, every service page and the legal pages', 
     }
 });
 
+test('sitemap.xml and llms.txt list the blog and every published post, never a draft', function () {
+    $post = BlogPost::factory()->published()->create(['title' => 'Selling direct', 'excerpt' => 'How to sell direct.']);
+    $draft = BlogPost::factory()->create();
+
+    $this->get('/sitemap.xml')
+        ->assertSee('<loc>https://estatell.example/blog</loc>', false)
+        ->assertSee("<loc>https://estatell.example/blog/{$post->slug}</loc><lastmod>", false)
+        ->assertDontSee($draft->slug);
+
+    $this->get('/llms.txt')
+        ->assertSee('## Blog')
+        ->assertSee("- [Selling direct](https://estatell.example/blog/{$post->slug}): How to sell direct.", false)
+        ->assertDontSee($draft->slug);
+});
+
 test('llms.txt names every service with its page URL', function () {
     $response = $this->get('/llms.txt')->assertOk();
 
@@ -89,6 +105,7 @@ test('in production robots.txt lets crawlers reach the public pages and points a
     $this->get('/robots.txt')
         ->assertOk()
         ->assertSee('Allow: /services/')
+        ->assertSee('Allow: /blog')
         ->assertSee('Allow: /sitemap.xml')
         ->assertSee('Allow: /llms.txt')
         ->assertSee('Allow: /build/')

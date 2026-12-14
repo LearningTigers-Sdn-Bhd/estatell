@@ -150,6 +150,8 @@ Guest bulk actions use `POST /p/{code}/guests/bulk/{operation}`: `mark-vip`, `un
 | `POST /admin/properties/ES1142/ota-lists/3/reveal`                  | `admin.properties.ota-lists.reveal`                       | –                                                  |
 | `PUT /admin/properties/ES1142/ota-lists/3/processed`                | `admin.properties.ota-lists.processed`                    | –                                                  |
 | `POST /admin/properties/ES1142/owner/setup-link`                    | `admin.properties.owner.setup-link`                       | –                                                  |
+| `GET /blog`                                                         | `blog.index`                                              | `pages/blog/index.tsx` (public, indexed)           |
+| `GET /blog/{slug}`                                                  | `blog.show`                                               | `pages/blog/show.tsx` (public, indexed)            |
 | `GET /admin/blog`                                                   | `admin.blog.index`                                        | `pages/admin/blog/index.tsx`                       |
 | `GET /admin/blog/4`                                                 | `admin.blog.edit`                                         | `pages/admin/blog/edit.tsx`                        |
 | `POST /admin/blog/4/images`                                         | `admin.blog.images.store`                                 | Upload an inline image (JSON `{ url }`)            |

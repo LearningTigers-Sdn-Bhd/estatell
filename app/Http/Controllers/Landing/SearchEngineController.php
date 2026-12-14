@@ -3,12 +3,14 @@
 namespace App\Http\Controllers\Landing;
 
 use App\Http\Controllers\Controller;
+use App\Models\BlogPost;
 use App\Services\Landing\ServicePages;
 use Illuminate\Http\Response;
+use Illuminate\Support\Collection;
 
 /**
- * What crawlers read first: robots.txt, the sitemap and llms.txt for AI tools. All three are built from APP_URL and
- * ServicePages, so a new service or a new domain needs no edits here.
+ * What crawlers read first: robots.txt, the sitemap and llms.txt for AI tools. All three are built from APP_URL,
+ * ServicePages and the published blog posts, so a new service, a new post or a new domain needs no edits here.
  */
 class SearchEngineController extends Controller
 {
@@ -25,6 +27,7 @@ class SearchEngineController extends Controller
                 'User-agent: *',
                 'Allow: /$',
                 'Allow: /services/',
+                'Allow: /blog',
                 'Allow: /terms-and-conditions',
                 'Allow: /privacy-policy',
                 'Allow: /contact',
@@ -49,12 +52,15 @@ class SearchEngineController extends Controller
         $paths = [
             route('home', absolute: false),
             ...array_map(fn (string $slug): string => $this->servicePath($slug), ServicePages::slugs()),
+            route('blog.index', absolute: false),
             route('terms', absolute: false),
             route('privacy', absolute: false),
             route('contact', absolute: false),
         ];
 
         $urls = implode('', array_map(fn (string $path): string => '<url><loc>'.e(ServicePages::url($path)).'</loc></url>', $paths));
+        $urls .= $this->publishedPosts()->map(fn (BlogPost $post): string => '<url><loc>'.e(ServicePages::url($this->postPath($post))).'</loc>'
+            .'<lastmod>'.$post->updated_at?->toAtomString().'</lastmod></url>')->implode('');
 
         return response(
             '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'.$urls.'</urlset>',
@@ -69,6 +75,10 @@ class SearchEngineController extends Controller
             ServicePages::all(),
         );
 
+        $posts = $this->publishedPosts()->map(
+            fn (BlogPost $post): string => "- [{$post->title}](".ServicePages::url($this->postPath($post))."): {$post->excerpt}",
+        )->all();
+
         $lines = [
             '# Estatell',
             '',
@@ -78,6 +88,7 @@ class SearchEngineController extends Controller
             '',
             ...$services,
             '',
+            ...($posts === [] ? [] : ['## Blog', '', ...$posts, '']),
             '## Company',
             '',
             '- [Home]('.ServicePages::url('/').'): What Estatell is and how the services fit together.',
@@ -88,6 +99,19 @@ class SearchEngineController extends Controller
             implode("\n", $lines)."\n",
             headers: ['Content-Type' => 'text/plain; charset=UTF-8', 'Cache-Control' => self::CACHE],
         );
+    }
+
+    /**
+     * @return Collection<int, BlogPost>
+     */
+    private function publishedPosts(): Collection
+    {
+        return BlogPost::query()->published()->latest('published_at')->get(['id', 'title', 'slug', 'excerpt', 'published_at', 'updated_at']);
+    }
+
+    private function postPath(BlogPost $post): string
+    {
+        return route('blog.show', $post->slug, absolute: false);
     }
 
     private function servicePath(string $slug): string

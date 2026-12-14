@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Platform admins write posts for the public blog at `/blog`. Posts help hotel owners and bring the site search traffic. Planned on 2026-12-14. Branch `feat/blog`. Items: [checklist](../checklist.md#blog).
+Platform admins write posts for the public blog at `/blog`. Posts help hotel owners and bring the site search traffic. Built on 2026-12-14. Branch `feat/blog`. Items: [checklist](../checklist.md#blog).
 
 ## Decisions
 
@@ -123,13 +123,22 @@ Both live in the editor header's ⋯ menu, above Delete post: **Import .md file*
 
 **Export** downloads the saved post as `{slug}.md` (`text/markdown`): the front matter with the same keys, written with `symfony/yaml`, then `body_markdown`. Empty search fields are left out. Inline image URLs are absolute, so a file exported and imported again keeps its images.
 
-## Public pages (planned)
+## Public pages
 
-- `/blog`: published posts, newest first, with cover, title, excerpt and date. `/blog/{slug}`: one post. Both are server-rendered (SSR) like the service pages. A draft or unknown slug is a 404.
-- The byline is "Estatell Team". The post shows its cover, the `body_html` in `typeset typeset-blog` with a measure of 80ch (Typeset sets no width; the page wrapper does), and a table of contents from the `h2` and `h3` ids.
-- Meta: `seo_title` or `title`, `seo_description` or `excerpt`, the cover `web` image as the share image, and BlogPosting structured data.
-- `SearchEngineController`: `Allow: /blog` in robots.txt, every published post in the sitemap, and the posts in llms.txt.
-- Links to Blog in the landing navbar and footer.
+| URL            | Route        | Page                   |
+| -------------- | ------------ | ---------------------- |
+| `/blog`        | `blog.index` | `pages/blog/index.tsx` |
+| `/blog/{slug}` | `blog.show`  | `pages/blog/show.tsx`  |
+
+- `Landing\BlogController` loads only `BlogPost::published()` posts. A draft, a post with a later `published_at` or an unknown slug is a 404. Both pages are SSR Inertia pages, like the service pages, and `app.blade.php` leaves out `noindex` for them.
+- **List** (`BlogPostCardData`): every published post, newest first, in a three-column grid of cards: cover (16:9), "Estatell Team" and the date, title, excerpt. No pagination yet; add it when the list grows.
+- **Post** (`BlogPostPageData`): a dark header with All posts, the title, the excerpt and "Estatell Team" with the date. Below it, the cover and `body_html` in `typeset typeset-blog`, at a measure of 80ch. The table of contents ("On this page") sits in a sticky left column on `lg` and in a fold-out above the text on smaller screens, like the legal pages. It is left out when the post has no `h2` or `h3`.
+- The table of contents comes from `BlogTableOfContents` (`app/Services/Landing`), which reads the `h2` and `h3` with an id from `body_html` on the server. So the SSR page holds it, and the page does no HTML parsing.
+- The cover is the 1600 px `web` copy, or the uploaded file while the queued copy is not made yet.
+- Meta, through `PageMeta`: the title is `seo_title` or `title`, the description is `seo_description` or `excerpt`, `og:type` is `article`, and the share image is the cover (1600 × 900), or the home share image when there is no cover. JSON-LD: a `Blog` node on the list, and `BlogPosting` (author and publisher: the Estatell Organization) with a `BreadcrumbList` on a post.
+- `SearchEngineController`: `Allow: /blog` in robots.txt (production only); `/blog` and every published post with `<lastmod>` in the sitemap; a `## Blog` section in llms.txt with each post and its excerpt, left out when there are no posts.
+- Links: Blog in the landing navbar (desktop and mobile) and in the landing footer.
+- Open: when `MEDIA_PUBLIC_DISK` is the local `public` disk, covers are served from `/storage/`, which robots.txt does not allow, so Google may not show the cover in results. On R2 the images are on their own host, and this does not apply. Not checked on production yet.
 
 ## Build plan
 
@@ -140,11 +149,11 @@ Both live in the editor header's ⋯ menu, above Delete post: **Import .md file*
 | 3   | `feat(admin): write blog posts in a rich text editor`              | Done, `1c629629` |
 | 4   | `feat(admin): split the blog editor into Details and Content tabs` | Done, `af948345` |
 | 5   | `feat(admin): add tables and a text style menu to the blog editor` | Done, `21fec448` |
-| 6   | `feat(admin): import and export blog posts as md files`            | Done             |
-| 7   | `feat(blog): public blog pages for search engines`                 | Next             |
+| 6   | `feat(admin): import and export blog posts as md files`            | Done, `866e0ca8` |
+| 7   | `feat(blog): public blog pages for search engines`                 | Done             |
 
 Status on 2026-12-14:
 
 - The migration ran on the local dev database.
-- Not checked in a browser yet. Restart `npm run dev` first (Tiptap was installed while it ran), then try `/admin/blog`.
+- Not checked in a browser yet. Restart `npm run dev` first (Tiptap was installed while it ran), then try `/admin/blog`, `/blog` and a post.
 - Open, later: alt text for inline images (today the file name), removing inline images the text no longer uses.
