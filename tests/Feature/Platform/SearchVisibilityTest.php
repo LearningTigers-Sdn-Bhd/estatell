@@ -1,6 +1,9 @@
 <?php
 
+use App\Models\BlogCategory;
+use App\Models\BlogPost;
 use App\Services\Landing\ServicePages;
+use Illuminate\Support\Facades\Http;
 use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function () {
@@ -65,6 +68,36 @@ test('sitemap.xml lists the home page, every service page and the legal pages', 
     }
 });
 
+test('sitemap.xml and llms.txt list the blog and every published post, never a draft', function () {
+    $post = BlogPost::factory()->published()->create(['title' => 'Selling direct', 'excerpt' => 'How to sell direct.']);
+    $draft = BlogPost::factory()->create();
+
+    $this->get('/sitemap.xml')
+        ->assertSee('<loc>https://estatell.example/blog</loc>', false)
+        ->assertSee("<loc>https://estatell.example/blog/{$post->slug}</loc><lastmod>", false)
+        ->assertDontSee($draft->slug);
+
+    $this->get('/llms.txt')
+        ->assertSee('## Blog')
+        ->assertSee("- [Selling direct](https://estatell.example/blog/{$post->slug}): How to sell direct.", false)
+        ->assertDontSee($draft->slug);
+});
+
+test('sitemap.xml and llms.txt list only categories with a published post', function () {
+    $pricing = BlogCategory::factory()->create(['name' => 'Pricing', 'slug' => 'pricing', 'description' => 'Setting room rates.']);
+    BlogPost::factory()->published()->for($pricing, 'category')->create();
+    BlogPost::factory()->for(BlogCategory::factory()->state(['slug' => 'drafts-only']), 'category')->create();
+
+    $this->get('/sitemap.xml')
+        ->assertSee('<loc>https://estatell.example/blog/category/pricing</loc><lastmod>', false)
+        ->assertDontSee('drafts-only');
+
+    $this->get('/llms.txt')
+        ->assertSee('## Blog categories')
+        ->assertSee('- [Pricing](https://estatell.example/blog/category/pricing): Setting room rates.', false)
+        ->assertDontSee('drafts-only');
+});
+
 test('llms.txt names every service with its page URL', function () {
     $response = $this->get('/llms.txt')->assertOk();
 
@@ -89,10 +122,13 @@ test('in production robots.txt lets crawlers reach the public pages and points a
     $this->get('/robots.txt')
         ->assertOk()
         ->assertSee('Allow: /services/')
+        ->assertSee('Allow: /blog')
         ->assertSee('Allow: /sitemap.xml')
         ->assertSee('Allow: /llms.txt')
         ->assertSee('Allow: /build/')
         ->assertSee('Allow: /images/')
+        ->assertSee('Allow: /storage/blog/')
+        ->assertDontSee('Allow: /storage/\n', false)
         ->assertSee('Allow: /favicon.ico')
         ->assertSee('Allow: /icon.png')
         ->assertSee('Sitemap: https://estatell.example/sitemap.xml');
@@ -104,4 +140,21 @@ test('outside production robots.txt blocks every crawler', function () {
         ->assertSee('Disallow: /')
         ->assertDontSee('Allow:')
         ->assertDontSee('Sitemap:');
+});
+
+test('the public pages, the blog included, are rendered on the server and the staff app is not', function () {
+    config(['inertia.ssr.enabled' => true, 'inertia.ssr.ensure_bundle_exists' => false]);
+    Http::fake(['*' => Http::response(['head' => [], 'body' => '<div id="app">Rendered on the server</div>'])]);
+    $this->withoutVite();
+    $category = BlogCategory::factory()->create(['slug' => 'pricing']);
+    $post = BlogPost::factory()->published()->for($category, 'category')->create();
+
+    foreach (['/', '/blog', '/blog/category/pricing', "/blog/{$post->slug}"] as $path) {
+        $this->get($path)->assertOk()->assertSee('Rendered on the server');
+    }
+
+    Http::assertSentCount(4);
+
+    $this->get(route('login'))->assertOk()->assertDontSee('Rendered on the server');
+    Http::assertSentCount(4);
 });

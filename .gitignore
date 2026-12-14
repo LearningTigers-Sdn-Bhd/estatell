@@ -38,3 +38,4 @@ yarn-error.log
 /tests/Browser/Screenshots
 /tools/
 .vitest/
+/.impeccable/

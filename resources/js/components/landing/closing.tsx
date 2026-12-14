@@ -5,6 +5,7 @@ import { services } from './services';
 import { Container } from './ui';
 import { useScrollReveal, useStaggerReveal } from './use-reveal';
 import { contact, privacy, terms } from '@/routes';
+import { index as blog } from '@/routes/blog';
 
 const contacts = [
     {
@@ -200,6 +201,12 @@ export function Closing() {
                         className="mt-2 flex flex-wrap gap-x-5 border-t border-border pt-2 lg:mt-0 lg:border-0 lg:pt-0"
                         aria-label="Legal"
                     >
+                        <Link
+                            href={blog()}
+                            className="inline-flex min-h-11 items-center transition-colors hover:text-foreground"
+                        >
+                            Blog
+                        </Link>
                         <Link
                             href={contact()}
                             className="inline-flex min-h-11 items-center transition-colors hover:text-foreground"

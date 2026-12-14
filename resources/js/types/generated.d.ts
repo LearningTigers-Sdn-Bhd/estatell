@@ -3880,6 +3880,46 @@ export type AcceptPartnerInvitationData = {
 name: string,
 password: string,
 };
+export type AdminBlogCategoryData = {
+id: number,
+name: string,
+slug: string,
+description: string | null,
+postsCount: number,
+slugLocked: boolean,
+};
+export type AdminBlogPostData = {
+id: number,
+title: string,
+slug: string,
+slugLocked: boolean,
+excerpt: string,
+blogCategoryId: number | null,
+bodyMarkdown: string,
+bodyHtml: string,
+seoTitle: string | null,
+seoDescription: string | null,
+status: App.Data.Shared.BadgeData,
+published: boolean,
+wasLive: boolean,
+publishedAt: string | null,
+scheduledFor: string | null,
+coverUrl: string | null,
+coverOriginalUrl: string | null,
+updatedAt: string,
+};
+export type AdminBlogPostRowData = {
+id: number,
+title: string,
+slug: string,
+category: string | null,
+status: App.Data.Shared.BadgeData,
+live: boolean,
+wasLive: boolean,
+publishedAt: string | null,
+scheduledFor: string | null,
+updatedAt: string,
+};
 export type AdminContactEnquiryRowData = {
 id: number,
 receivedAt: string,
@@ -4095,6 +4135,46 @@ lastActiveAt: string | null,
 export type AdminWaitingPropertyData = {
 sentOn: string,
 warningsCount: number,
+};
+export type BlogCategoryLinkData = {
+name: string,
+slug: string,
+};
+export type BlogCategoryOptionData = {
+id: number,
+name: string,
+};
+export type BlogCategoryPageData = {
+name: string,
+slug: string,
+description: string,
+};
+export type BlogHeadingData = {
+id: string,
+text: string,
+level: number,
+};
+export type BlogPostCardData = {
+title: string,
+slug: string,
+excerpt: string,
+publishedOn: string,
+coverUrl: string | null,
+category: App.Data.Platform.BlogCategoryLinkData | null,
+};
+export type BlogPostPageData = {
+title: string,
+slug: string,
+excerpt: string,
+bodyHtml: string,
+searchTitle: string,
+searchDescription: string,
+publishedOn: string,
+publishedAt: string,
+updatedAt: string,
+coverUrl: string | null,
+headings: App.Data.Platform.BlogHeadingData[],
+category: App.Data.Platform.BlogCategoryLinkData | null,
 };
 export type BookingEngineModeData = {
 mode: App.Enums.BookingEngineMode,
@@ -8014,6 +8094,8 @@ export type AuditStep = 'claim_business_date' | 'resolve_missed_arrivals' | 'res
 export type AuditStepStatus = 'running' | 'completed' | 'failed';
 export type AuditTrigger = 'scheduled' | 'manual';
 export type BillingMode = 'master_pays' | 'master_pays_all' | 'each_pays';
+export type BlogPostPublishRefusal = 'already_published' | 'no_text' | 'too_soon' | 'was_live';
+export type BlogPostStatus = 'draft' | 'published';
 export type BookableOnlineResult = 'saved' | 'not-available' | 'last-plan';
 export type BookingChangeKind = 'new' | 'cancellation' | 'amendment' | 'no-show';
 export type BookingClientType = 'microsite' | 'api-only' | 'demo';

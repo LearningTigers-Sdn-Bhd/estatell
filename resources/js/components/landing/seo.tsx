@@ -1,7 +1,10 @@
 import { Head, usePage } from '@inertiajs/react';
 
-/** The picture shown when a link is shared: public/images/share/{name}.jpg, always 1200 x 630. */
-type ShareImage = { name: string; alt: string };
+/**
+ * The picture shown when a link is shared: public/images/share/{name}.jpg, always 1200 x 630, or a full URL (a blog
+ * post's cover). A URL's size is not known here, so its size tags are left out and crawlers read the file.
+ */
+type ShareImage = { name: string; alt: string } | { url: string; alt: string };
 
 const defaultImage: ShareImage = {
     name: 'home',
@@ -36,6 +39,8 @@ type PageMetaProps = {
     /** Path of this page, for the canonical and og:url. */
     path: string;
     image?: ShareImage;
+    /** `article` for a blog post. */
+    type?: 'website' | 'article';
     /** JSON-LD nodes for this page. The site Organization is always included. */
     nodes?: object[];
 };
@@ -46,12 +51,16 @@ export function PageMeta({
     description,
     path,
     image = defaultImage,
+    type = 'website',
     nodes = [],
 }: PageMetaProps) {
     const siteUrl = useSiteUrl();
     const url = `${siteUrl}${path}`;
     const fullTitle = `${title}${brandSuffix}`;
-    const imageUrl = `${siteUrl}/images/share/${image.name}.jpg`;
+    const imageUrl =
+        'url' in image
+            ? image.url
+            : `${siteUrl}/images/share/${image.name}.jpg`;
     const graph = {
         '@context': 'https://schema.org',
         '@graph': [organizationNode(siteUrl), ...nodes],
@@ -61,14 +70,18 @@ export function PageMeta({
         <Head title={fullTitle}>
             <meta name="description" content={description} />
             <link rel="canonical" href={url} />
-            <meta property="og:type" content="website" />
+            <meta property="og:type" content={type} />
             <meta property="og:site_name" content="Estatell" />
             <meta property="og:title" content={fullTitle} />
             <meta property="og:description" content={description} />
             <meta property="og:url" content={url} />
             <meta property="og:image" content={imageUrl} />
-            <meta property="og:image:width" content="1200" />
-            <meta property="og:image:height" content="630" />
+            {'name' in image && (
+                <>
+                    <meta property="og:image:width" content="1200" />
+                    <meta property="og:image:height" content="630" />
+                </>
+            )}
             <meta property="og:image:alt" content={image.alt} />
             <meta name="twitter:card" content="summary_large_image" />
             <script type="application/ld+json">

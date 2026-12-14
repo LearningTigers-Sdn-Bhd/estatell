@@ -7,16 +7,19 @@ import {
 } from '@/components/ui/tooltip';
 
 /**
- * Hides or shows the reservation summary panel, on the Units and Guests tabs.
+ * Hides or shows a Workspace side panel: the reservation summary on the Units and Guests tabs, or the blog editor's
+ * preview. `name` is the panel's name in the label.
  */
 export function SummaryToggle({
     hidden,
     onToggle,
+    name = 'summary',
 }: {
     hidden: boolean;
     onToggle: () => void;
+    name?: string;
 }) {
-    const label = hidden ? 'Show summary' : 'Hide summary';
+    const label = hidden ? `Show ${name}` : `Hide ${name}`;
 
     return (
         <Tooltip>

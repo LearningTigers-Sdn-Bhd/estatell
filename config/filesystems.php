@@ -21,7 +21,7 @@ return [
     |--------------------------------------------------------------------------
     |
     | Images that guests see, such as room type photos. Local and tests use the
-    | public disk; production sets MEDIA_PUBLIC_DISK=r2-public.
+    | public disk today; MEDIA_PUBLIC_DISK=r2-public moves them to R2.
     |
     */
 
