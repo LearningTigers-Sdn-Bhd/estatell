@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\BlogCategory;
 use App\Models\BlogPost;
 use App\Services\Landing\BlogMarkdown;
 use App\Services\Landing\BlogTableOfContents;
@@ -77,4 +78,50 @@ test('a scheduled post appears on the blog and in the sitemap once its time pass
 
     $this->get(route('blog.show', $post->slug))->assertOk();
     $this->get('/sitemap.xml')->assertSee('/blog/'.$post->slug);
+});
+
+test('a category page lists only its published posts, with its heading and pills', function () {
+    $pricing = BlogCategory::factory()->create(['name' => 'Pricing', 'slug' => 'pricing', 'description' => null]);
+    $frontDesk = BlogCategory::factory()->create(['name' => 'Front desk', 'slug' => 'front-desk']);
+    $empty = BlogCategory::factory()->create(['name' => 'Channels', 'slug' => 'channels']);
+    $inPricing = BlogPost::factory()->published()->for($pricing, 'category')->create();
+    BlogPost::factory()->for($pricing, 'category')->create();
+    BlogPost::factory()->published()->for($frontDesk, 'category')->create();
+    BlogPost::factory()->for($empty, 'category')->create();
+
+    $this->get(route('blog.category', 'pricing'))
+        ->assertOk()
+        ->assertDontSee('noindex', false)
+        ->assertInertia(fn (Assert $page) => $page->component('blog/category')
+            ->where('category.name', 'Pricing')
+            ->where('category.description', 'Posts about Pricing from the Estatell Team.')
+            ->has('posts', 1)
+            ->where('posts.0.slug', $inPricing->slug)
+            ->where('posts.0.category', ['name' => 'Pricing', 'slug' => 'pricing'])
+            ->where('categories', [['name' => 'Front desk', 'slug' => 'front-desk'], ['name' => 'Pricing', 'slug' => 'pricing']]));
+});
+
+test('a category with no published post and an unknown category are 404s', function () {
+    $scheduled = BlogCategory::factory()->create(['slug' => 'soon']);
+    BlogPost::factory()->published()->for($scheduled, 'category')->create(['published_at' => now()->addDay()]);
+    BlogCategory::factory()->create(['slug' => 'empty']);
+
+    $this->get(route('blog.category', 'soon'))->assertNotFound();
+    $this->get(route('blog.category', 'empty'))->assertNotFound();
+    $this->get('/blog/category/does-not-exist')->assertNotFound();
+});
+
+test('the blog list has no pills while no category has a published post', function () {
+    BlogPost::factory()->published()->create();
+    BlogPost::factory()->for(BlogCategory::factory(), 'category')->create();
+
+    $this->get(route('blog.index'))
+        ->assertInertia(fn (Assert $page) => $page->component('blog/index')->where('categories', [])->where('posts.0.category', null));
+});
+
+test('a post carries its category for the label and the BlogPosting section', function () {
+    $post = BlogPost::factory()->published()->for(BlogCategory::factory()->state(['name' => 'Pricing', 'slug' => 'pricing']), 'category')->create();
+
+    $this->get(route('blog.show', $post->slug))
+        ->assertInertia(fn (Assert $page) => $page->where('post.category', ['name' => 'Pricing', 'slug' => 'pricing']));
 });

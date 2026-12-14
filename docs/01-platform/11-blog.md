@@ -139,7 +139,7 @@ A post has one category or none. Tags are left out on purpose: they make many th
 
 **Categories tab** (`admin/blog/categories`): every category by name, with Category (name and description), URL (`/blog/category/{slug}`), Posts (count) and a ⋯ menu with Edit and Delete. Delete is off while posts use the category and says "move its posts first"; otherwise an AlertDialog names it. **New category** and Edit open a Dialog (`BlogCategoryDialog`) with Name, URL (a `/blog/category/` addon; empty makes it from the name; locked while a published post uses it) and Description.
 
-**Public pages** come in the next commit: toolbar chips that link to `/blog/category/{slug}`, the same lobby photo header with the category name as the `<h1>` and its description under it, the category above the date on cards and above the post title, `articleSection` in the BlogPosting data, and category pages with a published post in the sitemap and llms.txt. A category with no published post is a 404.
+**Public pages**: see [Public pages](#public-pages). A category has a page and a pill only while it has a published post (`BlogCategory::withPublishedPosts()`); otherwise its page is a 404 and it is left out of the sitemap and llms.txt.
 
 ## Import and export
 
@@ -160,18 +160,22 @@ Both live in the editor header's ⋯ menu, above Delete post: **Import .md file*
 
 ## Public pages
 
-| URL            | Route        | Page                   |
-| -------------- | ------------ | ---------------------- |
-| `/blog`        | `blog.index` | `pages/blog/index.tsx` |
-| `/blog/{slug}` | `blog.show`  | `pages/blog/show.tsx`  |
+| URL                     | Route           | Page                      |
+| ----------------------- | --------------- | ------------------------- |
+| `/blog`                 | `blog.index`    | `pages/blog/index.tsx`    |
+| `/blog/category/{slug}` | `blog.category` | `pages/blog/category.tsx` |
+| `/blog/{slug}`          | `blog.show`     | `pages/blog/show.tsx`     |
 
-- `Landing\BlogController` loads only `BlogPost::published()` posts. A draft, a post with a later `published_at` or an unknown slug is a 404. Both pages are SSR Inertia pages with no app layout (`app.tsx`), like the service pages, and `app.blade.php` leaves out `noindex` for them.
+- `Landing\BlogController` loads only `BlogPost::published()` posts. A draft, a post with a later `published_at` or an unknown slug is a 404. Both pages are SSR Inertia pages with no app layout (`app.tsx`), like the service pages, and `app.blade.php` leaves out `noindex` for them. `category` loads the category with `withPublishedPosts()` and its published posts, so an unknown category or one with only drafts or scheduled posts is a 404. `app.blade.php` leaves out `noindex` for `blog/category` too.
 - **List** (`BlogPostCardData`): every published post, newest first. The header has a photo behind it (`public/images/landing/blog-header.webp`: "Hotel reception desk with modern wooden furniture and seating" by Neon Wang, [Unsplash](https://unsplash.com/photos/kfnWOD1Tbp8), Unsplash License; cropped to 2000 × 917) with the landing hero's dark overlays (`HeaderPhoto` in `components/landing/ui.tsx`). Below it, the posts sit in a three-column grid of cards: cover (16:9), "Estatell Team" and the date, title, excerpt. A post with no cover gets a brand tile in the same frame: the title on `bg-brand-forest` over `BrandGrid` (a faint grid that fades out from a soft `chart-1` glow in the top right), with a small Estatell wordmark. It is hidden from screen readers, because the card heading says the same. On hover the cover or the tile background zooms a little and the card title gets an underline; no text changes colour. No pagination yet; add it when the list grows.
-- **Post** (`BlogPostPageData`): a dark header with All posts, the title, the excerpt and "Estatell Team" with the date. With a cover, the cover fills the header behind `HeaderPhoto`'s overlays and is not shown again below; the wide header crops the 16:9 cover at the top and bottom, so keep the subject near the middle. Without a cover, the header is `bg-brand-forest` with `BrandGrid` at 3rem squares. Below the header, `body_html` in `typeset typeset-blog`, at a measure of 80ch. The table of contents ("On this page") sits in a sticky left column on `lg` and in a fold-out above the text on smaller screens, like the legal pages. It is left out when the post has no `h2` or `h3`.
+- **Category pills** (`BlogCategoryLinkData`, both list pages): a `nav` under the header with **All** and each category with a published post, by name. They are links to their own pages, so search engines reach every category; the active one is filled and has `aria-current`. On a phone they scroll sideways in one row. With no such category, there is no toolbar.
+- **Category page** (`BlogCategoryPageData`, `BlogListPage` with `category`): the same lobby photo header; the label reads "Estatell Blog › {name}" with Estatell Blog linking to `/blog`; the `<h1>` is the name and the text under it the description, or "Posts about {name} from the Estatell Team.". Title "{name} · Blog", that description as the meta description, its own canonical URL, and `CollectionPage` and `BreadcrumbList` data.
+- **Cards** show the category name before the byline ("PRICING · Estatell Team · date"); a post without a category shows the byline only.
+- **Post** (`BlogPostPageData`): a dark header with All posts, the title, the excerpt and "Estatell Team" with the date. With a cover, the cover fills the header behind `HeaderPhoto`'s overlays and is not shown again below; the wide header crops the 16:9 cover at the top and bottom, so keep the subject near the middle. Without a cover, the header is `bg-brand-forest` with `BrandGrid` at 3rem squares. Below the header, `body_html` in `typeset typeset-blog`, at a measure of 80ch. The table of contents ("On this page") sits in a sticky left column on `lg` and in a fold-out above the text on smaller screens, like the legal pages. It is left out when the post has no `h2` or `h3`. A post with a category shows it as a link after All posts and sends it as `articleSection` in the BlogPosting data.
 - The table of contents comes from `BlogTableOfContents` (`app/Services/Landing`), which reads the `h2` and `h3` with an id from `body_html` on the server. So the SSR page holds it, and the page does no HTML parsing.
 - The cover is the 1600 px `web` copy, or the uploaded file while the queued copy is not made yet.
 - Meta, through `PageMeta`: the title is `seo_title` or `title`, the description is `seo_description` or `excerpt`, `og:type` is `article`, and the share image is the cover (1600 × 900), or the home share image when there is no cover. JSON-LD: a `Blog` node on the list, and `BlogPosting` (author and publisher: the Estatell Organization) with a `BreadcrumbList` on a post.
-- `SearchEngineController`: `Allow: /blog` in robots.txt (production only); `/blog` and every published post with `<lastmod>` in the sitemap; a `## Blog` section in llms.txt with each post and its excerpt, left out when there are no posts.
+- `SearchEngineController`: `Allow: /blog` in robots.txt (production only); `/blog` and every published post with `<lastmod>` in the sitemap; a `## Blog` section in llms.txt with each post and its excerpt, left out when there are no posts. Each category with a published post is in the sitemap, with `<lastmod>` from its newest post, and in a `## Blog categories` section of llms.txt with its description.
 - Links: Blog in the landing navbar (desktop and mobile) and in the landing footer.
 - Covers and inline images are on the public media disk under `blog/` (`BlogMediaPathGenerator`, set in `media-library.custom_path_generators`). Production uses the `public` disk, so they are served from `/storage/blog/`. robots.txt allows only that folder, so Google can show blog images, while booking site photos stay out of image search.
 
@@ -198,8 +202,9 @@ Both live in the editor header's ⋯ menu, above Delete post: **Import .md file*
 | 17  | `fix(navigation): listen for popstate only in the browser`         | Done, `179f1f9b` |
 | 18  | `feat(admin): edit blog image alt text in a menu on the image`     | Done, `db789ba4` |
 | 19  | `feat(admin): schedule blog posts`                                 | Done, `82b81eab` |
-| 20  | `feat(admin): add blog categories`                                 | Done             |
-| 21  | `feat(blog): show blog categories on the public blog`              | Planned          |
+| 20  | `feat(admin): add blog categories`                                 | Done, `e26bbfb6` |
+| 21  | `feat(admin): pick or add a blog category from the editor`         | Done, `b14a5969` |
+| 22  | `feat(blog): show blog categories on the public blog`              | Done             |
 
 Status on 2026-12-14:
 

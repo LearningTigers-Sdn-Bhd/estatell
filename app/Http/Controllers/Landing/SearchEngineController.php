@@ -3,8 +3,10 @@
 namespace App\Http\Controllers\Landing;
 
 use App\Http\Controllers\Controller;
+use App\Models\BlogCategory;
 use App\Models\BlogPost;
 use App\Services\Landing\ServicePages;
+use Carbon\CarbonInterface;
 use Illuminate\Http\Response;
 use Illuminate\Support\Collection;
 
@@ -61,8 +63,15 @@ class SearchEngineController extends Controller
         ];
 
         $urls = implode('', array_map(fn (string $path): string => '<url><loc>'.e(ServicePages::url($path)).'</loc></url>', $paths));
-        $urls .= $this->publishedPosts()->map(fn (BlogPost $post): string => '<url><loc>'.e(ServicePages::url($this->postPath($post))).'</loc>'
+        $posts = $this->publishedPosts();
+        $urls .= $posts->map(fn (BlogPost $post): string => '<url><loc>'.e(ServicePages::url($this->postPath($post))).'</loc>'
             .'<lastmod>'.$post->updated_at?->toAtomString().'</lastmod></url>')->implode('');
+        $urls .= $this->publishedCategories()->map(function (BlogCategory $category) use ($posts): string {
+            $lastChange = $posts->where('blog_category_id', $category->id)->max('updated_at');
+
+            return '<url><loc>'.e(ServicePages::url($this->categoryPath($category))).'</loc>'
+                .($lastChange instanceof CarbonInterface ? '<lastmod>'.$lastChange->toAtomString().'</lastmod>' : '').'</url>';
+        })->implode('');
 
         return response(
             '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'.$urls.'</urlset>',
@@ -81,6 +90,11 @@ class SearchEngineController extends Controller
             fn (BlogPost $post): string => "- [{$post->title}](".ServicePages::url($this->postPath($post))."): {$post->excerpt}",
         )->all();
 
+        $categories = $this->publishedCategories()->map(
+            fn (BlogCategory $category): string => "- [{$category->name}](".ServicePages::url($this->categoryPath($category)).')'
+                .(filled($category->description) ? ": {$category->description}" : ''),
+        )->all();
+
         $lines = [
             '# Estatell',
             '',
@@ -91,6 +105,7 @@ class SearchEngineController extends Controller
             ...$services,
             '',
             ...($posts === [] ? [] : ['## Blog', '', ...$posts, '']),
+            ...($categories === [] ? [] : ['## Blog categories', '', ...$categories, '']),
             '## Company',
             '',
             '- [Home]('.ServicePages::url('/').'): What Estatell is and how the services fit together.',
@@ -108,7 +123,22 @@ class SearchEngineController extends Controller
      */
     private function publishedPosts(): Collection
     {
-        return BlogPost::query()->published()->latest('published_at')->get(['id', 'title', 'slug', 'excerpt', 'published_at', 'updated_at']);
+        return BlogPost::query()->published()->latest('published_at')->get(['id', 'blog_category_id', 'title', 'slug', 'excerpt', 'published_at', 'updated_at']);
+    }
+
+    /**
+     * Categories with a published post, by name. Others have no public page.
+     *
+     * @return Collection<int, BlogCategory>
+     */
+    private function publishedCategories(): Collection
+    {
+        return BlogCategory::query()->withPublishedPosts()->orderBy('name')->get(['id', 'name', 'slug', 'description']);
+    }
+
+    private function categoryPath(BlogCategory $category): string
+    {
+        return route('blog.category', $category->slug, absolute: false);
     }
 
     private function postPath(BlogPost $post): string

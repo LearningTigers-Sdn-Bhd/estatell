@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\BlogCategory;
 use App\Models\BlogPost;
 use App\Services\Landing\ServicePages;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -79,6 +80,21 @@ test('sitemap.xml and llms.txt list the blog and every published post, never a d
         ->assertSee('## Blog')
         ->assertSee("- [Selling direct](https://estatell.example/blog/{$post->slug}): How to sell direct.", false)
         ->assertDontSee($draft->slug);
+});
+
+test('sitemap.xml and llms.txt list only categories with a published post', function () {
+    $pricing = BlogCategory::factory()->create(['name' => 'Pricing', 'slug' => 'pricing', 'description' => 'Setting room rates.']);
+    BlogPost::factory()->published()->for($pricing, 'category')->create();
+    BlogPost::factory()->for(BlogCategory::factory()->state(['slug' => 'drafts-only']), 'category')->create();
+
+    $this->get('/sitemap.xml')
+        ->assertSee('<loc>https://estatell.example/blog/category/pricing</loc><lastmod>', false)
+        ->assertDontSee('drafts-only');
+
+    $this->get('/llms.txt')
+        ->assertSee('## Blog categories')
+        ->assertSee('- [Pricing](https://estatell.example/blog/category/pricing): Setting room rates.', false)
+        ->assertDontSee('drafts-only');
 });
 
 test('llms.txt names every service with its page URL', function () {

@@ -8,7 +8,7 @@ use Spatie\LaravelData\Data;
 
 /**
  * One public blog post. Empty search fields fall back to the title and the excerpt. `publishedAt` and `updatedAt` are
- * ISO 8601 for the BlogPosting data; `publishedOn` is `Y-m-d` for the byline.
+ * ISO 8601 for the BlogPosting data; `publishedOn` is `Y-m-d` for the byline. Load `category` first.
  */
 class BlogPostPageData extends Data
 {
@@ -27,6 +27,7 @@ class BlogPostPageData extends Data
         public string $updatedAt,
         public ?string $coverUrl,
         public array $headings,
+        public ?BlogCategoryLinkData $category,
     ) {}
 
     public static function fromModel(BlogPost $post, BlogTableOfContents $contents): self
@@ -43,6 +44,7 @@ class BlogPostPageData extends Data
             updatedAt: $post->updated_at?->toAtomString() ?? '',
             coverUrl: BlogPostCardData::coverUrl($post),
             headings: $contents->fromHtml($post->body_html),
+            category: $post->category === null ? null : BlogCategoryLinkData::fromModel($post->category),
         );
     }
 }

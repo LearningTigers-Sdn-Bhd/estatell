@@ -1,7 +1,7 @@
 import { Link } from '@inertiajs/react';
 import { ArrowLeft } from 'lucide-react';
 import { formatBusinessDay } from '@/lib/business-date';
-import { index, show } from '@/routes/blog';
+import { category as categoryRoute, index, show } from '@/routes/blog';
 import { BrandGrid } from './brand-grid';
 import { Closing } from './closing';
 import { Navbar } from './navbar';
@@ -26,6 +26,7 @@ function schemaNodes(
             author: { '@id': `${siteUrl}/#organization` },
             publisher: { '@id': `${siteUrl}/#organization` },
             isPartOf: { '@id': `${siteUrl}/blog#blog` },
+            ...(post.category ? { articleSection: post.category.name } : {}),
         },
         {
             '@type': 'BreadcrumbList',
@@ -117,6 +118,14 @@ export function BlogPostPage({
                             <ArrowLeft className="size-4" aria-hidden="true" />
                             All posts
                         </Link>
+                        {post.category && (
+                            <Link
+                                href={categoryRoute(post.category.slug)}
+                                className="ml-4 inline-flex min-h-11 items-center text-xs font-medium tracking-widest text-chart-1 uppercase transition-colors hover:text-foreground"
+                            >
+                                {post.category.name}
+                            </Link>
+                        )}
                         <h1 className="mt-6 max-w-4xl text-4xl leading-none font-medium tracking-tighter text-balance sm:mt-10 sm:text-6xl">
                             {post.title}
                         </h1>

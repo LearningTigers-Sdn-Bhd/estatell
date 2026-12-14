@@ -32,6 +32,7 @@ Route::post('contact', [ContactController::class, 'store'])->middleware('throttl
 Route::get('services/{slug}', [ServicePageController::class, 'show'])->whereIn('slug', ServicePages::slugs())->name('services.show');
 // The public blog. Admins write the posts at /admin/blog. See docs/01-platform/11-blog.md.
 Route::get('blog', [BlogController::class, 'index'])->name('blog.index');
+Route::get('blog/category/{slug}', [BlogController::class, 'category'])->where('slug', '[a-z0-9-]+')->name('blog.category');
 Route::get('blog/{slug}', [BlogController::class, 'show'])->where('slug', '[a-z0-9-]+')->name('blog.show');
 Route::get('robots.txt', [SearchEngineController::class, 'robots'])->name('robots');
 Route::get('sitemap.xml', [SearchEngineController::class, 'sitemap'])->name('sitemap');

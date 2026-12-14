@@ -5,6 +5,7 @@ namespace App\Models;
 use Carbon\CarbonImmutable;
 use Database\Factories\BlogCategoryFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -34,5 +35,15 @@ class BlogCategory extends Model
     public function posts(): HasMany
     {
         return $this->hasMany(BlogPost::class);
+    }
+
+    /**
+     * Categories with at least one post the public may read. Only these get a pill and a public page.
+     *
+     * @param  Builder<BlogCategory>  $query
+     */
+    public function scopeWithPublishedPosts(Builder $query): void
+    {
+        $query->whereIn('id', BlogPost::query()->published()->whereNotNull('blog_category_id')->select('blog_category_id'));
     }
 }
