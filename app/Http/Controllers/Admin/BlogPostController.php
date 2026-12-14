@@ -7,12 +7,17 @@ use App\Actions\Platform\DeleteBlogPost;
 use App\Actions\Platform\PublishBlogPost;
 use App\Actions\Platform\UnpublishBlogPost;
 use App\Actions\Platform\UpdateBlogPost;
+use App\Actions\Platform\UpdateBlogPostContent;
 use App\Data\Platform\AdminBlogPostData;
 use App\Data\Platform\AdminBlogPostRowData;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\StoreBlogPostRequest;
+use App\Http\Requests\Admin\UpdateBlogPostContentRequest;
 use App\Http\Requests\Admin\UpdateBlogPostRequest;
 use App\Models\BlogPost;
+use App\Services\Landing\BlogMarkdown;
+use App\Services\Landing\ServicePages;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -40,12 +45,20 @@ class BlogPostController extends Controller
         return to_route('admin.blog.edit', $post);
     }
 
+    /**
+     * The editor's Details tab: title, excerpt, cover, URL and search fields.
+     */
     public function edit(BlogPost $blogPost): Response
     {
-        return Inertia::render('admin/blog/edit', [
-            'post' => AdminBlogPostData::fromModel($blogPost),
-            'imageMaxKb' => BlogPost::IMAGE_MAX_KB,
-        ]);
+        return $this->renderTab($blogPost, 'details');
+    }
+
+    /**
+     * The editor's Content tab: the text, in Rich text or Markdown.
+     */
+    public function content(BlogPost $blogPost): Response
+    {
+        return $this->renderTab($blogPost, 'content');
     }
 
     public function update(UpdateBlogPostRequest $request, BlogPost $blogPost, UpdateBlogPost $updatePost): RedirectResponse
@@ -55,6 +68,23 @@ class BlogPostController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Post saved.')]);
 
         return to_route('admin.blog.edit', $blogPost);
+    }
+
+    public function updateContent(UpdateBlogPostContentRequest $request, BlogPost $blogPost, UpdateBlogPostContent $updateContent): RedirectResponse
+    {
+        $updateContent($request->user(), $blogPost, $request->markdown());
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Post saved.')]);
+
+        return to_route('admin.blog.content', $blogPost);
+    }
+
+    /**
+     * The HTML of unsaved text, for the preview rail. Rendered like a save, so the preview matches the public page.
+     */
+    public function preview(UpdateBlogPostContentRequest $request, BlogPost $blogPost, BlogMarkdown $markdown): JsonResponse
+    {
+        return response()->json(['html' => $markdown->toHtml($request->markdown() ?? '')]);
     }
 
     public function publish(Request $request, BlogPost $blogPost, PublishBlogPost $publishPost): RedirectResponse
@@ -84,5 +114,18 @@ class BlogPostController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Post deleted.')]);
 
         return to_route('admin.blog.index');
+    }
+
+    /**
+     * Both editor tabs share the post and the preview rail; only the Content tab needs the image upload limit.
+     */
+    private function renderTab(BlogPost $blogPost, string $tab): Response
+    {
+        return Inertia::render('admin/blog/edit', [
+            'tab' => $tab,
+            'post' => AdminBlogPostData::fromModel($blogPost),
+            'blogUrl' => ServicePages::url('/blog'),
+            'imageMaxKb' => BlogPost::IMAGE_MAX_KB,
+        ]);
     }
 }

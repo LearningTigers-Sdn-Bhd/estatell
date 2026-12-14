@@ -5,6 +5,7 @@ use App\Actions\Platform\DeleteBlogPost;
 use App\Actions\Platform\PublishBlogPost;
 use App\Actions\Platform\UnpublishBlogPost;
 use App\Actions\Platform\UpdateBlogPost;
+use App\Actions\Platform\UpdateBlogPostContent;
 use App\Enums\BlogPostPublishRefusal;
 use App\Enums\BlogPostStatus;
 use App\Models\BlogPost;
@@ -66,15 +67,27 @@ test('a taken slug gets a number', function () {
     expect($post->slug)->toBe('how-to-cut-ota-commission-2');
 });
 
-test('an update renders the HTML again and may change the slug of a post never published', function () {
+test('an update may change the slug of a post never published and leaves the text alone', function () {
+    $admin = User::factory()->admin()->create();
+    $post = BlogPost::factory()->create(['body_markdown' => 'Kept', 'body_html' => '<p>Kept</p>']);
+
+    $post = app(UpdateBlogPost::class)($admin, $post, blogPostData(['slug' => 'Direct Bookings']));
+
+    expect($post->slug)->toBe('direct-bookings')
+        ->and($post->body_markdown)->toBe('Kept')
+        ->and($post->body_html)->toBe('<p>Kept</p>');
+    $this->assertDatabaseHas('activity_log', ['event' => 'blog-post.updated', 'subject_id' => $post->id]);
+});
+
+test('saving the text renders the HTML again', function () {
     $admin = User::factory()->admin()->create();
     $post = BlogPost::factory()->create();
 
-    $post = app(UpdateBlogPost::class)($admin, $post, blogPostData(['slug' => 'Direct Bookings', 'body_markdown' => 'New *text*']));
+    $post = app(UpdateBlogPostContent::class)($admin, $post, 'New *text*');
 
-    expect($post->slug)->toBe('direct-bookings')
+    expect($post->body_markdown)->toBe('New *text*')
         ->and($post->body_html)->toContain('<em>text</em>');
-    $this->assertDatabaseHas('activity_log', ['event' => 'blog-post.updated', 'subject_id' => $post->id]);
+    $this->assertDatabaseHas('activity_log', ['event' => 'blog-post.content-updated', 'subject_id' => $post->id]);
 });
 
 test('an update keeps the slug of a post that was published once', function () {

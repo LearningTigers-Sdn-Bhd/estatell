@@ -9,13 +9,11 @@ use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 /**
- * Everything on the edit page except the images. The `can:admin` route middleware authorizes this request.
+ * The editor's Details tab: everything but the text and the images. The `can:admin` route middleware authorizes this
+ * request.
  */
 class UpdateBlogPostRequest extends FormRequest
 {
-    /** The longest post we accept, in characters of Markdown. About 15,000 words. */
-    public const int BODY_MAX = 100000;
-
     public function authorize(): bool
     {
         return true;
@@ -33,7 +31,6 @@ class UpdateBlogPostRequest extends FormRequest
             'title' => ['required', 'string', 'max:150'],
             'slug' => ['nullable', 'string', 'max:'.BlogPostSlug::MAX_LENGTH, 'regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/', Rule::unique('blog_posts', 'slug')->ignore($post->id)],
             'excerpt' => ['required', 'string', 'max:300'],
-            'body_markdown' => ['nullable', 'string', 'max:'.self::BODY_MAX],
             'seo_title' => ['nullable', 'string', 'max:70'],
             'seo_description' => ['nullable', 'string', 'max:160'],
         ];
@@ -51,7 +48,7 @@ class UpdateBlogPostRequest extends FormRequest
     }
 
     /**
-     * @return array{title: string, slug: string|null, excerpt: string, body_markdown: string|null, seo_title: string|null, seo_description: string|null}
+     * @return array{title: string, slug: string|null, excerpt: string, seo_title: string|null, seo_description: string|null}
      */
     public function fields(): array
     {
@@ -59,7 +56,6 @@ class UpdateBlogPostRequest extends FormRequest
             'title' => $this->string('title')->toString(),
             'slug' => $this->filled('slug') ? $this->string('slug')->toString() : null,
             'excerpt' => $this->string('excerpt')->toString(),
-            'body_markdown' => $this->filled('body_markdown') ? $this->string('body_markdown')->toString() : null,
             'seo_title' => $this->filled('seo_title') ? $this->string('seo_title')->toString() : null,
             'seo_description' => $this->filled('seo_description') ? $this->string('seo_description')->toString() : null,
         ];

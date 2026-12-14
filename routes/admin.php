@@ -155,7 +155,10 @@ Route::middleware(['auth', 'can:admin'])->prefix('admin')->name('admin.')->group
     Route::get('blog', [BlogPostController::class, 'index'])->name('blog.index');
     Route::post('blog', [BlogPostController::class, 'store'])->middleware('support.2fa')->name('blog.store');
     Route::get('blog/{blogPost}', [BlogPostController::class, 'edit'])->whereNumber('blogPost')->name('blog.edit');
+    Route::get('blog/{blogPost}/content', [BlogPostController::class, 'content'])->whereNumber('blogPost')->name('blog.content');
     Route::put('blog/{blogPost}', [BlogPostController::class, 'update'])->whereNumber('blogPost')->middleware('support.2fa')->name('blog.update');
+    Route::put('blog/{blogPost}/content', [BlogPostController::class, 'updateContent'])->whereNumber('blogPost')->middleware('support.2fa')->name('blog.content.update');
+    Route::post('blog/{blogPost}/preview', [BlogPostController::class, 'preview'])->whereNumber('blogPost')->name('blog.preview');
     Route::delete('blog/{blogPost}', [BlogPostController::class, 'destroy'])->whereNumber('blogPost')->middleware('support.2fa')->name('blog.destroy');
     Route::post('blog/{blogPost}/publish', [BlogPostController::class, 'publish'])->whereNumber('blogPost')->middleware('support.2fa')->name('blog.publish');
     Route::post('blog/{blogPost}/unpublish', [BlogPostController::class, 'unpublish'])->whereNumber('blogPost')->middleware('support.2fa')->name('blog.unpublish');

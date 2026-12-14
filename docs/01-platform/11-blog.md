@@ -51,16 +51,17 @@ Media collections on `BlogPost`: `cover` (one file, `thumb` 400 px and `web` 160
 
 All in `app/Actions/Platform/`. Each writes an activity log entry with the admin as causer.
 
-| Action                | What it does                                                                                                                                                                               | Event                      |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------- |
-| `CreateBlogPost`      | Saves a draft from a title and excerpt. The body may come later. With no slug, `BlogPostSlug` makes one from the title and adds `-2`, `-3` when it is taken.                               | `blog-post.created`        |
-| `UpdateBlogPost`      | Saves changes and renders the HTML again. The slug changes only while the post was never published.                                                                                        | `blog-post.updated`        |
-| `PublishBlogPost`     | Draft to published. The first publish sets `published_at`; a later publish keeps it. Returns a `BlogPostPublishRefusal` instead: `already_published`, or `no_text` when the body is empty. | `blog-post.published`      |
-| `UnpublishBlogPost`   | Published to draft. Keeps `published_at` and the slug. Already a draft: false.                                                                                                             | `blog-post.unpublished`    |
-| `DeleteBlogPost`      | Deletes the post and its images. The log keeps the slug.                                                                                                                                   | `blog-post.deleted`        |
-| `UploadBlogPostCover` | Stores the cover, replacing the one before it.                                                                                                                                             | `blog-post.cover-uploaded` |
-| `RemoveBlogPostCover` | Removes the cover. No cover: false.                                                                                                                                                        | `blog-post.cover-removed`  |
-| `UploadBlogPostImage` | Stores an image for the body and returns its `inline` URL.                                                                                                                                 | `blog-post.image-uploaded` |
+| Action                  | What it does                                                                                                                                                                               | Event                       |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------- |
+| `CreateBlogPost`        | Saves a draft from a title and excerpt. The body may come later. With no slug, `BlogPostSlug` makes one from the title and adds `-2`, `-3` when it is taken.                               | `blog-post.created`         |
+| `UpdateBlogPost`        | Saves the Details tab: title, excerpt, URL and search fields. The slug changes only while the post was never published.                                                                    | `blog-post.updated`         |
+| `UpdateBlogPostContent` | Saves the Content tab: the Markdown, and renders the HTML again.                                                                                                                           | `blog-post.content-updated` |
+| `PublishBlogPost`       | Draft to published. The first publish sets `published_at`; a later publish keeps it. Returns a `BlogPostPublishRefusal` instead: `already_published`, or `no_text` when the body is empty. | `blog-post.published`       |
+| `UnpublishBlogPost`     | Published to draft. Keeps `published_at` and the slug. Already a draft: false.                                                                                                             | `blog-post.unpublished`     |
+| `DeleteBlogPost`        | Deletes the post and its images. The log keeps the slug.                                                                                                                                   | `blog-post.deleted`         |
+| `UploadBlogPostCover`   | Stores the cover, replacing the one before it.                                                                                                                                             | `blog-post.cover-uploaded`  |
+| `RemoveBlogPostCover`   | Removes the cover. No cover: false.                                                                                                                                                        | `blog-post.cover-removed`   |
+| `UploadBlogPostImage`   | Stores an image for the body and returns its `inline` URL.                                                                                                                                 | `blog-post.image-uploaded`  |
 
 Why the slug locks: once a post was public, search engines and readers have its link. Changing it would break the link.
 
@@ -68,34 +69,38 @@ Why the slug locks: once a post was public, search engines and readers have its 
 
 Platform admins only (`can:admin`). Every write route carries `support.2fa`. The sidebar item is **Blog**, in the Content group.
 
-| Route                                   | Name                      | What it does                                                      |
-| --------------------------------------- | ------------------------- | ----------------------------------------------------------------- |
-| `GET /admin/blog`                       | `admin.blog.index`        | The list                                                          |
-| `POST /admin/blog`                      | `admin.blog.store`        | New draft from the New post dialog, then opens the editor         |
-| `GET /admin/blog/{id}`                  | `admin.blog.edit`         | The editor                                                        |
-| `PUT /admin/blog/{id}`                  | `admin.blog.update`       | Save the post                                                     |
-| `DELETE /admin/blog/{id}`               | `admin.blog.destroy`      | Delete for good                                                   |
-| `POST /admin/blog/{id}/publish`         | `admin.blog.publish`      | Publish, or a toast with the refusal                              |
-| `POST /admin/blog/{id}/unpublish`       | `admin.blog.unpublish`    | Back to draft                                                     |
-| `POST`, `DELETE /admin/blog/{id}/cover` | `admin.blog.cover.*`      | Upload or remove the cover                                        |
-| `POST /admin/blog/{id}/images`          | `admin.blog.images.store` | Upload an inline image. Answers JSON `{ url }`, not a page visit. |
+| Route                                   | Name                        | What it does                                                                          |
+| --------------------------------------- | --------------------------- | ------------------------------------------------------------------------------------- |
+| `GET /admin/blog`                       | `admin.blog.index`          | The list                                                                              |
+| `POST /admin/blog`                      | `admin.blog.store`          | New draft from the New post dialog, then opens the editor                             |
+| `GET /admin/blog/{id}`                  | `admin.blog.edit`           | The editor, Details tab                                                               |
+| `GET /admin/blog/{id}/content`          | `admin.blog.content`        | The editor, Content tab                                                               |
+| `PUT /admin/blog/{id}`                  | `admin.blog.update`         | Save the Details tab                                                                  |
+| `PUT /admin/blog/{id}/content`          | `admin.blog.content.update` | Save the Content tab                                                                  |
+| `POST /admin/blog/{id}/preview`         | `admin.blog.preview`        | Render unsaved Markdown for the Preview rail. Answers JSON `{ html }`; saves nothing. |
+| `DELETE /admin/blog/{id}`               | `admin.blog.destroy`        | Delete for good                                                                       |
+| `POST /admin/blog/{id}/publish`         | `admin.blog.publish`        | Publish, or a toast with the refusal                                                  |
+| `POST /admin/blog/{id}/unpublish`       | `admin.blog.unpublish`      | Back to draft                                                                         |
+| `POST`, `DELETE /admin/blog/{id}/cover` | `admin.blog.cover.*`        | Upload or remove the cover                                                            |
+| `POST /admin/blog/{id}/images`          | `admin.blog.images.store`   | Upload an inline image. Answers JSON `{ url }`, not a page visit.                     |
 
 **List** (`admin/blog/index`): every post loads once, newest change first; search by title or URL filters in the browser. Above the search bar, four stat tiles in the dashboard tile style, with plain titles (no links), count from the loaded rows: All posts, Published, Drafts and Last published (date and title). Columns: Published (a switch that publishes or moves the post back to draft; it follows the server, so a refused publish stays off and the toast says why), post (title and `/blog/{slug}`), published on, last changed. The title opens the editor. The ⋯ menu has Edit and Delete (AlertDialog that names the post). With no posts, the table keeps its header and shows the empty state as its only row.
 
 **New post** is a Dialog with Title and Excerpt. It creates a draft and opens the editor.
 
-**Editor** (`admin/blog/edit`), a fixed-height `Workspace` (admin layout `variant: 'fixed'`, so each panel scrolls on its own):
+**Editor** (`admin/blog/edit`), a fixed-height `Workspace` (admin layout `variant: 'fixed'`, so each panel scrolls on its own) under two `TabLinks` tabs, **Details** and **Content**. Each tab has its own URL and saves only its own fields, like Settings › E-invoicing:
 
-- Header: title, status badge, back to Blog, **Publish** or **Move to draft** (off while there are unsaved changes), and ⋯ › Delete post.
-- Main panel: Title, Excerpt and Content. The Content label and its two tabs share one row (label left, tabs right): **Rich text** (Tiptap with a toolbar: heading, subheading, bold, italic, strikethrough, inline code, link, bulleted and numbered lists, quote, code block, divider, image, undo, redo) and **Markdown** (a plain textarea). Both edit the same Markdown. Opening a post never marks it as changed.
-- Rail: **Cover image**, built like the property logo: a dashed 16:9 tile picks a JPEG, PNG or WebP (up to 10 MB), the shared `ImageCropDialog` crops it to 16:9 at 1600 px wide and uploads it at once; a saved cover shows View, Edit (re-crops the original, `coverOriginalUrl`) and Delete (AlertDialog) on hover, and **Address and search**: URL (a `/blog/` addon on the left; locked once published), Search title (a character count addon on the right, 70 characters, empty uses the title) and Search description (an addon below a divider holds the hint on the left and the character count on the right, 160 characters, empty uses the excerpt).
-- The floating Save bar and the unsaved changes guard, as on Settings › Emails.
+- Header, on both tabs: title, status badge, back to Blog, **Publish** or **Move to draft** (off while the open tab has unsaved changes), and ⋯ › Delete post.
+- **Details** tab: **Post** (Title and Excerpt), **Cover image**, built like the property logo: a dashed 16:9 tile picks a JPEG, PNG or WebP (up to 10 MB), the shared `ImageCropDialog` crops it to 16:9 at 1600 px wide and uploads it at once; a saved cover shows View, Edit (re-crops the original, `coverOriginalUrl`) and Delete (AlertDialog) on hover. Then **Address and search**: URL (a `/blog/` addon on the left; locked once published), Search title (a character count addon on the right, 70 characters, empty uses the title) and Search description (an addon below a divider holds the hint on the left and the character count on the right, 160 characters, empty uses the excerpt).
+- **Content** tab: the Text label and its two modes share one row (label left, modes right): **Rich text** (Tiptap with a toolbar: heading, subheading, bold, italic, strikethrough, inline code, link, bulleted and numbered lists, quote, code block, divider, image, undo, redo) and **Markdown** (a plain textarea). Both edit the same Markdown. Opening a post never marks it as changed.
+- Rail, on both tabs: **Preview** (28rem), a lite copy of the public post page: the cover, "Estatell Team" and the date, title, excerpt and the text in `typeset typeset-blog`. Below it, **In search results**: the address, the search title and the search description, with the same fallbacks as the public page. It shows the open tab's unsaved changes and the other tab's saved values. On the Content tab the text is rendered by the server (`admin.blog.preview`, the same `BlogMarkdown` as a save) 400 ms after typing stops, as on Settings › Emails, so the preview matches the public page.
+- The floating Save bar and the unsaved changes guard on each tab, as on Settings › Emails. Leaving a tab with unsaved changes asks first.
 - An inline image gets the file name as its alt text.
 - The text is limited to 100,000 characters of Markdown.
 
 Text styles come from shadcn Typeset: `resources/css/typeset.css` (copied unchanged from shadcn, so an update is a plain copy) and the `.typeset-blog` preset in `resources/css/app.css` (from the shadcn Typeset builder: Geist headings, Instrument Sans text, JetBrains Mono code, 16 px, leading 1.75, 2em between blocks; plus emerald links, tight headings and task lists without bullets). The editor and the public post both use `typeset typeset-blog`, so they look the same. Change the look in the preset, not in `typeset.css`.
 
-Inline images stay with the post until it is deleted, even when the text no longer uses them. The editor page loads Tiptap in its own chunk (about 160 kB gzipped); no other page loads it.
+Inline images stay with the post until it is deleted, even when the text no longer uses them. The editor page loads Tiptap in its own chunk (about 160 kB gzipped), and only on the Content tab; no other page loads it.
 
 ## Import and export (planned)
 

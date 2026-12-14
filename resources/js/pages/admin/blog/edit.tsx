@@ -1,22 +1,28 @@
-import { Head, router, useForm } from '@inertiajs/react';
+import { Head, router, useForm, useHttp } from '@inertiajs/react';
 import {
     EyeOff,
     FileText,
     MoreHorizontal,
+    PenLine,
     Save,
     Search,
     Send,
+    SlidersHorizontal,
     Trash2,
 } from 'lucide-react';
-import { useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
+import type { ReactNode } from 'react';
 import { BlogCoverCard } from '@/components/pms/blog/blog-cover-card';
+import { BlogPostPreview } from '@/components/pms/blog/blog-post-preview';
+import type { BlogPostPreviewValues } from '@/components/pms/blog/blog-post-preview';
 import { DeleteBlogPostDialog } from '@/components/pms/blog/delete-blog-post-dialog';
-import { MarkdownEditor } from '@/components/pms/blog/markdown-editor';
 import { OptionalBadge } from '@/components/pms/optional-badge';
 import { PageHeader } from '@/components/pms/page-header';
 import { PanelHeading } from '@/components/pms/panel-heading';
 import { SaveBar } from '@/components/pms/save-bar';
 import { StatusBadge } from '@/components/pms/status-badge';
+import { TabLinks, withTabCrumb } from '@/components/pms/tab-links';
+import type { TabLink } from '@/components/pms/tab-links';
 import { UnsavedChangesDialog } from '@/components/pms/unsaved-changes-dialog';
 import { Workspace } from '@/components/pms/workspace';
 import { Button } from '@/components/ui/button';
@@ -44,49 +50,87 @@ import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { dashboard } from '@/routes/admin';
-import { edit, index, publish, unpublish, update } from '@/routes/admin/blog';
+import {
+    content,
+    edit,
+    index,
+    preview,
+    publish,
+    unpublish,
+    update,
+} from '@/routes/admin/blog';
+import { update as updateContent } from '@/routes/admin/blog/content';
 import { store as storeImage } from '@/routes/admin/blog/images';
+
+/** Tiptap is large, so only the Content tab loads it. */
+const MarkdownEditor = lazy(() =>
+    import('@/components/pms/blog/markdown-editor').then((module) => ({
+        default: module.MarkdownEditor,
+    })),
+);
 
 type Post = App.Data.Platform.AdminBlogPostData;
 
+type Tab = 'details' | 'content';
+
 const FORM_ID = 'blog-post-form';
 
-function savedValues(post: Post) {
+/** How long typing must pause before the preview asks the server for the text's HTML. */
+const PREVIEW_DELAY_MS = 400;
+
+/** The editor tabs, for the tab bar and the breadcrumbs. */
+function blogPostTabs(postId: number): TabLink[] {
+    return [
+        {
+            value: 'details',
+            label: 'Details',
+            icon: SlidersHorizontal,
+            href: edit(postId),
+        },
+        {
+            value: 'content',
+            label: 'Content',
+            icon: PenLine,
+            href: content(postId),
+        },
+    ];
+}
+
+/** The saved post, as the preview shows it. */
+function savedPreview(post: Post): BlogPostPreviewValues {
     return {
         title: post.title,
-        slug: post.slug,
         excerpt: post.excerpt,
-        body_markdown: post.bodyMarkdown,
-        seo_title: post.seoTitle ?? '',
-        seo_description: post.seoDescription ?? '',
+        slug: post.slug,
+        seoTitle: post.seoTitle ?? '',
+        seoDescription: post.seoDescription ?? '',
+        bodyHtml: post.bodyHtml,
     };
 }
 
 /**
- * The form for one post. The text and title sit in the main panel; the cover, URL and search fields in the rail. Save
- * sits in the floating Save bar while anything has changed. The page remounts it (by key) after each save, so it always
- * starts from the server copy.
+ * What both tabs share: the header with Publish and Delete, the tab bar, and the Workspace with the Preview rail. Publish
+ * and Move to draft are off while the open tab has unsaved changes.
  */
-function BlogPostEditor({
+function BlogPostShell({
     post,
-    imageMaxKb,
+    tab,
+    blogUrl,
+    dirty,
+    previewValues,
+    previewLoading = false,
+    children,
 }: {
     post: Post;
-    imageMaxKb: number;
+    tab: Tab;
+    blogUrl: string;
+    dirty: boolean;
+    previewValues: BlogPostPreviewValues;
+    previewLoading?: boolean;
+    children: ReactNode;
 }) {
-    const saved = savedValues(post);
-    const form = useForm(saved);
-    const { data, errors } = form;
-    const dirty = (Object.keys(saved) as (keyof typeof saved)[]).some(
-        (key) => data[key] !== saved[key],
-    );
-    const guard = useUnsavedChanges(dirty);
-    const [editorKey, setEditorKey] = useState(0);
     const [deleting, setDeleting] = useState(false);
     const [changingStatus, setChangingStatus] = useState(false);
-
-    const save = (onSuccess?: () => void) =>
-        form.put(update.url(post.id), { preserveScroll: true, onSuccess });
 
     const changeStatus = () =>
         router.post(
@@ -160,137 +204,120 @@ function BlogPostEditor({
                     }
                 />
 
-                <Workspace
-                    asideLabel="Post settings"
-                    asideWidth="wide"
-                    aside={
-                        <div className="flex flex-col gap-6">
-                            <BlogCoverCard
-                                postId={post.id}
-                                coverUrl={post.coverUrl}
-                                coverOriginalUrl={post.coverOriginalUrl}
-                            />
-                            <section className="flex flex-col gap-4">
-                                <PanelHeading
-                                    icon={Search}
-                                    title="Address and search"
-                                    description="How the post shows in the address bar and in search results."
-                                />
-                                <div className="flex flex-col gap-5 px-2 pb-2">
-                                    <Field data-invalid={!!errors.slug}>
-                                        <FieldLabel htmlFor="slug">
-                                            URL
-                                        </FieldLabel>
-                                        <InputGroup>
-                                            <InputGroupAddon>
-                                                <InputGroupText>
-                                                    /blog/
-                                                </InputGroupText>
-                                            </InputGroupAddon>
-                                            <InputGroupInput
-                                                id="slug"
-                                                value={data.slug}
-                                                onChange={(event) =>
-                                                    form.setData(
-                                                        'slug',
-                                                        event.target.value,
-                                                    )
-                                                }
-                                                maxLength={160}
-                                                disabled={post.slugLocked}
-                                                aria-invalid={!!errors.slug}
-                                            />
-                                        </InputGroup>
-                                        <FieldDescription>
-                                            {post.slugLocked
-                                                ? 'Fixed once published, so links keep working.'
-                                                : 'Lower-case letters, numbers and dashes.'}
-                                        </FieldDescription>
-                                        <FieldError>{errors.slug}</FieldError>
-                                    </Field>
-                                    <Field data-invalid={!!errors.seo_title}>
-                                        <FieldLabel htmlFor="seo-title">
-                                            Search title
-                                            <OptionalBadge />
-                                        </FieldLabel>
-                                        <InputGroup>
-                                            <InputGroupInput
-                                                id="seo-title"
-                                                value={data.seo_title}
-                                                onChange={(event) =>
-                                                    form.setData(
-                                                        'seo_title',
-                                                        event.target.value,
-                                                    )
-                                                }
-                                                maxLength={70}
-                                                placeholder={data.title}
-                                                aria-invalid={
-                                                    !!errors.seo_title
-                                                }
-                                            />
-                                            <InputGroupAddon align="inline-end">
-                                                <InputGroupText className="tabular-nums">
-                                                    {data.seo_title.length}/70
-                                                </InputGroupText>
-                                            </InputGroupAddon>
-                                        </InputGroup>
-                                        <FieldDescription>
-                                            Empty uses the title.
-                                        </FieldDescription>
-                                        <FieldError>
-                                            {errors.seo_title}
-                                        </FieldError>
-                                    </Field>
-                                    <Field
-                                        data-invalid={!!errors.seo_description}
-                                    >
-                                        <FieldLabel htmlFor="seo-description">
-                                            Search description
-                                            <OptionalBadge />
-                                        </FieldLabel>
-                                        <InputGroup>
-                                            <InputGroupTextarea
-                                                id="seo-description"
-                                                value={data.seo_description}
-                                                onChange={(event) =>
-                                                    form.setData(
-                                                        'seo_description',
-                                                        event.target.value,
-                                                    )
-                                                }
-                                                rows={3}
-                                                maxLength={160}
-                                                placeholder={data.excerpt}
-                                                aria-invalid={
-                                                    !!errors.seo_description
-                                                }
-                                            />
-                                            <InputGroupAddon
-                                                align="block-end"
-                                                className="border-t"
-                                            >
-                                                <InputGroupText>
-                                                    Empty uses the excerpt.
-                                                </InputGroupText>
-                                                <InputGroupText className="ml-auto tabular-nums">
-                                                    {
-                                                        data.seo_description
-                                                            .length
-                                                    }
-                                                    /160
-                                                </InputGroupText>
-                                            </InputGroupAddon>
-                                        </InputGroup>
-                                        <FieldError>
-                                            {errors.seo_description}
-                                        </FieldError>
-                                    </Field>
-                                </div>
-                            </section>
-                        </div>
-                    }
+                <TabLinks
+                    activeTab={tab}
+                    tabs={blogPostTabs(post.id)}
+                    panelWidth="full"
+                    className="flex flex-col gap-4 lg:min-h-0 lg:flex-1"
+                    panelClassName="flex flex-col lg:min-h-0 lg:flex-1"
                 >
+                    <Workspace
+                        asideLabel="Preview"
+                        asideWidth="wide"
+                        aside={
+                            <BlogPostPreview
+                                values={previewValues}
+                                coverUrl={post.coverUrl}
+                                publishedAt={post.publishedAt}
+                                blogUrl={blogUrl}
+                                loading={previewLoading}
+                            />
+                        }
+                    >
+                        {children}
+                    </Workspace>
+                </TabLinks>
+            </div>
+
+            <DeleteBlogPostDialog
+                post={
+                    deleting
+                        ? {
+                              id: post.id,
+                              title: post.title,
+                              published: post.published,
+                          }
+                        : null
+                }
+                onOpenChange={setDeleting}
+            />
+        </>
+    );
+}
+
+/** The floating Save bar for either tab. */
+function BlogPostSaveBar({
+    name,
+    processing,
+    onDiscard,
+}: {
+    name: string;
+    processing: boolean;
+    onDiscard: () => void;
+}) {
+    return (
+        <SaveBar
+            name={name}
+            processing={processing}
+            onDiscard={onDiscard}
+            saveButton={
+                <Button
+                    type="submit"
+                    form={FORM_ID}
+                    disabled={processing}
+                    focusableWhenDisabled
+                >
+                    {processing ? (
+                        <Spinner data-icon="inline-start" />
+                    ) : (
+                        <Save data-icon="inline-start" />
+                    )}
+                    Save post
+                </Button>
+            }
+        />
+    );
+}
+
+/**
+ * The Details tab: title, excerpt, cover, URL and search fields. The cover saves on its own as soon as it is cropped;
+ * the rest saves from the floating Save bar.
+ */
+function BlogPostDetails({ post, blogUrl }: { post: Post; blogUrl: string }) {
+    const saved = {
+        title: post.title,
+        slug: post.slug,
+        excerpt: post.excerpt,
+        seo_title: post.seoTitle ?? '',
+        seo_description: post.seoDescription ?? '',
+    };
+    const form = useForm(saved);
+    const { data, errors } = form;
+    const dirty = (Object.keys(saved) as (keyof typeof saved)[]).some(
+        (key) => data[key] !== saved[key],
+    );
+    const guard = useUnsavedChanges(dirty);
+
+    const save = (onSuccess?: () => void) =>
+        form.put(update.url(post.id), { preserveScroll: true, onSuccess });
+
+    return (
+        <>
+            <BlogPostShell
+                post={post}
+                tab="details"
+                blogUrl={blogUrl}
+                dirty={dirty}
+                previewValues={{
+                    title: data.title,
+                    excerpt: data.excerpt,
+                    slug: data.slug,
+                    seoTitle: data.seo_title,
+                    seoDescription: data.seo_description,
+                    bodyHtml: post.bodyHtml,
+                }}
+            >
+                <div className="flex flex-col gap-6">
                     <form
                         id={FORM_ID}
                         className="flex flex-col gap-5"
@@ -302,9 +329,9 @@ function BlogPostEditor({
                         <PanelHeading
                             icon={FileText}
                             title="Post"
-                            description="Write in Rich text or Markdown. Both edit the same text."
+                            description="The title and the short text shown on the blog list."
                         />
-                        <div className="flex flex-col gap-5 px-2 pb-2">
+                        <div className="flex flex-col gap-5 pb-2">
                             <Field data-invalid={!!errors.title}>
                                 <FieldLabel htmlFor="title">Title</FieldLabel>
                                 <Input
@@ -343,13 +370,241 @@ function BlogPostEditor({
                                 </FieldDescription>
                                 <FieldError>{errors.excerpt}</FieldError>
                             </Field>
-                            <Field data-invalid={!!errors.body_markdown}>
+                        </div>
+                    </form>
+
+                    <BlogCoverCard
+                        postId={post.id}
+                        coverUrl={post.coverUrl}
+                        coverOriginalUrl={post.coverOriginalUrl}
+                    />
+
+                    <section className="flex flex-col gap-4">
+                        <PanelHeading
+                            icon={Search}
+                            title="Address and search"
+                            description="How the post shows in the address bar and in search results."
+                        />
+                        <div className="flex flex-col gap-5 pb-2">
+                            <Field data-invalid={!!errors.slug}>
+                                <FieldLabel htmlFor="slug">URL</FieldLabel>
+                                <InputGroup>
+                                    <InputGroupAddon>
+                                        <InputGroupText>/blog/</InputGroupText>
+                                    </InputGroupAddon>
+                                    <InputGroupInput
+                                        id="slug"
+                                        form={FORM_ID}
+                                        value={data.slug}
+                                        onChange={(event) =>
+                                            form.setData(
+                                                'slug',
+                                                event.target.value,
+                                            )
+                                        }
+                                        maxLength={160}
+                                        disabled={post.slugLocked}
+                                        aria-invalid={!!errors.slug}
+                                    />
+                                </InputGroup>
+                                <FieldDescription>
+                                    {post.slugLocked
+                                        ? 'Fixed once published, so links keep working.'
+                                        : 'Lower-case letters, numbers and dashes.'}
+                                </FieldDescription>
+                                <FieldError>{errors.slug}</FieldError>
+                            </Field>
+                            <Field data-invalid={!!errors.seo_title}>
+                                <FieldLabel htmlFor="seo-title">
+                                    Search title
+                                    <OptionalBadge />
+                                </FieldLabel>
+                                <InputGroup>
+                                    <InputGroupInput
+                                        id="seo-title"
+                                        form={FORM_ID}
+                                        value={data.seo_title}
+                                        onChange={(event) =>
+                                            form.setData(
+                                                'seo_title',
+                                                event.target.value,
+                                            )
+                                        }
+                                        maxLength={70}
+                                        placeholder={data.title}
+                                        aria-invalid={!!errors.seo_title}
+                                    />
+                                    <InputGroupAddon align="inline-end">
+                                        <InputGroupText className="tabular-nums">
+                                            {data.seo_title.length}/70
+                                        </InputGroupText>
+                                    </InputGroupAddon>
+                                </InputGroup>
+                                <FieldDescription>
+                                    Empty uses the title.
+                                </FieldDescription>
+                                <FieldError>{errors.seo_title}</FieldError>
+                            </Field>
+                            <Field data-invalid={!!errors.seo_description}>
+                                <FieldLabel htmlFor="seo-description">
+                                    Search description
+                                    <OptionalBadge />
+                                </FieldLabel>
+                                <InputGroup>
+                                    <InputGroupTextarea
+                                        id="seo-description"
+                                        form={FORM_ID}
+                                        value={data.seo_description}
+                                        onChange={(event) =>
+                                            form.setData(
+                                                'seo_description',
+                                                event.target.value,
+                                            )
+                                        }
+                                        rows={3}
+                                        maxLength={160}
+                                        placeholder={data.excerpt}
+                                        aria-invalid={!!errors.seo_description}
+                                    />
+                                    <InputGroupAddon
+                                        align="block-end"
+                                        className="border-t"
+                                    >
+                                        <InputGroupText>
+                                            Empty uses the excerpt.
+                                        </InputGroupText>
+                                        <InputGroupText className="ml-auto tabular-nums">
+                                            {data.seo_description.length}
+                                            /160
+                                        </InputGroupText>
+                                    </InputGroupAddon>
+                                </InputGroup>
+                                <FieldError>
+                                    {errors.seo_description}
+                                </FieldError>
+                            </Field>
+                        </div>
+                    </section>
+                </div>
+            </BlogPostShell>
+
+            {dirty && (
+                <BlogPostSaveBar
+                    name={post.title}
+                    processing={form.processing}
+                    onDiscard={() => {
+                        form.setData(saved);
+                        form.clearErrors();
+                    }}
+                />
+            )}
+            <UnsavedChangesDialog
+                guard={guard}
+                name={post.title}
+                saving={form.processing}
+                onSave={() => save(guard.proceed)}
+            />
+        </>
+    );
+}
+
+/**
+ * The HTML of the text being typed, for the Preview rail. It asks the server once typing pauses, and only shows the
+ * answer for the latest text, so a slow answer never replaces a newer one.
+ */
+function useBodyPreview(post: Post, markdown: string) {
+    const http = useHttp<{ body_markdown: string }, { html: string }>({
+        body_markdown: '',
+    });
+    const [shown, setShown] = useState({
+        for: post.bodyMarkdown,
+        html: post.bodyHtml,
+    });
+
+    useEffect(() => {
+        if (markdown === shown.for) {
+            return;
+        }
+
+        const timer = window.setTimeout(() => {
+            http.transform(() => ({ body_markdown: markdown }));
+            http.post(preview.url(post.id))
+                .then(({ html }) => setShown({ for: markdown, html }))
+                .catch(() => undefined);
+        }, PREVIEW_DELAY_MS);
+
+        return () => window.clearTimeout(timer);
+        // `http` is a new object each render; the request only depends on the text.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [markdown]);
+
+    return { html: shown.html, stale: markdown !== shown.for };
+}
+
+/** The Content tab: the text, in Rich text or Markdown. Saves from the floating Save bar. */
+function BlogPostContent({
+    post,
+    blogUrl,
+    imageMaxKb,
+}: {
+    post: Post;
+    blogUrl: string;
+    imageMaxKb: number;
+}) {
+    const form = useForm({ body_markdown: post.bodyMarkdown });
+    const { data, errors } = form;
+    const dirty = data.body_markdown !== post.bodyMarkdown;
+    const guard = useUnsavedChanges(dirty);
+    const [editorKey, setEditorKey] = useState(0);
+    const body = useBodyPreview(post, data.body_markdown);
+
+    const save = (onSuccess?: () => void) =>
+        form.put(updateContent.url(post.id), {
+            preserveScroll: true,
+            onSuccess,
+        });
+
+    return (
+        <>
+            <BlogPostShell
+                post={post}
+                tab="content"
+                blogUrl={blogUrl}
+                dirty={dirty}
+                previewValues={{ ...savedPreview(post), bodyHtml: body.html }}
+                previewLoading={body.stale}
+            >
+                <form
+                    id={FORM_ID}
+                    className="flex flex-col gap-5 lg:h-full"
+                    onSubmit={(event) => {
+                        event.preventDefault();
+                        save();
+                    }}
+                >
+                    <PanelHeading
+                        icon={PenLine}
+                        title="Content"
+                        description="Write in Rich text or Markdown. Both edit the same text."
+                    />
+                    <div className="flex flex-col gap-5 pb-2 lg:min-h-0 lg:flex-1">
+                        <Field
+                            data-invalid={!!errors.body_markdown}
+                            className="lg:min-h-0 lg:flex-1"
+                        >
+                            <Suspense
+                                fallback={
+                                    <div className="flex h-[36rem] items-center justify-center rounded-lg border lg:h-auto lg:min-h-80 lg:flex-1">
+                                        <Spinner />
+                                    </div>
+                                }
+                            >
                                 <MarkdownEditor
                                     key={editorKey}
                                     id="body"
                                     label={
                                         <FieldLabel htmlFor="body">
-                                            Content
+                                            Text
                                         </FieldLabel>
                                     }
                                     value={data.body_markdown}
@@ -360,84 +615,72 @@ function BlogPostEditor({
                                     imageMaxKb={imageMaxKb}
                                     invalid={!!errors.body_markdown}
                                 />
-                                <FieldError>{errors.body_markdown}</FieldError>
-                            </Field>
-                        </div>
-                    </form>
-                </Workspace>
-            </div>
+                            </Suspense>
+                            <FieldError>{errors.body_markdown}</FieldError>
+                        </Field>
+                    </div>
+                </form>
+            </BlogPostShell>
 
             {dirty && (
-                <SaveBar
+                <BlogPostSaveBar
                     name={post.title}
                     processing={form.processing}
                     onDiscard={() => {
-                        form.setData(saved);
+                        form.setData('body_markdown', post.bodyMarkdown);
                         form.clearErrors();
                         setEditorKey((key) => key + 1);
                     }}
-                    saveButton={
-                        <Button
-                            type="submit"
-                            form={FORM_ID}
-                            disabled={form.processing}
-                            focusableWhenDisabled
-                        >
-                            {form.processing ? (
-                                <Spinner data-icon="inline-start" />
-                            ) : (
-                                <Save data-icon="inline-start" />
-                            )}
-                            Save post
-                        </Button>
-                    }
                 />
             )}
-
             <UnsavedChangesDialog
                 guard={guard}
                 name={post.title}
                 saving={form.processing}
                 onSave={() => save(guard.proceed)}
             />
-            <DeleteBlogPostDialog
-                post={
-                    deleting
-                        ? {
-                              id: post.id,
-                              title: post.title,
-                              published: post.published,
-                          }
-                        : null
-                }
-                onOpenChange={setDeleting}
-            />
         </>
     );
 }
 
-/** Admin › Blog › {post}. */
+/**
+ * Admin › Blog › {post}. Two tabs, each its own URL that saves only its own fields: Details and Content. Both show the
+ * Preview rail. The tab remounts (by key) after each save, so its form always starts from the server copy.
+ */
 export default function BlogPostEdit({
+    tab,
     post,
+    blogUrl,
     imageMaxKb,
 }: {
+    tab: Tab;
     post: Post;
+    blogUrl: string;
     imageMaxKb: number;
 }) {
-    return (
-        <BlogPostEditor
-            key={`${post.id}-${post.updatedAt}`}
+    const key = `${post.id}-${post.updatedAt}`;
+
+    return tab === 'content' ? (
+        <BlogPostContent
+            key={key}
             post={post}
+            blogUrl={blogUrl}
             imageMaxKb={imageMaxKb}
         />
+    ) : (
+        <BlogPostDetails key={key} post={post} blogUrl={blogUrl} />
     );
 }
 
-BlogPostEdit.layout = (props: { post: Post }) => ({
+BlogPostEdit.layout = (props: { tab: Tab; post: Post }) => ({
     variant: 'fixed' as const,
-    breadcrumbs: [
-        { title: 'Admin', href: dashboard() },
-        { title: 'Blog', href: index() },
-        { title: props.post.title, href: edit(props.post.id) },
-    ],
+    breadcrumbs: withTabCrumb(
+        [
+            { title: 'Admin', href: dashboard() },
+            { title: 'Blog', href: index() },
+            { title: props.post.title, href: edit(props.post.id) },
+        ],
+        blogPostTabs(props.post.id),
+        props.tab,
+    ),
 });

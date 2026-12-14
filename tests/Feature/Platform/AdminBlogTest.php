@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\BlogPostStatus;
+use App\Http\Requests\Admin\UpdateBlogPostContentRequest;
 use App\Models\BlogPost;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
@@ -42,31 +43,41 @@ test('a new draft needs a title and an excerpt', function () {
     expect(BlogPost::query()->count())->toBe(0);
 });
 
-test('the editor gets the post with its markdown', function () {
-    $post = BlogPost::factory()->create(['body_markdown' => '## Hello']);
+test('the editor opens on the details tab and has a content tab', function () {
+    $post = BlogPost::factory()->create(['body_markdown' => '## Hello', 'body_html' => '<h2 id="hello">Hello</h2>']);
+    $admin = User::factory()->admin()->create();
 
-    $this->actingAs(User::factory()->admin()->create())
+    $this->actingAs($admin)
         ->get(route('admin.blog.edit', $post))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('admin/blog/edit')
-            ->where('post.bodyMarkdown', '## Hello')
+            ->where('tab', 'details')
+            ->where('post.bodyHtml', '<h2 id="hello">Hello</h2>')
             ->where('post.slugLocked', false)
             ->where('post.coverUrl', null)
-            ->where('post.coverOriginalUrl', null)
+            ->where('blogUrl', rtrim((string) config('app.url'), '/').'/blog')
+        );
+
+    $this->actingAs($admin)
+        ->get(route('admin.blog.content', $post))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('admin/blog/edit')
+            ->where('tab', 'content')
+            ->where('post.bodyMarkdown', '## Hello')
             ->where('imageMaxKb', BlogPost::IMAGE_MAX_KB)
         );
 });
 
-test('saving the editor renders the HTML again', function () {
-    $post = BlogPost::factory()->create();
+test('saving the details tab keeps the text', function () {
+    $post = BlogPost::factory()->create(['body_markdown' => 'Kept']);
 
     $this->actingAs(User::factory()->admin()->create())
         ->put(route('admin.blog.update', $post), [
             'title' => 'New title',
             'slug' => 'new-title',
             'excerpt' => 'New excerpt.',
-            'body_markdown' => '**Bold** words',
             'seo_title' => '',
             'seo_description' => 'For search.',
         ])
@@ -76,9 +87,41 @@ test('saving the editor renders the HTML again', function () {
     expect($post->refresh())
         ->title->toBe('New title')
         ->slug->toBe('new-title')
-        ->body_html->toContain('<strong>Bold</strong>')
+        ->body_markdown->toBe('Kept')
         ->seo_title->toBeNull()
         ->seo_description->toBe('For search.');
+});
+
+test('saving the content tab renders the HTML again', function () {
+    $post = BlogPost::factory()->create(['title' => 'Kept']);
+
+    $this->actingAs(User::factory()->admin()->create())
+        ->put(route('admin.blog.content.update', $post), ['body_markdown' => '**Bold** words'])
+        ->assertRedirect(route('admin.blog.content', $post))
+        ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Post saved.']);
+
+    expect($post->refresh())
+        ->title->toBe('Kept')
+        ->body_html->toContain('<strong>Bold</strong>');
+});
+
+test('the preview renders unsaved text without saving it', function () {
+    $post = BlogPost::factory()->create(['body_markdown' => 'Saved']);
+
+    $this->actingAs(User::factory()->admin()->create())
+        ->postJson(route('admin.blog.preview', $post), ['body_markdown' => '**Bold** <script>alert(1)</script>'])
+        ->assertOk()
+        ->assertJsonPath('html', fn (string $html) => str_contains($html, '<strong>Bold</strong>') && ! str_contains($html, '<script'));
+
+    expect($post->refresh()->body_markdown)->toBe('Saved');
+});
+
+test('text longer than the limit is refused', function () {
+    $post = BlogPost::factory()->create();
+
+    $this->actingAs(User::factory()->admin()->create())
+        ->put(route('admin.blog.content.update', $post), ['body_markdown' => str_repeat('a', UpdateBlogPostContentRequest::BODY_MAX + 1)])
+        ->assertSessionHasErrors('body_markdown');
 });
 
 test('a slug must be lower case with dashes and not used by another post', function () {
@@ -187,6 +230,9 @@ test('staff and guests cannot reach the blog admin', function () {
     $this->actingAs(User::factory()->create());
     $this->get(route('admin.blog.index'))->assertNotFound();
     $this->get(route('admin.blog.edit', $post))->assertNotFound();
+    $this->get(route('admin.blog.content', $post))->assertNotFound();
+    $this->put(route('admin.blog.content.update', $post), ['body_markdown' => 'x'])->assertNotFound();
+    $this->post(route('admin.blog.preview', $post), ['body_markdown' => 'x'])->assertNotFound();
     $this->post(route('admin.blog.store'), ['title' => 'T', 'excerpt' => 'E'])->assertNotFound();
     $this->post(route('admin.blog.publish', $post))->assertNotFound();
     $this->delete(route('admin.blog.destroy', $post))->assertNotFound();

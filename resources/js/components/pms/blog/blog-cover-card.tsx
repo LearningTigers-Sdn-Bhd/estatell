@@ -137,13 +137,13 @@ export function BlogCoverCard({
         });
 
     return (
-        <section className="flex flex-col gap-3">
+        <section className="flex flex-col gap-4">
             <PanelHeading
                 icon={ImageIcon}
                 title="Cover image"
                 description="Shown on the blog list, above the post and when the post is shared. It is saved as soon as you crop it."
             />
-            <Field className="gap-3 px-2">
+            <Field className="gap-3">
                 <input
                     ref={fileInput}
                     type="file"
