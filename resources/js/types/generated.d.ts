@@ -8014,6 +8014,7 @@ export type AuditStep = 'claim_business_date' | 'resolve_missed_arrivals' | 'res
 export type AuditStepStatus = 'running' | 'completed' | 'failed';
 export type AuditTrigger = 'scheduled' | 'manual';
 export type BillingMode = 'master_pays' | 'master_pays_all' | 'each_pays';
+export type BlogPostStatus = 'draft' | 'published';
 export type BookableOnlineResult = 'saved' | 'not-available' | 'last-plan';
 export type BookingChangeKind = 'new' | 'cancellation' | 'amendment' | 'no-show';
 export type BookingClientType = 'microsite' | 'api-only' | 'demo';
