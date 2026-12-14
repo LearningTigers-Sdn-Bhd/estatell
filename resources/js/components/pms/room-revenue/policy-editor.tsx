@@ -398,6 +398,12 @@ export function PolicyEditor({
                             setFailedKey(null);
                         }
                     },
+                    // A 422 resolves without onSuccess, so it must end the loading state here.
+                    onError: () => {
+                        if (active) {
+                            setFailedKey(key);
+                        }
+                    },
                 })
                 .catch(() => {
                     if (active) {
@@ -419,7 +425,19 @@ export function PolicyEditor({
 
     const changeChargeMode = (mode: App.Enums.PolicyChargeMode) => {
         if (!isCancellation) {
-            http.setData('charge_mode', mode);
+            // A paid mode starts with a sample charge, so the example shows numbers at once.
+            http.setData((current) => ({
+                ...current,
+                charge_mode: mode,
+                amount:
+                    mode === 'fixed_amount' && current.amount === ''
+                        ? savedPreview.sampleNight
+                        : current.amount,
+                percent:
+                    mode === 'percentage' && current.percent === ''
+                        ? '100'
+                        : current.percent,
+            }));
 
             return;
         }
