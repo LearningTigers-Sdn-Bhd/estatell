@@ -186,6 +186,17 @@ interface ChannelManagerDriver
     public function activate(string $externalChannelId): void;
 
     /**
+     * What still blocks the connection from starting, each with its `entity`, `field`, `error_code` and `title`. An empty
+     * list means it is ready. It changes nothing.
+     *
+     * @return list<array<string, mixed>>
+     *
+     * @throws ChannexRetryLater when the provider cannot take it now
+     * @throws ChannexRequestFailed when the provider refuses it
+     */
+    public function readiness(string $externalChannelId): array;
+
+    /**
      * Stop the connection. The provider keeps it and its mapping.
      *
      * @throws ChannexRetryLater when the provider cannot take it now

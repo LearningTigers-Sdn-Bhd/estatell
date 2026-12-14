@@ -196,6 +196,13 @@ class ChannexDriver implements ChannelManagerDriver
         $this->client->post("/channels/{$externalChannelId}/activate");
     }
 
+    public function readiness(string $externalChannelId): array
+    {
+        $data = $this->client->post("/channels/{$externalChannelId}/check_readiness")['data'] ?? [];
+
+        return is_array($data) && array_is_list($data) ? array_values(array_filter($data, is_array(...))) : [];
+    }
+
     public function deactivate(string $externalChannelId): void
     {
         $this->client->post("/channels/{$externalChannelId}/deactivate");

@@ -1,6 +1,7 @@
 import { Form, Link, router } from '@inertiajs/react';
 import {
     ArrowRight,
+    ClipboardCheck,
     Download,
     Ellipsis,
     Map,
@@ -35,13 +36,14 @@ import {
     importMethod,
     map,
     paused,
+    readiness,
 } from '@/routes/admin/properties/channels/connections';
 
 type OtaRow = App.Data.Channels.ChannelOtaRowData;
 
 /**
- * The buttons of one OTA line: Connect, Continue or Mapping, Activate or Resume, and a menu with Pause, Import future
- * bookings and Disconnect. Activate and Disconnect ask first.
+ * The buttons of one OTA line: Connect, Continue or Mapping, Activate or Resume, and a menu with Pause, Check
+ * readiness, Import future bookings and Disconnect. Activate and Disconnect ask first.
  */
 export function ConnectionActions({
     code,
@@ -135,6 +137,14 @@ export function ConnectionActions({
                         >
                             <Pause />
                             Pause
+                        </DropdownMenuItem>
+                    )}
+                    {ota.status?.value !== 'draft' && (
+                        <DropdownMenuItem
+                            onClick={() => send('post', readiness(target).url)}
+                        >
+                            <ClipboardCheck />
+                            Check readiness
                         </DropdownMenuItem>
                     )}
                     {ota.canImport && (

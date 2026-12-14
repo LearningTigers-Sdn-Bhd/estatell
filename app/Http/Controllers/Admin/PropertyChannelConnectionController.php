@@ -26,6 +26,7 @@ use App\Services\Channels\ChannelConnectionChecker;
 use App\Services\Channels\ChannelDriverManager;
 use App\Services\Channels\ChannelMappingRows;
 use App\Services\Channels\ChannelOtaCatalogueLoader;
+use App\Services\Channels\ChannelReadinessCheck;
 use App\Services\Channels\ChannelStructurePreview;
 use App\Services\Channels\Channex\ChannexRequestFailed;
 use App\Services\Channels\Channex\ChannexRetryLater;
@@ -191,6 +192,16 @@ class PropertyChannelConnectionController extends Controller
         abort_unless($connection->channelProperty->property_id === $property->id, 404);
 
         return $this->respond($property, $disconnectChannel($request->user(), $connection));
+    }
+
+    /**
+     * Ask the channel manager what still blocks the connection from starting. It changes nothing.
+     */
+    public function readiness(Property $property, ChannelConnection $connection, ChannelReadinessCheck $channelReadinessCheck): RedirectResponse
+    {
+        abort_unless($connection->channelProperty->property_id === $property->id, 404);
+
+        return $this->respond($property, $channelReadinessCheck($connection));
     }
 
     /**

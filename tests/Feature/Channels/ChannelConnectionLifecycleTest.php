@@ -15,6 +15,7 @@ use App\Models\ChannelProperty;
 use App\Models\OtaChannel;
 use App\Models\RatePlan;
 use App\Models\User;
+use App\Services\Channels\ChannelReadinessCheck;
 use Illuminate\Support\Facades\Http;
 use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Pennant\Feature;
@@ -286,3 +287,29 @@ test('the daily check opens an alert for a connection that is gone, switched off
     'switched off' => [[['id' => 'channel-1', 'attributes' => ['is_active' => false]]], ChannelAlertEvent::ConnectionChanged],
     'about to be deleted' => [[['id' => 'channel-1', 'attributes' => ['is_active' => false, 'expected_removal_date' => '2026-11-01']]], ChannelAlertEvent::ChannelRemovalWarning],
 ]);
+
+test('the readiness check lists what blocks a connection and changes nothing', function () {
+    $connection = lifecycleConnection(ChannelConnectionStatus::Mapped);
+    Http::fake(['*/channels/channel-1/check_readiness' => Http::sequence()
+        ->push(['data' => [['entity' => 'Property', 'id' => 'prop-1', 'field' => 'latitude', 'error_code' => 'required', 'type' => 'field', 'title' => 'Required property field']], 'meta' => ['message' => 'Success']])
+        ->push(['data' => [], 'meta' => ['message' => 'Success']])
+        ->push(['errors' => ['code' => 'not_found']], 404),
+    ]);
+
+    expect(app(ChannelReadinessCheck::class)($connection)->message)->toBe('Booking.com is not ready: Property latitude: Required property field.')
+        ->and(app(ChannelReadinessCheck::class)($connection)->ok)->toBeTrue()
+        ->and(app(ChannelReadinessCheck::class)($connection)->message)->toBe('The Channel Manager could not check Booking.com.')
+        ->and(channexPaths('POST'))->toBe(array_fill(0, 3, '/api/v1/channels/channel-1/check_readiness'))
+        ->and($connection->refresh()->status)->toBe(ChannelConnectionStatus::Mapped);
+});
+
+test('the readiness route answers with a toast for its own property only', function () {
+    $connection = lifecycleConnection(ChannelConnectionStatus::Mapped);
+    $other = lifecycleConnection(ChannelConnectionStatus::Mapped);
+    Http::fake(['*/check_readiness' => Http::response(['data' => []])]);
+    $this->actingAs(User::factory()->admin()->withTwoFactor()->create());
+
+    $this->post(route('admin.properties.channels.connections.readiness', [$connection->channelProperty->property->code, $connection]))
+        ->assertRedirect()->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Booking.com is ready to activate.']);
+    $this->post(route('admin.properties.channels.connections.readiness', [$other->channelProperty->property->code, $connection]))->assertNotFound();
+});
