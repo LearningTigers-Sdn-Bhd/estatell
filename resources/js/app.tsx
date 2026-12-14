@@ -123,5 +123,7 @@ router.on('before', (event) => {
 });
 
 // Back and Forward move without a visit: no page was left by a click, so a record keeps the page it has. The
-// browser fires this before Inertia draws the page.
-window.addEventListener('popstate', forgetLeaving);
+// browser fires this before Inertia draws the page. SSR has no window, so it only listens in the browser.
+if (typeof window !== 'undefined') {
+    window.addEventListener('popstate', forgetLeaving);
+}
