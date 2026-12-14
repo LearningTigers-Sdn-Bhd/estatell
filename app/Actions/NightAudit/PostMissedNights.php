@@ -27,7 +27,8 @@ class PostMissedNights
      * `night:{unit_night_id}` line, and every add-on dated in that range that has no line. Each night goes through
      * `PostRoomCharges` with that night as its date, the same path as a Retry: the line is posted on the business date
      * and `service_date` is the night. The keys do not change, so a rerun posts nothing twice and the audit never
-     * charges the night again. The unit row is locked first. A refusal of any night rolls everything back and returns
+     * charges the night again. A night marked `no_show` (charged by a Nightly no-show) is skipped: its no-show fee stands
+     * in for the room charge. The unit row is locked first. A refusal of any night rolls everything back and returns
      * that refusal. See docs/12-reservations/12-past-and-migrated-stays.md#postmissednights.
      */
     public function __invoke(?User $actor, ReservationUnit $unit): PostingResult
@@ -86,6 +87,7 @@ class PostMissedNights
     private function missedNights(ReservationUnit $unit, CarbonImmutable $goLive, CarbonImmutable $businessDate): array
     {
         $nights = $unit->nights()
+            ->where('no_show', false)
             ->whereDate('date', '>=', $goLive->toDateString())
             ->whereDate('date', '<', $businessDate->toDateString())
             ->orderBy('date')

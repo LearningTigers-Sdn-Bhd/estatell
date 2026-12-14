@@ -32,10 +32,11 @@ class PostUnitPolicyFee
      * the unit row lock and runs this inside its transaction, before any other write. Every check runs before the
      * first write, so a refusal writes nothing. The folio comes from `FolioRouter`, and a unit with no folio gets its
      * own (`CreateFolio`). The key is `{$keyPrefix}:{unit id}:{n}`, where n counts the fees of that kind the unit
-     * already has, so a unit cancelled again after a reinstate is charged again. A zero fee posts nothing.
+     * already has, so a unit cancelled again after a reinstate is charged again. A fee for one night passes its own
+     * `$idempotencyKey` and `$serviceDate` (`ChargeNoShowNights`). A zero fee posts nothing.
      * See docs/18-front-desk/01-check-in-and-check-out.md and docs/13-folio/02-posting-charges.md.
      */
-    public function __invoke(?User $actor, ReservationUnit $unit, RoomRevenuePolicy $policy, Money $fee, string $description, string $keyPrefix, string $postingDate): PostingResult
+    public function __invoke(?User $actor, ReservationUnit $unit, RoomRevenuePolicy $policy, Money $fee, string $description, string $keyPrefix, string $postingDate, ?string $idempotencyKey = null, ?string $serviceDate = null): PostingResult
     {
         $property = $unit->property;
         $code = $property->transactionCodes()->where('system_key', $policy->code->value)->where('active', true)->first();
@@ -57,8 +58,8 @@ class PostUnitPolicyFee
         }
 
         $folio ??= ($this->createFolio)($unit->reservation, $unit);
-        $key = $keyPrefix.':'.$unit->id.':'.(FolioLine::query()->where('idempotency_key', 'like', $keyPrefix.':'.$unit->id.':%')->whereNull('parent_line_id')->count() + 1);
+        $key = $idempotencyKey ?? $keyPrefix.':'.$unit->id.':'.(FolioLine::query()->where('idempotency_key', 'like', $keyPrefix.':'.$unit->id.':%')->whereNull('parent_line_id')->count() + 1);
 
-        return PostingResult::posted(($this->postFolioCharge)($actor, $folio, $code, $description, 1, $fee, $tax, $key, $postingDate, $unit));
+        return PostingResult::posted(($this->postFolioCharge)($actor, $folio, $code, $description, 1, $fee, $tax, $key, $postingDate, $unit, serviceDate: $serviceDate));
     }
 }

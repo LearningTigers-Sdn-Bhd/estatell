@@ -22,7 +22,7 @@ test('seeding creates four free policies with a default text in both languages',
     expect($policies)->toHaveCount(4)
         ->and($policies->every(fn (RoomRevenuePolicy $policy) => $policy->charge_mode === PolicyChargeMode::Free))->toBeTrue()
         ->and($policies->every(fn (RoomRevenuePolicy $policy) => $policy->text_en !== '' && $policy->text_ms !== ''))->toBeTrue()
-        ->and($policies['no_show_revenue']->applies_to)->toBe(PolicyScope::FirstNight)
+        ->and($policies['no_show_revenue']->applies_to)->toBe(PolicyScope::Nightly)
         ->and($policies['cancellation_revenue']->applies_to)->toBe(PolicyScope::FirstNight)
         ->and($policies['early_departure_revenue']->applies_to)->toBe(PolicyScope::UnusedNights)
         ->and($policies['late_checkout_revenue']->applies_to)->toBe(PolicyScope::OneCharge);
@@ -145,7 +145,7 @@ test('the database refuses a second row per code and a code that has no policy',
 });
 
 test('each policy code allows only its own scopes', function () {
-    expect(PolicyScope::allowedFor(SystemTransactionCode::NoShowRevenue))->toBe([PolicyScope::FirstNight, PolicyScope::WholeStay])
+    expect(PolicyScope::allowedFor(SystemTransactionCode::NoShowRevenue))->toBe([PolicyScope::Nightly, PolicyScope::WholeStay])
         ->and(PolicyScope::allowedFor(SystemTransactionCode::CancellationRevenue))->toBe([PolicyScope::FirstNight, PolicyScope::WholeStay])
         ->and(PolicyScope::allowedFor(SystemTransactionCode::EarlyDepartureRevenue))->toBe([PolicyScope::UnusedNights])
         ->and(PolicyScope::allowedFor(SystemTransactionCode::LateCheckoutRevenue))->toBe([PolicyScope::OneCharge])

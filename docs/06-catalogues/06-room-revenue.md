@@ -55,12 +55,12 @@ room_revenue_policy_steps
 | --------------- | ----------------------------------------------------------------------- |
 | `charge_mode`   | Free, FixedAmount, Percentage                                           |
 | `percent_basis` | BookedRate (`unit_nights.amount`), CurrentRate (a fresh quote)          |
-| `applies_to`    | FirstNight, WholeStay, UnusedNights, OneCharge                          |
+| `applies_to`    | FirstNight, WholeStay, UnusedNights, OneCharge, Nightly                 |
 | `days_before`   | A step: the charge when cancelled this many days or more before arrival |
 
 | Policy          | Allowed `applies_to`                     |
 | --------------- | ---------------------------------------- |
-| No-show         | FirstNight, WholeStay                    |
+| No-show         | Nightly, WholeStay                       |
 | Cancellation    | FirstNight, WholeStay                    |
 | Early departure | UnusedNights                             |
 | Late check-out  | OneCharge (a percentage is of one night) |
@@ -74,7 +74,26 @@ room_revenue_policy_steps
 - Mapping from the old rules: no-show None is Free, FirstNight and FullStay are 100% of the booked rate; early departure ChargeUsedNights is Free and ChargeFull is 100% of the unused nights.
 - The policy applies at the moment of the action. A booking does not keep a copy of the policy, except a [booking engine booking](../29-booking-engine/05-cancel-and-refund.md#saved-terms), which keeps the cancellation terms the guest saw. A snapshot for other bookings waits for the confirmation document.
 - A late check-out is not charged by a catalogue item. The folio rule "charges from catalogue items only" is for manual posting.
-- `NO_SHOW` is still only posted when `missed_arrival_policy` marks the unit as a no-show.
+- `NO_SHOW` is still only posted when `missed_arrival_policy` marks the unit as a no-show. See [Nightly no-show](#nightly-no-show).
+
+### Nightly no-show
+
+> **Built** (decided 2026-12-14 09:19 GMT+8, by the user). Asked for: a guest booked for 3 nights who does not come on night 1 may still come on night 2, so charge each missed night and keep the room, instead of ending the whole booking on night 1. No-show's **First night** became **Nightly**. Cancellation keeps First night. OTA bookings work the same; staff report a no-show in the OTA extranet themselves, after the last missed night.
+
+| Applies to | Each night the guest does not arrive                                                        | Rooms                                                 |
+| ---------- | ------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| Nightly    | That night is charged: the percent of that night's rate, or the fixed amount once per night | Held until the guest arrives or the last night passes |
+| Whole stay | Every booked night, charged once, on the first missed night                                 | Released on the first missed night (as before)        |
+
+- **Setting.** `PolicyScope::Nightly` (`nightly`), no-show only. The migration moved every no-show policy on `first_night` to `nightly`, and `SeedRoomRevenuePolicies` seeds it. The No-show tab shows **Applies to** for every charge mode, Free included, because it also decides whether the room is held. A Free Nightly policy holds the room and charges nothing.
+- **Night audit.** With Mark no-show, `ResolveMissedArrivals` reads the policy once. For a Nightly policy and a unit that still has nights after the business date, the unit stays Confirmed with its rooms: `ChargeNoShowNights` charges the night and marks it `unit_nights.no_show`, and logs `reservation.unit_no_show_night`. On its last night the unit goes through `MarkNoShow`. Day use units have no later night, so they go straight to `MarkNoShow`.
+- **Charge.** One `NO_SHOW` line per night, keyed `no_show_night:{unit_night_id}`, with the night as its service date. A night already marked is never charged again, so a rerun writes nothing. `PolicyChargeCalculator::nightCharge()` prices one night; `calculate()` adds up the missed nights not marked yet, up to the business date, so the Mark no-show dialog shows the same total.
+- **Mark no-show by hand** on a held unit charges the nights missed so far that are not marked yet, then releases the rest, as the end of the stay would.
+- **Late check-in.** A guest who arrives on night 2 checks in as usual. `PostMissedNights` skips a night marked `no_show`: its no-show fee stands in for the room charge. A reversed no-show fee does not bring the room charge back.
+- **Example.** The preview shows two cases: the guest misses night 1 and arrives on night 2 (one night), and the guest does not arrive on any night (three nights).
+- **Day use** has no nights, so a Nightly no-show charges its block price once, as before (`NoShowNights::chargesByNight()`).
+- **Cancelling a held stay.** A night marked `no_show` is left out of every policy charge, so cancelling the rest of the stay on night 2 charges the cancellation on the remaining nights only.
+- **Limit.** The mark is on `unit_nights`. A date change that rebuilds the nights drops it, so a later check-in charges those nights as room nights.
 
 ### Policy tab
 
@@ -88,6 +107,7 @@ A wider editor sits on the left, with a compact **Example** on the right. The ed
 - The guest-facing policy keeps the language dropdown for English and Malay. The editor explains that changing the charge does not rewrite this text.
 - The **Example** title and sample-stay description sit inside one card. Cases have no nested cards or dividers. Each case explains the charge with server-provided arithmetic: unused nights for early departure, the percentage basis and multiplication, a fixed fee charged once, or why the charge is free. Paid cases show separate local and foreign breakdowns: charge excluding tax, each included or added tax, and the guest total. Included taxes are extracted before the breakdown, not added twice. A tax that does not apply says so. The browser formats the amounts but does not calculate them.
 - Pending edits show **Updating…** instead of old amounts. A failed preview shows a message instead of old amounts. Older responses cannot replace a newer example.
+- **Sample charge** (changed 2026-12-14 08:43 GMT+8). Choosing Fixed amount with no amount fills in the sample night (100.00), and Percentage with no percent fills in 100, so the example shows numbers at once. A preview the server refuses (422, for example an empty amount) shows the failed message; it no longer stays on Updating…. Cancellation steps are not filled in.
 - Mobile order: charge, taxes, example, guest-facing policy, save. The tab strip scrolls horizontally. The page uses the New booking fixed-footer pattern: the editor scrolls above `FormActions`, with the save status on the left and **Save policy** on the right. The action stays visible on desktop and mobile.
 - The editor resets when the property or policy URL changes. Preserved tab navigation must not carry another policy's form or example into the new tab. The existing unsaved-changes guard stays.
 
@@ -151,7 +171,7 @@ Both the Taxes tab and the policy tabs pick taxes with the same multiselect. Pos
 
 - A per-rate-plan override of the early departure policy.
 - A policy snapshot on the booking, with the confirmation document.
-- Steps for no-show. No-show is one charge.
+- Steps for no-show. A Nightly no-show charges by night, not by steps.
 - Showing the steps on the booking microsite. The API sends them; the microsite still shows the policy text.
 - Whether a tax change reaches existing bookings needs the booking tax snapshot. It is decided in reservations.
 

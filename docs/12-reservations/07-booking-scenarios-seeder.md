@@ -83,12 +83,12 @@ Rules this depends on:
 
 ## Dorm beds
 
-| Code | Scenario         | Units                                                             | Events                                                                                        | Status at D7 | Proves                                                              |
-| ---- | ---------------- | ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | ------------ | ------------------------------------------------------------------- |
-| B1   | Solo backpacker  | 1 bed D5 → D9, Dorm Bed                                           | D5 check in.                                                                                  | InHouse      | `bed_id` assignment. Attaching a second guest gives `bed_unit_full` |
-| B2   | Backpacker group | `beds: 4`, D3 → D9, Dorm Bed, EachPays                            | D3 check in 3 beds. The D3 audit marks the 4th NoShow. D5 settle one bed and `EarlyCheckOut`. | InHouse      | Each bed has its own status and folio                               |
-| B3   | Rooms and beds   | 2 Standard on Room Only + 3 beds on Dorm Bed, D10 → D12, EachPays | None                                                                                          | Confirmed    | Rooms and beds in one reservation                                   |
-| B4   | Full dorm        | `beds: 6`, D16 → D17, Dorm Bed, MasterPays                        | None                                                                                          | Confirmed    | Availability shows 0 beds on D16                                    |
+| Code | Scenario         | Units                                                             | Events                                                                                                                                                                               | Status at D7 | Proves                                                              |
+| ---- | ---------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------ | ------------------------------------------------------------------- |
+| B1   | Solo backpacker  | 1 bed D5 → D9, Dorm Bed                                           | D5 check in.                                                                                                                                                                         | InHouse      | `bed_id` assignment. Attaching a second guest gives `bed_unit_full` |
+| B2   | Backpacker group | `beds: 4`, D3 → D9, Dorm Bed, EachPays                            | D3 check in 3 beds. The 4th bed misses its nights: under the Nightly no-show policy each audit marks its night missed and keeps the bed held. D5 settle one bed and `EarlyCheckOut`. | InHouse      | Each bed has its own status and folio                               |
+| B3   | Rooms and beds   | 2 Standard on Room Only + 3 beds on Dorm Bed, D10 → D12, EachPays | None                                                                                                                                                                                 | Confirmed    | Rooms and beds in one reservation                                   |
+| B4   | Full dorm        | `beds: 6`, D16 → D17, Dorm Bed, MasterPays                        | None                                                                                                                                                                                 | Confirmed    | Availability shows 0 beds on D16                                    |
 
 ## Refusals to try in the UI
 
@@ -122,7 +122,7 @@ Counted with every unit the seeder books (G9's third unit too), before cancellat
 `tests/Feature/Seeders/BookingScenariosSeederTest.php`:
 
 - The seeder builds a live property: 21 rooms, 6 beds, 4 plans, 28 reservations, 60 units (G9 gains one on D2), 7 Closed dates and today Open.
-- Each scenario code reaches the status in the tables above, with the unit statuses of G6 and B2.
+- Each scenario code reaches the status in the tables above, with the unit statuses of G6 and B2 (B2's 4th bed stays Confirmed, held by the Nightly no-show).
 - The audit posts room nights for S1 (two) and S9 (four, D3 to D6), and none for G6 and S14.
 - Running it twice adds nothing.
 

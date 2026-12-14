@@ -169,3 +169,24 @@ test('rounding is half up to the cent', function () {
 
     expect((string) app(PolicyChargeCalculator::class)->calculate($policy, $unit)->amount->getAmount())->toBe('33.33');
 });
+
+test('a nightly no-show charges each night up to the business date that is not marked yet', function () {
+    [$property, $unit] = policyUnit();
+    $policy = policyFor($property, SystemTransactionCode::NoShowRevenue, PolicyScope::Nightly, '50.00');
+    BusinessDate::factory()->create(['property_id' => $property->id, 'date' => '2026-11-03']);
+    $calculator = app(PolicyChargeCalculator::class);
+
+    $bothNights = (string) $calculator->calculate($policy, $unit)->amount->getAmount();
+    UnitNight::query()->where('reservation_unit_id', $unit->id)->whereDate('date', '2026-11-02')->update(['no_show' => true]);
+
+    expect($bothNights)->toBe('110.00')
+        ->and((string) $calculator->calculate($policy, $unit)->amount->getAmount())->toBe('60.00');
+});
+
+test('a nightly fixed amount is charged once per missed night', function () {
+    [$property, $unit] = policyUnit();
+    $policy = RoomRevenuePolicy::factory()->for($property)->fixed('30.00')->forCode(SystemTransactionCode::NoShowRevenue, PolicyScope::Nightly)->create();
+    BusinessDate::factory()->create(['property_id' => $property->id, 'date' => '2026-11-04']);
+
+    expect((string) app(PolicyChargeCalculator::class)->calculate($policy, $unit)->amount->getAmount())->toBe('90.00');
+});

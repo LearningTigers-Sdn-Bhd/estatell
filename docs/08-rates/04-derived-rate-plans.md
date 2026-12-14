@@ -89,7 +89,7 @@ A shortcut for "give Petronas 15% off". It is on the row menu of the Rate plans 
 - **Action:** `CreateDerivedRatePlan` runs in one transaction. It creates the plan through `CreateRatePlan`, sets the derivation through `SaveRatePlanDerivation`, then, when companies are chosen, sets Only these companies through `SetRatePlanCompanyAccess` and adds them through `AddRatePlanCompanies`, both switches on. With none chosen the plan stays Everyone. It adds no new rule. Every check is the one the plan editor and the Rates tab already use.
 - **Route:** `settings.rate-plans.derived.store`, with `settings.manage`. Choosing companies also needs `company.manage`.
 - **Result:** back to the list with a success toast. The new plan shows in the list, and its row menu opens it.
-- Companies can be added or removed later on the plan's Companies tab.
+- Companies can be added or removed later on the plan's Exclusivity tab.
 
 ## Built
 
@@ -100,7 +100,7 @@ A shortcut for "give Petronas 15% off". It is on the row menu of the Rate plans 
 - **UI:** a "Set prices directly / Follow another plan" choice on the Pricing tab. The form has the parent, Down or Up, the value and the unit. The preview shows today's room price per room type. A plan that follows another shows "Stop following" instead of the price form. The list shows "Follows Basic Rate -10%".
 - **Rate calendar:** a derived plan row shows the parent's room price after the derivation, with a link marker, read-only. Its own restriction rows show too (see [the calendar](02-daily-rates-and-restrictions.md#the-rate-calendar)).
 - **Derived packages:** `DerivedRatePlans` (eligible package parents, `nightsLockMessage`), `SaveRatePlanDerivation` (percent only for a package, drops its own `package_prices`), `CreateDerivedRatePlan` (copies nights and unit), `SavePackagePricing` (a follower saves weekdays only), the nights guard in `RatePlanRequest` and `UpdateRatePlan`, the package preview in `DerivedRatePreview`, and the package rows of the rate calendar. The Pricing tab of a package has the same "Set prices directly / Follow another plan" choice, with Percent only, and a follower shows its Arrival days under the follow form. The Details tab disables Nights with the reason (`nightsLockedReason`). The quick action Sheet of a package parent shows its nights and charged unit.
-- **Company access:** set on the plan's Companies tab or by the Companies field of the Create derived plan Sheet (see [Who can use this rate](01-rate-plans.md#who-can-use-this-rate)). The company's Rates tab only shows the result.
+- **Company access:** set on the plan's Exclusivity tab or by the Companies field of the Create derived plan Sheet (see [Who can use this rate](01-rate-plans.md#who-can-use-this-rate)). The company's Rates tab only shows the result.
 
 ## Future
 

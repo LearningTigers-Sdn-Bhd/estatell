@@ -25,6 +25,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $discount_amount
  * @property string|null $override_amount The stay override of the unit spread over its nights. When set, it is `amount`.
  * @property string $amount
+ * @property bool $no_show A night the guest missed under a Nightly no-show policy. Its no-show fee replaces the room charge.
  * @property-read string $arrival_time `H:i:s`, only on rows selected with reservation_units.arrival_time.
  * @property-read string $departure_time `H:i:s`, only on rows selected with reservation_units.departure_time.
  */
@@ -52,6 +53,7 @@ class UnitNight extends Model
             'discount_amount' => 'decimal:2',
             'override_amount' => 'decimal:2',
             'amount' => 'decimal:2',
+            'no_show' => 'boolean',
         ];
     }
 
