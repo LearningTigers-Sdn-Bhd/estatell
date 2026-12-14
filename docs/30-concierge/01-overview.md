@@ -254,7 +254,7 @@ A property that sells day use (an active room type sold per room and an active D
 
 ### Quote links
 
-A guest the AI assistant quoted books a future stay on `GET /stay/{code}/quote/{quote}`, with the walk-in details form and the walk-in booking code (`ConfirmConciergeWalkIn` with the quote's rate plan). The walk-in switch is not needed: the AI assistant's RoomQuotes scope is the switch. A quote stay pays the **whole stay** on its Payment step: the unit's whole bill with its taxes, plus the security deposit (`SelfCheckInPayment::shortfall` with `wholeStay`, decided 2026-11-24). Its Payment and Hold expired steps say "confirm your booking" and "ask us again in the chat". See [Quote links](../35-ai-assistant/03-places-and-routes.md#quote-links).
+A guest the AI assistant quoted books a future stay on `GET /stay/{code}/quote/{quote}`, with the walk-in details form and the walk-in booking code (`ConfirmConciergeWalkIn` with the quote's rate plan). A quote for a [room set](../35-ai-assistant/03-places-and-routes.md#room-sets) books all its rooms in one reservation, all or none, and pays them in one payment on the first room's stay page. The walk-in switch is not needed: the AI assistant's RoomQuotes scope is the switch. A quote stay pays the **whole stay** on its Payment step: the unit's whole bill with its taxes, plus the security deposit (`SelfCheckInPayment::shortfall` with `wholeStay`, decided 2026-11-24). Its Payment and Hold expired steps say "confirm your booking" and "ask us again in the chat". See [Quote links](../35-ai-assistant/03-places-and-routes.md#quote-links).
 
 ## Safety
 

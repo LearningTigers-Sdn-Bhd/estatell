@@ -370,6 +370,18 @@ Chat handover follow-up, planned on 2026-12-03 from the user's feedback. One bra
 - [x] `feat(ai): add chat contacts` — `ai_contacts`, `ai_contact_id` on `ai_threads`, the contact found or created in `FindOrStartApiThread`, the backfill, the purge of contact name and phone, `AiContactList` and the Contacts tab. Tests: `tests/Feature/AiAssistant/AiContactsTest.php`. Needs: the WhatsApp number. Docs: [Chat contacts](35-ai-assistant/06-contacts.md).
 - [x] `feat(ai): add the contact page and link to a guest` — the contact page with the Threads and Details tabs and the thread Sheet, the phone match alert, `LinkAiContactToGuest`, `UnlinkAiContact` and their activity logs. Also `RepointGuestAiContacts`, so a guest merge moves the link. Tests: `tests/Feature/AiAssistant/AiContactsTest.php`. Needs: chat contacts. Docs: [Contact page](35-ai-assistant/06-contacts.md#contact-page), [Linking](35-ai-assistant/06-contacts.md#linking).
 
+Room sets, planned on 2026-12-14 from management feedback (2 adults and a 14-year-old were told "no rooms"). One branch, `feat/ai-multi-room-quotes`. Docs: [Room sets](35-ai-assistant/03-places-and-routes.md#room-sets).
+
+- [x] `docs(ai): plan multi-room quotes`
+- [ ] `feat(ai): set max rooms in one chat quote` — `property_settings.ai_max_quote_rooms` (default 4, CHECK 1 to 10) and the field on the General tab. Docs: [Settings](35-ai-assistant/01-overview.md#settings).
+- [ ] `refactor(concierge): move quote rooms to their own table` — `concierge_quote_rooms`, `rate_plan_id` stays on `concierge_quotes`, children move to `concierge_quote_room_id`, a data migration of every quote with a reversible `down()`. One-room quotes work as before.
+- [ ] `feat(kiosk): book several rooms in one walk-in` — `BookWalkIn` and `ConfirmConciergeWalkIn` book N rooms in one reservation, all or none; one reservation counts as one hold; `ReleaseExpiredKioskHolds` releases them together. Kiosk and walk-in tests keep passing.
+- [ ] `feat(concierge): pay every room of a quote in one payment` — the first room's Payment step asks for the sum of every room's whole bill and deposit; `RecordStayPayment` posts each room's part on its own unit folio (`online:{order}:{unit}`). To verify: a refund of one room's part.
+- [ ] `feat(concierge): split a party into room sets` — the room set Service: age groups, greedy fill for the fewest rooms, the cheapest sets, one plan per set, Rooms per booking, free units, the hotel limit and the list size.
+- [ ] `feat(ai): offer room sets when one room does not fit` — `room_sets` and `age_note` in `CheckRoomsAndPrices`, a room set in `SendQuoteLink` and `CreateConciergeQuote`, and the reply rules in the instructions.
+- [ ] `feat(concierge): show room sets on chat cards and the quote page` — one card per set with a button per plan; the quote page lists each room and one total.
+- [ ] `test(ai): add room set eval cases` — 2 adults and a 14-year-old (2 rooms), a Teen age group (1 room), and 2 plans (grouped list). Run the sign-off and update the eval viewer.
+
 ### Translations and accessibility
 
 - [ ] `feat(i18n): fill the Malay translations` — list the UI strings missing from `lang/ms.json` and draft the Malay. A Malay speaker reviews the wording before it ships.
