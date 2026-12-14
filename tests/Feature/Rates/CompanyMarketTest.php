@@ -153,7 +153,7 @@ test('a market change alone is saved and logged, and the same market is not', fu
     expect(Activity::query()->where('event', 'rate_plan.company_access_updated')->count())->toBe(1);
 });
 
-test('the Companies tab saves the market and sends the options', function () {
+test('the Exclusivity tab saves the market and sends the options', function () {
     $setup = marketSetup();
     $params = ['property' => $setup['property'], 'ratePlan' => $setup['plan']];
 

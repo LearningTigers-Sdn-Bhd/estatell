@@ -26,7 +26,7 @@ export default function RatePlanCompanies({
 }) {
     return (
         <>
-            <Head title={`${ratePlan.name} companies`} />
+            <Head title={`${ratePlan.name} exclusivity`} />
             <RatePlanShell ratePlan={ratePlan} activeTab="companies">
                 <RatePlanCompaniesForm
                     key={`${ratePlan.id}-${access.companyAccess}`}

@@ -538,11 +538,12 @@ Route::prefix('settings')->name('settings.')->group(function () {
         Route::put('{ratePlan}/itinerary', [RatePlanPackageLegController::class, 'update'])->name('itinerary.update');
         Route::get('{ratePlan}/discounts', [RatePlanController::class, 'editDiscounts'])->name('discounts.edit');
         Route::put('{ratePlan}/discounts', [RatePlanController::class, 'updateDiscounts'])->name('discounts.update');
-        Route::get('{ratePlan}/companies', [RatePlanCompanyController::class, 'edit'])->name('companies.edit');
-        Route::put('{ratePlan}/companies', [RatePlanCompanyController::class, 'update'])->name('companies.update');
-        Route::post('{ratePlan}/companies', [RatePlanCompanyController::class, 'store'])->middleware('can:'.PermissionEnum::CompanyManage->value)->name('companies.store');
-        Route::put('{ratePlan}/companies/{company}', [RatePlanCompanyController::class, 'updateRow'])->name('companies.rows.update');
-        Route::delete('{ratePlan}/companies/{company}', [RatePlanCompanyController::class, 'destroy'])->middleware('can:'.PermissionEnum::CompanyManage->value)->name('companies.destroy');
+        Route::get('{ratePlan}/companies', [RatePlanCompanyController::class, 'redirectToEdit'])->name('companies.redirect');
+        Route::get('{ratePlan}/exclusivity', [RatePlanCompanyController::class, 'edit'])->name('companies.edit');
+        Route::put('{ratePlan}/exclusivity', [RatePlanCompanyController::class, 'update'])->name('companies.update');
+        Route::post('{ratePlan}/exclusivity', [RatePlanCompanyController::class, 'store'])->middleware('can:'.PermissionEnum::CompanyManage->value)->name('companies.store');
+        Route::put('{ratePlan}/exclusivity/{company}', [RatePlanCompanyController::class, 'updateRow'])->name('companies.rows.update');
+        Route::delete('{ratePlan}/exclusivity/{company}', [RatePlanCompanyController::class, 'destroy'])->middleware('can:'.PermissionEnum::CompanyManage->value)->name('companies.destroy');
         Route::post('{ratePlan}/discounts/copy', [RatePlanController::class, 'copyDiscounts'])->name('discounts.copy');
         Route::post('{ratePlan}/discounts/preview', [RatePlanController::class, 'previewDiscounts'])->name('discounts.preview');
         Route::get('{ratePlan}/pricing', [RatePlanController::class, 'editPricing'])->name('pricing.edit');

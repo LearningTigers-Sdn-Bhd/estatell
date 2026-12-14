@@ -378,7 +378,7 @@ export function NewDerivedRatePlanSheet({
                                     Optional. Choose companies to limit the plan
                                     to them, at the front desk and in the
                                     portal. Leave empty for everyone. You can
-                                    change this later on the plan's Companies
+                                    change this later on the plan's Exclusivity
                                     tab.
                                 </FieldDescription>
                                 <FieldError>{errors.company_ids}</FieldError>

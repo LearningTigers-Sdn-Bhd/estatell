@@ -45,7 +45,7 @@ type RatePlanSwitch = App.Data.Rates.RatePlanSwitchData;
 
 /**
  * The tabs a plan has. Children shows only for plans priced by age group, Activities and Itinerary only for packages, Discounts not
- * for packages or day use, and Companies not for day use. The tab bar and the breadcrumbs use the same list.
+ * for packages or day use, and Exclusivity not for day use. The tab bar and the breadcrumbs use the same list.
  */
 export function ratePlanTabs(
     plan: Pick<RatePlan, 'id' | 'pricingBasis' | 'usesChildPrices'> & {
@@ -131,7 +131,7 @@ export function ratePlanTabs(
             ? [
                   {
                       value: 'companies',
-                      label: 'Companies',
+                      label: 'Exclusivity',
                       icon: Building2,
                       href: editCompanies.url({ ratePlan: plan.id }),
                   },

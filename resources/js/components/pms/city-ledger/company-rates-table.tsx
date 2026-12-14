@@ -16,7 +16,7 @@ type Rate = App.Data.CityLedger.CompanyRateData;
 
 /**
  * The rate plans this company can use and where (front desk, portal). Read only: each rate is set on the plan's
- * Companies tab, which the plan name opens in a new tab for staff with `settings.manage`. **Manage rate plans** opens the Settings rate
+ * Exclusivity tab, which the plan name opens in a new tab for staff with `settings.manage`. **Manage rate plans** opens the Settings rate
  * plan list in a new tab, like the other area links.
  */
 export function CompanyRatesTable({
@@ -47,7 +47,7 @@ export function CompanyRatesTable({
             <EmptyState
                 icon={Tag}
                 title="No company rates yet."
-                description="Set them on a rate plan's Companies tab."
+                description="Set them on a rate plan's Exclusivity tab."
                 action={manage || undefined}
             />
         );
@@ -61,7 +61,7 @@ export function CompanyRatesTable({
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <p className="text-sm text-muted-foreground">
                     Market: {marketLabel ?? 'Not set'}. The rates this company
-                    can use. Set them on each rate plan's Companies tab.
+                    can use. Set them on each rate plan's Exclusivity tab.
                 </p>
                 {manage}
             </div>
