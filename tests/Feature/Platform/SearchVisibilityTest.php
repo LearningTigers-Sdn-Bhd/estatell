@@ -3,6 +3,7 @@
 use App\Models\BlogCategory;
 use App\Models\BlogPost;
 use App\Services\Landing\ServicePages;
+use Illuminate\Support\Facades\Http;
 use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function () {
@@ -139,4 +140,21 @@ test('outside production robots.txt blocks every crawler', function () {
         ->assertSee('Disallow: /')
         ->assertDontSee('Allow:')
         ->assertDontSee('Sitemap:');
+});
+
+test('the public pages, the blog included, are rendered on the server and the staff app is not', function () {
+    config(['inertia.ssr.enabled' => true, 'inertia.ssr.ensure_bundle_exists' => false]);
+    Http::fake(['*' => Http::response(['head' => [], 'body' => '<div id="app">Rendered on the server</div>'])]);
+    $this->withoutVite();
+    $category = BlogCategory::factory()->create(['slug' => 'pricing']);
+    $post = BlogPost::factory()->published()->for($category, 'category')->create();
+
+    foreach (['/', '/blog', '/blog/category/pricing', "/blog/{$post->slug}"] as $path) {
+        $this->get($path)->assertOk()->assertSee('Rendered on the server');
+    }
+
+    Http::assertSentCount(4);
+
+    $this->get(route('login'))->assertOk()->assertDontSee('Rendered on the server');
+    Http::assertSentCount(4);
 });
