@@ -172,7 +172,7 @@ export function AiChatSheet({
                 Ask us
             </Button>
             <Sheet open={open} onOpenChange={setOpen}>
-                <SheetContent className="w-full gap-0 sm:max-w-md">
+                <SheetContent className="w-full gap-0 sm:max-w-lg">
                     <SheetHeader className="border-b">
                         <SheetTitle>Ask us</SheetTitle>
                         <SheetDescription>
