@@ -27,19 +27,21 @@ class AnnounceWalkInBooking
 {
     public function __invoke(int $propertyId, int $reservationId): void
     {
-        $hold = KioskWalkInHold::query()
+        // Every room of the reservation has a hold; they are announced together, once.
+        $holds = KioskWalkInHold::query()
             ->where('property_id', $propertyId)
             ->whereNull('released_at')
-            ->whereNull('announced_at')
             ->whereHas('stay', fn ($stays) => $stays->where('property_id', $propertyId)->where('reservation_id', $reservationId))
+            ->orderBy('id')
             ->lockForUpdate()
-            ->first();
+            ->get();
+        $hold = $holds->first();
 
-        if ($hold === null) {
+        if ($hold === null || $holds->contains(fn (KioskWalkInHold $roomHold): bool => $roomHold->announced_at !== null)) {
             return;
         }
 
-        $hold->forceFill(['announced_at' => now()])->save();
+        KioskWalkInHold::query()->whereKey($holds->modelKeys())->update(['announced_at' => now()]);
 
         app(TriggerWebhook::class)(WebhookEvent::BookingCreated, $propertyId, Reservation::class, $reservationId);
 

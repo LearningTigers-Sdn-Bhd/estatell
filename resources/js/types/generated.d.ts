@@ -125,6 +125,7 @@ hasKey: boolean,
 capUsd: string | null,
 handoverMessage: string | null,
 defaultHandoverMessage: string,
+maxQuoteRooms: number,
 };
 export type AiScopeData = {
 scope: App.Enums.AiScope,
@@ -1415,10 +1416,16 @@ departureDate: string,
 nights: number,
 adults: number,
 childAges: number[],
+rooms: App.Data.Concierge.ConciergeQuoteRoomData[],
 quotedTotal: string,
 total: string | null,
 currency: string,
 expired: boolean,
+};
+export type ConciergeQuoteRoomData = {
+roomTypeName: string,
+adults: number,
+childAges: number[],
 };
 export type ConciergeRequestData = {
 id: number,
@@ -2927,6 +2934,11 @@ adults: number,
 childAges: number[],
 startTime: string | null,
 hours: number | null,
+};
+export type KioskWalkInRoomData = {
+roomTypeId: number,
+adults: number,
+childAges: number[],
 };
 }
 namespace Meals {

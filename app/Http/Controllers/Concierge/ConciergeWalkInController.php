@@ -6,6 +6,7 @@ use App\Actions\Concierge\ConciergeWalkInBooked;
 use App\Actions\Concierge\ConfirmConciergeWalkIn;
 use App\Actions\Kiosk\IssueBookingPreCheckInToken;
 use App\Data\Concierge\ConciergeOfferData;
+use App\Data\Kiosk\KioskWalkInRoomData;
 use App\Data\Property\PropertySummaryData;
 use App\Enums\Gender;
 use App\Enums\Locale;
@@ -96,7 +97,7 @@ class ConciergeWalkInController extends Controller
         $search = $request->search($property, $businessDate);
         $result = $search === null
             ? ConciergeWalkInBooked::refused('no_room_available')
-            : $confirm->withIdentity($property, $search, $request->integer('room_type_id'), $request->toIdentityData(), $request->file('scan'), $request->file('scan_back'));
+            : $confirm->withIdentity($property, $search, [KioskWalkInRoomData::forSearch($request->integer('room_type_id'), $search)], $request->toIdentityData(), $request->file('scan'), $request->file('scan_back'));
 
         return match ($result->refusal) {
             null => $this->openStay($result, $issueToken, __('Your details are saved.')),
@@ -117,7 +118,7 @@ class ConciergeWalkInController extends Controller
         $search = $request->search($property, $businessDate);
         $result = $search === null
             ? ConciergeWalkInBooked::refused('no_room_available')
-            : $confirm->returning($property, $search, $request->integer('room_type_id'), $request->string('contact')->toString());
+            : $confirm->returning($property, $search, [KioskWalkInRoomData::forSearch($request->integer('room_type_id'), $search)], $request->string('contact')->toString());
 
         return match ($result->refusal) {
             null => $this->openStay($result, $issueToken, __('Welcome back. We have your details.')),

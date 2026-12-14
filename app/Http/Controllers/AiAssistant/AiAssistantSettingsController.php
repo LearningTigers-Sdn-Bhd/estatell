@@ -5,6 +5,7 @@ namespace App\Http\Controllers\AiAssistant;
 use App\Actions\AiAssistant\RemoveAiKey;
 use App\Actions\AiAssistant\SaveAiHandoverMessage;
 use App\Actions\AiAssistant\SaveAiKey;
+use App\Actions\AiAssistant\SetAiMaxQuoteRooms;
 use App\Actions\AiAssistant\SetAiMonthlyCap;
 use App\Actions\AiAssistant\SetAiScopesEnabled;
 use App\Actions\AiAssistant\TestAiKey;
@@ -18,6 +19,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\AiAssistant\ShowAiUsageRequest;
 use App\Http\Requests\AiAssistant\UpdateAiHandoverMessageRequest;
 use App\Http\Requests\AiAssistant\UpdateAiKeyRequest;
+use App\Http\Requests\AiAssistant\UpdateAiMaxQuoteRoomsRequest;
 use App\Http\Requests\AiAssistant\UpdateAiMonthlyCapRequest;
 use App\Http\Requests\AiAssistant\UpdateAiScopesRequest;
 use App\Models\Property;
@@ -50,7 +52,8 @@ class AiAssistantSettingsController extends Controller
     }
 
     /**
-     * General tab, the first one: the hotel's own OpenAI key, the monthly cap and the handover message.
+     * General tab, the first one: the hotel's own OpenAI key, the monthly cap, the handover message and the max rooms in one
+     * chat quote.
      */
     public function index(Property $property): Response
     {
@@ -111,6 +114,15 @@ class AiAssistantSettingsController extends Controller
         $saveAiHandoverMessage($request->user(), $property, $request->input('handover_message'));
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Handover message saved.')]);
+
+        return back();
+    }
+
+    public function maxQuoteRooms(UpdateAiMaxQuoteRoomsRequest $request, Property $property, SetAiMaxQuoteRooms $setAiMaxQuoteRooms): RedirectResponse
+    {
+        if ($setAiMaxQuoteRooms($request->user(), $property, $request->maxQuoteRooms())) {
+            Inertia::flash('toast', ['type' => 'success', 'message' => __('Max rooms saved.')]);
+        }
 
         return back();
     }

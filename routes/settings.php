@@ -234,6 +234,7 @@ Route::prefix('settings')->name('settings.')->group(function () {
         Route::post('key/test', [AiAssistantSettingsController::class, 'testKey'])->name('key.test');
         Route::delete('key', [AiAssistantSettingsController::class, 'removeKey'])->name('key.destroy');
         Route::put('monthly-cap', [AiAssistantSettingsController::class, 'monthlyCap'])->name('monthly-cap.update');
+        Route::put('max-quote-rooms', [AiAssistantSettingsController::class, 'maxQuoteRooms'])->name('max-quote-rooms.update');
     });
 
     Route::middleware(['transfers', 'can:'.PermissionEnum::SettingsManage->value])->scopeBindings()->group(function () {
