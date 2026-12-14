@@ -1416,10 +1416,16 @@ departureDate: string,
 nights: number,
 adults: number,
 childAges: number[],
+rooms: App.Data.Concierge.ConciergeQuoteRoomData[],
 quotedTotal: string,
 total: string | null,
 currency: string,
 expired: boolean,
+};
+export type ConciergeQuoteRoomData = {
+roomTypeName: string,
+adults: number,
+childAges: number[],
 };
 export type ConciergeRequestData = {
 id: number,

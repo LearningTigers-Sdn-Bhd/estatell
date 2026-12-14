@@ -92,6 +92,32 @@ test('the quote page shows an expired quote or a room no longer free without a p
         ->assertInertia(fn (Assert $page) => $page->where('quote.expired', false)->where('quote.total', null));
 });
 
+test('the quote page of a room set lists each room with one total, and no price when a room is gone', function () {
+    $setup = roomSetSetup();
+    $quote = app(CreateConciergeQuote::class)($setup['property'], $setup['breakfast']->id, CarbonImmutable::parse('2026-11-02'), CarbonImmutable::parse('2026-11-04'), [
+        new KioskWalkInRoomData($setup['type']->id, 2),
+        new KioskWalkInRoomData($setup['type']->id, 1, [5]),
+    ])->quote;
+
+    $this->get("/stay/{$setup['property']->code}/quote/{$quote->token}")
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->component('concierge/quote')
+            ->where('quote.roomTypeName', '2× Deluxe Double')
+            ->where('quote.adults', 3)
+            ->where('quote.childAges', [5])
+            ->where('quote.rooms', [
+                ['roomTypeName' => 'Deluxe Double', 'adults' => 2, 'childAges' => []],
+                ['roomTypeName' => 'Deluxe Double', 'adults' => 1, 'childAges' => [5]],
+            ])
+            ->where('quote.quotedTotal', '520.00')
+            ->where('quote.total', '520.00'));
+
+    $setup['type']->forceFill(['max_children' => 0])->save();
+
+    $this->get("/stay/{$setup['property']->code}/quote/{$quote->token}")
+        ->assertInertia(fn (Assert $page) => $page->where('quote.total', null));
+});
+
 test('the quote routes answer 404 for another property, or while the AI assistant or RoomQuotes is off', function () {
     $setup = conciergeQuoteSetup();
     $other = ['property' => Property::factory()->create()];

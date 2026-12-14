@@ -5,6 +5,10 @@ namespace App\Services\Concierge;
 use App\Data\Kiosk\KioskWalkInData;
 use App\Data\Kiosk\KioskWalkInRoomData;
 use App\Models\ConciergeQuote;
+use App\Models\Property;
+use App\Services\Kiosk\KioskWalkIn;
+use App\Services\Kiosk\KioskWalkInOffer;
+use Brick\Money\Money;
 
 /**
  * Reads AI quote links: the search a quote prices and books with, and the open link of an AI chat. The AI module
@@ -12,6 +16,32 @@ use App\Models\ConciergeQuote;
  */
 class ConciergeQuotes
 {
+    public function __construct(private KioskWalkIn $walkIn) {}
+
+    /**
+     * What the quote costs now: every room priced again on its plan as the booking will charge it, summed. Null when the
+     * link is used or expired, or any of its rooms can no longer be booked on that plan.
+     */
+    public function priceNow(Property $property, ConciergeQuote $quote): ?Money
+    {
+        if ($quote->reservation_id !== null || ! $quote->expires_at->isFuture()) {
+            return null;
+        }
+        $search = $this->search($quote);
+        $total = null;
+
+        foreach ($this->rooms($quote) as $room) {
+            $offer = array_find($this->walkIn->quotable($property, $search->forRoom($room), $room->roomTypeId, $quote->rate_plan_id), fn (KioskWalkInOffer $offer): bool => $offer->available);
+
+            if ($offer === null) {
+                return null;
+            }
+            $total = $total === null ? $offer->total : $total->plus($offer->total);
+        }
+
+        return $total;
+    }
+
     /**
      * The stay a quote is for: its dates and its first room's adults and children's ages.
      */

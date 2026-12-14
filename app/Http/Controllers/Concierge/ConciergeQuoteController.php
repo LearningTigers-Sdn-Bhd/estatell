@@ -17,8 +17,6 @@ use App\Models\Property;
 use App\Models\ReservationUnit;
 use App\Services\Concierge\ConciergeQuotes;
 use App\Services\Guests\CountryOptions;
-use App\Services\Kiosk\KioskWalkIn;
-use App\Services\Kiosk\KioskWalkInOffer;
 use App\Services\Registration\RegistrationCardFieldRules;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -26,13 +24,13 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * A quote link the AI assistant sent: the guest sees the room, plan and dates priced again, gives their details, and only
+ * A quote link the AI assistant sent: the guest sees the rooms, plan and dates priced again, gives their details, and only
  * then is the room booked and held, the same way as a Concierge walk-in. A used link opens the stay page instead.
  * See docs/35-ai-assistant/03-places-and-routes.md#quote-links.
  */
 class ConciergeQuoteController extends Controller
 {
-    public function show(Request $request, Property $property, string $quote, KioskWalkIn $walkIn, ConciergeQuotes $quotes, RegistrationCardFieldRules $fieldRules, CountryOptions $countries, IssueBookingPreCheckInToken $issueToken): Response|RedirectResponse
+    public function show(Request $request, Property $property, string $quote, ConciergeQuotes $quotes, RegistrationCardFieldRules $fieldRules, CountryOptions $countries, IssueBookingPreCheckInToken $issueToken): Response|RedirectResponse
     {
         $conciergeQuote = $this->quote($property, $quote);
 
@@ -40,15 +38,11 @@ class ConciergeQuoteController extends Controller
             return $this->openStay($conciergeQuote, $issueToken);
         }
 
-        $search = $quotes->search($conciergeQuote);
-        $offer = $conciergeQuote->reservation_id === null && $conciergeQuote->expires_at->isFuture()
-            ? array_find($walkIn->quotable($property, $search, $conciergeQuote->rooms->firstOrFail()->room_type_id, $conciergeQuote->rate_plan_id), fn (KioskWalkInOffer $offer): bool => $offer->available)
-            : null;
         $locale = Locale::tryFrom((string) $request->query('locale'));
 
         return Inertia::render('concierge/quote', [
             'property' => PropertySummaryData::fromModel($property, forGuest: true),
-            'quote' => ConciergeQuoteData::fromQuote($conciergeQuote, $offer, $property->settings->currency),
+            'quote' => ConciergeQuoteData::fromQuote($conciergeQuote, $quotes->priceNow($property, $conciergeQuote), $property->settings->currency),
             'nationalityRequired' => $fieldRules->nationalityIsNeededForTax($property),
             'idPhotoRequired' => (bool) $property->settings?->concierge_name_check_in_enabled,
             'identityKinds' => [['value' => 'my_kad', 'label' => __('MyKad')], ['value' => 'passport', 'label' => __('Passport')]],
