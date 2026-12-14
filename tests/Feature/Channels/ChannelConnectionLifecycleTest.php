@@ -291,12 +291,15 @@ test('the daily check opens an alert for a connection that is gone, switched off
 test('the readiness check lists what blocks a connection and changes nothing', function () {
     $connection = lifecycleConnection(ChannelConnectionStatus::Mapped);
     Http::fake(['*/channels/channel-1/check_readiness' => Http::sequence()
-        ->push(['data' => [['entity' => 'Property', 'id' => 'prop-1', 'field' => 'latitude', 'error_code' => 'required', 'type' => 'field', 'title' => 'Required property field']], 'meta' => ['message' => 'Success']])
+        ->push(['data' => [
+            ['entity' => 'Property', 'id' => 'prop-1', 'field' => 'latitude', 'error_code' => 'required', 'type' => 'field', 'title' => 'Required property field'],
+            ['entity' => 'Channel', 'id' => 'channel-1', 'relation' => 'Mapping', 'error_code' => 'required', 'type' => 'entity'],
+        ], 'meta' => ['message' => 'Success']])
         ->push(['data' => [], 'meta' => ['message' => 'Success']])
         ->push(['errors' => ['code' => 'not_found']], 404),
     ]);
 
-    expect(app(ChannelReadinessCheck::class)($connection)->message)->toBe('Booking.com is not ready: Property latitude: Required property field.')
+    expect(app(ChannelReadinessCheck::class)($connection)->message)->toBe('Booking.com is not ready: Property latitude: Required property field; Channel mapping: required.')
         ->and(app(ChannelReadinessCheck::class)($connection)->ok)->toBeTrue()
         ->and(app(ChannelReadinessCheck::class)($connection)->message)->toBe('The Channel Manager could not check Booking.com.')
         ->and(channexPaths('POST'))->toBe(array_fill(0, 3, '/api/v1/channels/channel-1/check_readiness'))

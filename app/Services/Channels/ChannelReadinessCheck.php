@@ -36,7 +36,7 @@ class ChannelReadinessCheck
     }
 
     /**
-     * One problem in words, such as "Property latitude: Required property field".
+     * One problem in words, such as "Property latitude: Required property field" or "Channel mapping: required".
      *
      * @param  array<string, mixed>  $problem
      */
@@ -44,7 +44,10 @@ class ChannelReadinessCheck
     {
         $subject = trim(implode(' ', array_filter([
             is_string($problem['entity'] ?? null) ? $problem['entity'] : null,
-            is_string($problem['field'] ?? null) ? str_replace('_', ' ', $problem['field']) : null,
+            ...array_map(
+                fn (string $key): ?string => is_string($problem[$key] ?? null) ? mb_strtolower(str_replace('_', ' ', $problem[$key])) : null,
+                ['field', 'relation'],
+            ),
         ])));
         $title = is_string($problem['title'] ?? null) ? $problem['title'] : (is_string($problem['error_code'] ?? null) ? str_replace('_', ' ', $problem['error_code']) : __('not ready'));
 
