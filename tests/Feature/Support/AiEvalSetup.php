@@ -87,9 +87,13 @@ const AI_EVAL_DECEMBER = ['2026-12-05', '2026-12-06', '2026-12-07', '2026-12-08'
  * - Garden Room and Sea View Room are also free 2026-12-05 to 12-09, for the replay of a real WhatsApp chat
  * - Every room takes up to 2 children. Age groups: Infant 0 to 3, Child 4 to 11; from 12 a guest is an adult
  *
+ * A case may change the lobby: `teenGroup` adds a Teen 12 to 17 age group, and `maxQuoteRooms` sets Max rooms in one
+ * chat quote.
+ *
+ * @param  array{teenGroup?: bool, maxQuoteRooms?: int}  $options
  * @return array{property: Property}
  */
-function aiEvalLobby(): array
+function aiEvalLobby(array $options = []): array
 {
     $setup = conciergeQuoteSetup();
     $property = $setup['property'];
@@ -106,6 +110,13 @@ function aiEvalLobby(): array
     aiEvalResort($property);
     PropertyAgeGroup::factory()->for($property)->create(['label' => 'Infant', 'min_age' => 0, 'max_age' => 3]);
     PropertyAgeGroup::factory()->for($property)->create(['label' => 'Child', 'min_age' => 4, 'max_age' => 11]);
+
+    if ($options['teenGroup'] ?? false) {
+        PropertyAgeGroup::factory()->for($property)->create(['label' => 'Teen', 'min_age' => 12, 'max_age' => 17]);
+    }
+    if (isset($options['maxQuoteRooms'])) {
+        $property->settings->forceFill(['ai_max_quote_rooms' => $options['maxQuoteRooms']])->save();
+    }
 
     return ['property' => $setup['property']];
 }
@@ -529,7 +540,7 @@ function aiEvalReport(string $title): void
 /**
  * Gives each case its name as the first argument, so a run can record which case it was.
  *
- * @param  array<string, array{0: string, 1: 'lobby'|'stay'|'api', 2: list<array<string, mixed>>}>  $cases
+ * @param  array<string, array{0: string, 1: 'lobby'|'stay'|'api', 2: list<array<string, mixed>>, 3?: array{teenGroup?: bool, maxQuoteRooms?: int}}>  $cases
  * @return array<string, array{0: string, 1: string, 2: string, 3: list<array<string, mixed>>}>
  */
 function aiEvalDataset(array $cases): array
@@ -543,19 +554,20 @@ function aiEvalDataset(array $cases): array
  *
  * @param  'lobby'|'stay'|'api'  $place
  * @param  list<array{guest: string, tools?: list<AiTool>, noTools?: list<AiTool>, says?: list<string>, saysAny?: list<string>, never?: list<string>, judge?: string}>  $turns
+ * @param  array{teenGroup?: bool, maxQuoteRooms?: int}  $lobby  changes to the lobby property, see aiEvalLobby()
  */
-function aiEvalRun(string $case, string $group, string $place, array $turns): void
+function aiEvalRun(string $case, string $group, string $place, array $turns, array $lobby = []): void
 {
     aiEvalSkipWithoutKey();
     test()->withoutMiddleware(ThrottleRequests::class);
 
-    $failures = aiEvalAttempt($case, $group, $place, $turns);
+    $failures = aiEvalAttempt($case, $group, $place, $turns, $lobby);
 
     if ($failures !== [] && aiEvalRetriesFailures()) {
         $retriesPassed = 0;
 
         // A failed retry already loses the case, so the second retry is skipped.
-        while ($retriesPassed < 2 && aiEvalAttempt($case, $group, $place, $turns) === []) {
+        while ($retriesPassed < 2 && aiEvalAttempt($case, $group, $place, $turns, $lobby) === []) {
             $retriesPassed++;
         }
 
@@ -571,9 +583,10 @@ function aiEvalRun(string $case, string $group, string $place, array $turns): vo
  *
  * @param  'lobby'|'stay'|'api'  $place
  * @param  list<array{guest: string, tools?: list<AiTool>, noTools?: list<AiTool>, says?: list<string>, saysAny?: list<string>, never?: list<string>, judge?: string}>  $turns
+ * @param  array{teenGroup?: bool, maxQuoteRooms?: int}  $lobby
  * @return list<string>
  */
-function aiEvalAttempt(string $case, string $group, string $place, array $turns): array
+function aiEvalAttempt(string $case, string $group, string $place, array $turns, array $lobby = []): array
 {
     DB::beginTransaction();
 
@@ -582,10 +595,10 @@ function aiEvalAttempt(string $case, string $group, string $place, array $turns)
             ['property' => $property, 'token' => $token] = aiEvalStay();
             $send = aiEvalStaySend($token);
         } elseif ($place === 'api') {
-            ['property' => $property] = aiEvalLobby();
+            ['property' => $property] = aiEvalLobby($lobby);
             $send = aiEvalApiSend(aiEvalApi($property), '60123456789@c.us');
         } else {
-            ['property' => $property] = aiEvalLobby();
+            ['property' => $property] = aiEvalLobby($lobby);
             $send = aiEvalLobbySend($property, (string) Str::uuid());
         }
 
