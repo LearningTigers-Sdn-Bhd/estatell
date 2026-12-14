@@ -45,7 +45,7 @@ test('an import replaces the details and the text', function () {
         ->seo_title->toBe('Old search title')
         ->seo_description->toBe('Five rules for small hotels.')
         ->body_markdown->toBe("## Why it matters\n\nSmall hotels often guess.")
-        ->body_html->toContain('<h2 id="why-it-matters">Why it matters</h2>');
+        ->body_html->toContain('<h2 id="section-why-it-matters">Why it matters</h2>');
 
     expect(Activity::query()->where('event', 'blog-post.imported')->count())->toBe(1);
 });

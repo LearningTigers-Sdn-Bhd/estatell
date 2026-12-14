@@ -40,10 +40,11 @@ test('the renderer gives headings an id and opens other sites in a new tab', fun
 
     $html = app(BlogMarkdown::class)->toHtml("## Why it matters\n\n[ours](https://estatell.com/blog) [theirs](https://example.com)\n\n| a | b |\n|---|---|\n| 1 | 2 |");
 
-    expect($html)->toContain('<h2 id="why-it-matters">Why it matters</h2>')
+    expect($html)->toContain('<h2 id="section-why-it-matters">Why it matters</h2>')
         ->toContain('<a href="https://estatell.com/blog">ours</a>')
         ->toContain('<a rel="noopener noreferrer" target="_blank" href="https://example.com">theirs</a>')
-        ->toContain('<table>');
+        ->toContain('<table>')
+        ->and(app(BlogMarkdown::class)->toHtml('## Top'))->toBe("<h2 id=\"section-top\">Top</h2>\n");
 });
 
 test('a new post is a draft with HTML rendered and a slug from its title', function () {

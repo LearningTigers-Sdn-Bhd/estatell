@@ -47,7 +47,7 @@ Media collections on `BlogPost`: `cover` (one file, `thumb` 400 px and `web` 160
 
 - GitHub-flavoured Markdown: tables, task lists, strikethrough, autolinks.
 - Raw HTML is stripped (`html_input: strip`) and `javascript:`, `vbscript:`, `file:` and `data:` links are dropped (`allow_unsafe_links: false`). A pasted post can never run a script.
-- `h2` and `h3` get an id from their text (`why-it-matters`) for the table of contents.
+- `h2` and `h3` get an id from their text with a `section-` prefix (`section-why-it-matters`) for the table of contents. The prefix keeps them apart from the page's own ids, such as `top`.
 - Links to other sites open in a new tab with `rel="noopener noreferrer"`. Links to the `APP_URL` host stay as they are.
 
 ## Actions
@@ -115,7 +115,7 @@ Platform admins only (`can:admin`). Every write route carries `support.2fa`. The
 
 Text styles come from shadcn Typeset: `resources/css/typeset.css` (copied unchanged from shadcn, so an update is a plain copy) and the `.typeset-blog` preset in `resources/css/app.css` (from the shadcn Typeset builder: Geist headings, Instrument Sans text, JetBrains Mono code, 16 px, leading 1.75, 2em between blocks; plus emerald links, tight headings and task lists without bullets). The editor and the public post both use `typeset typeset-blog`, so they look the same. Change the look in the preset, not in `typeset.css`.
 
-A Content save or an import deletes the inline images that neither the text before it nor the text after it uses (`RemoveUnusedBlogPostImages`, matched by the stored UUID file name). An image the old text still used stays one more save, so undo in the editor can bring it back without a broken link. Deleting the post deletes the rest. The editor page loads Tiptap in its own chunk (about 172 kB gzipped), and only on the Content tab; no other page loads it.
+A Content save or an import deletes the inline images that neither the text before it nor the text after it uses (`RemoveUnusedBlogPostImages`, matched by the stored UUID file name), after the save commits, so a failed save never loses a file. The cover and image actions write their log first and touch files last, inside one transaction. An image the old text still used stays one more save, so undo in the editor can bring it back without a broken link. Deleting the post deletes the rest. The editor page loads Tiptap in its own chunk (about 172 kB gzipped), and only on the Content tab; no other page loads it.
 
 ## Categories
 
@@ -174,7 +174,7 @@ Both live in the editor header's ⋯ menu, above Delete post: **Import .md file*
 - **Post** (`BlogPostPageData`): a dark header with All posts, the title, the excerpt and "Estatell Team" with the date. With a cover, the cover fills the header behind `HeaderPhoto`'s overlays and is not shown again below; the wide header crops the 16:9 cover at the top and bottom, so keep the subject near the middle. Without a cover, the header is `bg-brand-forest` with `BrandGrid` at 3rem squares. Below the header, `body_html` in `typeset typeset-blog`, at a measure of 80ch. The table of contents ("On this page") sits in a sticky left column on `lg` and in a fold-out above the text on smaller screens, like the legal pages. It is left out when the post has no `h2` or `h3`. A post with a category shows it as a link after All posts and sends it as `articleSection` in the BlogPosting data.
 - The table of contents comes from `BlogTableOfContents` (`app/Services/Landing`), which reads the `h2` and `h3` with an id from `body_html` on the server. So the SSR page holds it, and the page does no HTML parsing.
 - The cover is the 1600 px `web` copy, or the uploaded file while the queued copy is not made yet.
-- Meta, through `PageMeta`: the title is `seo_title` or `title`, the description is `seo_description` or `excerpt`, `og:type` is `article`, and the share image is the cover (1600 × 900), or the home share image when there is no cover. JSON-LD: a `Blog` node on the list, and `BlogPosting` (author and publisher: the Estatell Organization) with a `BreadcrumbList` on a post.
+- Meta, through `PageMeta`: the title is `seo_title` or `title`, the description is `seo_description` or `excerpt`, `og:type` is `article`, and the share image is the cover (without `og:image:width` and `og:image:height`, because its size is not known), or the home share image when there is no cover. JSON-LD: a `Blog` node on the list, and `BlogPosting` (author and publisher: the Estatell Organization) with a `BreadcrumbList` on a post.
 - `SearchEngineController`: `Allow: /blog` in robots.txt (production only); `/blog` and every published post with `<lastmod>` in the sitemap; a `## Blog` section in llms.txt with each post and its excerpt, left out when there are no posts. Each category with a published post is in the sitemap, with `<lastmod>` from its newest post, and in a `## Blog categories` section of llms.txt with its description.
 - Links: Blog in the landing navbar (desktop and mobile) and in the landing footer.
 - Covers and inline images are on the public media disk under `blog/` (`BlogMediaPathGenerator`, set in `media-library.custom_path_generators`). Production uses the `public` disk, so they are served from `/storage/blog/`. robots.txt allows only that folder, so Google can show blog images, while booking site photos stay out of image search.

@@ -81,7 +81,7 @@ const MarkdownEditor = lazy(() =>
 );
 
 /** A category the Category picker lists. */
-type BlogCategoryOption = { id: number; name: string };
+type BlogCategoryOption = App.Data.Platform.BlogCategoryOptionData;
 
 type Post = App.Data.Platform.AdminBlogPostData;
 

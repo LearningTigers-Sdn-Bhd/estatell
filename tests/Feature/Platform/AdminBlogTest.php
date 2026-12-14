@@ -1,13 +1,16 @@
 <?php
 
+use App\Actions\Platform\UpdateBlogPostContent;
 use App\Enums\BlogPostStatus;
 use App\Http\Requests\Admin\UpdateBlogPostContentRequest;
 use App\Models\BlogCategory;
 use App\Models\BlogPost;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
+use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 beforeEach(function () {
     Storage::fake(config('filesystems.public_media'));
@@ -224,6 +227,26 @@ test('saving the text deletes inline images that neither the old nor the new tex
     $images = $post->refresh()->getMedia(BlogPost::IMAGES);
     expect($images)->toHaveCount(1)
         ->and($images->first()->getUrl('inline'))->toBe($kept);
+});
+
+test('a text save that rolls back keeps the image files', function () {
+    $admin = User::factory()->admin()->create();
+    $post = BlogPost::factory()->create(['body_markdown' => '']);
+    $this->actingAs($admin)->post(route('admin.blog.images.store', $post), ['image' => UploadedFile::fake()->image('unused.png')]);
+
+    try {
+        DB::transaction(function () use ($admin, $post): void {
+            app(UpdateBlogPostContent::class)($admin, $post, 'No images any more.');
+
+            throw new RuntimeException('The save failed.');
+        });
+    } catch (RuntimeException) {
+    }
+
+    $image = $post->refresh()->getFirstMedia(BlogPost::IMAGES);
+    expect($post->body_markdown)->toBe('')
+        ->and($image)->toBeInstanceOf(Media::class)
+        ->and(Storage::disk($image->disk)->exists($image->getPathRelativeToRoot()))->toBeTrue();
 });
 
 test('an admin deletes a post', function () {

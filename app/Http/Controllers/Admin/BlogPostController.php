@@ -11,6 +11,7 @@ use App\Actions\Platform\UpdateBlogPost;
 use App\Actions\Platform\UpdateBlogPostContent;
 use App\Data\Platform\AdminBlogPostData;
 use App\Data\Platform\AdminBlogPostRowData;
+use App\Data\Platform\BlogCategoryOptionData;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\ImportBlogPostRequest;
 use App\Http\Requests\Admin\PublishBlogPostRequest;
@@ -176,9 +177,7 @@ class BlogPostController extends Controller
             'post' => AdminBlogPostData::fromModel($blogPost),
             'blogUrl' => ServicePages::url('/blog'),
             'imageMaxKb' => BlogPost::IMAGE_MAX_KB,
-            'categories' => BlogCategory::query()->orderBy('name')->get(['id', 'name'])
-                ->map(fn (BlogCategory $category): array => ['id' => $category->id, 'name' => $category->name])
-                ->all(),
+            'categories' => BlogCategoryOptionData::collect(BlogCategory::query()->orderBy('name')->get(['id', 'name'])),
         ]);
     }
 }

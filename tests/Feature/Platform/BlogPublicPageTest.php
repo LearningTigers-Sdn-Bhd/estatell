@@ -45,8 +45,8 @@ test('a published post shows its text, search fields and table of contents', fun
             ->where('post.searchDescription', 'Search text')
             ->where('post.coverUrl', null)
             ->where('post.headings', [
-                ['id' => 'why-it-matters', 'text' => 'Why it matters', 'level' => 2],
-                ['id' => 'a-detail', 'text' => 'A detail', 'level' => 3],
+                ['id' => 'section-why-it-matters', 'text' => 'Why it matters', 'level' => 2],
+                ['id' => 'section-a-detail', 'text' => 'A detail', 'level' => 3],
             ]));
 });
 

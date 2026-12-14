@@ -1,12 +1,10 @@
 import { Head, usePage } from '@inertiajs/react';
 
 /**
- * The picture shown when a link is shared: public/images/share/{name}.jpg, always 1200 x 630, or a full URL with its
- * own size (a blog post's cover).
+ * The picture shown when a link is shared: public/images/share/{name}.jpg, always 1200 x 630, or a full URL (a blog
+ * post's cover). A URL's size is not known here, so its size tags are left out and crawlers read the file.
  */
-type ShareImage =
-    | { name: string; alt: string }
-    | { url: string; alt: string; width: number; height: number };
+type ShareImage = { name: string; alt: string } | { url: string; alt: string };
 
 const defaultImage: ShareImage = {
     name: 'home',
@@ -63,8 +61,6 @@ export function PageMeta({
         'url' in image
             ? image.url
             : `${siteUrl}/images/share/${image.name}.jpg`;
-    const [imageWidth, imageHeight] =
-        'url' in image ? [image.width, image.height] : [1200, 630];
     const graph = {
         '@context': 'https://schema.org',
         '@graph': [organizationNode(siteUrl), ...nodes],
@@ -80,8 +76,12 @@ export function PageMeta({
             <meta property="og:description" content={description} />
             <meta property="og:url" content={url} />
             <meta property="og:image" content={imageUrl} />
-            <meta property="og:image:width" content={String(imageWidth)} />
-            <meta property="og:image:height" content={String(imageHeight)} />
+            {'name' in image && (
+                <>
+                    <meta property="og:image:width" content="1200" />
+                    <meta property="og:image:height" content="630" />
+                </>
+            )}
             <meta property="og:image:alt" content={image.alt} />
             <meta name="twitter:card" content="summary_large_image" />
             <script type="application/ld+json">

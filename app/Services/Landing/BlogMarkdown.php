@@ -12,8 +12,8 @@ use League\CommonMark\MarkdownConverter;
 /**
  * Turns a blog post's Markdown into the HTML the public page shows. GitHub-flavoured Markdown (tables, task lists,
  * strikethrough, autolinks). Raw HTML is stripped and javascript:, vbscript:, file: and data: links are dropped, so a pasted
- * post can never run a script. Headings get an id (`why-it-matters`) for the table of contents. Links to other sites open
- * in a new tab with noopener and noreferrer.
+ * post can never run a script. Headings get an id (`section-why-it-matters`) for the table of contents; the prefix keeps
+ * them apart from the page's own ids, such as `top`. Links to other sites open in a new tab with noopener and noreferrer.
  */
 class BlogMarkdown
 {
@@ -25,7 +25,7 @@ class BlogMarkdown
             'max_nesting_level' => 20,
             'heading_permalink' => [
                 'apply_id_to_heading' => true,
-                'id_prefix' => '',
+                'id_prefix' => 'section',
                 'fragment_prefix' => '',
                 'insert' => 'none',
                 'min_heading_level' => 2,

@@ -90,12 +90,7 @@ export function BlogPostPage({
                 type="article"
                 image={
                     post.coverUrl
-                        ? {
-                              url: post.coverUrl,
-                              alt: post.title,
-                              width: 1600,
-                              height: 900,
-                          }
+                        ? { url: post.coverUrl, alt: post.title }
                         : undefined
                 }
                 nodes={schemaNodes(post, siteUrl, `${siteUrl}${path}`)}

@@ -4140,6 +4140,10 @@ export type BlogCategoryLinkData = {
 name: string,
 slug: string,
 };
+export type BlogCategoryOptionData = {
+id: number,
+name: string,
+};
 export type BlogCategoryPageData = {
 name: string,
 slug: string,
