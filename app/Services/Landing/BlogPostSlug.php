@@ -12,6 +12,9 @@ class BlogPostSlug
 {
     public const int MAX_LENGTH = 160;
 
+    /** Words no post may use, because `/blog/{word}` is taken by another blog page. */
+    public const array RESERVED = ['category'];
+
     /**
      * Make a slug from any text and add `-2`, `-3`, ... when another post already uses it.
      */
@@ -30,7 +33,7 @@ class BlogPostSlug
 
     private function taken(string $slug, ?int $ignorePostId): bool
     {
-        return BlogPost::query()
+        return in_array($slug, self::RESERVED, true) || BlogPost::query()
             ->where('slug', $slug)
             ->when($ignorePostId !== null, fn ($query) => $query->whereKeyNot($ignorePostId))
             ->exists();

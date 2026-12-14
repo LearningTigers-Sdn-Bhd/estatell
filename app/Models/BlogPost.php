@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
@@ -27,10 +28,12 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
  * @property string|null $seo_description
  * @property BlogPostStatus $status
  * @property CarbonImmutable|null $published_at
+ * @property int|null $blog_category_id
+ * @property-read BlogCategory|null $category
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  */
-#[Fillable(['title', 'slug', 'excerpt', 'body_markdown', 'body_html', 'seo_title', 'seo_description', 'status', 'published_at'])]
+#[Fillable(['title', 'slug', 'excerpt', 'blog_category_id', 'body_markdown', 'body_html', 'seo_title', 'seo_description', 'status', 'published_at'])]
 class BlogPost extends Model implements HasMedia
 {
     /** @use HasFactory<BlogPostFactory> */
@@ -63,6 +66,14 @@ class BlogPost extends Model implements HasMedia
             'status' => BlogPostStatus::class,
             'published_at' => 'immutable_datetime',
         ];
+    }
+
+    /**
+     * @return BelongsTo<BlogCategory, $this>
+     */
+    public function category(): BelongsTo
+    {
+        return $this->belongsTo(BlogCategory::class, 'blog_category_id');
     }
 
     /**

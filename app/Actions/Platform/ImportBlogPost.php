@@ -21,7 +21,7 @@ class ImportBlogPost
      * UpdateBlogPost: it changes only while the post has never been published. Inline images neither the old nor the new
      * text uses are deleted, as on a Content save.
      *
-     * @param  array{title: string, slug: string|null, excerpt: string, seo_title: string|null, seo_description: string|null}  $data
+     * @param  array{title: string, slug: string|null, excerpt: string, blog_category_id: int|null, seo_title: string|null, seo_description: string|null}  $data
      */
     public function __invoke(User $admin, BlogPost $post, array $data, string $markdown): BlogPost
     {
@@ -37,6 +37,7 @@ class ImportBlogPost
                 'title' => $data['title'],
                 'slug' => $slug,
                 'excerpt' => $data['excerpt'],
+                'blog_category_id' => $data['blog_category_id'],
                 'seo_title' => $data['seo_title'],
                 'seo_description' => $data['seo_description'],
                 'body_markdown' => $markdown,

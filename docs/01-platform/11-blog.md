@@ -17,23 +17,25 @@ Platform admins write posts for the public blog at `/blog`. Posts help hotel own
 | Who edits     | Platform admins only                                                                             |
 | Delete        | A real delete, like contact enquiries. Nothing points at a post, so no soft delete.              |
 | Scheduling    | A post can be scheduled. Times are picked and shown in Malaysia time (`BlogPost::TIME_ZONE`).    |
-| Later         | Tags or categories, translations                                                                 |
+| Categories    | One category per post, or none. No tags. See [Categories](#categories).                          |
+| Later         | Category covers, translations                                                                    |
 
 ## Data
 
 `blog_posts`. Platform content: no `property_id`.
 
-| Column            | Type        | Rule                                                                                     |
-| ----------------- | ----------- | ---------------------------------------------------------------------------------------- |
-| `title`           | string(150) | Required.                                                                                |
-| `slug`            | string(160) | Unique. Lower case, words joined by dashes.                                              |
-| `excerpt`         | string(300) | Required. Shown on the list and as the default meta description.                         |
-| `body_markdown`   | text        | The source.                                                                              |
-| `body_html`       | text        | Rendered from `body_markdown` on every save. Never edited by hand.                       |
-| `seo_title`       | string(70)  | Optional. The page title falls back to `title`.                                          |
-| `seo_description` | string(160) | Optional. The meta description falls back to `excerpt`.                                  |
-| `status`          | string(20)  | `BlogPostStatus`: `draft`, `published`. Default `draft`.                                 |
-| `published_at`    | timestamp   | Set on the first publish, or the scheduled time. A CHECK refuses `published` without it. |
+| Column             | Type                | Rule                                                                                                                        |
+| ------------------ | ------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `title`            | string(150)         | Required.                                                                                                                   |
+| `slug`             | string(160)         | Unique. Lower case, words joined by dashes. Never `category` (`BlogPostSlug::RESERVED`), because `/blog/category` is taken. |
+| `excerpt`          | string(300)         | Required. Shown on the list and as the default meta description.                                                            |
+| `blog_category_id` | foreignId, nullable | The post's category. Restrict on delete.                                                                                    |
+| `body_markdown`    | text                | The source.                                                                                                                 |
+| `body_html`        | text                | Rendered from `body_markdown` on every save. Never edited by hand.                                                          |
+| `seo_title`        | string(70)          | Optional. The page title falls back to `title`.                                                                             |
+| `seo_description`  | string(160)         | Optional. The meta description falls back to `excerpt`.                                                                     |
+| `status`           | string(20)          | `BlogPostStatus`: `draft`, `published`. Default `draft`.                                                                    |
+| `published_at`     | timestamp           | Set on the first publish, or the scheduled time. A CHECK refuses `published` without it.                                    |
 
 Media collections on `BlogPost`: `cover` (one file, `thumb` 400 px and `web` 1600 px) and `images` (inline, `inline` 1600 px, made at upload so the URL works at once). JPEG, PNG or WebP, up to 5 MB, on the public media disk.
 
@@ -71,24 +73,30 @@ Why the slug locks: once a post was public, search engines and readers have its 
 
 Platform admins only (`can:admin`). Every write route carries `support.2fa`. The sidebar item is **Blog**, in the Content group.
 
-| Route                                   | Name                        | What it does                                                                          |
-| --------------------------------------- | --------------------------- | ------------------------------------------------------------------------------------- |
-| `GET /admin/blog`                       | `admin.blog.index`          | The list                                                                              |
-| `POST /admin/blog`                      | `admin.blog.store`          | New draft from the New post dialog, then opens the editor                             |
-| `GET /admin/blog/{id}`                  | `admin.blog.edit`           | The editor, Details tab                                                               |
-| `GET /admin/blog/{id}/content`          | `admin.blog.content`        | The editor, Content tab                                                               |
-| `PUT /admin/blog/{id}`                  | `admin.blog.update`         | Save the Details tab                                                                  |
-| `PUT /admin/blog/{id}/content`          | `admin.blog.content.update` | Save the Content tab                                                                  |
-| `POST /admin/blog/{id}/preview`         | `admin.blog.preview`        | Render unsaved Markdown for the Preview rail. Answers JSON `{ html }`; saves nothing. |
-| `DELETE /admin/blog/{id}`               | `admin.blog.destroy`        | Delete for good                                                                       |
-| `POST /admin/blog/{id}/publish`         | `admin.blog.publish`        | Publish, or a toast with the refusal                                                  |
-| `POST /admin/blog/{id}/unpublish`       | `admin.blog.unpublish`      | Back to draft                                                                         |
-| `POST`, `DELETE /admin/blog/{id}/cover` | `admin.blog.cover.*`        | Upload or remove the cover                                                            |
-| `POST /admin/blog/{id}/images`          | `admin.blog.images.store`   | Upload an inline image. Answers JSON `{ url }`, not a page visit.                     |
-| `POST /admin/blog/{id}/import`          | `admin.blog.import`         | Import a `.md` file, then back to the open tab with a toast                           |
-| `GET /admin/blog/{id}/export`           | `admin.blog.export`         | Download the saved post as `{slug}.md`                                                |
+| Route                                   | Name                            | What it does                                                                          |
+| --------------------------------------- | ------------------------------- | ------------------------------------------------------------------------------------- |
+| `GET /admin/blog`                       | `admin.blog.index`              | The list                                                                              |
+| `POST /admin/blog`                      | `admin.blog.store`              | New draft from the New post dialog, then opens the editor                             |
+| `GET /admin/blog/{id}`                  | `admin.blog.edit`               | The editor, Details tab                                                               |
+| `GET /admin/blog/{id}/content`          | `admin.blog.content`            | The editor, Content tab                                                               |
+| `PUT /admin/blog/{id}`                  | `admin.blog.update`             | Save the Details tab                                                                  |
+| `PUT /admin/blog/{id}/content`          | `admin.blog.content.update`     | Save the Content tab                                                                  |
+| `POST /admin/blog/{id}/preview`         | `admin.blog.preview`            | Render unsaved Markdown for the Preview rail. Answers JSON `{ html }`; saves nothing. |
+| `DELETE /admin/blog/{id}`               | `admin.blog.destroy`            | Delete for good                                                                       |
+| `POST /admin/blog/{id}/publish`         | `admin.blog.publish`            | Publish, or a toast with the refusal                                                  |
+| `POST /admin/blog/{id}/unpublish`       | `admin.blog.unpublish`          | Back to draft                                                                         |
+| `POST`, `DELETE /admin/blog/{id}/cover` | `admin.blog.cover.*`            | Upload or remove the cover                                                            |
+| `POST /admin/blog/{id}/images`          | `admin.blog.images.store`       | Upload an inline image. Answers JSON `{ url }`, not a page visit.                     |
+| `POST /admin/blog/{id}/import`          | `admin.blog.import`             | Import a `.md` file, then back to the open tab with a toast                           |
+| `GET /admin/blog/{id}/export`           | `admin.blog.export`             | Download the saved post as `{slug}.md`                                                |
+| `GET /admin/blog/categories`            | `admin.blog.categories.index`   | The Categories tab                                                                    |
+| `POST /admin/blog/categories`           | `admin.blog.categories.store`   | Add a category                                                                        |
+| `PUT /admin/blog/categories/{id}`       | `admin.blog.categories.update`  | Save a category                                                                       |
+| `DELETE /admin/blog/categories/{id}`    | `admin.blog.categories.destroy` | Delete an unused category, or a toast with the refusal                                |
 
-**List** (`admin/blog/index`): every post loads once, newest change first; search by title or URL filters in the browser. Above the search bar, four stat tiles in the dashboard tile style, with plain titles (no links), count from the loaded rows: All posts, Published (live now, with the scheduled count under it), Drafts and Last published (date and title). Columns: Published (a switch that is on while the post is live; turning it on opens the **Publish** Dialog, turning it off moves the post back to draft at once; it follows the server, so a refused publish stays off and the toast says why), post (title and `/blog/{slug}`), published on (the date, or a Scheduled badge with the time), last changed. The title opens the editor. The ⋯ menu has Edit, **Cancel schedule** on a scheduled post (back to draft), and Delete (AlertDialog that names the post). With no posts, the table keeps its header and shows the empty state as its only row.
+**Tabs.** Admin › Blog has two `TabLinks` tabs with their own URLs: **Posts** (`/admin/blog`) and **Categories** (`/admin/blog/categories`). See [Categories](#categories).
+
+**List** (`admin/blog/index`): every post loads once, newest change first; search by title or URL filters in the browser. Above the search bar, four stat tiles in the dashboard tile style, with plain titles (no links), count from the loaded rows: All posts, Published (live now, with the scheduled count under it), Drafts and Last published (date and title). Columns: Published (a switch that is on while the post is live; turning it on opens the **Publish** Dialog, turning it off moves the post back to draft at once; it follows the server, so a refused publish stays off and the toast says why), post (title and `/blog/{slug}`), category (or a dash), published on (the date, or a Scheduled badge with the time), last changed. The title opens the editor. The ⋯ menu has Edit, **Cancel schedule** on a scheduled post (back to draft), and Delete (AlertDialog that names the post). With no posts, the table keeps its header and shows the empty state as its only row.
 
 **New post** is a Dialog with Title and Excerpt. It creates a draft and opens the editor.
 
@@ -97,7 +105,7 @@ Platform admins only (`can:admin`). Every write route carries `support.2fa`. The
 **Editor** (`admin/blog/edit`), a fixed-height `Workspace` (admin layout `variant: 'fixed'`, so each panel scrolls on its own) under two `TabLinks` tabs, **Details** and **Content**. Each tab has its own URL and saves only its own fields, like Settings › E-invoicing:
 
 - Header, on both tabs: title, status badge (Draft, Scheduled or Published), the first publish date or the scheduled time, back to Blog, **Publish** (opens the Publish Dialog, also on a scheduled post) or **Move to draft** on a live post (both off while the open tab has unsaved changes), and ⋯ › Cancel schedule (scheduled posts only) and Delete post.
-- **Details** tab, in this order: **Cover image**, built like the property logo: a dashed 16:9 tile (up to 24rem wide) picks a JPEG, PNG or WebP (up to 10 MB), the shared `ImageCropDialog` crops it to 16:9 at 1600 px wide and uploads it at once; a saved cover shows View, Edit (re-crops the original, `coverOriginalUrl`) and Delete (AlertDialog) on hover. Then **Post** (Title and Excerpt), then **Address and search**: URL (a `/blog/` addon on the left; locked once published), Search title (a character count addon on the right, 70 characters, empty uses the title) and Search description (an addon below a divider holds the hint on the left and the character count on the right, 160 characters, empty uses the excerpt).
+- **Details** tab, in this order: **Cover image**, built like the property logo: a dashed 16:9 tile (up to 24rem wide) picks a JPEG, PNG or WebP (up to 10 MB), the shared `ImageCropDialog` crops it to 16:9 at 1600 px wide and uploads it at once; a saved cover shows View, Edit (re-crops the original, `coverOriginalUrl`) and Delete (AlertDialog) on hover. Then **Post** (Title, Excerpt and Category: a select with No category first, and a link to Blog › Categories while there are none), then **Address and search**: URL (a `/blog/` addon on the left; locked once published), Search title (a character count addon on the right, 70 characters, empty uses the title) and Search description (an addon below a divider holds the hint on the left and the character count on the right, 160 characters, empty uses the excerpt).
 - **Content** tab: the Text label and its two modes share one row (label left, modes right): **Rich text** (Tiptap with a toolbar: a text style menu with Paragraph, Heading and Subheading; bold, italic, strikethrough, inline code, link; bulleted, numbered and task lists, quote, code block, divider, image, table; clear formatting; undo, redo) and **Markdown** (a plain textarea). Both edit the same Markdown. Opening a post never marks it as changed. The text box fills the panel height (at least 20rem; 36rem below `lg`) and scrolls inside, with a word count in its footer. A **Fullscreen** button after the modes covers the window with the editor (a z-40 layer in the page, so the toolbar menus and the Save bar still show), with the text centred at 80ch; the button or Esc leaves it.
 - Only what Markdown can keep is offered. Underline (on in StarterKit by default) is switched off. The Table menu adds a 3 by 3 table with a header row and adds or deletes rows and columns; no merged cells and no column widths, because a GFM table cannot hold them.
 - Rail, on both tabs: **Preview** (28rem), a lite copy of the public post page: the cover, "Estatell Team" and the date, title, excerpt and the text in `typeset typeset-blog`. Below it, **In search results**: the address, the search title and the search description, with the same fallbacks as the public page. Every part has a fixed size (16:9 cover frame, two lines for the title and the excerpt, a 20rem text box that scrolls inside), so typing or a new cover never moves the rail. It shows the open tab's unsaved changes and the other tab's saved values. On the Content tab the text is rendered by the server (`admin.blog.preview`, the same `BlogMarkdown` as a save) 400 ms after typing stops, as on Settings › Emails, so the preview matches the public page. A toggle at the right end of the tab row (`SummaryToggle`, as on the reservation page) hides or shows the rail; one choice serves both tabs and stays in the browser (`blog.preview-hidden`).
@@ -109,11 +117,35 @@ Text styles come from shadcn Typeset: `resources/css/typeset.css` (copied unchan
 
 A Content save or an import deletes the inline images that neither the text before it nor the text after it uses (`RemoveUnusedBlogPostImages`, matched by the stored UUID file name). An image the old text still used stays one more save, so undo in the editor can bring it back without a broken link. Deleting the post deletes the rest. The editor page loads Tiptap in its own chunk (about 172 kB gzipped), and only on the Content tab; no other page loads it.
 
+## Categories
+
+A post has one category or none. Tags are left out on purpose: they make many thin pages. Planned on 2026-12-14.
+
+**Data.** `blog_categories`, platform content with no `property_id`:
+
+| Column        | Type        | Rule                                                                                                                                                  |
+| ------------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`        | string(60)  | Required. Unique ignoring case (`lower(name)` index).                                                                                                 |
+| `slug`        | string(80)  | Unique. Lower case, words joined by dashes. Made from the name when left empty (`BlogCategorySlug`). Locked while a published post uses the category. |
+| `description` | string(160) | Optional. The text under the heading on the category page and its meta description.                                                                   |
+
+**Actions** (`app/Actions/Platform`):
+
+| Action               | What it does                                                                               | Log                     |
+| -------------------- | ------------------------------------------------------------------------------------------ | ----------------------- |
+| `CreateBlogCategory` | Adds a category. An empty slug is made from the name, with `-2`, `-3` when taken.          | `blog-category.created` |
+| `UpdateBlogCategory` | Saves name, slug and description. The slug stays while a published post uses the category. | `blog-category.updated` |
+| `DeleteBlogCategory` | Deletes a category no post uses (drafts count). Otherwise false and a toast.               | `blog-category.deleted` |
+
+**Categories tab** (`admin/blog/categories`): every category by name, with Category (name and description), URL (`/blog/category/{slug}`), Posts (count) and a ⋯ menu with Edit and Delete. Delete is off while posts use the category and says "move its posts first"; otherwise an AlertDialog names it. **New category** and Edit open a Dialog (`BlogCategoryDialog`) with Name, URL (a `/blog/category/` addon; empty makes it from the name; locked while a published post uses it) and Description.
+
+**Public pages** come in the next commit: toolbar chips that link to `/blog/category/{slug}`, the same lobby photo header with the category name as the `<h1>` and its description under it, the category above the date on cards and above the post title, `articleSection` in the BlogPosting data, and category pages with a published post in the sitemap and llms.txt. A category with no published post is a 404.
+
 ## Import and export
 
 Both live in the editor header's ⋯ menu, above Delete post: **Import .md file** and **Export .md file**. Both are off while the open tab has unsaved changes, like Publish.
 
-**File format.** One `.md` file: YAML front matter, then the text. Front matter keys: `title`, `slug`, `excerpt`, `seo_title`, `seo_description`. Unknown keys are ignored. Read with `league/commonmark`'s front matter support (`symfony/yaml` is already installed).
+**File format.** One `.md` file: YAML front matter, then the text. Front matter keys: `title`, `slug`, `excerpt`, `category`, `seo_title`, `seo_description`. `category` is the category's URL slug: an unknown slug is refused on `file`, an empty value clears the category, and a file without the key keeps it. Unknown keys are ignored. Read with `league/commonmark`'s front matter support (`symfony/yaml` is already installed).
 
 **Import** saves on the server. `BlogPostFile` reads the file; `ImportBlogPostRequest` checks it with the Details tab rules (`UpdateBlogPostRequest::fieldRules`). It does not fill the form, because one file covers both tabs and each tab saves only its own fields.
 
@@ -165,7 +197,9 @@ Both live in the editor header's ⋯ menu, above Delete post: **Import .md file*
 | 16  | `feat(admin): edit image alt text and delete unused blog images`   | Done, `a8a6fb7a` |
 | 17  | `fix(navigation): listen for popstate only in the browser`         | Done, `179f1f9b` |
 | 18  | `feat(admin): edit blog image alt text in a menu on the image`     | Done, `db789ba4` |
-| 19  | `feat(admin): schedule blog posts`                                 | Done             |
+| 19  | `feat(admin): schedule blog posts`                                 | Done, `82b81eab` |
+| 20  | `feat(admin): add blog categories`                                 | Done             |
+| 21  | `feat(blog): show blog categories on the public blog`              | Planned          |
 
 Status on 2026-12-14:
 

@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\BlogCategory;
 use App\Models\BlogPost;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
@@ -125,4 +126,43 @@ test('staff cannot import or export', function () {
     $this->actingAs(User::factory()->create());
     $this->get(route('admin.blog.export', $post))->assertNotFound();
     $this->post(route('admin.blog.import', $post), ['file' => blogMarkdownFile('Text')])->assertNotFound();
+});
+
+test('an import sets the category from its URL, and an empty one clears it', function () {
+    $category = BlogCategory::factory()->create(['slug' => 'pricing']);
+    $post = BlogPost::factory()->create();
+    $admin = User::factory()->admin()->create();
+
+    $this->actingAs($admin)
+        ->post(route('admin.blog.import', $post), ['file' => blogMarkdownFile("---\ncategory: pricing\n---\nText")])
+        ->assertSessionHasNoErrors();
+    expect($post->refresh()->blog_category_id)->toBe($category->id);
+
+    $this->actingAs($admin)
+        ->post(route('admin.blog.import', $post), ['file' => blogMarkdownFile("---\ntitle: Kept category\n---\nText")])
+        ->assertSessionHasNoErrors();
+    expect($post->refresh()->blog_category_id)->toBe($category->id);
+
+    $this->actingAs($admin)
+        ->post(route('admin.blog.import', $post), ['file' => blogMarkdownFile("---\ncategory:\n---\nText")])
+        ->assertSessionHasNoErrors();
+    expect($post->refresh()->blog_category_id)->toBeNull();
+});
+
+test('an import with an unknown category is refused', function () {
+    $post = BlogPost::factory()->create(['body_markdown' => 'Old']);
+
+    $this->actingAs(User::factory()->admin()->create())
+        ->post(route('admin.blog.import', $post), ['file' => blogMarkdownFile("---\ncategory: nope\n---\nNew")])
+        ->assertSessionHasErrors(['file' => 'No category has the URL nope. Add it under Blog › Categories first.']);
+
+    expect($post->refresh()->body_markdown)->toBe('Old');
+});
+
+test('an export writes the category URL', function () {
+    $post = BlogPost::factory()->for(BlogCategory::factory()->state(['slug' => 'pricing']), 'category')->create();
+
+    $response = $this->actingAs(User::factory()->admin()->create())->get(route('admin.blog.export', $post));
+
+    expect($response->streamedContent())->toContain("category: pricing\n");
 });

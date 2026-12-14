@@ -14,6 +14,7 @@ import type { LucideIcon } from 'lucide-react';
 import { cn } from 'cn';
 import { useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
+import { blogTabs } from '@/components/pms/blog/blog-tabs';
 import { DeleteBlogPostDialog } from '@/components/pms/blog/delete-blog-post-dialog';
 import { NewBlogPostDialog } from '@/components/pms/blog/new-blog-post-dialog';
 import { PublishBlogPostDialog } from '@/components/pms/blog/publish-blog-post-dialog';
@@ -22,6 +23,7 @@ import { EmptyState } from '@/components/pms/empty-state';
 import { FilterBar } from '@/components/pms/filter-bar';
 import { PageHeader } from '@/components/pms/page-header';
 import { StatusBadge } from '@/components/pms/status-badge';
+import { TabLinks, withTabCrumb } from '@/components/pms/tab-links';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
@@ -161,7 +163,13 @@ export default function BlogIndex({ posts }: { posts: Post[] }) {
                     }
                 />
 
-                <>
+                <TabLinks
+                    activeTab="posts"
+                    tabs={blogTabs()}
+                    panelWidth="full"
+                    className="gap-4"
+                    panelClassName="flex flex-col gap-4"
+                >
                     <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
                         <StatTile title="All posts" icon={Newspaper}>
                             <p className="font-heading text-2xl font-semibold tabular-nums">
@@ -219,6 +227,7 @@ export default function BlogIndex({ posts }: { posts: Post[] }) {
                                         Published
                                     </TableHead>
                                     <TableHead>Post</TableHead>
+                                    <TableHead>Category</TableHead>
                                     <TableHead>Published on</TableHead>
                                     <TableHead>Last changed</TableHead>
                                     <TableHead>
@@ -229,7 +238,7 @@ export default function BlogIndex({ posts }: { posts: Post[] }) {
                             <TableBody>
                                 {posts.length === 0 && (
                                     <TableRow className="hover:bg-transparent">
-                                        <TableCell colSpan={5}>
+                                        <TableCell colSpan={6}>
                                             <EmptyState
                                                 icon={Newspaper}
                                                 title="No posts yet"
@@ -276,6 +285,13 @@ export default function BlogIndex({ posts }: { posts: Post[] }) {
                                                     /blog/{post.slug}
                                                 </span>
                                             </Link>
+                                        </TableCell>
+                                        <TableCell>
+                                            {post.category ?? (
+                                                <span className="text-muted-foreground">
+                                                    —
+                                                </span>
+                                            )}
                                         </TableCell>
                                         <TableCell className="tabular-nums">
                                             {post.scheduledFor ? (
@@ -359,7 +375,7 @@ export default function BlogIndex({ posts }: { posts: Post[] }) {
                                 {posts.length > 0 && visible.length === 0 && (
                                     <TableRow>
                                         <TableCell
-                                            colSpan={5}
+                                            colSpan={6}
                                             className="py-8 text-center text-muted-foreground"
                                         >
                                             No posts match “{search}”.
@@ -369,7 +385,7 @@ export default function BlogIndex({ posts }: { posts: Post[] }) {
                             </TableBody>
                         </Table>
                     </div>
-                </>
+                </TabLinks>
             </div>
 
             <NewBlogPostDialog open={adding} onOpenChange={setAdding} />
@@ -392,8 +408,12 @@ export default function BlogIndex({ posts }: { posts: Post[] }) {
 }
 
 BlogIndex.layout = {
-    breadcrumbs: [
-        { title: 'Admin', href: dashboard() },
-        { title: 'Blog', href: index() },
-    ],
+    breadcrumbs: withTabCrumb(
+        [
+            { title: 'Admin', href: dashboard() },
+            { title: 'Blog', href: index() },
+        ],
+        blogTabs(),
+        'posts',
+    ),
 };

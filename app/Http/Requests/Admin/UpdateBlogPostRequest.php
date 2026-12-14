@@ -39,8 +39,9 @@ class UpdateBlogPostRequest extends FormRequest
     {
         return [
             'title' => ['required', 'string', 'max:150'],
-            'slug' => ['nullable', 'string', 'max:'.BlogPostSlug::MAX_LENGTH, 'regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/', Rule::unique('blog_posts', 'slug')->ignore($post->id)],
+            'slug' => ['nullable', 'string', 'max:'.BlogPostSlug::MAX_LENGTH, 'regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/', Rule::notIn(BlogPostSlug::RESERVED), Rule::unique('blog_posts', 'slug')->ignore($post->id)],
             'excerpt' => ['required', 'string', 'max:300'],
+            'blog_category_id' => ['nullable', 'integer', Rule::exists('blog_categories', 'id')],
             'seo_title' => ['nullable', 'string', 'max:70'],
             'seo_description' => ['nullable', 'string', 'max:160'],
         ];
@@ -54,11 +55,13 @@ class UpdateBlogPostRequest extends FormRequest
         return [
             'slug.regex' => __('Use lower-case letters, numbers and single dashes only.'),
             'slug.unique' => __('Another post already uses this URL.'),
+            'slug.not_in' => __('This URL is used by the blog itself. Pick another.'),
+            'blog_category_id.exists' => __('This category no longer exists. Pick another.'),
         ];
     }
 
     /**
-     * @return array{title: string, slug: string|null, excerpt: string, seo_title: string|null, seo_description: string|null}
+     * @return array{title: string, slug: string|null, excerpt: string, blog_category_id: int|null, seo_title: string|null, seo_description: string|null}
      */
     public function fields(): array
     {
@@ -66,6 +69,7 @@ class UpdateBlogPostRequest extends FormRequest
             'title' => $this->string('title')->toString(),
             'slug' => $this->filled('slug') ? $this->string('slug')->toString() : null,
             'excerpt' => $this->string('excerpt')->toString(),
+            'blog_category_id' => $this->filled('blog_category_id') ? $this->integer('blog_category_id') : null,
             'seo_title' => $this->filled('seo_title') ? $this->string('seo_title')->toString() : null,
             'seo_description' => $this->filled('seo_description') ? $this->string('seo_description')->toString() : null,
         ];

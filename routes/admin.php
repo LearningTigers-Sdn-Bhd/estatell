@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\AmenityCategoryController;
 use App\Http\Controllers\Admin\AmenityController;
+use App\Http\Controllers\Admin\BlogCategoryController;
 use App\Http\Controllers\Admin\BlogPostController;
 use App\Http\Controllers\Admin\BlogPostImageController;
 use App\Http\Controllers\Admin\CommissionController;
@@ -154,6 +155,10 @@ Route::middleware(['auth', 'can:admin'])->prefix('admin')->name('admin.')->group
     Route::put('nearby-places/{nearbyPlace}/reject', [NearbyPlaceController::class, 'reject'])->whereNumber('nearbyPlace')->middleware('support.2fa')->name('nearby-places.reject');
     Route::get('blog', [BlogPostController::class, 'index'])->name('blog.index');
     Route::post('blog', [BlogPostController::class, 'store'])->middleware('support.2fa')->name('blog.store');
+    Route::get('blog/categories', [BlogCategoryController::class, 'index'])->name('blog.categories.index');
+    Route::post('blog/categories', [BlogCategoryController::class, 'store'])->middleware('support.2fa')->name('blog.categories.store');
+    Route::put('blog/categories/{blogCategory}', [BlogCategoryController::class, 'update'])->whereNumber('blogCategory')->middleware('support.2fa')->name('blog.categories.update');
+    Route::delete('blog/categories/{blogCategory}', [BlogCategoryController::class, 'destroy'])->whereNumber('blogCategory')->middleware('support.2fa')->name('blog.categories.destroy');
     Route::get('blog/{blogPost}', [BlogPostController::class, 'edit'])->whereNumber('blogPost')->name('blog.edit');
     Route::get('blog/{blogPost}/content', [BlogPostController::class, 'content'])->whereNumber('blogPost')->name('blog.content');
     Route::put('blog/{blogPost}', [BlogPostController::class, 'update'])->whereNumber('blogPost')->middleware('support.2fa')->name('blog.update');

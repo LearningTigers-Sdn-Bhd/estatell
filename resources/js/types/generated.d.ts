@@ -3880,12 +3880,21 @@ export type AcceptPartnerInvitationData = {
 name: string,
 password: string,
 };
+export type AdminBlogCategoryData = {
+id: number,
+name: string,
+slug: string,
+description: string | null,
+postsCount: number,
+slugLocked: boolean,
+};
 export type AdminBlogPostData = {
 id: number,
 title: string,
 slug: string,
 slugLocked: boolean,
 excerpt: string,
+blogCategoryId: number | null,
 bodyMarkdown: string,
 bodyHtml: string,
 seoTitle: string | null,
@@ -3903,6 +3912,7 @@ export type AdminBlogPostRowData = {
 id: number,
 title: string,
 slug: string,
+category: string | null,
 status: App.Data.Shared.BadgeData,
 live: boolean,
 wasLive: boolean,

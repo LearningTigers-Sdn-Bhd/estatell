@@ -2,6 +2,7 @@
 
 use App\Enums\BlogPostStatus;
 use App\Http\Requests\Admin\UpdateBlogPostContentRequest;
+use App\Models\BlogCategory;
 use App\Models\BlogPost;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
@@ -312,4 +313,34 @@ test('publishing a scheduled post now and cancelling a schedule say what changed
         ->post(route('admin.blog.unpublish', $cancelled))
         ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Schedule cancelled. The post is a draft again.']);
     expect($cancelled->refresh()->published_at)->toBeNull();
+});
+
+test('the details tab saves the category and refuses the reserved URL', function () {
+    $category = BlogCategory::factory()->create();
+    $post = BlogPost::factory()->create();
+    $admin = User::factory()->admin()->create();
+
+    $this->actingAs($admin)
+        ->put(route('admin.blog.update', $post), ['title' => 'T', 'excerpt' => 'E', 'blog_category_id' => $category->id])
+        ->assertSessionHasNoErrors();
+    expect($post->refresh()->blog_category_id)->toBe($category->id);
+
+    $this->actingAs($admin)
+        ->put(route('admin.blog.update', $post), ['title' => 'T', 'excerpt' => 'E', 'slug' => 'category', 'blog_category_id' => 999])
+        ->assertSessionHasErrors([
+            'slug' => 'This URL is used by the blog itself. Pick another.',
+            'blog_category_id' => 'This category no longer exists. Pick another.',
+        ]);
+
+    $this->actingAs($admin)
+        ->put(route('admin.blog.update', $post), ['title' => 'T', 'excerpt' => 'E', 'blog_category_id' => ''])
+        ->assertSessionHasNoErrors();
+    expect($post->refresh()->blog_category_id)->toBeNull();
+});
+
+test('a post made from the title category gets another URL', function () {
+    $this->actingAs(User::factory()->admin()->create())
+        ->post(route('admin.blog.store'), ['title' => 'Category', 'excerpt' => 'E.']);
+
+    expect(BlogPost::query()->sole()->slug)->toBe('category-2');
 });

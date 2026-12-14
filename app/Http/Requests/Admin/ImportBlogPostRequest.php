@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Models\BlogCategory;
 use App\Models\BlogPost;
 use App\Services\Landing\BlogPostFile;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -20,7 +21,7 @@ class ImportBlogPostRequest extends FormRequest
     /** The largest file we accept, in kilobytes. */
     public const int FILE_MAX_KB = 1024;
 
-    /** @var array{title: string, slug: string|null, excerpt: string, seo_title: string|null, seo_description: string|null} */
+    /** @var array{title: string, slug: string|null, excerpt: string, blog_category_id: int|null, seo_title: string|null, seo_description: string|null} */
     private array $fields;
 
     private string $markdown = '';
@@ -69,7 +70,7 @@ class ImportBlogPostRequest extends FormRequest
     }
 
     /**
-     * @return array{title: string, slug: string|null, excerpt: string, seo_title: string|null, seo_description: string|null}
+     * @return array{title: string, slug: string|null, excerpt: string, blog_category_id: int|null, seo_title: string|null, seo_description: string|null}
      */
     public function fields(): array
     {
@@ -118,10 +119,30 @@ class ImportBlogPostRequest extends FormRequest
             unset($fileFields['slug']);
         }
 
+        if (array_key_exists('category', $fileFields)) {
+            $categorySlug = $fileFields['category'];
+            unset($fileFields['category']);
+
+            if (filled($categorySlug)) {
+                $categoryId = is_string($categorySlug) ? BlogCategory::query()->where('slug', $categorySlug)->value('id') : null;
+
+                if ($categoryId === null) {
+                    $validator->errors()->add('file', __('No category has the URL :slug. Add it under Blog › Categories first.', ['slug' => is_scalar($categorySlug) ? (string) $categorySlug : '']));
+
+                    return;
+                }
+
+                $fileFields['blog_category_id'] = $categoryId;
+            } else {
+                $fileFields['blog_category_id'] = null;
+            }
+        }
+
         $data = array_merge([
             'title' => $post->title,
             'slug' => null,
             'excerpt' => $post->excerpt,
+            'blog_category_id' => $post->blog_category_id,
             'seo_title' => $post->seo_title,
             'seo_description' => $post->seo_description,
         ], $fileFields);
@@ -144,6 +165,7 @@ class ImportBlogPostRequest extends FormRequest
             'title' => (string) $data['title'],
             'slug' => filled($data['slug']) ? (string) $data['slug'] : null,
             'excerpt' => (string) $data['excerpt'],
+            'blog_category_id' => $data['blog_category_id'] === null ? null : (int) $data['blog_category_id'],
             'seo_title' => filled($data['seo_title']) ? (string) $data['seo_title'] : null,
             'seo_description' => filled($data['seo_description']) ? (string) $data['seo_description'] : null,
         ];

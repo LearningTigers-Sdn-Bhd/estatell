@@ -9,13 +9,14 @@ use League\CommonMark\Extension\FrontMatter\FrontMatterParser;
 use Symfony\Component\Yaml\Yaml;
 
 /**
- * A blog post as a `.md` file: YAML front matter with the Details fields, then the Markdown text. Used to import and
+ * A blog post as a `.md` file: YAML front matter with the Details fields, then the Markdown text. `category` holds the
+ * category's URL slug. Used to import and
  * export posts from the editor.
  */
 class BlogPostFile
 {
     /** The front matter keys a file may hold, in the order export writes them. Other keys are ignored. */
-    public const array KEYS = ['title', 'slug', 'excerpt', 'seo_title', 'seo_description'];
+    public const array KEYS = ['title', 'slug', 'excerpt', 'category', 'seo_title', 'seo_description'];
 
     /**
      * Read a file. Only the known keys come back, and only those the file has, so a missing key can keep the post's
@@ -52,7 +53,7 @@ class BlogPostFile
     }
 
     /**
-     * Write the saved post as a file. Empty search fields are left out.
+     * Write the saved post as a file. Empty search fields and a missing category are left out. Load `category` first.
      */
     public function write(BlogPost $post): string
     {
@@ -60,6 +61,7 @@ class BlogPostFile
             'title' => $post->title,
             'slug' => $post->slug,
             'excerpt' => $post->excerpt,
+            'category' => $post->category?->slug,
             'seo_title' => $post->seo_title,
             'seo_description' => $post->seo_description,
         ], fn (?string $value): bool => filled($value));

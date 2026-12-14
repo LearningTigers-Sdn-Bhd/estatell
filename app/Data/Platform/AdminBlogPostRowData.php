@@ -10,7 +10,7 @@ use Spatie\LaravelData\Data;
 /**
  * One row of the admin blog list. Times are in Malaysia time. `live` is true while the public can read the post.
  * `publishedAt` (`Y-m-d`) is set once the post was live; `scheduledFor` (`Y-m-d H:i`) only while its time is still
- * ahead. `wasLive` posts keep their first date, so they cannot be scheduled.
+ * ahead. `wasLive` posts keep their first date, so they cannot be scheduled. Load `category` first.
  */
 class AdminBlogPostRowData extends Data
 {
@@ -18,6 +18,7 @@ class AdminBlogPostRowData extends Data
         public int $id,
         public string $title,
         public string $slug,
+        public ?string $category,
         public BadgeData $status,
         public bool $live,
         public bool $wasLive,
@@ -36,6 +37,7 @@ class AdminBlogPostRowData extends Data
             id: $post->id,
             title: $post->title,
             slug: $post->slug,
+            category: $post->category?->name,
             status: $scheduled ? BadgeData::forScheduledBlogPost() : BadgeData::fromBlogPostStatus($post->status),
             live: $post->status === BlogPostStatus::Published && $wasLive,
             wasLive: $wasLive,

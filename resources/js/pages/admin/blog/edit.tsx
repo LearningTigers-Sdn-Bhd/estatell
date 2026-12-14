@@ -1,4 +1,4 @@
-import { Head, router, useForm, useHttp } from '@inertiajs/react';
+import { Head, Link, router, useForm, useHttp } from '@inertiajs/react';
 import {
     CalendarX,
     Download,
@@ -20,6 +20,8 @@ import { BlogPostPreview } from '@/components/pms/blog/blog-post-preview';
 import type { BlogPostPreviewValues } from '@/components/pms/blog/blog-post-preview';
 import { DeleteBlogPostDialog } from '@/components/pms/blog/delete-blog-post-dialog';
 import { formatDate } from '@/components/pms/date-text';
+import { EnumSelect } from '@/components/pms/enum-select';
+import type { EnumOption } from '@/components/pms/enum-select';
 import { ImportBlogPostDialog } from '@/components/pms/blog/import-blog-post-dialog';
 import { PublishBlogPostDialog } from '@/components/pms/blog/publish-blog-post-dialog';
 import { OptionalBadge } from '@/components/pms/optional-badge';
@@ -68,6 +70,7 @@ import {
     unpublish,
     update,
 } from '@/routes/admin/blog';
+import { index as categoriesIndex } from '@/routes/admin/blog/categories';
 import { update as updateContent } from '@/routes/admin/blog/content';
 import { store as storeImage } from '@/routes/admin/blog/images';
 
@@ -378,16 +381,20 @@ function BlogPostSaveBar({
 function BlogPostDetails({
     post,
     blogUrl,
+    categoryOptions,
     preview,
 }: {
     post: Post;
     blogUrl: string;
+    categoryOptions: EnumOption[];
     preview: PreviewRail;
 }) {
     const saved = {
         title: post.title,
         slug: post.slug,
         excerpt: post.excerpt,
+        blog_category_id:
+            post.blogCategoryId === null ? '' : String(post.blogCategoryId),
         seo_title: post.seoTitle ?? '',
         seo_description: post.seoDescription ?? '',
     };
@@ -476,6 +483,40 @@ function BlogPostDetails({
                                     Shown on the blog list and under the title.
                                 </FieldDescription>
                                 <FieldError>{errors.excerpt}</FieldError>
+                            </Field>
+                            <Field data-invalid={!!errors.blog_category_id}>
+                                <FieldLabel htmlFor="blog_category_id">
+                                    Category
+                                </FieldLabel>
+                                <EnumSelect
+                                    id="blog_category_id"
+                                    options={categoryOptions}
+                                    allLabel="No category"
+                                    value={data.blog_category_id}
+                                    onValueChange={(value) =>
+                                        form.setData('blog_category_id', value)
+                                    }
+                                    aria-invalid={!!errors.blog_category_id}
+                                />
+                                <FieldDescription>
+                                    {categoryOptions.length === 0 ? (
+                                        <>
+                                            No categories yet. Add them under{' '}
+                                            <Link
+                                                href={categoriesIndex()}
+                                                className="underline underline-offset-4"
+                                            >
+                                                Blog › Categories
+                                            </Link>
+                                            .
+                                        </>
+                                    ) : (
+                                        'Groups the post on the blog. Optional.'
+                                    )}
+                                </FieldDescription>
+                                <FieldError>
+                                    {errors.blog_category_id}
+                                </FieldError>
                             </Field>
                         </div>
                     </form>
@@ -756,11 +797,13 @@ export default function BlogPostEdit({
     post,
     blogUrl,
     imageMaxKb,
+    categoryOptions,
 }: {
     tab: Tab;
     post: Post;
     blogUrl: string;
     imageMaxKb: number;
+    categoryOptions: EnumOption[];
 }) {
     const key = `${post.id}-${post.updatedAt}`;
     const [previewHidden, togglePreview] = useSummaryHidden(
@@ -781,6 +824,7 @@ export default function BlogPostEdit({
             key={key}
             post={post}
             blogUrl={blogUrl}
+            categoryOptions={categoryOptions}
             preview={preview}
         />
     );

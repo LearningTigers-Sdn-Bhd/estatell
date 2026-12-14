@@ -17,6 +17,7 @@ use App\Http\Requests\Admin\PublishBlogPostRequest;
 use App\Http\Requests\Admin\StoreBlogPostRequest;
 use App\Http\Requests\Admin\UpdateBlogPostContentRequest;
 use App\Http\Requests\Admin\UpdateBlogPostRequest;
+use App\Models\BlogCategory;
 use App\Models\BlogPost;
 use App\Services\Landing\BlogMarkdown;
 use App\Services\Landing\BlogPostFile;
@@ -36,7 +37,7 @@ class BlogPostController extends Controller
     public function index(): Response
     {
         return Inertia::render('admin/blog/index', [
-            'posts' => AdminBlogPostRowData::collect(BlogPost::query()->latest('updated_at')->latest('id')->get()),
+            'posts' => AdminBlogPostRowData::collect(BlogPost::query()->with('category:id,name')->latest('updated_at')->latest('id')->get()),
         ]);
     }
 
@@ -113,7 +114,7 @@ class BlogPostController extends Controller
     {
         return response()->streamDownload(
             function () use ($blogPost, $file): void {
-                echo $file->write($blogPost);
+                echo $file->write($blogPost->loadMissing('category'));
             },
             $file->fileName($blogPost),
             ['Content-Type' => 'text/markdown; charset=UTF-8'],
@@ -165,7 +166,8 @@ class BlogPostController extends Controller
     }
 
     /**
-     * Both editor tabs share the post and the preview rail; only the Content tab needs the image upload limit.
+     * Both editor tabs share the post and the preview rail; only the Content tab needs the image upload limit, and only
+     * the Details tab needs the category options.
      */
     private function renderTab(BlogPost $blogPost, string $tab): Response
     {
@@ -174,6 +176,9 @@ class BlogPostController extends Controller
             'post' => AdminBlogPostData::fromModel($blogPost),
             'blogUrl' => ServicePages::url('/blog'),
             'imageMaxKb' => BlogPost::IMAGE_MAX_KB,
+            'categoryOptions' => BlogCategory::query()->orderBy('name')->get(['id', 'name'])
+                ->map(fn (BlogCategory $category): array => ['value' => (string) $category->id, 'label' => $category->name])
+                ->all(),
         ]);
     }
 }
