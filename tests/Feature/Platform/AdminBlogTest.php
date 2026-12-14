@@ -200,6 +200,31 @@ test('an image for the post body comes back as a URL for the markdown', function
         ->and($url)->toContain('/storage/blog/');
 });
 
+test('saving the text deletes inline images that neither the old nor the new text uses', function () {
+    $admin = User::factory()->admin()->create();
+    $post = BlogPost::factory()->create(['body_markdown' => '']);
+    $upload = fn (string $name): string => $this->actingAs($admin)
+        ->post(route('admin.blog.images.store', $post), ['image' => UploadedFile::fake()->image($name)])
+        ->json('url');
+    $kept = $upload('kept.png');
+    $removed = $upload('removed.png');
+
+    $save = fn (string $markdown) => $this->actingAs($admin)
+        ->put(route('admin.blog.content.update', $post), ['body_markdown' => $markdown])
+        ->assertSessionHasNoErrors();
+
+    $save("![Kept]({$kept})\n\n![Removed]({$removed})");
+    $save("![Kept]({$kept})");
+
+    expect($post->refresh()->getMedia(BlogPost::IMAGES))->toHaveCount(2);
+
+    $save("![Kept]({$kept})\n\nMore words.");
+
+    $images = $post->refresh()->getMedia(BlogPost::IMAGES);
+    expect($images)->toHaveCount(1)
+        ->and($images->first()->getUrl('inline'))->toBe($kept);
+});
+
 test('an admin deletes a post', function () {
     $post = BlogPost::factory()->create();
 

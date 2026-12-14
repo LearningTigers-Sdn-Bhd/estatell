@@ -10,11 +10,16 @@ use Illuminate\Support\Facades\DB;
 
 class ImportBlogPost
 {
-    public function __construct(private BlogPostSlug $slugs, private BlogMarkdown $markdown) {}
+    public function __construct(
+        private BlogPostSlug $slugs,
+        private BlogMarkdown $markdown,
+        private RemoveUnusedBlogPostImages $removeUnusedImages,
+    ) {}
 
     /**
      * Save both editor tabs from an imported `.md` file and render the HTML again. The slug follows the same lock as
-     * UpdateBlogPost: it changes only while the post has never been published.
+     * UpdateBlogPost: it changes only while the post has never been published. Inline images neither the old nor the new
+     * text uses are deleted, as on a Content save.
      *
      * @param  array{title: string, slug: string|null, excerpt: string, seo_title: string|null, seo_description: string|null}  $data
      */
@@ -22,6 +27,7 @@ class ImportBlogPost
     {
         return DB::transaction(function () use ($admin, $post, $data, $markdown): BlogPost {
             $post = BlogPost::query()->lockForUpdate()->findOrFail($post->id);
+            $oldMarkdown = $post->body_markdown;
 
             $slug = $post->published_at === null && filled($data['slug']) && $data['slug'] !== $post->slug
                 ? $this->slugs->uniqueFrom($data['slug'], $post->id)
@@ -36,6 +42,8 @@ class ImportBlogPost
                 'body_markdown' => $markdown,
                 'body_html' => $this->markdown->toHtml($markdown),
             ]);
+
+            ($this->removeUnusedImages)($post, $oldMarkdown, $markdown);
 
             activity()
                 ->performedOn($post)

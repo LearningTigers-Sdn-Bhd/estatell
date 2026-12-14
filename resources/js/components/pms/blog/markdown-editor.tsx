@@ -8,6 +8,7 @@ import type { Editor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import {
     Bold,
+    Captions,
     Check,
     ChevronDown,
     Code,
@@ -152,6 +153,87 @@ function LinkButton({ editor, active }: { editor: Editor; active: boolean }) {
                     <Button type="submit">
                         {href.trim() === '' && active ? 'Remove' : 'Apply'}
                     </Button>
+                </form>
+            </PopoverContent>
+        </Popover>
+    );
+}
+
+/**
+ * The alt text of the selected image: a small popover like the link button. It is off until an image is selected
+ * (click the image). Markdown keeps the alt text inside `![...]`, so square brackets and line breaks are left out.
+ */
+function AltTextButton({
+    editor,
+    imageSelected,
+}: {
+    editor: Editor;
+    imageSelected: boolean;
+}) {
+    const [open, setOpen] = useState(false);
+    const [alt, setAlt] = useState('');
+
+    const apply = () => {
+        editor
+            .chain()
+            .focus()
+            .updateAttributes('image', {
+                alt: alt.replace(/[[\]\r\n]+/g, ' ').trim(),
+            })
+            .run();
+
+        setOpen(false);
+    };
+
+    return (
+        <Popover
+            open={open}
+            onOpenChange={(next) => {
+                setOpen(next);
+
+                if (next) {
+                    setAlt(
+                        (editor.getAttributes('image').alt as
+                            | string
+                            | undefined) ?? '',
+                    );
+                }
+            }}
+        >
+            <PopoverTrigger
+                render={
+                    <Toggle
+                        size="sm"
+                        aria-label="Image alt text"
+                        title={
+                            imageSelected
+                                ? 'Image alt text'
+                                : 'Image alt text (select an image first)'
+                        }
+                        pressed={false}
+                        disabled={!imageSelected}
+                    />
+                }
+            >
+                <Captions />
+            </PopoverTrigger>
+            <PopoverContent align="start" className="w-80">
+                <form
+                    className="flex gap-2"
+                    onSubmit={(event) => {
+                        event.preventDefault();
+                        apply();
+                    }}
+                >
+                    <Input
+                        value={alt}
+                        onChange={(event) => setAlt(event.target.value)}
+                        placeholder="What the image shows"
+                        aria-label="Alt text"
+                        maxLength={200}
+                        autoFocus
+                    />
+                    <Button type="submit">Apply</Button>
                 </form>
             </PopoverContent>
         </Popover>
@@ -420,6 +502,7 @@ function Toolbar({
             quote: current.isActive('blockquote'),
             codeBlock: current.isActive('codeBlock'),
             link: current.isActive('link'),
+            image: current.isActive('image'),
             canUndo: current.can().undo(),
             canRedo: current.can().redo(),
         }),
@@ -496,6 +579,7 @@ function Toolbar({
                 onPress={() => run().setHorizontalRule().run()}
             />
             <ImageButton editor={editor} uploadUrl={uploadUrl} maxKb={maxKb} />
+            <AltTextButton editor={editor} imageSelected={state.image} />
             <TableMenu editor={editor} inTable={state.table} />
             <ToolbarDivider />
             <ToolbarToggle

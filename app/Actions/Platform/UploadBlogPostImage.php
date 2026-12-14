@@ -10,8 +10,8 @@ use Illuminate\Support\Str;
 class UploadBlogPostImage
 {
     /**
-     * Store an image for the post body and return its URL for the Markdown. The image stays with the post until the
-     * post is deleted, even when the text no longer uses it.
+     * Store an image for the post body and return its URL for the Markdown. A later save of the text deletes it once
+     * the text stops using it (RemoveUnusedBlogPostImages).
      */
     public function __invoke(User $admin, BlogPost $post, UploadedFile $file): string
     {
