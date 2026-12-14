@@ -250,7 +250,7 @@ A property that sells day use (an active room type sold per room and an active D
 - **Location check:** a property can switch on `property_settings.concierge_location_check_enabled` (off by default). Then, when the property has coordinates, the page asks the browser for the guest's position and `CheckInConciergeStay` refuses `location_required` (none sent) or `too_far_away` (more than 50 m from the property). A property with no coordinates, or with the switch off, asks nothing.
 - The walk-in switch is `property_settings.concierge_walk_in_enabled`, off by default and separate from the kiosk's switch.
 - The arrival is always the business date. A search is 1 to 8 adults and 1 to 14 nights, with no children.
-- At most `BookConciergeWalkIn::MAX_OPEN_HOLDS` (10) holds can be open at once, and a booking is throttled to 6 per 10 minutes per address.
+- At most `BookConciergeWalkIn::MAX_OPEN_HOLDS` (10) unpaid walk-ins can be open at once (the rooms of one reservation count once), and a booking is throttled to 6 per 10 minutes per address.
 
 ### Quote links
 

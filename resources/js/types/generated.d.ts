@@ -2929,6 +2929,11 @@ childAges: number[],
 startTime: string | null,
 hours: number | null,
 };
+export type KioskWalkInRoomData = {
+roomTypeId: number,
+adults: number,
+childAges: number[],
+};
 }
 namespace Meals {
 export type MealEntitlementData = {

@@ -1,5 +1,9 @@
 <?php
 
+use App\Actions\Kiosk\BookWalkIn;
+use App\Actions\Kiosk\KioskWalkInResult;
+use App\Data\Kiosk\KioskWalkInData;
+use App\Data\Kiosk\KioskWalkInRoomData;
 use App\Enums\AgeBandPricing;
 use App\Enums\BookingSourceType;
 use App\Enums\ChargingUnit;
@@ -19,10 +23,12 @@ use App\Models\PropertyAgeGroup;
 use App\Models\Rate;
 use App\Models\RatePlan;
 use App\Models\RatePlanChildPrice;
+use App\Models\Reservation;
 use App\Models\ReservationUnit;
 use App\Models\Room;
 use App\Models\RoomType;
 use App\Models\TransactionCode;
+use Carbon\CarbonImmutable;
 use Database\Factories\BookingSourceFactory;
 use Illuminate\Support\Facades\Http;
 use Laravel\Sanctum\PersonalAccessToken;
@@ -301,4 +307,70 @@ it('still limits unauthenticated API requests by IP before reaching the controll
 
     kioskPost('/walk-in/quote', kioskWalkInBody(), token: null)->assertStatus(429)->assertJsonPath('error.code', 'rate_limited')->assertHeader('Retry-After');
     kioskPost('/walk-in/quote', kioskWalkInBody())->assertOk();
+});
+
+/**
+ * A walk-in of two rooms of the kiosk room type for two nights, booked from the Concierge page (no kiosk): 2 adults, then 1 adult.
+ */
+function kioskWalkInTwoRooms(Property $property, RoomType $type): KioskWalkInResult
+{
+    return app(BookWalkIn::class)->book($property, null, new KioskWalkInData(CarbonImmutable::parse('2026-10-14'), 2, 2), [
+        new KioskWalkInRoomData($type->id, 2),
+        new KioskWalkInRoomData($type->id, 1),
+    ]);
+}
+
+it('books several rooms in one reservation, with a folio and a hold for each room and one deposit for all', function () {
+    ['type' => $type, 'property' => $property] = kioskWalkInSetup();
+    Room::factory()->for($property)->create(['room_type_id' => $type->id, 'number' => '102']);
+
+    $result = kioskWalkInTwoRooms($property, $type);
+
+    $stays = ReservationUnit::query()->where('reservation_id', $result->hold?->stay->reservation_id)->orderBy('id')->get();
+    expect($result->refusal)->toBeNull()
+        ->and($stays->pluck('adults')->all())->toBe([2, 1])
+        ->and($stays->every(fn (ReservationUnit $stay): bool => $stay->status === UnitStatus::Confirmed))->toBeTrue()
+        ->and($result->hold->reservation_unit_id)->toBe($stays->first()->id)
+        ->and(collect($result->holds)->pluck('reservation_unit_id')->all())->toBe($stays->modelKeys())
+        ->and(collect($result->holds)->every(fn (KioskWalkInHold $hold): bool => $hold->expires_at->equalTo(now()->addMinutes(10))))->toBeTrue()
+        ->and(Folio::query()->whereIn('reservation_unit_id', $stays->modelKeys())->count())->toBe(2)
+        ->and((string) $result->deposit?->getAmount())->toBe('200.00')
+        ->and($stays->first()->guests()->count())->toBe(1);
+});
+
+it('books none of the rooms when one of them is no longer free', function () {
+    ['type' => $type, 'property' => $property] = kioskWalkInSetup();
+    $guests = Guest::query()->count();
+    $reservations = Reservation::query()->count();
+
+    expect(kioskWalkInTwoRooms($property, $type)->refusal)->toBe('no_room_available')
+        ->and(KioskWalkInHold::query()->count())->toBe(0)
+        ->and(Reservation::query()->count())->toBe($reservations)
+        ->and(Guest::query()->count())->toBe($guests);
+});
+
+it('releases every room of an expired unpaid walk-in together', function () {
+    ['type' => $type, 'property' => $property] = kioskWalkInSetup();
+    Room::factory()->for($property)->create(['room_type_id' => $type->id, 'number' => '102']);
+    $result = kioskWalkInTwoRooms($property, $type);
+    $this->travelTo(now()->addMinutes(11));
+
+    ReleaseExpiredKioskHolds::dispatchSync();
+
+    expect(ReservationUnit::query()->whereKey(collect($result->holds)->pluck('reservation_unit_id'))->pluck('status')->all())->toBe([UnitStatus::Cancelled, UnitStatus::Cancelled])
+        ->and(KioskWalkInHold::query()->whereNull('released_at')->count())->toBe(0)
+        ->and(Activity::query()->where('event', 'kiosk.hold_expired')->count())->toBe(2);
+});
+
+it('keeps every room of a walk-in when one room is paid', function () {
+    ['type' => $type, 'property' => $property] = kioskWalkInSetup();
+    Room::factory()->for($property)->create(['room_type_id' => $type->id, 'number' => '102']);
+    $result = kioskWalkInTwoRooms($property, $type);
+    Payment::factory()->for(Folio::query()->where('reservation_unit_id', $result->holds[1]->reservation_unit_id)->sole())->create(['amount' => '25.00', 'purpose' => PaymentPurpose::Advance]);
+    $this->travelTo(now()->addMinutes(11));
+
+    ReleaseExpiredKioskHolds::dispatchSync();
+
+    expect(ReservationUnit::query()->whereKey(collect($result->holds)->pluck('reservation_unit_id'))->pluck('status')->all())->toBe([UnitStatus::Confirmed, UnitStatus::Confirmed])
+        ->and(KioskWalkInHold::query()->whereNotNull('released_at')->count())->toBe(0);
 });

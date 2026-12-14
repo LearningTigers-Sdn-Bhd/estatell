@@ -1,7 +1,10 @@
 <?php
 
+use App\Actions\Concierge\ConfirmConciergeWalkIn;
 use App\Actions\Kiosk\IssueBookingPreCheckInToken;
 use App\Actions\Payments\RecordPayment;
+use App\Data\Kiosk\KioskWalkInData;
+use App\Data\Kiosk\KioskWalkInRoomData;
 use App\Data\Payments\NewPaymentData;
 use App\Enums\BookingSourceType;
 use App\Enums\HousekeepingStatus;
@@ -251,6 +254,42 @@ it('stops taking walk-ins while too many holds are open, and leaves no guest beh
     conciergeWalkInBook($this, $property, conciergeWalkInRoom($type))->assertSessionHasErrors('room_type_id');
 
     expect(KioskWalkInHold::query()->count())->toBe(10)->and(Guest::query()->count())->toBe($guests);
+});
+
+it('counts the rooms of one reservation as one open hold', function () {
+    ['property' => $property, 'type' => $type] = conciergeWalkInSetup();
+
+    foreach (range(1, 9) as $number) {
+        $other = kioskStayFor($property, "R-5{$number}");
+        KioskWalkInHold::factory()->create(['property_id' => $property->id, 'reservation_unit_id' => $other['unit']->id, 'kiosk_id' => null, 'expires_at' => now()->addMinutes(5)]);
+    }
+    $secondRoom = ReservationUnit::factory()->create(['reservation_id' => $other['reservation']->id, 'room_type_id' => $type->id, 'arrival_date' => '2026-10-14', 'departure_date' => '2026-10-16']);
+    KioskWalkInHold::factory()->create(['property_id' => $property->id, 'reservation_unit_id' => $secondRoom->id, 'kiosk_id' => null, 'expires_at' => now()->addMinutes(5)]);
+
+    conciergeWalkInBook($this, $property, conciergeWalkInRoom($type))->assertSessionHasNoErrors();
+
+    expect(KioskWalkInHold::query()->count())->toBe(11);
+});
+
+it('books every room of a walk-in for the booker in the first room, and announces the booking once', function () {
+    ['property' => $property, 'type' => $type] = conciergeWalkInSetup();
+    Room::factory()->for($property)->create(['room_type_id' => $type->id, 'number' => '102']);
+    Queue::fake();
+    WebhookEndpoint::factory()->forProperty($property)->hearing([WebhookEvent::BookingCreated])->create();
+    $guest = Guest::factory()->create(['property_id' => $property->id, 'full_name' => 'Lee Wei', 'email' => 'lee@example.com']);
+
+    $result = app(ConfirmConciergeWalkIn::class)->returning($property, new KioskWalkInData(CarbonImmutable::parse('2026-10-14'), 1, 2), [
+        new KioskWalkInRoomData($type->id, 2),
+        new KioskWalkInRoomData($type->id, 1),
+    ], 'lee@example.com');
+
+    $stays = ReservationUnit::query()->where('reservation_id', $result->stay?->reservation_id)->orderBy('id')->get();
+    expect($result->refusal)->toBeNull()
+        ->and($stays)->toHaveCount(2)
+        ->and($result->stay->id)->toBe($stays->first()->id)
+        ->and($stays->first()->reservation->booker_guest_id)->toBe($guest->id)
+        ->and(KioskWalkInHold::query()->whereNull('announced_at')->count())->toBe(0)
+        ->and(Queue::pushed(BroadcastWebhookJob::class)->filter(fn (BroadcastWebhookJob $job): bool => $job->event === WebhookEvent::BookingCreated))->toHaveCount(1);
 });
 
 it('releases an unpaid hold and tells the guest the hold ended, without letting the link write', function () {

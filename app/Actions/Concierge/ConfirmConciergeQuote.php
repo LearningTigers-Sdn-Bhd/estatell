@@ -16,8 +16,8 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Book a quote link once the guest has given who they are, the same way as a Concierge walk-in (`ConfirmConciergeWalkIn`)
- * with the quote's room type, plan and dates. The quote is locked, so it books once. Refused, writing nothing, with
- * `quote_used`, `quote_expired`, `no_room_available` (the plan is no longer sold online or the room has gone), or any
+ * with every room of the quote, its plan and dates, in one reservation. The quote is locked, so it books once. Refused, writing nothing, with
+ * `quote_used`, `quote_expired`, `no_room_available` (the plan is no longer sold online or a room has gone), or any
  * walk-in refusal. See docs/35-ai-assistant/03-places-and-routes.md#quote-links.
  */
 class ConfirmConciergeQuote
@@ -26,12 +26,12 @@ class ConfirmConciergeQuote
 
     public function withIdentity(ConciergeQuote $quote, KioskIdentityData $data, ?UploadedFile $front = null, ?UploadedFile $back = null): ConciergeWalkInBooked
     {
-        return $this->book($quote, fn (Property $property, KioskWalkInData $search, ConciergeQuote $locked): ConciergeWalkInBooked => $this->confirm->withIdentity($property, $search, $locked->rooms->firstOrFail()->room_type_id, $data, $front, $back, $locked->rate_plan_id, quoted: true));
+        return $this->book($quote, fn (Property $property, KioskWalkInData $search, ConciergeQuote $locked): ConciergeWalkInBooked => $this->confirm->withIdentity($property, $search, $this->quotes->rooms($locked), $data, $front, $back, $locked->rate_plan_id, quoted: true));
     }
 
     public function returning(ConciergeQuote $quote, string $contact): ConciergeWalkInBooked
     {
-        return $this->book($quote, fn (Property $property, KioskWalkInData $search, ConciergeQuote $locked): ConciergeWalkInBooked => $this->confirm->returning($property, $search, $locked->rooms->firstOrFail()->room_type_id, $contact, $locked->rate_plan_id, quoted: true));
+        return $this->book($quote, fn (Property $property, KioskWalkInData $search, ConciergeQuote $locked): ConciergeWalkInBooked => $this->confirm->returning($property, $search, $this->quotes->rooms($locked), $contact, $locked->rate_plan_id, quoted: true));
     }
 
     /**
@@ -52,10 +52,12 @@ class ConfirmConciergeQuote
 
             $property = Property::query()->with('settings')->findOrFail($locked->property_id);
             $search = $this->quotes->search($locked);
-            $sold = array_find($this->walkIn->quotable($property, $search, $locked->rooms->firstOrFail()->room_type_id, $locked->rate_plan_id), fn (KioskWalkInOffer $offer): bool => $offer->available);
+            foreach ($this->quotes->rooms($locked) as $room) {
+                $sold = array_find($this->walkIn->quotable($property, $search->forRoom($room), $room->roomTypeId, $locked->rate_plan_id), fn (KioskWalkInOffer $offer): bool => $offer->available);
 
-            if ($sold === null) {
-                return ConciergeWalkInBooked::refused('no_room_available');
+                if ($sold === null) {
+                    return ConciergeWalkInBooked::refused('no_room_available');
+                }
             }
 
             $booked = $confirm($property, $search, $locked);
