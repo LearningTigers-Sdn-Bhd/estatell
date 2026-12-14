@@ -1,5 +1,6 @@
 import { Head, router, useForm, useHttp } from '@inertiajs/react';
 import {
+    CalendarX,
     Download,
     EyeOff,
     FileText,
@@ -18,7 +19,9 @@ import { BlogCoverCard } from '@/components/pms/blog/blog-cover-card';
 import { BlogPostPreview } from '@/components/pms/blog/blog-post-preview';
 import type { BlogPostPreviewValues } from '@/components/pms/blog/blog-post-preview';
 import { DeleteBlogPostDialog } from '@/components/pms/blog/delete-blog-post-dialog';
+import { formatDate } from '@/components/pms/date-text';
 import { ImportBlogPostDialog } from '@/components/pms/blog/import-blog-post-dialog';
+import { PublishBlogPostDialog } from '@/components/pms/blog/publish-blog-post-dialog';
 import { OptionalBadge } from '@/components/pms/optional-badge';
 import { PageHeader } from '@/components/pms/page-header';
 import { PanelHeading } from '@/components/pms/panel-heading';
@@ -62,7 +65,6 @@ import {
     exportMethod,
     index,
     preview,
-    publish,
     unpublish,
     update,
 } from '@/routes/admin/blog';
@@ -145,10 +147,12 @@ function BlogPostShell({
     const [deleting, setDeleting] = useState(false);
     const [importing, setImporting] = useState(false);
     const [changingStatus, setChangingStatus] = useState(false);
+    const [publishing, setPublishing] = useState(false);
 
-    const changeStatus = () =>
+    /** Moves a live post back to draft, or cancels a schedule. */
+    const moveToDraft = () =>
         router.post(
-            (post.published ? unpublish : publish).url(post.id),
+            unpublish.url(post.id),
             {},
             {
                 preserveScroll: true,
@@ -165,8 +169,10 @@ function BlogPostShell({
                     title={post.title}
                     description={
                         post.publishedAt
-                            ? `First published ${post.publishedAt}. By the Estatell Team.`
-                            : 'Not published yet. By the Estatell Team.'
+                            ? `First published ${formatDate(post.publishedAt)}. By the Estatell Team.`
+                            : post.scheduledFor
+                              ? `Scheduled for ${formatDate(post.scheduledFor)}, Malaysia time. By the Estatell Team.`
+                              : 'Not published yet. By the Estatell Team.'
                     }
                     back={{ href: index.url(), label: 'Blog' }}
                     badge={<StatusBadge status={post.status} />}
@@ -181,7 +187,11 @@ function BlogPostShell({
                                         ? 'Save your changes first.'
                                         : undefined
                                 }
-                                onClick={changeStatus}
+                                onClick={() =>
+                                    post.published
+                                        ? moveToDraft()
+                                        : setPublishing(true)
+                                }
                             >
                                 {changingStatus ? (
                                     <Spinner data-icon="inline-start" />
@@ -227,6 +237,15 @@ function BlogPostShell({
                                         <Download />
                                         Export .md file
                                     </DropdownMenuItem>
+                                    {post.scheduledFor && (
+                                        <DropdownMenuItem
+                                            disabled={changingStatus}
+                                            onClick={moveToDraft}
+                                        >
+                                            <CalendarX />
+                                            Cancel schedule
+                                        </DropdownMenuItem>
+                                    )}
                                     <DropdownMenuSeparator />
                                     <DropdownMenuItem
                                         variant="destructive"
@@ -265,7 +284,9 @@ function BlogPostShell({
                             <BlogPostPreview
                                 values={previewValues}
                                 coverUrl={post.coverUrl}
-                                publishedAt={post.publishedAt}
+                                publishedAt={
+                                    post.publishedAt ?? post.scheduledFor
+                                }
                                 blogUrl={blogUrl}
                                 loading={previewLoading}
                             />
@@ -275,6 +296,20 @@ function BlogPostShell({
                     </Workspace>
                 </TabLinks>
             </div>
+
+            <PublishBlogPostDialog
+                post={
+                    publishing
+                        ? {
+                              id: post.id,
+                              title: post.title,
+                              wasLive: post.wasLive,
+                              scheduledFor: post.scheduledFor,
+                          }
+                        : null
+                }
+                onOpenChange={setPublishing}
+            />
 
             <ImportBlogPostDialog
                 post={{

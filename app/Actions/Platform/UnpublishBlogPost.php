@@ -10,8 +10,9 @@ use Illuminate\Support\Facades\DB;
 class UnpublishBlogPost
 {
     /**
-     * Take a post off the public blog and back to draft. It keeps its publish time and slug. Returns false when the post
-     * is already a draft.
+     * Take a post off the public blog and back to draft. A post that was live keeps its publish time and slug. A
+     * scheduled post was never live, so its time is cleared and its URL unlocks again. Returns false when the post is
+     * already a draft.
      */
     public function __invoke(User $admin, BlogPost $post): bool
     {
@@ -22,13 +23,15 @@ class UnpublishBlogPost
                 return false;
             }
 
-            $post->update(['status' => BlogPostStatus::Draft]);
+            $scheduled = $post->published_at?->isFuture() ?? false;
+
+            $post->update(['status' => BlogPostStatus::Draft, 'published_at' => $scheduled ? null : $post->published_at]);
 
             activity()
                 ->performedOn($post)
                 ->causedBy($admin)
-                ->event('blog-post.unpublished')
-                ->log('Blog post unpublished');
+                ->event($scheduled ? 'blog-post.unscheduled' : 'blog-post.unpublished')
+                ->log($scheduled ? 'Blog post schedule cancelled' : 'Blog post unpublished');
 
             return true;
         });

@@ -3892,7 +3892,9 @@ seoTitle: string | null,
 seoDescription: string | null,
 status: App.Data.Shared.BadgeData,
 published: boolean,
+wasLive: boolean,
 publishedAt: string | null,
+scheduledFor: string | null,
 coverUrl: string | null,
 coverOriginalUrl: string | null,
 updatedAt: string,
@@ -3902,7 +3904,10 @@ id: number,
 title: string,
 slug: string,
 status: App.Data.Shared.BadgeData,
+live: boolean,
+wasLive: boolean,
 publishedAt: string | null,
+scheduledFor: string | null,
 updatedAt: string,
 };
 export type AdminContactEnquiryRowData = {
@@ -8064,7 +8069,7 @@ export type AuditStep = 'claim_business_date' | 'resolve_missed_arrivals' | 'res
 export type AuditStepStatus = 'running' | 'completed' | 'failed';
 export type AuditTrigger = 'scheduled' | 'manual';
 export type BillingMode = 'master_pays' | 'master_pays_all' | 'each_pays';
-export type BlogPostPublishRefusal = 'already_published' | 'no_text';
+export type BlogPostPublishRefusal = 'already_published' | 'no_text' | 'too_soon' | 'was_live';
 export type BlogPostStatus = 'draft' | 'published';
 export type BookableOnlineResult = 'saved' | 'not-available' | 'last-plan';
 export type BookingChangeKind = 'new' | 'cancellation' | 'amendment' | 'no-show';

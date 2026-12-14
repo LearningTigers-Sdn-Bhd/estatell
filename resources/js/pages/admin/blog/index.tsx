@@ -1,6 +1,7 @@
 import { Head, Link, router } from '@inertiajs/react';
 import {
     CalendarCheck,
+    CalendarX,
     Ellipsis,
     FilePen,
     Globe,
@@ -15,9 +16,12 @@ import { useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { DeleteBlogPostDialog } from '@/components/pms/blog/delete-blog-post-dialog';
 import { NewBlogPostDialog } from '@/components/pms/blog/new-blog-post-dialog';
+import { PublishBlogPostDialog } from '@/components/pms/blog/publish-blog-post-dialog';
+import { DateText, formatDate } from '@/components/pms/date-text';
 import { EmptyState } from '@/components/pms/empty-state';
 import { FilterBar } from '@/components/pms/filter-bar';
 import { PageHeader } from '@/components/pms/page-header';
+import { StatusBadge } from '@/components/pms/status-badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
@@ -37,7 +41,7 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import { dashboard } from '@/routes/admin';
-import { edit, index, publish, unpublish } from '@/routes/admin/blog';
+import { edit, index, unpublish } from '@/routes/admin/blog';
 
 type Post = App.Data.Platform.AdminBlogPostRowData;
 
@@ -84,20 +88,22 @@ function StatTile({
 }
 
 /**
- * Admin › Blog. Every post loads once; search filters in the browser. A row opens the editor; its ⋯ menu also
- * publishes, moves back to draft and deletes.
+ * Admin › Blog. Every post loads once; search filters in the browser. A row opens the editor. The Published switch is on
+ * while a post is live: turning it on opens the Publish dialog (now or scheduled), turning it off moves the post back to
+ * draft. A scheduled post shows its time and can be cancelled from the ⋯ menu.
  */
 export default function BlogIndex({ posts }: { posts: Post[] }) {
     const [adding, setAdding] = useState(false);
     const [deleting, setDeleting] = useState<Post | null>(null);
+    const [publishing, setPublishing] = useState<Post | null>(null);
     const [search, setSearch] = useState('');
     const [togglingIds, setTogglingIds] = useState<Set<number>>(new Set());
 
-    /** Publishes or moves a post back to draft. The switch follows the server, so a refused publish stays off. */
-    const togglePublished = (post: Post, published: boolean) => {
+    /** Moves a live post back to draft, or cancels a schedule. The switch follows the server. */
+    const moveToDraft = (post: Post) => {
         setTogglingIds((ids) => new Set(ids).add(post.id));
         router.post(
-            (published ? publish : unpublish).url(post.id),
+            unpublish.url(post.id),
             {},
             {
                 preserveScroll: true,
@@ -123,7 +129,13 @@ export default function BlogIndex({ posts }: { posts: Post[] }) {
         );
     }, [posts, search]);
 
-    const published = posts.filter((post) => post.status.value === 'published');
+    const published = posts.filter((post) => post.live);
+    const scheduledCount = posts.filter(
+        (post) => post.scheduledFor !== null,
+    ).length;
+    const draftCount = posts.filter(
+        (post) => post.status.value === 'draft',
+    ).length;
     const latestPublished = published.reduce<Post | null>(
         (latest, post) =>
             latest === null ||
@@ -164,12 +176,14 @@ export default function BlogIndex({ posts }: { posts: Post[] }) {
                                 {published.length}
                             </p>
                             <p className="text-sm text-muted-foreground">
-                                Live on the public blog
+                                {scheduledCount > 0
+                                    ? `Live now, ${scheduledCount} scheduled`
+                                    : 'Live on the public blog'}
                             </p>
                         </StatTile>
                         <StatTile title="Drafts" icon={FilePen}>
                             <p className="font-heading text-2xl font-semibold tabular-nums">
-                                {posts.length - published.length}
+                                {draftCount}
                             </p>
                             <p className="text-sm text-muted-foreground">
                                 Not public yet
@@ -181,7 +195,9 @@ export default function BlogIndex({ posts }: { posts: Post[] }) {
                             tone="soft-primary"
                         >
                             <p className="font-heading text-2xl font-semibold tabular-nums">
-                                {latestPublished?.publishedAt ?? 'Not yet'}
+                                {latestPublished?.publishedAt
+                                    ? formatDate(latestPublished.publishedAt)
+                                    : 'Not yet'}
                             </p>
                             <p className="line-clamp-1 text-sm text-muted-foreground">
                                 {latestPublished?.title ?? 'No post is live'}
@@ -236,19 +252,15 @@ export default function BlogIndex({ posts }: { posts: Post[] }) {
                                         <TableCell>
                                             <Switch
                                                 size="sm"
-                                                checked={
-                                                    post.status.value ===
-                                                    'published'
-                                                }
+                                                checked={post.live}
                                                 disabled={togglingIds.has(
                                                     post.id,
                                                 )}
-                                                aria-label={`${post.status.value === 'published' ? 'Move to draft' : 'Publish'}: ${post.title}`}
-                                                onCheckedChange={(published) =>
-                                                    togglePublished(
-                                                        post,
-                                                        published,
-                                                    )
+                                                aria-label={`${post.live ? 'Move to draft' : 'Publish'}: ${post.title}`}
+                                                onCheckedChange={(live) =>
+                                                    live
+                                                        ? setPublishing(post)
+                                                        : moveToDraft(post)
                                                 }
                                             />
                                         </TableCell>
@@ -266,14 +278,27 @@ export default function BlogIndex({ posts }: { posts: Post[] }) {
                                             </Link>
                                         </TableCell>
                                         <TableCell className="tabular-nums">
-                                            {post.publishedAt ?? (
+                                            {post.scheduledFor ? (
+                                                <span className="flex flex-col items-start gap-1">
+                                                    <StatusBadge
+                                                        status={post.status}
+                                                    />
+                                                    <DateText
+                                                        date={post.scheduledFor}
+                                                    />
+                                                </span>
+                                            ) : post.publishedAt ? (
+                                                <DateText
+                                                    date={post.publishedAt}
+                                                />
+                                            ) : (
                                                 <span className="text-muted-foreground">
                                                     Not yet
                                                 </span>
                                             )}
                                         </TableCell>
                                         <TableCell className="tabular-nums">
-                                            {post.updatedAt}
+                                            <DateText date={post.updatedAt} />
                                         </TableCell>
                                         <TableCell className="text-right">
                                             <DropdownMenu>
@@ -304,6 +329,18 @@ export default function BlogIndex({ posts }: { posts: Post[] }) {
                                                         <Pencil />
                                                         Edit
                                                     </DropdownMenuItem>
+                                                    {post.scheduledFor && (
+                                                        <DropdownMenuItem
+                                                            onClick={() =>
+                                                                moveToDraft(
+                                                                    post,
+                                                                )
+                                                            }
+                                                        >
+                                                            <CalendarX />
+                                                            Cancel schedule
+                                                        </DropdownMenuItem>
+                                                    )}
                                                     <DropdownMenuSeparator />
                                                     <DropdownMenuItem
                                                         variant="destructive"
@@ -336,12 +373,16 @@ export default function BlogIndex({ posts }: { posts: Post[] }) {
             </div>
 
             <NewBlogPostDialog open={adding} onOpenChange={setAdding} />
+            <PublishBlogPostDialog
+                post={publishing}
+                onOpenChange={(open) => !open && setPublishing(null)}
+            />
             <DeleteBlogPostDialog
                 post={
                     deleting && {
                         id: deleting.id,
                         title: deleting.title,
-                        published: deleting.status.value === 'published',
+                        published: deleting.live,
                     }
                 }
                 onOpenChange={(open) => !open && setDeleting(null)}

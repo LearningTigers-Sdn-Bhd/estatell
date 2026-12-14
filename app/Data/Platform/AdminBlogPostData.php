@@ -8,8 +8,10 @@ use App\Models\BlogPost;
 use Spatie\LaravelData\Data;
 
 /**
- * A blog post on the admin edit page. `slugLocked` is true once the post has been published, because its link is public.
- * `updatedAt` changes on each save, so the page can start the form again from the saved copy.
+ * A blog post on the admin edit page. Times are in Malaysia time. `slugLocked` is true once the post has a publish time,
+ * live or scheduled. `published` is true while the public can read the post. `publishedAt` (`Y-m-d H:i`) is set once the
+ * post was live; `scheduledFor` only while its time is still ahead. `wasLive` posts keep their first date, so they cannot
+ * be scheduled. `updatedAt` changes on each save, so the page can start the form again from the saved copy.
  */
 class AdminBlogPostData extends Data
 {
@@ -25,7 +27,9 @@ class AdminBlogPostData extends Data
         public ?string $seoDescription,
         public BadgeData $status,
         public bool $published,
+        public bool $wasLive,
         public ?string $publishedAt,
+        public ?string $scheduledFor,
         public ?string $coverUrl,
         public ?string $coverOriginalUrl,
         public string $updatedAt,
@@ -34,6 +38,9 @@ class AdminBlogPostData extends Data
     public static function fromModel(BlogPost $post): self
     {
         $cover = $post->getFirstMedia(BlogPost::COVER);
+        $wasLive = $post->published_at !== null && $post->published_at->lte(now());
+        $scheduled = $post->status === BlogPostStatus::Published && ! $wasLive;
+        $publishedAt = $post->published_at?->setTimezone(BlogPost::TIME_ZONE)->format('Y-m-d H:i');
 
         return new self(
             id: $post->id,
@@ -45,9 +52,11 @@ class AdminBlogPostData extends Data
             bodyHtml: $post->body_html,
             seoTitle: $post->seo_title,
             seoDescription: $post->seo_description,
-            status: BadgeData::fromBlogPostStatus($post->status),
-            published: $post->status === BlogPostStatus::Published,
-            publishedAt: $post->published_at?->format('Y-m-d H:i'),
+            status: $scheduled ? BadgeData::forScheduledBlogPost() : BadgeData::fromBlogPostStatus($post->status),
+            published: $post->status === BlogPostStatus::Published && $wasLive,
+            wasLive: $wasLive,
+            publishedAt: $wasLive ? $publishedAt : null,
+            scheduledFor: $scheduled ? $publishedAt : null,
             coverUrl: $cover?->getUrl('thumb'),
             coverOriginalUrl: $cover?->getUrl(),
             updatedAt: $post->updated_at?->format('Y-m-d H:i:s') ?? '',

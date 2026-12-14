@@ -13,6 +13,7 @@ use App\Data\Platform\AdminBlogPostData;
 use App\Data\Platform\AdminBlogPostRowData;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\ImportBlogPostRequest;
+use App\Http\Requests\Admin\PublishBlogPostRequest;
 use App\Http\Requests\Admin\StoreBlogPostRequest;
 use App\Http\Requests\Admin\UpdateBlogPostContentRequest;
 use App\Http\Requests\Admin\UpdateBlogPostRequest;
@@ -119,22 +120,37 @@ class BlogPostController extends Controller
         );
     }
 
-    public function publish(Request $request, BlogPost $blogPost, PublishBlogPost $publishPost): RedirectResponse
+    /**
+     * Publish now, or schedule when the request has a time. Publishing a scheduled post now says which time it replaced.
+     */
+    public function publish(PublishBlogPostRequest $request, BlogPost $blogPost, PublishBlogPost $publishPost): RedirectResponse
     {
-        $refusal = $publishPost($request->user(), $blogPost);
+        $scheduledFor = $blogPost->published_at?->isFuture() ? $blogPost->published_at : null;
+        $publishAt = $request->publishAt();
+        $refusal = $publishPost($request->user(), $blogPost, $publishAt);
 
-        Inertia::flash('toast', $refusal === null
-            ? ['type' => 'success', 'message' => __('Post published.')]
-            : ['type' => 'error', 'message' => $refusal->message()]);
+        Inertia::flash('toast', match (true) {
+            $refusal !== null => ['type' => 'error', 'message' => $refusal->message()],
+            $publishAt !== null => ['type' => 'success', 'message' => __('Post scheduled for :time.', ['time' => $publishAt->setTimezone(BlogPost::TIME_ZONE)->format('d M Y, H:i')])],
+            $scheduledFor !== null => ['type' => 'success', 'message' => __('Published now instead of :time.', ['time' => $scheduledFor->setTimezone(BlogPost::TIME_ZONE)->format('d M Y, H:i')])],
+            default => ['type' => 'success', 'message' => __('Post published.')],
+        });
 
         return back(fallback: route('admin.blog.edit', $blogPost));
     }
 
+    /**
+     * Move a live post back to draft, or cancel a schedule.
+     */
     public function unpublish(Request $request, BlogPost $blogPost, UnpublishBlogPost $unpublishPost): RedirectResponse
     {
-        Inertia::flash('toast', $unpublishPost($request->user(), $blogPost)
-            ? ['type' => 'success', 'message' => __('Post moved back to draft.')]
-            : ['type' => 'error', 'message' => __('This post is already a draft.')]);
+        $scheduled = $blogPost->published_at?->isFuture() ?? false;
+
+        Inertia::flash('toast', match (true) {
+            ! $unpublishPost($request->user(), $blogPost) => ['type' => 'error', 'message' => __('This post is already a draft.')],
+            $scheduled => ['type' => 'success', 'message' => __('Schedule cancelled. The post is a draft again.')],
+            default => ['type' => 'success', 'message' => __('Post moved back to draft.')],
+        });
 
         return back(fallback: route('admin.blog.edit', $blogPost));
     }

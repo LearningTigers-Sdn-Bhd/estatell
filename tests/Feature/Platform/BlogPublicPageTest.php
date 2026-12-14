@@ -66,3 +66,15 @@ test('the table of contents reads only h2 and h3 headings with an id', function 
         fn ($heading) => $heading->id->toBe('two')->level->toBe(3),
     )->and(app(BlogTableOfContents::class)->fromHtml(''))->toBe([]);
 });
+
+test('a scheduled post appears on the blog and in the sitemap once its time passes', function () {
+    $post = BlogPost::factory()->published()->create(['published_at' => now()->addHour()]);
+
+    $this->get(route('blog.show', $post->slug))->assertNotFound();
+    $this->get('/sitemap.xml')->assertDontSee('/blog/'.$post->slug);
+
+    $this->travel(1)->hour();
+
+    $this->get(route('blog.show', $post->slug))->assertOk();
+    $this->get('/sitemap.xml')->assertSee('/blog/'.$post->slug);
+});

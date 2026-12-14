@@ -266,3 +266,50 @@ test('staff and guests cannot reach the blog admin', function () {
 
     expect($post->refresh()->status)->toBe(BlogPostStatus::Draft);
 });
+
+test('an admin schedules a post in Malaysia time and the list shows it as scheduled', function () {
+    $post = BlogPost::factory()->create();
+    $admin = User::factory()->admin()->create();
+
+    $this->actingAs($admin)
+        ->post(route('admin.blog.publish', $post), ['publish_at' => '2026-10-20T09:00'])
+        ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Post scheduled for 20 Oct 2026, 09:00.']);
+
+    expect($post->refresh()->published_at->toIso8601String())->toBe('2026-10-20T01:00:00+00:00');
+
+    $this->actingAs($admin)
+        ->get(route('admin.blog.index'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('posts.0.status.value', 'scheduled')
+            ->where('posts.0.live', false)
+            ->where('posts.0.publishedAt', null)
+            ->where('posts.0.scheduledFor', '2026-10-20 09:00')
+        );
+});
+
+test('a schedule time that is too soon shows under the field', function () {
+    $post = BlogPost::factory()->create();
+
+    // The frozen clock is 20:00 in Malaysia.
+    $this->actingAs(User::factory()->admin()->create())
+        ->post(route('admin.blog.publish', $post), ['publish_at' => '2026-10-14T20:03'])
+        ->assertSessionHasErrors(['publish_at' => 'Pick a time at least 5 minutes from now.']);
+
+    expect($post->refresh()->status)->toBe(BlogPostStatus::Draft);
+});
+
+test('publishing a scheduled post now and cancelling a schedule say what changed', function () {
+    $admin = User::factory()->admin()->create();
+    $early = BlogPost::factory()->published()->create(['published_at' => '2026-10-20 01:00:00']);
+    $cancelled = BlogPost::factory()->published()->create(['published_at' => '2026-10-20 01:00:00']);
+
+    $this->actingAs($admin)
+        ->post(route('admin.blog.publish', $early))
+        ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Published now instead of 20 Oct 2026, 09:00.']);
+    expect($early->refresh()->published_at)->toEqual(now());
+
+    $this->actingAs($admin)
+        ->post(route('admin.blog.unpublish', $cancelled))
+        ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Schedule cancelled. The post is a draft again.']);
+    expect($cancelled->refresh()->published_at)->toBeNull();
+});

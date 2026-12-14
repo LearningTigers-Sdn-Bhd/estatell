@@ -16,27 +16,28 @@ Platform admins write posts for the public blog at `/blog`. Posts help hotel own
 | `.md` files   | Import (front matter fills the fields) and export                                                |
 | Who edits     | Platform admins only                                                                             |
 | Delete        | A real delete, like contact enquiries. Nothing points at a post, so no soft delete.              |
-| Later         | Tags or categories, scheduled publishing, translations                                           |
+| Scheduling    | A post can be scheduled. Times are picked and shown in Malaysia time (`BlogPost::TIME_ZONE`).    |
+| Later         | Tags or categories, translations                                                                 |
 
 ## Data
 
 `blog_posts`. Platform content: no `property_id`.
 
-| Column            | Type        | Rule                                                               |
-| ----------------- | ----------- | ------------------------------------------------------------------ |
-| `title`           | string(150) | Required.                                                          |
-| `slug`            | string(160) | Unique. Lower case, words joined by dashes.                        |
-| `excerpt`         | string(300) | Required. Shown on the list and as the default meta description.   |
-| `body_markdown`   | text        | The source.                                                        |
-| `body_html`       | text        | Rendered from `body_markdown` on every save. Never edited by hand. |
-| `seo_title`       | string(70)  | Optional. The page title falls back to `title`.                    |
-| `seo_description` | string(160) | Optional. The meta description falls back to `excerpt`.            |
-| `status`          | string(20)  | `BlogPostStatus`: `draft`, `published`. Default `draft`.           |
-| `published_at`    | timestamp   | Set on the first publish. A CHECK refuses `published` without it.  |
+| Column            | Type        | Rule                                                                                     |
+| ----------------- | ----------- | ---------------------------------------------------------------------------------------- |
+| `title`           | string(150) | Required.                                                                                |
+| `slug`            | string(160) | Unique. Lower case, words joined by dashes.                                              |
+| `excerpt`         | string(300) | Required. Shown on the list and as the default meta description.                         |
+| `body_markdown`   | text        | The source.                                                                              |
+| `body_html`       | text        | Rendered from `body_markdown` on every save. Never edited by hand.                       |
+| `seo_title`       | string(70)  | Optional. The page title falls back to `title`.                                          |
+| `seo_description` | string(160) | Optional. The meta description falls back to `excerpt`.                                  |
+| `status`          | string(20)  | `BlogPostStatus`: `draft`, `published`. Default `draft`.                                 |
+| `published_at`    | timestamp   | Set on the first publish, or the scheduled time. A CHECK refuses `published` without it. |
 
 Media collections on `BlogPost`: `cover` (one file, `thumb` 400 px and `web` 1600 px) and `images` (inline, `inline` 1600 px, made at upload so the URL works at once). JPEG, PNG or WebP, up to 5 MB, on the public media disk.
 
-`BlogPost::published()` is what the public sees: status `published` and `published_at` in the past.
+`BlogPost::published()` is what the public sees: status `published` and `published_at` in the past. A **scheduled** post is `published` with a future `published_at`, so it goes live at that time with no job: the list, the post page, the sitemap and llms.txt all use the scope. The admin pages derive the Scheduled badge; it is not a status value.
 
 ## Rendering
 
@@ -51,18 +52,18 @@ Media collections on `BlogPost`: `cover` (one file, `thumb` 400 px and `web` 160
 
 All in `app/Actions/Platform/`. Each writes an activity log entry with the admin as causer.
 
-| Action                  | What it does                                                                                                                                                                               | Event                       |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------- |
-| `CreateBlogPost`        | Saves a draft from a title and excerpt. The body may come later. With no slug, `BlogPostSlug` makes one from the title and adds `-2`, `-3` when it is taken.                               | `blog-post.created`         |
-| `UpdateBlogPost`        | Saves the Details tab: title, excerpt, URL and search fields. The slug changes only while the post was never published.                                                                    | `blog-post.updated`         |
-| `UpdateBlogPostContent` | Saves the Content tab: the Markdown, and renders the HTML again.                                                                                                                           | `blog-post.content-updated` |
-| `PublishBlogPost`       | Draft to published. The first publish sets `published_at`; a later publish keeps it. Returns a `BlogPostPublishRefusal` instead: `already_published`, or `no_text` when the body is empty. | `blog-post.published`       |
-| `UnpublishBlogPost`     | Published to draft. Keeps `published_at` and the slug. Already a draft: false.                                                                                                             | `blog-post.unpublished`     |
-| `DeleteBlogPost`        | Deletes the post and its images. The log keeps the slug.                                                                                                                                   | `blog-post.deleted`         |
-| `UploadBlogPostCover`   | Stores the cover, replacing the one before it.                                                                                                                                             | `blog-post.cover-uploaded`  |
-| `RemoveBlogPostCover`   | Removes the cover. No cover: false.                                                                                                                                                        | `blog-post.cover-removed`   |
-| `UploadBlogPostImage`   | Stores an image for the body and returns its `inline` URL.                                                                                                                                 | `blog-post.image-uploaded`  |
-| `ImportBlogPost`        | Saves both tabs from a `.md` file. See [Import and export](#import-and-export).                                                                                                            | `blog-post.imported`        |
+| Action                  | What it does                                                                                                                                                                                                                                                                                                                                                                    | Event                                                            |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| `CreateBlogPost`        | Saves a draft from a title and excerpt. The body may come later. With no slug, `BlogPostSlug` makes one from the title and adds `-2`, `-3` when it is taken.                                                                                                                                                                                                                    | `blog-post.created`                                              |
+| `UpdateBlogPost`        | Saves the Details tab: title, excerpt, URL and search fields. The slug changes only while the post was never published.                                                                                                                                                                                                                                                         | `blog-post.updated`                                              |
+| `UpdateBlogPostContent` | Saves the Content tab: the Markdown, and renders the HTML again.                                                                                                                                                                                                                                                                                                                | `blog-post.content-updated`                                      |
+| `PublishBlogPost`       | Publishes now, or schedules when given a time. Publishing now sets `published_at` to now; a scheduled post published now loses its time; a post that was live keeps its first date. Returns a `BlogPostPublishRefusal` instead: `already_published` (live now), `no_text` (empty body), `too_soon` (less than 5 minutes ahead) or `was_live` (scheduling a post that was live). | `blog-post.published`, `blog-post.scheduled` (with `publish_at`) |
+| `UnpublishBlogPost`     | Published to draft. A post that was live keeps `published_at` and the slug. A scheduled post was never live, so its `published_at` is cleared and the URL unlocks. Already a draft: false.                                                                                                                                                                                      | `blog-post.unpublished`, `blog-post.unscheduled`                 |
+| `DeleteBlogPost`        | Deletes the post and its images. The log keeps the slug.                                                                                                                                                                                                                                                                                                                        | `blog-post.deleted`                                              |
+| `UploadBlogPostCover`   | Stores the cover, replacing the one before it.                                                                                                                                                                                                                                                                                                                                  | `blog-post.cover-uploaded`                                       |
+| `RemoveBlogPostCover`   | Removes the cover. No cover: false.                                                                                                                                                                                                                                                                                                                                             | `blog-post.cover-removed`                                        |
+| `UploadBlogPostImage`   | Stores an image for the body and returns its `inline` URL.                                                                                                                                                                                                                                                                                                                      | `blog-post.image-uploaded`                                       |
+| `ImportBlogPost`        | Saves both tabs from a `.md` file. See [Import and export](#import-and-export).                                                                                                                                                                                                                                                                                                 | `blog-post.imported`                                             |
 
 Why the slug locks: once a post was public, search engines and readers have its link. Changing it would break the link.
 
@@ -87,13 +88,15 @@ Platform admins only (`can:admin`). Every write route carries `support.2fa`. The
 | `POST /admin/blog/{id}/import`          | `admin.blog.import`         | Import a `.md` file, then back to the open tab with a toast                           |
 | `GET /admin/blog/{id}/export`           | `admin.blog.export`         | Download the saved post as `{slug}.md`                                                |
 
-**List** (`admin/blog/index`): every post loads once, newest change first; search by title or URL filters in the browser. Above the search bar, four stat tiles in the dashboard tile style, with plain titles (no links), count from the loaded rows: All posts, Published, Drafts and Last published (date and title). Columns: Published (a switch that publishes or moves the post back to draft; it follows the server, so a refused publish stays off and the toast says why), post (title and `/blog/{slug}`), published on, last changed. The title opens the editor. The ⋯ menu has Edit and Delete (AlertDialog that names the post). With no posts, the table keeps its header and shows the empty state as its only row.
+**List** (`admin/blog/index`): every post loads once, newest change first; search by title or URL filters in the browser. Above the search bar, four stat tiles in the dashboard tile style, with plain titles (no links), count from the loaded rows: All posts, Published (live now, with the scheduled count under it), Drafts and Last published (date and title). Columns: Published (a switch that is on while the post is live; turning it on opens the **Publish** Dialog, turning it off moves the post back to draft at once; it follows the server, so a refused publish stays off and the toast says why), post (title and `/blog/{slug}`), published on (the date, or a Scheduled badge with the time), last changed. The title opens the editor. The ⋯ menu has Edit, **Cancel schedule** on a scheduled post (back to draft), and Delete (AlertDialog that names the post). With no posts, the table keeps its header and shows the empty state as its only row.
 
 **New post** is a Dialog with Title and Excerpt. It creates a draft and opens the editor.
 
+**Publish** is a Dialog (`PublishBlogPostDialog`), opened by the list switch and the editor's Publish button. It has two choice cards, **Publish now** and **Schedule**, and a `datetime-local` field in Malaysia time while Schedule is picked (default tomorrow 09:00). A time less than 5 minutes ahead shows under the field. On a post that was live, Schedule is off and says why. On a scheduled post, the Dialog opens with Publish now picked and the time filled in, so the admin can publish early or move the time. Toasts: "Post scheduled for 20 Dec 2026, 09:00." and "Published now instead of …".
+
 **Editor** (`admin/blog/edit`), a fixed-height `Workspace` (admin layout `variant: 'fixed'`, so each panel scrolls on its own) under two `TabLinks` tabs, **Details** and **Content**. Each tab has its own URL and saves only its own fields, like Settings › E-invoicing:
 
-- Header, on both tabs: title, status badge, back to Blog, **Publish** or **Move to draft** (off while the open tab has unsaved changes), and ⋯ › Delete post.
+- Header, on both tabs: title, status badge (Draft, Scheduled or Published), the first publish date or the scheduled time, back to Blog, **Publish** (opens the Publish Dialog, also on a scheduled post) or **Move to draft** on a live post (both off while the open tab has unsaved changes), and ⋯ › Cancel schedule (scheduled posts only) and Delete post.
 - **Details** tab, in this order: **Cover image**, built like the property logo: a dashed 16:9 tile (up to 24rem wide) picks a JPEG, PNG or WebP (up to 10 MB), the shared `ImageCropDialog` crops it to 16:9 at 1600 px wide and uploads it at once; a saved cover shows View, Edit (re-crops the original, `coverOriginalUrl`) and Delete (AlertDialog) on hover. Then **Post** (Title and Excerpt), then **Address and search**: URL (a `/blog/` addon on the left; locked once published), Search title (a character count addon on the right, 70 characters, empty uses the title) and Search description (an addon below a divider holds the hint on the left and the character count on the right, 160 characters, empty uses the excerpt).
 - **Content** tab: the Text label and its two modes share one row (label left, modes right): **Rich text** (Tiptap with a toolbar: a text style menu with Paragraph, Heading and Subheading; bold, italic, strikethrough, inline code, link; bulleted, numbered and task lists, quote, code block, divider, image, table; clear formatting; undo, redo) and **Markdown** (a plain textarea). Both edit the same Markdown. Opening a post never marks it as changed. The text box fills the panel height (at least 20rem; 36rem below `lg`) and scrolls inside, with a word count in its footer. A **Fullscreen** button after the modes covers the window with the editor (a z-40 layer in the page, so the toolbar menus and the Save bar still show), with the text centred at 80ch; the button or Esc leaves it.
 - Only what Markdown can keep is offered. Underline (on in StarterKit by default) is switched off. The Table menu adds a 3 by 3 table with a header row and adds or deletes rows and columns; no merged cells and no column widths, because a GFM table cannot hold them.
@@ -162,6 +165,7 @@ Both live in the editor header's ⋯ menu, above Delete post: **Import .md file*
 | 16  | `feat(admin): edit image alt text and delete unused blog images`   | Done, `a8a6fb7a` |
 | 17  | `fix(navigation): listen for popstate only in the browser`         | Done, `179f1f9b` |
 | 18  | `feat(admin): edit blog image alt text in a menu on the image`     | Done, `db789ba4` |
+| 19  | `feat(admin): schedule blog posts`                                 | Done             |
 
 Status on 2026-12-14:
 

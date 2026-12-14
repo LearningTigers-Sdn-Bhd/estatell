@@ -158,3 +158,66 @@ test('deleting a post removes it and logs the slug', function () {
     $this->assertModelMissing($post);
     $this->assertDatabaseHas('activity_log', ['event' => 'blog-post.deleted', 'subject_id' => $post->id]);
 });
+
+test('a scheduled post stays off the public blog until its time', function () {
+    $admin = User::factory()->admin()->create();
+    $post = BlogPost::factory()->create();
+
+    expect(app(PublishBlogPost::class)($admin, $post, now()->addDay()))->toBeNull();
+    expect($post->refresh()->status)->toBe(BlogPostStatus::Published)
+        ->and($post->published_at)->toEqual(now()->addDay())
+        ->and(BlogPost::query()->published()->exists())->toBeFalse();
+    $this->assertDatabaseHas('activity_log', ['event' => 'blog-post.scheduled', 'subject_id' => $post->id]);
+
+    $this->travel(1)->day();
+
+    expect(BlogPost::query()->published()->pluck('id')->all())->toBe([$post->id]);
+});
+
+test('a schedule less than five minutes ahead is refused', function () {
+    $admin = User::factory()->admin()->create();
+    $post = BlogPost::factory()->create();
+
+    expect(app(PublishBlogPost::class)($admin, $post, now()->addMinutes(4)))->toBe(BlogPostPublishRefusal::TooSoon)
+        ->and($post->refresh()->status)->toBe(BlogPostStatus::Draft)
+        ->and($post->published_at)->toBeNull();
+    $this->assertDatabaseMissing('activity_log', ['event' => 'blog-post.scheduled']);
+});
+
+test('a post that was live keeps its first date and cannot be scheduled', function () {
+    $admin = User::factory()->admin()->create();
+    $post = BlogPost::factory()->published()->create();
+    app(UnpublishBlogPost::class)($admin, $post);
+
+    expect(app(PublishBlogPost::class)($admin, $post, now()->addDay()))->toBe(BlogPostPublishRefusal::WasLive)
+        ->and($post->refresh()->status)->toBe(BlogPostStatus::Draft)
+        ->and($post->published_at)->toEqual(now()->subDay());
+});
+
+test('publishing a scheduled post now replaces its time, and scheduling again moves it', function () {
+    $admin = User::factory()->admin()->create();
+    $post = BlogPost::factory()->create();
+    app(PublishBlogPost::class)($admin, $post, now()->addDay());
+
+    expect(app(PublishBlogPost::class)($admin, $post, now()->addDays(3)))->toBeNull()
+        ->and($post->refresh()->published_at)->toEqual(now()->addDays(3));
+
+    expect(app(PublishBlogPost::class)($admin, $post))->toBeNull()
+        ->and($post->refresh()->published_at)->toEqual(now())
+        ->and(BlogPost::query()->published()->pluck('id')->all())->toBe([$post->id]);
+});
+
+test('cancelling a schedule makes a draft with no publish time, so the URL unlocks', function () {
+    $admin = User::factory()->admin()->create();
+    $post = BlogPost::factory()->create(['slug' => 'old-link']);
+    app(PublishBlogPost::class)($admin, $post, now()->addDay());
+
+    expect(app(UnpublishBlogPost::class)($admin, $post))->toBeTrue()
+        ->and($post->refresh()->status)->toBe(BlogPostStatus::Draft)
+        ->and($post->published_at)->toBeNull();
+    $this->assertDatabaseHas('activity_log', ['event' => 'blog-post.unscheduled', 'subject_id' => $post->id]);
+
+    app(UpdateBlogPost::class)($admin, $post, blogPostData(['slug' => 'new-link']));
+
+    expect($post->refresh()->slug)->toBe('new-link');
+});

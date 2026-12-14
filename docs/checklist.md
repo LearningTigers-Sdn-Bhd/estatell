@@ -183,6 +183,7 @@ Planned on 2026-12-14. Branch `feat/blog`, one branch for all items, not pushed 
 - [x] `feat(admin): edit image alt text and delete unused blog images` — alt text kept in `![...]`; inline images that neither the old nor the new text uses are deleted on a Content save or an import. Docs: [Admin pages](01-platform/11-blog.md#admin-pages).
 - [x] `fix(navigation): listen for popstate only in the browser` — the popstate listener in `app.tsx` broke SSR with "window is not defined".
 - [x] `feat(admin): edit blog image alt text in a menu on the image` — a `BubbleMenu` over a clicked image with the Alt text field and Delete image, in place of the toolbar button. Docs: [Admin pages](01-platform/11-blog.md#admin-pages).
+- [x] `feat(admin): schedule blog posts` — `PublishBlogPost` takes an optional time (`too_soon`, `was_live` refusals), `UnpublishBlogPost` clears a scheduled time, `PublishBlogPostDialog` (Publish now or Schedule) from the list switch and the editor, the Scheduled badge and time in the list, Cancel schedule, and dates shown in Malaysia time. No job: `BlogPost::published()` already hides future posts. Tests: `BlogPostTest`, `AdminBlogTest`, `BlogPublicPageTest`. Docs: [Publish](01-platform/11-blog.md#admin-pages).
 
 ## Next
 

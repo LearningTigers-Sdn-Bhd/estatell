@@ -44,6 +44,12 @@ class BlogPost extends Model implements HasMedia
 
     public const int IMAGE_MAX_KB = 5120;
 
+    /** Admins pick and read publish times in Malaysia time; the database keeps UTC. */
+    public const string TIME_ZONE = 'Asia/Kuala_Lumpur';
+
+    /** A scheduled time must be at least this far ahead. */
+    public const int SCHEDULE_LEAD_MINUTES = 5;
+
     public const array IMAGE_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
     public const array IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp'];

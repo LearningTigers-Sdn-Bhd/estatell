@@ -6,7 +6,7 @@ use App\Models\BlogPost;
 use Spatie\LaravelData\Data;
 
 /**
- * One post on the public blog list. `publishedOn` is `Y-m-d`.
+ * One post on the public blog list. `publishedOn` is `Y-m-d` in Malaysia time.
  */
 class BlogPostCardData extends Data
 {
@@ -24,7 +24,7 @@ class BlogPostCardData extends Data
             title: $post->title,
             slug: $post->slug,
             excerpt: $post->excerpt,
-            publishedOn: $post->published_at?->format('Y-m-d') ?? '',
+            publishedOn: $post->published_at?->setTimezone(BlogPost::TIME_ZONE)->format('Y-m-d') ?? '',
             coverUrl: self::coverUrl($post),
         );
     }

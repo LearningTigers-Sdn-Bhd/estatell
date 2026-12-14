@@ -257,6 +257,14 @@ class BadgeData extends Data
         return new self($status->value, $status->label(), $status->tone());
     }
 
+    /**
+     * A blog post that is `published` with a publish time still ahead.
+     */
+    public static function forScheduledBlogPost(): self
+    {
+        return new self('scheduled', __('Scheduled'), Tone::Info);
+    }
+
     public static function fromContactEnquiryStatus(ContactEnquiryStatus $status): self
     {
         return new self($status->value, $status->label(), $status->tone());

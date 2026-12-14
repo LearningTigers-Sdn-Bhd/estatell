@@ -38,7 +38,7 @@ class BlogPostPageData extends Data
             bodyHtml: $post->body_html,
             searchTitle: $post->seo_title ?: $post->title,
             searchDescription: $post->seo_description ?: $post->excerpt,
-            publishedOn: $post->published_at?->format('Y-m-d') ?? '',
+            publishedOn: $post->published_at?->setTimezone(BlogPost::TIME_ZONE)->format('Y-m-d') ?? '',
             publishedAt: $post->published_at?->toAtomString() ?? '',
             updatedAt: $post->updated_at?->toAtomString() ?? '',
             coverUrl: BlogPostCardData::coverUrl($post),
