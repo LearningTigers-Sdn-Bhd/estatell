@@ -104,13 +104,13 @@ A Curlec order is for a booking hold or for a stay. `gateway_payments.reservatio
 
 Stay payments are Live by default. A property can switch on `property_settings.concierge_test_payments_enabled` (Settings › Concierge › Guest actions › Test payments, off by default). New orders then use Curlec's Test keys and are saved with mode Test, so no real money moves; each payment keeps its mode, so its refund and webhook use the same keys. It is separate from the booking website's payment mode.
 
-1. `StartStayPayment` creates the order for the shortfall. A guest who retries with the same amount due gets the same unpaid order.
+1. `StartStayPayment` creates the order for the shortfall (`ConciergeQuoteStays::shortfall`). A stay booked from a quote with several rooms owes the whole bill and deposit of every room, on the first room's page, in one order. A guest who retries with the same amount due gets the same unpaid order.
 2. The page opens Curlec's checkout. When it finishes, the page posts the order id, payment id and signature to `payment/confirm`.
-3. `ConfirmStayPayment` checks the signature and that the order is this stay's, then `RecordStayPayment` posts an Advance with the Online method on the unit folio. The folio line key is `online:{order}:{unit}`.
+3. `ConfirmStayPayment` checks the signature and that the order is this stay's, then `RecordStayPayment` posts an Advance with the Online method on the unit folio. The folio line key is `online:{order}:{unit}`. For a quote with several rooms it posts one Advance on each room's folio: every other room gets what it still owes, and the rest goes on the first room, so the folios add up to the order even if a bill changed after the order was made. If any part is refused, none is posted and the order stays Paid.
 4. Curlec's `order.paid` webhook runs the same `RecordStayPayment`, so a guest who closes the tab is still credited. Calling it twice posts once.
 5. Money that was taken but could not be posted alerts the admins (`AlertOnlinePaymentProblem`) and the webhook event is retried.
 
-Refunding a stay payment uses the existing refund code, which finds the order by the payment's reference.
+Refunding a stay payment uses the existing refund code, which finds the order by the payment's reference. One room's part of a quote payment can be refunded on its own.
 
 To verify: the checkout script address in `payment-step.tsx` is Razorpay's, which Curlec documents. Check it against Curlec's current docs before the first live payment.
 

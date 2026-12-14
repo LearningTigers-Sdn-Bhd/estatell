@@ -17,7 +17,6 @@ use App\Models\Guest;
 use App\Models\GuestRequest;
 use App\Models\KioskWalkInHold;
 use App\Models\ReservationUnit;
-use App\Services\FrontDesk\SelfCheckInPayment;
 use App\Services\Kiosk\KioskPin;
 use App\Services\Kiosk\KioskRegistrationTerms;
 use App\Services\Kiosk\KioskStays;
@@ -36,7 +35,6 @@ class ConciergePageBuilder
         private KioskStays $stays,
         private KioskPin $pin,
         private KioskRegistrationTerms $terms,
-        private SelfCheckInPayment $payment,
         private RegistrationCardFieldRules $fieldRules,
         private ConciergeDocuments $documents,
         private RequestConciergeCheckOut $checkOut,
@@ -80,7 +78,7 @@ class ConciergePageBuilder
             nights: (int) $stay->arrival_date->diffInDays($stay->departure_date),
             nationalityRequired: $guest !== null && blank($guest->nationality_code) && $this->fieldRules->nationalityIsNeededForTax($stay->property),
             roomNumber: $step === ConciergeStep::Key ? $this->stays->roomNumber($stay) : null,
-            shortfall: $step === ConciergeStep::Payment ? $this->payment->shortfall($stay, $quoted) : null,
+            shortfall: $step === ConciergeStep::Payment ? $this->quotes->shortfall($stay) : null,
             terms: $terms,
             pin: $step === ConciergeStep::Key ? ConciergePinData::fromStatus($this->pin->for($stay), $this->pin->canRetry($stay)) : null,
             documents: in_array($step, [ConciergeStep::Key, ConciergeStep::Home, ConciergeStep::CheckedOut], true) ? $this->documents->links($stay, $token) : [],

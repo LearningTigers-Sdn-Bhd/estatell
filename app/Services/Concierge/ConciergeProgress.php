@@ -5,11 +5,11 @@ namespace App\Services\Concierge;
 use App\Enums\ConciergeStep;
 use App\Enums\UnitStatus;
 use App\Models\ReservationUnit;
-use App\Services\FrontDesk\SelfCheckInPayment;
 use App\Services\Kiosk\KioskStays;
 use App\Services\Kiosk\KioskWalkInHolds;
 use App\Services\Registration\RegistrationCardFieldRules;
 use App\Services\Registration\RegistrationCardRequirement;
+use Brick\Math\BigDecimal;
 
 /**
  * The step the guest is on, from the state of the stay. The order is: details and ID, the registration card (when the
@@ -26,7 +26,6 @@ class ConciergeProgress
         private KioskStays $stays,
         private RegistrationCardRequirement $cards,
         private RegistrationCardFieldRules $fieldRules,
-        private SelfCheckInPayment $payment,
         private KioskWalkInHolds $holds,
         private ConciergeQuoteStays $quotes,
     ) {}
@@ -73,8 +72,8 @@ class ConciergeProgress
             }
         }
 
-        // A stay booked from a quote link pays the whole stay before check-in, not only Collect now.
-        if (! $this->payment->isPaidEnough($stay, $this->quotes->isQuoted($stay))) {
+        // A stay booked from a quote link pays the whole stay of every room before check-in, not only Collect now.
+        if (! BigDecimal::of($this->quotes->shortfall($stay))->isZero()) {
             return ConciergeStep::Payment;
         }
 
