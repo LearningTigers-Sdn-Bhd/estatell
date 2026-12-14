@@ -77,7 +77,7 @@ class ChargeNoShowNights
         }
 
         $nightDate = $night->date->toDateString();
-        $posted = ($this->postUnitPolicyFee)($actor, $unit, $policy, $fee, __('No-show fee, night of :date', ['date' => $nightDate]), 'no_show', $businessDate->toDateString(), 'no_show_night:'.$night->id, $nightDate);
+        $posted = ($this->postUnitPolicyFee)($actor, $unit, $policy, $fee, __('No-show fee, night of :date', ['date' => $night->date->format('j M Y')]), 'no_show', $businessDate->toDateString(), 'no_show_night:'.$night->id, $nightDate);
 
         return $posted->isRefused() ? $posted : $posted->line();
     }

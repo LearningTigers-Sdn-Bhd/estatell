@@ -82,7 +82,8 @@ test('the audit charges the missed night and keeps the rest of the stay held', f
     expect($unit->status)->toBe(UnitStatus::Confirmed)
         ->and($unit->nights()->where('no_show', true)->pluck('date')->map->toDateString()->all())->toBe(['2026-10-12'])
         ->and($unit->nights()->whereNull('room_id')->exists())->toBeFalse()
-        ->and(noShowFeeLines())->toBe(['2026-10-12/60.00']);
+        ->and(noShowFeeLines())->toBe(['2026-10-12/60.00'])
+        ->and(FolioLine::query()->where('idempotency_key', 'like', 'no_show_night:%')->value('description'))->toBe('No-show fee, night of 12 Oct 2026');
 });
 
 test('the last missed night marks the unit as a no-show with one fee per night', function () {
