@@ -16,7 +16,9 @@ export type BlogPostPreviewValues = {
 
 /**
  * The editor's Preview rail: a lite copy of the public post page, then how the post shows in search results. Empty
- * search fields fall back to the title and the excerpt, as on the public page.
+ * search fields fall back to the title and the excerpt, as on the public page. Every part has a fixed size (a 16:9 cover
+ * frame, two lines for the title and the excerpt, a 20rem text box that scrolls inside), so typing, a new cover or new
+ * text never moves the rail.
  */
 export function BlogPostPreview({
     values,
@@ -48,47 +50,49 @@ export function BlogPostPreview({
             />
             <div className="flex flex-col gap-5 pb-2">
                 <article className="overflow-hidden rounded-lg border bg-background">
-                    {coverUrl ? (
-                        <img
-                            src={coverUrl}
-                            alt=""
-                            className="aspect-video w-full object-cover"
-                        />
-                    ) : (
-                        <div className="flex aspect-video flex-col items-center justify-center gap-2 bg-muted text-sm text-muted-foreground">
-                            <ImageIcon className="size-5" />
-                            No cover image
-                        </div>
-                    )}
+                    <div className="relative aspect-video bg-muted">
+                        {coverUrl ? (
+                            <img
+                                src={coverUrl}
+                                alt=""
+                                className="absolute inset-0 size-full object-cover"
+                            />
+                        ) : (
+                            <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-sm text-muted-foreground">
+                                <ImageIcon className="size-5" />
+                                No cover image
+                            </div>
+                        )}
+                    </div>
                     <div className="flex flex-col gap-3 p-4">
                         <p className="text-xs text-muted-foreground">
                             Estatell Team · {date}
                         </p>
-                        <h2 className="text-xl font-semibold tracking-tight text-balance">
+                        <h2 className="line-clamp-2 min-h-[2lh] text-xl font-semibold tracking-tight">
                             {values.title || 'Untitled post'}
                         </h2>
-                        {values.excerpt && (
-                            <p className="text-sm text-muted-foreground">
-                                {values.excerpt}
-                            </p>
-                        )}
+                        <p className="line-clamp-2 min-h-[2lh] text-sm text-muted-foreground">
+                            {values.excerpt}
+                        </p>
                         <Separator />
-                        {values.bodyHtml ? (
-                            <div
-                                className={cn(
-                                    'typeset typeset-blog transition-opacity',
-                                    loading && 'opacity-60',
-                                )}
-                                // The server renders this from Markdown with raw HTML stripped and unsafe links dropped.
-                                dangerouslySetInnerHTML={{
-                                    __html: values.bodyHtml,
-                                }}
-                            />
-                        ) : (
-                            <p className="text-sm text-muted-foreground">
-                                No text yet.
-                            </p>
-                        )}
+                        <div className="h-80 overflow-y-auto">
+                            {values.bodyHtml ? (
+                                <div
+                                    className={cn(
+                                        'typeset typeset-blog transition-opacity',
+                                        loading && 'opacity-60',
+                                    )}
+                                    // The server renders this from Markdown with raw HTML stripped and unsafe links dropped.
+                                    dangerouslySetInnerHTML={{
+                                        __html: values.bodyHtml,
+                                    }}
+                                />
+                            ) : (
+                                <p className="text-sm text-muted-foreground">
+                                    No text yet.
+                                </p>
+                            )}
+                        </div>
                     </div>
                 </article>
 
@@ -101,7 +105,7 @@ export function BlogPostPreview({
                         <p className="line-clamp-1 font-medium">
                             {values.seoTitle || values.title}
                         </p>
-                        <p className="line-clamp-2 text-sm text-muted-foreground">
+                        <p className="line-clamp-2 min-h-[2lh] text-sm text-muted-foreground">
                             {values.seoDescription || values.excerpt}
                         </p>
                     </div>

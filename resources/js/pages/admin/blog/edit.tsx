@@ -21,9 +21,11 @@ import { PageHeader } from '@/components/pms/page-header';
 import { PanelHeading } from '@/components/pms/panel-heading';
 import { SaveBar } from '@/components/pms/save-bar';
 import { StatusBadge } from '@/components/pms/status-badge';
+import { SummaryToggle } from '@/components/pms/summary-toggle';
 import { TabLinks, withTabCrumb } from '@/components/pms/tab-links';
 import type { TabLink } from '@/components/pms/tab-links';
 import { UnsavedChangesDialog } from '@/components/pms/unsaved-changes-dialog';
+import { useSummaryHidden } from '@/components/pms/use-summary-hidden';
 import { Workspace } from '@/components/pms/workspace';
 import { Button } from '@/components/ui/button';
 import {
@@ -73,6 +75,9 @@ type Post = App.Data.Platform.AdminBlogPostData;
 
 type Tab = 'details' | 'content';
 
+/** Whether the Preview rail is hidden. The page holds it, so a tab switch keeps it without a flash. */
+type PreviewRail = { hidden: boolean; toggle: () => void };
+
 const FORM_ID = 'blog-post-form';
 
 /** How long typing must pause before the preview asks the server for the text's HTML. */
@@ -110,7 +115,8 @@ function savedPreview(post: Post): BlogPostPreviewValues {
 
 /**
  * What both tabs share: the header with Publish and Delete, the tab bar, and the Workspace with the Preview rail. Publish
- * and Move to draft are off while the open tab has unsaved changes.
+ * and Move to draft are off while the open tab has unsaved changes. The toggle after the tabs hides the preview; one
+ * choice, kept in the browser, serves both tabs.
  */
 function BlogPostShell({
     post,
@@ -119,11 +125,13 @@ function BlogPostShell({
     dirty,
     previewValues,
     previewLoading = false,
+    preview,
     children,
 }: {
     post: Post;
     tab: Tab;
     blogUrl: string;
+    preview: PreviewRail;
     dirty: boolean;
     previewValues: BlogPostPreviewValues;
     previewLoading?: boolean;
@@ -210,10 +218,20 @@ function BlogPostShell({
                     panelWidth="full"
                     className="flex flex-col gap-4 lg:min-h-0 lg:flex-1"
                     panelClassName="flex flex-col lg:min-h-0 lg:flex-1"
+                    trailing={
+                        <div className="ml-auto">
+                            <SummaryToggle
+                                name="preview"
+                                hidden={preview.hidden}
+                                onToggle={preview.toggle}
+                            />
+                        </div>
+                    }
                 >
                     <Workspace
                         asideLabel="Preview"
                         asideWidth="wide"
+                        hideAside={preview.hidden}
                         aside={
                             <BlogPostPreview
                                 values={previewValues}
@@ -280,10 +298,18 @@ function BlogPostSaveBar({
 }
 
 /**
- * The Details tab: title, excerpt, cover, URL and search fields. The cover saves on its own as soon as it is cropped;
+ * The Details tab: cover, title, excerpt, URL and search fields. The cover saves on its own as soon as it is cropped;
  * the rest saves from the floating Save bar.
  */
-function BlogPostDetails({ post, blogUrl }: { post: Post; blogUrl: string }) {
+function BlogPostDetails({
+    post,
+    blogUrl,
+    preview,
+}: {
+    post: Post;
+    blogUrl: string;
+    preview: PreviewRail;
+}) {
     const saved = {
         title: post.title,
         slug: post.slug,
@@ -307,6 +333,7 @@ function BlogPostDetails({ post, blogUrl }: { post: Post; blogUrl: string }) {
                 post={post}
                 tab="details"
                 blogUrl={blogUrl}
+                preview={preview}
                 dirty={dirty}
                 previewValues={{
                     title: data.title,
@@ -318,6 +345,12 @@ function BlogPostDetails({ post, blogUrl }: { post: Post; blogUrl: string }) {
                 }}
             >
                 <div className="flex flex-col gap-6">
+                    <BlogCoverCard
+                        postId={post.id}
+                        coverUrl={post.coverUrl}
+                        coverOriginalUrl={post.coverOriginalUrl}
+                    />
+
                     <form
                         id={FORM_ID}
                         className="flex flex-col gap-5"
@@ -372,12 +405,6 @@ function BlogPostDetails({ post, blogUrl }: { post: Post; blogUrl: string }) {
                             </Field>
                         </div>
                     </form>
-
-                    <BlogCoverCard
-                        postId={post.id}
-                        coverUrl={post.coverUrl}
-                        coverOriginalUrl={post.coverOriginalUrl}
-                    />
 
                     <section className="flex flex-col gap-4">
                         <PanelHeading
@@ -546,10 +573,12 @@ function BlogPostContent({
     post,
     blogUrl,
     imageMaxKb,
+    preview,
 }: {
     post: Post;
     blogUrl: string;
     imageMaxKb: number;
+    preview: PreviewRail;
 }) {
     const form = useForm({ body_markdown: post.bodyMarkdown });
     const { data, errors } = form;
@@ -570,6 +599,7 @@ function BlogPostContent({
                 post={post}
                 tab="content"
                 blogUrl={blogUrl}
+                preview={preview}
                 dirty={dirty}
                 previewValues={{ ...savedPreview(post), bodyHtml: body.html }}
                 previewLoading={body.stale}
@@ -659,6 +689,10 @@ export default function BlogPostEdit({
     imageMaxKb: number;
 }) {
     const key = `${post.id}-${post.updatedAt}`;
+    const [previewHidden, togglePreview] = useSummaryHidden(
+        'blog.preview-hidden',
+    );
+    const preview = { hidden: previewHidden, toggle: togglePreview };
 
     return tab === 'content' ? (
         <BlogPostContent
@@ -666,9 +700,15 @@ export default function BlogPostEdit({
             post={post}
             blogUrl={blogUrl}
             imageMaxKb={imageMaxKb}
+            preview={preview}
         />
     ) : (
-        <BlogPostDetails key={key} post={post} blogUrl={blogUrl} />
+        <BlogPostDetails
+            key={key}
+            post={post}
+            blogUrl={blogUrl}
+            preview={preview}
+        />
     );
 }
 

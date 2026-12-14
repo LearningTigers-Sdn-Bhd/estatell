@@ -160,7 +160,7 @@ export function BlogCoverCard({
                     }}
                 />
                 {coverUrl ? (
-                    <div className="group relative flex aspect-video items-center justify-center overflow-hidden rounded-xl border bg-muted">
+                    <div className="group relative flex aspect-video w-full max-w-sm items-center justify-center overflow-hidden rounded-xl border bg-muted">
                         <img
                             src={coverUrl}
                             alt="Cover image"
@@ -188,7 +188,7 @@ export function BlogCoverCard({
                 ) : (
                     <button
                         type="button"
-                        className="flex aspect-video w-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-muted-foreground/40 bg-card text-muted-foreground transition-colors outline-none hover:border-muted-foreground/70 hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+                        className="flex aspect-video w-full max-w-sm flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-muted-foreground/40 bg-card text-muted-foreground transition-colors outline-none hover:border-muted-foreground/70 hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
                         onClick={pickFile}
                     >
                         <Upload className="size-5" />
