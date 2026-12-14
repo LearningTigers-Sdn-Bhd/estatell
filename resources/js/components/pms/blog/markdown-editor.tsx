@@ -1,11 +1,15 @@
 import { useHttp } from '@inertiajs/react';
 import Image from '@tiptap/extension-image';
+import { TaskItem, TaskList } from '@tiptap/extension-list';
+import { TableKit } from '@tiptap/extension-table';
 import { Markdown } from '@tiptap/markdown';
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
 import type { Editor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import {
     Bold,
+    Check,
+    ChevronDown,
     Code,
     Heading2,
     Heading3,
@@ -13,30 +17,43 @@ import {
     Italic,
     Link2,
     List,
+    ListChecks,
     ListOrdered,
+    Maximize2,
+    Minimize2,
     Minus,
+    Pilcrow,
     Quote,
     Redo2,
+    RemoveFormatting,
     SquareCode,
     Strikethrough,
+    Table,
     Undo2,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import {
     Popover,
     PopoverContent,
     PopoverTrigger,
 } from '@/components/ui/popover';
-import { Separator } from '@/components/ui/separator';
 import { Spinner } from '@/components/ui/spinner';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import { toast } from '@/components/ui/toast';
 import { Toggle } from '@/components/ui/toggle';
+import { cn } from '@/lib/utils';
 
 type Mode = 'rich' | 'markdown';
 
@@ -65,6 +82,11 @@ function ToolbarToggle({
             <Icon />
         </Toggle>
     );
+}
+
+/** A thin line between groups of buttons, as tall as the icons. */
+function ToolbarDivider() {
+    return <span aria-hidden className="mx-1.5 h-4 w-px shrink-0 bg-border" />;
 }
 
 /** The link button: a small popover that sets, changes or removes the link on the selected text. */
@@ -220,6 +242,156 @@ function ImageButton({
     );
 }
 
+type TextStyle = 'paragraph' | 'heading' | 'subheading';
+
+const TEXT_STYLES: { value: TextStyle; label: string; icon: LucideIcon }[] = [
+    { value: 'paragraph', label: 'Paragraph', icon: Pilcrow },
+    { value: 'heading', label: 'Heading', icon: Heading2 },
+    { value: 'subheading', label: 'Subheading', icon: Heading3 },
+];
+
+/**
+ * The style of the block the cursor is in. Paragraph turns a heading back into body text. In a list, quote or code
+ * block it still shows the style of the text inside it.
+ */
+function TextStyleMenu({
+    editor,
+    current,
+}: {
+    editor: Editor;
+    current: TextStyle;
+}) {
+    const active =
+        TEXT_STYLES.find((style) => style.value === current) ?? TEXT_STYLES[0];
+    const apply = (style: TextStyle) => {
+        const chain = editor.chain().focus();
+
+        if (style === 'paragraph') {
+            chain.setParagraph().run();
+        } else {
+            chain.setHeading({ level: style === 'heading' ? 2 : 3 }).run();
+        }
+    };
+
+    return (
+        <DropdownMenu>
+            <DropdownMenuTrigger
+                render={
+                    <Button
+                        variant="ghost"
+                        size="sm"
+                        className="w-32 justify-between"
+                        aria-label={`Text style: ${active.label}`}
+                    />
+                }
+            >
+                {active.label}
+                <ChevronDown data-icon="inline-end" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-44">
+                {TEXT_STYLES.map((style) => (
+                    <DropdownMenuItem
+                        key={style.value}
+                        onClick={() => apply(style.value)}
+                    >
+                        <style.icon />
+                        {style.label}
+                        {style.value === current && (
+                            <Check className="ml-auto" />
+                        )}
+                    </DropdownMenuItem>
+                ))}
+            </DropdownMenuContent>
+        </DropdownMenu>
+    );
+}
+
+/**
+ * Add a table, or change the one the cursor is in. A Markdown table has one header row and plain text cells, so the
+ * menu offers rows and columns only, no merged cells.
+ */
+function TableMenu({ editor, inTable }: { editor: Editor; inTable: boolean }) {
+    const run = () => editor.chain().focus();
+
+    return (
+        <DropdownMenu>
+            <DropdownMenuTrigger
+                render={
+                    <Toggle
+                        size="sm"
+                        aria-label="Table"
+                        title="Table"
+                        pressed={inTable}
+                    />
+                }
+            >
+                <Table />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-48">
+                <DropdownMenuItem
+                    disabled={inTable}
+                    onClick={() =>
+                        run()
+                            .insertTable({
+                                rows: 3,
+                                cols: 3,
+                                withHeaderRow: true,
+                            })
+                            .run()
+                    }
+                >
+                    Add table
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                    disabled={!inTable}
+                    onClick={() => run().addRowBefore().run()}
+                >
+                    Add row above
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                    disabled={!inTable}
+                    onClick={() => run().addRowAfter().run()}
+                >
+                    Add row below
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                    disabled={!inTable}
+                    onClick={() => run().addColumnBefore().run()}
+                >
+                    Add column left
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                    disabled={!inTable}
+                    onClick={() => run().addColumnAfter().run()}
+                >
+                    Add column right
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                    disabled={!inTable}
+                    onClick={() => run().deleteRow().run()}
+                >
+                    Delete row
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                    disabled={!inTable}
+                    onClick={() => run().deleteColumn().run()}
+                >
+                    Delete column
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                    variant="destructive"
+                    disabled={!inTable}
+                    onClick={() => run().deleteTable().run()}
+                >
+                    Delete table
+                </DropdownMenuItem>
+            </DropdownMenuContent>
+        </DropdownMenu>
+    );
+}
+
 function Toolbar({
     editor,
     uploadUrl,
@@ -236,8 +408,13 @@ function Toolbar({
             italic: current.isActive('italic'),
             strike: current.isActive('strike'),
             code: current.isActive('code'),
-            h2: current.isActive('heading', { level: 2 }),
-            h3: current.isActive('heading', { level: 3 }),
+            textStyle: (current.isActive('heading', { level: 2 })
+                ? 'heading'
+                : current.isActive('heading', { level: 3 })
+                  ? 'subheading'
+                  : 'paragraph') as TextStyle,
+            task: current.isActive('taskList'),
+            table: current.isActive('table'),
             bullet: current.isActive('bulletList'),
             ordered: current.isActive('orderedList'),
             quote: current.isActive('blockquote'),
@@ -253,21 +430,10 @@ function Toolbar({
         <div
             role="toolbar"
             aria-label="Formatting"
-            className="flex flex-wrap items-center gap-1 border-b p-1.5"
+            className="flex flex-wrap items-center gap-0.5 border-b px-2 py-1"
         >
-            <ToolbarToggle
-                icon={Heading2}
-                label="Heading"
-                pressed={state.h2}
-                onPress={() => run().toggleHeading({ level: 2 }).run()}
-            />
-            <ToolbarToggle
-                icon={Heading3}
-                label="Subheading"
-                pressed={state.h3}
-                onPress={() => run().toggleHeading({ level: 3 }).run()}
-            />
-            <Separator orientation="vertical" className="mx-1 h-5" />
+            <TextStyleMenu editor={editor} current={state.textStyle} />
+            <ToolbarDivider />
             <ToolbarToggle
                 icon={Bold}
                 label="Bold"
@@ -293,7 +459,7 @@ function Toolbar({
                 onPress={() => run().toggleCode().run()}
             />
             <LinkButton editor={editor} active={state.link} />
-            <Separator orientation="vertical" className="mx-1 h-5" />
+            <ToolbarDivider />
             <ToolbarToggle
                 icon={List}
                 label="Bulleted list"
@@ -305,6 +471,12 @@ function Toolbar({
                 label="Numbered list"
                 pressed={state.ordered}
                 onPress={() => run().toggleOrderedList().run()}
+            />
+            <ToolbarToggle
+                icon={ListChecks}
+                label="Task list"
+                pressed={state.task}
+                onPress={() => run().toggleTaskList().run()}
             />
             <ToolbarToggle
                 icon={Quote}
@@ -324,7 +496,14 @@ function Toolbar({
                 onPress={() => run().setHorizontalRule().run()}
             />
             <ImageButton editor={editor} uploadUrl={uploadUrl} maxKb={maxKb} />
-            <Separator orientation="vertical" className="mx-1 h-5" />
+            <TableMenu editor={editor} inTable={state.table} />
+            <ToolbarDivider />
+            <ToolbarToggle
+                icon={RemoveFormatting}
+                label="Clear formatting"
+                onPress={() => run().unsetAllMarks().clearNodes().run()}
+            />
+            <ToolbarDivider />
             <ToolbarToggle
                 icon={Undo2}
                 label="Undo"
@@ -342,9 +521,29 @@ function Toolbar({
 }
 
 /**
+ * The words a reader sees in the Markdown: image and link addresses are left out, and so are tokens with no letter or
+ * digit (list markers, `---`, `#`).
+ */
+function countWords(markdown: string): number {
+    return markdown
+        .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+        .replace(/\]\([^)]*\)/g, ' ')
+        .split(/\s+/)
+        .filter((token) => /[\p{L}\p{N}]/u.test(token)).length;
+}
+
+function formatWords(count: number): string {
+    return `${count.toLocaleString('en-MY')} ${count === 1 ? 'word' : 'words'}`;
+}
+
+/**
  * The post body. Markdown is the only format: the Rich text tab edits it through Tiptap and the Markdown tab edits the
  * text itself. Switching tabs carries the text across. `onChange` gets Markdown only when the writer changes something,
  * so opening a post never marks it as changed. `label` sits on the left of the tab row.
+ *
+ * Fullscreen covers the window with the editor, the text centred at the public page's 80ch measure. It is a layer in the
+ * page (z-40), not the browser's fullscreen, so the toolbar menus and the Save bar (z-50) still show above it. Esc
+ * leaves it, unless the Esc closed a menu first.
  */
 export function MarkdownEditor({
     id,
@@ -364,14 +563,38 @@ export function MarkdownEditor({
     invalid?: boolean;
 }) {
     const [mode, setMode] = useState<Mode>('rich');
+    const [fullscreen, setFullscreen] = useState(false);
+
+    useEffect(() => {
+        if (!fullscreen) {
+            return;
+        }
+
+        // On window, so it runs after Base UI's document listener, which prevents the Esc that closes an open menu.
+        const leave = (event: KeyboardEvent) => {
+            if (event.key === 'Escape' && !event.defaultPrevented) {
+                setFullscreen(false);
+            }
+        };
+
+        window.addEventListener('keydown', leave);
+
+        return () => window.removeEventListener('keydown', leave);
+    }, [fullscreen]);
     const editor = useEditor({
         extensions: [
             StarterKit.configure({
                 heading: { levels: [2, 3] },
                 link: { openOnClick: false, autolink: true },
+                // Markdown has no underline, so the saved post would lose it.
+                underline: false,
             }),
             Image,
-            Markdown,
+            TaskList,
+            TaskItem.configure({ nested: true }),
+            // Markdown cannot keep column widths.
+            TableKit.configure({ table: { resizable: false } }),
+            Markdown.configure({ markedOptions: { gfm: true } }),
         ],
         content: value,
         contentType: 'markdown',
@@ -379,7 +602,7 @@ export function MarkdownEditor({
         editorProps: {
             attributes: {
                 id,
-                class: 'typeset typeset-blog min-h-96 px-4 py-3 outline-none',
+                class: 'typeset typeset-blog min-h-full px-4 py-3 outline-none',
                 'aria-label': 'Post text',
                 ...(invalid ? { 'aria-invalid': 'true' } : {}),
             },
@@ -399,50 +622,91 @@ export function MarkdownEditor({
     };
 
     return (
-        <div className="flex flex-col gap-2">
+        <div
+            className={cn(
+                'flex flex-col gap-2',
+                fullscreen
+                    ? 'fixed inset-0 z-40 bg-background p-4'
+                    : 'lg:min-h-0 lg:flex-1',
+            )}
+        >
             <div className="flex items-center justify-between gap-3">
                 {label}
-                <Tabs
-                    value={mode}
-                    onValueChange={(next) => switchTo(next as Mode)}
-                >
-                    <TabsList>
-                        <TabsTrigger value="rich">Rich text</TabsTrigger>
-                        <TabsTrigger value="markdown">Markdown</TabsTrigger>
-                    </TabsList>
-                </Tabs>
+                <div className="flex items-center gap-2">
+                    <Tabs
+                        value={mode}
+                        onValueChange={(next) => switchTo(next as Mode)}
+                    >
+                        <TabsList>
+                            <TabsTrigger value="rich">Rich text</TabsTrigger>
+                            <TabsTrigger value="markdown">Markdown</TabsTrigger>
+                        </TabsList>
+                    </Tabs>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        aria-label={
+                            fullscreen ? 'Leave fullscreen' : 'Fullscreen'
+                        }
+                        title={
+                            fullscreen ? 'Leave fullscreen (Esc)' : 'Fullscreen'
+                        }
+                        aria-pressed={fullscreen}
+                        onClick={() => setFullscreen((open) => !open)}
+                    >
+                        {fullscreen ? <Minimize2 /> : <Maximize2 />}
+                    </Button>
+                </div>
             </div>
-            {mode === 'rich' ? (
-                <div
-                    className="overflow-hidden rounded-lg border bg-background aria-invalid:border-destructive"
-                    aria-invalid={invalid}
-                >
-                    {editor ? (
+            <div
+                className={cn(
+                    'flex flex-col overflow-hidden rounded-lg border bg-background focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 aria-invalid:border-destructive',
+                    fullscreen
+                        ? 'min-h-0 flex-1'
+                        : 'h-[36rem] lg:h-auto lg:min-h-80 lg:flex-1',
+                )}
+                aria-invalid={invalid}
+            >
+                {mode === 'rich' ? (
+                    editor ? (
                         <>
                             <Toolbar
                                 editor={editor}
                                 uploadUrl={uploadUrl}
                                 maxKb={imageMaxKb}
                             />
-                            <EditorContent editor={editor} />
+                            <EditorContent
+                                editor={editor}
+                                className={cn(
+                                    'min-h-0 flex-1 overflow-y-auto',
+                                    fullscreen &&
+                                        '[&_.ProseMirror]:mx-auto [&_.ProseMirror]:max-w-[80ch]',
+                                )}
+                            />
                         </>
                     ) : (
-                        <div className="flex min-h-96 items-center justify-center">
+                        <div className="flex flex-1 items-center justify-center">
                             <Spinner />
                         </div>
-                    )}
+                    )
+                ) : (
+                    <Textarea
+                        id={id}
+                        value={value}
+                        onChange={(event) => onChange(event.target.value)}
+                        className={cn(
+                            'min-h-0 flex-1 resize-none rounded-none border-0 font-mono text-sm shadow-none focus-visible:ring-0',
+                            fullscreen && 'w-full max-w-[80ch] self-center',
+                        )}
+                        aria-label="Post text in Markdown"
+                        aria-invalid={invalid}
+                    />
+                )}
+                <div className="flex justify-end border-t px-3 py-1.5 text-xs text-muted-foreground tabular-nums">
+                    {formatWords(countWords(value))}
                 </div>
-            ) : (
-                <Textarea
-                    id={id}
-                    value={value}
-                    onChange={(event) => onChange(event.target.value)}
-                    rows={24}
-                    className="font-mono text-sm"
-                    aria-label="Post text in Markdown"
-                    aria-invalid={invalid}
-                />
-            )}
+            </div>
         </div>
     );
 }

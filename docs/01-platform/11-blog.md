@@ -16,7 +16,7 @@ Platform admins write posts for the public blog at `/blog`. Posts help hotel own
 | `.md` files   | Import (front matter fills the fields) and export                                                |
 | Who edits     | Platform admins only                                                                             |
 | Delete        | A real delete, like contact enquiries. Nothing points at a post, so no soft delete.              |
-| Later         | Tables in the editor, tags or categories, scheduled publishing, translations                     |
+| Later         | Tags or categories, scheduled publishing, translations                                           |
 
 ## Data
 
@@ -92,7 +92,8 @@ Platform admins only (`can:admin`). Every write route carries `support.2fa`. The
 
 - Header, on both tabs: title, status badge, back to Blog, **Publish** or **Move to draft** (off while the open tab has unsaved changes), and ⋯ › Delete post.
 - **Details** tab: **Post** (Title and Excerpt), **Cover image**, built like the property logo: a dashed 16:9 tile picks a JPEG, PNG or WebP (up to 10 MB), the shared `ImageCropDialog` crops it to 16:9 at 1600 px wide and uploads it at once; a saved cover shows View, Edit (re-crops the original, `coverOriginalUrl`) and Delete (AlertDialog) on hover. Then **Address and search**: URL (a `/blog/` addon on the left; locked once published), Search title (a character count addon on the right, 70 characters, empty uses the title) and Search description (an addon below a divider holds the hint on the left and the character count on the right, 160 characters, empty uses the excerpt).
-- **Content** tab: the Text label and its two modes share one row (label left, modes right): **Rich text** (Tiptap with a toolbar: heading, subheading, bold, italic, strikethrough, inline code, link, bulleted and numbered lists, quote, code block, divider, image, undo, redo) and **Markdown** (a plain textarea). Both edit the same Markdown. Opening a post never marks it as changed.
+- **Content** tab: the Text label and its two modes share one row (label left, modes right): **Rich text** (Tiptap with a toolbar: a text style menu with Paragraph, Heading and Subheading; bold, italic, strikethrough, inline code, link; bulleted, numbered and task lists, quote, code block, divider, image, table; clear formatting; undo, redo) and **Markdown** (a plain textarea). Both edit the same Markdown. Opening a post never marks it as changed. The text box fills the panel height (at least 20rem; 36rem below `lg`) and scrolls inside, with a word count in its footer. A **Fullscreen** button after the modes covers the window with the editor (a z-40 layer in the page, so the toolbar menus and the Save bar still show), with the text centred at 80ch; the button or Esc leaves it.
+- Only what Markdown can keep is offered. Underline (on in StarterKit by default) is switched off. The Table menu adds a 3 by 3 table with a header row and adds or deletes rows and columns; no merged cells and no column widths, because a GFM table cannot hold them.
 - Rail, on both tabs: **Preview** (28rem), a lite copy of the public post page: the cover, "Estatell Team" and the date, title, excerpt and the text in `typeset typeset-blog`. Below it, **In search results**: the address, the search title and the search description, with the same fallbacks as the public page. It shows the open tab's unsaved changes and the other tab's saved values. On the Content tab the text is rendered by the server (`admin.blog.preview`, the same `BlogMarkdown` as a save) 400 ms after typing stops, as on Settings › Emails, so the preview matches the public page.
 - The floating Save bar and the unsaved changes guard on each tab, as on Settings › Emails. Leaving a tab with unsaved changes asks first.
 - An inline image gets the file name as its alt text.
@@ -100,7 +101,7 @@ Platform admins only (`can:admin`). Every write route carries `support.2fa`. The
 
 Text styles come from shadcn Typeset: `resources/css/typeset.css` (copied unchanged from shadcn, so an update is a plain copy) and the `.typeset-blog` preset in `resources/css/app.css` (from the shadcn Typeset builder: Geist headings, Instrument Sans text, JetBrains Mono code, 16 px, leading 1.75, 2em between blocks; plus emerald links, tight headings and task lists without bullets). The editor and the public post both use `typeset typeset-blog`, so they look the same. Change the look in the preset, not in `typeset.css`.
 
-Inline images stay with the post until it is deleted, even when the text no longer uses them. The editor page loads Tiptap in its own chunk (about 160 kB gzipped), and only on the Content tab; no other page loads it.
+Inline images stay with the post until it is deleted, even when the text no longer uses them. The editor page loads Tiptap in its own chunk (about 172 kB gzipped), and only on the Content tab; no other page loads it.
 
 ## Import and export (planned)
 
@@ -132,4 +133,4 @@ Status on 2026-12-14:
 
 - The migration ran on the local dev database.
 - Not checked in a browser yet. Restart `npm run dev` first (Tiptap was installed while it ran), then try `/admin/blog`.
-- Open, later: alt text for inline images (today the file name), removing inline images the text no longer uses, tables in the editor.
+- Open, later: alt text for inline images (today the file name), removing inline images the text no longer uses.

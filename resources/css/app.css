@@ -751,5 +751,26 @@ body:has([data-pos-register]) [data-slot='toast-viewport'] {
         img.ProseMirror-selectednode {
             @apply ring-2 ring-ring;
         }
+
+        /* The editor's task lists (Tiptap markup); the public page uses the GFM markup above. */
+        ul[data-type='taskList'] {
+            @apply list-none ps-0;
+        }
+
+        ul[data-type='taskList'] > li {
+            @apply flex items-start gap-2;
+        }
+
+        ul[data-type='taskList'] > li > label {
+            @apply mt-[0.4em] select-none;
+        }
+
+        ul[data-type='taskList'] > li > div {
+            @apply min-w-0 flex-1;
+        }
+
+        :is(td, th).selectedCell {
+            @apply bg-muted;
+        }
     }
 }
