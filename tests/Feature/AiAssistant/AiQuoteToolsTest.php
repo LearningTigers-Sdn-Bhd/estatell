@@ -215,7 +215,7 @@ test('CheckRoomsAndPrices offers room sets and the age note when no single room 
     $typeId = $setup['type']->id;
 
     expect($result['rooms'])->toBe([])
-        ->and($result['age_note'])->toBe('Guests 12 and up count as adults.')
+        ->and($result['age_note'])->toBe('Guests aged 12 and above count as adults, so your child counts as an adult.')
         ->and($result['note'])->toContain('room sets')
         ->and($result['room_sets'])->toBe([[
             'name' => '2× Deluxe Double',
@@ -234,9 +234,10 @@ test('CheckRoomsAndPrices offers room sets and the age note when no single room 
 test('the age note names no cut-off for an age between two groups, and every age without groups', function () {
     $setup = conciergeQuoteSetup();
     $tool = app(CheckRoomsAndPrices::class, ['property' => $setup['property']]);
-    $note = fn (): ?string => json_decode((string) $tool->handle(new ToolRequest(quoteToolInput(['adults' => 1, 'child_ages' => [8]]))), true)['age_note'];
+    $note = fn (array $ages = [8]): ?string => json_decode((string) $tool->handle(new ToolRequest(quoteToolInput(['adults' => 1, 'child_ages' => $ages]))), true)['age_note'];
 
-    expect($note())->toBe('This hotel counts guests of every age as adults.');
+    expect($note())->toBe('Guests of every age count as adults, so your child counts as an adult.')
+        ->and($note([8, 10]))->toBe('Guests of every age count as adults, so your children count as adults.');
 
     PropertyAgeGroup::factory()->for($setup['property'])->create(['label' => 'Infant', 'min_age' => 0, 'max_age' => 3]);
     PropertyAgeGroup::factory()->for($setup['property'])->create(['label' => 'Teen', 'min_age' => 12, 'max_age' => 17]);

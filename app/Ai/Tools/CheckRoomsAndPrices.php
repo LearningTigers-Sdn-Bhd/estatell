@@ -51,7 +51,7 @@ class CheckRoomsAndPrices implements Tool
             .'It needs the number of adults: if the guest gave none, or only a total ("4 people", "my family"), ask how many adults and whether any children are coming. When the guest gives a number of adults, take it that no children are coming unless they say so. '
             .'Any baby, infant, toddler, kid, child, son or daughter (anak, bayi, budak, 小孩, 宝宝) means children are coming: ask the age of each in one short question, then pass child_ages. '
             .'Then offer the guest the rooms it returns. When rooms is empty but room_sets is not, no single room fits the party: offer the room sets. When both are empty, follow the note. '
-            .'When age_note is set, repeat it once as it is written. '
+            .'When age_note is set, repeat it once as it is written, and add nothing about who counts as an adult. '
             .'When a room has current_choice, it is the room and plan of the link already sent: show it first as "Your current choice" with its price and ask the guest to reply yes to keep it, then list the others under "Or pick another". When current_choice_unavailable is set, first say that room and plan is not free, then list the others. '
             .'To book one, use SendQuoteLink with its room_type_id and rate_plan_id and the same adults and child_ages. To book a room set, pass the room_type_id of every room of the set as room_type_ids instead.';
     }
@@ -154,10 +154,18 @@ class CheckRoomsAndPrices implements Tool
         $from = $this->ages->adultsFrom($this->property);
 
         return match (true) {
-            $from === null => 'This hotel counts guests of every age as adults.',
-            min($countedAsAdults) >= $from => "Guests {$from} and up count as adults.",
+            $from === null => 'Guests of every age count as adults, so '.$this->whoCounts($countedAsAdults),
+            min($countedAsAdults) >= $from => "Guests aged {$from} and above count as adults, so ".$this->whoCounts($countedAsAdults),
             default => null,
         };
+    }
+
+    /**
+     * @param  non-empty-list<int>  $countedAsAdults
+     */
+    private function whoCounts(array $countedAsAdults): string
+    {
+        return count($countedAsAdults) === 1 ? 'your child counts as an adult.' : 'your children count as adults.';
     }
 
     private function currentName(ConciergeQuote $current): string
