@@ -1,4 +1,4 @@
-import { Head, Link, router, useForm, useHttp } from '@inertiajs/react';
+import { Head, router, useForm, useHttp } from '@inertiajs/react';
 import {
     CalendarX,
     Download,
@@ -20,8 +20,6 @@ import { BlogPostPreview } from '@/components/pms/blog/blog-post-preview';
 import type { BlogPostPreviewValues } from '@/components/pms/blog/blog-post-preview';
 import { DeleteBlogPostDialog } from '@/components/pms/blog/delete-blog-post-dialog';
 import { formatDate } from '@/components/pms/date-text';
-import { EnumSelect } from '@/components/pms/enum-select';
-import type { EnumOption } from '@/components/pms/enum-select';
 import { ImportBlogPostDialog } from '@/components/pms/blog/import-blog-post-dialog';
 import { PublishBlogPostDialog } from '@/components/pms/blog/publish-blog-post-dialog';
 import { OptionalBadge } from '@/components/pms/optional-badge';
@@ -31,6 +29,7 @@ import { SaveBar } from '@/components/pms/save-bar';
 import { StatusBadge } from '@/components/pms/status-badge';
 import { SummaryToggle } from '@/components/pms/summary-toggle';
 import { TabLinks, withTabCrumb } from '@/components/pms/tab-links';
+import { TransportPicker } from '@/components/pms/transport-picker';
 import type { TabLink } from '@/components/pms/tab-links';
 import { UnsavedChangesDialog } from '@/components/pms/unsaved-changes-dialog';
 import { useSummaryHidden } from '@/components/pms/use-summary-hidden';
@@ -60,6 +59,7 @@ import {
 import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
+import type { TransportPick, TransportPickOption } from '@/lib/transport-picks';
 import { dashboard } from '@/routes/admin';
 import {
     content,
@@ -70,7 +70,6 @@ import {
     unpublish,
     update,
 } from '@/routes/admin/blog';
-import { index as categoriesIndex } from '@/routes/admin/blog/categories';
 import { update as updateContent } from '@/routes/admin/blog/content';
 import { store as storeImage } from '@/routes/admin/blog/images';
 
@@ -80,6 +79,9 @@ const MarkdownEditor = lazy(() =>
         default: module.MarkdownEditor,
     })),
 );
+
+/** A category the Category picker lists. */
+type BlogCategoryOption = { id: number; name: string };
 
 type Post = App.Data.Platform.AdminBlogPostData;
 
@@ -381,12 +383,12 @@ function BlogPostSaveBar({
 function BlogPostDetails({
     post,
     blogUrl,
-    categoryOptions,
+    categories,
     preview,
 }: {
     post: Post;
     blogUrl: string;
-    categoryOptions: EnumOption[];
+    categories: BlogCategoryOption[];
     preview: PreviewRail;
 }) {
     const saved = {
@@ -395,11 +397,24 @@ function BlogPostDetails({
         excerpt: post.excerpt,
         blog_category_id:
             post.blogCategoryId === null ? '' : String(post.blogCategoryId),
+        category_name: '',
+        category_description: '',
         seo_title: post.seoTitle ?? '',
         seo_description: post.seoDescription ?? '',
     };
     const form = useForm(saved);
     const { data, errors } = form;
+    const categoryOptions: TransportPickOption[] = categories.map(
+        (category) => ({ ...category, active: true }),
+    );
+    const pickedCategory = categories.find(
+        (category) => String(category.id) === data.blog_category_id,
+    );
+    const categoryPick: TransportPick | null = pickedCategory
+        ? { id: pickedCategory.id, name: pickedCategory.name }
+        : data.category_name !== ''
+          ? { id: null, name: data.category_name }
+          : null;
     const dirty = (Object.keys(saved) as (keyof typeof saved)[]).some(
         (key) => data[key] !== saved[key],
     );
@@ -484,40 +499,88 @@ function BlogPostDetails({
                                 </FieldDescription>
                                 <FieldError>{errors.excerpt}</FieldError>
                             </Field>
-                            <Field data-invalid={!!errors.blog_category_id}>
-                                <FieldLabel htmlFor="blog_category_id">
+                            <Field
+                                data-invalid={
+                                    !!errors.blog_category_id ||
+                                    !!errors.category_name
+                                }
+                            >
+                                <FieldLabel htmlFor="blog-category">
                                     Category
+                                    <OptionalBadge />
                                 </FieldLabel>
-                                <EnumSelect
-                                    id="blog_category_id"
+                                <TransportPicker
+                                    id="blog-category"
+                                    name="category"
+                                    placeholder="Pick or type a category"
                                     options={categoryOptions}
-                                    allLabel="No category"
-                                    value={data.blog_category_id}
-                                    onValueChange={(value) =>
-                                        form.setData('blog_category_id', value)
+                                    value={categoryPick}
+                                    onValueChange={(pick) =>
+                                        form.setData((current) => ({
+                                            ...current,
+                                            blog_category_id:
+                                                pick?.id == null
+                                                    ? ''
+                                                    : String(pick.id),
+                                            category_name:
+                                                pick !== null &&
+                                                pick.id === null
+                                                    ? pick.name
+                                                    : '',
+                                            category_description:
+                                                pick !== null &&
+                                                pick.id === null
+                                                    ? current.category_description
+                                                    : '',
+                                        }))
                                     }
-                                    aria-invalid={!!errors.blog_category_id}
+                                    invalid={
+                                        !!errors.blog_category_id ||
+                                        !!errors.category_name
+                                    }
                                 />
                                 <FieldDescription>
-                                    {categoryOptions.length === 0 ? (
-                                        <>
-                                            No categories yet. Add them under{' '}
-                                            <Link
-                                                href={categoriesIndex()}
-                                                className="underline underline-offset-4"
-                                            >
-                                                Blog › Categories
-                                            </Link>
-                                            .
-                                        </>
-                                    ) : (
-                                        'Groups the post on the blog. Optional.'
-                                    )}
+                                    Groups the post on the blog. Type a new name
+                                    to add a category when you save.
                                 </FieldDescription>
                                 <FieldError>
-                                    {errors.blog_category_id}
+                                    {errors.blog_category_id ??
+                                        errors.category_name}
                                 </FieldError>
                             </Field>
+                            {categoryPick?.id === null && (
+                                <Field
+                                    data-invalid={!!errors.category_description}
+                                >
+                                    <FieldLabel htmlFor="blog-category-description">
+                                        Description of {categoryPick.name}
+                                        <OptionalBadge />
+                                    </FieldLabel>
+                                    <Textarea
+                                        id="blog-category-description"
+                                        rows={2}
+                                        maxLength={160}
+                                        value={data.category_description}
+                                        onChange={(event) =>
+                                            form.setData(
+                                                'category_description',
+                                                event.target.value,
+                                            )
+                                        }
+                                        aria-invalid={
+                                            !!errors.category_description
+                                        }
+                                    />
+                                    <FieldDescription>
+                                        For the new category. Shown under the
+                                        heading on its page and in search
+                                        results.
+                                    </FieldDescription>
+                                    <FieldError>
+                                        {errors.category_description}
+                                    </FieldError>
+                                </Field>
+                            )}
                         </div>
                     </form>
 
@@ -797,13 +860,13 @@ export default function BlogPostEdit({
     post,
     blogUrl,
     imageMaxKb,
-    categoryOptions,
+    categories,
 }: {
     tab: Tab;
     post: Post;
     blogUrl: string;
     imageMaxKb: number;
-    categoryOptions: EnumOption[];
+    categories: BlogCategoryOption[];
 }) {
     const key = `${post.id}-${post.updatedAt}`;
     const [previewHidden, togglePreview] = useSummaryHidden(
@@ -824,7 +887,7 @@ export default function BlogPostEdit({
             key={key}
             post={post}
             blogUrl={blogUrl}
-            categoryOptions={categoryOptions}
+            categories={categories}
             preview={preview}
         />
     );

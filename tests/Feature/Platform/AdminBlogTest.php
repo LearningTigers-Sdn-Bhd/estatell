@@ -344,3 +344,24 @@ test('a post made from the title category gets another URL', function () {
 
     expect(BlogPost::query()->sole()->slug)->toBe('category-2');
 });
+
+test('a category name typed in the picker is added on save, or matches one ignoring case', function () {
+    $pricing = BlogCategory::factory()->create(['name' => 'Pricing']);
+    $post = BlogPost::factory()->create();
+    $admin = User::factory()->admin()->create();
+
+    $this->actingAs($admin)
+        ->put(route('admin.blog.update', $post), ['title' => 'T', 'excerpt' => 'E', 'blog_category_id' => '', 'category_name' => ' pricing ', 'category_description' => 'Ignored for an existing one.'])
+        ->assertSessionHasNoErrors();
+    expect($post->refresh()->blog_category_id)->toBe($pricing->id);
+
+    $this->actingAs($admin)
+        ->put(route('admin.blog.update', $post), ['title' => 'T', 'excerpt' => 'E', 'blog_category_id' => '', 'category_name' => 'Front desk', 'category_description' => 'Check-in and guest care.'])
+        ->assertSessionHasNoErrors();
+
+    $added = BlogCategory::query()->where('name', 'Front desk')->sole();
+    expect($added->slug)->toBe('front-desk')
+        ->and($added->description)->toBe('Check-in and guest care.')
+        ->and($pricing->refresh()->description)->not->toBe('Ignored for an existing one.')
+        ->and($post->refresh()->blog_category_id)->toBe($added->id);
+});

@@ -176,8 +176,8 @@ class BlogPostController extends Controller
             'post' => AdminBlogPostData::fromModel($blogPost),
             'blogUrl' => ServicePages::url('/blog'),
             'imageMaxKb' => BlogPost::IMAGE_MAX_KB,
-            'categoryOptions' => BlogCategory::query()->orderBy('name')->get(['id', 'name'])
-                ->map(fn (BlogCategory $category): array => ['value' => (string) $category->id, 'label' => $category->name])
+            'categories' => BlogCategory::query()->orderBy('name')->get(['id', 'name'])
+                ->map(fn (BlogCategory $category): array => ['id' => $category->id, 'name' => $category->name])
                 ->all(),
         ]);
     }

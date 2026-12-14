@@ -27,7 +27,11 @@ class UpdateBlogPostRequest extends FormRequest
         /** @var BlogPost $post */
         $post = $this->route('blogPost');
 
-        return self::fieldRules($post);
+        return [
+            ...self::fieldRules($post),
+            'category_name' => ['nullable', 'string', 'max:60'],
+            'category_description' => ['nullable', 'string', 'max:160'],
+        ];
     }
 
     /**
@@ -61,7 +65,10 @@ class UpdateBlogPostRequest extends FormRequest
     }
 
     /**
-     * @return array{title: string, slug: string|null, excerpt: string, blog_category_id: int|null, seo_title: string|null, seo_description: string|null}
+     * `category_name` is a name typed in the Category picker: the category with that name, or a new one, when it saves.
+     * `category_description` is used only when the category is new.
+     *
+     * @return array{title: string, slug: string|null, excerpt: string, blog_category_id: int|null, category_name: string|null, category_description: string|null, seo_title: string|null, seo_description: string|null}
      */
     public function fields(): array
     {
@@ -70,6 +77,8 @@ class UpdateBlogPostRequest extends FormRequest
             'slug' => $this->filled('slug') ? $this->string('slug')->toString() : null,
             'excerpt' => $this->string('excerpt')->toString(),
             'blog_category_id' => $this->filled('blog_category_id') ? $this->integer('blog_category_id') : null,
+            'category_name' => $this->filled('category_name') ? $this->string('category_name')->trim()->toString() : null,
+            'category_description' => $this->filled('category_description') ? $this->string('category_description')->trim()->toString() : null,
             'seo_title' => $this->filled('seo_title') ? $this->string('seo_title')->toString() : null,
             'seo_description' => $this->filled('seo_description') ? $this->string('seo_description')->toString() : null,
         ];
