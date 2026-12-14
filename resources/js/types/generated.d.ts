@@ -125,6 +125,7 @@ hasKey: boolean,
 capUsd: string | null,
 handoverMessage: string | null,
 defaultHandoverMessage: string,
+maxQuoteRooms: number,
 };
 export type AiScopeData = {
 scope: App.Enums.AiScope,

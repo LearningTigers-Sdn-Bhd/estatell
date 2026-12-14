@@ -373,7 +373,7 @@ Chat handover follow-up, planned on 2026-12-03 from the user's feedback. One bra
 Room sets, planned on 2026-12-14 from management feedback (2 adults and a 14-year-old were told "no rooms"). One branch, `feat/ai-multi-room-quotes`. Docs: [Room sets](35-ai-assistant/03-places-and-routes.md#room-sets).
 
 - [x] `docs(ai): plan multi-room quotes`
-- [ ] `feat(ai): set max rooms in one chat quote` — `property_settings.ai_max_quote_rooms` (default 4, CHECK 1 to 10) and the field on the General tab. Docs: [Settings](35-ai-assistant/01-overview.md#settings).
+- [x] `feat(ai): set max rooms in one chat quote` — `property_settings.ai_max_quote_rooms` (default 4, CHECK 1 to 10) and the field on the General tab. Tests: `tests/Feature/AiAssistant/AiAssistantSettingsTest.php`. Docs: [Settings](35-ai-assistant/01-overview.md#settings).
 - [ ] `refactor(concierge): move quote rooms to their own table` — `concierge_quote_rooms`, `rate_plan_id` stays on `concierge_quotes`, children move to `concierge_quote_room_id`, a data migration of every quote with a reversible `down()`. One-room quotes work as before.
 - [ ] `feat(kiosk): book several rooms in one walk-in` — `BookWalkIn` and `ConfirmConciergeWalkIn` book N rooms in one reservation, all or none; one reservation counts as one hold; `ReleaseExpiredKioskHolds` releases them together. Kiosk and walk-in tests keep passing.
 - [ ] `feat(concierge): pay every room of a quote in one payment` — the first room's Payment step asks for the sum of every room's whole bill and deposit; `RecordStayPayment` posts each room's part on its own unit folio (`online:{order}:{unit}`). To verify: a refund of one room's part.
