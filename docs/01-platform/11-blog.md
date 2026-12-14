@@ -80,15 +80,15 @@ Platform admins only (`can:admin`). Every write route carries `support.2fa`. The
 | `POST`, `DELETE /admin/blog/{id}/cover` | `admin.blog.cover.*`      | Upload or remove the cover                                        |
 | `POST /admin/blog/{id}/images`          | `admin.blog.images.store` | Upload an inline image. Answers JSON `{ url }`, not a page visit. |
 
-**List** (`admin/blog/index`): every post loads once, newest change first; search by title or URL filters in the browser. Columns: post (title and `/blog/{slug}`), status, published date, last changed. The title opens the editor. The ⋯ menu has Edit, Publish or Move to draft, and Delete (AlertDialog that names the post).
+**List** (`admin/blog/index`): every post loads once, newest change first; search by title or URL filters in the browser. Above the search bar, four stat tiles in the dashboard tile style, with plain titles (no links), count from the loaded rows: All posts, Published, Drafts and Last published (date and title). Columns: Published (a switch that publishes or moves the post back to draft; it follows the server, so a refused publish stays off and the toast says why), post (title and `/blog/{slug}`), published on, last changed. The title opens the editor. The ⋯ menu has Edit and Delete (AlertDialog that names the post). With no posts, the table keeps its header and shows the empty state as its only row.
 
 **New post** is a Dialog with Title and Excerpt. It creates a draft and opens the editor.
 
-**Editor** (`admin/blog/edit`), a fixed-height `Workspace`:
+**Editor** (`admin/blog/edit`), a fixed-height `Workspace` (admin layout `variant: 'fixed'`, so each panel scrolls on its own):
 
 - Header: title, status badge, back to Blog, **Publish** or **Move to draft** (off while there are unsaved changes), and ⋯ › Delete post.
-- Main panel: Title, Excerpt and Text. Text has two tabs, **Rich text** (Tiptap with a toolbar: heading, subheading, bold, italic, strikethrough, inline code, link, bulleted and numbered lists, quote, code block, divider, image, undo, redo) and **Markdown** (a plain textarea). Both edit the same Markdown. Opening a post never marks it as changed.
-- Rail: **Cover image** (saves as soon as a file is picked), and **Address and search**: URL (locked once published), Search title (70 characters, empty uses the title) and Search description (160 characters, empty uses the excerpt).
+- Main panel: Title, Excerpt and Content. The Content label and its two tabs share one row (label left, tabs right): **Rich text** (Tiptap with a toolbar: heading, subheading, bold, italic, strikethrough, inline code, link, bulleted and numbered lists, quote, code block, divider, image, undo, redo) and **Markdown** (a plain textarea). Both edit the same Markdown. Opening a post never marks it as changed.
+- Rail: **Cover image** (saves as soon as a file is picked), and **Address and search**: URL (a `/blog/` addon on the left; locked once published), Search title (a character count addon on the right, 70 characters, empty uses the title) and Search description (an addon below a divider holds the hint on the left and the character count on the right, 160 characters, empty uses the excerpt).
 - The floating Save bar and the unsaved changes guard, as on Settings › Emails.
 - An inline image gets the file name as its alt text.
 - The text is limited to 100,000 characters of Markdown.

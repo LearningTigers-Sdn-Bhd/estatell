@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -343,10 +344,11 @@ function Toolbar({
 /**
  * The post body. Markdown is the only format: the Rich text tab edits it through Tiptap and the Markdown tab edits the
  * text itself. Switching tabs carries the text across. `onChange` gets Markdown only when the writer changes something,
- * so opening a post never marks it as changed.
+ * so opening a post never marks it as changed. `label` sits on the left of the tab row.
  */
 export function MarkdownEditor({
     id,
+    label,
     value,
     onChange,
     uploadUrl,
@@ -354,6 +356,7 @@ export function MarkdownEditor({
     invalid,
 }: {
     id: string;
+    label: ReactNode;
     value: string;
     onChange: (markdown: string) => void;
     uploadUrl: string;
@@ -397,12 +400,18 @@ export function MarkdownEditor({
 
     return (
         <div className="flex flex-col gap-2">
-            <Tabs value={mode} onValueChange={(next) => switchTo(next as Mode)}>
-                <TabsList>
-                    <TabsTrigger value="rich">Rich text</TabsTrigger>
-                    <TabsTrigger value="markdown">Markdown</TabsTrigger>
-                </TabsList>
-            </Tabs>
+            <div className="flex items-center justify-between gap-3">
+                {label}
+                <Tabs
+                    value={mode}
+                    onValueChange={(next) => switchTo(next as Mode)}
+                >
+                    <TabsList>
+                        <TabsTrigger value="rich">Rich text</TabsTrigger>
+                        <TabsTrigger value="markdown">Markdown</TabsTrigger>
+                    </TabsList>
+                </Tabs>
+            </div>
             {mode === 'rich' ? (
                 <div
                     className="overflow-hidden rounded-lg border bg-background aria-invalid:border-destructive"

@@ -33,6 +33,13 @@ import {
     FieldLabel,
 } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import {
+    InputGroup,
+    InputGroupAddon,
+    InputGroupInput,
+    InputGroupText,
+    InputGroupTextarea,
+} from '@/components/ui/input-group';
 import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
@@ -174,23 +181,30 @@ function BlogPostEditor({
                                         <FieldLabel htmlFor="slug">
                                             URL
                                         </FieldLabel>
-                                        <Input
-                                            id="slug"
-                                            value={data.slug}
-                                            onChange={(event) =>
-                                                form.setData(
-                                                    'slug',
-                                                    event.target.value,
-                                                )
-                                            }
-                                            maxLength={160}
-                                            disabled={post.slugLocked}
-                                            aria-invalid={!!errors.slug}
-                                        />
+                                        <InputGroup>
+                                            <InputGroupAddon>
+                                                <InputGroupText>
+                                                    /blog/
+                                                </InputGroupText>
+                                            </InputGroupAddon>
+                                            <InputGroupInput
+                                                id="slug"
+                                                value={data.slug}
+                                                onChange={(event) =>
+                                                    form.setData(
+                                                        'slug',
+                                                        event.target.value,
+                                                    )
+                                                }
+                                                maxLength={160}
+                                                disabled={post.slugLocked}
+                                                aria-invalid={!!errors.slug}
+                                            />
+                                        </InputGroup>
                                         <FieldDescription>
                                             {post.slugLocked
-                                                ? `/blog/${post.slug}. Fixed once published, so links keep working.`
-                                                : `/blog/${data.slug || '…'}. Lower-case letters, numbers and dashes.`}
+                                                ? 'Fixed once published, so links keep working.'
+                                                : 'Lower-case letters, numbers and dashes.'}
                                         </FieldDescription>
                                         <FieldError>{errors.slug}</FieldError>
                                     </Field>
@@ -199,22 +213,30 @@ function BlogPostEditor({
                                             Search title
                                             <OptionalBadge />
                                         </FieldLabel>
-                                        <Input
-                                            id="seo-title"
-                                            value={data.seo_title}
-                                            onChange={(event) =>
-                                                form.setData(
-                                                    'seo_title',
-                                                    event.target.value,
-                                                )
-                                            }
-                                            maxLength={70}
-                                            placeholder={data.title}
-                                            aria-invalid={!!errors.seo_title}
-                                        />
+                                        <InputGroup>
+                                            <InputGroupInput
+                                                id="seo-title"
+                                                value={data.seo_title}
+                                                onChange={(event) =>
+                                                    form.setData(
+                                                        'seo_title',
+                                                        event.target.value,
+                                                    )
+                                                }
+                                                maxLength={70}
+                                                placeholder={data.title}
+                                                aria-invalid={
+                                                    !!errors.seo_title
+                                                }
+                                            />
+                                            <InputGroupAddon align="inline-end">
+                                                <InputGroupText className="tabular-nums">
+                                                    {data.seo_title.length}/70
+                                                </InputGroupText>
+                                            </InputGroupAddon>
+                                        </InputGroup>
                                         <FieldDescription>
-                                            {data.seo_title.length}/70. Empty
-                                            uses the title.
+                                            Empty uses the title.
                                         </FieldDescription>
                                         <FieldError>
                                             {errors.seo_title}
@@ -227,26 +249,39 @@ function BlogPostEditor({
                                             Search description
                                             <OptionalBadge />
                                         </FieldLabel>
-                                        <Textarea
-                                            id="seo-description"
-                                            value={data.seo_description}
-                                            onChange={(event) =>
-                                                form.setData(
-                                                    'seo_description',
-                                                    event.target.value,
-                                                )
-                                            }
-                                            rows={3}
-                                            maxLength={160}
-                                            placeholder={data.excerpt}
-                                            aria-invalid={
-                                                !!errors.seo_description
-                                            }
-                                        />
-                                        <FieldDescription>
-                                            {data.seo_description.length}/160.
-                                            Empty uses the excerpt.
-                                        </FieldDescription>
+                                        <InputGroup>
+                                            <InputGroupTextarea
+                                                id="seo-description"
+                                                value={data.seo_description}
+                                                onChange={(event) =>
+                                                    form.setData(
+                                                        'seo_description',
+                                                        event.target.value,
+                                                    )
+                                                }
+                                                rows={3}
+                                                maxLength={160}
+                                                placeholder={data.excerpt}
+                                                aria-invalid={
+                                                    !!errors.seo_description
+                                                }
+                                            />
+                                            <InputGroupAddon
+                                                align="block-end"
+                                                className="border-t"
+                                            >
+                                                <InputGroupText>
+                                                    Empty uses the excerpt.
+                                                </InputGroupText>
+                                                <InputGroupText className="ml-auto tabular-nums">
+                                                    {
+                                                        data.seo_description
+                                                            .length
+                                                    }
+                                                    /160
+                                                </InputGroupText>
+                                            </InputGroupAddon>
+                                        </InputGroup>
                                         <FieldError>
                                             {errors.seo_description}
                                         </FieldError>
@@ -309,10 +344,14 @@ function BlogPostEditor({
                                 <FieldError>{errors.excerpt}</FieldError>
                             </Field>
                             <Field data-invalid={!!errors.body_markdown}>
-                                <FieldLabel htmlFor="body">Text</FieldLabel>
                                 <MarkdownEditor
                                     key={editorKey}
                                     id="body"
+                                    label={
+                                        <FieldLabel htmlFor="body">
+                                            Content
+                                        </FieldLabel>
+                                    }
                                     value={data.body_markdown}
                                     onChange={(markdown) =>
                                         form.setData('body_markdown', markdown)
@@ -395,6 +434,7 @@ export default function BlogPostEdit({
 }
 
 BlogPostEdit.layout = (props: { post: Post }) => ({
+    variant: 'fixed' as const,
     breadcrumbs: [
         { title: 'Admin', href: dashboard() },
         { title: 'Blog', href: index() },
