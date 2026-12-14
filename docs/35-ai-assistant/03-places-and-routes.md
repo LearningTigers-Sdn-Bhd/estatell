@@ -123,7 +123,7 @@ age_note:  "Guests aged 12 and above count as adults, so your child counts as an
 
 `SendQuoteLink` takes the set's `room_type_ids`, the same party and one `rate_plan_id`, never who sleeps where. It works the set out again with `ConciergeRoomSets` and books the set with those room types and that plan, so the split of guests and the price always come from the server. `CreateConciergeQuote` checks the rooms again (each room free on the plan, enough free units of each type, the hotel limit and Rooms per booking) and saves one `concierge_quote_rooms` row per room. Its `room` is the set's name, and `rooms` lists who sleeps where.
 
-The reply groups the plans under each set and numbers them through the whole list, so a number picks one line. It says the totals are for all the rooms for the whole stay, and shows who sleeps where on the first set only. Example, 3 adults for 3 nights:
+The reply groups the plans under each set and numbers them through the whole list, so a number picks one line. Set names get no number, so no number repeats (decided 2026-12-14, after an eval reply numbered both). It says the totals are for all the rooms for the whole stay, and shows who sleeps where on the first set only. Example, 3 adults for 3 nights:
 
 ```
 2× Intermediate Twin Suite
