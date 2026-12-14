@@ -266,6 +266,9 @@ function ChatBody({
     });
 
     const busy = status === 'submitted' || status === 'streaming';
+    /** The reply still streaming in: its cards wait until it ends, so they show after the reply. */
+    const streamingId =
+        status === 'streaming' ? messages.at(-1)?.id : undefined;
 
     function submit(event?: FormEvent) {
         event?.preventDefault();
@@ -314,38 +317,45 @@ function ChatBody({
                                                     {textOf(message)}
                                                 </MessageResponse>
                                             )}
-                                            {message.parts.map((part) =>
-                                                part.type ===
-                                                    'tool-CheckRoomsAndPrices' &&
-                                                part.state ===
-                                                    'output-available' ? (
-                                                    <RoomOptionsCard
-                                                        key={part.toolCallId}
-                                                        output={part.output}
-                                                        disabled={busy}
-                                                        onChoose={choose}
-                                                    />
-                                                ) : part.type ===
-                                                      'tool-SendQuoteLink' &&
-                                                  part.state ===
-                                                      'output-available' ? (
-                                                    <QuoteLinkCard
-                                                        key={part.toolCallId}
-                                                        output={part.output}
-                                                    />
-                                                ) : part.type ===
-                                                      'tool-MakeGuestRequest' &&
-                                                  part.state ===
-                                                      'output-available' ? (
-                                                    <GuestRequestCard
-                                                        key={part.toolCallId}
-                                                        output={part.output}
-                                                        requestsUrl={
-                                                            requestsUrl
-                                                        }
-                                                    />
-                                                ) : null,
-                                            )}
+                                            {message.id !== streamingId &&
+                                                message.parts.map((part) =>
+                                                    part.type ===
+                                                        'tool-CheckRoomsAndPrices' &&
+                                                    part.state ===
+                                                        'output-available' ? (
+                                                        <RoomOptionsCard
+                                                            key={
+                                                                part.toolCallId
+                                                            }
+                                                            output={part.output}
+                                                            disabled={busy}
+                                                            onChoose={choose}
+                                                        />
+                                                    ) : part.type ===
+                                                          'tool-SendQuoteLink' &&
+                                                      part.state ===
+                                                          'output-available' ? (
+                                                        <QuoteLinkCard
+                                                            key={
+                                                                part.toolCallId
+                                                            }
+                                                            output={part.output}
+                                                        />
+                                                    ) : part.type ===
+                                                          'tool-MakeGuestRequest' &&
+                                                      part.state ===
+                                                          'output-available' ? (
+                                                        <GuestRequestCard
+                                                            key={
+                                                                part.toolCallId
+                                                            }
+                                                            output={part.output}
+                                                            requestsUrl={
+                                                                requestsUrl
+                                                            }
+                                                        />
+                                                    ) : null,
+                                                )}
                                             {isEmptyReply(message) &&
                                                 !(
                                                     busy &&
