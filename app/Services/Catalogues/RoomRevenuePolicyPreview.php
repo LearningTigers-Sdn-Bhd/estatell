@@ -43,46 +43,50 @@ class RoomRevenuePolicyPreview
         $taxes = $property->taxes()->whereKey($taxIds ?? $this->roomRevenueTaxIds->forPolicy($property, $policy))->get();
 
         $lines = array_map(
-            fn (array $case): RoomRevenuePolicyPreviewLineData => $this->line($property, $case['policy'], $taxes, $case['label'], $case['free'], $case['base']),
-            $this->cases($policy, $night),
+            fn (array $case): RoomRevenuePolicyPreviewLineData => $this->line($property, $case['policy'], $taxes, $case['label'], $case['free'], $night, $case['nights'] ?? $this->nightsCovered($case['policy']->applies_to)),
+            $this->cases($policy),
         );
 
         return new RoomRevenuePolicyPreviewData(self::SAMPLE_AMOUNT, self::SAMPLE_NIGHTS, $lines);
     }
 
     /**
-     * @return list<array{label: string, policy: RoomRevenuePolicy, free: bool, base: Money}>
+     * A Nightly no-show shows a guest who misses one night and a guest who never comes.
+     *
+     * @return list<array{label: string, policy: RoomRevenuePolicy, free: bool, nights?: int}>
      */
-    private function cases(RoomRevenuePolicy $policy, Money $night): array
+    private function cases(RoomRevenuePolicy $policy): array
     {
-        $base = $night->multipliedBy($this->nightsCovered($policy->applies_to));
-
         return match ($policy->code) {
-            SystemTransactionCode::CancellationRevenue => $this->cancellationCases($policy, $base),
-            SystemTransactionCode::NoShowRevenue => [['label' => __('Guest does not arrive'), 'policy' => $policy, 'free' => false, 'base' => $base]],
-            SystemTransactionCode::EarlyDepartureRevenue => [['label' => __('Guest leaves after 1 of :nights nights', ['nights' => self::SAMPLE_NIGHTS]), 'policy' => $policy, 'free' => false, 'base' => $base]],
-            default => [['label' => __('Guest checks out late'), 'policy' => $policy, 'free' => false, 'base' => $base]],
+            SystemTransactionCode::CancellationRevenue => $this->cancellationCases($policy),
+            SystemTransactionCode::NoShowRevenue => $policy->applies_to === PolicyScope::Nightly
+                ? [
+                    ['label' => __('Guest misses night 1 and arrives on night 2'), 'policy' => $policy, 'free' => false, 'nights' => 1],
+                    ['label' => __('Guest does not arrive on any night'), 'policy' => $policy, 'free' => false, 'nights' => self::SAMPLE_NIGHTS],
+                ]
+                : [['label' => __('Guest does not arrive'), 'policy' => $policy, 'free' => false]],
+            SystemTransactionCode::EarlyDepartureRevenue => [['label' => __('Guest leaves after 1 of :nights nights', ['nights' => self::SAMPLE_NIGHTS]), 'policy' => $policy, 'free' => false]],
+            default => [['label' => __('Guest checks out late'), 'policy' => $policy, 'free' => false]],
         };
     }
 
     /**
      * One case per step, at its days, and one on the arrival day when the last step starts earlier.
      *
-     * @return list<array{label: string, policy: RoomRevenuePolicy, free: bool, base: Money}>
+     * @return list<array{label: string, policy: RoomRevenuePolicy, free: bool}>
      */
-    private function cancellationCases(RoomRevenuePolicy $policy, Money $base): array
+    private function cancellationCases(RoomRevenuePolicy $policy): array
     {
         $steps = $this->cancellationSteps->of($policy);
 
         if ($steps->isEmpty()) {
-            return [['label' => __('Cancelled before arrival'), 'policy' => $policy, 'free' => false, 'base' => $base]];
+            return [['label' => __('Cancelled before arrival'), 'policy' => $policy, 'free' => false]];
         }
 
         $cases = array_values($steps->map(fn (RoomRevenuePolicyStep $step): array => [
             'label' => $this->daysLabel($step->days_before),
             'policy' => $this->cancellationSteps->chargedAt($policy, $step),
             'free' => $this->cancellationSteps->isFree($step),
-            'base' => $base,
         ])->all());
 
         $last = $steps->last();
@@ -92,7 +96,6 @@ class RoomRevenuePolicyPreview
                 'label' => $this->daysLabel(0),
                 'policy' => $this->cancellationSteps->chargedAt($policy, $last),
                 'free' => $this->cancellationSteps->isFree($last),
-                'base' => $base,
             ];
         }
 
@@ -113,17 +116,22 @@ class RoomRevenuePolicyPreview
         return match ($scope) {
             PolicyScope::WholeStay => self::SAMPLE_NIGHTS,
             PolicyScope::UnusedNights => self::SAMPLE_NIGHTS - 1,
-            PolicyScope::FirstNight, PolicyScope::OneCharge => 1,
+            PolicyScope::FirstNight, PolicyScope::OneCharge, PolicyScope::Nightly => 1,
         };
     }
 
     /**
      * @param  Collection<int, Tax>  $taxes
      */
-    private function line(Property $property, RoomRevenuePolicy $policy, Collection $taxes, string $label, bool $free, Money $base): RoomRevenuePolicyPreviewLineData
+    private function line(Property $property, RoomRevenuePolicy $policy, Collection $taxes, string $label, bool $free, Money $night, int $nights): RoomRevenuePolicyPreviewLineData
     {
-        $amount = $free ? Money::zero($base->getCurrency()) : $this->calculator->amount($policy, $base);
-        $steps = $this->steps($policy, $base, $amount, $free);
+        $base = $night->multipliedBy($nights);
+        $amount = match (true) {
+            $free => Money::zero($base->getCurrency()),
+            $policy->applies_to === PolicyScope::Nightly => $this->calculator->amount($policy, $night)->multipliedBy($nights),
+            default => $this->calculator->amount($policy, $base),
+        };
+        $steps = $this->steps($policy, $base, $amount, $free, $nights);
 
         if ($amount->isZero()) {
             return new RoomRevenuePolicyPreviewLineData($label, true, null, null, null, $steps);
@@ -144,7 +152,7 @@ class RoomRevenuePolicyPreview
     }
 
     /** @return list<string> */
-    private function steps(RoomRevenuePolicy $policy, Money $base, Money $amount, bool $freeWindow): array
+    private function steps(RoomRevenuePolicy $policy, Money $base, Money $amount, bool $freeWindow, int $nights): array
     {
         $currency = $base->getCurrency()->getCurrencyCode();
         $steps = [];
@@ -157,10 +165,11 @@ class RoomRevenuePolicyPreview
             $steps[] = __('Free at this step: :currency 0.00.', ['currency' => $currency]);
         } elseif ($policy->charge_mode === PolicyChargeMode::Free) {
             $steps[] = __('Free policy: :currency 0.00.', ['currency' => $currency]);
+        } elseif ($policy->charge_mode === PolicyChargeMode::FixedAmount && $policy->applies_to === PolicyScope::Nightly) {
+            $steps[] = __($nights === 1 ? 'Fixed fee × :nights missed night = :currency :amount.' : 'Fixed fee × :nights missed nights = :currency :amount.', ['nights' => $nights, 'currency' => $currency, 'amount' => (string) $amount->getAmount()]);
         } elseif ($policy->charge_mode === PolicyChargeMode::FixedAmount) {
             $steps[] = __('Fixed fee × 1 charge = :currency :amount.', ['currency' => $currency, 'amount' => (string) $amount->getAmount()]);
         } else {
-            $nights = $this->nightsCovered($policy->applies_to);
             $steps[] = __($nights === 1 ? ':nights night × :currency :night = :currency :base.' : ':nights nights × :currency :night = :currency :base.', ['nights' => $nights, 'currency' => $currency, 'night' => self::SAMPLE_AMOUNT, 'base' => (string) $base->getAmount()]);
             $steps[] = __(':currency :base × :percent% = :currency :amount.', ['currency' => $currency, 'base' => (string) $base->getAmount(), 'percent' => $policy->percent, 'amount' => (string) $amount->getAmount()]);
         }

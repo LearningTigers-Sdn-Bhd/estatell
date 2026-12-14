@@ -92,7 +92,7 @@ class CompanyController extends Controller
     }
 
     /**
-     * Company page, Rates tab: the plans this company can use, read only. Rates are set on each rate plan's Companies tab.
+     * Company page, Rates tab: the plans this company can use, read only. Rates are set on each rate plan's Exclusivity tab.
      */
     public function rates(Request $request, Property $property, Company $company, CompanyRatePlans $companyRatePlans): Response
     {

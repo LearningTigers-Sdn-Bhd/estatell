@@ -75,7 +75,7 @@ test('every scenario reaches its expected status', function () {
 
     expect($actual)->toBe($expected)
         ->and(scenario('G6')->units()->pluck('status')->all())->toEqualCanonicalizing([UnitStatus::Cancelled, UnitStatus::NoShow])
-        ->and(scenario('B2')->units()->orderBy('id')->pluck('status')->all())->toBe([UnitStatus::CheckedOut, UnitStatus::CheckedIn, UnitStatus::CheckedIn, UnitStatus::NoShow])
+        ->and(scenario('B2')->units()->orderBy('id')->pluck('status')->all())->toBe([UnitStatus::CheckedOut, UnitStatus::CheckedIn, UnitStatus::CheckedIn, UnitStatus::Confirmed])
         ->and(scenario('G9')->units()->count())->toBe(3);
 });
 

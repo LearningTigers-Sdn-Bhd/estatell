@@ -169,6 +169,16 @@ test('cancel and no-show charge the block price and release the block', function
     'no-show' => [MarkNoShow::class, 'no_show'],
 ]);
 
+test('a nightly no-show charges a day use its block price once', function () {
+    $setup = dayUseDesk();
+    RoomRevenuePolicy::query()->where('code', SystemTransactionCode::NoShowRevenue)->update(['applies_to' => PolicyScope::Nightly]);
+
+    $result = app(MarkNoShow::class)($setup['actor'], $setup['unit']);
+
+    expect($result->isRefused())->toBeFalse()
+        ->and(FolioLine::query()->where('idempotency_key', 'like', 'no_show:'.$setup['unit']->id.'%')->whereNull('parent_line_id')->sole()->amount)->toBe('100.00');
+});
+
 test('the policy counts a day use as one night priced at the block, and re-quotes the current rate', function () {
     $setup = dayUseDesk();
     $policy = RoomRevenuePolicy::query()->where('code', SystemTransactionCode::CancellationRevenue)->sole();

@@ -9,7 +9,7 @@ use App\Models\Company;
 use Spatie\LaravelData\Data;
 
 /**
- * A company listed on a rate plan, for the plan editor's Companies tab: its portal login status and its Front desk and
+ * A company listed on a rate plan, for the plan editor's Exclusivity tab: its portal login status and its Front desk and
  * Portal switches.
  */
 class RatePlanCompanyRowData extends Data

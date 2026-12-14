@@ -96,7 +96,7 @@ test('the migration moves old portal access and links to the new setting', funct
         ->and($row($openSelected)->company_access)->toBe('everyone');
 });
 
-test('the Companies tab shows the access, the options, the rows and the companies to add', function () {
+test('the Exclusivity tab shows the access, the options, the rows and the companies to add', function () {
     $setup = companyAccessSetup();
     $setup['derived']->forceFill(['company_access' => CompanyAccess::Selected])->save();
     $zeta = Company::factory()->for($setup['property'])->create(['name' => 'Zeta Travel']);
@@ -122,6 +122,17 @@ test('the Companies tab shows the access, the options, the rows and the companie
             ->where('candidates.0.id', $free->id)
             ->where('canManageCompanies', true)
             ->where('canViewCompanies', true));
+});
+
+test('the tab lives at exclusivity and an old companies link redirects to it', function () {
+    $setup = companyAccessSetup();
+    $url = route('settings.rate-plans.companies.edit', companyAccessParams($setup));
+
+    expect($url)->toEndWith("/rate-plans/{$setup['derived']->id}/exclusivity");
+    $this->actingAs($setup['user'])
+        ->get(route('settings.rate-plans.companies.redirect', companyAccessParams($setup)))
+        ->assertRedirect($url)
+        ->assertStatus(301);
 });
 
 test('a row shows the portal login status', function (Closure $arrange, ?string $label, bool $active) {

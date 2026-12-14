@@ -28,11 +28,19 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * The Companies tab of the rate plan editor: who can use the rate. Day use plans are front desk only, so every
- * endpoint is a 404 for them. See docs/08-rates/01-rate-plans.md#who-can-use-this-rate.
+ * The Exclusivity tab of the rate plan editor: who can use the rate. The URL says `exclusivity`; the route names and
+ * files keep `companies`. Day use plans are front desk only, so every endpoint is a 404 for them. See docs/08-rates/01-rate-plans.md#who-can-use-this-rate.
  */
 class RatePlanCompanyController extends Controller
 {
+    /**
+     * Old links: the tab was called Companies and lived at `.../companies` until 2026-12-14.
+     */
+    public function redirectToEdit(Property $property, RatePlan $ratePlan): RedirectResponse
+    {
+        return to_route('settings.rate-plans.companies.edit', ['property' => $property, 'ratePlan' => $ratePlan], 301);
+    }
+
     public function edit(Request $request, Property $property, RatePlan $ratePlan): Response
     {
         abort_if($ratePlan->pricing_basis === PricingBasis::DayUse, 404);

@@ -3,19 +3,24 @@
 namespace App\Actions\FrontDesk;
 
 use App\Actions\Facilities\CancelFacilityBookings;
+use App\Actions\Folio\PostingResult;
 use App\Actions\Reservations\SyncReservationStatus;
 use App\Actions\Webhooks\TriggerWebhook;
 use App\Enums\SystemTransactionCode;
 use App\Enums\UnitStatus;
 use App\Enums\WebhookEvent;
 use App\Events\ReservationChanged;
+use App\Models\FolioLine;
 use App\Models\Reservation;
 use App\Models\ReservationUnit;
 use App\Models\RoomRevenuePolicy;
 use App\Models\User;
+use App\Services\Catalogues\NoShowNights;
 use App\Services\Catalogues\PolicyChargeCalculator;
 use App\Services\NightAudit\CurrentBusinessDate;
 use Brick\Math\BigDecimal;
+use Brick\Money\Money;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
 class MarkNoShow
@@ -28,13 +33,16 @@ class MarkNoShow
         private ReleaseUnitRooms $releaseUnitRooms,
         private SyncReservationStatus $syncReservationStatus,
         private CancelFacilityBookings $cancelFacilityBookings,
+        private NoShowNights $noShowNights,
+        private ChargeNoShowNights $chargeNoShowNights,
     ) {}
 
     /**
      * Mark one Confirmed unit as a no-show: set `UnitStatus::NoShow`, post the no-show policy fee and sync the
      * reservation status. A no-show is marked on or after the arrival date, by the business date. The arguments,
      * the lock, the fee rules, the add-on option and the release of the rooms are those of `CancelUnit`. The night audit's
-     * `ResolveMissedArrivals` calls this for each unit its policy marks.
+     * `ResolveMissedArrivals` calls this for each unit its policy marks. A Nightly no-show charges each night
+     * up to the business date that is not charged yet, one line per night (`ChargeNoShowNights`).
      * Permissions are checked by the route. See docs/18-front-desk/01-check-in-and-check-out.md.
      */
     public function __invoke(?User $actor, ReservationUnit $unit, bool $doNotCharge = false, ?string $reason = null, ?string $expectedFee = null, bool $removeAddOns = false): UnitStayResult
@@ -76,17 +84,13 @@ class MarkNoShow
                 return UnitStayResult::refused(UnitStayResult::REFUSAL_FEE_CHANGED);
             }
 
-            $feeLine = null;
+            $posted = $this->postFee($actor, $locked, $policy, $charge->amount, $businessDate, $doNotCharge, $postsFee);
 
-            if ($postsFee) {
-                $posted = ($this->postUnitPolicyFee)($actor, $locked, $policy, $charge->amount, __('No-show fee'), 'no_show', $businessDate->toDateString());
-
-                if ($posted->isRefused()) {
-                    return UnitStayResult::refused((string) $posted->refusal);
-                }
-
-                $feeLine = $posted->line();
+            if ($posted?->isRefused()) {
+                return UnitStayResult::refused((string) $posted->refusal);
             }
+
+            $feeLine = $posted?->line();
 
             $removedAddOnIds = $removeAddOns ? ($this->removeUnpostedAddOns)($actor, $locked) : [];
 
@@ -105,6 +109,7 @@ class MarkNoShow
                     'reservation_unit_id' => $locked->id,
                     'fee' => $feeAmount,
                     'fee_folio_line_id' => $feeLine?->id,
+                    'fee_folio_line_ids' => array_map(fn (FolioLine $line): int => $line->id, $posted->lines ?? []),
                     'did_not_charge' => $doNotCharge,
                     'reason' => $reason,
                     'removed_add_on_ids' => $removedAddOnIds,
@@ -122,5 +127,20 @@ class MarkNoShow
 
             return UnitStayResult::done($locked);
         });
+    }
+
+    /**
+     * Post the no-show fee: one line per missed night for a policy that charges nightly, one line otherwise. Null
+     * when nothing is posted.
+     */
+    private function postFee(?User $actor, ReservationUnit $unit, RoomRevenuePolicy $policy, Money $fee, CarbonImmutable $businessDate, bool $doNotCharge, bool $postsFee): ?PostingResult
+    {
+        if ($this->noShowNights->chargesByNight($policy, $unit)) {
+            return ($this->chargeNoShowNights)($actor, $unit, $policy, $businessDate, $doNotCharge);
+        }
+
+        return $postsFee
+            ? ($this->postUnitPolicyFee)($actor, $unit, $policy, $fee, __('No-show fee'), 'no_show', $businessDate->toDateString())
+            : null;
     }
 }

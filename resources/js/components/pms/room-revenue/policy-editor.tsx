@@ -106,8 +106,16 @@ const titles: Record<string, { title: string; description: string }> = {
 
 const modeHints: Record<string, string> = {
     free: 'No charge.',
-    fixed_amount: 'One amount, whatever the number of nights.',
+    fixed_amount: 'A set amount.',
     percentage: 'A percent of the room rate.',
+};
+
+/** What a no-show scope does to the rest of the stay. */
+const noShowScopeHints: Partial<Record<App.Enums.PolicyScope, string>> = {
+    nightly:
+        'Each night the guest does not arrive is charged. The room stays held for the rest of the stay.',
+    whole_stay:
+        'Every booked night is charged once, on the first missed night. The room is released.',
 };
 
 function formFrom(policy: Policy): PolicyForm {
@@ -398,6 +406,12 @@ export function PolicyEditor({
                             setFailedKey(null);
                         }
                     },
+                    // A 422 resolves without onSuccess, so it must end the loading state here.
+                    onError: () => {
+                        if (active) {
+                            setFailedKey(key);
+                        }
+                    },
                 })
                 .catch(() => {
                     if (active) {
@@ -415,11 +429,25 @@ export function PolicyEditor({
     }, [key]);
 
     const hasChargeDetails = data.charge_mode !== 'free';
+    const scopeHint =
+        tab === 'no-show' ? noShowScopeHints[data.applies_to] : undefined;
     const isCancellation = tab === 'cancellation';
 
     const changeChargeMode = (mode: App.Enums.PolicyChargeMode) => {
         if (!isCancellation) {
-            http.setData('charge_mode', mode);
+            // A paid mode starts with a sample charge, so the example shows numbers at once.
+            http.setData((current) => ({
+                ...current,
+                charge_mode: mode,
+                amount:
+                    mode === 'fixed_amount' && current.amount === ''
+                        ? savedPreview.sampleNight
+                        : current.amount,
+                percent:
+                    mode === 'percentage' && current.percent === ''
+                        ? '100'
+                        : current.percent,
+            }));
 
             return;
         }
@@ -546,7 +574,8 @@ export function PolicyEditor({
                                         </FieldError>
                                     </FieldSet>
 
-                                    {hasChargeDetails && (
+                                    {(hasChargeDetails ||
+                                        tab === 'no-show') && (
                                         <FieldGroup className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
                                             {data.charge_mode ===
                                                 'fixed_amount' &&
@@ -570,9 +599,10 @@ export function PolicyEditor({
                                                             }
                                                         />
                                                         <FieldDescription>
-                                                            One charge, whatever
-                                                            the number of
-                                                            nights.
+                                                            {data.applies_to ===
+                                                            'nightly'
+                                                                ? 'Charged once for each night the guest misses.'
+                                                                : 'One charge, whatever the number of nights.'}
                                                         </FieldDescription>
                                                         <FieldError>
                                                             {errors.amount}
@@ -673,8 +703,9 @@ export function PolicyEditor({
                                                 </>
                                             )}
 
-                                            {data.charge_mode ===
-                                                'percentage' &&
+                                            {(data.charge_mode ===
+                                                'percentage' ||
+                                                tab === 'no-show') &&
                                                 scopes.length > 1 && (
                                                     <Field>
                                                         <FieldLabel htmlFor="applies_to">
@@ -700,6 +731,11 @@ export function PolicyEditor({
                                                                 !!errors.applies_to
                                                             }
                                                         />
+                                                        {scopeHint && (
+                                                            <FieldDescription>
+                                                                {scopeHint}
+                                                            </FieldDescription>
+                                                        )}
                                                         <FieldError>
                                                             {errors.applies_to}
                                                         </FieldError>

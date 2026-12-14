@@ -8,7 +8,7 @@ use App\Models\RatePlan;
 use Spatie\LaravelData\Data;
 
 /**
- * The values of the plan editor's Companies tab: who can use the rate, the Front desk and Portal choice for All
+ * The values of the plan editor's Exclusivity tab: who can use the rate, the Front desk and Portal choice for All
  * companies, the market the plan is offered to, and the companies listed for Only these companies.
  */
 class RatePlanCompaniesData extends Data
