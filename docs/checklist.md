@@ -168,12 +168,21 @@ Planned on 2026-12-14. Branch `feat/blog`, one branch for all items, not pushed 
 - [x] `chore(deps): add tiptap editor packages` — `@tiptap/react`, `@tiptap/pm`, `@tiptap/starter-kit`, `@tiptap/markdown`, `@tiptap/extension-image`.
 - [x] `feat(blog): store blog posts as markdown` — `blog_posts`, `BlogPost`, `BlogPostStatus`, `BlogMarkdown`, `BlogPostSlug` and the Create, Update, Publish, Unpublish and Delete Actions. Docs: [Data](01-platform/11-blog.md#data).
 - [x] `feat(admin): write blog posts in a rich text editor` — `/admin/blog` list and edit pages, the Tiptap editor with Rich text and Markdown tabs, cover and inline image uploads, the sidebar item. Docs: [Admin pages](01-platform/11-blog.md#admin-pages).
+- [x] `chore(blog): seed five dummy blog posts` — `BlogPostSeeder`, run by hand only; `DatabaseSeeder` does not call it.
+- [x] `feat(admin): refine the blog list and editor layout` — the stat tiles, a Published switch column, the table header kept with no posts, a fixed-height editor, the `/blog/` URL addon and the search field counts. Docs: [Admin pages](01-platform/11-blog.md#admin-pages).
+- [x] `feat(blog): crop the cover image like the property logo` — a 16:9 upload tile and the shared `ImageCropDialog` (moved to `pms/image-crop-dialog`) and `ImageTileAction`; Edit re-crops the original. Docs: [Admin pages](01-platform/11-blog.md#admin-pages).
+- [x] `feat(blog): style post text with shadcn typeset` — `typeset.css` copied unchanged and the `.typeset-blog` preset. Docs: [Admin pages](01-platform/11-blog.md#admin-pages).
 - [x] `feat(admin): split the blog editor into Details and Content tabs` — `TabLinks` tabs with their own routes and Save bars, and a Preview rail (lite post page and search result) that renders unsaved text on the server. Docs: [Admin pages](01-platform/11-blog.md#admin-pages).
 - [x] `feat(admin): add tables and a text style menu to the blog editor` — adds `@tiptap/extension-table` and `@tiptap/extension-list`. Paragraph, Heading and Subheading menu, task lists, a Table menu, clear formatting, Underline off, a text box that fills the panel, a word count and a fullscreen mode. Docs: [Admin pages](01-platform/11-blog.md#admin-pages).
+- [x] `feat(admin): refine the blog editor details tab and preview rail` — Details order (Cover image, Post, Address and search), a toggle that hides the Preview rail on both tabs, and fixed sizes in the preview card. Docs: [Admin pages](01-platform/11-blog.md#admin-pages).
 - [x] `feat(admin): import and export blog posts as md files` — Import and Export in the editor ⋯ menu. `ImportBlogPost` saves both tabs from a `.md` file with front matter, after an AlertDialog; `.md` download of the saved post. Needs: the editor item. Docs: [Import and export](01-platform/11-blog.md#import-and-export).
+- [x] `style(admin): widen the blog editor more menu` — `w-auto min-w-48` like the other ⋯ menus.
 - [x] `feat(blog): public blog pages for search engines` — `/blog` and `/blog/{slug}` with SSR, "Estatell Team", a table of contents, BlogPosting data, share images, robots.txt, sitemap and llms.txt, navbar and footer links. Needs: store blog posts as markdown. Docs: [Public pages](01-platform/11-blog.md#public-pages).
 - [x] `style(blog): brand headers and a tile for posts without a cover` — a lobby photo behind the list header; the post header uses the cover, or `BrandGrid` without one; a brand tile for posts with no cover; blog pages render without the staff app layout. Docs: [Public pages](01-platform/11-blog.md#public-pages).
 - [x] `fix(blog): let crawlers reach blog images only` — blog media under `storage/blog/` (`BlogMediaPathGenerator`) and `Allow: /storage/blog/` in robots.txt; booking site photos stay blocked. Docs say production uses the `public` disk. Docs: [Public pages](01-platform/11-blog.md#public-pages).
+- [x] `feat(admin): edit image alt text and delete unused blog images` — alt text kept in `![...]`; inline images that neither the old nor the new text uses are deleted on a Content save or an import. Docs: [Admin pages](01-platform/11-blog.md#admin-pages).
+- [x] `fix(navigation): listen for popstate only in the browser` — the popstate listener in `app.tsx` broke SSR with "window is not defined".
+- [x] `feat(admin): edit blog image alt text in a menu on the image` — a `BubbleMenu` over a clicked image with the Alt text field and Delete image, in place of the toolbar button. Docs: [Admin pages](01-platform/11-blog.md#admin-pages).
 
 ## Next
 
@@ -378,6 +387,21 @@ Topics on hold. Each one needs a planning session and its docs before it gets co
 
 | Commit     | Subject                                                                              |
 | ---------- | ------------------------------------------------------------------------------------ |
+| `db789ba4` | feat(admin): edit blog image alt text in a menu on the image                         |
+| `179f1f9b` | fix(navigation): listen for popstate only in the browser                             |
+| `a8a6fb7a` | feat(admin): edit image alt text and delete unused blog images                       |
+| `06ea7ccd` | fix(blog): let crawlers reach blog images only                                       |
+| `737d5512` | style(blog): brand headers and a tile for posts without a cover                      |
+| `7f5d1bf5` | feat(blog): public blog pages for search engines                                     |
+| `d4359282` | style(admin): widen the blog editor more menu                                        |
+| `866e0ca8` | feat(admin): import and export blog posts as md files                                |
+| `8a438f62` | feat(admin): refine the blog editor details tab and preview rail                     |
+| `21fec448` | feat(admin): add tables and a text style menu to the blog editor                     |
+| `af948345` | feat(admin): split the blog editor into Details and Content tabs                     |
+| `a1000696` | feat(blog): style post text with shadcn typeset                                      |
+| `2bd9e071` | feat(blog): crop the cover image like the property logo                              |
+| `52a24c28` | feat(admin): refine the blog list and editor layout                                  |
+| `4987ad7f` | chore(blog): seed five dummy blog posts                                              |
 | `1c629629` | feat(admin): write blog posts in a rich text editor                                  |
 | `43cade04` | feat(blog): store blog posts as markdown                                             |
 | `b1c7f595` | chore(deps): add tiptap editor packages                                              |

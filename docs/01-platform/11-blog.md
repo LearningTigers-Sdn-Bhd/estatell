@@ -147,13 +147,21 @@ Both live in the editor header's ⋯ menu, above Delete post: **Import .md file*
 | 1   | `chore(deps): add tiptap editor packages`                          | Done, `b1c7f595` |
 | 2   | `feat(blog): store blog posts as markdown`                         | Done, `43cade04` |
 | 3   | `feat(admin): write blog posts in a rich text editor`              | Done, `1c629629` |
-| 4   | `feat(admin): split the blog editor into Details and Content tabs` | Done, `af948345` |
-| 5   | `feat(admin): add tables and a text style menu to the blog editor` | Done, `21fec448` |
-| 6   | `feat(admin): import and export blog posts as md files`            | Done, `866e0ca8` |
-| 7   | `feat(blog): public blog pages for search engines`                 | Done, `7f5d1bf5` |
-| 8   | `style(blog): brand headers and a tile for posts without a cover`  | Done, `737d5512` |
-| 9   | `fix(blog): let crawlers reach blog images only`                   | Done, `06ea7ccd` |
-| 10  | `feat(admin): edit image alt text and delete unused blog images`   | Done             |
+| 4   | `chore(blog): seed five dummy blog posts`                          | Done, `4987ad7f` |
+| 5   | `feat(admin): refine the blog list and editor layout`              | Done, `52a24c28` |
+| 6   | `feat(blog): crop the cover image like the property logo`          | Done, `2bd9e071` |
+| 7   | `feat(blog): style post text with shadcn typeset`                  | Done, `a1000696` |
+| 8   | `feat(admin): split the blog editor into Details and Content tabs` | Done, `af948345` |
+| 9   | `feat(admin): add tables and a text style menu to the blog editor` | Done, `21fec448` |
+| 10  | `feat(admin): refine the blog editor details tab and preview rail` | Done, `8a438f62` |
+| 11  | `feat(admin): import and export blog posts as md files`            | Done, `866e0ca8` |
+| 12  | `style(admin): widen the blog editor more menu`                    | Done, `d4359282` |
+| 13  | `feat(blog): public blog pages for search engines`                 | Done, `7f5d1bf5` |
+| 14  | `style(blog): brand headers and a tile for posts without a cover`  | Done, `737d5512` |
+| 15  | `fix(blog): let crawlers reach blog images only`                   | Done, `06ea7ccd` |
+| 16  | `feat(admin): edit image alt text and delete unused blog images`   | Done, `a8a6fb7a` |
+| 17  | `fix(navigation): listen for popstate only in the browser`         | Done, `179f1f9b` |
+| 18  | `feat(admin): edit blog image alt text in a menu on the image`     | Done, `db789ba4` |
 
 Status on 2026-12-14:
 
