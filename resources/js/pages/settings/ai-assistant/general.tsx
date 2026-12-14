@@ -277,6 +277,7 @@ export default function AiAssistantGeneral({
                                         step={1}
                                         required
                                         defaultValue={settings.maxQuoteRooms}
+                                        placeholder="e.g. 4"
                                         aria-invalid={!!errors.max_quote_rooms}
                                     />
                                     <InputGroupAddon align="inline-end">
