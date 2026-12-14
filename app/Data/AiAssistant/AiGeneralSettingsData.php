@@ -31,7 +31,7 @@ class AiGeneralSettingsData extends Data
             capUsd: app(AiMonthlyCap::class)->toDollars($settings?->ai_monthly_cap_micros),
             handoverMessage: $settings?->ai_handover_message,
             defaultHandoverMessage: app(AiHandoverMessage::class)->default(),
-            maxQuoteRooms: $settings?->ai_max_quote_rooms ?? 4,
+            maxQuoteRooms: $settings->ai_max_quote_rooms ?? 4,
         );
     }
 }
