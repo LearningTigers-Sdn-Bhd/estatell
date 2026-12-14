@@ -53,6 +53,7 @@ test('the editor gets the post with its markdown', function () {
             ->where('post.bodyMarkdown', '## Hello')
             ->where('post.slugLocked', false)
             ->where('post.coverUrl', null)
+            ->where('post.coverOriginalUrl', null)
             ->where('imageMaxKb', BlogPost::IMAGE_MAX_KB)
         );
 });

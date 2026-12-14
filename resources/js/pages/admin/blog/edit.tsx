@@ -168,7 +168,7 @@ function BlogPostEditor({
                             <BlogCoverCard
                                 postId={post.id}
                                 coverUrl={post.coverUrl}
-                                maxKb={imageMaxKb}
+                                coverOriginalUrl={post.coverOriginalUrl}
                             />
                             <section className="flex flex-col gap-4">
                                 <PanelHeading

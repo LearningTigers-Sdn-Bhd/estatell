@@ -3893,6 +3893,7 @@ status: App.Data.Shared.BadgeData,
 published: boolean,
 publishedAt: string | null,
 coverUrl: string | null,
+coverOriginalUrl: string | null,
 updatedAt: string,
 };
 export type AdminBlogPostRowData = {

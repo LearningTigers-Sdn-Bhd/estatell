@@ -26,6 +26,7 @@ class AdminBlogPostData extends Data
         public bool $published,
         public ?string $publishedAt,
         public ?string $coverUrl,
+        public ?string $coverOriginalUrl,
         public string $updatedAt,
     ) {}
 
@@ -46,6 +47,7 @@ class AdminBlogPostData extends Data
             published: $post->status === BlogPostStatus::Published,
             publishedAt: $post->published_at?->format('Y-m-d H:i'),
             coverUrl: $cover?->getUrl('thumb'),
+            coverOriginalUrl: $cover?->getUrl(),
             updatedAt: $post->updated_at?->format('Y-m-d H:i:s') ?? '',
         );
     }
