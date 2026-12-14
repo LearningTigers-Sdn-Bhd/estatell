@@ -4,11 +4,11 @@ import { TaskItem, TaskList } from '@tiptap/extension-list';
 import { TableKit } from '@tiptap/extension-table';
 import { Markdown } from '@tiptap/markdown';
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
+import { BubbleMenu } from '@tiptap/react/menus';
 import type { Editor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import {
     Bold,
-    Captions,
     Check,
     ChevronDown,
     Code,
@@ -30,6 +30,7 @@ import {
     SquareCode,
     Strikethrough,
     Table,
+    Trash2,
     Undo2,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
@@ -160,83 +161,114 @@ function LinkButton({ editor, active }: { editor: Editor; active: boolean }) {
 }
 
 /**
- * The alt text of the selected image: a small popover like the link button. It is off until an image is selected
- * (click the image). Markdown keeps the alt text inside `![...]`, so square brackets and line breaks are left out.
+ * The alt text form inside the image menu. It is keyed by the selected image, so it starts from that image's alt text.
+ * Markdown keeps the alt text inside `![...]`, so square brackets and line breaks are left out.
  */
-function AltTextButton({
-    editor,
-    imageSelected,
-}: {
-    editor: Editor;
-    imageSelected: boolean;
-}) {
-    const [open, setOpen] = useState(false);
-    const [alt, setAlt] = useState('');
-
-    const apply = () => {
-        editor
-            .chain()
-            .focus()
-            .updateAttributes('image', {
-                alt: alt.replace(/[[\]\r\n]+/g, ' ').trim(),
-            })
-            .run();
-
-        setOpen(false);
-    };
+function ImageAltForm({ editor, alt }: { editor: Editor; alt: string }) {
+    const [value, setValue] = useState(alt);
 
     return (
-        <Popover
-            open={open}
-            onOpenChange={(next) => {
-                setOpen(next);
-
-                if (next) {
-                    setAlt(
-                        (editor.getAttributes('image').alt as
-                            | string
-                            | undefined) ?? '',
-                    );
-                }
+        <form
+            className="flex items-center gap-1"
+            onSubmit={(event) => {
+                event.preventDefault();
+                editor
+                    .chain()
+                    .focus()
+                    .updateAttributes('image', {
+                        alt: value.replace(/[[\]\r\n]+/g, ' ').trim(),
+                    })
+                    .run();
             }}
         >
-            <PopoverTrigger
-                render={
-                    <Toggle
-                        size="sm"
-                        aria-label="Image alt text"
-                        title={
-                            imageSelected
-                                ? 'Image alt text'
-                                : 'Image alt text (select an image first)'
-                        }
-                        pressed={false}
-                        disabled={!imageSelected}
-                    />
-                }
+            <Input
+                value={value}
+                onChange={(event) => setValue(event.target.value)}
+                placeholder="What the image shows"
+                aria-label="Alt text"
+                maxLength={200}
+                className="h-7 w-64"
+            />
+            <Button
+                type="submit"
+                variant="ghost"
+                size="icon-sm"
+                aria-label="Save alt text"
+                title="Save alt text"
+                disabled={value === alt}
             >
-                <Captions />
-            </PopoverTrigger>
-            <PopoverContent align="start" className="w-80">
-                <form
-                    className="flex gap-2"
-                    onSubmit={(event) => {
-                        event.preventDefault();
-                        apply();
-                    }}
-                >
-                    <Input
-                        value={alt}
-                        onChange={(event) => setAlt(event.target.value)}
-                        placeholder="What the image shows"
-                        aria-label="Alt text"
-                        maxLength={200}
-                        autoFocus
+                <Check />
+            </Button>
+        </form>
+    );
+}
+
+/**
+ * A small menu over the top right corner of an image when it is clicked: its alt text and Delete. Deleting takes the
+ * image out of the text; the file goes on a later save (RemoveUnusedBlogPostImages).
+ *
+ * The menu lives in the editor's scroll box (the editor view's parent, `relative` so the menu scrolls with the text) and
+ * sits inside the image, so a tall image or one at the top of the text never pushes it out of the box. It hides while
+ * the image is scrolled out of view.
+ */
+function ImageMenu({ editor }: { editor: Editor }) {
+    const [scrollBox, setScrollBox] = useState<HTMLElement | null>(null);
+
+    // EditorContent mounts the view before this effect runs (this menu is rendered after it).
+    useEffect(() => setScrollBox(editor.view.dom.parentElement), [editor]);
+
+    const image = useEditorState({
+        editor,
+        selector: ({ editor: current }) =>
+            current.isActive('image')
+                ? {
+                      pos: current.state.selection.from,
+                      alt:
+                          (current.getAttributes('image').alt as
+                              | string
+                              | undefined) ?? '',
+                  }
+                : null,
+    });
+
+    return (
+        <BubbleMenu
+            editor={editor}
+            pluginKey="imageMenu"
+            shouldShow={({ editor: current }) => current.isActive('image')}
+            options={{
+                placement: 'top-end',
+                offset: { mainAxis: -44, crossAxis: -8 },
+                flip: false,
+                shift: { padding: 8 },
+                hide: true,
+                scrollTarget: scrollBox ?? undefined,
+            }}
+            className="z-10 flex items-center gap-1 rounded-lg bg-popover p-1 text-popover-foreground shadow-md ring-1 ring-foreground/10"
+        >
+            {image && (
+                <>
+                    <ImageAltForm
+                        key={`${image.pos}:${image.alt}`}
+                        editor={editor}
+                        alt={image.alt}
                     />
-                    <Button type="submit">Apply</Button>
-                </form>
-            </PopoverContent>
-        </Popover>
+                    <ToolbarDivider />
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label="Delete image"
+                        title="Delete image"
+                        onClick={() =>
+                            editor.chain().focus().deleteSelection().run()
+                        }
+                    >
+                        <Trash2 />
+                    </Button>
+                </>
+            )}
+        </BubbleMenu>
     );
 }
 
@@ -502,7 +534,6 @@ function Toolbar({
             quote: current.isActive('blockquote'),
             codeBlock: current.isActive('codeBlock'),
             link: current.isActive('link'),
-            image: current.isActive('image'),
             canUndo: current.can().undo(),
             canRedo: current.can().redo(),
         }),
@@ -579,7 +610,6 @@ function Toolbar({
                 onPress={() => run().setHorizontalRule().run()}
             />
             <ImageButton editor={editor} uploadUrl={uploadUrl} maxKb={maxKb} />
-            <AltTextButton editor={editor} imageSelected={state.image} />
             <TableMenu editor={editor} inTable={state.table} />
             <ToolbarDivider />
             <ToolbarToggle
@@ -763,11 +793,12 @@ export function MarkdownEditor({
                             <EditorContent
                                 editor={editor}
                                 className={cn(
-                                    'min-h-0 flex-1 overflow-y-auto',
+                                    'relative min-h-0 flex-1 overflow-y-auto [&_img.ProseMirror-selectednode]:ring-3 [&_img.ProseMirror-selectednode]:ring-ring',
                                     fullscreen &&
                                         '[&_.ProseMirror]:mx-auto [&_.ProseMirror]:max-w-[80ch]',
                                 )}
                             />
+                            <ImageMenu editor={editor} />
                         </>
                     ) : (
                         <div className="flex flex-1 items-center justify-center">
