@@ -8,7 +8,6 @@ use App\Actions\NightAudit\RecordAuditException;
 use App\Enums\AuditExceptionType;
 use App\Enums\AuditStep;
 use App\Enums\MissedArrivalPolicy;
-use App\Enums\StayType;
 use App\Enums\SystemTransactionCode;
 use App\Enums\UnitStatus;
 use App\Models\FolioLine;
@@ -57,7 +56,7 @@ class ResolveMissedArrivals implements AuditStepRunner
             ->chunkById(100, function (Collection $units) use ($audit, $date, $policy, $holdsStay, &$processed, &$failed): void {
                 foreach ($units as $unit) {
                     try {
-                        $refusal = $holdsStay && $this->hasNightsAfter($unit, $date)
+                        $refusal = $holdsStay && $this->noShowNights->chargesByNight($policy, $unit) && $this->hasNightsAfter($unit, $date)
                             ? $this->chargeMissedNight($unit, $policy, $date)
                             : ($this->markNoShow)(null, $unit)->refusal;
                     } catch (Throwable $exception) {
@@ -81,7 +80,7 @@ class ResolveMissedArrivals implements AuditStepRunner
 
     private function hasNightsAfter(ReservationUnit $unit, CarbonImmutable $date): bool
     {
-        return $unit->stay_type !== StayType::DayUse && $unit->departure_date->toDateString() > $date->addDay()->toDateString();
+        return $unit->departure_date->toDateString() > $date->addDay()->toDateString();
     }
 
     /**

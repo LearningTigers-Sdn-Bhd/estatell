@@ -163,11 +163,14 @@ class PolicyChargeCalculator
     }
 
     /**
+     * The nights the scope charges. A night already charged as a no-show is left out, so cancelling the rest of a held
+     * stay does not charge it twice.
+     *
      * @return EloquentCollection<int, UnitNight>
      */
     private function chargedNights(RoomRevenuePolicy $policy, ReservationUnit $unit, ?CarbonInterface $newDeparture): Collection
     {
-        $nights = $unit->nights()->orderBy('date')->get();
+        $nights = $unit->nights()->where('no_show', false)->orderBy('date')->get();
 
         return match ($policy->applies_to) {
             PolicyScope::FirstNight => $nights->take(1),

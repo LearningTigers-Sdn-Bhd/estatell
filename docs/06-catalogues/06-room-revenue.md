@@ -91,6 +91,8 @@ room_revenue_policy_steps
 - **Mark no-show by hand** on a held unit charges the nights missed so far that are not marked yet, then releases the rest, as the end of the stay would.
 - **Late check-in.** A guest who arrives on night 2 checks in as usual. `PostMissedNights` skips a night marked `no_show`: its no-show fee stands in for the room charge. A reversed no-show fee does not bring the room charge back.
 - **Example.** The preview shows two cases: the guest misses night 1 and arrives on night 2 (one night), and the guest does not arrive on any night (three nights).
+- **Day use** has no nights, so a Nightly no-show charges its block price once, as before (`NoShowNights::chargesByNight()`).
+- **Cancelling a held stay.** A night marked `no_show` is left out of every policy charge, so cancelling the rest of the stay on night 2 charges the cancellation on the remaining nights only.
 - **Limit.** The mark is on `unit_nights`. A date change that rebuilds the nights drops it, so a later check-in charges those nights as room nights.
 
 ### Policy tab

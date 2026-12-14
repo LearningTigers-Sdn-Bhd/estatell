@@ -3,6 +3,7 @@
 namespace App\Services\Catalogues;
 
 use App\Enums\PolicyScope;
+use App\Enums\StayType;
 use App\Enums\SystemTransactionCode;
 use App\Models\ReservationUnit;
 use App\Models\RoomRevenuePolicy;
@@ -20,6 +21,14 @@ class NoShowNights
     public function holdsStay(RoomRevenuePolicy $policy): bool
     {
         return $policy->code === SystemTransactionCode::NoShowRevenue && $policy->applies_to === PolicyScope::Nightly;
+    }
+
+    /**
+     * Whether the no-show of this unit is charged night by night. A day use unit has no nights: its block is one charge.
+     */
+    public function chargesByNight(RoomRevenuePolicy $policy, ReservationUnit $unit): bool
+    {
+        return $unit->stay_type !== StayType::DayUse && $this->holdsStay($policy);
     }
 
     /**

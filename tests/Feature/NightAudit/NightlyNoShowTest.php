@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\FrontDesk\CancelUnit;
 use App\Actions\FrontDesk\ChargeNoShowNights;
 use App\Actions\FrontDesk\MarkNoShow;
 use App\Actions\NightAudit\PostMissedNights;
@@ -147,4 +148,16 @@ test('a free nightly policy keeps the stay held and posts nothing', function () 
     expect($setup['unit']->fresh()->status)->toBe(UnitStatus::Confirmed)
         ->and($setup['unit']->nights()->where('no_show', true)->count())->toBe(1)
         ->and(noShowFeeLines())->toBe([]);
+});
+
+test('cancelling the rest of a held stay does not charge the missed night again', function () {
+    $setup = nightlyNoShowSetup();
+    TransactionCode::factory()->for($setup['property'])->system(SystemTransactionCode::CancellationRevenue)->create();
+    RoomRevenuePolicy::factory()->for($setup['property'])->percentage('100.00')->forCode(SystemTransactionCode::CancellationRevenue, PolicyScope::WholeStay)->create();
+    auditNight($setup['property'], '2026-10-13');
+
+    $result = app(CancelUnit::class)(User::factory()->for($setup['property'])->create(), $setup['unit']->fresh());
+
+    expect($result->refusal)->toBeNull()
+        ->and(FolioLine::query()->where('idempotency_key', 'like', 'cancel:%')->whereNull('parent_line_id')->sole()->amount)->toBe('240.00');
 });

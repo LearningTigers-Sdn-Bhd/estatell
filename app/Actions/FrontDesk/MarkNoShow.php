@@ -135,7 +135,7 @@ class MarkNoShow
      */
     private function postFee(?User $actor, ReservationUnit $unit, RoomRevenuePolicy $policy, Money $fee, CarbonImmutable $businessDate, bool $doNotCharge, bool $postsFee): ?PostingResult
     {
-        if ($this->noShowNights->holdsStay($policy)) {
+        if ($this->noShowNights->chargesByNight($policy, $unit)) {
             return ($this->chargeNoShowNights)($actor, $unit, $policy, $businessDate, $doNotCharge);
         }
 
