@@ -36,6 +36,7 @@ void createInertiaApp({
             case name === 'contact':
             case name.startsWith('services/'):
             case name.startsWith('legal/'):
+            case name.startsWith('blog/'):
                 return null;
             case name.startsWith('auth/'):
             case name.startsWith('invitations/'):

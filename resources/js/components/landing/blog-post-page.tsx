@@ -2,10 +2,11 @@ import { Link } from '@inertiajs/react';
 import { ArrowLeft } from 'lucide-react';
 import { formatBusinessDay } from '@/lib/business-date';
 import { index, show } from '@/routes/blog';
+import { BrandGrid } from './brand-grid';
 import { Closing } from './closing';
 import { Navbar } from './navbar';
 import { PageMeta, useSiteUrl } from './seo';
-import { Container } from './ui';
+import { Container, HeaderPhoto } from './ui';
 
 function schemaNodes(
     post: App.Data.Platform.BlogPostPageData,
@@ -100,7 +101,14 @@ export function BlogPostPage({
             />
             <Navbar />
             <main id="top" tabIndex={-1}>
-                <header className="dark bg-background pt-[calc(7rem+env(safe-area-inset-top))] pb-10 text-foreground sm:pt-40 sm:pb-16">
+                <header
+                    className={`dark relative isolate overflow-hidden pt-[calc(7rem+env(safe-area-inset-top))] pb-10 text-foreground sm:pt-40 sm:pb-16 ${post.coverUrl ? 'bg-background' : 'bg-brand-forest'}`}
+                >
+                    {post.coverUrl ? (
+                        <HeaderPhoto src={post.coverUrl} />
+                    ) : (
+                        <BrandGrid size="lg" className="-z-10" />
+                    )}
                     <Container>
                         <Link
                             href={index()}
@@ -149,16 +157,7 @@ export function BlogPostPage({
                         </aside>
                     )}
 
-                    <article className="flex max-w-[80ch] min-w-0 flex-col gap-10">
-                        {post.coverUrl && (
-                            <img
-                                src={post.coverUrl}
-                                alt=""
-                                width={1600}
-                                height={900}
-                                className="aspect-video w-full rounded-2xl bg-muted object-cover"
-                            />
-                        )}
+                    <article className="max-w-[80ch] min-w-0">
                         <div
                             className="typeset typeset-blog [&_:is(h2,h3)]:scroll-mt-28"
                             // The server renders this from Markdown with raw HTML stripped and unsafe links dropped.
