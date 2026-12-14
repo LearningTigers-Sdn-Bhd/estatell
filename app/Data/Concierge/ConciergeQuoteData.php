@@ -30,15 +30,17 @@ class ConciergeQuoteData extends Data
 
     public static function fromQuote(ConciergeQuote $quote, ?KioskWalkInOffer $offer, string $currency): self
     {
+        $room = $quote->rooms->firstOrFail();
+
         return new self(
             $quote->token,
-            $quote->roomType->name,
+            $room->roomType->name,
             $quote->ratePlan->name,
             $quote->arrival_date->toDateString(),
             $quote->departure_date->toDateString(),
             (int) $quote->arrival_date->diffInDays($quote->departure_date),
-            $quote->adults,
-            array_values($quote->children->sortBy('id')->map(fn ($child): int => $child->age)->all()),
+            $room->adults,
+            array_values($room->children->map(fn ($child): int => $child->age)->all()),
             (string) $quote->quoted_total,
             $offer === null ? null : (string) $offer->total->getAmount(),
             $currency,

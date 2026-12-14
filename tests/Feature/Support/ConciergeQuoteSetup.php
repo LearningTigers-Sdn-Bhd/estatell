@@ -10,6 +10,7 @@ use App\Enums\SystemTransactionCode;
 use App\Features\AiAssistant;
 use App\Features\Concierge;
 use App\Models\ConciergeQuote;
+use App\Models\ConciergeQuoteRoom;
 use App\Models\Property;
 use App\Models\PropertyAiScope;
 use App\Models\Rate;
@@ -74,16 +75,16 @@ function quotePlan(Property $property, RoomType $type, string $name, string $amo
  */
 function savedConciergeQuote(array $setup, RatePlan $plan, array $attributes = []): ConciergeQuote
 {
-    return ConciergeQuote::factory()->create([
-        'property_id' => $setup['property']->id,
-        'room_type_id' => $setup['type']->id,
-        'rate_plan_id' => $plan->id,
-        'arrival_date' => '2026-11-02',
-        'departure_date' => '2026-11-04',
-        'adults' => 2,
-        'quoted_total' => '260.00',
-        ...$attributes,
-    ]);
+    return ConciergeQuote::factory()
+        ->has(ConciergeQuoteRoom::factory()->state(['room_type_id' => $setup['type']->id, 'adults' => 2, 'line_total' => '260.00']), 'rooms')
+        ->create([
+            'property_id' => $setup['property']->id,
+            'rate_plan_id' => $plan->id,
+            'arrival_date' => '2026-11-02',
+            'departure_date' => '2026-11-04',
+            'quoted_total' => '260.00',
+            ...$attributes,
+        ]);
 }
 
 /**

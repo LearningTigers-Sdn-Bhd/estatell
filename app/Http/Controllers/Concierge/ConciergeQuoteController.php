@@ -42,7 +42,7 @@ class ConciergeQuoteController extends Controller
 
         $search = $quotes->search($conciergeQuote);
         $offer = $conciergeQuote->reservation_id === null && $conciergeQuote->expires_at->isFuture()
-            ? array_find($walkIn->quotable($property, $search, $conciergeQuote->room_type_id, $conciergeQuote->rate_plan_id), fn (KioskWalkInOffer $offer): bool => $offer->available)
+            ? array_find($walkIn->quotable($property, $search, $conciergeQuote->rooms->firstOrFail()->room_type_id, $conciergeQuote->rate_plan_id), fn (KioskWalkInOffer $offer): bool => $offer->available)
             : null;
         $locale = Locale::tryFrom((string) $request->query('locale'));
 
@@ -87,7 +87,7 @@ class ConciergeQuoteController extends Controller
     {
         $property->loadMissing('settings');
 
-        return ConciergeQuote::query()->where('property_id', $property->id)->where('token', $token)->with(['roomType', 'ratePlan', 'children'])->firstOrFail();
+        return ConciergeQuote::query()->where('property_id', $property->id)->where('token', $token)->with(['rooms.roomType', 'rooms.children', 'ratePlan'])->firstOrFail();
     }
 
     private function booked(ConciergeWalkInBooked $result, IssueBookingPreCheckInToken $issueToken, string $message): RedirectResponse

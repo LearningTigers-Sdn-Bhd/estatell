@@ -6,10 +6,10 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * One child on an AI quote link.
+ * One child in one room of an AI quote link.
  *
  * @property int $id
- * @property int $concierge_quote_id
+ * @property int $concierge_quote_room_id
  * @property int $age
  */
 #[Fillable(['age'])]

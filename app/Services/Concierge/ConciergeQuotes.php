@@ -12,17 +12,18 @@ use App\Models\ConciergeQuote;
 class ConciergeQuotes
 {
     /**
-     * The stay a quote is for: its dates, adults and children's ages.
+     * The stay a quote is for: its dates and its first room's adults and children's ages.
      */
     public function search(ConciergeQuote $quote): KioskWalkInData
     {
-        $quote->loadMissing('children');
+        $quote->loadMissing('rooms.children');
+        $room = $quote->rooms->firstOrFail();
 
         return new KioskWalkInData(
             $quote->arrival_date,
             (int) $quote->arrival_date->diffInDays($quote->departure_date),
-            $quote->adults,
-            array_values($quote->children->sortBy('id')->map(fn ($child): int => $child->age)->all()),
+            $room->adults,
+            array_values($room->children->map(fn ($child): int => $child->age)->all()),
         );
     }
 
@@ -42,7 +43,7 @@ class ConciergeQuotes
             ->whereIn('ai_turn_id', $aiTurnIds)
             ->whereNull('reservation_id')
             ->where('expires_at', '>', now())
-            ->with(['roomType', 'ratePlan'])
+            ->with(['rooms.roomType', 'ratePlan'])
             ->latest('id')
             ->first();
     }

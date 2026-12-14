@@ -26,12 +26,12 @@ class ConfirmConciergeQuote
 
     public function withIdentity(ConciergeQuote $quote, KioskIdentityData $data, ?UploadedFile $front = null, ?UploadedFile $back = null): ConciergeWalkInBooked
     {
-        return $this->book($quote, fn (Property $property, KioskWalkInData $search, ConciergeQuote $locked): ConciergeWalkInBooked => $this->confirm->withIdentity($property, $search, $locked->room_type_id, $data, $front, $back, $locked->rate_plan_id, quoted: true));
+        return $this->book($quote, fn (Property $property, KioskWalkInData $search, ConciergeQuote $locked): ConciergeWalkInBooked => $this->confirm->withIdentity($property, $search, $locked->rooms->firstOrFail()->room_type_id, $data, $front, $back, $locked->rate_plan_id, quoted: true));
     }
 
     public function returning(ConciergeQuote $quote, string $contact): ConciergeWalkInBooked
     {
-        return $this->book($quote, fn (Property $property, KioskWalkInData $search, ConciergeQuote $locked): ConciergeWalkInBooked => $this->confirm->returning($property, $search, $locked->room_type_id, $contact, $locked->rate_plan_id, quoted: true));
+        return $this->book($quote, fn (Property $property, KioskWalkInData $search, ConciergeQuote $locked): ConciergeWalkInBooked => $this->confirm->returning($property, $search, $locked->rooms->firstOrFail()->room_type_id, $contact, $locked->rate_plan_id, quoted: true));
     }
 
     /**
@@ -52,7 +52,7 @@ class ConfirmConciergeQuote
 
             $property = Property::query()->with('settings')->findOrFail($locked->property_id);
             $search = $this->quotes->search($locked);
-            $sold = array_find($this->walkIn->quotable($property, $search, $locked->room_type_id, $locked->rate_plan_id), fn (KioskWalkInOffer $offer): bool => $offer->available);
+            $sold = array_find($this->walkIn->quotable($property, $search, $locked->rooms->firstOrFail()->room_type_id, $locked->rate_plan_id), fn (KioskWalkInOffer $offer): bool => $offer->available);
 
             if ($sold === null) {
                 return ConciergeWalkInBooked::refused('no_room_available');

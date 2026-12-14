@@ -53,15 +53,19 @@ class CreateConciergeQuote
             $quote = ConciergeQuote::query()->create([
                 'property_id' => $property->id,
                 'token' => Str::random(40),
-                'room_type_id' => $offer->roomType->id,
                 'rate_plan_id' => $offer->ratePlan->id,
                 'arrival_date' => $arrival,
                 'departure_date' => $departure,
-                'adults' => $adults,
                 'quoted_total' => (string) $offer->total->getAmount(),
                 'expires_at' => now()->addHours(self::VALID_HOURS),
             ]);
-            $quote->children()->createMany(array_map(fn (int $age): array => ['age' => $age], $childAges));
+            $room = $quote->rooms()->create([
+                'position' => 1,
+                'room_type_id' => $offer->roomType->id,
+                'adults' => $adults,
+                'line_total' => (string) $offer->total->getAmount(),
+            ]);
+            $room->children()->createMany(array_map(fn (int $age): array => ['age' => $age], $childAges));
 
             return $quote;
         }));

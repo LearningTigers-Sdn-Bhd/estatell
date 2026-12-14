@@ -74,7 +74,7 @@ class CheckRoomsAndPrices implements Tool
             'plan' => $offer->ratePlan->name,
             'total' => (string) $offer->total->getAmount(),
             'currency' => $offer->total->getCurrency()->getCurrencyCode(),
-            'current_choice' => $current !== null && $current->room_type_id === $offer->roomType->id && $current->rate_plan_id === $offer->ratePlan->id,
+            'current_choice' => $current !== null && $current->rooms->firstOrFail()->room_type_id === $offer->roomType->id && $current->rate_plan_id === $offer->ratePlan->id,
         ], array_filter($this->walkIn->quotable($this->property, $search), fn (KioskWalkInOffer $offer): bool => $offer->available)));
         usort($rooms, fn (array $a, array $b): int => $b['current_choice'] <=> $a['current_choice']);
         $currentShown = collect($rooms)->contains('current_choice', true);
@@ -86,7 +86,7 @@ class CheckRoomsAndPrices implements Tool
             'adults' => $search->adults,
             'child_ages' => $search->childAges,
             'rooms' => $rooms,
-            'current_choice_unavailable' => $current !== null && ! $currentShown ? $current->roomType->name.', '.$current->ratePlan->name : null,
+            'current_choice_unavailable' => $current !== null && ! $currentShown ? $current->rooms->firstOrFail()->roomType->name.', '.$current->ratePlan->name : null,
             'note' => $rooms === [] ? 'No room is free for these dates. Suggest other dates, or hand over.' : 'Totals are for the whole stay.',
         ]);
     }

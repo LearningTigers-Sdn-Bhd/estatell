@@ -70,7 +70,8 @@ class SendQuoteLink implements Tool
             }]);
         }
 
-        $quote = $result->quote->load(['roomType', 'ratePlan']);
+        $quote = $result->quote->load(['rooms.roomType', 'ratePlan']);
+        $room = $quote->rooms->firstOrFail();
         $replaced = $this->thread === null ? 0 : ($this->replace)(
             $this->property->id,
             array_values(AiTurn::query()->where('ai_thread_id', $this->thread->id)->pluck('id')->map(fn (mixed $id): int => (int) $id)->all()),
@@ -81,11 +82,11 @@ class SendQuoteLink implements Tool
             'sent' => true,
             'quote_id' => $quote->id,
             'url' => route('concierge.quote', ['property' => $this->property->code, 'quote' => $quote->token]),
-            'room' => $quote->roomType->name,
+            'room' => $room->roomType->name,
             'plan' => $quote->ratePlan->name,
             'arrival_date' => $quote->arrival_date->toDateString(),
             'departure_date' => $quote->departure_date->toDateString(),
-            'adults' => $quote->adults,
+            'adults' => $room->adults,
             'child_ages' => $party['childAges'],
             'total' => (string) $quote->quoted_total,
             'currency' => $this->property->settings->currency,

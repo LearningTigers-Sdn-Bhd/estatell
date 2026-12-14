@@ -12,25 +12,24 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
- * A quote link for a future stay on the Concierge page. See docs/35-ai-assistant/03-places-and-routes.md#quote-links.
+ * A quote link for a future stay on the Concierge page: dates, one rate plan and its rooms. See
+ * docs/35-ai-assistant/03-places-and-routes.md#quote-links.
  *
  * @property int $id
  * @property int $property_id
  * @property string $token
- * @property int $room_type_id
  * @property int $rate_plan_id
  * @property CarbonImmutable $arrival_date
  * @property CarbonImmutable $departure_date
- * @property int $adults
  * @property string $quoted_total
  * @property int|null $ai_turn_id
  * @property int|null $reservation_id
  * @property CarbonImmutable $expires_at
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
- * @property-read Collection<int, ConciergeQuoteChild> $children
+ * @property-read Collection<int, ConciergeQuoteRoom> $rooms
  */
-#[Fillable(['property_id', 'token', 'room_type_id', 'rate_plan_id', 'arrival_date', 'departure_date', 'adults', 'quoted_total', 'ai_turn_id', 'reservation_id', 'expires_at'])]
+#[Fillable(['property_id', 'token', 'rate_plan_id', 'arrival_date', 'departure_date', 'quoted_total', 'ai_turn_id', 'reservation_id', 'expires_at'])]
 class ConciergeQuote extends Model
 {
     /** @use HasFactory<ConciergeQuoteFactory> */
@@ -42,7 +41,6 @@ class ConciergeQuote extends Model
         return [
             'arrival_date' => 'immutable_date',
             'departure_date' => 'immutable_date',
-            'adults' => 'integer',
             'quoted_total' => 'decimal:2',
             'expires_at' => 'immutable_datetime',
         ];
@@ -54,22 +52,16 @@ class ConciergeQuote extends Model
         return $this->belongsTo(Property::class);
     }
 
-    /** @return BelongsTo<RoomType, $this> */
-    public function roomType(): BelongsTo
-    {
-        return $this->belongsTo(RoomType::class);
-    }
-
     /** @return BelongsTo<RatePlan, $this> */
     public function ratePlan(): BelongsTo
     {
         return $this->belongsTo(RatePlan::class);
     }
 
-    /** @return HasMany<ConciergeQuoteChild, $this> */
-    public function children(): HasMany
+    /** @return HasMany<ConciergeQuoteRoom, $this> */
+    public function rooms(): HasMany
     {
-        return $this->hasMany(ConciergeQuoteChild::class);
+        return $this->hasMany(ConciergeQuoteRoom::class)->orderBy('position');
     }
 
     /** @return BelongsTo<Reservation, $this> */

@@ -95,7 +95,7 @@ test('CheckRoomsAndPrices names the current choice when that plan is not free', 
         ->and($result['current_choice_unavailable'])->toBe('Deluxe Double, Staff rate');
 });
 
-test('a quote with children keeps their ages, counts an older child as an adult and books them', function () {
+test('a quote saves its room 1 with the children\'s ages, counts an older child as an adult and books them', function () {
     $setup = conciergeQuoteSetup();
     PropertyAgeGroup::factory()->for($setup['property'])->create(['label' => 'Infant', 'min_age' => 0, 'max_age' => 3]);
     PropertyAgeGroup::factory()->for($setup['property'])->create(['label' => 'Child', 'min_age' => 4, 'max_age' => 11]);
@@ -104,13 +104,17 @@ test('a quote with children keeps their ages, counts an older child as an adult 
     $checked = json_decode((string) app(CheckRoomsAndPrices::class, ['property' => $setup['property']])->handle(new ToolRequest($input)), true);
     $sent = json_decode((string) app(SendQuoteLink::class, ['property' => $setup['property']])
         ->handle(new ToolRequest([...$input, 'room_type_id' => $setup['type']->id, 'rate_plan_id' => $setup['roomOnly']->id])), true);
-    $quote = ConciergeQuote::query()->with('children')->sole();
+    $quote = ConciergeQuote::query()->with('rooms.children')->sole();
+    $room = $quote->rooms->sole();
 
     expect($checked['adults'])->toBe(2)
         ->and($checked['child_ages'])->toBe([1])
         ->and($sent['child_ages'])->toBe([1])
-        ->and($quote->adults)->toBe(2)
-        ->and($quote->children->pluck('age')->all())->toBe([1]);
+        ->and($room->position)->toBe(1)
+        ->and($room->room_type_id)->toBe($setup['type']->id)
+        ->and($room->adults)->toBe(2)
+        ->and($room->line_total)->toBe($quote->quoted_total)
+        ->and($room->children->pluck('age')->all())->toBe([1]);
 
     bookQuote($setup['property'], $quote)->assertSessionHasNoErrors();
 
