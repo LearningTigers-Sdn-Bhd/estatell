@@ -19,6 +19,23 @@ The screens where an Estatell admin edits, tests and publishes the assistant's r
 
 Tabs are links with their own URL. Every write needs `support.2fa`, like the other admin writes. The list copies the Website templates page. **Add template** asks for a name and the template to copy (Default first), so a new one always starts with the safety rules.
 
+### The list
+
+Approved by the user on 2026-12-15.
+
+| Part              | Rule                                                                                                                                                                                                                 |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| What a copy takes | The source's **live** version, never its draft. The new template gets it as a **draft** with no version number, so Version shows "—" until its first publish. Rule `key`s stay the same, so Compare can match rules. |
+| Copy from         | Only a template with a live version can be copied.                                                                                                                                                                   |
+| Key               | Made from the name (`resort`), with `-2`, `-3` added when the key is taken. Admins never type it.                                                                                                                    |
+| Availability      | A new template is Draft. It can be made Available only after its first publish. Default cannot be retired.                                                                                                           |
+| Duplicate         | The Add template dialog, with this row picked as the template to copy.                                                                                                                                               |
+| Delete            | Refused for Default and for a template that any property's version is based on. It deletes every version of the template.                                                                                            |
+| Template name     | Plain text until the Flow tab is built, then a link to it.                                                                                                                                                           |
+| Properties        | The properties whose live rules are based on one of the template's versions.                                                                                                                                         |
+
+The test cases of the source are copied too, once [test cases](#test-cases) are built.
+
 ## Main flow
 
 ```

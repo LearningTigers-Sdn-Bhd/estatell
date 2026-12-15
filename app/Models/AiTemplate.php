@@ -6,10 +6,12 @@ use App\Enums\AiTemplateStatus;
 use Carbon\CarbonImmutable;
 use Database\Factories\AiTemplateFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * A named set of AI rules, such as Default or Resort. Estatell admins edit it; each property copies its editable rules.
@@ -50,5 +52,15 @@ class AiTemplate extends Model
     public function versions(): HasMany
     {
         return $this->hasMany(AiRuleVersion::class);
+    }
+
+    /**
+     * The newest published version: the one guests get. Null until the first publish.
+     *
+     * @return HasOne<AiRuleVersion, $this>
+     */
+    public function liveVersion(): HasOne
+    {
+        return $this->hasOne(AiRuleVersion::class)->ofMany(['number' => 'max'], fn (Builder $query) => $query->whereNotNull('number'));
     }
 }

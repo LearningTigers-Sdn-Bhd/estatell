@@ -2,7 +2,6 @@
 
 namespace App\Actions\AiAssistant;
 
-use App\Models\AiRule;
 use App\Models\AiRuleVersion;
 use App\Models\Property;
 use App\Services\AiAssistant\PropertyAiRuleLines;
@@ -18,6 +17,7 @@ class StartPropertyAiRules
     public function __construct(
         private readonly PropertyAiRuleLines $ruleLines,
         private readonly BuildPropertyAiRules $buildRules,
+        private readonly CopyAiRule $copyRule,
     ) {}
 
     public function __invoke(Property $property): bool
@@ -44,7 +44,7 @@ class StartPropertyAiRules
 
             foreach ($default->rules as $rule) {
                 if (! $rule->is_locked) {
-                    $this->copyRule($rule, $version);
+                    ($this->copyRule)($rule, $version, isLocked: false);
                 }
             }
         });
@@ -52,34 +52,5 @@ class StartPropertyAiRules
         ($this->buildRules)($property);
 
         return true;
-    }
-
-    /**
-     * Copies a rule, with its blocks, needs and arrows, into another version under the same key.
-     */
-    private function copyRule(AiRule $rule, AiRuleVersion $version): void
-    {
-        $copy = $version->rules()->create([
-            'key' => $rule->key,
-            'position' => $rule->position,
-            'is_locked' => false,
-        ]);
-
-        /** @var array<int, int> $blockIds */
-        $blockIds = [];
-
-        foreach ($rule->blocks as $block) {
-            $blockCopy = $copy->blocks()->create($block->only(['kind', 'name', 'wording', 'tool', 'x', 'y']));
-            $blockCopy->needs()->createMany($block->needs->map->only(['position', 'wording'])->all());
-            $blockIds[$block->id] = $blockCopy->id;
-        }
-
-        foreach ($rule->connections as $connection) {
-            $copy->connections()->create([
-                'from_block_id' => $blockIds[$connection->from_block_id],
-                'exit' => $connection->exit,
-                'to_block_id' => $blockIds[$connection->to_block_id],
-            ]);
-        }
     }
 }

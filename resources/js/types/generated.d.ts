@@ -137,6 +137,21 @@ enabled: boolean,
 available: boolean,
 note: string | null,
 };
+export type AiTemplateData = {
+id: number,
+key: string,
+name: string,
+isDefault: boolean,
+status: App.Data.Shared.BadgeData,
+liveNumber: number | null,
+lastPublishedOn: string | null,
+propertiesCount: number,
+transitions: {
+value: string,
+label: string,
+}[],
+deleteBlockedReason: string | null,
+};
 export type AiThreadData = {
 row: App.Data.AiAssistant.AiThreadRowData,
 resolvedAt: string | null,

@@ -36,6 +36,7 @@ class AdminNavigation
                 new NavItemData(title: __('Nearby places'), href: route('admin.nearby-places.index', absolute: false), icon: 'map-pin', active: request()->routeIs('admin.nearby-places.*')),
                 new NavItemData(title: __('Blog'), href: route('admin.blog.index', absolute: false), icon: 'newspaper', active: request()->routeIs('admin.blog.*')),
                 new NavItemData(title: __('Website templates'), href: route('admin.site-templates.index', absolute: false), icon: 'layout-template', active: request()->routeIs('admin.site-templates.*')),
+                new NavItemData(title: __('AI templates'), href: route('admin.ai-templates.index', absolute: false), icon: 'bot', active: request()->routeIs('admin.ai-templates.*')),
             ]),
             new NavGroupData(label: __('Integrations'), items: [
                 new NavItemData(title: __('Channels'), href: route('admin.channels.index', absolute: false), icon: 'waypoints', active: request()->routeIs('admin.channels.*')),

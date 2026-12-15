@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\AiTemplateController;
 use App\Http\Controllers\Admin\AmenityCategoryController;
 use App\Http\Controllers\Admin\AmenityController;
 use App\Http\Controllers\Admin\BlogCategoryController;
@@ -176,6 +177,10 @@ Route::middleware(['auth', 'can:admin'])->prefix('admin')->name('admin.')->group
     Route::post('site-templates', [SiteTemplateController::class, 'store'])->middleware('support.2fa')->name('site-templates.store');
     Route::put('site-templates/{siteTemplate}', [SiteTemplateController::class, 'update'])->whereNumber('siteTemplate')->middleware('support.2fa')->name('site-templates.update');
     Route::put('site-templates/{siteTemplate}/status', [SiteTemplateController::class, 'status'])->whereNumber('siteTemplate')->middleware('support.2fa')->name('site-templates.status.update');
+    Route::get('ai-templates', [AiTemplateController::class, 'index'])->name('ai-templates.index');
+    Route::post('ai-templates', [AiTemplateController::class, 'store'])->middleware('support.2fa')->name('ai-templates.store');
+    Route::put('ai-templates/{aiTemplate}/status', [AiTemplateController::class, 'status'])->whereNumber('aiTemplate')->middleware('support.2fa')->name('ai-templates.status.update');
+    Route::delete('ai-templates/{aiTemplate}', [AiTemplateController::class, 'destroy'])->whereNumber('aiTemplate')->middleware('support.2fa')->name('ai-templates.destroy');
     Route::get('settings', [PlatformSettingsController::class, 'edit'])->name('settings.edit');
     Route::put('settings', [PlatformSettingsController::class, 'update'])->middleware('support.2fa')->name('settings.update');
     Route::get('settings/channels', [PlatformSettingsController::class, 'channels'])->name('settings.channels');

@@ -395,7 +395,7 @@ Core. Nothing visible changes.
 
 Editor.
 
-- [ ] `feat(admin): list the AI templates` — Content › AI templates, the Availability toggle, Add template (a copy), Duplicate and Delete. Docs: [Pages](35-ai-assistant/08-ai-templates-admin.md#pages).
+- [x] `feat(admin): list the AI templates` — Content › AI templates, the Availability toggle, Add template (a copy of the source's live version as a draft), Duplicate and Delete. `CopyAiRule` is shared with `StartPropertyAiRules`. Available only after the first publish; Default cannot be retired or deleted. Tests: `tests/Feature/AiAssistant/AiTemplatesAdminTest.php`. Docs: [The list](35-ai-assistant/08-ai-templates-admin.md#the-list).
 - [ ] `feat(admin): show a template on a canvas` — install `@xyflow/react` (add it to Approved dependencies), the Flow tab and the ALWAYS, WHEN, IF, THEN and Merge blocks, read only. Docs: [Blocks](35-ai-assistant/07-ai-templates.md#blocks).
 - [ ] `feat(admin): edit and save a template draft` — adding, connecting and deleting blocks, the side panel with "The AI will read", the lock on a rule, the header states and the out-of-date draft message. Docs: [Editor](35-ai-assistant/08-ai-templates-admin.md#editor), [Inputs](35-ai-assistant/08-ai-templates-admin.md#inputs).
 - [ ] `feat(admin): preview the prompt of a template` — the whole text per channel, with the parts from code marked.
