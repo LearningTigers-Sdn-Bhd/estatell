@@ -166,7 +166,8 @@ test('Google Tag Manager loads on the public pages only, and only when a contain
 
     config(['services.google_tag_manager.container_id' => 'GTM-TEST123']);
 
-    $this->get('/')->assertOk()->assertSee('GTM-TEST123')->assertSee('googletagmanager.com/ns.html?id=GTM-TEST123', false);
+    $this->get('/')->assertOk()->assertSee('GTM-TEST123')->assertSee('googletagmanager.com/ns.html?id=GTM-TEST123', false)
+        ->assertSee("document.addEventListener('inertia:navigate'", false);
     $this->get(route('contact'))->assertOk()->assertSee('GTM-TEST123');
     $this->get(route('login'))->assertOk()->assertDontSee('GTM-TEST123');
 });

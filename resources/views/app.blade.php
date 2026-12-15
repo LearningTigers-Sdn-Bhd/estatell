@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 @php($themePackage = $page['props']['themePackage'] ?? null)
-@php($isPublicPage = in_array($page['component'], ['landing', 'services/show', 'legal/terms', 'legal/privacy', 'contact', 'blog/index', 'blog/category', 'blog/show'], true))
+@php($publicPages = ['landing', 'services/show', 'legal/terms', 'legal/privacy', 'contact', 'blog/index', 'blog/category', 'blog/show'])
+@php($isPublicPage = in_array($page['component'], $publicPages, true))
 @php($gtmContainerId = $isPublicPage ? config('services.google_tag_manager.container_id') : null)
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}" @class(['dark' => ($appearance ?? 'system') == 'dark']) @if ($themePackage) data-base="{{ $themePackage['baseColor'] }}" data-theme="{{ $themePackage['themeColor'] }}" @if ($themePackage['highContrast']) data-contrast="high" @endif @endif>
     <head>
@@ -16,7 +17,11 @@
             new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
             j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
             'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
-            })(window,document,'script','dataLayer',@js($gtmContainerId));</script>
+            })(window,document,'script','dataLayer',@js($gtmContainerId));
+            {{-- Leaving the public pages reloads in full, so GTM never runs on a staff page. --}}
+            document.addEventListener('inertia:navigate', function (event) {
+                if (!@js($publicPages).includes(event.detail.page.component)) { window.location.reload(); }
+            });</script>
         @endif
 
         {{-- Inline script to detect system dark mode preference and apply it immediately --}}
