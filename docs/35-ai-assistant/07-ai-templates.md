@@ -101,6 +101,8 @@ ai_rule_line_tools    id, ai_rule_line_id, tool (AiTool)
 - `based_on_version_id` is set on a property's version: the template version it last took. It also says which template the property is on.
 - A property's version holds only its Copied and Own rules, never the Linked ones.
 - `ai_rule_lines` is the finished text. It is the only table of these that a guest chat reads.
+- `ai_rule_connections.exit` is a plain string (next, yes, else, found, none or a channel), because channel exits are not a fixed list. The publish checks say which exits a block has.
+- `ai_rule_lines.channel` is a nullable string for now. The Chat channel block adds its enum: web chat plus the `AiChannel` values. `AiChannel` itself gets no web case, because it is what the chat API accepts.
 
 ## Building the lines
 
