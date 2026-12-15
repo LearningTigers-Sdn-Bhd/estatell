@@ -7,9 +7,11 @@ use Carbon\CarbonImmutable;
 use Database\Factories\BlogPostFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
@@ -30,6 +32,7 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
  * @property CarbonImmutable|null $published_at
  * @property int|null $blog_category_id
  * @property-read BlogCategory|null $category
+ * @property-read Collection<int, BlogPostKeyword> $keywords
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  */
@@ -57,6 +60,11 @@ class BlogPost extends Model implements HasMedia
 
     public const array IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp'];
 
+    /** The most search keywords a post can have, and the longest one. */
+    public const int KEYWORDS_MAX = 10;
+
+    public const int KEYWORD_MAX_LENGTH = 60;
+
     /**
      * @return array<string, string>
      */
@@ -74,6 +82,16 @@ class BlogPost extends Model implements HasMedia
     public function category(): BelongsTo
     {
         return $this->belongsTo(BlogCategory::class, 'blog_category_id');
+    }
+
+    /**
+     * The search keywords, in the order the admin put them.
+     *
+     * @return HasMany<BlogPostKeyword, $this>
+     */
+    public function keywords(): HasMany
+    {
+        return $this->hasMany(BlogPostKeyword::class)->orderBy('position');
     }
 
     /**

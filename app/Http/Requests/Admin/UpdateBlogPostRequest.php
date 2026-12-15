@@ -48,6 +48,8 @@ class UpdateBlogPostRequest extends FormRequest
             'blog_category_id' => ['nullable', 'integer', Rule::exists('blog_categories', 'id')],
             'seo_title' => ['nullable', 'string', 'max:70'],
             'seo_description' => ['nullable', 'string', 'max:160'],
+            'keywords' => ['nullable', 'array', 'max:'.BlogPost::KEYWORDS_MAX],
+            'keywords.*' => ['required', 'string', 'max:'.BlogPost::KEYWORD_MAX_LENGTH, 'distinct:ignore_case'],
         ];
     }
 
@@ -61,6 +63,12 @@ class UpdateBlogPostRequest extends FormRequest
             'slug.unique' => __('Another post already uses this URL.'),
             'slug.not_in' => __('This URL is used by the blog itself. Pick another.'),
             'blog_category_id.exists' => __('This category no longer exists. Pick another.'),
+            'keywords.array' => __('Keywords must be a list.'),
+            'keywords.max' => __('Use up to :max keywords.'),
+            'keywords.*.required' => __('A keyword cannot be empty.'),
+            'keywords.*.string' => __('Each keyword must be text.'),
+            'keywords.*.max' => __('Each keyword can be up to :max characters.'),
+            'keywords.*.distinct' => __('Each keyword can be in the list only once.'),
         ];
     }
 
@@ -68,7 +76,7 @@ class UpdateBlogPostRequest extends FormRequest
      * `category_name` is a name typed in the Category picker: the category with that name, or a new one, when it saves.
      * `category_description` is used only when the category is new.
      *
-     * @return array{title: string, slug: string|null, excerpt: string, blog_category_id: int|null, category_name: string|null, category_description: string|null, seo_title: string|null, seo_description: string|null}
+     * @return array{title: string, slug: string|null, excerpt: string, blog_category_id: int|null, category_name: string|null, category_description: string|null, seo_title: string|null, seo_description: string|null, keywords: list<string>}
      */
     public function fields(): array
     {
@@ -81,6 +89,7 @@ class UpdateBlogPostRequest extends FormRequest
             'category_description' => $this->filled('category_description') ? $this->string('category_description')->trim()->toString() : null,
             'seo_title' => $this->filled('seo_title') ? $this->string('seo_title')->toString() : null,
             'seo_description' => $this->filled('seo_description') ? $this->string('seo_description')->toString() : null,
+            'keywords' => array_values(array_map(strval(...), $this->array('keywords'))),
         ];
     }
 }
