@@ -26,6 +26,7 @@ return new class extends Migration
 
         $rules = DB::table('ai_rules')->where('ai_rule_version_id', $defaultVersionId)->orderBy('position')->orderBy('id')->get();
         $blocks = DB::table('ai_rule_blocks')->whereIn('ai_rule_id', $rules->pluck('id'))->orderBy('id')->get()->groupBy('ai_rule_id');
+        $connections = DB::table('ai_rule_connections')->whereIn('ai_rule_id', $rules->pluck('id'))->orderBy('id')->get()->groupBy('ai_rule_id');
 
         $propertyIds = DB::table('features')
             ->where('name', 'ai-assistant')
@@ -40,7 +41,7 @@ return new class extends Migration
         $now = now();
 
         foreach ($propertyIds as $propertyId) {
-            DB::transaction(function () use ($propertyId, $defaultVersionId, $rules, $blocks, $now): void {
+            DB::transaction(function () use ($propertyId, $defaultVersionId, $rules, $blocks, $connections, $now): void {
                 $versionId = DB::table('ai_rule_versions')->insertGetId([
                     'property_id' => $propertyId,
                     'number' => 1,
@@ -57,12 +58,17 @@ return new class extends Migration
                         $ruleId = DB::table('ai_rules')->insertGetId([
                             'ai_rule_version_id' => $versionId,
                             'key' => $rule->key,
+                            'trigger' => $rule->trigger,
+                            'question' => $rule->question,
                             'position' => $rule->position,
                             'is_locked' => false,
                         ]);
 
+                        /** @var array<int, int> $blockIds */
+                        $blockIds = [];
+
                         foreach ($ruleBlocks as $block) {
-                            DB::table('ai_rule_blocks')->insert([
+                            $blockIds[$block->id] = DB::table('ai_rule_blocks')->insertGetId([
                                 'ai_rule_id' => $ruleId,
                                 'kind' => $block->kind,
                                 'name' => $block->name,
@@ -70,6 +76,15 @@ return new class extends Migration
                                 'tool' => $block->tool,
                                 'x' => $block->x,
                                 'y' => $block->y,
+                            ]);
+                        }
+
+                        foreach ($connections->get($rule->id, collect()) as $connection) {
+                            DB::table('ai_rule_connections')->insert([
+                                'ai_rule_id' => $ruleId,
+                                'from_block_id' => $connection->from_block_id === null ? null : $blockIds[$connection->from_block_id],
+                                'exit' => $connection->exit,
+                                'to_block_id' => $blockIds[$connection->to_block_id],
                             ]);
                         }
                     }

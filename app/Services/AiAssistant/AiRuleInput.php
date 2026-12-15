@@ -3,6 +3,7 @@
 namespace App\Services\AiAssistant;
 
 use App\Enums\AiRuleBlockKind;
+use App\Enums\AiRuleTrigger;
 use App\Enums\AiTool;
 use App\Models\AiRule;
 use App\Models\AiRuleBlock;
@@ -10,14 +11,15 @@ use App\Models\AiRuleConnection;
 use Illuminate\Database\Eloquent\Collection;
 
 /**
- * One rule as the canvas sends it: blocks named by `ref` (an id, or a new name) and arrows between refs. Says what is
- * wrong with its shape, and builds an unsaved rule for the line preview. The publish checks are not run here. See
+ * One rule as the canvas sends it: its trigger and question, blocks named by `ref` (an id, or a new name) and arrows
+ * between refs. The start arrow has no `from` and the exit `start`. Says what is wrong with its shape, and builds an
+ * unsaved rule for the line preview. The publish checks are not run here. See
  * docs/35-ai-assistant/08-ai-templates-admin.md#editing-and-saving.
  *
  * @phpstan-type BlockInput array{ref: string, kind: string, name: string, wording?: string|null, tool?: string|null, x: int, y: int}
- * @phpstan-type ArrowInput array{from: string, exit: string, to: string}
- * @phpstan-type RuleInput array{key?: string, is_locked?: bool, blocks: list<BlockInput>, arrows?: list<ArrowInput>}
- * @phpstan-type SavedRuleInput array{key: string, is_locked: bool, blocks: list<BlockInput>, arrows: list<ArrowInput>}
+ * @phpstan-type ArrowInput array{from: string|null, exit: string, to: string}
+ * @phpstan-type RuleInput array{key?: string, trigger: string, question?: string|null, is_locked?: bool, blocks: list<BlockInput>, arrows?: list<ArrowInput>}
+ * @phpstan-type SavedRuleInput array{key: string, trigger: string, question?: string|null, is_locked: bool, blocks: list<BlockInput>, arrows: list<ArrowInput>}
  */
 class AiRuleInput
 {
@@ -37,20 +39,28 @@ class AiRuleInput
             return [__('A block is listed twice. Reload the page and try again.')];
         }
 
-        $starts = $blocks->filter(fn (array $block): bool => AiRuleBlockKind::from($block['kind'])->startsRule());
-
-        if ($starts->count() !== 1) {
-            $problems[] = $starts->isEmpty()
-                ? __('Each rule needs one Always or When block.')
-                : __('":first" and ":second" are in the same rule. Each rule starts with one Always or When block.', ['first' => $starts->first()['name'], 'second' => $starts->skip(1)->first()['name']]);
-        }
-
         $exitsTaken = [];
         $arrowsIn = [];
+        $startArrows = 0;
 
         foreach ($arrows as $arrow) {
-            $from = $blocks->get((string) $arrow['from']);
             $to = $blocks->get((string) $arrow['to']);
+
+            if (($arrow['from'] ?? null) === null) {
+                $startArrows++;
+
+                if ($arrow['exit'] !== 'start' || $to === null) {
+                    $problems[] = __('The rule\'s first arrow must point to a block of the same rule.');
+
+                    continue;
+                }
+
+                $arrowsIn[$arrow['to']] = ($arrowsIn[$arrow['to']] ?? 0) + 1;
+
+                continue;
+            }
+
+            $from = $blocks->get((string) $arrow['from']);
 
             if ($from === null || $to === null) {
                 $problems[] = __('An arrow points to a block of another rule. Arrows stay inside one rule.');
@@ -72,13 +82,17 @@ class AiRuleInput
 
             $exitsTaken[$exitKey] = true;
 
-            if (AiRuleBlockKind::from($to['kind'])->startsRule()) {
-                $problems[] = __('":name" starts a rule, so no arrow can point to it.', ['name' => $to['name']]);
-            }
-
             $arrowsIn[$arrow['to']] = ($arrowsIn[$arrow['to']] ?? 0) + 1;
+        }
 
-            if ($arrowsIn[$arrow['to']] === 2 && AiRuleBlockKind::from($to['kind']) !== AiRuleBlockKind::Merge) {
+        if ($startArrows > 1) {
+            $problems[] = __('This rule has two first blocks. Keep one arrow from its trigger.');
+        }
+
+        foreach ($arrowsIn as $ref => $count) {
+            $to = $blocks->get((string) $ref);
+
+            if ($count > 1 && $to !== null && AiRuleBlockKind::from($to['kind']) !== AiRuleBlockKind::Merge) {
                 $problems[] = __('":name" takes one arrow in. Add a Merge in front of it.', ['name' => $to['name']]);
             }
         }
@@ -115,13 +129,18 @@ class AiRuleInput
         foreach ($rule['arrows'] ?? [] as $index => $arrow) {
             $connections->push((new AiRuleConnection)->forceFill([
                 'id' => $index + 1,
-                'from_block_id' => $ids[(string) $arrow['from']] ?? 0,
+                'from_block_id' => ($arrow['from'] ?? null) === null ? null : ($ids[(string) $arrow['from']] ?? 0),
                 'exit' => $arrow['exit'],
                 'to_block_id' => $ids[(string) $arrow['to']] ?? 0,
             ]));
         }
 
-        $model = (new AiRule)->forceFill(['key' => $rule['key'] ?? 'preview', 'is_locked' => (bool) ($rule['is_locked'] ?? false)]);
+        $model = (new AiRule)->forceFill([
+            'key' => $rule['key'] ?? 'preview',
+            'trigger' => AiRuleTrigger::from($rule['trigger']),
+            'question' => $rule['question'] ?? null,
+            'is_locked' => (bool) ($rule['is_locked'] ?? false),
+        ]);
         $model->setRelation('blocks', $blocks);
         $model->setRelation('connections', $connections);
 

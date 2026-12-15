@@ -14,7 +14,7 @@ use Spatie\Activitylog\Models\Activity;
 require_once __DIR__.'/../Support/AiRuleSetup.php';
 
 /**
- * A template with a live v1: a locked ALWAYS rule, and a WHEN, IF, THEN rule whose IF block has a NEED line.
+ * A template with a live v1: a locked Always rule, and a When rule of IF then Step whose IF block has a NEED line.
  *
  * @return array{template: AiTemplate, live: AiRuleVersion, always: AiRule, when: AiRule}
  */
@@ -23,12 +23,10 @@ function aiTemplateWithLiveRules(): array
     $template = AiTemplate::factory()->create(['name' => 'Resort']);
     $live = AiRuleVersion::factory()->forTemplate($template)->published()->create();
     $always = addAlwaysAiRule($live, 'keep replies short', 1, locked: true);
-    $when = AiRule::factory()->for($live, 'version')->create(['position' => 2]);
-    $start = addAiRuleBlock($when, AiRuleBlockKind::When, 'asks about weddings', 'Weddings');
-    $if = addAiRuleBlock($when, AiRuleBlockKind::If, 'the date is within 30 days', '30 days');
+    $when = AiRule::factory()->for($live, 'version')->forQuestion('asks about weddings')->create(['position' => 2]);
+    $if = startAiRuleAt(addAiRuleBlock($when, AiRuleBlockKind::If, 'the date is within 30 days', '30 days'));
     AiRuleBlockNeed::factory()->create(['ai_rule_block_id' => $if->id, 'position' => 1, 'wording' => 'the wedding date']);
-    addAiRuleArrow($start, $if);
-    addAiRuleArrow($if, addAiRuleBlock($when, AiRuleBlockKind::Then, 'hand over', 'Hand over'), 'yes');
+    addAiRuleArrow($if, addAiRuleBlock($when, AiRuleBlockKind::Step, 'hand over', 'Hand over'), 'yes');
 
     return ['template' => $template, 'live' => $live, 'always' => $always, 'when' => $when];
 }
@@ -42,6 +40,8 @@ function aiCanvasRules(AiRuleVersion $version): array
 {
     return $version->rules()->with(['blocks', 'connections'])->get()->map(fn (AiRule $rule): array => [
         'key' => $rule->key,
+        'trigger' => $rule->trigger->value,
+        'question' => $rule->question,
         'is_locked' => $rule->is_locked,
         'blocks' => $rule->blocks->map(fn (AiRuleBlock $block): array => [
             'ref' => (string) $block->id,
@@ -53,7 +53,7 @@ function aiCanvasRules(AiRuleVersion $version): array
             'y' => $block->y,
         ])->all(),
         'arrows' => $rule->connections->map(fn ($arrow): array => [
-            'from' => (string) $arrow->from_block_id,
+            'from' => $arrow->from_block_id === null ? null : (string) $arrow->from_block_id,
             'exit' => $arrow->exit,
             'to' => (string) $arrow->to_block_id,
         ])->all(),
@@ -63,7 +63,7 @@ function aiCanvasRules(AiRuleVersion $version): array
 test('the first save makes a draft from the live rules with the edits, and leaves the live version alone', function () {
     ['template' => $template, 'live' => $live, 'when' => $when] = aiTemplateWithLiveRules();
     $rules = aiCanvasRules($live);
-    $rules[1]['blocks'][0]['wording'] = 'asks about a wedding or an event';
+    $rules[1]['question'] = 'asks about a wedding or an event';
     $rules[1]['blocks'][0]['x'] = 300;
     $rules[1]['is_locked'] = true;
 
@@ -77,11 +77,11 @@ test('the first save makes a draft from the live rules with the edits, and leave
 
     expect($draft->rules->pluck('key')->all())->toBe([$live->rules[0]->key, $when->key])
         ->and($editedRule->is_locked)->toBeTrue()
-        ->and($editedRule->blocks[0]->wording)->toBe('asks about a wedding or an event')
+        ->and($editedRule->question)->toBe('asks about a wedding or an event')
         ->and($editedRule->blocks[0]->x)->toBe(300)
-        ->and($editedRule->blocks[1]->needs->pluck('wording')->all())->toBe(['the wedding date'])
-        ->and($editedRule->connections()->count())->toBe(2)
-        ->and($live->refresh()->rules[1]->blocks()->first()->wording)->toBe('asks about weddings')
+        ->and($editedRule->blocks[0]->needs->pluck('wording')->all())->toBe(['the wedding date'])
+        ->and($editedRule->connections()->pluck('exit')->all())->toBe(['start', 'yes'])
+        ->and($live->refresh()->rules[1]->question)->toBe('asks about weddings')
         ->and(Activity::query()->where('event', 'ai-template.draft-saved')->sole()->causer_id)->toBe($admin->id);
 });
 
@@ -132,10 +132,11 @@ test('a rule with a broken shape is refused and nothing is saved', function (Clo
 
     expect($template->versions()->draft()->exists())->toBeFalse();
 })->with([
-    'two starts' => [fn (array $rule): array => [...$rule, 'blocks' => [...$rule['blocks'], [...$rule['blocks'][0], 'ref' => 'new-1', 'name' => 'Events']]], '"Weddings" and "Events" are in the same rule. Each rule starts with one Always or When block.'],
-    'an arrow to another rule' => [fn (array $rule, array $other): array => [...$rule, 'arrows' => [...$rule['arrows'], ['from' => $rule['blocks'][2]['ref'], 'exit' => 'next', 'to' => $other['blocks'][0]['ref']]]], 'An arrow points to a block of another rule. Arrows stay inside one rule.'],
-    'an exit the block lacks' => [fn (array $rule): array => [...$rule, 'arrows' => [...$rule['arrows'], ['from' => $rule['blocks'][1]['ref'], 'exit' => 'next', 'to' => $rule['blocks'][2]['ref']]]], '"30 days" has no next exit.'],
-    'two arrows in' => [fn (array $rule): array => [...$rule, 'arrows' => [...$rule['arrows'], ['from' => $rule['blocks'][1]['ref'], 'exit' => 'else', 'to' => $rule['blocks'][2]['ref']]]], '"Hand over" takes one arrow in. Add a Merge in front of it.'],
+    'two first blocks' => [fn (array $rule): array => [...$rule, 'arrows' => [...$rule['arrows'], ['from' => null, 'exit' => 'start', 'to' => $rule['blocks'][1]['ref']]]], 'This rule has two first blocks. Keep one arrow from its trigger.'],
+    'a first arrow to another rule' => [fn (array $rule, array $other): array => [...$rule, 'arrows' => [['from' => null, 'exit' => 'start', 'to' => $other['blocks'][0]['ref']], $rule['arrows'][1]]], 'The rule\'s first arrow must point to a block of the same rule.'],
+    'an arrow to another rule' => [fn (array $rule, array $other): array => [...$rule, 'arrows' => [...$rule['arrows'], ['from' => $rule['blocks'][1]['ref'], 'exit' => 'next', 'to' => $other['blocks'][0]['ref']]]], 'An arrow points to a block of another rule. Arrows stay inside one rule.'],
+    'an exit the block lacks' => [fn (array $rule): array => [...$rule, 'arrows' => [...$rule['arrows'], ['from' => $rule['blocks'][0]['ref'], 'exit' => 'next', 'to' => $rule['blocks'][1]['ref']]]], '"30 days" has no next exit.'],
+    'two arrows in' => [fn (array $rule): array => [...$rule, 'arrows' => [...$rule['arrows'], ['from' => $rule['blocks'][0]['ref'], 'exit' => 'else', 'to' => $rule['blocks'][1]['ref']]]], '"Hand over" takes one arrow in. Add a Merge in front of it.'],
 ]);
 
 test('saving the draft needs two factor and the admin role', function () {
@@ -156,7 +157,7 @@ test('saving the draft needs two factor and the admin role', function () {
 test('the line preview builds the rule on screen and saves nothing', function () {
     ['template' => $template, 'live' => $live] = aiTemplateWithLiveRules();
     $rule = aiCanvasRules($live)[1];
-    $rule['blocks'][2]['wording'] = 'share the events page';
+    $rule['blocks'][1]['wording'] = 'share the events page';
     $admin = User::factory()->admin()->create();
 
     $this->actingAs($admin)
@@ -178,13 +179,13 @@ test('a save takes new blocks and rules from the canvas and drops a deleted rule
     $rules = aiCanvasRules($live);
     $wedding = $rules[1];
     $wedding['blocks'][] = ['ref' => '-1', 'kind' => 'merge', 'name' => 'Merge', 'wording' => null, 'tool' => null, 'x' => 960, 'y' => 180];
-    $wedding['blocks'][] = ['ref' => '-2', 'kind' => 'then', 'name' => 'Share page', 'wording' => 'share the events page', 'tool' => null, 'x' => 640, 'y' => 240];
-    $wedding['blocks'][] = ['ref' => '-4', 'kind' => 'then', 'name' => 'Thank', 'wording' => 'thank them', 'tool' => null, 'x' => 1280, 'y' => 180];
-    $handOver = $wedding['blocks'][2]['ref'];
+    $wedding['blocks'][] = ['ref' => '-2', 'kind' => 'step', 'name' => 'Share page', 'wording' => 'share the events page', 'tool' => null, 'x' => 640, 'y' => 240];
+    $wedding['blocks'][] = ['ref' => '-4', 'kind' => 'step', 'name' => 'Thank', 'wording' => 'thank them', 'tool' => null, 'x' => 1280, 'y' => 180];
+    $handOver = $wedding['blocks'][1]['ref'];
     $wedding['arrows'] = [
         $wedding['arrows'][0],
         $wedding['arrows'][1],
-        ['from' => $wedding['blocks'][1]['ref'], 'exit' => 'else', 'to' => '-2'],
+        ['from' => $wedding['blocks'][0]['ref'], 'exit' => 'else', 'to' => '-2'],
         ['from' => $handOver, 'exit' => 'next', 'to' => '-1'],
         ['from' => '-2', 'exit' => 'next', 'to' => '-1'],
         ['from' => '-1', 'exit' => 'next', 'to' => '-4'],
@@ -192,9 +193,11 @@ test('a save takes new blocks and rules from the canvas and drops a deleted rule
     $newKey = (string) Str::uuid();
     $newRule = [
         'key' => $newKey,
+        'trigger' => 'always',
+        'question' => null,
         'is_locked' => false,
-        'blocks' => [['ref' => '-3', 'kind' => 'always', 'name' => 'Greeting', 'wording' => 'greet the guest by name', 'tool' => null, 'x' => 0, 'y' => 360]],
-        'arrows' => [],
+        'blocks' => [['ref' => '-3', 'kind' => 'step', 'name' => 'Greeting', 'wording' => 'greet the guest by name', 'tool' => null, 'x' => 0, 'y' => 360]],
+        'arrows' => [['from' => null, 'exit' => 'start', 'to' => '-3']],
     ];
 
     $this->actingAs(User::factory()->admin()->withTwoFactor()->create())
@@ -205,9 +208,21 @@ test('a save takes new blocks and rules from the canvas and drops a deleted rule
 
     expect($draft->rules->pluck('key')->all())->toBe([$wedding['key'], $newKey])
         ->and($draft->rules->pluck('key'))->not->toContain($always->key)
-        ->and($draft->rules[0]->blocks)->toHaveCount(6)
+        ->and($draft->rules[0]->blocks)->toHaveCount(5)
         ->and($draft->rules[0]->connections)->toHaveCount(6)
         ->and(app(AiRuleLineBuilder::class)->line($draft->rules[0]))
         ->toBe('When the guest asks about weddings: if the date is within 30 days, hand over; otherwise, share the events page; then thank them.')
-        ->and($draft->rules[1]->blocks[0]->wording)->toBe('greet the guest by name');
+        ->and(app(AiRuleLineBuilder::class)->line($draft->rules[1]))->toBe('Greet the guest by name.');
+});
+
+test('a question is refused on an Always rule', function () {
+    ['template' => $template, 'live' => $live] = aiTemplateWithLiveRules();
+    $rules = aiCanvasRules($live);
+    $rules[0]['question'] = 'asks about parking';
+
+    $this->actingAs(User::factory()->admin()->withTwoFactor()->create())
+        ->put(route('admin.ai-templates.draft.update', $template), ['draft_updated_at' => null, 'rules' => $rules])
+        ->assertSessionHasErrors('rules.0.question');
+
+    expect($template->versions()->draft()->exists())->toBeFalse();
 });

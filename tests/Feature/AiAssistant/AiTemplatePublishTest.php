@@ -93,67 +93,60 @@ test('publishing is refused when someone saved the draft since', function () {
     Queue::assertNothingPushed();
 });
 
-test('a broken flow is not published and the message names the block', function (Closure $break, string $message) {
+test('a broken flow is not published and the message names the block or rule', function (Closure $break, string $message) {
     Queue::fake();
     ['template' => $template, 'draft' => $draft] = aiTemplateWithDraft();
-    $rule = AiRule::factory()->for($draft, 'version')->create(['position' => 3]);
-    $blockId = $break($rule)->id;
+    $rule = AiRule::factory()->for($draft, 'version')->forQuestion('asks about prices')->create(['position' => 3]);
+    $key = $break($rule);
 
     $this->actingAs(User::factory()->admin()->withTwoFactor()->create())
         ->post(route('admin.ai-templates.publish', $template), ['draft_updated_at' => $draft->fresh()->updated_at->toIso8601String()])
-        ->assertSessionHasErrors(["block_{$blockId}" => $message]);
+        ->assertSessionHasErrors([$key => $message]);
 
     expect($template->versions()->draft()->exists())->toBeTrue();
     Queue::assertNothingPushed();
 })->with([
-    'a when with nothing after it' => [
-        fn (AiRule $rule) => addAiRuleBlock($rule, AiRuleBlockKind::When, 'asks about weddings', 'Asks about weddings'),
-        '"Asks about weddings" has no next step. Connect it to a block.',
+    'a rule with nothing after its trigger' => [
+        fn (AiRule $rule) => "rule_{$rule->id}",
+        '"asks about prices" has no next step. Connect it to a block.',
+    ],
+    'a when rule with no question' => [
+        function (AiRule $rule) {
+            $rule->update(['question' => ' ']);
+            startAiRuleAt(addAiRuleBlock($rule, AiRuleBlockKind::Step, 'hand over'));
+
+            return "rule_{$rule->id}";
+        },
+        'A When rule has no question. Fill in "When the guest…".',
     ],
     'a block with no arrow in' => [
         function (AiRule $rule) {
-            addAiRuleArrow(addAiRuleBlock($rule, AiRuleBlockKind::When, 'asks about breakfast'), addAiRuleBlock($rule, AiRuleBlockKind::Then, 'say it is at 7'));
+            startAiRuleAt(addAiRuleBlock($rule, AiRuleBlockKind::Step, 'say it is at 7'));
 
-            return addAiRuleBlock($rule, AiRuleBlockKind::Then, 'suggest breakfast', 'Suggest breakfast');
+            return 'block_'.addAiRuleBlock($rule, AiRuleBlockKind::Step, 'suggest breakfast', 'Suggest breakfast')->id;
         },
         '"Suggest breakfast" is not connected. Connect it or delete it.',
     ],
     'empty wording' => [
-        function (AiRule $rule) {
-            $when = addAiRuleBlock($rule, AiRuleBlockKind::When, ' ', 'Asks about weddings');
-            addAiRuleArrow($when, addAiRuleBlock($rule, AiRuleBlockKind::Then, 'hand over'));
-
-            return $when;
-        },
-        '"Asks about weddings" has no text. Fill in "When the guest…".',
+        fn (AiRule $rule) => 'block_'.startAiRuleAt(addAiRuleBlock($rule, AiRuleBlockKind::Step, ' ', 'Suggest breakfast'))->id,
+        '"Suggest breakfast" has no text. Fill in "The AI should…".',
     ],
     'an if with nothing on yes' => [
-        function (AiRule $rule) {
-            $if = addAiRuleBlock($rule, AiRuleBlockKind::If, 'the stay is 3 nights or more', '3 nights or more');
-            addAiRuleArrow(addAiRuleBlock($rule, AiRuleBlockKind::When, 'asks about prices'), $if);
-
-            return $if;
-        },
+        fn (AiRule $rule) => 'block_'.startAiRuleAt(addAiRuleBlock($rule, AiRuleBlockKind::If, 'the stay is 3 nights or more', '3 nights or more'))->id,
         '"3 nights or more" has no Yes step. Connect Yes to a block.',
     ],
     'a tool with no tool' => [
-        function (AiRule $rule) {
-            $tool = addAiRuleBlock($rule, AiRuleBlockKind::Tool, null, 'New tool');
-            addAiRuleArrow(addAiRuleBlock($rule, AiRuleBlockKind::When, 'asks about prices'), $tool);
-
-            return $tool;
-        },
+        fn (AiRule $rule) => 'block_'.startAiRuleAt(addAiRuleBlock($rule, AiRuleBlockKind::Tool, null, 'New tool'))->id,
         'Choose a tool for "New tool".',
     ],
     'a loop' => [
         function (AiRule $rule) {
-            $merge = addAiRuleBlock($rule, AiRuleBlockKind::Merge, null, 'Check again');
-            $then = addAiRuleBlock($rule, AiRuleBlockKind::Then, 'ask for the dates');
-            addAiRuleArrow(addAiRuleBlock($rule, AiRuleBlockKind::When, 'asks about prices'), $merge);
-            addAiRuleArrow($merge, $then);
-            addAiRuleArrow($then, $merge);
+            $merge = startAiRuleAt(addAiRuleBlock($rule, AiRuleBlockKind::Merge, null, 'Check again'));
+            $step = addAiRuleBlock($rule, AiRuleBlockKind::Step, 'ask for the dates');
+            addAiRuleArrow($merge, $step);
+            addAiRuleArrow($step, $merge);
 
-            return $merge;
+            return "block_{$merge->id}";
         },
         '"Check again" leads back to itself. Remove one of the arrows.',
     ],

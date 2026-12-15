@@ -28,8 +28,8 @@ test('a failed build keeps the old lines', function () {
     $property = Property::factory()->create();
     AiRuleLine::factory()->for($property)->create(['text' => 'Old line.']);
     $version = AiRuleVersion::factory()->forProperty($property)->published()->create();
-    $rule = AiRule::factory()->for($version, 'version')->create();
-    addAiRuleBlock($rule, AiRuleBlockKind::When, 'asks about weddings');
+    $rule = AiRule::factory()->for($version, 'version')->forQuestion('asks about weddings')->create();
+    addAiRuleBlock($rule, AiRuleBlockKind::Step, 'hand over');
 
     expect(app(BuildPropertyAiRules::class)($property))->toBeFalse()
         ->and(AiRuleLine::query()->where('property_id', $property->id)->pluck('text')->all())->toBe(['Old line.']);

@@ -66,9 +66,9 @@ test('adding a template copies the live rules of the source into a draft, locked
     $source = AiTemplate::factory()->create(['name' => 'Source']);
     $live = AiRuleVersion::factory()->forTemplate($source)->published()->create();
     $locked = addAlwaysAiRule($live, 'Never promise a refund.', 1, locked: true);
-    $editable = AiRule::factory()->for($live, 'version')->create(['position' => 2]);
-    $when = addAiRuleBlock($editable, AiRuleBlockKind::When, 'asks about weddings');
-    addAiRuleArrow($when, addAiRuleBlock($editable, AiRuleBlockKind::Then, 'hand over'));
+    $editable = AiRule::factory()->for($live, 'version')->forQuestion('asks about weddings')->create(['position' => 2]);
+    $if = startAiRuleAt(addAiRuleBlock($editable, AiRuleBlockKind::If, 'the date is within 30 days'));
+    addAiRuleArrow($if, addAiRuleBlock($editable, AiRuleBlockKind::Step, 'hand over'), 'yes');
     $sourceDraft = AiRuleVersion::factory()->forTemplate($source)->draft()->create();
     addAlwaysAiRule($sourceDraft, 'Not published yet.', 1);
 
@@ -84,8 +84,10 @@ test('adding a template copies the live rules of the source into a draft, locked
         ->and($version->number)->toBeNull()
         ->and($version->rules->pluck('key')->all())->toBe([$locked->key, $editable->key])
         ->and($version->rules->pluck('is_locked')->all())->toBe([true, false])
-        ->and($version->rules[1]->blocks->pluck('wording')->all())->toBe(['asks about weddings', 'hand over'])
-        ->and($version->rules[1]->connections)->toHaveCount(1)
+        ->and($version->rules[1]->question)->toBe('asks about weddings')
+        ->and($version->rules[1]->blocks->pluck('wording')->all())->toBe(['the date is within 30 days', 'hand over'])
+        ->and($version->rules[1]->connections->pluck('exit')->all())->toBe(['start', 'yes'])
+        ->and($version->rules[1]->connections->first()->to_block_id)->toBe($version->rules[1]->blocks->first()->id)
         ->and($version->rules->flatMap->blocks->pluck('wording'))->not->toContain('Not published yet.')
         ->and(Activity::query()->where('event', 'ai-template.created')->sole()->causer_id)->toBe($admin->id);
 });

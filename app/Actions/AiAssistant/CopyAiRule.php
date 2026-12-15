@@ -15,6 +15,8 @@ class CopyAiRule
     {
         $copy = $version->rules()->create([
             'key' => $rule->key,
+            'trigger' => $rule->trigger,
+            'question' => $rule->question,
             'position' => $rule->position,
             'is_locked' => $isLocked,
         ]);
@@ -30,7 +32,7 @@ class CopyAiRule
 
         foreach ($rule->connections as $connection) {
             $copy->connections()->create([
-                'from_block_id' => $blockIds[$connection->from_block_id],
+                'from_block_id' => $connection->from_block_id === null ? null : $blockIds[$connection->from_block_id],
                 'exit' => $connection->exit,
                 'to_block_id' => $blockIds[$connection->to_block_id],
             ]);

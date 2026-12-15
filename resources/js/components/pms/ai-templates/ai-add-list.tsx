@@ -23,19 +23,19 @@ const kindHelp = new Map<AddableKind, { icon: LucideIcon; text: string }>([
         },
     ],
     ['if', { icon: GitBranch, text: 'A choice, with Yes and Else' }],
-    ['then', { icon: MoveRight, text: 'What the AI should do' }],
+    ['step', { icon: MoveRight, text: 'What the AI should do' }],
     ['merge', { icon: GitMerge, text: 'Joins arrows into one' }],
 ]);
 
 /**
- * The ADD column of the AI template canvas. Always and When start a new rule; If, Then and Merge go after the picked
+ * The ADD column of the AI template canvas. Always and When start a new rule; If, Step and Merge go after the picked
  * block. See docs/35-ai-assistant/08-ai-templates-admin.md#adding-and-deleting.
  */
 export function AiAddList({
     addAfterRefusal,
     onAdd,
 }: {
-    /** Why If, Then and Merge cannot be added now, or null when they can. */
+    /** Why If, Step and Merge cannot be added now, or null when they can. */
     addAfterRefusal: string | null;
     onAdd: (kind: AddableKind) => void;
 }) {

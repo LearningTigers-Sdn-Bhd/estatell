@@ -8,7 +8,7 @@ use App\Models\AiRuleConnection;
 use Spatie\LaravelData\Data;
 
 /**
- * One rule on the AI template canvas: its blocks, its arrows and the line the AI reads.
+ * One rule on the AI template canvas: its trigger and question, its blocks, its arrows and the line the AI reads.
  */
 class AiRuleCanvasData extends Data
 {
@@ -20,6 +20,8 @@ class AiRuleCanvasData extends Data
     public function __construct(
         public int $id,
         public string $key,
+        public string $trigger,
+        public ?string $question,
         public int $position,
         public bool $isLocked,
         public ?string $line,
@@ -32,6 +34,8 @@ class AiRuleCanvasData extends Data
         return new self(
             id: $rule->id,
             key: $rule->key,
+            trigger: $rule->trigger->value,
+            question: $rule->question,
             position: $rule->position,
             isLocked: $rule->is_locked,
             line: $line,

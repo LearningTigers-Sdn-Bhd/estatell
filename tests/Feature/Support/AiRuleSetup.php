@@ -24,12 +24,22 @@ function addAiRuleArrow(AiRuleBlock $from, AiRuleBlock $to, string $exit = 'next
 }
 
 /**
- * Add a rule made of one ALWAYS block to a version.
+ * Draw the start arrow from a rule's trigger exit to its first block, and return that block.
+ */
+function startAiRuleAt(AiRuleBlock $first): AiRuleBlock
+{
+    AiRuleConnection::factory()->start($first)->create();
+
+    return $first;
+}
+
+/**
+ * Add an Always rule made of one Step to a version.
  */
 function addAlwaysAiRule(AiRuleVersion $version, string $wording, int $position, bool $locked = false): AiRule
 {
     $rule = AiRule::factory()->for($version, 'version')->create(['position' => $position, 'is_locked' => $locked]);
-    addAiRuleBlock($rule, AiRuleBlockKind::Always, $wording);
+    startAiRuleAt(addAiRuleBlock($rule, AiRuleBlockKind::Step, $wording));
 
     return $rule;
 }

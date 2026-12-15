@@ -2,12 +2,13 @@ import {
     blockExits,
     startKinds,
 } from '@/components/pms/ai-templates/ai-flow-blocks';
+import { startBlock } from '@/components/pms/ai-templates/ai-rule-payload';
 
 type Rule = App.Data.AiAssistant.AiRuleCanvasData;
 type Block = App.Data.AiAssistant.AiRuleBlockCanvasData;
 
 /** The kinds the ADD list offers now. NEED, TOOL and Chat channel come with their block commits. */
-export const addableKinds = ['always', 'when', 'if', 'then', 'merge'] as const;
+export const addableKinds = ['always', 'when', 'if', 'step', 'merge'] as const;
 
 export type AddableKind = (typeof addableKinds)[number];
 
@@ -15,7 +16,7 @@ export const kindLabels = new Map<AddableKind, string>([
     ['always', 'Always'],
     ['when', 'When'],
     ['if', 'If'],
-    ['then', 'Then'],
+    ['step', 'Step'],
     ['merge', 'Merge'],
 ]);
 
@@ -78,7 +79,7 @@ export function freeExits(rule: Rule, block: Block): string[] {
     );
 }
 
-/** Why IF, THEN or Merge cannot be added after the picked block, or null when they can. */
+/** Why IF, Step or Merge cannot be added after the picked block, or null when they can. */
 export function addAfterRefusal(
     rules: Rule[],
     pickedBlockId: number | null,
@@ -93,10 +94,6 @@ export function addAfterRefusal(
         return 'Pick a block first';
     }
 
-    if (block.kind === 'always') {
-        return 'An Always block has no exits';
-    }
-
     if (!blockExits.has(block.kind)) {
         return 'This block is edited in a later step';
     }
@@ -108,7 +105,10 @@ export function addAfterRefusal(
     return null;
 }
 
-/** ALWAYS or WHEN: a new rule, last in the prompt, under the lowest block. */
+/**
+ * ALWAYS or WHEN: a new rule, last under its trigger, under the lowest block. An Always rule comes with an empty Step to
+ * type in; a When rule starts with its question.
+ */
 export function addRule(
     rules: Rule[],
     kind: 'always' | 'when',
@@ -116,10 +116,12 @@ export function addRule(
 ): EditResult {
     const blocks = rules.flatMap((rule) => rule.blocks);
     const ruleId = nextId(rules);
-    const blockId = ruleId - 1;
+    const startId = ruleId - 1;
+    const stepId = ruleId - 2;
     const x = blocks.length === 0 ? 0 : Math.min(...blocks.map((b) => b.x));
     const y =
         blocks.length === 0 ? 0 : Math.max(...blocks.map((b) => b.y)) + STEP_Y;
+    const start = startBlock(startId, kind, null, x, y);
 
     return {
         rules: [
@@ -127,23 +129,38 @@ export function addRule(
             {
                 id: ruleId,
                 key,
+                trigger: kind,
+                question: null,
                 position:
                     Math.max(0, ...rules.map((rule) => rule.position)) + 1,
                 isLocked: false,
                 line: null,
-                blocks: [newBlock(blockId, kind, x, y)],
-                arrows: [],
+                blocks:
+                    kind === 'always'
+                        ? [start, newBlock(stepId, 'step', x + STEP_X, y)]
+                        : [start],
+                arrows:
+                    kind === 'always'
+                        ? [
+                              {
+                                  id: ruleId - 3,
+                                  fromBlockId: startId,
+                                  exit: 'next',
+                                  toBlockId: stepId,
+                              },
+                          ]
+                        : [],
             },
         ],
-        pickedBlockId: blockId,
+        pickedBlockId: kind === 'always' ? stepId : startId,
     };
 }
 
-/** IF, THEN or Merge after the picked block, in its rule, on its first free exit. */
+/** IF, Step or Merge after the picked block, in its rule, on its first free exit. */
 export function addAfter(
     rules: Rule[],
     pickedBlockId: number | null,
-    kind: 'if' | 'then' | 'merge',
+    kind: 'if' | 'step' | 'merge',
 ): EditResult {
     const refusal = addAfterRefusal(rules, pickedBlockId);
 
@@ -306,7 +323,7 @@ export function deleteBlock(rules: Rule[], blockId: number): Rule[] {
     });
 }
 
-/** Removes a whole rule, which is what deleting its ALWAYS or WHEN block means. */
+/** Removes a whole rule, which is what deleting its start box means. */
 export function deleteRule(rules: Rule[], key: string): Rule[] {
     return rules.filter((rule) => rule.key !== key);
 }

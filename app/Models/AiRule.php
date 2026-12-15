@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\AiRuleTrigger;
 use Database\Factories\AiRuleFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Collection;
@@ -11,19 +12,22 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
- * One flow: an ALWAYS block, or a WHEN block and everything after it. It becomes one line of the prompt.
- * `key` stays the same across versions and from template to property, so Compare can match rules.
+ * One flow: an exit of its trigger and the blocks after it, from the start arrow on. It becomes one line of the prompt.
+ * `question` is the guest's question of a When rule. `key` stays the same across versions and from template to property,
+ * so Compare can match rules.
  *
  * @property int $id
  * @property int $ai_rule_version_id
  * @property string $key
+ * @property AiRuleTrigger $trigger
+ * @property string|null $question
  * @property int $position
  * @property bool $is_locked
  * @property-read AiRuleVersion $version
  * @property-read Collection<int, AiRuleBlock> $blocks
  * @property-read Collection<int, AiRuleConnection> $connections
  */
-#[Fillable(['ai_rule_version_id', 'key', 'position', 'is_locked'])]
+#[Fillable(['ai_rule_version_id', 'key', 'trigger', 'question', 'position', 'is_locked'])]
 class AiRule extends Model
 {
     /** @use HasFactory<AiRuleFactory> */
@@ -37,6 +41,7 @@ class AiRule extends Model
     protected function casts(): array
     {
         return [
+            'trigger' => AiRuleTrigger::class,
             'position' => 'integer',
             'is_locked' => 'boolean',
         ];

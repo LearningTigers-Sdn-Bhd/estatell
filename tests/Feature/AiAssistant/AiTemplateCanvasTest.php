@@ -13,11 +13,9 @@ test('the Flow tab shows the live version with each rule line when there is no d
     $template = AiTemplate::factory()->create(['name' => 'Resort']);
     $live = AiRuleVersion::factory()->forTemplate($template)->published()->create();
     addAlwaysAiRule($live, 'keep replies short', 1, locked: true);
-    $rule = AiRule::factory()->for($live, 'version')->create(['position' => 2]);
-    $when = addAiRuleBlock($rule, AiRuleBlockKind::When, 'asks about weddings', 'Weddings');
-    $if = addAiRuleBlock($rule, AiRuleBlockKind::If, 'the date is within 30 days');
-    addAiRuleArrow($when, $if);
-    addAiRuleArrow($if, addAiRuleBlock($rule, AiRuleBlockKind::Then, 'hand over'), 'yes');
+    $rule = AiRule::factory()->for($live, 'version')->forQuestion('asks about weddings')->create(['position' => 1]);
+    $if = startAiRuleAt(addAiRuleBlock($rule, AiRuleBlockKind::If, 'the date is within 30 days', '30 days'));
+    addAiRuleArrow($if, addAiRuleBlock($rule, AiRuleBlockKind::Step, 'hand over'), 'yes');
 
     $this->actingAs(User::factory()->admin()->create())
         ->get(route('admin.ai-templates.show', $template))
@@ -28,11 +26,16 @@ test('the Flow tab shows the live version with each rule line when there is no d
             ->where('template.liveNumber', 1)
             ->where('template.showsDraft', false)
             ->has('template.rules', 2)
+            ->where('template.rules.0.trigger', 'always')
             ->where('template.rules.0.isLocked', true)
             ->where('template.rules.0.line', 'Keep replies short.')
-            ->where('template.rules.1.blocks.0.name', 'Weddings')
-            ->where('template.rules.1.blocks.0.kindLabel', 'When')
+            ->where('template.rules.1.trigger', 'when')
+            ->where('template.rules.1.question', 'asks about weddings')
+            ->where('template.rules.1.blocks.0.name', '30 days')
+            ->where('template.rules.1.blocks.0.kindLabel', 'If')
             ->has('template.rules.1.arrows', 2)
+            ->where('template.rules.1.arrows.0.fromBlockId', null)
+            ->where('template.rules.1.arrows.0.exit', 'start')
             ->where('template.rules.1.arrows.1.exit', 'yes')
             ->where('template.rules.1.line', 'When the guest asks about weddings: if the date is within 30 days, hand over.'));
 });
@@ -41,7 +44,7 @@ test('the Flow tab shows the draft when there is one, and a broken rule has no l
     $template = AiTemplate::factory()->create();
     addAlwaysAiRule(AiRuleVersion::factory()->forTemplate($template)->published()->create(), 'Live rule.', 1);
     $draft = AiRuleVersion::factory()->forTemplate($template)->draft()->create();
-    addAiRuleBlock(AiRule::factory()->for($draft, 'version')->create(['position' => 1]), AiRuleBlockKind::When, 'asks about weddings');
+    addAiRuleBlock(AiRule::factory()->for($draft, 'version')->forQuestion('asks about weddings')->create(['position' => 1]), AiRuleBlockKind::Step, 'hand over');
 
     $this->actingAs(User::factory()->admin()->create())
         ->get(route('admin.ai-templates.show', $template))
@@ -49,7 +52,7 @@ test('the Flow tab shows the draft when there is one, and a broken rule has no l
             ->where('template.liveNumber', 1)
             ->where('template.showsDraft', true)
             ->has('template.rules', 1)
-            ->where('template.rules.0.blocks.0.wording', 'asks about weddings')
+            ->where('template.rules.0.question', 'asks about weddings')
             ->where('template.rules.0.line', null));
 });
 

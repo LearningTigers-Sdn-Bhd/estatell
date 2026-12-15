@@ -20,41 +20,37 @@ function builtAiRuleLine(AiRule $rule): string
 
 test('an always rule keeps its wording word for word', function () {
     $rule = AiRule::factory()->create();
-    addAiRuleBlock($rule, AiRuleBlockKind::Always, 'Keep replies short and friendly. Use plain text with short lists when they help.');
+    startAiRuleAt(addAiRuleBlock($rule, AiRuleBlockKind::Step, 'Keep replies short and friendly. Use plain text with short lists when they help.'));
 
     expect(builtAiRuleLine($rule))->toBe('Keep replies short and friendly. Use plain text with short lists when they help.');
 });
 
 test('a line gets a capital letter and a full stop unless it already ends a sentence', function () {
     $plain = AiRule::factory()->create();
-    addAiRuleBlock($plain, AiRuleBlockKind::Always, 'keep replies short');
+    startAiRuleAt(addAiRuleBlock($plain, AiRuleBlockKind::Step, 'keep replies short'));
     $question = AiRule::factory()->create();
-    addAiRuleBlock($question, AiRuleBlockKind::Always, 'ask: is this your first stay?');
+    startAiRuleAt(addAiRuleBlock($question, AiRuleBlockKind::Step, 'ask: is this your first stay?'));
 
     expect(builtAiRuleLine($plain))->toBe('Keep replies short.')
         ->and(builtAiRuleLine($question))->toBe('Ask: is this your first stay?');
 });
 
 test('a when rule joins its steps with then', function () {
-    $rule = AiRule::factory()->create();
-    $when = addAiRuleBlock($rule, AiRuleBlockKind::When, 'asks about parking');
-    $say = addAiRuleBlock($rule, AiRuleBlockKind::Then, 'say parking is free');
-    $map = addAiRuleBlock($rule, AiRuleBlockKind::Then, 'share the map');
-    addAiRuleArrow($when, $say);
+    $rule = AiRule::factory()->forQuestion('asks about parking')->create();
+    $say = startAiRuleAt(addAiRuleBlock($rule, AiRuleBlockKind::Step, 'say parking is free'));
+    $map = addAiRuleBlock($rule, AiRuleBlockKind::Step, 'share the map');
     addAiRuleArrow($say, $map);
 
     expect(builtAiRuleLine($rule))->toBe('When the guest asks about parking: say parking is free, then share the map.');
 });
 
 test('the steps after a merge both branches reach come after the whole choice', function () {
-    $rule = AiRule::factory()->create();
-    $when = addAiRuleBlock($rule, AiRuleBlockKind::When, 'asks about a wedding');
-    $if = addAiRuleBlock($rule, AiRuleBlockKind::If, 'the date is within 30 days');
-    $handOver = addAiRuleBlock($rule, AiRuleBlockKind::Then, 'hand over');
-    $share = addAiRuleBlock($rule, AiRuleBlockKind::Then, 'share the events page');
+    $rule = AiRule::factory()->forQuestion('asks about a wedding')->create();
+    $if = startAiRuleAt(addAiRuleBlock($rule, AiRuleBlockKind::If, 'the date is within 30 days'));
+    $handOver = addAiRuleBlock($rule, AiRuleBlockKind::Step, 'hand over');
+    $share = addAiRuleBlock($rule, AiRuleBlockKind::Step, 'share the events page');
     $merge = addAiRuleBlock($rule, AiRuleBlockKind::Merge);
-    $thank = addAiRuleBlock($rule, AiRuleBlockKind::Then, 'thank them');
-    addAiRuleArrow($when, $if);
+    $thank = addAiRuleBlock($rule, AiRuleBlockKind::Step, 'thank them');
     addAiRuleArrow($if, $handOver, 'yes');
     addAiRuleArrow($if, $share, 'else');
     addAiRuleArrow($handOver, $merge);
@@ -65,25 +61,21 @@ test('the steps after a merge both branches reach come after the whole choice', 
 });
 
 test('a choice with an empty else leaves out otherwise', function () {
-    $rule = AiRule::factory()->create();
-    $when = addAiRuleBlock($rule, AiRuleBlockKind::When, 'asks for a late check-out');
-    $if = addAiRuleBlock($rule, AiRuleBlockKind::If, 'it is a weekend');
-    $handOver = addAiRuleBlock($rule, AiRuleBlockKind::Then, 'hand over');
-    addAiRuleArrow($when, $if);
+    $rule = AiRule::factory()->forQuestion('asks for a late check-out')->create();
+    $if = startAiRuleAt(addAiRuleBlock($rule, AiRuleBlockKind::If, 'it is a weekend'));
+    $handOver = addAiRuleBlock($rule, AiRuleBlockKind::Step, 'hand over');
     addAiRuleArrow($if, $handOver, 'yes');
 
     expect(builtAiRuleLine($rule))->toBe('When the guest asks for a late check-out: if it is a weekend, hand over.');
 });
 
 test('a merge only one branch reaches stays in that branch', function () {
-    $rule = AiRule::factory()->create();
-    $when = addAiRuleBlock($rule, AiRuleBlockKind::When, 'asks about breakfast');
-    $if = addAiRuleBlock($rule, AiRuleBlockKind::If, 'the stay has breakfast');
-    $times = addAiRuleBlock($rule, AiRuleBlockKind::Then, 'give the times');
+    $rule = AiRule::factory()->forQuestion('asks about breakfast')->create();
+    $if = startAiRuleAt(addAiRuleBlock($rule, AiRuleBlockKind::If, 'the stay has breakfast'));
+    $times = addAiRuleBlock($rule, AiRuleBlockKind::Step, 'give the times');
     $merge = addAiRuleBlock($rule, AiRuleBlockKind::Merge);
-    $menu = addAiRuleBlock($rule, AiRuleBlockKind::Then, 'share the menu');
-    $plan = addAiRuleBlock($rule, AiRuleBlockKind::Then, 'suggest the breakfast plan once');
-    addAiRuleArrow($when, $if);
+    $menu = addAiRuleBlock($rule, AiRuleBlockKind::Step, 'share the menu');
+    $plan = addAiRuleBlock($rule, AiRuleBlockKind::Step, 'suggest the breakfast plan once');
     addAiRuleArrow($if, $times, 'yes');
     addAiRuleArrow($if, $plan, 'else');
     addAiRuleArrow($times, $merge);
@@ -92,38 +84,44 @@ test('a merge only one branch reaches stays in that branch', function () {
     expect(builtAiRuleLine($rule))->toBe('When the guest asks about breakfast: if the stay has breakfast, give the times, then share the menu; otherwise, suggest the breakfast plan once.');
 });
 
-test('a flow that cannot be built throws and names the block', function (Closure $build, string $message) {
-    $rule = AiRule::factory()->create();
+test('a flow that cannot be built throws and names the block or rule', function (Closure $build, string $message) {
+    $rule = AiRule::factory()->forQuestion('asks about rooms')->create(['key' => '00000000-0000-0000-0000-000000000001']);
     $build($rule);
 
     expect(fn () => builtAiRuleLine($rule))->toThrow(LogicException::class, $message);
 })->with([
     'a loop' => [function (AiRule $rule): void {
-        $when = addAiRuleBlock($rule, AiRuleBlockKind::When, 'asks about rooms');
-        $first = addAiRuleBlock($rule, AiRuleBlockKind::Then, 'check rooms', 'Check rooms');
-        $second = addAiRuleBlock($rule, AiRuleBlockKind::Then, 'list them');
-        addAiRuleArrow($when, $first);
+        $first = startAiRuleAt(addAiRuleBlock($rule, AiRuleBlockKind::Step, 'check rooms', 'Check rooms'));
+        $second = addAiRuleBlock($rule, AiRuleBlockKind::Step, 'list them');
         addAiRuleArrow($first, $second);
         addAiRuleArrow($second, $first);
     }, 'Block [Check rooms] leads back to itself.'],
-    'a when with nothing after it' => [function (AiRule $rule): void {
-        addAiRuleBlock($rule, AiRuleBlockKind::When, 'asks about weddings', 'Asks about weddings');
-    }, 'Block [Asks about weddings] has no next step.'],
+    'a rule with nothing after its trigger' => [function (AiRule $rule): void {
+        addAiRuleBlock($rule, AiRuleBlockKind::Step, 'list the rooms');
+    }, 'Rule [00000000-0000-0000-0000-000000000001] has no first block.'],
+    'a when rule with no question' => [function (AiRule $rule): void {
+        $rule->update(['question' => '  ']);
+        startAiRuleAt(addAiRuleBlock($rule, AiRuleBlockKind::Step, 'list the rooms'));
+    }, 'Rule [00000000-0000-0000-0000-000000000001] has no question.'],
     'an if with nothing on yes' => [function (AiRule $rule): void {
-        $when = addAiRuleBlock($rule, AiRuleBlockKind::When, 'asks about a long stay');
-        $if = addAiRuleBlock($rule, AiRuleBlockKind::If, 'the stay is 3 nights or more', '3 nights or more');
-        $else = addAiRuleBlock($rule, AiRuleBlockKind::Then, 'say the usual price');
-        addAiRuleArrow($when, $if);
+        $if = startAiRuleAt(addAiRuleBlock($rule, AiRuleBlockKind::If, 'the stay is 3 nights or more', '3 nights or more'));
+        $else = addAiRuleBlock($rule, AiRuleBlockKind::Step, 'say the usual price');
         addAiRuleArrow($if, $else, 'else');
     }, 'Block [3 nights or more] has no Yes step.'],
     'empty wording' => [function (AiRule $rule): void {
-        addAiRuleBlock($rule, AiRuleBlockKind::Always, '  ', 'Be kind');
+        startAiRuleAt(addAiRuleBlock($rule, AiRuleBlockKind::Step, '  ', 'Be kind'));
     }, 'Block [Be kind] has no text.'],
-    'two starts' => [function (AiRule $rule): void {
-        addAiRuleBlock($rule, AiRuleBlockKind::Always, 'be kind');
-        addAiRuleBlock($rule, AiRuleBlockKind::Always, 'be brief');
-    }, 'needs exactly one ALWAYS or WHEN block'],
 ]);
+
+test('a version lists its always rules before its when rules', function () {
+    $version = AiRuleVersion::factory()->forTemplate(AiTemplate::factory()->create())->published()->create();
+    $parking = AiRule::factory()->for($version, 'version')->forQuestion('asks about parking')->create(['position' => 1]);
+    startAiRuleAt(addAiRuleBlock($parking, AiRuleBlockKind::Step, 'say parking is free'));
+    addAlwaysAiRule($version, 'Keep replies short.', 2);
+
+    expect(array_column(app(AiRuleLineBuilder::class)->forVersion($version), 'text'))
+        ->toBe(['Keep replies short.', 'When the guest asks about parking: say parking is free.']);
+});
 
 test('a property gets its live rules and its template\'s locked rules in order, template first on a tie', function () {
     $property = Property::factory()->create();

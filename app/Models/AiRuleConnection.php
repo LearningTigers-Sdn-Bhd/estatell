@@ -10,15 +10,16 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
  * One arrow inside a rule. `exit` names the exit of the from block (next, yes, else, found, none, or a chat channel),
- * so it is a plain string; the publish checks say which exits a block has.
+ * so it is a plain string; the publish checks say which exits a block has. The start arrow, from the rule's trigger exit
+ * to its first block, has no from block and the exit `start`.
  *
  * @property int $id
  * @property int $ai_rule_id
- * @property int $from_block_id
+ * @property int|null $from_block_id
  * @property string $exit
  * @property int $to_block_id
  * @property-read AiRule $rule
- * @property-read AiRuleBlock $fromBlock
+ * @property-read AiRuleBlock|null $fromBlock
  * @property-read AiRuleBlock $toBlock
  */
 #[Fillable(['ai_rule_id', 'from_block_id', 'exit', 'to_block_id'])]

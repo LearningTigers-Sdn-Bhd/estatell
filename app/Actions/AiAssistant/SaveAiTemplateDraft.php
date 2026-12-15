@@ -69,6 +69,8 @@ class SaveAiTemplateDraft
     {
         $rule = $draft->rules()->create([
             'key' => $input['key'],
+            'trigger' => $input['trigger'],
+            'question' => $input['question'] ?? null,
             'position' => $position,
             'is_locked' => $input['is_locked'],
         ]);
@@ -92,7 +94,7 @@ class SaveAiTemplateDraft
 
         foreach ($input['arrows'] as $arrow) {
             $rule->connections()->create([
-                'from_block_id' => $ids[(string) $arrow['from']],
+                'from_block_id' => ($arrow['from'] ?? null) === null ? null : $ids[(string) $arrow['from']],
                 'exit' => $arrow['exit'],
                 'to_block_id' => $ids[(string) $arrow['to']],
             ]);

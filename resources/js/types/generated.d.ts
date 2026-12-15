@@ -138,7 +138,7 @@ fromCode: boolean,
 };
 export type AiRuleArrowData = {
 id: number,
-fromBlockId: number,
+fromBlockId: number | null,
 exit: string,
 toBlockId: number,
 };
@@ -155,6 +155,8 @@ y: number,
 export type AiRuleCanvasData = {
 id: number,
 key: string,
+trigger: string,
+question: string | null,
 position: number,
 isLocked: boolean,
 line: string | null,
@@ -8186,7 +8188,8 @@ export type AiChannel = 'whatsapp' | 'instagram' | 'messenger' | 'telegram' | 'o
 export type AiKeyStatus = 'working' | 'failing';
 export type AiOutcome = 'answered' | 'quote-sent' | 'booked' | 'escalated' | 'refused' | 'failed' | 'cap-reached';
 export type AiPlace = 'concierge-lobby' | 'concierge-stay' | 'booking-engine' | 'staff' | 'api';
-export type AiRuleBlockKind = 'always' | 'when' | 'need' | 'if' | 'tool' | 'chat_channel' | 'then' | 'merge';
+export type AiRuleBlockKind = 'step' | 'need' | 'if' | 'tool' | 'chat_channel' | 'merge';
+export type AiRuleTrigger = 'always' | 'when';
 export type AiScope = 'concierge' | 'booking-engine' | 'staff' | 'api' | 'room-quotes' | 'stay-details' | 'guest-requests' | 'daily-numbers' | 'how-to';
 export type AiScopeKind = 'place' | 'capability';
 export type AiTemplateStatus = 'draft' | 'available' | 'retired';

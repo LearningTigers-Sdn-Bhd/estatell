@@ -3,9 +3,11 @@
 namespace App\Services\AiAssistant;
 
 use App\Enums\AiRuleBlockKind;
+use App\Enums\AiRuleTrigger;
 use App\Enums\AiTool;
 use App\Models\AiRule;
 use App\Models\AiRuleBlock;
+use App\Models\AiRuleConnection;
 use App\Models\AiRuleVersion;
 use App\Models\Property;
 use Illuminate\Database\Eloquent\Builder;
@@ -14,8 +16,8 @@ use LogicException;
 
 /**
  * Turns a property's rules into the finished lines of its prompt: its live version's Copied and Own rules plus the
- * locked rules of its template's live version, each rule one line. Throws a LogicException, naming the block, for a
- * flow it cannot build. See docs/35-ai-assistant/07-ai-templates.md#building-the-lines.
+ * locked rules of its template's live version, each rule one line: the Always rules first, then the When rules. Throws
+ * a LogicException, naming the block, for a flow it cannot build. See docs/35-ai-assistant/07-ai-templates.md#building-the-lines.
  */
 class AiRuleLineBuilder
 {
@@ -43,6 +45,7 @@ class AiRuleLineBuilder
         $rules = $linked->map(fn (AiRule $rule): array => ['rule' => $rule, 'fromTemplate' => 0])
             ->concat($own->map(fn (AiRule $rule): array => ['rule' => $rule, 'fromTemplate' => 1]))
             ->sortBy([
+                fn (array $a, array $b): int => $this->triggerOrder($a['rule']) <=> $this->triggerOrder($b['rule']),
                 fn (array $a, array $b): int => $a['rule']->position <=> $b['rule']->position,
                 fn (array $a, array $b): int => $a['fromTemplate'] <=> $b['fromTemplate'],
                 fn (array $a, array $b): int => $a['rule']->id <=> $b['rule']->id,
@@ -53,7 +56,7 @@ class AiRuleLineBuilder
     }
 
     /**
-     * The lines of every rule of one version, such as a template version, in position order.
+     * The lines of every rule of one version, such as a template version, in prompt order.
      *
      * @return list<array{position: int, channel: string|null, text: string, tools: list<AiTool>}>
      */
@@ -61,7 +64,27 @@ class AiRuleLineBuilder
     {
         $version->loadMissing(['rules.blocks', 'rules.connections']);
 
-        return $this->lines($version->rules);
+        return $this->lines($this->inPromptOrder($version->rules));
+    }
+
+    /**
+     * The rules as the prompt lists them: the Always rules, then the When rules, each in position order.
+     *
+     * @param  Collection<int, AiRule>  $rules
+     * @return Collection<int, AiRule>
+     */
+    public function inPromptOrder(Collection $rules): Collection
+    {
+        return $rules->sortBy([
+            fn (AiRule $a, AiRule $b): int => $this->triggerOrder($a) <=> $this->triggerOrder($b),
+            fn (AiRule $a, AiRule $b): int => $a->position <=> $b->position,
+            fn (AiRule $a, AiRule $b): int => $a->id <=> $b->id,
+        ])->values();
+    }
+
+    private function triggerOrder(AiRule $rule): int
+    {
+        return $rule->trigger === AiRuleTrigger::Always ? 0 : 1;
     }
 
     /**
@@ -84,34 +107,38 @@ class AiRuleLineBuilder
     public function line(AiRule $rule): string
     {
         $blocks = $rule->blocks->keyBy('id');
-        $exits = $rule->connections->groupBy('from_block_id')
+        $exits = $rule->connections->whereNotNull('from_block_id')->groupBy('from_block_id')
             ->map(fn (Collection $connections): array => $connections->pluck('to_block_id', 'exit')->all());
 
-        $starts = $blocks->filter(fn (AiRuleBlock $block): bool => in_array($block->kind, [AiRuleBlockKind::Always, AiRuleBlockKind::When], true));
+        $start = $rule->connections->first(fn (AiRuleConnection $connection): bool => $connection->from_block_id === null);
+        $first = $start === null ? null : $blocks->get($start->to_block_id);
 
-        if ($starts->count() !== 1) {
-            throw new LogicException("Rule [{$rule->key}] needs exactly one ALWAYS or WHEN block.");
-        }
-
-        /** @var AiRuleBlock $start */
-        $start = $starts->first();
-
-        if ($start->kind === AiRuleBlockKind::Always) {
-            return $this->finish($this->wording($start));
+        if ($first === null) {
+            throw new LogicException("Rule [{$rule->key}] has no first block.");
         }
 
         $flow = ['blocks' => $blocks->all(), 'exits' => $exits->all()];
-        [$steps, $merge] = $this->sequence($flow, $this->next($flow, $start, 'next'), [$start->id]);
+        [$steps, $merge] = $this->sequence($flow, $first, []);
 
         if ($merge !== null) {
-            [$steps] = $this->continueAfter($flow, $merge, $steps, self::STEP, [$start->id]);
+            [$steps] = $this->continueAfter($flow, $merge, $steps, self::STEP, []);
         }
 
         if ($steps === '') {
-            throw new LogicException("Block [{$start->name}] has no next step.");
+            throw new LogicException("Rule [{$rule->key}] has no step.");
         }
 
-        return $this->finish('When the guest '.$this->wording($start).': '.$steps);
+        if ($rule->trigger === AiRuleTrigger::Always) {
+            return $this->finish($steps);
+        }
+
+        $question = trim((string) $rule->question);
+
+        if ($question === '') {
+            throw new LogicException("Rule [{$rule->key}] has no question.");
+        }
+
+        return $this->finish('When the guest '.$question.': '.$steps);
     }
 
     /**
@@ -135,7 +162,7 @@ class AiRuleLineBuilder
 
         return match ($block->kind) {
             AiRuleBlockKind::Merge => ['', $block],
-            AiRuleBlockKind::Then => $this->then($flow, $block, $path),
+            AiRuleBlockKind::Step => $this->step($flow, $block, $path),
             AiRuleBlockKind::If => $this->choice($flow, $block, $path),
             default => throw new LogicException("Block [{$block->name}] of kind [{$block->kind->value}] cannot be built here."),
         };
@@ -146,7 +173,7 @@ class AiRuleLineBuilder
      * @param  list<int>  $path
      * @return array{0: string, 1: AiRuleBlock|null}
      */
-    private function then(array $flow, AiRuleBlock $block, array $path): array
+    private function step(array $flow, AiRuleBlock $block, array $path): array
     {
         [$rest, $merge] = $this->sequence($flow, $this->next($flow, $block, 'next'), $path);
 

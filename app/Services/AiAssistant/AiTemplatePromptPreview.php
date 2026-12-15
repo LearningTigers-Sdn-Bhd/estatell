@@ -7,9 +7,10 @@ use App\Data\AiAssistant\AiPromptPartData;
 use App\Data\AiAssistant\AiTemplatePreviewData;
 use App\Enums\AiChannel;
 use App\Enums\AiPlace;
-use App\Enums\AiRuleBlockKind;
+use App\Enums\AiRuleTrigger;
 use App\Models\AiRule;
 use App\Models\AiRuleBlock;
+use App\Models\AiRuleConnection;
 use App\Models\AiTemplate;
 use LogicException;
 
@@ -35,7 +36,7 @@ class AiTemplatePromptPreview
         $lines = [];
         $leftOut = [];
 
-        foreach ($version === null ? [] : $version->rules->sortBy('position') as $rule) {
+        foreach ($version === null ? [] : $this->lineBuilder->inPromptOrder($version->rules) as $rule) {
             try {
                 $lines[] = $this->lineBuilder->line($rule);
             } catch (LogicException) {
@@ -93,12 +94,21 @@ class AiTemplatePromptPreview
         ];
     }
 
+    /**
+     * The question of a When rule, else the name of the rule's first block.
+     */
     private function ruleName(AiRule $rule): string
     {
-        /** @var AiRuleBlock|null $start */
-        $start = $rule->blocks->first(fn (AiRuleBlock $block): bool => in_array($block->kind, [AiRuleBlockKind::Always, AiRuleBlockKind::When], true))
-            ?? $rule->blocks->first();
+        $question = trim((string) $rule->question);
 
-        return $start?->name ?? __('Rule :position', ['position' => $rule->position]);
+        if ($rule->trigger === AiRuleTrigger::When && $question !== '') {
+            return __('When the guest :question', ['question' => $question]);
+        }
+
+        $start = $rule->connections->first(fn (AiRuleConnection $connection): bool => $connection->from_block_id === null);
+        /** @var AiRuleBlock|null $first */
+        $first = $rule->blocks->firstWhere('id', $start?->to_block_id) ?? $rule->blocks->first();
+
+        return $first->name ?? __('Rule :position', ['position' => $rule->position]);
     }
 }

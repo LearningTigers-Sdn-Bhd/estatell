@@ -48,14 +48,14 @@ test('the preview shows the draft when there is one and leaves out a rule that c
     addAlwaysAiRule(AiRuleVersion::factory()->forTemplate($template)->published()->create(), 'Live rule.', 1);
     $draft = AiRuleVersion::factory()->forTemplate($template)->draft()->create();
     addAlwaysAiRule($draft, 'Draft rule.', 1);
-    addAiRuleBlock(AiRule::factory()->for($draft, 'version')->create(['position' => 2]), AiRuleBlockKind::When, 'asks about weddings', 'Weddings');
+    addAiRuleBlock(AiRule::factory()->for($draft, 'version')->forQuestion('asks about weddings')->create(['position' => 2]), AiRuleBlockKind::Step, 'hand over');
 
     $this->actingAs(User::factory()->admin()->create())
         ->get(route('admin.ai-templates.preview', $template))
         ->assertInertia(fn (Assert $page) => $page
             ->where('template.showsDraft', true)
             ->where('template.ruleCount', 1)
-            ->where('template.leftOutRules', ['Weddings'])
+            ->where('template.leftOutRules', ['When the guest asks about weddings'])
             ->where('template.channels.0.parts.1.text', "# Rules\n\n- Draft rule."));
 });
 

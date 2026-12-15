@@ -24,14 +24,6 @@ const wordingFields = new Map<
     { label: string; placeholder: string; help: string }
 >([
     [
-        'always',
-        {
-            label: 'In every reply, the AI must…',
-            placeholder: 'e.g. keep replies short and friendly',
-            help: 'Applies to every reply.',
-        },
-    ],
-    [
         'when',
         {
             label: 'When the guest…',
@@ -48,7 +40,7 @@ const wordingFields = new Map<
         },
     ],
     [
-        'then',
+        'step',
         {
             label: 'The AI should…',
             placeholder:
@@ -122,6 +114,7 @@ export function AiBlockPanel({
 }: Props) {
     const wording = block ? wordingFields.get(block.kind) : undefined;
     const startsRule = block?.kind === 'always' || block?.kind === 'when';
+    const showsName = block?.kind !== 'merge' && !startsRule;
 
     return (
         <aside className="flex w-80 shrink-0 flex-col border-l">
@@ -163,28 +156,37 @@ export function AiBlockPanel({
                             </p>
                         ) : (
                             <>
-                                <Field data-invalid={!!errors.name}>
-                                    <FieldLabel htmlFor="ai-block-name">
-                                        Name on the canvas
-                                    </FieldLabel>
-                                    <Input
-                                        id="ai-block-name"
-                                        placeholder="e.g. Asks about weddings"
-                                        maxLength={100}
-                                        value={block.name}
-                                        onChange={(event) =>
-                                            onBlockChange({
-                                                name: event.target.value,
-                                            })
-                                        }
-                                        aria-invalid={!!errors.name}
-                                    />
-                                    <FieldDescription>
-                                        Only admins see this. The AI does not
-                                        read it.
-                                    </FieldDescription>
-                                    <FieldError>{errors.name}</FieldError>
-                                </Field>
+                                {block.kind === 'always' && (
+                                    <p className="text-sm text-muted-foreground">
+                                        Applies to every reply. Write what the
+                                        AI must do in the blocks after it.
+                                    </p>
+                                )}
+
+                                {showsName && (
+                                    <Field data-invalid={!!errors.name}>
+                                        <FieldLabel htmlFor="ai-block-name">
+                                            Name on the canvas
+                                        </FieldLabel>
+                                        <Input
+                                            id="ai-block-name"
+                                            placeholder="e.g. Asks about weddings"
+                                            maxLength={100}
+                                            value={block.name}
+                                            onChange={(event) =>
+                                                onBlockChange({
+                                                    name: event.target.value,
+                                                })
+                                            }
+                                            aria-invalid={!!errors.name}
+                                        />
+                                        <FieldDescription>
+                                            Only admins see this. The AI does
+                                            not read it.
+                                        </FieldDescription>
+                                        <FieldError>{errors.name}</FieldError>
+                                    </Field>
+                                )}
 
                                 {wording ? (
                                     <Field data-invalid={!!errors.wording}>
@@ -212,9 +214,12 @@ export function AiBlockPanel({
                                         </FieldError>
                                     </Field>
                                 ) : (
-                                    <p className="text-sm text-muted-foreground">
-                                        This block is edited in a later step.
-                                    </p>
+                                    !startsRule && (
+                                        <p className="text-sm text-muted-foreground">
+                                            This block is edited in a later
+                                            step.
+                                        </p>
+                                    )
                                 )}
 
                                 {startsRule && (

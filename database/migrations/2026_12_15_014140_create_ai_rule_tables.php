@@ -44,11 +44,15 @@ return new class extends Migration
             $table->id();
             $table->foreignId('ai_rule_version_id')->constrained()->cascadeOnDelete();
             $table->uuid('key');
+            $table->string('trigger');
+            $table->text('question')->nullable();
             $table->unsignedInteger('position');
             $table->boolean('is_locked')->default(false);
 
             $table->unique(['ai_rule_version_id', 'key']);
         });
+
+        DB::statement("ALTER TABLE ai_rules ADD CONSTRAINT ai_rules_question_check CHECK (trigger = 'when' OR question IS NULL)");
 
         Schema::create('ai_rule_blocks', function (Blueprint $table) {
             $table->id();
@@ -71,12 +75,15 @@ return new class extends Migration
         Schema::create('ai_rule_connections', function (Blueprint $table) {
             $table->id();
             $table->foreignId('ai_rule_id')->constrained()->cascadeOnDelete();
-            $table->foreignId('from_block_id')->constrained('ai_rule_blocks')->cascadeOnDelete();
+            $table->foreignId('from_block_id')->nullable()->constrained('ai_rule_blocks')->cascadeOnDelete();
             $table->string('exit');
             $table->foreignId('to_block_id')->constrained('ai_rule_blocks')->cascadeOnDelete();
 
             $table->unique(['from_block_id', 'exit']);
         });
+
+        DB::statement("ALTER TABLE ai_rule_connections ADD CONSTRAINT ai_rule_connections_start_check CHECK ((from_block_id IS NULL) = (exit = 'start'))");
+        DB::statement('CREATE UNIQUE INDEX ai_rule_connections_start_unique ON ai_rule_connections (ai_rule_id) WHERE from_block_id IS NULL');
 
         Schema::create('ai_rule_lines', function (Blueprint $table) {
             $table->id();

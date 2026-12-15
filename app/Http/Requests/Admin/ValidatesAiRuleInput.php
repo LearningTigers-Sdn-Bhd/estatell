@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Admin;
 
 use App\Enums\AiRuleBlockKind;
+use App\Enums\AiRuleTrigger;
 use App\Enums\AiTool;
 use Illuminate\Validation\Rule;
 
@@ -17,7 +18,9 @@ trait ValidatesAiRuleInput
     protected function ruleShapeRules(string $prefix): array
     {
         return [
-            "{$prefix}.blocks" => ['required', 'array', 'min:1', 'max:100'],
+            "{$prefix}.trigger" => ['required', Rule::enum(AiRuleTrigger::class)],
+            "{$prefix}.question" => ['nullable', 'string', 'max:1000', 'prohibited_unless:'.$prefix.'.trigger,'.AiRuleTrigger::When->value],
+            "{$prefix}.blocks" => ['present', 'array', 'max:100'],
             "{$prefix}.blocks.*.ref" => ['required', 'string', 'max:40'],
             "{$prefix}.blocks.*.kind" => ['required', Rule::enum(AiRuleBlockKind::class)],
             "{$prefix}.blocks.*.name" => ['required', 'string', 'max:100'],
@@ -26,7 +29,7 @@ trait ValidatesAiRuleInput
             "{$prefix}.blocks.*.x" => ['required', 'integer', 'between:-100000,100000'],
             "{$prefix}.blocks.*.y" => ['required', 'integer', 'between:-100000,100000'],
             "{$prefix}.arrows" => ['present', 'array', 'max:200'],
-            "{$prefix}.arrows.*.from" => ['required', 'string', 'max:40'],
+            "{$prefix}.arrows.*.from" => ['nullable', 'string', 'max:40'],
             "{$prefix}.arrows.*.exit" => ['required', 'string', 'max:40'],
             "{$prefix}.arrows.*.to" => ['required', 'string', 'max:40'],
         ];
@@ -38,6 +41,8 @@ trait ValidatesAiRuleInput
     public function attributes(): array
     {
         return [
+            'rules.*.question' => __('question'),
+            'rule.question' => __('question'),
             'rules.*.blocks.*.name' => __('name on the canvas'),
             'rules.*.blocks.*.wording' => __('wording'),
             'rule.blocks.*.name' => __('name on the canvas'),

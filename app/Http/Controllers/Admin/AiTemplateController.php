@@ -75,7 +75,7 @@ class AiTemplateController extends Controller
     }
 
     /**
-     * Publishes the saved draft. A failed publish check comes back as errors keyed `block_{id}`. See
+     * Publishes the saved draft. A failed publish check comes back as errors keyed `block_{id}` or `rule_{id}`. See
      * docs/35-ai-assistant/08-ai-templates-admin.md#publishing.
      */
     public function publish(PublishAiTemplateRequest $request, AiTemplate $aiTemplate, PublishAiTemplate $publish, AiTemplateCanvas $canvas): RedirectResponse

@@ -5,8 +5,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
- * Default v1: one ALWAYS rule per line of today's AssistantInstructions rules, word for word and in the same order. The
- * text is a fixed copy, so this migration never changes when the code does.
+ * Default v1: one Always rule per line of today's AssistantInstructions rules, each with one Step, word for word and in
+ * the same order. The text is a fixed copy, so this migration never changes when the code does.
  * See docs/35-ai-assistant/07-ai-templates.md#moving-todays-rules.
  */
 return new class extends Migration
@@ -59,17 +59,25 @@ return new class extends Migration
                 $ruleId = DB::table('ai_rules')->insertGetId([
                     'ai_rule_version_id' => $versionId,
                     'key' => (string) Str::uuid(),
+                    'trigger' => 'always',
                     'position' => $position,
                     'is_locked' => $locked,
                 ]);
 
-                DB::table('ai_rule_blocks')->insert([
+                $blockId = DB::table('ai_rule_blocks')->insertGetId([
                     'ai_rule_id' => $ruleId,
-                    'kind' => 'always',
+                    'kind' => 'step',
                     'name' => $name,
                     'wording' => $wording,
-                    'x' => 0,
+                    'x' => 320,
                     'y' => 120 * $position,
+                ]);
+
+                DB::table('ai_rule_connections')->insert([
+                    'ai_rule_id' => $ruleId,
+                    'from_block_id' => null,
+                    'exit' => 'start',
+                    'to_block_id' => $blockId,
                 ]);
             }
         });

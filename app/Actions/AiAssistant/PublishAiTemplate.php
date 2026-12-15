@@ -14,7 +14,7 @@ use Illuminate\Validation\ValidationException;
 /**
  * Publishes a template's saved draft as its next version, then queues a rebuild of every property on the template, so
  * its locked rules reach them. Returns null, writing nothing, when the draft changed since the admin opened it or there
- * is no draft. Throws a ValidationException, keyed `block_{id}`, when a publish check fails.
+ * is no draft. Throws a ValidationException, keyed `block_{id}` or `rule_{id}`, when a publish check fails.
  * See docs/35-ai-assistant/08-ai-templates-admin.md#publishing.
  */
 class PublishAiTemplate
@@ -38,9 +38,7 @@ class PublishAiTemplate
             $problems = $this->checks->problems($draft);
 
             if ($problems !== []) {
-                throw ValidationException::withMessages(
-                    collect($problems)->mapWithKeys(fn (string $message, int $blockId): array => ["block_{$blockId}" => $message])->all(),
-                );
+                throw ValidationException::withMessages($problems);
             }
 
             $live = $template->liveVersion()->first();

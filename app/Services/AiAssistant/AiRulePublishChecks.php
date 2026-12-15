@@ -3,8 +3,10 @@
 namespace App\Services\AiAssistant;
 
 use App\Enums\AiRuleBlockKind;
+use App\Enums\AiRuleTrigger;
 use App\Models\AiRule;
 use App\Models\AiRuleBlock;
+use App\Models\AiRuleConnection;
 use App\Models\AiRuleVersion;
 
 /**
@@ -14,9 +16,10 @@ use App\Models\AiRuleVersion;
 class AiRulePublishChecks
 {
     /**
-     * Each problem block's message, by block id, in rule and block order. Empty when the version can be published.
+     * Each problem's message, keyed `rule_{id}` for a problem of the rule itself and `block_{id}` for one of a block, in
+     * rule and block order. Empty when the version can be published.
      *
-     * @return array<int, string>
+     * @return array<string, string>
      */
     public function problems(AiRuleVersion $version): array
     {
@@ -32,33 +35,49 @@ class AiRulePublishChecks
     }
 
     /**
-     * @return array<int, string>
+     * @return array<string, string>
      */
     private function ruleProblems(AiRule $rule): array
     {
+        $problems = [];
+        $label = $rule->trigger === AiRuleTrigger::When && trim((string) $rule->question) !== ''
+            ? trim((string) $rule->question)
+            : null;
+
+        if ($rule->trigger === AiRuleTrigger::When && $label === null) {
+            $problems["rule_{$rule->id}"] = __('A When rule has no question. Fill in "When the guest…".');
+        }
+
+        $start = $rule->connections->first(fn (AiRuleConnection $connection): bool => $connection->from_block_id === null);
+
+        if (! isset($problems["rule_{$rule->id}"]) && $start === null) {
+            $problems["rule_{$rule->id}"] = __('":name" has no next step. Connect it to a block.', ['name' => $label ?? __('New rule')]);
+        }
+
         /** @var array<int, array<string, int>> $exits */
         $exits = [];
         /** @var array<int, true> $hasArrowIn */
         $hasArrowIn = [];
 
         foreach ($rule->connections as $connection) {
-            $exits[$connection->from_block_id][$connection->exit] = $connection->to_block_id;
+            if ($connection->from_block_id !== null) {
+                $exits[$connection->from_block_id][$connection->exit] = $connection->to_block_id;
+            }
+
             $hasArrowIn[$connection->to_block_id] = true;
         }
-
-        $problems = [];
 
         foreach ($rule->blocks as $block) {
             $problem = $this->blockProblem($block, $exits[$block->id] ?? [], isset($hasArrowIn[$block->id]));
 
             if ($problem !== null) {
-                $problems[$block->id] = $problem;
+                $problems["block_{$block->id}"] = $problem;
             }
         }
 
         foreach ($rule->blocks as $block) {
-            if (! isset($problems[$block->id]) && $this->leadsBackToItself($block->id, $exits)) {
-                $problems[$block->id] = __('":name" leads back to itself. Remove one of the arrows.', ['name' => $block->name]);
+            if (! isset($problems["block_{$block->id}"]) && $this->leadsBackToItself($block->id, $exits)) {
+                $problems["block_{$block->id}"] = __('":name" leads back to itself. Remove one of the arrows.', ['name' => $block->name]);
             }
         }
 
@@ -72,11 +91,7 @@ class AiRulePublishChecks
     {
         $name = ['name' => $block->name];
 
-        if ($block->kind === AiRuleBlockKind::When && ! isset($exits['next'])) {
-            return __('":name" has no next step. Connect it to a block.', $name);
-        }
-
-        if (! $block->kind->startsRule() && ! $hasArrowIn) {
+        if (! $hasArrowIn) {
             return __('":name" is not connected. Connect it or delete it.', $name);
         }
 
@@ -103,10 +118,8 @@ class AiRulePublishChecks
     private function wordingField(AiRuleBlockKind $kind): ?string
     {
         return match ($kind) {
-            AiRuleBlockKind::Always => __('In every reply, the AI must…'),
-            AiRuleBlockKind::When => __('When the guest…'),
             AiRuleBlockKind::If => __('Only if…'),
-            AiRuleBlockKind::Then => __('The AI should…'),
+            AiRuleBlockKind::Step => __('The AI should…'),
             default => null,
         };
     }

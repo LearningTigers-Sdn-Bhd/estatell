@@ -14,7 +14,7 @@ use Illuminate\Database\Eloquent\Factories\Factory;
 class AiRuleBlockFactory extends Factory
 {
     /**
-     * An ALWAYS block.
+     * A Step block.
      *
      * @return array<string, mixed>
      */
@@ -22,7 +22,7 @@ class AiRuleBlockFactory extends Factory
     {
         return [
             'ai_rule_id' => AiRule::factory(),
-            'kind' => AiRuleBlockKind::Always,
+            'kind' => AiRuleBlockKind::Step,
             'name' => fake()->words(3, true),
             'wording' => fake()->sentence(),
             'tool' => null,

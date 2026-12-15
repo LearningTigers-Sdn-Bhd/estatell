@@ -27,6 +27,19 @@ class AiRuleConnectionFactory extends Factory
         ];
     }
 
+    /**
+     * The start arrow, from the rule's trigger exit to its first block.
+     */
+    public function start(AiRuleBlock $to): static
+    {
+        return $this->state([
+            'ai_rule_id' => $to->ai_rule_id,
+            'from_block_id' => null,
+            'exit' => 'start',
+            'to_block_id' => $to->id,
+        ]);
+    }
+
     public function between(AiRuleBlock $from, AiRuleBlock $to, string $exit = 'next'): static
     {
         return $this->state([

@@ -50,7 +50,7 @@ class AiTemplateCanvas
      */
     private function rules(AiRuleVersion $version): array
     {
-        return array_values($version->rules->map(fn (AiRule $rule): AiRuleCanvasData => AiRuleCanvasData::fromModel($rule, $this->line($rule)))->all());
+        return array_values($this->lineBuilder->inPromptOrder($version->rules)->map(fn (AiRule $rule): AiRuleCanvasData => AiRuleCanvasData::fromModel($rule, $this->line($rule)))->all());
     }
 
     /**

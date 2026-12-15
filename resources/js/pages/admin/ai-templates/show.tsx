@@ -17,7 +17,11 @@ import {
     deleteBlock,
     deleteRule,
 } from '@/components/pms/ai-templates/ai-flow-edit';
-import { toRulePayload } from '@/components/pms/ai-templates/ai-rule-payload';
+import {
+    isStartBlock,
+    toCanvasRules,
+    toRulePayload,
+} from '@/components/pms/ai-templates/ai-rule-payload';
 import { AiTemplateTabs } from '@/components/pms/ai-templates/ai-template-tabs';
 import { EmptyState } from '@/components/pms/empty-state';
 import { PageHeader } from '@/components/pms/page-header';
@@ -108,8 +112,19 @@ function withBlock(
     );
 }
 
+/** The start box of a saved rule, which a problem of the rule itself picks. */
+function startBlockIdOf(rules: Rule[], ruleId: number): number {
+    const rule = rules.find((candidate) => candidate.id === ruleId);
+
+    return rule?.blocks.find(isStartBlock)?.id ?? 0;
+}
+
 function AiTemplateEditor({ template }: { template: Template }) {
-    const [rules, setRules] = useState(template.rules);
+    const savedRules = useMemo(
+        () => toCanvasRules(template.rules),
+        [template.rules],
+    );
+    const [rules, setRules] = useState(savedRules);
     const [pickedBlockId, setPickedBlockId] = useState<number | null>(null);
     const [saving, setSaving] = useState(false);
     const [errors, setErrors] = useState<Record<string, string>>({});
@@ -122,8 +137,8 @@ function AiTemplateEditor({ template }: { template: Template }) {
         { blockId: number; message: string }[]
     >([]);
     const dirty = useMemo(
-        () => JSON.stringify(rules) !== JSON.stringify(template.rules),
-        [rules, template.rules],
+        () => JSON.stringify(rules) !== JSON.stringify(savedRules),
+        [rules, savedRules],
     );
     const guard = useUnsavedChanges(dirty);
 
@@ -131,10 +146,14 @@ function AiTemplateEditor({ template }: { template: Template }) {
         rule.blocks.some((block) => block.id === pickedBlockId),
     );
     const pickedRule = ruleIndex === -1 ? null : rules[ruleIndex];
+    const pickedBlock =
+        pickedRule?.blocks.find((block) => block.id === pickedBlockId) ?? null;
+    /** The block's place in the payload, which leaves out the start box. */
     const blockIndex =
-        pickedRule?.blocks.findIndex((block) => block.id === pickedBlockId) ??
-        -1;
-    const pickedBlock = pickedRule?.blocks[blockIndex] ?? null;
+        pickedRule?.blocks
+            .filter((block) => !isStartBlock(block))
+            .findIndex((block) => block.id === pickedBlockId) ?? -1;
+    const startPicked = pickedBlock !== null && isStartBlock(pickedBlock);
 
     const pickedArrow =
         rules
@@ -263,7 +282,12 @@ function AiTemplateEditor({ template }: { template: Template }) {
 
                     setPublishProblems(
                         Object.entries(refused).map(([key, message]) => ({
-                            blockId: Number(key.replace('block_', '')),
+                            blockId: key.startsWith('rule_')
+                                ? startBlockIdOf(
+                                      rules,
+                                      Number(key.replace('rule_', '')),
+                                  )
+                                : Number(key.replace('block_', '')),
                             message,
                         })),
                     );
@@ -380,7 +404,7 @@ function AiTemplateEditor({ template }: { template: Template }) {
                         rule={pickedRule}
                         block={pickedBlock}
                         savedRule={
-                            template.rules.find(
+                            savedRules.find(
                                 (rule) => rule.key === pickedRule?.key,
                             ) ?? null
                         }
@@ -390,10 +414,11 @@ function AiTemplateEditor({ template }: { template: Template }) {
                             name: errors[
                                 `rules.${ruleIndex}.blocks.${blockIndex}.name`
                             ],
-                            wording:
-                                errors[
-                                    `rules.${ruleIndex}.blocks.${blockIndex}.wording`
-                                ],
+                            wording: startPicked
+                                ? errors[`rules.${ruleIndex}.question`]
+                                : errors[
+                                      `rules.${ruleIndex}.blocks.${blockIndex}.wording`
+                                  ],
                         }}
                         onBlockChange={(changes) =>
                             pickedBlockId !== null &&
@@ -411,7 +436,7 @@ function AiTemplateEditor({ template }: { template: Template }) {
                         arrow={
                             pickedArrow && {
                                 from: pickedArrow.name(
-                                    pickedArrow.arrow.fromBlockId,
+                                    pickedArrow.arrow.fromBlockId ?? 0,
                                 ),
                                 exit: pickedArrow.arrow.exit,
                                 to: pickedArrow.name(
