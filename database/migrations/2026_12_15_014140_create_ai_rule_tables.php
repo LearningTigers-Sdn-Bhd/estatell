@@ -89,7 +89,6 @@ return new class extends Migration
             $table->id();
             $table->foreignId('property_id')->constrained()->restrictOnDelete();
             $table->unsignedInteger('position');
-            $table->string('channel')->nullable();
             $table->text('text');
 
             $table->index(['property_id', 'position']);

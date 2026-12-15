@@ -73,13 +73,13 @@ export default function AiTemplatePreview({
 }: {
     template: Template;
 }) {
-    const [channelValue, setChannelValue] = useState(
-        template.channels[0]?.value ?? '',
+    const [placeValue, setPlaceValue] = useState(
+        template.places[0]?.value ?? '',
     );
-    const channel =
-        template.channels.find((item) => item.value === channelValue) ??
-        template.channels[0];
-    const items = template.channels.map((item) => ({
+    const place =
+        template.places.find((item) => item.value === placeValue) ??
+        template.places[0];
+    const items = template.places.map((item) => ({
         value: item.value,
         label: item.label,
     }));
@@ -102,21 +102,16 @@ export default function AiTemplatePreview({
                     </p>
 
                     <Field className="max-w-xs">
-                        <FieldLabel htmlFor="prompt-channel">
-                            Chat channel
-                        </FieldLabel>
+                        <FieldLabel htmlFor="prompt-place">Place</FieldLabel>
                         <Select
-                            name="channel"
+                            name="place"
                             items={items}
-                            value={channelValue}
+                            value={placeValue}
                             onValueChange={(next) =>
-                                setChannelValue(next as string)
+                                setPlaceValue(next as string)
                             }
                         >
-                            <SelectTrigger
-                                id="prompt-channel"
-                                className="w-full"
-                            >
+                            <SelectTrigger id="prompt-place" className="w-full">
                                 <SelectValue />
                             </SelectTrigger>
                             <SelectContent>
@@ -149,17 +144,17 @@ export default function AiTemplatePreview({
                         </Alert>
                     )}
 
-                    {channel && channel.missingToolRules.length > 0 && (
+                    {place && place.missingToolRules.length > 0 && (
                         <Alert>
                             <Info />
                             <AlertTitle>
-                                {channel.missingToolRules.length === 1
-                                    ? '1 rule is left out on this channel'
-                                    : `${channel.missingToolRules.length} rules are left out on this channel`}
+                                {place.missingToolRules.length === 1
+                                    ? '1 rule is left out in this place'
+                                    : `${place.missingToolRules.length} rules are left out in this place`}
                             </AlertTitle>
                             <AlertDescription>
                                 <ul className="list-disc pl-4">
-                                    {channel.missingToolRules.map((note) => (
+                                    {place.missingToolRules.map((note) => (
                                         <li key={note}>{note}</li>
                                     ))}
                                 </ul>
@@ -168,9 +163,9 @@ export default function AiTemplatePreview({
                         </Alert>
                     )}
 
-                    {channel && (
+                    {place && (
                         <div className="flex flex-col gap-3">
-                            {channel.parts.map((part, i) => (
+                            {place.parts.map((part, i) => (
                                 <PromptPart key={i} part={part} />
                             ))}
                         </div>

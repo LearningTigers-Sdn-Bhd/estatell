@@ -39,7 +39,6 @@ class BuildPropertyAiRules
                 $saved = AiRuleLine::query()->create([
                     'property_id' => $property->id,
                     'position' => $line['position'],
-                    'channel' => $line['channel'],
                     'text' => $line['text'],
                 ]);
 

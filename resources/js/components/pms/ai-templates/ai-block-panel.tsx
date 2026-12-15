@@ -197,11 +197,7 @@ export function AiBlockPanel({
                                             {errors.wording}
                                         </FieldError>
                                     </Field>
-                                ) : (
-                                    <p className="text-sm text-muted-foreground">
-                                        This block is edited in a later step.
-                                    </p>
-                                )}
+                                ) : null}
                             </>
                         )}
 

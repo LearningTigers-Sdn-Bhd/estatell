@@ -2,10 +2,9 @@
 
 namespace App\Services\AiAssistant;
 
-use App\Data\AiAssistant\AiPromptChannelData;
 use App\Data\AiAssistant\AiPromptPartData;
+use App\Data\AiAssistant\AiPromptPlaceData;
 use App\Data\AiAssistant\AiTemplatePreviewData;
-use App\Enums\AiChannel;
 use App\Enums\AiPlace;
 use App\Enums\AiRuleTrigger;
 use App\Enums\AiTool;
@@ -16,11 +15,17 @@ use App\Models\AiTemplate;
 use LogicException;
 
 /**
- * The Prompt preview tab: the whole prompt a template gives, per chat channel, built from the same code texts and the
+ * The Prompt preview tab: the whole prompt a template gives, per place, built from the same code texts and the
  * same line builder as a guest's chat. See docs/35-ai-assistant/08-ai-templates-admin.md#prompt-preview.
  */
 class AiTemplatePromptPreview
 {
+    /**
+     * The picker's places. The rules are the same on every chat channel, so the app channels share Chat API. The
+     * booking website joins when it is no longer experimental.
+     */
+    private const array PLACES = [AiPlace::ConciergeLobby, AiPlace::ConciergeStay, AiPlace::Api];
+
     public function __construct(
         private readonly AssistantInstructions $instructions,
         private readonly AiRuleLineBuilder $lineBuilder,
@@ -52,20 +57,19 @@ class AiTemplatePromptPreview
             showsDraft: $draft !== null,
             ruleCount: count($built),
             leftOutRules: $leftOut,
-            channels: array_map(fn (array $channel): AiPromptChannelData => $this->channel($channel, $built), $this->channels()),
+            places: array_map(fn (AiPlace $place): AiPromptPlaceData => $this->place($place, $built), self::PLACES),
         );
     }
 
     /**
-     * The prompt on one chat channel. A rule that calls a tool the channel's place does not have is left out, with a
-     * note, as a guest chat leaves it out. A template has no property, so only the place's tools count, not the scopes.
+     * The prompt in one place. A rule that calls a tool the place does not have is left out, with a note, as a guest
+     * chat leaves it out. A template has no property, so only the place's tools count, not the scopes.
      *
-     * @param  array{value: string, label: string, place: AiPlace}  $channel
      * @param  list<array{name: string, text: string, tools: list<AiTool>}>  $built
      */
-    private function channel(array $channel, array $built): AiPromptChannelData
+    private function place(AiPlace $place, array $built): AiPromptPlaceData
     {
-        $placeTools = $channel['place']->tools();
+        $placeTools = $place->tools();
         $lines = [];
         $notes = [];
 
@@ -80,29 +84,12 @@ class AiTemplatePromptPreview
 
             $notes[] = __(':rule: :place has no :tool.', [
                 'rule' => $rule['name'],
-                'place' => $channel['place']->label(),
+                'place' => $place->label(),
                 'tool' => implode(', ', array_map(fn (AiTool $tool): string => $tool->label(), $missing)),
             ]);
         }
 
-        return new AiPromptChannelData($channel['value'], $channel['label'], $this->parts($channel['place'], $lines), $notes);
-    }
-
-    /**
-     * The picker's chat channels and the place each one answers from.
-     *
-     * @return list<array{value: string, label: string, place: AiPlace}>
-     */
-    private function channels(): array
-    {
-        return [
-            ['value' => 'web-lobby', 'label' => __('Web chat (lobby)'), 'place' => AiPlace::ConciergeLobby],
-            ['value' => 'web-stay', 'label' => __('Web chat (stay)'), 'place' => AiPlace::ConciergeStay],
-            ...array_map(
-                fn (AiChannel $channel): array => ['value' => $channel->value, 'label' => $channel->label(), 'place' => AiPlace::Api],
-                AiChannel::cases(),
-            ),
-        ];
+        return new AiPromptPlaceData($place->value, $place->label(), $this->parts($place, $lines), $notes);
     }
 
     /**

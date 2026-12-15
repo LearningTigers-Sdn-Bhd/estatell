@@ -14,7 +14,7 @@ class AiTemplatePreviewData extends Data
      * @param  bool  $showsDraft  Whether the preview shows the draft rather than the live version.
      * @param  int  $ruleCount  The rules in the prompt.
      * @param  list<string>  $leftOutRules  The names of the rules that cannot be built yet.
-     * @param  list<AiPromptChannelData>  $channels
+     * @param  list<AiPromptPlaceData>  $places  Concierge lobby, Concierge stay and Chat API.
      */
     public function __construct(
         public int $id,
@@ -23,6 +23,6 @@ class AiTemplatePreviewData extends Data
         public bool $showsDraft,
         public int $ruleCount,
         public array $leftOutRules,
-        public array $channels,
+        public array $places,
     ) {}
 }

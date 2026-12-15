@@ -4,7 +4,6 @@ import {
     GitMerge,
     InfinityIcon,
     MessageCircleQuestion,
-    MessagesSquare,
     MoveRight,
     Wrench,
 } from 'lucide-react';
@@ -20,7 +19,6 @@ const kindIcons = new Map<string, { icon: LucideIcon; color: string }>([
     ['merge', { icon: GitMerge, color: 'text-swatch-gray' }],
     ['tool', { icon: Wrench, color: 'text-swatch-violet' }],
     ['need', { icon: ClipboardList, color: 'text-swatch-orange' }],
-    ['chat_channel', { icon: MessagesSquare, color: 'text-swatch-pink' }],
 ]);
 
 /** The plain coloured icon before the name of a trigger or block. Always next to its name, so it is not read aloud. */

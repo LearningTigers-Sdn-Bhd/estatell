@@ -127,15 +127,15 @@ handoverMessage: string | null,
 defaultHandoverMessage: string,
 maxQuoteRooms: number,
 };
-export type AiPromptChannelData = {
+export type AiPromptPartData = {
+text: string,
+fromCode: boolean,
+};
+export type AiPromptPlaceData = {
 value: string,
 label: string,
 parts: App.Data.AiAssistant.AiPromptPartData[],
 missingToolRules: string[],
-};
-export type AiPromptPartData = {
-text: string,
-fromCode: boolean,
 };
 export type AiRuleArrowData = {
 id: number,
@@ -210,7 +210,7 @@ liveNumber: number | null,
 showsDraft: boolean,
 ruleCount: number,
 leftOutRules: string[],
-channels: App.Data.AiAssistant.AiPromptChannelData[],
+places: App.Data.AiAssistant.AiPromptPlaceData[],
 };
 export type AiTemplateVersionRowData = {
 id: number,
@@ -8200,7 +8200,7 @@ export type AiChannel = 'whatsapp' | 'instagram' | 'messenger' | 'telegram' | 'o
 export type AiKeyStatus = 'working' | 'failing';
 export type AiOutcome = 'answered' | 'quote-sent' | 'booked' | 'escalated' | 'refused' | 'failed' | 'cap-reached';
 export type AiPlace = 'concierge-lobby' | 'concierge-stay' | 'booking-engine' | 'staff' | 'api';
-export type AiRuleBlockKind = 'step' | 'need' | 'if' | 'tool' | 'chat_channel' | 'merge';
+export type AiRuleBlockKind = 'step' | 'need' | 'if' | 'tool' | 'merge';
 export type AiRuleTrigger = 'always' | 'when';
 export type AiScope = 'concierge' | 'booking-engine' | 'staff' | 'api' | 'room-quotes' | 'stay-details' | 'guest-requests' | 'daily-numbers' | 'how-to';
 export type AiScopeKind = 'place' | 'capability';

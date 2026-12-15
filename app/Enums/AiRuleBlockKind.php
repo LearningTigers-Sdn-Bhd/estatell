@@ -12,7 +12,6 @@ enum AiRuleBlockKind: string
     case Need = 'need';
     case If = 'if';
     case Tool = 'tool';
-    case ChatChannel = 'chat_channel';
     case Merge = 'merge';
 
     public function label(): string
@@ -22,24 +21,22 @@ enum AiRuleBlockKind: string
             self::Need => __('Need'),
             self::If => __('If'),
             self::Tool => __('Tool'),
-            self::ChatChannel => __('Chat channel'),
             self::Merge => __('Merge'),
         };
     }
 
     /**
-     * The exits an arrow may leave this block from. Null means any name: a Chat channel exit is a channel. See
+     * The exits an arrow may leave this block from. A TOOL's narrow to its tool's once one is picked. See
      * docs/35-ai-assistant/07-ai-templates.md#blocks.
      *
-     * @return list<string>|null
+     * @return list<string>
      */
-    public function exits(): ?array
+    public function exits(): array
     {
         return match ($this) {
             self::Step, self::Need, self::Merge => ['next'],
             self::If => ['yes', 'else'],
             self::Tool => ['next', 'found', 'none'],
-            self::ChatChannel => null,
         };
     }
 }

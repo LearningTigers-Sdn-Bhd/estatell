@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * One arrow inside a rule. `exit` names the exit of the from block (next, yes, else, found, none, or a chat channel),
+ * One arrow inside a rule. `exit` names the exit of the from block (start, next, yes, else, found or none),
  * so it is a plain string; the publish checks say which exits a block has. The start arrow, from the rule's trigger exit
  * to its first block, has no from block and the exit `start`.
  *

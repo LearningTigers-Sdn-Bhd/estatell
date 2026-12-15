@@ -52,7 +52,7 @@ class AiTemplateController extends Controller
     }
 
     /**
-     * The whole prompt the template gives, per chat channel. See docs/35-ai-assistant/08-ai-templates-admin.md#prompt-preview.
+     * The whole prompt the template gives, per place. See docs/35-ai-assistant/08-ai-templates-admin.md#prompt-preview.
      */
     public function preview(AiTemplate $aiTemplate, AiTemplatePromptPreview $preview): Response
     {

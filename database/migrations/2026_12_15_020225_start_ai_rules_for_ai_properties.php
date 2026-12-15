@@ -92,7 +92,6 @@ return new class extends Migration
                     DB::table('ai_rule_lines')->insert([
                         'property_id' => $propertyId,
                         'position' => $position + 1,
-                        'channel' => null,
                         'text' => $ruleBlocks->first()->wording,
                     ]);
                 }

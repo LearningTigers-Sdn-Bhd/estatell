@@ -241,10 +241,10 @@ test('a property gets its live rules and its template\'s locked rules in order, 
     addAlwaysAiRule($draft, 'Draft rule.', 1);
 
     expect(app(AiRuleLineBuilder::class)->forProperty($property))->toBe([
-        ['position' => 1, 'channel' => null, 'text' => 'Never promise a refund.', 'tools' => []],
-        ['position' => 2, 'channel' => null, 'text' => 'Keep replies short.', 'tools' => []],
-        ['position' => 3, 'channel' => null, 'text' => 'Never share the Wi-Fi password.', 'tools' => []],
-        ['position' => 4, 'channel' => null, 'text' => 'Mention the sunset deck.', 'tools' => []],
+        ['position' => 1, 'text' => 'Never promise a refund.', 'tools' => []],
+        ['position' => 2, 'text' => 'Keep replies short.', 'tools' => []],
+        ['position' => 3, 'text' => 'Never share the Wi-Fi password.', 'tools' => []],
+        ['position' => 4, 'text' => 'Mention the sunset deck.', 'tools' => []],
     ]);
 });
 

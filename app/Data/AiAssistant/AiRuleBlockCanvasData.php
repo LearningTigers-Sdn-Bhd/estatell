@@ -53,6 +53,6 @@ class AiRuleBlockCanvasData extends Data
             return $block->tool?->exits() ?? ['found', 'none'];
         }
 
-        return $block->kind->exits() ?? [];
+        return $block->kind->exits();
     }
 }

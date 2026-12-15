@@ -29,7 +29,7 @@ class AiRuleLineBuilder
     /**
      * The lines in prompt order, or null when the property has no published rules.
      *
-     * @return list<array{position: int, channel: string|null, text: string, tools: list<AiTool>}>|null
+     * @return list<array{position: int, text: string, tools: list<AiTool>}>|null
      */
     public function forProperty(Property $property): ?array
     {
@@ -59,7 +59,7 @@ class AiRuleLineBuilder
     /**
      * The lines of every rule of one version, such as a template version, in prompt order.
      *
-     * @return list<array{position: int, channel: string|null, text: string, tools: list<AiTool>}>
+     * @return list<array{position: int, text: string, tools: list<AiTool>}>
      */
     public function forVersion(AiRuleVersion $version): array
     {
@@ -90,13 +90,12 @@ class AiRuleLineBuilder
 
     /**
      * @param  Collection<int, AiRule>  $rules
-     * @return list<array{position: int, channel: string|null, text: string, tools: list<AiTool>}>
+     * @return list<array{position: int, text: string, tools: list<AiTool>}>
      */
     private function lines(Collection $rules): array
     {
         return array_values($rules->values()->map(fn (AiRule $rule, int $index): array => [
             'position' => $index + 1,
-            'channel' => null,
             'text' => $this->line($rule),
             'tools' => $this->tools($rule),
         ])->all());
@@ -185,7 +184,6 @@ class AiRuleLineBuilder
             AiRuleBlockKind::If => $this->choice($flow, $block, $path),
             AiRuleBlockKind::Tool => $this->tool($flow, $block, $path),
             AiRuleBlockKind::Need => $this->need($flow, $block, $path),
-            default => throw new LogicException("Block [{$block->name}] of kind [{$block->kind->value}] cannot be built here."),
         };
     }
 

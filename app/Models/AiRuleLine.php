@@ -12,17 +12,16 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * One finished line of a property's prompt rules, written only on publish. It is the only rule table a guest chat reads.
- * A null `channel` means the line is the same on every chat channel.
+ * The same line goes to every place and chat channel.
  *
  * @property int $id
  * @property int $property_id
  * @property int $position
- * @property string|null $channel
  * @property string $text
  * @property-read Property $property
  * @property-read Collection<int, AiRuleLineTool> $tools
  */
-#[Fillable(['property_id', 'position', 'channel', 'text'])]
+#[Fillable(['property_id', 'position', 'text'])]
 class AiRuleLine extends Model
 {
     /** @use HasFactory<AiRuleLineFactory> */

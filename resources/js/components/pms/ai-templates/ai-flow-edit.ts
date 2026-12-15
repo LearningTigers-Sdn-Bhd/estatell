@@ -1,7 +1,6 @@
 import {
     blockExits,
     exitLabels,
-    isDrawnKind,
 } from '@/components/pms/ai-templates/ai-flow-blocks';
 import {
     addSpots,
@@ -17,7 +16,7 @@ type Rule = App.Data.AiAssistant.AiRuleCanvasData;
 type Block = App.Data.AiAssistant.AiRuleBlockCanvasData;
 type Tool = App.Data.AiAssistant.AiToolOptionData;
 
-/** The kinds the ADD list offers now. Chat channel comes with its block commit. */
+/** The kinds the ADD list offers. */
 export const addableKinds = ['step', 'need', 'if', 'tool', 'merge'] as const;
 
 export type AddableKind = (typeof addableKinds)[number];
@@ -147,10 +146,6 @@ export function addAfterRefusal(
 
     if (!rule || !block) {
         return 'Pick a block first';
-    }
-
-    if (!isDrawnKind(block.kind)) {
-        return 'This block is edited in a later step';
     }
 
     if (freeExits(rule, block).length === 0) {

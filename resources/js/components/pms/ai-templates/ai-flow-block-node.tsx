@@ -1,10 +1,7 @@
 import { Handle, Position } from '@xyflow/react';
 import type { Node, NodeProps } from '@xyflow/react';
 import { Lock } from 'lucide-react';
-import {
-    exitLabels,
-    isDrawnKind,
-} from '@/components/pms/ai-templates/ai-flow-blocks';
+import { exitLabels } from '@/components/pms/ai-templates/ai-flow-blocks';
 import { AiKindIcon } from '@/components/pms/ai-templates/ai-kind-icon';
 import { AiToolIcon } from '@/components/pms/ai-templates/ai-tool-icon';
 import { cn } from '@/lib/utils';
@@ -29,13 +26,11 @@ export function AiFlowBlockNodeView({
     selected,
 }: NodeProps<AiFlowBlockNode>) {
     const { block, isLocked, exits, details } = data;
-    const drawn = isDrawnKind(block.kind);
 
     return (
         <div
             className={cn(
                 'flex min-h-25 w-64 flex-col gap-1 rounded-lg border bg-card p-3 text-card-foreground shadow-xs',
-                !drawn && 'border-dashed bg-muted text-muted-foreground',
                 selected && 'ring-2 ring-ring',
             )}
         >
@@ -63,14 +58,12 @@ export function AiFlowBlockNodeView({
                         ? `Asks for ${details.join(', ')}`
                         : 'Nothing to ask yet'}
                 </p>
-            ) : drawn ? (
+            ) : (
                 block.wording && (
                     <p className="line-clamp-2 text-xs text-muted-foreground">
                         {block.wording}
                     </p>
                 )
-            ) : (
-                <p className="text-xs">Shown in a later step</p>
             )}
             {exits.map((exit, index) => (
                 <Handle
