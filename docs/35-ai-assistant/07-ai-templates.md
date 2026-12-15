@@ -17,26 +17,26 @@ This file covers the rules, the data and how the text is built. The screens, mes
 | What to say, when to ask, when to hand over                                              | The template |
 | The opening line, the place, the facts, the language, the handover message, today        | Stay in code |
 | Prices, free rooms, the tools a place gets, permissions, the reply check, what is a fact | Stay in code |
-| What a tool needs and does (its `description()` and `schema()`)                          | Stay in code |
+| What a tool needs and does (its `description()`, `schema()` and `guestNeeds()`)          | Stay in code |
 
 ## Decisions
 
 Approved by the user on 2026-12-15.
 
-| #   | Decision                                                                                                                                        |
-| --- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | Estatell admins only. Hotels cannot see or edit their rules; they ask Estatell.                                                                 |
-| 2   | The editor is a canvas built with `@xyflow/react` (MIT), on admin pages only.                                                                   |
-| 3   | A property copies the template's editable rules. Locked rules stay linked to the template.                                                      |
-| 4   | The lock is on a **whole rule**, not on one block, so a property's block can never hang from a template block that is gone.                     |
-| 5   | **Default v1** is today's text word for word. The flow blocks come in **Default v2**, which is published only after the live eval passes.       |
-| 6   | Code picks the chat channel. The model gets only the line for the channel the guest is on.                                                      |
-| 7   | What a tool needs comes from its schema and is read only. An admin can only ask for more.                                                       |
-| 8   | A rule that uses a tool the chat does not have is left out of that chat.                                                                        |
-| 9   | Failing test cases warn on publish. They never block it. A broken flow does block it.                                                           |
-| 10  | Versions are table rows, not jsonb.                                                                                                             |
-| 11  | Test runs and the test chat use an Estatell OpenAI key. Guest chats still use only the hotel's own [key](01-overview.md#api-key).               |
-| 12  | ALWAYS and WHEN are the canvas's two **triggers**, one of each, always there. Each arrow from a trigger is one rule. See [Triggers](#triggers). |
+| #   | Decision                                                                                                                                           |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Estatell admins only. Hotels cannot see or edit their rules; they ask Estatell.                                                                    |
+| 2   | The editor is a canvas built with `@xyflow/react` (MIT), on admin pages only.                                                                      |
+| 3   | A property copies the template's editable rules. Locked rules stay linked to the template.                                                         |
+| 4   | The lock is on a **whole rule**, not on one block, so a property's block can never hang from a template block that is gone.                        |
+| 5   | **Default v1** is today's text word for word. The flow blocks come in **Default v2**, which is published only after the live eval passes.          |
+| 6   | Code picks the chat channel. The model gets only the line for the channel the guest is on.                                                         |
+| 7   | What a tool needs from the guest is in code (`AiTool::guestNeeds()`) and read only. An admin can only ask for more. See [Need block](#need-block). |
+| 8   | A rule that uses a tool the chat does not have is left out of that chat.                                                                           |
+| 9   | Failing test cases warn on publish. They never block it. A broken flow does block it.                                                              |
+| 10  | Versions are table rows, not jsonb.                                                                                                                |
+| 11  | Test runs and the test chat use an Estatell OpenAI key. Guest chats still use only the hotel's own [key](01-overview.md#api-key).                  |
+| 12  | ALWAYS and WHEN are the canvas's two **triggers**, one of each, always there. Each arrow from a trigger is one rule. See [Triggers](#triggers).    |
 
 ## Terms
 
@@ -78,20 +78,20 @@ Approved by the user on 2026-12-15. They replace the ALWAYS and WHEN blocks.
 
 ## Blocks
 
-| Block        | Exits               | Job                                                        | Adds to the line                                                          |
-| ------------ | ------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------- |
-| NEED         | All known           | Details the assistant must have before it goes on          | "first make sure you know …, and ask for the missing ones"                |
-| IF           | Yes, Else           | A choice. Else may stay empty                              | "if {wording}, …; otherwise, …"                                           |
-| TOOL         | Found, None, or one | Calls a tool. `HandOver` and `SendQuoteLink` have one exit | "call {tool}; when it finds something, …" (see [Tool block](#tool-block)) |
-| Chat channel | One per channel     | Different wording per channel. Other is always there       | Only the branch of the guest's channel                                    |
-| Step         | One, may stay empty | What the assistant should do. It was THEN                  | Its wording                                                               |
-| Merge        | One                 | Joins several arrows into one                              | Nothing                                                                   |
+| Block        | Exits               | Job                                                        | Adds to the line                                                                           |
+| ------------ | ------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| NEED         | All known           | Details the assistant must have before it goes on          | "first make sure you know …, and ask for the missing ones" (see [Need block](#need-block)) |
+| IF           | Yes, Else           | A choice. Else may stay empty                              | "if {wording}, …; otherwise, …"                                                            |
+| TOOL         | Found, None, or one | Calls a tool. `HandOver` and `SendQuoteLink` have one exit | "call {tool}; when it finds something, …" (see [Tool block](#tool-block))                  |
+| Chat channel | One per channel     | Different wording per channel. Other is always there       | Only the branch of the guest's channel                                                     |
+| Step         | One, may stay empty | What the assistant should do. It was THEN                  | Its wording                                                                                |
+| Merge        | One                 | Joins several arrows into one                              | Nothing                                                                                    |
 
 - A block takes one arrow in. A second arrow adds a Merge in front of it, or joins the one there.
 - Arrows stay inside one rule. An arrow to a block of another rule, or to a trigger, is refused.
 - A rule's first block takes the arrow from its trigger. Any block can be first, a TOOL too.
 - The **Chat channel** exits are Web chat (the Concierge lobby and stay chat) and the `AiChannel` cases. A channel without its own exit uses Other. The name is "Chat channel" because "Channels" in Estatell means OTAs.
-- **NEED** before a TOOL shows that tool's required inputs, read from its `schema()`. The admin cannot remove them. The questions about adults and child ages stay in the `CheckRoomsAndPrices` description, so the two cannot disagree.
+- **NEED** directly before a TOOL shows the details that tool needs from the guest. The admin cannot remove them. See [Need block](#need-block).
 - The wording is plain text, at most 1,000 characters (today's longest rule is about 400).
 
 ## Tool block
@@ -118,6 +118,33 @@ The line, like an IF:
 | None filled  | "call HandOver"                                                                             |
 
 Steps after a Merge that both Found and None reach come after the whole block, joined with "; then ", as after an IF.
+
+## Need block
+
+Approved by the user on 2026-12-15. It replaces "read from its `schema()`": most required schema fields are not for the guest, such as `rate_plan_id` or the `reason` of a handover.
+
+| Part           | Rule                                                                                                                                                                                                                                                                |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Tool details   | `AiTool::guestNeeds()`: plain labels of what the guest must give. A test checks that each one matches a required field of the tool's `schema()`, so the two cannot drift.                                                                                           |
+| Which tools    | `CheckRoomsAndPrices` and `SendQuoteLink`: "the arrival date", "the departure date" and "the number of adults". The other tools need nothing from the guest. Child ages are optional and stay in the `CheckRoomsAndPrices` description, so the two cannot disagree. |
+| Which TOOL     | Only a TOOL directly after the NEED. A Merge, IF or Step in between, or no block after it, means no tool details: the NEED holds only the admin's own.                                                                                                              |
+| Stored         | The tool details are never stored. They are read when the line is built, so a tool change or a `guestNeeds()` change reaches every template without a data migration. The admin's own details are rows in `ai_rule_block_needs`.                                    |
+| Order          | The tool details first, then the admin's own in the order they were added. They cannot be reordered, like rules.                                                                                                                                                    |
+| Repeats        | An admin may add a detail the tool already needs. Nothing checks it; the AI asks once.                                                                                                                                                                              |
+| Length         | Each detail uses the 1,000-character wording rule. There is no limit on how many.                                                                                                                                                                                   |
+| Nothing to ask | A NEED with no details, neither its own nor the tool's, fails a [publish check](08-ai-templates-admin.md#publish-checks). A draft can still be saved.                                                                                                               |
+
+The line:
+
+| Details | Adds to the line                                                                       |
+| ------- | -------------------------------------------------------------------------------------- |
+| One     | "first make sure you know {a}, and ask for it if it is missing; then {next}"           |
+| Several | "first make sure you know {a}, {b} and {c}, and ask for the missing ones; then {next}" |
+| No next | The same without "; then {next}"                                                       |
+
+Example: "When the guest asks about a room for a family: first make sure you know the arrival date, the departure date, the number of adults and whether they bring a pet, and ask for the missing ones; then call CheckRoomsAndPrices; when it finds something, …"
+
+Default v1 has no NEED, so its prompt stays identical and the live eval does not run for this block.
 
 ## Data model
 
