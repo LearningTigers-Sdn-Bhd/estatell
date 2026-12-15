@@ -29,6 +29,7 @@ import { SaveBar } from '@/components/pms/save-bar';
 import { StatusBadge } from '@/components/pms/status-badge';
 import { SummaryToggle } from '@/components/pms/summary-toggle';
 import { TabLinks, withTabCrumb } from '@/components/pms/tab-links';
+import { TagInput } from '@/components/pms/guests/tag-input';
 import { TransportPicker } from '@/components/pms/transport-picker';
 import type { TabLink } from '@/components/pms/tab-links';
 import { UnsavedChangesDialog } from '@/components/pms/unsaved-changes-dialog';
@@ -84,6 +85,10 @@ const MarkdownEditor = lazy(() =>
 type BlogCategoryOption = App.Data.Platform.BlogCategoryOptionData;
 
 type Post = App.Data.Platform.AdminBlogPostData;
+
+/** Match BlogPost::KEYWORDS_MAX and KEYWORD_MAX_LENGTH. */
+const KEYWORDS_MAX = 10;
+const KEYWORD_MAX_LENGTH = 60;
 
 type Tab = 'details' | 'content';
 
@@ -384,11 +389,13 @@ function BlogPostDetails({
     post,
     blogUrl,
     categories,
+    keywordSuggestions,
     preview,
 }: {
     post: Post;
     blogUrl: string;
     categories: BlogCategoryOption[];
+    keywordSuggestions: string[];
     preview: PreviewRail;
 }) {
     const saved = {
@@ -401,6 +408,7 @@ function BlogPostDetails({
         category_description: '',
         seo_title: post.seoTitle ?? '',
         seo_description: post.seoDescription ?? '',
+        keywords: post.keywords,
     };
     const form = useForm(saved);
     const { data, errors } = form;
@@ -415,10 +423,18 @@ function BlogPostDetails({
         : data.category_name !== ''
           ? { id: null, name: data.category_name }
           : null;
-    const dirty = (Object.keys(saved) as (keyof typeof saved)[]).some(
-        (key) => data[key] !== saved[key],
+    const dirty = (Object.keys(saved) as (keyof typeof saved)[]).some((key) =>
+        key === 'keywords'
+            ? data.keywords.join('\n') !== saved.keywords.join('\n')
+            : data[key] !== saved[key],
     );
     const guard = useUnsavedChanges(dirty);
+    // A problem with one keyword comes back as `keywords.{index}`.
+    const keywordError =
+        errors.keywords ??
+        Object.entries(errors).find(([key]) =>
+            key.startsWith('keywords.'),
+        )?.[1];
 
     const save = (onSuccess?: () => void) =>
         form.put(update.url(post.id), { preserveScroll: true, onSuccess });
@@ -688,6 +704,29 @@ function BlogPostDetails({
                                     {errors.seo_description}
                                 </FieldError>
                             </Field>
+                            <Field data-invalid={!!keywordError}>
+                                <FieldLabel htmlFor="keywords">
+                                    Keywords
+                                    <OptionalBadge />
+                                </FieldLabel>
+                                <TagInput
+                                    id="keywords"
+                                    value={data.keywords}
+                                    onChange={(value) =>
+                                        form.setData('keywords', value)
+                                    }
+                                    suggestions={keywordSuggestions}
+                                    invalid={!!keywordError}
+                                    maxLength={KEYWORD_MAX_LENGTH}
+                                    placeholder="Search or add keywords"
+                                    emptyText="Type a keyword to add it."
+                                />
+                                <FieldDescription>
+                                    Up to {KEYWORDS_MAX}. Shown to SEO tools;
+                                    Google ignores them.
+                                </FieldDescription>
+                                <FieldError>{keywordError}</FieldError>
+                            </Field>
                         </div>
                     </section>
                 </div>
@@ -870,12 +909,14 @@ export default function BlogPostEdit({
     blogUrl,
     imageMaxKb,
     categories,
+    keywordSuggestions,
 }: {
     tab: Tab;
     post: Post;
     blogUrl: string;
     imageMaxKb: number;
     categories: BlogCategoryOption[];
+    keywordSuggestions: string[];
 }) {
     const key = `${post.id}-${post.updatedAt}`;
     const [previewHidden, togglePreview] = useSummaryHidden(
@@ -897,6 +938,7 @@ export default function BlogPostEdit({
             post={post}
             blogUrl={blogUrl}
             categories={categories}
+            keywordSuggestions={keywordSuggestions}
             preview={preview}
         />
     );

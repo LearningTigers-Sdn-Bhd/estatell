@@ -85,6 +85,7 @@ export function BlogPostPage({
             <PageMeta
                 title={post.searchTitle}
                 description={post.searchDescription}
+                keywords={post.keywords}
                 path={path}
                 type="article"
                 image={

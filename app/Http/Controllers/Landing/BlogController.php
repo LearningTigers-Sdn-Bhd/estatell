@@ -44,7 +44,7 @@ class BlogController extends Controller
 
     public function show(string $slug, BlogTableOfContents $contents): Response
     {
-        $post = BlogPost::query()->published()->with(['media', 'category'])->where('slug', $slug)->firstOrFail();
+        $post = BlogPost::query()->published()->with(['media', 'category', 'keywords'])->where('slug', $slug)->firstOrFail();
 
         return Inertia::render('blog/show', [
             'post' => BlogPostPageData::fromModel($post, $contents),
