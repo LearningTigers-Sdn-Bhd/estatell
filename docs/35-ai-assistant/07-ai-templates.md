@@ -54,7 +54,7 @@ Approved by the user on 2026-12-15.
 | Block        | Exits               | Job                                                        | Adds to the line                                           |
 | ------------ | ------------------- | ---------------------------------------------------------- | ---------------------------------------------------------- |
 | ALWAYS       | None                | A rule for every reply                                     | Its wording as written                                     |
-| WHEN         | One                 | Starts a rule                                              | "When {wording}: …"                                        |
+| WHEN         | One                 | Starts a rule                                              | "When the guest {wording}: …"                              |
 | NEED         | All known           | Details the assistant must have before it goes on          | "first make sure you know …, and ask for the missing ones" |
 | IF           | Yes, Else           | A choice. Else may stay empty                              | "if {wording}, …; otherwise, …"                            |
 | TOOL         | Found, None         | Calls a tool. `HandOver` and `SendQuoteLink` have one exit | "call {tool}; when it finds something, …"                  |
@@ -118,6 +118,8 @@ Publish ──▶ check the flow ──▶ build each rule ──▶ replace ai_
 4. `BuildPropertyAiRules` (an Action) replaces a property's rows in one transaction. On an error it changes nothing.
 5. Per turn, `AssistantInstructions` reads the property's lines, keeps those for the thread's channel, and drops a line whose tools are not all in this chat (the place or the [scope](01-overview.md#scopes) leaves one out). The Rules part stays first in the prompt, so the prompt cache still works.
 
+Steps in a row are joined with ", then ", and with "; then " after an IF. Each line gets a capital first letter, and a full stop unless it already ends with ".", "!" or "?". Example: "When the guest asks about a wedding: if the date is within 30 days, hand over; otherwise, share the events page; then thank them."
+
 A property with no lines gets the Default template's live rules, so a chat is never without rules.
 
 ## Template to property
@@ -168,6 +170,8 @@ The fixed text in `rules()` is removed last, after v1 has run and the eval passe
 | Two admins do not overwrite each other         | Saving an out-of-date draft is refused with a message                             |
 | Bad wording cannot leak data or change a price | Tools, scopes, prices and permissions stay in code                                |
 | Every publish can be traced                    | Who and when are on the version, and it is written to the activity log            |
+
+The "Rules not updated" flag is stored from the property publish commit, the first screen that shows it. Until then `BuildPropertyAiRules` returns false and reports the error.
 
 After a deploy, restart Horizon, or the rebuild job runs old code.
 
