@@ -67,68 +67,100 @@ function covers(blocks: Rule['blocks'], y: number): boolean {
     );
 }
 
+type Spot = { x: number; y: number };
+
 /**
- * Where each trigger's add box sits, which is where its next rule starts: one row under its own blocks, and WHEN under
- * the add box of ALWAYS, so WHEN has its own place before it has a rule. When a block is already there, under every block.
+ * Where the dashed boxes sit: one per trigger, where its next rule starts, and one per rule without a first block, so
+ * that rule stays on the canvas. They take the rows under the trigger's own blocks, and WHEN comes under ALWAYS, so WHEN
+ * has its own place before it has a rule. When a block is already in a row, the box goes under every block.
  */
 export function addSpots(
     rules: Rule[],
-): Record<Trigger, { x: number; y: number }> {
+): Record<Trigger, Spot> & { steps: Record<string, Spot> } {
     const all = rules.flatMap((rule) => rule.blocks);
     const always = blocksOf(rules, 'always');
     const when = blocksOf(rules, 'when');
-    const free = (y: number) => (covers(all, y) ? rowUnder(all) : y);
+    const steps: Record<string, Spot> = {};
+    const spot = (y: number): Spot => ({
+        x: FIRST_BLOCK_X,
+        y: covers(all, y) ? Math.max(rowUnder(all), y) : y,
+    });
+    /** Gives each rule without a first block a row, from `y` down, and returns the row after them. */
+    const place = (trigger: Trigger, y: number): Spot => {
+        let next = spot(y);
 
-    const alwaysY = free(
+        for (const rule of rulesOf(rules, trigger)) {
+            if (!firstBlock(rule)) {
+                steps[rule.key] = next;
+                next = spot(next.y + ROW);
+            }
+        }
+
+        return next;
+    };
+
+    const alwaysSpot = place(
+        'always',
         always.length > 0
             ? rowUnder(always)
             : when.length > 0
               ? Math.min(...when.map((block) => block.y)) - ROW
               : ROW,
     );
-    const whenY = Math.max(
-        free(when.length > 0 ? rowUnder(when) : alwaysY + ROW),
-        alwaysY + ROW,
+    const whenSpot = place(
+        'when',
+        Math.max(when.length > 0 ? rowUnder(when) : 0, alwaysSpot.y + ROW),
     );
 
-    return {
-        always: { x: FIRST_BLOCK_X, y: alwaysY },
-        when: { x: FIRST_BLOCK_X, y: whenY },
-    };
+    return { always: alwaysSpot, when: whenSpot, steps };
 }
 
-/** Moves the WHEN rules down one row when they are where the next ALWAYS rule goes, so the two groups never mix. */
+/**
+ * Moves the WHEN rules down when they are in the rows the dashed boxes of ALWAYS need, so the two groups never mix.
+ */
 export function withRoomForAlways(rules: Rule[]): Rule[] {
     const always = blocksOf(rules, 'always');
+    const when = blocksOf(rules, 'when');
 
-    if (
-        always.length === 0 ||
-        !covers(blocksOf(rules, 'when'), rowUnder(always))
-    ) {
+    if (always.length === 0 || when.length === 0) {
         return rules;
     }
 
-    return rules.map((rule) =>
-        rule.trigger === 'when'
-            ? {
-                  ...rule,
-                  blocks: rule.blocks.map((block) => ({
-                      ...block,
-                      y: block.y + ROW,
-                  })),
-              }
-            : rule,
+    const boxes =
+        rulesOf(rules, 'always').filter((rule) => !firstBlock(rule)).length + 1;
+    const rows = Array.from(
+        { length: boxes },
+        (_, index) => rowUnder(always) + index * ROW,
     );
+    let down = 0;
+
+    while (rows.some((y) => covers(when, y - down))) {
+        down += ROW;
+    }
+
+    return down === 0
+        ? rules
+        : rules.map((rule) =>
+              rule.trigger === 'when'
+                  ? {
+                        ...rule,
+                        blocks: rule.blocks.map((block) => ({
+                            ...block,
+                            y: block.y + down,
+                        })),
+                    }
+                  : rule,
+          );
 }
 
-/** The middle of each trigger box: level with the middle of its first blocks and its add box. */
+/** The middle of each trigger box: level with the middle of its first blocks and its dashed boxes. */
 export function triggerMiddles(rules: Rule[]): Record<Trigger, number> {
     const spots = addSpots(rules);
     const middle = (trigger: Trigger) => {
         const tops = [
             spots[trigger].y,
-            ...rulesOf(rules, trigger).flatMap(
-                (rule) => firstBlock(rule)?.y ?? [],
+            ...rulesOf(rules, trigger).map(
+                (rule) => firstBlock(rule)?.y ?? spots.steps[rule.key].y,
             ),
         ];
 

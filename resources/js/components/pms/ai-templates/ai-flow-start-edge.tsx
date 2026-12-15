@@ -2,7 +2,10 @@ import { BaseEdge, EdgeLabelRenderer, getBezierPath } from '@xyflow/react';
 import type { Edge, EdgeProps } from '@xyflow/react';
 
 /** `question` is the label of an arrow from WHEN; an arrow from ALWAYS has none, as its block shows the name. */
-export type AiFlowStartEdge = Edge<{ question: string | null }, 'start'>;
+export type AiFlowStartEdge = Edge<
+    { ruleKey: string; question: string | null },
+    'start'
+>;
 
 /** How far the question ends before the block, so the arrowhead stays in view. */
 const LABEL_GAP = 20;

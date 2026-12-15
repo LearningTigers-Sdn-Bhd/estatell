@@ -44,6 +44,8 @@ type CanvasNode = AiFlowBlockNode | AiFlowTriggerNode | AiFlowAddNode;
 
 type CanvasEdge = Edge | AiFlowStartEdge;
 
+const dashed = { strokeDasharray: '6 4' };
+
 /** The dashed lines from the triggers to their add boxes. */
 const addEdges: CanvasEdge[] = triggers.map((trigger) => ({
     id: `add-${trigger}`,
@@ -53,7 +55,7 @@ const addEdges: CanvasEdge[] = triggers.map((trigger) => ({
     selectable: false,
     focusable: false,
     deletable: false,
-    style: { strokeDasharray: '6 4' },
+    style: dashed,
 }));
 
 /** The gap between the trigger boxes and the canvas edge when the canvas opens. */
@@ -98,18 +100,29 @@ function toNodes(rules: Rule[], picked: Picked | null): CanvasNode[] {
         })),
     );
 
-    const addNodes = triggers.map((trigger) => ({
-        id: `add-${trigger}`,
+    const addBox = {
         type: 'add' as const,
-        position: spots[trigger],
         draggable: false,
         deletable: false,
         selectable: false,
         focusable: false,
-        data: { trigger },
+    };
+    const addNodes = triggers.map((trigger) => ({
+        ...addBox,
+        id: `add-${trigger}`,
+        position: spots[trigger],
+        data: { trigger, ruleKey: null },
     }));
+    const addStepNodes = rules
+        .filter((rule) => !firstBlock(rule))
+        .map((rule) => ({
+            ...addBox,
+            id: `add-step-${rule.key}`,
+            position: spots.steps[rule.key],
+            data: { trigger: rule.trigger as Trigger, ruleKey: rule.key },
+        }));
 
-    return [...triggerNodes, ...blockNodes, ...addNodes];
+    return [...triggerNodes, ...blockNodes, ...addNodes, ...addStepNodes];
 }
 
 /**
@@ -122,7 +135,7 @@ export function AiFlowCanvas({
     rules,
     picked,
     onPick,
-    onAddRule,
+    onAdd,
     onMove,
     onConnect,
     onDelete,
@@ -130,8 +143,8 @@ export function AiFlowCanvas({
     rules: Rule[];
     picked: Picked | null;
     onPick: (picked: Picked | null) => void;
-    /** A click on a trigger's add box. */
-    onAddRule: (trigger: Trigger) => void;
+    /** A click on a dashed box: a first Step for this rule, or a new rule when the key is null. */
+    onAdd: (trigger: Trigger, ruleKey: string | null) => void;
     onMove: (blockId: number, x: number, y: number) => void;
     onConnect: (start: ArrowStart, toBlockId: number) => void;
     /** Delete or Backspace on the picked block or arrow. The page decides; the canvas deletes nothing itself. */
@@ -148,27 +161,29 @@ export function AiFlowCanvas({
     const edges = useMemo<CanvasEdge[]>(
         () => [
             ...addEdges,
-            ...rules.flatMap((rule) =>
-                rule.arrows.map((arrow) =>
+            ...rules.flatMap((rule) => {
+                /** An arrow from a trigger can be moved, but a rule is deleted only from its trigger panel. */
+                const start = {
+                    type: 'start' as const,
+                    source: rule.trigger,
+                    sourceHandle: 'start',
+                    deletable: false,
+                    selected:
+                        picked?.type === 'trigger' &&
+                        picked.ruleKey === rule.key,
+                    data: {
+                        ruleKey: rule.key,
+                        question:
+                            rule.trigger === 'when' ? ruleLabel(rule) : null,
+                    },
+                };
+                const arrows = rule.arrows.map((arrow) =>
                     arrow.fromBlockId === null
                         ? {
+                              ...start,
                               id: String(arrow.id),
-                              type: 'start' as const,
-                              source: rule.trigger,
-                              sourceHandle: 'start',
                               target: String(arrow.toBlockId),
                               markerEnd: arrowhead,
-                              // It can be moved, but a rule is deleted only from its trigger panel.
-                              deletable: false,
-                              selected:
-                                  picked?.type === 'trigger' &&
-                                  picked.ruleKey === rule.key,
-                              data: {
-                                  question:
-                                      rule.trigger === 'when'
-                                          ? ruleLabel(rule)
-                                          : null,
-                              },
                           }
                         : {
                               id: String(arrow.id),
@@ -180,8 +195,20 @@ export function AiFlowCanvas({
                                   picked?.type === 'arrow' &&
                                   picked.arrowId === arrow.id,
                           },
-                ),
-            ),
+                );
+
+                return firstBlock(rule)
+                    ? arrows
+                    : [
+                          ...arrows,
+                          {
+                              ...start,
+                              id: `add-step-${rule.key}`,
+                              target: `add-step-${rule.key}`,
+                              style: dashed,
+                          },
+                      ];
+            }),
         ],
         [rules, picked],
     );
@@ -221,11 +248,9 @@ export function AiFlowCanvas({
     }
 
     /** An arrow from a trigger stands for its rule, so it opens that rule's row. */
-    function pickEdge(id: number) {
-        const rule = rules.find((candidate) =>
-            candidate.arrows.some(
-                (arrow) => arrow.id === id && arrow.fromBlockId === null,
-            ),
+    function pickEdge(edge: CanvasEdge) {
+        const rule = rules.find(
+            (candidate) => candidate.key === edge.data?.ruleKey,
         );
 
         onPick(
@@ -235,7 +260,7 @@ export function AiFlowCanvas({
                       trigger: rule.trigger as Trigger,
                       ruleKey: rule.key,
                   }
-                : { type: 'arrow', arrowId: id },
+                : { type: 'arrow', arrowId: Number(edge.id) },
         );
     }
 
@@ -261,7 +286,7 @@ export function AiFlowCanvas({
                     )
                 }
                 onEdgeClick={(_, edge) =>
-                    edge.selectable !== false && pickEdge(Number(edge.id))
+                    edge.selectable !== false && pickEdge(edge)
                 }
                 // A raised arrow would cover its own question.
                 elevateEdgesOnSelect={false}
@@ -279,7 +304,7 @@ export function AiFlowCanvas({
                 }
                 onNodeClick={(_, node) => {
                     if (node.type === 'add') {
-                        onAddRule(node.data.trigger);
+                        onAdd(node.data.trigger, node.data.ruleKey);
 
                         return;
                     }

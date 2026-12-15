@@ -16,6 +16,7 @@ import {
     deleteArrow,
     deleteBlock,
     deleteRule,
+    ruleDeletedWith,
 } from '@/components/pms/ai-templates/ai-flow-edit';
 import { ruleLabel } from '@/components/pms/ai-templates/ai-flow-triggers';
 import type { Trigger } from '@/components/pms/ai-templates/ai-flow-triggers';
@@ -212,7 +213,7 @@ function AiTemplateEditor({ template }: { template: Template }) {
         );
     }
 
-    /** Delete or Backspace on the canvas, or a Delete button. A rule is deleted only from its trigger panel. */
+    /** Delete or Backspace on the canvas, or a Delete button. A rule goes with its last block, after a confirm. */
     function remove(blockIds: number[], arrowIds: number[]) {
         const blockId = blockIds[0];
 
@@ -220,11 +221,22 @@ function AiTemplateEditor({ template }: { template: Template }) {
             return;
         }
 
-        changeOrder(
-            blockId === undefined
-                ? arrowIds.reduce(deleteArrow, rules)
-                : deleteBlock(rules, blockId),
-        );
+        if (blockId === undefined) {
+            changeOrder(arrowIds.reduce(deleteArrow, rules));
+            setPicked(null);
+
+            return;
+        }
+
+        const goesToo = ruleDeletedWith(rules, blockId);
+
+        if (goesToo) {
+            setRuleToDelete(goesToo);
+
+            return;
+        }
+
+        changeOrder(deleteBlock(rules, blockId));
         setPicked(null);
     }
 
@@ -367,7 +379,21 @@ function AiTemplateEditor({ template }: { template: Template }) {
                             rules={rules}
                             picked={picked}
                             onPick={setPicked}
-                            onAddRule={addRuleTo}
+                            onAdd={(trigger, ruleKey) =>
+                                ruleKey === null
+                                    ? addRuleTo(trigger)
+                                    : apply(
+                                          addAfter(
+                                              rules,
+                                              {
+                                                  type: 'trigger',
+                                                  trigger,
+                                                  ruleKey,
+                                              },
+                                              'step',
+                                          ),
+                                      )
+                            }
                             onConnect={(start, to) =>
                                 apply(connect(rules, start, to))
                             }

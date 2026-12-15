@@ -130,14 +130,14 @@ export function addAfterRefusal(
     return null;
 }
 
-/** Puts a new block after the rule's trigger, where the add box is. */
+/** Puts a new block after the trigger of a rule without a first block, where its dashed box is. */
 function withFirstBlock(
     rules: Rule[],
     rule: Rule,
     kind: AddableKind,
 ): { rules: Rule[]; blockId: number } {
     const blockId = nextId(rules);
-    const { x, y } = addSpots(rules)[rule.trigger as Trigger];
+    const { x, y } = addSpots(rules).steps[rule.key];
 
     return {
         rules: replaceRule(rules, {
@@ -358,7 +358,20 @@ export function connect(
     };
 }
 
-/** Removes a block, with the arrows into and out of it. */
+/**
+ * The rule that goes with this block: it is the rule's only block and there is no question to keep. Null when the rule
+ * stays.
+ */
+export function ruleDeletedWith(rules: Rule[], blockId: number): Rule | null {
+    const rule = ruleOf(rules, blockId);
+
+    return rule?.blocks.length === 1 &&
+        (rule.trigger === 'always' || !rule.question?.trim())
+        ? rule
+        : null;
+}
+
+/** Removes a block, with the arrows into and out of it. Its rule stays; see `ruleDeletedWith`. */
 export function deleteBlock(rules: Rule[], blockId: number): Rule[] {
     const rule = ruleOf(rules, blockId);
 
@@ -366,14 +379,17 @@ export function deleteBlock(rules: Rule[], blockId: number): Rule[] {
         return rules;
     }
 
-    return replaceRule(rules, {
-        ...rule,
-        blocks: rule.blocks.filter((block) => block.id !== blockId),
-        arrows: rule.arrows.filter(
-            (arrow) =>
-                arrow.fromBlockId !== blockId && arrow.toBlockId !== blockId,
-        ),
-    });
+    return withRoomForAlways(
+        replaceRule(rules, {
+            ...rule,
+            blocks: rule.blocks.filter((block) => block.id !== blockId),
+            arrows: rule.arrows.filter(
+                (arrow) =>
+                    arrow.fromBlockId !== blockId &&
+                    arrow.toBlockId !== blockId,
+            ),
+        }),
+    );
 }
 
 /** Removes a whole rule with its blocks. */

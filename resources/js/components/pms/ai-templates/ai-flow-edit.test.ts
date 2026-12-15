@@ -7,6 +7,7 @@ import {
     deleteArrow,
     deleteBlock,
     deleteRule,
+    ruleDeletedWith,
 } from './ai-flow-edit';
 import type { EditResult, Picked } from './ai-flow-edit';
 import { addSpots, ruleLabel, triggerMiddles } from './ai-flow-triggers';
@@ -267,6 +268,51 @@ test('an add box goes under every block when its spot is taken', () => {
         always: { y: 360 },
         when: { y: 480 },
     });
+});
+
+test('a rule without a first block keeps its own row, above the add box', () => {
+    const without = deleteBlock(rules(), 2);
+    const spots = addSpots(without);
+
+    expect(spots.steps).toEqual({ 'wedding-key': { x: 320, y: 480 } });
+    expect(spots.when.y).toBe(600);
+
+    const result = changed(addAfter(without, pickRule('wedding-key'), 'step'));
+
+    expect(result.rules[1].blocks.at(-1)).toMatchObject({ x: 320, y: 480 });
+    expect(addSpots(result.rules).steps).toEqual({});
+});
+
+test('an Always rule without a first block moves the When rules down to keep its row', () => {
+    const [always, when] = rules();
+    const longer = changed(
+        addAfter([always, when], pickBlock(12), 'step'),
+    ).rules;
+    const without = deleteBlock(longer, 12);
+
+    expect(addSpots(without)).toMatchObject({
+        steps: { 'always-key': { y: 240 } },
+        always: { y: 360 },
+        when: { y: 600 },
+    });
+    expect(without[1].blocks.map((candidate) => candidate.y)).toEqual([
+        480, 480,
+    ]);
+});
+
+test('a rule goes with its only block, unless it has a question to keep', () => {
+    const asking = changed(addRule(rules(), 'when', 'new-key')).rules;
+    const step = asking[2].blocks[0].id;
+    const typed = asking.map((rule) =>
+        rule.key === 'new-key'
+            ? { ...rule, question: 'asks about parking' }
+            : rule,
+    );
+
+    expect(ruleDeletedWith(rules(), 12)?.key).toBe('always-key');
+    expect(ruleDeletedWith(asking, step)?.key).toBe('new-key');
+    expect(ruleDeletedWith(typed, step)).toBeNull();
+    expect(ruleDeletedWith(rules(), 2)).toBeNull();
 });
 
 test('each trigger box is level with the middle of its rules and its add box', () => {
