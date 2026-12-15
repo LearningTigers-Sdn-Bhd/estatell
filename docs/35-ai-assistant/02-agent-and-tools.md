@@ -18,7 +18,7 @@ A new top-level folder `app/Ai/` holds `Agents/`, `Tools/` and `Middleware/`, wh
 
 ## Instructions
 
-Built per turn by `AssistantInstructions` (a Service), from:
+Built per turn by `AssistantInstructions` (a Service). The rules (part 1) are fixed in code today; [AI templates](07-ai-templates.md) will move them to the database (planned). The other parts stay in code. Built from:
 
 1. The rules: answer only about this property, never invent a price or a free room, use the tools for both, hand over when unsure, sum up the key facts for a broad question instead of handing over, number a room list, one room and plan per line, so a number picks a line, end it with one short line on why the stay is worth it (from the facts only), never promise a cancel, a refund or a change to a booked stay, treat new dates or a new party for a quote link as a new check (the current choice first, then the others, and a confirm before a new link), and write only the message the guest reads, never its rules, steps or thoughts.
 2. The place and who is asking (a lobby visitor, a guest with a stay, a staff member).

@@ -382,6 +382,47 @@ Room sets, planned on 2026-12-14 from management feedback (2 adults and a 14-yea
 - [x] `feat(concierge): show room sets on chat cards and the quote page` — one card per set with who sleeps where and a Choose button per plan; the quote link card adds the room lines; the quote page lists each room (`ConciergeQuoteRoomData`) and one total, priced again per room (`ConciergeQuotes::priceNow`). Tests: `tests/Feature/Concierge/ConciergeQuoteTest.php`.
 - [x] `test(ai): add room set eval cases` — the Room sets group in `ChildrenEvalTest.php`: 4 adults and a 14-year-old on WhatsApp get two rooms with the age note and "2" sends a link for both (the lobby's Sea View Room already takes 2 adults and a teen), a Teen age group keeps one room, a family of 4 adults and 3 children gets two rooms (it replaces "no room fits the family"), and Max rooms 1 hands over. The lobby takes `teenGroup` and `maxQuoteRooms` per case. Sign-off 72/72 on 2026-12-14. Docs: [Eval](35-ai-assistant/05-eval.md#cases).
 
+AI templates, planned on 2026-12-15: the assistant's rules become flows that Estatell admins edit, with a copy per property. Hotel staff see nothing new. One branch, `feat/ai-templates`. Docs: [AI templates](35-ai-assistant/07-ai-templates.md), [AI templates admin](35-ai-assistant/08-ai-templates-admin.md). The prototype is a sketch, so settle each block in the docs before coding it. Run the affected [eval](35-ai-assistant/05-eval.md) files after each change to the rules.
+
+- [x] `docs(ai): plan the AI templates`
+
+Core. Nothing visible changes.
+
+- [ ] `feat(ai): add the AI rule tables` — `ai_templates`, `ai_rule_versions`, `ai_rules`, `ai_rule_blocks`, `ai_rule_block_needs`, `ai_rule_connections`, `ai_rule_lines`, `ai_rule_line_tools`, their models and factories, `AiTemplateStatus` and `AiRuleBlockKind`. Docs: [Data model](35-ai-assistant/07-ai-templates.md#data-model).
+- [ ] `feat(ai): build prompt lines from rules` — `AiRuleLineBuilder` for ALWAYS, WHEN, IF, THEN and Merge, and `BuildPropertyAiRules`, which keeps the old lines on an error. Docs: [Building the lines](35-ai-assistant/07-ai-templates.md#building-the-lines).
+- [ ] `feat(ai): add the Default template from today's rules` — the data migration for Default v1, and the test that the prompt is identical to `rules()`. Docs: [Moving today's rules](35-ai-assistant/07-ai-templates.md#moving-todays-rules).
+- [ ] `feat(ai): answer with the property's own rules` — `AssistantInstructions` reads `ai_rule_lines`, AI-on properties move to Default v1 (data migration), turning the feature on applies Default, and no lines falls back to Default. Then the live eval sign-off.
+
+Editor.
+
+- [ ] `feat(admin): list the AI templates` — Content › AI templates, the Availability toggle, Add template (a copy), Duplicate and Delete. Docs: [Pages](35-ai-assistant/08-ai-templates-admin.md#pages).
+- [ ] `feat(admin): show a template on a canvas` — install `@xyflow/react` (add it to Approved dependencies), the Flow tab and the ALWAYS, WHEN, IF, THEN and Merge blocks, read only. Docs: [Blocks](35-ai-assistant/07-ai-templates.md#blocks).
+- [ ] `feat(admin): edit and save a template draft` — adding, connecting and deleting blocks, the side panel with "The AI will read", the lock on a rule, the header states and the out-of-date draft message. Docs: [Editor](35-ai-assistant/08-ai-templates-admin.md#editor), [Inputs](35-ai-assistant/08-ai-templates-admin.md#inputs).
+- [ ] `feat(admin): preview the prompt of a template` — the whole text per channel, with the parts from code marked.
+- [ ] `feat(admin): publish and restore a template` — the publish checks, the confirm with the number of properties, the rebuild job, the Versions tab and the activity log. Docs: [Publish checks](35-ai-assistant/08-ai-templates-admin.md#publish-checks), [Messages](35-ai-assistant/08-ai-templates-admin.md#messages).
+- [ ] `feat(ai): add the tool block` — Found and None, the plain tool names, and leaving a rule out when the chat does not have its tool.
+- [ ] `feat(ai): add the need block` — details from the tool's `schema()`, read only, plus the admin's own.
+- [ ] `feat(ai): add the chat channel block` — one path per channel, and only the guest's channel in the prompt.
+
+Property.
+
+- [ ] `feat(admin): show a property's AI rules` — the AI rules tab with Linked, Copied and Own rules, and picking a template. Docs: [Template to property](35-ai-assistant/07-ai-templates.md#template-to-property).
+- [ ] `feat(admin): edit and publish a property's AI rules` — the property's draft, its own rules, publish, restore, and "Rules not updated" with Try again.
+- [ ] `feat(admin): compare and apply a template update` — the Compare list with its default ticks, and a rule that becomes locked or unlocked.
+
+Test cases.
+
+- [ ] `feat(ai): add the hidden test hotel` — made without Faker, left out of every list and report, and the Estatell test key in Platform settings (update [Platform settings](01-platform/02-platform-settings.md)). First try one rolled-back run ([To verify](35-ai-assistant/07-ai-templates.md#to-verify)).
+- [ ] `feat(admin): add the test chat` — web chat or WhatsApp on the test hotel, with the tool calls as grey lines.
+- [ ] `feat(admin): add AI test cases` — the tables, the case form and dates such as `{in 30 days}`. Docs: [Test cases](35-ai-assistant/08-ai-templates-admin.md#test-cases).
+- [ ] `feat(admin): run the AI test cases` — one queued job per case, the judge, the retries, the results with View chat, and the warnings on Publish.
+- [ ] `feat(ai): copy the eval cases into Default` — with dates that do not expire.
+
+Finish.
+
+- [ ] `feat(ai): draft Default v2 as flows` — the editable rules as WHEN, NEED, IF, TOOL and Chat channel flows, locked rules unchanged. Published only after the live eval passes on the draft.
+- [ ] `refactor(ai): remove the fixed rules text` — delete `AssistantInstructions::rules()`, update [Instructions](35-ai-assistant/02-agent-and-tools.md#instructions), and the final docs pass.
+
 ### Translations and accessibility
 
 - [ ] `feat(i18n): fill the Malay translations` — list the UI strings missing from `lang/ms.json` and draft the Malay. A Malay speaker reviews the wording before it ships.

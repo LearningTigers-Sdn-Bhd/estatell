@@ -1,0 +1,183 @@
+# AI templates
+
+> **Planned** on 2026-12-15, not built. The build items are in [checklist.md](../checklist.md#35-ai-assistant). The [prototype](https://claude.ai/artifact/JgLfwVg9eP5iHEXNS2iSmL) is a sketch: this file wins where they differ. Settle each block here before coding it.
+
+## Purpose
+
+The assistant's rules are fixed text in `AssistantInstructions::rules()`, so every change needs a developer. AI templates move them into the database, where an Estatell admin edits them as a flow chart. Each property gets its own copy. Hotel staff see nothing new.
+
+This file covers the rules, the data and how the text is built. The screens, messages and test cases are in [AI templates admin](08-ai-templates-admin.md).
+
+## What the flow can and cannot do
+
+**The assistant reads the flow; it does not run it.** Each rule becomes one line of the prompt. The model usually follows it, but nothing forces it to. So the flow holds wording and order, never protection.
+
+| Part                                                                                     | Where        |
+| ---------------------------------------------------------------------------------------- | ------------ |
+| What to say, when to ask, when to hand over                                              | The template |
+| The opening line, the place, the facts, the language, the handover message, today        | Stay in code |
+| Prices, free rooms, the tools a place gets, permissions, the reply check, what is a fact | Stay in code |
+| What a tool needs and does (its `description()` and `schema()`)                          | Stay in code |
+
+## Decisions
+
+Approved by the user on 2026-12-15.
+
+| #   | Decision                                                                                                                                  |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Estatell admins only. Hotels cannot see or edit their rules; they ask Estatell.                                                           |
+| 2   | The editor is a canvas built with `@xyflow/react` (MIT), on admin pages only.                                                             |
+| 3   | A property copies the template's editable rules. Locked rules stay linked to the template.                                                |
+| 4   | The lock is on a **whole rule**, not on one block, so a property's block can never hang from a template block that is gone.               |
+| 5   | **Default v1** is today's text word for word. The flow blocks come in **Default v2**, which is published only after the live eval passes. |
+| 6   | Code picks the chat channel. The model gets only the line for the channel the guest is on.                                                |
+| 7   | What a tool needs comes from its schema and is read only. An admin can only ask for more.                                                 |
+| 8   | A rule that uses a tool the chat does not have is left out of that chat.                                                                  |
+| 9   | Failing test cases warn on publish. They never block it. A broken flow does block it.                                                     |
+| 10  | Versions are table rows, not jsonb.                                                                                                       |
+| 11  | Test runs and the test chat use an Estatell OpenAI key. Guest chats still use only the hotel's own [key](01-overview.md#api-key).         |
+
+## Terms
+
+| Term     | Means                                                                                      |
+| -------- | ------------------------------------------------------------------------------------------ |
+| Template | A named set of rules, such as Default or Resort                                            |
+| Rule     | One flow: an ALWAYS block, or a WHEN block and everything after it. One line in the prompt |
+| Block    | One box on the canvas                                                                      |
+| Linked   | A locked rule a property uses straight from its template                                   |
+| Copied   | A rule a property copied from its template and may edit                                    |
+| Own      | A rule added for one property                                                              |
+| Draft    | Edits not published yet. Guests never get them                                             |
+
+## Blocks
+
+| Block        | Exits               | Job                                                        | Adds to the line                                           |
+| ------------ | ------------------- | ---------------------------------------------------------- | ---------------------------------------------------------- |
+| ALWAYS       | None                | A rule for every reply                                     | Its wording as written                                     |
+| WHEN         | One                 | Starts a rule                                              | "When {wording}: …"                                        |
+| NEED         | All known           | Details the assistant must have before it goes on          | "first make sure you know …, and ask for the missing ones" |
+| IF           | Yes, Else           | A choice. Else may stay empty                              | "if {wording}, …; otherwise, …"                            |
+| TOOL         | Found, None         | Calls a tool. `HandOver` and `SendQuoteLink` have one exit | "call {tool}; when it finds something, …"                  |
+| Chat channel | One per channel     | Different wording per channel. Other is always there       | Only the branch of the guest's channel                     |
+| THEN         | One, may stay empty | What the assistant should do                               | Its wording                                                |
+| Merge        | One                 | Joins several arrows into one                              | Nothing                                                    |
+
+- A block takes one arrow in. A second arrow adds a Merge in front of it, or joins the one there.
+- Arrows stay inside one rule. An arrow to a block of another rule is refused.
+- The **Chat channel** exits are Web chat (the Concierge lobby and stay chat) and the `AiChannel` cases. A channel without its own exit uses Other. The name is "Chat channel" because "Channels" in Estatell means OTAs.
+- **NEED** before a TOOL shows that tool's required inputs, read from its `schema()`. The admin cannot remove them. The questions about adults and child ages stay in the `CheckRoomsAndPrices` description, so the two cannot disagree.
+- The wording is plain text, at most 1,000 characters (today's longest rule is about 400).
+
+## Data model
+
+```
+ai_templates          id, key (unique), name, status (AiTemplateStatus), timestamps
+
+ai_rule_versions      id, ai_template_id (nullable), property_id (nullable),
+                      number (null on a draft), based_on_version_id (nullable),
+                      published_at (nullable), published_by_user_id (nullable), timestamps
+                      CHECK: exactly one of ai_template_id and property_id
+                      unique (ai_template_id, number), unique (property_id, number)
+                      one draft per template and per property (partial unique indexes)
+
+ai_rules              id, ai_rule_version_id, key (UUID), position, is_locked (bool)
+                      unique (ai_rule_version_id, key)
+
+ai_rule_blocks        id, ai_rule_id, kind (AiRuleBlockKind), name, wording (text, nullable),
+                      tool (AiTool, nullable), x, y
+
+ai_rule_block_needs   id, ai_rule_block_id, position, wording
+
+ai_rule_connections   id, ai_rule_id, from_block_id, exit, to_block_id
+                      unique (from_block_id, exit)
+
+ai_rule_lines         id, property_id, position, channel (nullable), text
+ai_rule_line_tools    id, ai_rule_line_id, tool (AiTool)
+```
+
+- `AiTemplateStatus`: Draft, Available, Retired, with `label()`, `tone()` and `canTransitionTo()`. Only an Available template can be picked. A Retired one keeps working for the properties on it.
+- The newest version with a `number` is live. A published version is never edited; the next edit starts a draft as a copy of it.
+- `ai_rules.key` stays the same from version to version and from template to property. Compare uses it to match rules.
+- `based_on_version_id` is set on a property's version: the template version it last took. It also says which template the property is on.
+- A property's version holds only its Copied and Own rules, never the Linked ones.
+- `ai_rule_lines` is the finished text. It is the only table of these that a guest chat reads.
+
+## Building the lines
+
+```
+Publish ──▶ check the flow ──▶ build each rule ──▶ replace ai_rule_lines ──▶ guest chats
+              │ broken                                 │ error
+              └─ not published, says what to fix       └─ old lines stay live, property is flagged
+```
+
+1. `AiRuleLineBuilder` (a Service) takes the property's live version plus the Linked rules of its template, in `position` order (a tie goes to the template's rule).
+2. Each rule is built once per channel. When every channel gives the same text, one row with a null `channel` is saved; otherwise one row per channel.
+3. The tools the rule calls are saved in `ai_rule_line_tools`.
+4. `BuildPropertyAiRules` (an Action) replaces a property's rows in one transaction. On an error it changes nothing.
+5. Per turn, `AssistantInstructions` reads the property's lines, keeps those for the thread's channel, and drops a line whose tools are not all in this chat (the place or the [scope](01-overview.md#scopes) leaves one out). The Rules part stays first in the prompt, so the prompt cache still works.
+
+A property with no lines gets the Default template's live rules, so a chat is never without rules.
+
+## Template to property
+
+```
+TEMPLATE  Resort v4                        PROPERTY  Sand Bay
+ 🔒 Never promise a refund   ── linked ──▶  always the template's live text
+    Price list wording       ── copied ──▶  may be edited
+                                            + own rules
+```
+
+- Turning on the AI assistant for a property puts it on Default. Properties that already have it move to Default v1 by a data migration.
+- **A template publish reaches Linked rules at once.** A queued job rebuilds each property on that template. The confirm says how many.
+- **Copied rules change only when an admin takes the update** on that property: Compare, tick the rules, Apply, then Publish.
+
+| In Compare                                   | Ticked by default                  |
+| -------------------------------------------- | ---------------------------------- |
+| New in the template                          | Yes                                |
+| Changed in the template, not edited here     | Yes                                |
+| Changed in the template, and edited here too | No. The property's wording is kept |
+| Removed from the template                    | Yes, unless it was edited here     |
+
+- **A rule that becomes locked** replaces the property's copy with the same `key`.
+- **A rule that is unlocked** stays Linked until the property takes the update. It then becomes Copied. It is never lost in between.
+- Picking another template replaces the Copied rules, keeps the Own rules, and changes only the draft until Publish.
+- Default cannot be retired or deleted. A template in use cannot be deleted.
+
+## Moving today's rules
+
+| Version    | Holds                                                                                                                                                                                                      | Goes live when                                                                           |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Default v1 | One ALWAYS rule per line of today's `rules()`, same words, same order. Made by a data migration, because a seeder does not run in production                                                               | A test shows the prompt is identical, character for character                            |
+| Default v2 | The editable rules as WHEN, NEED, IF, TOOL and Chat channel flows. Locked rules stay exactly as in v1, because they would reach every property at once and could clash with v1 wording it still has copied | The [live eval](05-eval.md) passes on the draft. Properties then take it through Compare |
+
+Locked in Default: answer only about this property, use only the facts and tools, never invent, never promise, never share the Wi-Fi password, write only the guest's message. The rest is editable.
+
+The fixed text in `rules()` is removed last, after v1 has run and the eval passes.
+
+## Nothing breaks
+
+| Must hold                                      | How                                                                               |
+| ---------------------------------------------- | --------------------------------------------------------------------------------- |
+| A draft never reaches a guest                  | Chats read only `ai_rule_lines`, which only a publish writes                      |
+| A broken flow is never published               | The [publish checks](08-ai-templates-admin.md#publish-checks) run on the server   |
+| A failed build does not stop a chat            | The old lines stay, and the property shows "Rules not updated" with **Try again** |
+| One property's edit never changes another      | Copied and Own rules belong to the property's version                             |
+| A bad publish can be undone                    | **Restore** copies an old version into the draft; publish it again                |
+| Two admins do not overwrite each other         | Saving an out-of-date draft is refused with a message                             |
+| Bad wording cannot leak data or change a price | Tools, scopes, prices and permissions stay in code                                |
+| Every publish can be traced                    | Who and when are on the version, and it is written to the activity log            |
+
+After a deploy, restart Horizon, or the rebuild job runs old code.
+
+## To verify
+
+1. **Test runs that leave nothing behind.** Each case would run in a database transaction that is rolled back after a live OpenAI call. Try it with one case before building the rest. If it locks too much, delete the test hotel's chats after the run instead.
+2. **Locked rules across templates.** A new template starts as a copy of another, so a fix to a locked rule in Default does not reach Resort. Recommendation: fix it in each template by hand while there are only a few.
+3. **A rule for one place.** Lobby or stay page is an IF for now. Decide in the v2 work if code should pick it, like the channel.
+
+## Not in this plan
+
+- Rules a hotel can see or edit.
+- Fixed reply formats filled in by code on WhatsApp.
+- New tools, or tool settings, from the canvas.
+- Templates for the staff helper. Its place is still [experimental](01-overview.md#experimental-places).

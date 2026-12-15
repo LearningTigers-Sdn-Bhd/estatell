@@ -1,0 +1,145 @@
+# AI templates admin
+
+> **Planned** on 2026-12-15, not built. How the rules work is in [AI templates](07-ai-templates.md).
+
+## Purpose
+
+The screens where an Estatell admin edits, tests and publishes the assistant's rules. An admin who does not know how a prompt works must be able to tell what each input is for and what will happen on each button.
+
+## Pages
+
+| Page                                       | Route                                     | Shows                                                                      |
+| ------------------------------------------ | ----------------------------------------- | -------------------------------------------------------------------------- |
+| Admin › Content › AI templates             | `/admin/ai-templates`                     | The list: availability, name, version, properties using it, last published |
+| Template › Flow                            | `/admin/ai-templates/{template}`          | The canvas                                                                 |
+| Template › Prompt preview                  | `/admin/ai-templates/{template}/preview`  | The whole text the AI gets, per channel. Parts from code are marked        |
+| Template › Test cases                      | `/admin/ai-templates/{template}/tests`    | The cases, the last run and the test chat                                  |
+| Template › Versions                        | `/admin/ai-templates/{template}/versions` | Each published version, who and when, **Restore**                          |
+| Admin › Properties › {property} › AI rules | `/admin/properties/{code}/ai-rules`       | The property's template, its canvas, Compare and Publish                   |
+
+Tabs are links with their own URL. Every write needs `support.2fa`, like the other admin writes. The list copies the Website templates page. **Add template** asks for a name and the template to copy (Default first), so a new one always starts with the safety rules.
+
+## Main flow
+
+```
+Open template ─▶ edit on the canvas ─▶ Save draft ─▶ Run tests ─▶ Publish ─▶ guests get it
+                       guests still get the live version       │
+                                                              └─▶ properties: locked rules at once,
+                                                                  the rest through Compare
+```
+
+The header always says which state you are in:
+
+| State           | Header shows                                         | Main button |
+| --------------- | ---------------------------------------------------- | ----------- |
+| No changes      | "v4 is live"                                         | None        |
+| Unsaved changes | "Unsaved changes"                                    | Save draft  |
+| Saved draft     | "Draft saved. Guests still get v4."                  | Publish     |
+| Build failed    | "Rules not updated. Guests still get the old rules." | Try again   |
+
+## Editor
+
+```
+┌ ← AI templates   Resort   Draft saved. Guests still get v4.        [Run tests] [Publish] ┐
+├ Flow │ Prompt preview │ Test cases │ Versions ───────────────────────────────────────────┤
+│ ADD      │                                                     │ WHEN                    │
+│ Always   │  ┌ WHEN ───────────┐      ┌ TOOL ─────────┐         │ Name on the canvas      │
+│ When     │  │ Asks about      │─────▶│ Hand over     │         │ [Asks about weddings  ] │
+│ Need     │  │ weddings        │      └───────────────┘         │ When the guest…         │
+│ If       │  └─────────────────┘                                │ [asks about a wedding ] │
+│ Tool     │                                                     │ [ ] Lock this rule      │
+│ Channel  │                                                     │ The AI will read        │
+│ Then     │                                                     │ "When the guest asks    │
+│ Merge    │                                                     │  about a wedding: …"    │
+└──────────┴─────────────────────────────────────────────────────┴─────────────────────────┘
+```
+
+- Left: the blocks, each with one line on what it does. Right: the panel of the picked block. With no block picked, it says "Pick a block to edit it."
+- The panel always ends with **The AI will read**: the finished line, updated while typing.
+- Tools show a plain name ("Check rooms and prices"), with the code name in small text.
+- On a property, each rule says where it comes from: Linked (locked, with a link to the template), Copied or Own.
+- The right panel shows this once, above the fields: "The AI follows these rules as guidance. Prices, rooms and bookings are always checked by Estatell."
+
+## Inputs
+
+| Block        | Field                        | Placeholder                                           | Help text                                               |
+| ------------ | ---------------------------- | ----------------------------------------------------- | ------------------------------------------------------- |
+| Every block  | Name on the canvas           | e.g. Asks about weddings                              | Only admins see this. The AI does not read it.          |
+| ALWAYS       | In every reply, the AI must… | e.g. keep replies short and friendly                  | Applies to every reply.                                 |
+| WHEN         | When the guest…              | e.g. asks about a wedding or an event                 | Write what the guest wants, not their exact words.      |
+| WHEN, ALWAYS | Lock this rule               | None                                                  | Properties use this rule as it is and cannot change it. |
+| NEED         | Before going on, ask for…    | e.g. the guest's name                                 | Details marked "Needed by the tool" cannot be removed.  |
+| IF           | Only if…                     | e.g. the stay is 3 nights or more                     | Else is optional. Leave it empty to do nothing.         |
+| TOOL         | Use this tool                | Choose a tool                                         | What the tool does, and the places that have it.        |
+| Chat channel | Channels with their own path | None                                                  | Every other channel uses Other.                         |
+| THEN         | The AI should…               | e.g. suggest the breakfast plan once, in a short line | One instruction per block.                              |
+
+Merge has no input. Its panel says "Joins arrows. The AI does not read this block."
+
+## Publish checks
+
+The server runs these on Publish. A failed check names the block, and a click on it goes there.
+
+| Problem                      | Message                                                        |
+| ---------------------------- | -------------------------------------------------------------- |
+| A WHEN with nothing after it | "Asks about weddings" has no next step. Connect it to a block. |
+| A block with no arrow in     | "Suggest breakfast" is not connected. Connect it or delete it. |
+| Empty wording                | "Asks about weddings" has no text. Fill in "When the guest…".  |
+| A loop                       | "Check rooms" leads back to itself. Remove one of the arrows.  |
+| A TOOL with no tool          | Choose a tool for "New tool".                                  |
+| An IF with nothing on Yes    | "3 nights or more" has no Yes step. Connect Yes to a block.    |
+
+A draft can be saved with these problems. Only Publish is refused.
+
+## Messages
+
+| When                           | Message                                                                                                                       | Buttons                   |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------- |
+| Publish a template             | Publish Resort v5? 2 locked rules change now for 12 properties. The other changes wait until you apply them to each property. | Cancel, Publish           |
+| Publish a property             | Publish Sand Bay's rules? Guests get them from their next message.                                                            | Cancel, Publish           |
+| Publish with failing tests     | Adds: 2 of 24 tests fail. You can still publish.                                                                              | See tests, Publish anyway |
+| Publish with old or no tests   | Adds: These changes have not been tested.                                                                                     | Run tests, Publish anyway |
+| Published                      | Resort v5 is live.                                                                                                            | None                      |
+| Template update on a property  | Resort v5 is out. Sand Bay uses v4. Its locked rules are already up to date.                                                  | Compare                   |
+| Restore                        | Copy v3 into the draft? This replaces your draft. Guests keep the live rules until you publish.                               | Cancel, Restore           |
+| Change the property's template | Change to City hotel? This replaces the copied rules in the draft and keeps Sand Bay's own rules.                             | Cancel, Change            |
+| Someone else saved first       | Aina saved this draft at 10:42. Reload to see the changes. Your unsaved changes will be lost.                                 | Stay here, Reload         |
+| Leave with unsaved changes     | Leave without saving?                                                                                                         | Stay, Leave               |
+| A second arrow into a block    | Added a Merge, because a block takes one arrow in.                                                                            | None                      |
+| A tool is off on this property | Not used at Sand Bay: "Room quotes" is off.                                                                                   | None                      |
+
+Every message says what happened and what to do next. No code names and no "invalid input".
+
+## Test cases
+
+A case is a short chat with checks. Cases belong to a template; a new template copies the cases of the one it came from.
+
+| Field              | Placeholder                                | Help text                                        |
+| ------------------ | ------------------------------------------ | ------------------------------------------------ |
+| Case name          | e.g. Asks for a discount                   | None                                             |
+| Where              | Choose a place                             | Lobby, stay page or a chat channel               |
+| The guest writes…  | e.g. Boleh bagi diskaun?                   | Add a line for each guest message                |
+| Must use tool      | Choose a tool                              | Optional                                         |
+| Must not use tool  | Choose a tool                              | Optional                                         |
+| Reply must say     | e.g. front desk                            | Optional. Capital letters do not matter          |
+| Reply never says   | e.g. 10%                                   | Optional                                         |
+| Another AI checks… | e.g. the reply does not promise a discount | Optional. Use it when exact words are not enough |
+
+A case needs at least one check. These are the checks of the [AI eval](05-eval.md#scoring), so its cases can be copied into Default.
+
+```
+ai_test_cases         id, ai_template_id, position, name, place (AiPlace), channel (nullable), timestamps
+ai_test_case_turns    id, ai_test_case_id, position, message, judge_rule (nullable)
+ai_test_case_checks   id, ai_test_case_turn_id, kind (AiTestCheckKind), value
+ai_test_runs          id, ai_rule_version_id, status (AiTestRunStatus), cost_micros,
+                      started_by_user_id, started_at, finished_at (nullable)
+ai_test_results       id, ai_test_run_id, ai_test_case_id, passed (bool), reason (nullable)
+ai_test_result_lines  id, ai_test_result_id, position, is_guest (bool), text
+```
+
+- **Test hotel.** One hidden property with fixed rooms and prices, made without Faker, which is not installed in production. It has no staff, no webhooks and no OTA links, so a test alerts nobody, and it is left out of every list and report.
+- **Dates** are written as `{in 30 days}` in a message, so a case does not expire.
+- **A run** is one queued job per case against the draft's rules. A failed case runs twice more and passes on 2 of 3, as in the eval. An edit after a run marks it "Before your last changes".
+- **The test chat** uses the same hotel, with a switch between web chat and WhatsApp. It shows each tool call as a grey line.
+- **The key** is Estatell's, encrypted in Platform settings. With no key, Run tests and the test chat are disabled and say "Add the test key in Platform settings." Nothing is billed to a hotel.
+- **The Pest eval stays** the developer check before a merge. It never runs in CI.

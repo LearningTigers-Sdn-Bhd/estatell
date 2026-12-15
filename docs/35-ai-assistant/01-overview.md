@@ -1,6 +1,6 @@
 # AI assistant
 
-> **In progress.** Researched on 2026-11-20, decided on 2026-11-24, merged in #229 on 2026-11-25. Built: the feature flag, the scopes, the Places, Capabilities, General and Usage tabs with the status rail, the 80% cap notice, the 90-day purge, each hotel's own OpenAI key, the Concierge lobby and stay chat, the handover to staff, the Chat handovers inbox and the chat API for n8n. Still open: the booking website chat and the staff helper (WIP, behind switches), and the PDPA check before launch. Planned on 2026-12-03: the navbar handover button, the WhatsApp number, the inbox column layout and [chat contacts](06-contacts.md). Planned on 2026-12-14: [room sets](03-places-and-routes.md#room-sets), several rooms in one quote for a party no single room fits. The build items are in [checklist.md](../checklist.md#35-ai-assistant).
+> **In progress.** Researched on 2026-11-20, decided on 2026-11-24, merged in #229 on 2026-11-25. Built: the feature flag, the scopes, the Places, Capabilities, General and Usage tabs with the status rail, the 80% cap notice, the 90-day purge, each hotel's own OpenAI key, the Concierge lobby and stay chat, the handover to staff, the Chat handovers inbox and the chat API for n8n. Still open: the booking website chat and the staff helper (WIP, behind switches), and the PDPA check before launch. Planned on 2026-12-03: the navbar handover button, the WhatsApp number, the inbox column layout and [chat contacts](06-contacts.md). Planned on 2026-12-14: [room sets](03-places-and-routes.md#room-sets), several rooms in one quote for a party no single room fits. Planned on 2026-12-15: [AI templates](07-ai-templates.md), rules that Estatell admins edit. The build items are in [checklist.md](../checklist.md#35-ai-assistant).
 
 ## Purpose
 
@@ -8,20 +8,21 @@ Guests ask the same questions every day: breakfast, parking, pets, a room for ne
 
 ## Decisions
 
-| #   | Decision                                                                                                                                                                                                   | Date       |
-| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
-| 1   | One **AI assistant** module, not a part of the Concierge page. The places share the same knowledge, handover and usage log; only the tools change.                                                         | 2026-11-20 |
-| 2   | The package is `laravel/ai` (the Laravel AI SDK).                                                                                                                                                          | 2026-11-24 |
-| 3   | The provider is **OpenAI**, on **each hotel's own key** (BYOK). The hotel pays OpenAI. There is no Estatell key and no fallback. See [API key](#api-key).                                                  | 2026-11-24 |
-| 4   | The chat UI uses **shadcn AI Elements**, which needs the npm packages `ai` and `@ai-sdk/react`.                                                                                                            | 2026-11-24 |
-| 5   | The Concierge page books **future dates** itself, through a quote link. No microsite is needed. See [Quote links](03-places-and-routes.md#quote-links).                                                    | 2026-11-24 |
-| 6   | No MCP server. Outside tools such as n8n use the [chat API](03-places-and-routes.md#chat-api-for-n8n).                                                                                                     | 2026-11-20 |
-| 7   | The AI never sets a price, cancels, refunds, or changes a folio. The staff helper is **read only**.                                                                                                        | 2026-11-20 |
-| 8   | Every AI turn is a row in the [usage log](04-usage-and-cost.md), for analysis, the monthly cap and the hotel's spend.                                                                                      | 2026-11-24 |
-| 9   | The platform admin decides the [scope](#scopes): which places and capabilities each property may use. The hotel then turns on what it wants. Both must be on.                                              | 2026-11-24 |
-| 10  | Estatell sets up the [chat API](03-places-and-routes.md#chat-api-for-n8n) for the hotel, with the hotel's consent. The admin switch is its only gate, and its connections live on the admin property page. | 2026-11-25 |
-| 11  | A WhatsApp chat's phone number is stored, encrypted, and deleted after 90 days. It replaces "the phone number is never stored". See [Threads](03-places-and-routes.md#threads).                            | 2026-12-03 |
-| 12  | Chat API threads from the same chat form a **contact**. Staff link a contact to a Guests profile by hand; a phone match is only a suggestion. See [Chat contacts](06-contacts.md).                         | 2026-12-03 |
+| #   | Decision                                                                                                                                                                                                                                | Date       |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| 1   | One **AI assistant** module, not a part of the Concierge page. The places share the same knowledge, handover and usage log; only the tools change.                                                                                      | 2026-11-20 |
+| 2   | The package is `laravel/ai` (the Laravel AI SDK).                                                                                                                                                                                       | 2026-11-24 |
+| 3   | The provider is **OpenAI**, on **each hotel's own key** (BYOK). The hotel pays OpenAI. There is no Estatell key and no fallback. See [API key](#api-key).                                                                               | 2026-11-24 |
+| 4   | The chat UI uses **shadcn AI Elements**, which needs the npm packages `ai` and `@ai-sdk/react`.                                                                                                                                         | 2026-11-24 |
+| 5   | The Concierge page books **future dates** itself, through a quote link. No microsite is needed. See [Quote links](03-places-and-routes.md#quote-links).                                                                                 | 2026-11-24 |
+| 6   | No MCP server. Outside tools such as n8n use the [chat API](03-places-and-routes.md#chat-api-for-n8n).                                                                                                                                  | 2026-11-20 |
+| 7   | The AI never sets a price, cancels, refunds, or changes a folio. The staff helper is **read only**.                                                                                                                                     | 2026-11-20 |
+| 8   | Every AI turn is a row in the [usage log](04-usage-and-cost.md), for analysis, the monthly cap and the hotel's spend.                                                                                                                   | 2026-11-24 |
+| 9   | The platform admin decides the [scope](#scopes): which places and capabilities each property may use. The hotel then turns on what it wants. Both must be on.                                                                           | 2026-11-24 |
+| 10  | Estatell sets up the [chat API](03-places-and-routes.md#chat-api-for-n8n) for the hotel, with the hotel's consent. The admin switch is its only gate, and its connections live on the admin property page.                              | 2026-11-25 |
+| 11  | A WhatsApp chat's phone number is stored, encrypted, and deleted after 90 days. It replaces "the phone number is never stored". See [Threads](03-places-and-routes.md#threads).                                                         | 2026-12-03 |
+| 12  | Chat API threads from the same chat form a **contact**. Staff link a contact to a Guests profile by hand; a phone match is only a suggestion. See [Chat contacts](06-contacts.md).                                                      | 2026-12-03 |
+| 13  | Planned: the assistant's rules move from code into [AI templates](07-ai-templates.md) that only Estatell admins edit, with a copy per property. Their tests use an Estatell key, the one exception to decision 3; guest chats never do. | 2026-12-15 |
 
 ## Terms
 
@@ -137,13 +138,15 @@ property_settings   ai_openai_key (text, nullable, encrypted cast),
 
 ## Files
 
-| File                                         | Covers                                                                                       |
-| -------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| [Agent and tools](02-agent-and-tools.md)     | The agent, its instructions, knowledge, languages and each tool                              |
-| [Places and routes](03-places-and-routes.md) | Each place's routes and UI, quote links, the chat API, handover and the Chat handovers inbox |
-| [Usage and cost](04-usage-and-cost.md)       | `ai_threads`, `ai_turns`, the cost, the monthly cap and the Usage tab                        |
-| [AI eval](05-eval.md)                        | The opt-in live test of the assistant's answers, run by hand, never in CI                    |
-| [Chat contacts](06-contacts.md)              | Chat API contacts, the contact page and the link to a Guests profile                         |
+| File                                           | Covers                                                                                       |
+| ---------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| [Agent and tools](02-agent-and-tools.md)       | The agent, its instructions, knowledge, languages and each tool                              |
+| [Places and routes](03-places-and-routes.md)   | Each place's routes and UI, quote links, the chat API, handover and the Chat handovers inbox |
+| [Usage and cost](04-usage-and-cost.md)         | `ai_threads`, `ai_turns`, the cost, the monthly cap and the Usage tab                        |
+| [AI eval](05-eval.md)                          | The opt-in live test of the assistant's answers, run by hand, never in CI                    |
+| [Chat contacts](06-contacts.md)                | Chat API contacts, the contact page and the link to a Guests profile                         |
+| [AI templates](07-ai-templates.md)             | Planned: the rules as flows, the copy per property and how the prompt lines are built        |
+| [AI templates admin](08-ai-templates-admin.md) | Planned: the editor, its inputs and messages, publishing and test cases                      |
 
 ## Permissions
 

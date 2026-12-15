@@ -27,6 +27,8 @@ The cases are split into one file per group, so `--parallel` runs the files side
 | The language rule                                  | `LanguageEvalTest.php`  |
 | The rules or instructions as a whole, or the model | The sign-off            |
 
+Planned: admins run their own [test cases](08-ai-templates-admin.md#test-cases) from the AI template editor. This eval stays the developer check before a merge.
+
 ## Never in CI
 
 | Guard                                              | Effect                                                    |
