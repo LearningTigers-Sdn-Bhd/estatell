@@ -1,15 +1,14 @@
-import { GitBranch, GitMerge, MoveRight } from 'lucide-react';
-import type { LucideIcon } from 'lucide-react';
 import type { AddableKind } from '@/components/pms/ai-templates/ai-flow-edit';
 import {
     addableKinds,
     kindLabels,
 } from '@/components/pms/ai-templates/ai-flow-edit';
+import { AiKindIcon } from '@/components/pms/ai-templates/ai-kind-icon';
 
-const kindHelp = new Map<AddableKind, { icon: LucideIcon; text: string }>([
-    ['step', { icon: MoveRight, text: 'What the AI should do' }],
-    ['if', { icon: GitBranch, text: 'A choice, with Yes and Else' }],
-    ['merge', { icon: GitMerge, text: 'Joins arrows into one' }],
+const kindHelp = new Map<AddableKind, string>([
+    ['step', 'What the AI should do'],
+    ['if', 'A choice, with Yes and Else'],
+    ['merge', 'Joins arrows into one'],
 ]);
 
 /**
@@ -33,8 +32,6 @@ export function AiAddList({
                 Add
             </span>
             {addableKinds.map((kind) => {
-                const { icon: Icon, text } = kindHelp.get(kind)!;
-
                 return (
                     <button
                         key={kind}
@@ -43,16 +40,13 @@ export function AiAddList({
                         onClick={() => onAdd(kind)}
                         className="flex items-start gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-muted disabled:pointer-events-none disabled:opacity-50"
                     >
-                        <Icon
-                            aria-hidden
-                            className="mt-0.5 size-4 shrink-0 text-muted-foreground"
-                        />
+                        <AiKindIcon kind={kind} className="mt-0.5" />
                         <span className="flex flex-col">
                             <span className="font-medium">
                                 {kindLabels.get(kind)}
                             </span>
                             <span className="text-xs text-muted-foreground">
-                                {addAfterRefusal ?? text}
+                                {addAfterRefusal ?? kindHelp.get(kind)}
                             </span>
                         </span>
                     </button>

@@ -5,6 +5,7 @@ import {
     exitLabels,
     isDrawnKind,
 } from '@/components/pms/ai-templates/ai-flow-blocks';
+import { AiKindIcon } from '@/components/pms/ai-templates/ai-kind-icon';
 import { cn } from '@/lib/utils';
 
 export type AiFlowBlockNode = Node<
@@ -34,7 +35,10 @@ export function AiFlowBlockNodeView({
         >
             <Handle type="target" position={Position.Left} />
             <div className="flex items-center justify-between gap-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">
-                <span>{block.kindLabel}</span>
+                <span className="flex items-center gap-1.5">
+                    <AiKindIcon kind={block.kind} />
+                    {block.kindLabel}
+                </span>
                 {isLocked && (
                     <Lock aria-label="Locked rule" className="size-3.5" />
                 )}

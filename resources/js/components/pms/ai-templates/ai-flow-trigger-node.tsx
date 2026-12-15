@@ -2,6 +2,7 @@ import { Handle, Position } from '@xyflow/react';
 import type { Node, NodeProps } from '@xyflow/react';
 import { triggerLabels } from '@/components/pms/ai-templates/ai-flow-triggers';
 import type { Trigger } from '@/components/pms/ai-templates/ai-flow-triggers';
+import { AiKindIcon } from '@/components/pms/ai-templates/ai-kind-icon';
 import { cn } from '@/lib/utils';
 
 export type AiFlowTriggerNode = Node<
@@ -24,7 +25,8 @@ export function AiFlowTriggerNodeView({
                 selected && 'ring-2 ring-ring',
             )}
         >
-            <span className="text-sm font-medium tracking-wide uppercase">
+            <span className="flex items-center gap-1.5 text-sm font-medium tracking-wide uppercase">
+                <AiKindIcon kind={trigger} />
                 {triggerLabels[trigger]}
             </span>
             <span className="text-xs text-muted-foreground tabular-nums">

@@ -5,11 +5,11 @@ import {
     rulesOf,
 } from '@/components/pms/ai-templates/ai-flow-triggers';
 import type { Trigger } from '@/components/pms/ai-templates/ai-flow-triggers';
+import { AiKindIcon } from '@/components/pms/ai-templates/ai-kind-icon';
 import {
     AiGuidanceNote,
     AiLinePreview,
 } from '@/components/pms/ai-templates/ai-panel-parts';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
@@ -151,8 +151,8 @@ export function AiTriggerPanel({
         <aside className="flex w-80 shrink-0 flex-col border-l">
             <div className="relative flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
                 <div className="flex flex-col gap-2">
-                    <Badge variant="outline">Trigger</Badge>
-                    <h2 className="text-base font-medium">
+                    <h2 className="flex items-center gap-2 text-base font-medium">
+                        <AiKindIcon kind={trigger} />
                         {trigger === 'always' ? 'Always' : 'When the guest…'}
                     </h2>
                     <p className="text-sm text-muted-foreground">

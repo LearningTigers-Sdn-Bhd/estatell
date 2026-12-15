@@ -1,4 +1,5 @@
 import { MousePointerClick, Trash2 } from 'lucide-react';
+import { AiKindIcon } from '@/components/pms/ai-templates/ai-kind-icon';
 import {
     AiGuidanceNote,
     AiLinePreview,
@@ -81,9 +82,10 @@ export function AiBlockPanel({
                     <>
                         <div className="flex flex-col gap-2">
                             <div className="flex items-center gap-2">
-                                <Badge variant="outline">
+                                <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
+                                    <AiKindIcon kind={block.kind} />
                                     {block.kindLabel}
-                                </Badge>
+                                </span>
                                 {rule.isLocked && (
                                     <Badge variant="secondary">Locked</Badge>
                                 )}
