@@ -47,6 +47,8 @@ The public pages (home, `/services/*`, terms, privacy) must reach crawlers and A
 
 `APP_URL` must be the domain that serves the public pages, with `https`. Canonical links, Open Graph URLs, the sitemap and `llms.txt` all come from it, never from the request host.
 
+The home page and each service page also send a `keywords` meta tag (the `keywords` prop of `PageMeta`; for service pages, `keywords` in `services.json`). Google ignores this tag and Bing gives it little weight. It is there because SEO tools such as Nytro report it. Rankings come from the title, the description and the page text.
+
 To check after a deploy, read the raw HTML without JavaScript and look for the page heading and the `application/ld+json` block:
 
 ```sh

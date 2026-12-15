@@ -33,7 +33,8 @@ test('service pages have their own title and description, and link only to other
     $services = collect(ServicePages::all());
 
     expect($services->pluck('metaTitle')->duplicates())->toBeEmpty()
-        ->and($services->pluck('description')->duplicates())->toBeEmpty();
+        ->and($services->pluck('description')->duplicates())->toBeEmpty()
+        ->and($services->filter(fn (array $service): bool => blank($service['keywords'] ?? null))->pluck('slug'))->toBeEmpty();
 
     $services->each(function (array $service) {
         $links = [...$service['related'], ...collect($service['features'])->pluck('link.slug')->filter()];

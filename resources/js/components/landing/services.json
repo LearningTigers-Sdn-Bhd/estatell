@@ -11,6 +11,12 @@
         "name": "Hotel PMS",
         "metaTitle": "Hotel PMS Malaysia for Independent and Boutique Hotels",
         "description": "Estatell is a hotel PMS for independent and boutique hotels in Malaysia. Run reservations, front desk, housekeeping, reports and invoicing in one system.",
+        "keywords": [
+            "hotel PMS Malaysia",
+            "property management system Malaysia",
+            "hotel management system",
+            "homestay management system"
+        ],
         "headline": ["Hotel PMS.", "Every booking in one list."],
         "answer": "Estatell PMS is a property management system for independent and boutique hotels. It keeps reservations, front desk, housekeeping, reports and invoices in one place, so your team stops switching between tools. Direct and OTA bookings sit in the same list, with the guest name and stay details for each room.",
         "featuresTitle": "What your team gets",
@@ -73,6 +79,11 @@
         "name": "Channel Manager",
         "metaTitle": "Hotel Channel Manager Malaysia: Sync 9+ OTAs",
         "description": "Estatell Channel Manager syncs rates, rooms and availability across 9+ OTAs for hotels in Malaysia. A room sold on one channel closes on the others.",
+        "keywords": [
+            "channel manager Malaysia",
+            "hotel channel manager",
+            "OTA channel manager"
+        ],
         "headline": [
             "Channel Manager.",
             "Sell a room once, close it everywhere."
@@ -142,6 +153,11 @@
         "name": "Booking Engine",
         "metaTitle": "Hotel Booking Engine Malaysia: FPX and Card Payments",
         "description": "Take direct bookings on your own hotel website in Malaysia with FPX and card payments. No OTA commission on bookings made there. A Booking Engine fee applies.",
+        "keywords": [
+            "hotel booking engine Malaysia",
+            "online booking system for hotels",
+            "hotel booking engine"
+        ],
         "headline": [
             "Booking Engine.",
             "Direct bookings, on your own website."
@@ -211,6 +227,11 @@
         "name": "Direct Booking",
         "metaTitle": "Hotel Direct Booking: Get More Bookings on Your Own Website",
         "description": "How hotels in Malaysia get more direct bookings: a website that takes payment, WhatsApp enquiries that turn into stays, and a guest list you own.",
+        "keywords": [
+            "hotel direct booking",
+            "direct booking website for hotels",
+            "increase hotel direct bookings"
+        ],
         "headline": ["Direct Booking.", "Guests book with you, not an OTA."],
         "answer": "A direct booking is a stay the guest books with your hotel instead of through an OTA such as Agoda or Booking.com. You pay no OTA commission on it and you keep the guest’s details. To get more of them, make your own website easy to book on, answer enquiries quickly and invite past guests back.",
         "featuresTitle": "How to get more direct bookings",
@@ -297,6 +318,11 @@
         "name": "Guest Experience",
         "metaTitle": "Hotel Guest Experience and Automation Software",
         "description": "Automate the guest journey at your hotel in Malaysia: pre-check-in, WhatsApp messages, self check-in, smart-lock PINs and guest requests, all in one system.",
+        "keywords": [
+            "hotel guest experience software",
+            "hotel automation",
+            "guest messaging WhatsApp"
+        ],
         "headline": ["Guest Experience.", "Less waiting at every step."],
         "answer": "Hotel guest experience software handles the routine parts of a stay, so guests wait less and your team has more time for them. Estatell sends the messages around each stay, lets guests check in on their own, gives them a PIN for the door and answers their questions on WhatsApp.",
         "featuresTitle": "What you can automate",
@@ -375,6 +401,11 @@
         "name": "AI Concierge",
         "metaTitle": "Hotel AI Concierge on WhatsApp, Malaysia",
         "description": "Estatell AI Concierge answers hotel guests on WhatsApp at any hour, handles housekeeping requests and complaints, and runs guest messages around each stay.",
+        "keywords": [
+            "AI concierge for hotels",
+            "hotel WhatsApp chatbot",
+            "hotel AI assistant"
+        ],
         "headline": ["AI Concierge.", "Guests ask on WhatsApp. It answers."],
         "answer": "Estatell AI Concierge answers guest questions on WhatsApp at any hour: Wi-Fi, room facilities, parking, hotel policies, check-in times and safety. It also sends the messages around a stay and routes guest requests and complaints to your team.",
         "featuresTitle": "What guests can do in chat",
@@ -441,6 +472,11 @@
         "name": "Smart Locks",
         "metaTitle": "Hotel Smart Locks Malaysia with PIN Codes",
         "description": "Hotel smart locks in Malaysia, connected to your PMS. Estatell issues a PIN for each stay at check-in and removes it at check-out. See Est door lock models.",
+        "keywords": [
+            "hotel smart lock Malaysia",
+            "hotel door lock system",
+            "smart lock PIN code"
+        ],
         "headline": ["Smart Locks.", "A PIN for each stay, gone at check-out."],
         "answer": "Estatell connects to TTLock smart locks and issues a PIN for each stay. The PIN is created at check-in and removed at check-out, and it follows the guest if they change rooms. On remote check-in, the PIN goes straight to the guest’s phone.",
         "featuresTitle": "What Estatell does with your locks",
@@ -571,6 +607,11 @@
         "name": "Self Check-in",
         "metaTitle": "Hotel Self Check-in System Malaysia: No Kiosk Needed",
         "description": "A hotel self check-in system for Malaysia. Guests scan a lobby QR, upload their ID, pay online and get a smart-lock PIN on their own phone. No kiosk needed.",
+        "keywords": [
+            "hotel self check-in Malaysia",
+            "self check-in system",
+            "contactless check-in"
+        ],
         "headline": ["Self Check-in.", "Scan. Verify. Open the door."],
         "answer": "Estatell self check-in lets guests check in on their own phone by scanning a QR code in your lobby. Walk-in and pre-booked guests upload a passport or ID, pay online if unpaid, and receive a smart-lock PIN once confirmed. No kiosk hardware is needed, and everything stays in sync with your PMS.",
         "featuresTitle": "Why hotels go kiosk-free",
@@ -646,6 +687,11 @@
         "name": "Check-in Kiosk",
         "metaTitle": "Hotel Self Check-in Kiosk Malaysia",
         "description": "Self check-in kiosk for hotels in Malaysia. Guests scan their booking QR, verify their ID and collect a room key or smart-lock PIN, connected to your PMS.",
+        "keywords": [
+            "hotel check-in kiosk Malaysia",
+            "self check-in kiosk",
+            "hotel kiosk"
+        ],
         "headline": ["Check-in Kiosk.", "Arrive. Scan. Settle in."],
         "answer": "The Estatell check-in kiosk lets guests who pre-checked in scan the QR code from their email or WhatsApp, verify their ID and collect a room key or smart-lock PIN with a printed receipt. It is connected to your PMS, so guest records and room status stay in sync.",
         "featuresTitle": "Why hotels add a kiosk",

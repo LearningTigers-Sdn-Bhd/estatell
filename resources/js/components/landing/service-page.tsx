@@ -81,6 +81,7 @@ export function ServicePage({ service }: { service: Service }) {
             <PageMeta
                 title={service.metaTitle}
                 description={service.description}
+                keywords={service.keywords}
                 path={path}
                 image={{
                     name: service.slug,
