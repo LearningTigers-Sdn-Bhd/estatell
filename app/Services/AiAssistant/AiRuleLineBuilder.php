@@ -47,10 +47,31 @@ class AiRuleLineBuilder
             ])
             ->values();
 
-        return array_values($rules->map(fn (array $item, int $index): array => [
+        return $this->lines($rules->map(fn (array $item): AiRule => $item['rule']));
+    }
+
+    /**
+     * The lines of every rule of one version, such as a template version, in position order.
+     *
+     * @return list<array{position: int, channel: string|null, text: string, tools: list<AiTool>}>
+     */
+    public function forVersion(AiRuleVersion $version): array
+    {
+        $version->loadMissing(['rules.blocks', 'rules.connections']);
+
+        return $this->lines($version->rules);
+    }
+
+    /**
+     * @param  Collection<int, AiRule>  $rules
+     * @return list<array{position: int, channel: string|null, text: string, tools: list<AiTool>}>
+     */
+    private function lines(Collection $rules): array
+    {
+        return array_values($rules->values()->map(fn (AiRule $rule, int $index): array => [
             'position' => $index + 1,
             'channel' => null,
-            'text' => $this->line($item['rule']),
+            'text' => $this->line($rule),
             'tools' => [],
         ])->all());
     }

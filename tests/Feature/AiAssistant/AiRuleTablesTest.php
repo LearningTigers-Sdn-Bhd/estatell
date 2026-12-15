@@ -97,10 +97,10 @@ test('deleting a version deletes its rules, blocks, needs and arrows', function 
 
     $version->delete();
 
-    expect(AiRule::query()->count())->toBe(0)
-        ->and(AiRuleBlock::query()->count())->toBe(0)
+    expect(AiRule::query()->whereKey($rule->id)->exists())->toBeFalse()
+        ->and(AiRuleBlock::query()->where('ai_rule_id', $rule->id)->exists())->toBeFalse()
         ->and(AiRuleBlockNeed::query()->whereKey($need->id)->exists())->toBeFalse()
-        ->and(AiRuleConnection::query()->count())->toBe(0);
+        ->and(AiRuleConnection::query()->where('ai_rule_id', $rule->id)->exists())->toBeFalse();
 });
 
 test('a template with versions and a version a property is based on cannot be deleted', function () {

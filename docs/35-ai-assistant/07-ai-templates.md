@@ -118,6 +118,8 @@ Publish ──▶ check the flow ──▶ build each rule ──▶ replace ai_
 4. `BuildPropertyAiRules` (an Action) replaces a property's rows in one transaction. On an error it changes nothing.
 5. Per turn, `AssistantInstructions` reads the property's lines, keeps those for the thread's channel, and drops a line whose tools are not all in this chat (the place or the [scope](01-overview.md#scopes) leaves one out). The Rules part stays first in the prompt, so the prompt cache still works.
 
+`AiRuleLineBuilder::forVersion()` builds the lines of one version alone, such as a template version. The Default v1 test and the prompt preview use it.
+
 Steps in a row are joined with ", then ", and with "; then " after an IF. Each line gets a capital first letter, and a full stop unless it already ends with ".", "!" or "?". Example: "When the guest asks about a wedding: if the date is within 30 days, hand over; otherwise, share the events page; then thank them."
 
 A property with no lines gets the Default template's live rules, so a chat is never without rules.

@@ -30,6 +30,11 @@ class AiTemplate extends Model
     use HasFactory;
 
     /**
+     * The key of the Default template: new AI properties start on it, and a property with no lines uses its rules.
+     */
+    public const string DEFAULT_KEY = 'default';
+
+    /**
      * @return array<string, string>
      */
     protected function casts(): array
