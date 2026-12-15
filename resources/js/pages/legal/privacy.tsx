@@ -64,8 +64,8 @@ const sections = [
         id: 'cookies',
         title: 'Cookies, browser storage & external links',
         paragraphs: [
-            'This marketing website does not currently include advertising pixels or analytics trackers in its application code. Its interactive demonstrations run in the browser without requiring a visitor account. Necessary infrastructure or security technologies may still be used to deliver the website; separate registration, booking, and third-party services may use their own cookies or storage.',
-            'You can manage cookies and site storage through your browser settings. Disabling necessary technologies can affect features on services that rely on them. If non-essential tracking is introduced, the relevant notice and any consent controls required by law must be provided before it is used.',
+            'This marketing website uses Google Tag Manager to load Google Analytics, which uses cookies to count visits and see how pages are used. It is not loaded in the signed-in application. Its interactive demonstrations run in the browser without requiring a visitor account. Necessary infrastructure or security technologies may still be used to deliver the website; separate registration, booking, and third-party services may use their own cookies or storage.',
+            'You can manage cookies and site storage through your browser settings. Disabling necessary technologies can affect features on services that rely on them. To stop Google Analytics, block its cookies in your browser or use Google’s opt-out browser add-on.',
             'Clicking a WhatsApp, registration, payment, or other external link takes you to a separate service. That provider may receive technical data and any information you submit under its own privacy notice. Our links do not control how those providers handle your information.',
         ],
     },
