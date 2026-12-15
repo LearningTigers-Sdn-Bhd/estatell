@@ -72,7 +72,7 @@ The header always says which state you are in:
 
 - Left: the blocks, each with one line on what it does. Right: the panel of the picked trigger or block. With no block picked, it says "Pick a block to edit it, or add one from the list on the left." With an arrow picked, it names both ends and offers **Delete arrow**.
 - The panel always ends with **The AI will read**: the finished line, updated while typing.
-- Tools show a plain name ("Check rooms and prices"), with the code name in small text.
+- Tools show a plain name ("Check rooms and prices"), with the code name in small text. See [Tool block](07-ai-templates.md#tool-block).
 - On a property, each rule says where it comes from: Linked (locked, with a link to the template), Copied or Own.
 - The right panel shows this once, above the fields: "The AI follows these rules as guidance. Prices, rooms and bookings are always checked by Estatell."
 
@@ -122,28 +122,28 @@ Approved by the user on 2026-12-15. Built in the commit after the save.
 
 Approved by the user on 2026-12-15.
 
-| Part           | Rule                                                                                                                                                                                                                                           |
-| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Which version  | Same as the canvas: the saved draft when there is one, else the live version. The header says which. Unsaved edits on the canvas are not shown; "Leave without saving?" asks first.                                                            |
-| The parts      | The whole prompt in order, each part marked **From code** or **From this template**. Only the Rules lines come from the template.                                                                                                              |
-| Property parts | A template has no property, so the property's name, facts, language, handover message and today show as grey placeholders in braces, such as "{the property's facts}". The test chat shows a real property later.                              |
-| Chat channel   | A picker: Web chat (lobby), Web chat (stay), WhatsApp, Instagram, Messenger, Telegram and Other. Today it changes only "Where you are"; every app channel gets the same text. It picks the channel lines once the Chat channel block is built. |
-| Left-out rules | A rule that cannot be built yet is left out, with a note to fix it on the Flow tab. Leaving out a rule whose tool the chat does not have comes with the tool block.                                                                            |
-| One source     | The preview uses the same code texts and the same `AiRuleLineBuilder` as the real prompt, so the two cannot drift. The server sends every channel at once; the picker makes no request.                                                        |
+| Part           | Rule                                                                                                                                                                                                                                                                                                              |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Which version  | Same as the canvas: the saved draft when there is one, else the live version. The header says which. Unsaved edits on the canvas are not shown; "Leave without saving?" asks first.                                                                                                                               |
+| The parts      | The whole prompt in order, each part marked **From code** or **From this template**. Only the Rules lines come from the template.                                                                                                                                                                                 |
+| Property parts | A template has no property, so the property's name, facts, language, handover message and today show as grey placeholders in braces, such as "{the property's facts}". The test chat shows a real property later.                                                                                                 |
+| Chat channel   | A picker: Web chat (lobby), Web chat (stay), WhatsApp, Instagram, Messenger, Telegram and Other. Today it changes only "Where you are"; every app channel gets the same text. It picks the channel lines once the Chat channel block is built.                                                                    |
+| Left-out rules | A rule that cannot be built yet is left out, with a note to fix it on the Flow tab. A rule whose tool the picked place does not have is left out too, with the note "Left out: {place} has no {tool label}". A template has no property, so the preview checks the place's tools only, not the property's scopes. |
+| One source     | The preview uses the same code texts and the same `AiRuleLineBuilder` as the real prompt, so the two cannot drift. The server sends every channel at once; the picker makes no request.                                                                                                                           |
 
 ## Inputs
 
-| Block        | Field                        | Placeholder                                           | Help text                                               |
-| ------------ | ---------------------------- | ----------------------------------------------------- | ------------------------------------------------------- |
-| ALWAYS       | (the panel note)             | None                                                  | Rules here apply to every reply.                        |
-| WHEN         | When the guest…              | e.g. asks about a wedding or an event                 | Write what the guest wants, not their exact words.      |
-| Trigger row  | Lock                         | None                                                  | Properties use this rule as it is and cannot change it. |
-| Every block  | Name on the canvas           | e.g. Suggest breakfast                                | Only admins see this. The AI does not read it.          |
-| NEED         | Before going on, ask for…    | e.g. the guest's name                                 | Details marked "Needed by the tool" cannot be removed.  |
-| IF           | Only if…                     | e.g. the stay is 3 nights or more                     | Else is optional. Leave it empty to do nothing.         |
-| TOOL         | Use this tool                | Choose a tool                                         | What the tool does, and the places that have it.        |
-| Chat channel | Channels with their own path | None                                                  | Every other channel uses Other.                         |
-| Step         | The AI should…               | e.g. suggest the breakfast plan once, in a short line | One instruction per block.                              |
+| Block        | Field                        | Placeholder                                           | Help text                                                                                                                          |
+| ------------ | ---------------------------- | ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| ALWAYS       | (the panel note)             | None                                                  | Rules here apply to every reply.                                                                                                   |
+| WHEN         | When the guest…              | e.g. asks about a wedding or an event                 | Write what the guest wants, not their exact words.                                                                                 |
+| Trigger row  | Lock                         | None                                                  | Properties use this rule as it is and cannot change it.                                                                            |
+| Every block  | Name on the canvas           | e.g. Suggest breakfast                                | Only admins see this. The AI does not read it.                                                                                     |
+| NEED         | Before going on, ask for…    | e.g. the guest's name                                 | Details marked "Needed by the tool" cannot be removed.                                                                             |
+| IF           | Only if…                     | e.g. the stay is 3 nights or more                     | Else is optional. Leave it empty to do nothing.                                                                                    |
+| TOOL         | Use this tool                | Choose a tool                                         | The picked tool's `summary()`, and the places that have it, such as "Finds free rooms and their prices. Lobby, stay page and API." |
+| Chat channel | Channels with their own path | None                                                  | Every other channel uses Other.                                                                                                    |
+| Step         | The AI should…               | e.g. suggest the breakfast plan once, in a short line | One instruction per block.                                                                                                         |
 
 Merge has no input. Its panel says "Joins arrows. The AI does not read this block."
 
@@ -199,6 +199,7 @@ Approved by the user on 2026-12-15.
 | Someone else saved first       | Aina saved this draft at 10:42. Reload to see the changes. Your unsaved changes will be lost.                                 | Stay here, Reload         |
 | Leave with unsaved changes     | Leave without saving?                                                                                                         | Stay, Leave               |
 | A second arrow into a block    | Added a Merge, because a block takes one arrow in.                                                                            | None                      |
+| A tool change removes an arrow | Removed the None arrow, because Hand over has one exit.                                                                       | None                      |
 | A tool is off on this property | Not used at Sand Bay: "Room quotes" is off.                                                                                   | None                      |
 
 Every message says what happened and what to do next. No code names and no "invalid input".

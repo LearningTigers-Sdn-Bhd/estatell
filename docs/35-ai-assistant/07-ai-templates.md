@@ -78,14 +78,14 @@ Approved by the user on 2026-12-15. They replace the ALWAYS and WHEN blocks.
 
 ## Blocks
 
-| Block        | Exits               | Job                                                        | Adds to the line                                           |
-| ------------ | ------------------- | ---------------------------------------------------------- | ---------------------------------------------------------- |
-| NEED         | All known           | Details the assistant must have before it goes on          | "first make sure you know …, and ask for the missing ones" |
-| IF           | Yes, Else           | A choice. Else may stay empty                              | "if {wording}, …; otherwise, …"                            |
-| TOOL         | Found, None         | Calls a tool. `HandOver` and `SendQuoteLink` have one exit | "call {tool}; when it finds something, …"                  |
-| Chat channel | One per channel     | Different wording per channel. Other is always there       | Only the branch of the guest's channel                     |
-| Step         | One, may stay empty | What the assistant should do. It was THEN                  | Its wording                                                |
-| Merge        | One                 | Joins several arrows into one                              | Nothing                                                    |
+| Block        | Exits               | Job                                                        | Adds to the line                                                          |
+| ------------ | ------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------- |
+| NEED         | All known           | Details the assistant must have before it goes on          | "first make sure you know …, and ask for the missing ones"                |
+| IF           | Yes, Else           | A choice. Else may stay empty                              | "if {wording}, …; otherwise, …"                                           |
+| TOOL         | Found, None, or one | Calls a tool. `HandOver` and `SendQuoteLink` have one exit | "call {tool}; when it finds something, …" (see [Tool block](#tool-block)) |
+| Chat channel | One per channel     | Different wording per channel. Other is always there       | Only the branch of the guest's channel                                    |
+| Step         | One, may stay empty | What the assistant should do. It was THEN                  | Its wording                                                               |
+| Merge        | One                 | Joins several arrows into one                              | Nothing                                                                   |
 
 - A block takes one arrow in. A second arrow adds a Merge in front of it, or joins the one there.
 - Arrows stay inside one rule. An arrow to a block of another rule, or to a trigger, is refused.
@@ -93,6 +93,31 @@ Approved by the user on 2026-12-15. They replace the ALWAYS and WHEN blocks.
 - The **Chat channel** exits are Web chat (the Concierge lobby and stay chat) and the `AiChannel` cases. A channel without its own exit uses Other. The name is "Chat channel" because "Channels" in Estatell means OTAs.
 - **NEED** before a TOOL shows that tool's required inputs, read from its `schema()`. The admin cannot remove them. The questions about adults and child ages stay in the `CheckRoomsAndPrices` description, so the two cannot disagree.
 - The wording is plain text, at most 1,000 characters (today's longest rule is about 400).
+
+## Tool block
+
+Approved by the user on 2026-12-15.
+
+| Part           | Rule                                                                                                                                                                                                        |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Exits          | `AiTool::exits()`. `HandOver` and `SendQuoteLink` have one exit, `next`, because they never find nothing. The other tools have `found` and `none`. Either may stay empty.                                   |
+| Which tools    | Only guest tools: the tools of every place except Staff, read from `AiPlace::tools()`. `DailyNumbers` and `HowTo` are not offered, because templates are for guest chats.                                   |
+| Names          | The canvas and the panel show `label()`, with the code name in small text. The line uses the **code name**, such as `CheckRoomsAndPrices`, because that is the name the model sees.                         |
+| Help text      | `AiTool::summary()`: one plain line on what the tool does, for admins. The tool's `description()` is written for the model, so it is not shown. The places that have the tool come from `AiPlace::tools()`. |
+| Changing tools | Arrows that fit the new tool's exits stay. `found` becomes `next`, and `next` becomes `found`. Any other arrow is removed, and a toast says so. Nothing is removed without a message.                       |
+| Left out       | A rule is left out of a chat when any tool it calls is not in that chat ([decision 8](#decisions)). The chat's tools come from `AiChatTools`, the same list the agent gets, so the two cannot disagree.     |
+
+The line, like an IF:
+
+| Exits filled | Adds to the line                                                                            |
+| ------------ | ------------------------------------------------------------------------------------------- |
+| Found, None  | "call CheckRoomsAndPrices; when it finds something, {found}; when it finds nothing, {none}" |
+| Found only   | "call CheckRoomsAndPrices; when it finds something, {found}"                                |
+| None only    | "call CheckRoomsAndPrices; when it finds nothing, {none}"                                   |
+| One exit     | "call HandOver, then {next}"                                                                |
+| None filled  | "call HandOver"                                                                             |
+
+Steps after a Merge that both Found and None reach come after the whole block, joined with "; then ", as after an IF.
 
 ## Data model
 
@@ -150,7 +175,7 @@ Publish ──▶ check the flow ──▶ build each rule ──▶ replace ai_
 2. Each rule is built once per channel. When every channel gives the same text, one row with a null `channel` is saved; otherwise one row per channel.
 3. The tools the rule calls are saved in `ai_rule_line_tools`.
 4. `BuildPropertyAiRules` (an Action) replaces a property's rows in one transaction. On an error it changes nothing.
-5. Per turn, `AssistantInstructions` reads the property's lines, keeps those for the thread's channel, and drops a line whose tools are not all in this chat (the place or the [scope](01-overview.md#scopes) leaves one out). The Rules part stays first in the prompt, so the prompt cache still works.
+5. Per turn, `AssistantInstructions` reads the property's lines, keeps those for the thread's channel, and drops a line whose tools are not all in this chat (the place or the [scope](01-overview.md#scopes) leaves one out). The chat's tools come from `AiChatTools` (a Service), which `PropertyAssistant::tools()` uses too. The Rules part stays first in the prompt, so the prompt cache still works.
 
 `AiRuleLineBuilder::forVersion()` builds the lines of one version alone, such as a template version. The Default v1 test and the prompt preview use it.
 
