@@ -7,6 +7,8 @@ use App\Models\AiRuleBlockNeed;
 use App\Models\AiRuleVersion;
 use App\Models\AiTemplate;
 use App\Models\User;
+use App\Services\AiAssistant\AiRuleLineBuilder;
+use Illuminate\Support\Str;
 use Spatie\Activitylog\Models\Activity;
 
 require_once __DIR__.'/../Support/AiRuleSetup.php';
@@ -169,4 +171,43 @@ test('the line preview builds the rule on screen and saves nothing', function ()
         ->assertExactJson(['line' => null]);
 
     expect($template->versions()->draft()->exists())->toBeFalse();
+});
+
+test('a save takes new blocks and rules from the canvas and drops a deleted rule', function () {
+    ['template' => $template, 'live' => $live, 'always' => $always] = aiTemplateWithLiveRules();
+    $rules = aiCanvasRules($live);
+    $wedding = $rules[1];
+    $wedding['blocks'][] = ['ref' => '-1', 'kind' => 'merge', 'name' => 'Merge', 'wording' => null, 'tool' => null, 'x' => 960, 'y' => 180];
+    $wedding['blocks'][] = ['ref' => '-2', 'kind' => 'then', 'name' => 'Share page', 'wording' => 'share the events page', 'tool' => null, 'x' => 640, 'y' => 240];
+    $wedding['blocks'][] = ['ref' => '-4', 'kind' => 'then', 'name' => 'Thank', 'wording' => 'thank them', 'tool' => null, 'x' => 1280, 'y' => 180];
+    $handOver = $wedding['blocks'][2]['ref'];
+    $wedding['arrows'] = [
+        $wedding['arrows'][0],
+        $wedding['arrows'][1],
+        ['from' => $wedding['blocks'][1]['ref'], 'exit' => 'else', 'to' => '-2'],
+        ['from' => $handOver, 'exit' => 'next', 'to' => '-1'],
+        ['from' => '-2', 'exit' => 'next', 'to' => '-1'],
+        ['from' => '-1', 'exit' => 'next', 'to' => '-4'],
+    ];
+    $newKey = (string) Str::uuid();
+    $newRule = [
+        'key' => $newKey,
+        'is_locked' => false,
+        'blocks' => [['ref' => '-3', 'kind' => 'always', 'name' => 'Greeting', 'wording' => 'greet the guest by name', 'tool' => null, 'x' => 0, 'y' => 360]],
+        'arrows' => [],
+    ];
+
+    $this->actingAs(User::factory()->admin()->withTwoFactor()->create())
+        ->put(route('admin.ai-templates.draft.update', $template), ['draft_updated_at' => null, 'rules' => [$wedding, $newRule]])
+        ->assertSessionHasNoErrors();
+
+    $draft = $template->versions()->draft()->with('rules.blocks', 'rules.connections')->sole();
+
+    expect($draft->rules->pluck('key')->all())->toBe([$wedding['key'], $newKey])
+        ->and($draft->rules->pluck('key'))->not->toContain($always->key)
+        ->and($draft->rules[0]->blocks)->toHaveCount(6)
+        ->and($draft->rules[0]->connections)->toHaveCount(6)
+        ->and(app(AiRuleLineBuilder::class)->line($draft->rules[0]))
+        ->toBe('When the guest asks about weddings: if the date is within 30 days, hand over; otherwise, share the events page; then thank them.')
+        ->and($draft->rules[1]->blocks[0]->wording)->toBe('greet the guest by name');
 });

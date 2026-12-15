@@ -1,8 +1,22 @@
 import { Head, router } from '@inertiajs/react';
 import { CircleAlert, Save, Workflow } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { AiAddList } from '@/components/pms/ai-templates/ai-add-list';
 import { AiBlockPanel } from '@/components/pms/ai-templates/ai-block-panel';
 import { AiFlowCanvas } from '@/components/pms/ai-templates/ai-flow-canvas';
+import type {
+    AddableKind,
+    EditResult,
+} from '@/components/pms/ai-templates/ai-flow-edit';
+import {
+    addAfter,
+    addAfterRefusal,
+    addRule,
+    connect,
+    deleteArrow,
+    deleteBlock,
+    deleteRule,
+} from '@/components/pms/ai-templates/ai-flow-edit';
 import { toRulePayload } from '@/components/pms/ai-templates/ai-rule-payload';
 import { AiTemplateTabs } from '@/components/pms/ai-templates/ai-template-tabs';
 import { EmptyState } from '@/components/pms/empty-state';
@@ -19,6 +33,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
+import { toast } from '@/components/ui/toast';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { dashboard } from '@/routes/admin';
 import { index, linePreview, show } from '@/routes/admin/ai-templates';
@@ -69,6 +84,8 @@ function AiTemplateEditor({ template }: { template: Template }) {
     const [saving, setSaving] = useState(false);
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [savedFirst, setSavedFirst] = useState<string | null>(null);
+    const [pickedArrowId, setPickedArrowId] = useState<number | null>(null);
+    const [ruleToDelete, setRuleToDelete] = useState<Rule | null>(null);
     const dirty = useMemo(
         () => JSON.stringify(rules) !== JSON.stringify(template.rules),
         [rules, template.rules],
@@ -83,6 +100,87 @@ function AiTemplateEditor({ template }: { template: Template }) {
         pickedRule?.blocks.findIndex((block) => block.id === pickedBlockId) ??
         -1;
     const pickedBlock = pickedRule?.blocks[blockIndex] ?? null;
+
+    const pickedArrow =
+        rules
+            .flatMap((rule) =>
+                rule.arrows.map((arrow) => ({
+                    arrow,
+                    name: (id: number) =>
+                        rule.blocks.find((block) => block.id === id)?.name ??
+                        '',
+                })),
+            )
+            .find(({ arrow }) => arrow.id === pickedArrowId) ?? null;
+
+    function pick(blockId: number | null) {
+        setPickedBlockId(blockId);
+        setPickedArrowId(null);
+    }
+
+    function pickArrow(arrowId: number) {
+        setPickedArrowId(arrowId);
+        setPickedBlockId(null);
+    }
+
+    /** Applies an edit, or says why it was refused. */
+    function apply(result: EditResult) {
+        if ('refusal' in result) {
+            toast.add({ title: result.refusal, type: 'error' });
+
+            return;
+        }
+
+        setRules(result.rules);
+
+        if (result.pickedBlockId !== undefined) {
+            pick(result.pickedBlockId);
+        }
+
+        if (result.notice) {
+            toast.add({ title: result.notice, type: 'info' });
+        }
+    }
+
+    function add(kind: AddableKind) {
+        apply(
+            kind === 'always' || kind === 'when'
+                ? addRule(rules, kind, crypto.randomUUID())
+                : addAfter(rules, pickedBlockId, kind),
+        );
+    }
+
+    /** A block that starts its rule takes the whole rule, after a confirm. */
+    function remove(blockIds: number[], arrowIds: number[]) {
+        const blockId = blockIds[0];
+
+        if (blockId === undefined) {
+            setRules((current) => arrowIds.reduce(deleteArrow, current));
+            setPickedArrowId(null);
+
+            return;
+        }
+
+        const rule = rules.find((candidate) =>
+            candidate.blocks.some((block) => block.id === blockId),
+        );
+        const block = rule?.blocks.find(
+            (candidate) => candidate.id === blockId,
+        );
+
+        if (!rule || !block) {
+            return;
+        }
+
+        if (block.kind === 'always' || block.kind === 'when') {
+            setRuleToDelete(rule);
+
+            return;
+        }
+
+        setRules((current) => deleteBlock(current, blockId));
+        pick(null);
+    }
 
     function save() {
         router.put(
@@ -145,19 +243,31 @@ function AiTemplateEditor({ template }: { template: Template }) {
             )}
 
             <AiTemplateTabs templateId={template.id} activeTab="flow">
-                {rules.length === 0 ? (
-                    <EmptyState
-                        icon={Workflow}
-                        title="No rules yet"
-                        description="Adding blocks comes in the next step of the editor."
+                <div className="flex min-h-96 flex-1 overflow-hidden rounded-lg border">
+                    <AiAddList
+                        addAfterRefusal={addAfterRefusal(rules, pickedBlockId)}
+                        onAdd={add}
                     />
-                ) : (
-                    <div className="flex min-h-96 flex-1 overflow-hidden rounded-lg border">
+                    {rules.length === 0 ? (
+                        <div className="flex min-w-0 flex-1 items-center justify-center">
+                            <EmptyState
+                                icon={Workflow}
+                                title="No rules yet"
+                                description="Add an Always or a When block to start the first rule."
+                            />
+                        </div>
+                    ) : (
                         <div className="min-w-0 flex-1">
                             <AiFlowCanvas
                                 rules={rules}
                                 pickedBlockId={pickedBlockId}
-                                onPick={setPickedBlockId}
+                                pickedArrowId={pickedArrowId}
+                                onPick={pick}
+                                onPickArrow={pickArrow}
+                                onConnect={(from, exit, to) =>
+                                    apply(connect(rules, from, exit, to))
+                                }
+                                onDelete={remove}
                                 onMove={(blockId, x, y) =>
                                     setRules((current) =>
                                         withBlock(current, blockId, (block) =>
@@ -169,51 +279,104 @@ function AiTemplateEditor({ template }: { template: Template }) {
                                 }
                             />
                         </div>
-                        <AiBlockPanel
-                            rule={pickedRule}
-                            block={pickedBlock}
-                            savedRule={
-                                template.rules.find(
-                                    (rule) => rule.key === pickedRule?.key,
-                                ) ?? null
-                            }
-                            previewUrl={linePreview.url(template.id)}
-                            errors={{
-                                rule: errors[`rules.${ruleIndex}`],
-                                name: errors[
-                                    `rules.${ruleIndex}.blocks.${blockIndex}.name`
+                    )}
+                    <AiBlockPanel
+                        rule={pickedRule}
+                        block={pickedBlock}
+                        savedRule={
+                            template.rules.find(
+                                (rule) => rule.key === pickedRule?.key,
+                            ) ?? null
+                        }
+                        previewUrl={linePreview.url(template.id)}
+                        errors={{
+                            rule: errors[`rules.${ruleIndex}`],
+                            name: errors[
+                                `rules.${ruleIndex}.blocks.${blockIndex}.name`
+                            ],
+                            wording:
+                                errors[
+                                    `rules.${ruleIndex}.blocks.${blockIndex}.wording`
                                 ],
-                                wording:
-                                    errors[
-                                        `rules.${ruleIndex}.blocks.${blockIndex}.wording`
-                                    ],
-                            }}
-                            onBlockChange={(changes) =>
-                                pickedBlockId !== null &&
-                                setRules((current) =>
-                                    withBlock(
-                                        current,
-                                        pickedBlockId,
-                                        (block) => ({
-                                            ...block,
-                                            ...changes,
-                                        }),
-                                    ),
-                                )
+                        }}
+                        onBlockChange={(changes) =>
+                            pickedBlockId !== null &&
+                            setRules((current) =>
+                                withBlock(current, pickedBlockId, (block) => ({
+                                    ...block,
+                                    ...changes,
+                                })),
+                            )
+                        }
+                        onDelete={() =>
+                            pickedBlockId !== null &&
+                            remove([pickedBlockId], [])
+                        }
+                        arrow={
+                            pickedArrow && {
+                                from: pickedArrow.name(
+                                    pickedArrow.arrow.fromBlockId,
+                                ),
+                                exit: pickedArrow.arrow.exit,
+                                to: pickedArrow.name(
+                                    pickedArrow.arrow.toBlockId,
+                                ),
                             }
-                            onLockChange={(isLocked) =>
-                                setRules((current) =>
-                                    current.map((rule) =>
-                                        rule.key === pickedRule?.key
-                                            ? { ...rule, isLocked }
-                                            : rule,
-                                    ),
-                                )
-                            }
-                        />
-                    </div>
-                )}
+                        }
+                        onDeleteArrow={() =>
+                            pickedArrowId !== null &&
+                            remove([], [pickedArrowId])
+                        }
+                        onLockChange={(isLocked) =>
+                            setRules((current) =>
+                                current.map((rule) =>
+                                    rule.key === pickedRule?.key
+                                        ? { ...rule, isLocked }
+                                        : rule,
+                                ),
+                            )
+                        }
+                    />
+                </div>
             </AiTemplateTabs>
+
+            <AlertDialog
+                open={ruleToDelete !== null}
+                onOpenChange={(open) => !open && setRuleToDelete(null)}
+            >
+                {ruleToDelete && (
+                    <AlertDialogContent>
+                        <AlertDialogHeader>
+                            <AlertDialogTitle>
+                                Delete the {ruleToDelete.blocks[0]?.name} rule?
+                            </AlertDialogTitle>
+                            <AlertDialogDescription>
+                                Its {ruleToDelete.blocks.length}{' '}
+                                {ruleToDelete.blocks.length === 1
+                                    ? 'block is'
+                                    : 'blocks are'}{' '}
+                                removed from the draft. Guests keep the live
+                                rules until you publish.
+                            </AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                            <AlertDialogCancel>Cancel</AlertDialogCancel>
+                            <Button
+                                variant="destructive"
+                                onClick={() => {
+                                    setRules((current) =>
+                                        deleteRule(current, ruleToDelete.key),
+                                    );
+                                    setRuleToDelete(null);
+                                    pick(null);
+                                }}
+                            >
+                                Delete rule
+                            </Button>
+                        </AlertDialogFooter>
+                    </AlertDialogContent>
+                )}
+            </AlertDialog>
 
             <AlertDialog
                 open={savedFirst !== null}

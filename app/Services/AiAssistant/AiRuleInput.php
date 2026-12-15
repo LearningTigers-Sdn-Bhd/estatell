@@ -78,7 +78,7 @@ class AiRuleInput
 
             $arrowsIn[$arrow['to']] = ($arrowsIn[$arrow['to']] ?? 0) + 1;
 
-            if ($arrowsIn[$arrow['to']] === 2) {
+            if ($arrowsIn[$arrow['to']] === 2 && AiRuleBlockKind::from($to['kind']) !== AiRuleBlockKind::Merge) {
                 $problems[] = __('":name" takes one arrow in. Add a Merge in front of it.', ['name' => $to['name']]);
             }
         }

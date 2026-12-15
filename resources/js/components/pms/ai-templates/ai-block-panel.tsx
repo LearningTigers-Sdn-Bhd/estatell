@@ -1,7 +1,8 @@
-import { Info, MousePointerClick } from 'lucide-react';
+import { Info, MousePointerClick, Trash2 } from 'lucide-react';
 import { toRulePayload } from '@/components/pms/ai-templates/ai-rule-payload';
 import { useRuleLinePreview } from '@/components/pms/ai-templates/use-rule-line-preview';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
     Field,
@@ -67,6 +68,11 @@ type Props = {
     errors: { rule?: string; name?: string; wording?: string };
     onBlockChange: (changes: { name?: string; wording?: string }) => void;
     onLockChange: (isLocked: boolean) => void;
+    /** Deletes the picked block, or its whole rule when the block starts it (after a confirm). */
+    onDelete: () => void;
+    /** The picked arrow, when an arrow is picked instead of a block. */
+    arrow: { from: string; exit: string; to: string } | null;
+    onDeleteArrow: () => void;
 };
 
 function LinePreview({
@@ -110,6 +116,9 @@ export function AiBlockPanel({
     errors,
     onBlockChange,
     onLockChange,
+    onDelete,
+    arrow,
+    onDeleteArrow,
 }: Props) {
     const wording = block ? wordingFields.get(block.kind) : undefined;
     const startsRule = block?.kind === 'always' || block?.kind === 'when';
@@ -230,7 +239,35 @@ export function AiBlockPanel({
                                 )}
                             </>
                         )}
+
+                        <Button
+                            variant="outline"
+                            className="self-start text-destructive"
+                            onClick={onDelete}
+                        >
+                            <Trash2 data-icon="inline-start" />
+                            {startsRule ? 'Delete rule' : 'Delete block'}
+                        </Button>
                     </>
+                ) : arrow ? (
+                    <div className="flex flex-col gap-3 text-sm">
+                        <Badge variant="outline" className="self-start">
+                            Arrow
+                        </Badge>
+                        <p>
+                            From "{arrow.from}"
+                            {arrow.exit !== 'next' && ` (${arrow.exit})`} to "
+                            {arrow.to}".
+                        </p>
+                        <Button
+                            variant="outline"
+                            className="self-start text-destructive"
+                            onClick={onDeleteArrow}
+                        >
+                            <Trash2 data-icon="inline-start" />
+                            Delete arrow
+                        </Button>
+                    </div>
                 ) : (
                     <>
                         <p className="flex gap-2 text-xs text-muted-foreground">
@@ -243,7 +280,8 @@ export function AiBlockPanel({
                         </p>
                         <p className="flex items-center gap-2 text-sm text-muted-foreground">
                             <MousePointerClick aria-hidden className="size-4" />
-                            Pick a block to edit it.
+                            Pick a block to edit it, or add one from the list on
+                            the left.
                         </p>
                     </>
                 )}

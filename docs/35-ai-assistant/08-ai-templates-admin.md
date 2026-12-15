@@ -71,7 +71,7 @@ The header always says which state you are in:
 └──────────┴─────────────────────────────────────────────────────┴─────────────────────────┘
 ```
 
-- Left: the blocks, each with one line on what it does. Right: the panel of the picked block. With no block picked, it says "Pick a block to edit it."
+- Left: the blocks, each with one line on what it does. Right: the panel of the picked block. With no block picked, it says "Pick a block to edit it, or add one from the list on the left." With an arrow picked, it names both ends and offers **Delete arrow**.
 - The panel always ends with **The AI will read**: the finished line, updated while typing.
 - Tools show a plain name ("Check rooms and prices"), with the code name in small text.
 - On a property, each rule says where it comes from: Linked (locked, with a link to the template), Copied or Own.
@@ -98,7 +98,7 @@ Approved by the user on 2026-12-15.
 | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Save draft               | Sends the whole canvas. The server replaces the draft's rules, blocks and arrows in one transaction, and keeps each rule's `key`.                                                                                                                    |
 | No draft yet             | Edits stay in the browser. The first Save makes the draft: the live version with the edits. Opening a template never leaves an empty draft.                                                                                                          |
-| What a save checks       | Each rule has one ALWAYS or WHEN block, exits fit their block, arrows stay inside their rule, and a block takes one arrow in. The [publish checks](#publish-checks) do not run on a save.                                                            |
+| What a save checks       | Each rule has one ALWAYS or WHEN block, exits fit their block, arrows stay inside their rule, and a block other than a Merge takes one arrow in. The [publish checks](#publish-checks) do not run on a save.                                         |
 | Someone else saved first | A save sends the draft's `updated_at`. When it changed, the save is refused and the message names the last saver and the time, from the activity log.                                                                                                |
 | The AI will read         | Built on the server by `AiRuleLineBuilder::line()`, also while typing: the panel asks for the line of the rule as it is on screen, a moment after the last key. Nothing is saved by that. There is one builder, so the preview and the prompt match. |
 | Header                   | "v4 is live", "Unsaved changes" with **Save draft**, or "Draft saved. Guests still get v4.". "Rules not updated" comes with Publish.                                                                                                                 |
@@ -108,11 +108,12 @@ Approved by the user on 2026-12-15.
 
 Approved by the user on 2026-12-15. Built in the commit after the save.
 
-| Part       | Rule                                                                                                                                                                                                            |
-| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| ADD list   | ALWAYS and WHEN start a new rule. IF, THEN and Merge go after the picked block, in its rule, on its first free exit. With no block picked they are greyed out: "Pick a block first".                            |
-| Rule order | A new rule goes last in the prompt. Changing the order is on the [To verify](07-ai-templates.md#to-verify) list.                                                                                                |
-| Delete     | Pick a block or an arrow and press Delete, or use Delete in the panel. Deleting an ALWAYS or WHEN block deletes its rule, after a confirm: "Delete the Weddings rule? Its 4 blocks are removed from the draft." |
+| Part       | Rule                                                                                                                                                                                                                                                                                                                                                                                        |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ADD list   | ALWAYS, WHEN, IF, THEN and Merge, each with one line on what it does. NEED, TOOL and Chat channel join the list in their block commits. ALWAYS and WHEN start a new rule. IF, THEN and Merge go after the picked block, in its rule, on its first free exit. Otherwise the line under them says why not: "Pick a block first", "An Always block has no exits" or "{name} has no free exit". |
+| Arrows     | Drag from an exit to a block. An arrow from an exit that already has one moves it. An arrow to another rule, to the block itself or to a rule's start is refused, with a message saying why.                                                                                                                                                                                                |
+| Rule order | A new rule goes last in the prompt. Changing the order is on the [To verify](07-ai-templates.md#to-verify) list.                                                                                                                                                                                                                                                                            |
+| Delete     | Pick a block or an arrow and press Delete, or use Delete in the panel. Deleting an ALWAYS or WHEN block deletes its rule, after a confirm: "Delete the Weddings rule? Its 4 blocks are removed from the draft."                                                                                                                                                                             |
 
 ## Inputs
 

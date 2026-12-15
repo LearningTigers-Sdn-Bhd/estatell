@@ -40,19 +40,28 @@ function toNodes(
 
 /**
  * The rules of one AI template version as blocks and arrows, at their saved positions. A click picks a block for the
- * side panel, and a drag moves it; the new position is reported when the block is dropped. It opens at 100% from the
- * top-left block. See docs/35-ai-assistant/08-ai-templates-admin.md#the-canvas.
+ * side panel, a drag moves it, and a drag from an exit to a block draws an arrow. The page applies every change, so
+ * the rules stay the truth. It opens at 100% from the top-left block. See docs/35-ai-assistant/08-ai-templates-admin.md#the-canvas.
  */
 export function AiFlowCanvas({
     rules,
     pickedBlockId,
+    pickedArrowId,
     onPick,
+    onPickArrow,
     onMove,
+    onConnect,
+    onDelete,
 }: {
     rules: Rule[];
     pickedBlockId: number | null;
+    pickedArrowId: number | null;
     onPick: (blockId: number | null) => void;
+    onPickArrow: (arrowId: number) => void;
     onMove: (blockId: number, x: number, y: number) => void;
+    onConnect: (fromBlockId: number, exit: string, toBlockId: number) => void;
+    /** Delete or Backspace on the picked block or arrow. The page decides; the canvas deletes nothing itself. */
+    onDelete: (blockIds: number[], arrowIds: number[]) => void;
 }) {
     const { resolvedAppearance } = useAppearance();
     const [nodes, setNodes] = useState(() => toNodes(rules, pickedBlockId));
@@ -70,9 +79,10 @@ export function AiFlowCanvas({
                     source: String(arrow.fromBlockId),
                     sourceHandle: arrow.exit,
                     target: String(arrow.toBlockId),
+                    selected: arrow.id === pickedArrowId,
                 })),
             ),
-        [rules],
+        [rules, pickedArrowId],
     );
 
     /** Opens at 100% with the top-left block in view, so the text is readable. Fit view is one click away. */
@@ -93,9 +103,23 @@ export function AiFlowCanvas({
             nodes={nodes}
             edges={edges}
             nodeTypes={nodeTypes}
-            nodesConnectable={false}
-            edgesFocusable={false}
-            deleteKeyCode={null}
+            onConnect={(connection) =>
+                connection.sourceHandle !== null &&
+                onConnect(
+                    Number(connection.source),
+                    connection.sourceHandle,
+                    Number(connection.target),
+                )
+            }
+            onEdgeClick={(_, edge) => onPickArrow(Number(edge.id))}
+            onBeforeDelete={({ nodes: picked, edges: pickedEdges }) => {
+                onDelete(
+                    picked.map((node) => Number(node.id)),
+                    pickedEdges.map((edge) => Number(edge.id)),
+                );
+
+                return Promise.resolve(false);
+            }}
             forceColorMode={resolvedAppearance}
             onNodesChange={(changes) =>
                 setNodes((current) => changes.applyTo(current))
