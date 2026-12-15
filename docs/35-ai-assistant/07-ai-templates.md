@@ -30,7 +30,7 @@ Approved by the user on 2026-12-15.
 | 3   | A property copies the template's editable rules. Locked rules stay linked to the template.                                                         |
 | 4   | The lock is on a **whole rule**, not on one block, so a property's block can never hang from a template block that is gone.                        |
 | 5   | **Default v1** is today's text word for word. The flow blocks come in **Default v2**, which is published only after the live eval passes.          |
-| 6   | Code picks the chat channel. The model gets only the line for the channel the guest is on.                                                         |
+| 6   | No Chat channel block (changed 2026-12-16). The rules differ by place, never by channel. See [Places and channels](#places-and-channels).          |
 | 7   | What a tool needs from the guest is in code (`AiTool::guestNeeds()`) and read only. An admin can only ask for more. See [Need block](#need-block). |
 | 8   | A rule that uses a tool the chat does not have is left out of that chat.                                                                           |
 | 9   | Failing test cases warn on publish. They never block it. A broken flow does block it.                                                              |
@@ -78,21 +78,32 @@ Approved by the user on 2026-12-15. They replace the ALWAYS and WHEN blocks.
 
 ## Blocks
 
-| Block        | Exits               | Job                                                        | Adds to the line                                                                           |
-| ------------ | ------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| NEED         | All known           | Details the assistant must have before it goes on          | "first make sure you know …, and ask for the missing ones" (see [Need block](#need-block)) |
-| IF           | Yes, Else           | A choice. Else may stay empty                              | "if {wording}, …; otherwise, …"                                                            |
-| TOOL         | Found, None, or one | Calls a tool. `HandOver` and `SendQuoteLink` have one exit | "call {tool}; when it finds something, …" (see [Tool block](#tool-block))                  |
-| Chat channel | One per channel     | Different wording per channel. Other is always there       | Only the branch of the guest's channel                                                     |
-| Step         | One, may stay empty | What the assistant should do. It was THEN                  | Its wording                                                                                |
-| Merge        | One                 | Joins several arrows into one                              | Nothing                                                                                    |
+| Block | Exits               | Job                                                        | Adds to the line                                                                           |
+| ----- | ------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| NEED  | All known           | Details the assistant must have before it goes on          | "first make sure you know …, and ask for the missing ones" (see [Need block](#need-block)) |
+| IF    | Yes, Else           | A choice. Else may stay empty                              | "if {wording}, …; otherwise, …"                                                            |
+| TOOL  | Found, None, or one | Calls a tool. `HandOver` and `SendQuoteLink` have one exit | "call {tool}; when it finds something, …" (see [Tool block](#tool-block))                  |
+| Step  | One, may stay empty | What the assistant should do. It was THEN                  | Its wording                                                                                |
+| Merge | One                 | Joins several arrows into one                              | Nothing                                                                                    |
 
 - A block takes one arrow in. A second arrow adds a Merge in front of it, or joins the one there.
 - Arrows stay inside one rule. An arrow to a block of another rule, or to a trigger, is refused.
 - A rule's first block takes the arrow from its trigger. Any block can be first, a TOOL too.
-- The **Chat channel** exits are Web chat (the Concierge lobby and stay chat) and the `AiChannel` cases. A channel without its own exit uses Other. The name is "Chat channel" because "Channels" in Estatell means OTAs.
 - **NEED** directly before a TOOL shows the details that tool needs from the guest. The admin cannot remove them. See [Need block](#need-block).
 - The wording is plain text, at most 1,000 characters (today's longest rule is about 400).
+
+## Places and channels
+
+Approved by the user on 2026-12-16. It replaces the Chat channel block.
+
+The AI's text differs only by **place** (`AiPlace`: the "Where you are" part and the tools). It never differs by **chat channel** (web chat, WhatsApp, Instagram and the other `AiChannel` cases): a channel is only labels in the inbox and contact data. So the flow has no Chat channel block, and every rule gives one line for every chat.
+
+| A difference by place | Goes to                                                                      |
+| --------------------- | ---------------------------------------------------------------------------- |
+| Formatting            | Code, as today                                                               |
+| A tool it lacks       | Left out of that chat on its own ([decision 8](#decisions))                  |
+| Different wording     | An IF in the rule, such as "if the guest is on the stay page"                |
+| Many such IFs         | A Place block with 3 exits, only if the IFs get messy in Default v2 (to ask) |
 
 ## Tool block
 
@@ -172,12 +183,12 @@ ai_rule_connections   id, ai_rule_id, from_block_id (nullable), exit, to_block_i
                       one start arrow per rule (partial unique index on ai_rule_id
                       where from_block_id is null)
 
-ai_rule_lines         id, property_id, position, channel (nullable), text
+ai_rule_lines         id, property_id, position, text
 ai_rule_line_tools    id, ai_rule_line_id, tool (AiTool)
 ```
 
 - `AiRuleTrigger`: Always, When, with `label()`. `question` is filled only on a When rule; the publish checks refuse an empty one.
-- `AiRuleBlockKind`: Step, Need, If, Tool, ChatChannel, Merge. ALWAYS, WHEN and THEN are gone.
+- `AiRuleBlockKind`: Step, Need, If, Tool, Merge. ALWAYS, WHEN and THEN are gone.
 - A connection with no `from_block_id` is the arrow from the rule's trigger to its first block. Its `exit` is `start`.
 - `AiTemplateStatus`: Draft, Available, Retired, with `label()`, `tone()` and `canTransitionTo()`. Only an Available template can be picked. A Retired one keeps working for the properties on it.
 - The newest version with a `number` is live. A published version is never edited; the next edit starts a draft as a copy of it.
@@ -185,8 +196,7 @@ ai_rule_line_tools    id, ai_rule_line_id, tool (AiTool)
 - `based_on_version_id` is set on a property's version: the template version it last took. It also says which template the property is on.
 - A property's version holds only its Copied and Own rules, never the Linked ones.
 - `ai_rule_lines` is the finished text. It is the only table of these that a guest chat reads.
-- `ai_rule_connections.exit` is a plain string (start, next, yes, else, found, none or a channel), because channel exits are not a fixed list. The publish checks say which exits a block has.
-- `ai_rule_lines.channel` is a nullable string for now. The Chat channel block adds its enum: web chat plus the `AiChannel` values. `AiChannel` itself gets no web case, because it is what the chat API accepts.
+- `ai_rule_connections.exit` is a plain string: start, next, yes, else, found or none. `AiRuleBlockKind::exits()`, and `AiTool::exits()` for a TOOL, say which exits a block has.
 
 ## Building the lines
 
@@ -199,10 +209,10 @@ Publish ──▶ check the flow ──▶ build each rule ──▶ replace ai_
 1. `AiRuleLineBuilder` (a Service) takes the property's live version plus the Linked rules of its template: the Always rules, then the When rules, each in `position` order (a tie goes to the template's rule).
     - The Linked rules are the locked rules of the template's live version, plus a rule that was locked in the version the property is based on, is unlocked now, and has no copy on the property. So an unlocked rule is never lost before Compare.
     - A property's rule with the same `key` as a Linked rule is skipped, so a rule that becomes locked never shows twice.
-2. Each rule is built once per channel. When every channel gives the same text, one row with a null `channel` is saved; otherwise one row per channel.
+2. Each rule is built once, into one row, for every place and channel.
 3. The tools the rule calls are saved in `ai_rule_line_tools`.
 4. `BuildPropertyAiRules` (an Action) replaces a property's rows in one transaction. On an error it changes nothing.
-5. Per turn, `AssistantInstructions` reads the property's lines, keeps those for the thread's channel, and drops a line whose tools are not all in this chat (the place or the [scope](01-overview.md#scopes) leaves one out). The chat's tools come from `AiChatTools` (a Service), which `PropertyAssistant::tools()` uses too. The Rules part stays first in the prompt, so the prompt cache still works.
+5. Per turn, `AssistantInstructions` reads the property's lines and drops a line whose tools are not all in this chat (the place or the [scope](01-overview.md#scopes) leaves one out). The chat's tools come from `AiChatTools` (a Service), which `PropertyAssistant::tools()` uses too. The Rules part stays first in the prompt, so the prompt cache still works.
 
 `AiRuleLineBuilder::forVersion()` builds the lines of one version alone, such as a template version. The Default v1 test and the prompt preview use it.
 
@@ -237,10 +247,10 @@ TEMPLATE  Resort v4                        PROPERTY  Sand Bay
 
 ## Moving today's rules
 
-| Version    | Holds                                                                                                                                                                                                                       | Goes live when                                                                           |
-| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| Default v1 | One Always rule per line of today's `rules()`, each with one Step: same words, same order. Made by a data migration, because a seeder does not run in production                                                            | A test shows the prompt is identical, character for character                            |
-| Default v2 | The editable rules as When rules with NEED, IF, TOOL, Chat channel and Step blocks. Locked rules stay exactly as in v1, because they would reach every property at once and could clash with v1 wording it still has copied | The [live eval](05-eval.md) passes on the draft. Properties then take it through Compare |
+| Version    | Holds                                                                                                                                                                                                         | Goes live when                                                                           |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Default v1 | One Always rule per line of today's `rules()`, each with one Step: same words, same order. Made by a data migration, because a seeder does not run in production                                              | A test shows the prompt is identical, character for character                            |
+| Default v2 | The editable rules as When rules with NEED, IF, TOOL and Step blocks. Locked rules stay exactly as in v1, because they would reach every property at once and could clash with v1 wording it still has copied | The [live eval](05-eval.md) passes on the draft. Properties then take it through Compare |
 
 Locked in Default: answer only about this property, use only the facts and tools, never invent, never promise, never share the Wi-Fi password, write only the guest's message. The rest is editable.
 
@@ -267,7 +277,7 @@ After a deploy, restart Horizon, or the rebuild job runs old code.
 
 1. **Test runs that leave nothing behind.** Each case would run in a database transaction that is rolled back after a live OpenAI call. Try it with one case before building the rest. If it locks too much, delete the test hotel's chats after the run instead.
 2. **Locked rules across templates.** A new template starts as a copy of another, so a fix to a locked rule in Default does not reach Resort. Recommendation: fix it in each template by hand while there are only a few.
-3. **A rule for one place.** Lobby or stay page is an IF for now. Decide in the v2 work if code should pick it, like the channel.
+3. **A rule for one place.** Lobby or stay page is an IF. If the IFs get messy in the v2 work, ask the user about a Place block. See [Places and channels](#places-and-channels).
 4. ~~**The order of rules.**~~ Settled on 2026-12-15: a new rule goes last, and an admin cannot change the order. See [Triggers](#triggers).
 
 ## Not in this plan
