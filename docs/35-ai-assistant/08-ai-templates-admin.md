@@ -59,19 +59,18 @@ The header always says which state you are in:
 ```
 ┌ ← AI templates   Resort   Draft saved. Guests still get v4.        [Run tests] [Publish] ┐
 ├ Flow │ Prompt preview │ Test cases │ Versions ───────────────────────────────────────────┤
-│ ADD      │                                                     │ WHEN                    │
-│ Always   │  ┌ WHEN ───────────┐      ┌ TOOL ─────────┐         │ Name on the canvas      │
-│ When     │  │ Asks about      │─────▶│ Hand over     │         │ [Asks about weddings  ] │
-│ Need     │  │ weddings        │      └───────────────┘         │ When the guest…         │
-│ If       │  └─────────────────┘                                │ [asks about a wedding ] │
-│ Tool     │                                                     │ [ ] Lock this rule      │
-│ Channel  │                                                     │ The AI will read        │
-│ Then     │                                                     │ "When the guest asks    │
-│ Merge    │                                                     │  about a wedding: …"    │
+│ ADD      │  ┌ ALWAYS ┐                                         │ WHEN                    │
+│ Step     │  │        │─ 🔒 Only this property ─▶ [Step]        │ When the guest…         │
+│ Need     │  └────────┘                                         │ [asks about a wedding ] │
+│ If       │  ┌ WHEN ──┐                                         │ [ ] Lock   ↑ ↓  Delete  │
+│ Tool     │  │        │─ asks about a wedding ──▶ [TOOL]        │ [asks about parking   ] │
+│ Channel  │  │        │─ asks about parking ────▶ [Step]        │ [ ] Lock   ↑ ↓  Delete  │
+│ Merge    │  └────────┘                                         │ + Add question          │
+│          │                                                     │ The AI will read …      │
 └──────────┴─────────────────────────────────────────────────────┴─────────────────────────┘
 ```
 
-- Left: the blocks, each with one line on what it does. Right: the panel of the picked block. With no block picked, it says "Pick a block to edit it, or add one from the list on the left." With an arrow picked, it names both ends and offers **Delete arrow**.
+- Left: the blocks, each with one line on what it does. Right: the panel of the picked trigger or block. With no block picked, it says "Pick a block to edit it, or add one from the list on the left." With an arrow picked, it names both ends and offers **Delete arrow**.
 - The panel always ends with **The AI will read**: the finished line, updated while typing.
 - Tools show a plain name ("Check rooms and prices"), with the code name in small text.
 - On a property, each rule says where it comes from: Linked (locked, with a link to the template), Copied or Own.
@@ -81,14 +80,15 @@ The header always says which state you are in:
 
 Approved by the user on 2026-12-15.
 
-| Part             | Rule                                                                                                                                                                                                                                                                               |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Which version    | The template's draft when it has one, else its live version. The header says which.                                                                                                                                                                                                |
-| Tabs             | Only the tabs that are built show. Each tab comes with the commit that builds it.                                                                                                                                                                                                  |
-| Blocks not built | A NEED, TOOL or Chat channel block shows as a grey box, "Shown in a later step", until its block commit.                                                                                                                                                                           |
-| Layout           | Blocks sit at their saved `x` and `y`; nothing is rearranged. Default v1 is one column, 120 px apart. The canvas fills the screen below the tabs and scrolls inside its own box. It opens at 100% with the top-left block in view; Fit view in the zoom controls shows everything. |
-| The AI will read | The line of the picked block's rule, built on the server by `AiRuleLineBuilder::line()`.                                                                                                                                                                                           |
-| Colour mode      | Follows the app's light or dark theme, not the system setting.                                                                                                                                                                                                                     |
+| Part             | Rule                                                                                                                                                                                                                                                                                                          |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Which version    | The template's draft when it has one, else its live version. The header says which.                                                                                                                                                                                                                           |
+| Tabs             | Only the tabs that are built show. Each tab comes with the commit that builds it.                                                                                                                                                                                                                             |
+| Blocks not built | A NEED, TOOL or Chat channel block shows as a grey box, "Shown in a later step", until its block commit.                                                                                                                                                                                                      |
+| Triggers         | ALWAYS and WHEN sit at the left, ALWAYS on top, each as tall as its exits. They are drawn from the rules, never saved, and cannot be dragged. See [Triggers](07-ai-templates.md#triggers).                                                                                                                    |
+| Layout           | Blocks sit at their saved `x` and `y`; nothing is rearranged. Default v1 is one column of Steps, 120 px apart, to the right of ALWAYS. The canvas fills the screen below the tabs and scrolls inside its own box. It opens at 100% with the top-left in view; Fit view in the zoom controls shows everything. |
+| The AI will read | The line of the picked block's rule, built on the server by `AiRuleLineBuilder::line()`.                                                                                                                                                                                                                      |
+| Colour mode      | Follows the app's light or dark theme, not the system setting.                                                                                                                                                                                                                                                |
 
 ### Editing and saving
 
@@ -98,22 +98,24 @@ Approved by the user on 2026-12-15.
 | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Save draft               | Sends the whole canvas. The server replaces the draft's rules, blocks and arrows in one transaction, and keeps each rule's `key`.                                                                                                                    |
 | No draft yet             | Edits stay in the browser. The first Save makes the draft: the live version with the edits. Opening a template never leaves an empty draft.                                                                                                          |
-| What a save checks       | Each rule has one ALWAYS or WHEN block, exits fit their block, arrows stay inside their rule, and a block other than a Merge takes one arrow in. The [publish checks](#publish-checks) do not run on a save.                                         |
+| What a save checks       | Each rule has a trigger and at most one start arrow, exits fit their block, arrows stay inside their rule, and a block other than a Merge takes one arrow in. The [publish checks](#publish-checks) do not run on a save.                            |
 | Someone else saved first | A save sends the draft's `updated_at`. When it changed, the save is refused and the message names the last saver and the time, from the activity log.                                                                                                |
 | The AI will read         | Built on the server by `AiRuleLineBuilder::line()`, also while typing: the panel asks for the line of the rule as it is on screen, a moment after the last key. Nothing is saved by that. There is one builder, so the preview and the prompt match. |
 | Header                   | "v4 is live", "Unsaved changes" with **Save draft**, or "Draft saved. Guests still get v4.". "Rules not updated" comes with Publish.                                                                                                                 |
 | The panel                | A kind badge and the block name as the title, a Locked badge, the guidance note once, the fields, and "The AI will read" pinned at the bottom.                                                                                                       |
+| Trigger panel            | A click on a trigger lists its rules in exit order. Each row has **Lock**, ↑ ↓ to move the rule, and **Delete**; on WHEN it also has the question. "The AI will read" shows the line of the row in focus. A click on an exit label picks that row.   |
 
 ### Adding and deleting
 
 Approved by the user on 2026-12-15. Built in the commit after the save.
 
-| Part       | Rule                                                                                                                                                                                                                                                                                                                                                                                        |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| ADD list   | ALWAYS, WHEN, IF, THEN and Merge, each with one line on what it does. NEED, TOOL and Chat channel join the list in their block commits. ALWAYS and WHEN start a new rule. IF, THEN and Merge go after the picked block, in its rule, on its first free exit. Otherwise the line under them says why not: "Pick a block first", "An Always block has no exits" or "{name} has no free exit". |
-| Arrows     | Drag from an exit to a block. An arrow from an exit that already has one moves it. An arrow to another rule, to the block itself or to a rule's start is refused, with a message saying why.                                                                                                                                                                                                |
-| Rule order | A new rule goes last in the prompt. Changing the order is on the [To verify](07-ai-templates.md#to-verify) list.                                                                                                                                                                                                                                                                            |
-| Delete     | Pick a block or an arrow and press Delete, or use Delete in the panel. Deleting an ALWAYS or WHEN block deletes its rule, after a confirm: "Delete the Weddings rule? Its 4 blocks are removed from the draft."                                                                                                                                                                             |
+| Part       | Rule                                                                                                                                                                                                                                                                                                                                                               |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| ADD list   | Step, IF and Merge, each with one line on what it does. NEED, TOOL and Chat channel join the list in their block commits. They go after the picked block, in its rule, on its first free exit. Otherwise the line under them says why not: "Pick a block first" or "{name} has no free exit".                                                                      |
+| New rule   | Only from a trigger panel. **+ Add rule** on ALWAYS adds a rule with one empty Step. **+ Add question** on WHEN adds a rule with an empty question and one empty Step. The Step is picked, ready to type.                                                                                                                                                          |
+| Arrows     | Drag from an exit to a block. An arrow from an exit that already has one moves it. A trigger exit can point only to a block of its own rule. An arrow to another rule, to the block itself or to a trigger is refused, with a message saying why.                                                                                                                  |
+| Rule order | A new rule goes last under its trigger. ↑ ↓ in the trigger panel move it; the prompt follows the exit order.                                                                                                                                                                                                                                                       |
+| Delete     | Pick a block or an arrow and press Delete, or use Delete in the panel. Deleting a block keeps its rule; the rule then fails a publish check until it has a first block again. **Delete** on a trigger panel row deletes the rule, after a confirm: "Delete the rule "asks about a wedding"? Its 4 blocks are removed from the draft." A trigger cannot be deleted. |
 
 ### Prompt preview
 
@@ -132,15 +134,15 @@ Approved by the user on 2026-12-15.
 
 | Block        | Field                        | Placeholder                                           | Help text                                               |
 | ------------ | ---------------------------- | ----------------------------------------------------- | ------------------------------------------------------- |
-| Every block  | Name on the canvas           | e.g. Asks about weddings                              | Only admins see this. The AI does not read it.          |
-| ALWAYS       | In every reply, the AI must… | e.g. keep replies short and friendly                  | Applies to every reply.                                 |
+| ALWAYS       | (the panel note)             | None                                                  | Rules here apply to every reply.                        |
 | WHEN         | When the guest…              | e.g. asks about a wedding or an event                 | Write what the guest wants, not their exact words.      |
-| WHEN, ALWAYS | Lock this rule               | None                                                  | Properties use this rule as it is and cannot change it. |
+| Trigger row  | Lock                         | None                                                  | Properties use this rule as it is and cannot change it. |
+| Every block  | Name on the canvas           | e.g. Suggest breakfast                                | Only admins see this. The AI does not read it.          |
 | NEED         | Before going on, ask for…    | e.g. the guest's name                                 | Details marked "Needed by the tool" cannot be removed.  |
 | IF           | Only if…                     | e.g. the stay is 3 nights or more                     | Else is optional. Leave it empty to do nothing.         |
 | TOOL         | Use this tool                | Choose a tool                                         | What the tool does, and the places that have it.        |
 | Chat channel | Channels with their own path | None                                                  | Every other channel uses Other.                         |
-| THEN         | The AI should…               | e.g. suggest the breakfast plan once, in a short line | One instruction per block.                              |
+| Step         | The AI should…               | e.g. suggest the breakfast plan once, in a short line | One instruction per block.                              |
 
 Merge has no input. Its panel says "Joins arrows. The AI does not read this block."
 
@@ -148,18 +150,19 @@ Merge has no input. Its panel says "Joins arrows. The AI does not read this bloc
 
 The server runs these on Publish. A failed check names the block, and a click on it goes there.
 
-| Problem                      | Message                                                        |
-| ---------------------------- | -------------------------------------------------------------- |
-| A WHEN with nothing after it | "Asks about weddings" has no next step. Connect it to a block. |
-| A block with no arrow in     | "Suggest breakfast" is not connected. Connect it or delete it. |
-| Empty wording                | "Asks about weddings" has no text. Fill in "When the guest…".  |
-| A loop                       | "Check rooms" leads back to itself. Remove one of the arrows.  |
-| A TOOL with no tool          | Choose a tool for "New tool".                                  |
-| An IF with nothing on Yes    | "3 nights or more" has no Yes step. Connect Yes to a block.    |
+| Problem                    | Message                                                         |
+| -------------------------- | --------------------------------------------------------------- |
+| A rule with no first block | "asks about a wedding" has no next step. Connect it to a block. |
+| A block with no arrow in   | "Suggest breakfast" is not connected. Connect it or delete it.  |
+| An empty question          | A When rule has no question. Fill in "When the guest…".         |
+| Empty wording              | "Suggest breakfast" has no text. Fill in "The AI should…".      |
+| A loop                     | "Check rooms" leads back to itself. Remove one of the arrows.   |
+| A TOOL with no tool        | Choose a tool for "New tool".                                   |
+| An IF with nothing on Yes  | "3 nights or more" has no Yes step. Connect Yes to a block.     |
 
 A draft can be saved with these problems. Only Publish is refused.
 
-"Has no text" applies to ALWAYS, WHEN, IF and THEN, and names the block's first field. Merge has no text. The TOOL check is ready for when the tool block is built.
+"Has no text" applies to Step and IF, and names the block's field. A check on a rule names its exit label and picks that row in the trigger panel. Merge has no text. The TOOL check is ready for when the tool block is built.
 
 ### Publishing
 
