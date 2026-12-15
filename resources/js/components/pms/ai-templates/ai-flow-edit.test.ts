@@ -1,14 +1,16 @@
-import { expect, test } from 'vite-plus/test';
+import { expect, test } from 'vitest';
 import {
     addAfter,
     addAfterRefusal,
     addRule,
     connect,
+    deleteArrow,
     deleteBlock,
     deleteRule,
 } from './ai-flow-edit';
-import type { EditResult } from './ai-flow-edit';
-import { toCanvasRules, toRulePayload } from './ai-rule-payload';
+import type { EditResult, Picked } from './ai-flow-edit';
+import { ruleLabel, triggerMiddles } from './ai-flow-triggers';
+import { toRulePayload } from './ai-rule-payload';
 
 type Rule = App.Data.AiAssistant.AiRuleCanvasData;
 
@@ -25,7 +27,7 @@ function block(id: number, kind: string, name: string, x = 0, y = 0) {
     };
 }
 
-/** ALWAYS 11 → Step 12, and WHEN 1 → IF 2 (yes) → Step 3. */
+/** ALWAYS → Step 12, and WHEN → IF 2 (yes) → Step 3. */
 function rules(): Rule[] {
     return [
         {
@@ -36,11 +38,10 @@ function rules(): Rule[] {
             position: 1,
             isLocked: true,
             line: null,
-            blocks: [
-                block(11, 'always', 'Always', 0, 0),
-                block(12, 'step', 'Short replies', 320, 0),
+            blocks: [block(12, 'step', 'Short replies', 320, 120)],
+            arrows: [
+                { id: 13, fromBlockId: null, exit: 'start', toBlockId: 12 },
             ],
-            arrows: [{ id: 13, fromBlockId: 11, exit: 'next', toBlockId: 12 }],
         },
         {
             id: 20,
@@ -51,17 +52,24 @@ function rules(): Rule[] {
             isLocked: false,
             line: null,
             blocks: [
-                block(1, 'when', 'Weddings', 0, 120),
-                block(2, 'if', '30 days', 320, 120),
-                block(3, 'step', 'Hand over', 640, 120),
+                block(2, 'if', '30 days', 320, 280),
+                block(3, 'step', 'Hand over', 640, 280),
             ],
             arrows: [
-                { id: 31, fromBlockId: 1, exit: 'next', toBlockId: 2 },
+                { id: 31, fromBlockId: null, exit: 'start', toBlockId: 2 },
                 { id: 32, fromBlockId: 2, exit: 'yes', toBlockId: 3 },
             ],
         },
     ];
 }
+
+const pickBlock = (blockId: number): Picked => ({ type: 'block', blockId });
+
+const pickRule = (ruleKey: string | null): Picked => ({
+    type: 'trigger',
+    trigger: 'when',
+    ruleKey,
+});
 
 function changed(result: EditResult) {
     if ('refusal' in result) {
@@ -71,42 +79,46 @@ function changed(result: EditResult) {
     return result;
 }
 
-test('a new When rule goes last, under the lowest block, and is picked', () => {
+test('a new When rule goes last, with an empty Step under the last When block, and its row is picked', () => {
     const result = changed(addRule(rules(), 'when', 'new-key'));
     const rule = result.rules[2];
 
-    expect(rule.key).toBe('new-key');
-    expect(rule.position).toBe(3);
-    expect(rule.trigger).toBe('when');
-    expect(rule.blocks).toHaveLength(1);
-    expect(rule.blocks[0]).toMatchObject({
-        kind: 'when',
-        name: 'When the guest',
-        x: 0,
-        y: 240,
+    expect(rule).toMatchObject({
+        key: 'new-key',
+        trigger: 'when',
+        question: null,
     });
-    expect(rule.blocks[0].id).toBeLessThan(0);
-    expect(result.pickedBlockId).toBe(rule.blocks[0].id);
+    expect(rule.blocks).toEqual([
+        expect.objectContaining({
+            kind: 'step',
+            x: 320,
+            y: 400,
+        }),
+    ]);
+    expect(rule.arrows).toEqual([
+        expect.objectContaining({
+            fromBlockId: null,
+            exit: 'start',
+            toBlockId: rule.blocks[0].id,
+        }),
+    ]);
+    expect(result.picked).toEqual(pickRule('new-key'));
 });
 
-test('a new Always rule comes with an empty Step, which is picked', () => {
+test('a new Always rule picks its Step, which goes under every block when its spot is taken', () => {
     const result = changed(addRule(rules(), 'always', 'new-key'));
-    const rule = result.rules[2];
-    const step = rule.blocks.find((candidate) => candidate.kind === 'step')!;
+    const [step] = result.rules[2].blocks;
 
-    expect(rule.trigger).toBe('always');
-    expect(rule.arrows).toEqual([
-        expect.objectContaining({ exit: 'next', toBlockId: step.id }),
-    ]);
-    expect(result.pickedBlockId).toBe(step.id);
+    expect(result.picked).toEqual(pickBlock(step.id));
+    expect(step).toMatchObject({ x: 320, y: 400 });
 });
 
 test('a block added after an If takes its first free exit, Else', () => {
-    const result = changed(addAfter(rules(), 2, 'step'));
+    const result = changed(addAfter(rules(), pickBlock(2), 'step'));
     const rule = result.rules[1];
     const added = rule.blocks.at(-1)!;
 
-    expect(added).toMatchObject({ kind: 'step', x: 640, y: 240 });
+    expect(added).toMatchObject({ kind: 'step', x: 640, y: 400 });
     expect(rule.arrows.at(-1)).toMatchObject({
         fromBlockId: 2,
         exit: 'else',
@@ -114,129 +126,151 @@ test('a block added after an If takes its first free exit, Else', () => {
     });
 });
 
-test('adding after a block needs a picked block with a free exit', () => {
+test('adding needs a picked block or rule with a free exit', () => {
     expect(addAfterRefusal(rules(), null)).toBe('Pick a block first');
-    expect(addAfterRefusal(rules(), 11)).toBe('"Always" has no free exit');
-    expect(addAfterRefusal(rules(), 1)).toBe('"Weddings" has no free exit');
-    expect(addAfterRefusal(rules(), 3)).toBeNull();
+    expect(addAfterRefusal(rules(), pickRule(null))).toBe('Pick a block first');
+    expect(addAfterRefusal(rules(), pickRule('wedding-key'))).toBe(
+        '"asks about weddings" has no free exit',
+    );
+    expect(addAfterRefusal(rules(), pickBlock(12))).toBeNull();
+});
+
+test('a rule that lost its first block gets a new one from its row', () => {
+    const without = deleteBlock(rules(), 2);
+
+    expect(without[1].blocks.map((candidate) => candidate.id)).toEqual([3]);
+
+    const result = changed(addAfter(without, pickRule('wedding-key'), 'if'));
+    const added = result.rules[1].blocks.at(-1)!;
+
+    expect(added.kind).toBe('if');
+    expect(result.rules[1].arrows).toEqual([
+        expect.objectContaining({
+            fromBlockId: null,
+            exit: 'start',
+            toBlockId: added.id,
+        }),
+    ]);
+    expect(result.picked).toEqual(pickBlock(added.id));
 });
 
 test('a second arrow into a block adds a Merge in front of it', () => {
-    const result = changed(connect(rules(), 2, 'else', 3));
+    const result = changed(connect(rules(), { blockId: 2, exit: 'else' }, 3));
     const rule = result.rules[1];
     const merge = rule.blocks.find((candidate) => candidate.kind === 'merge')!;
 
-    expect(result.notice).toBe(
-        'Added a Merge, because a block takes one arrow in.',
-    );
-    expect(rule.arrows).toEqual(
-        expect.arrayContaining([
-            expect.objectContaining({
-                fromBlockId: 2,
-                exit: 'yes',
-                toBlockId: merge.id,
-            }),
-            expect.objectContaining({
-                fromBlockId: 2,
-                exit: 'else',
-                toBlockId: merge.id,
-            }),
-            expect.objectContaining({
-                fromBlockId: merge.id,
-                exit: 'next',
-                toBlockId: 3,
-            }),
+    expect(result.notice).toContain('Merge');
+    expect(
+        rule.arrows.map((arrow) => [
+            arrow.fromBlockId,
+            arrow.exit,
+            arrow.toBlockId,
         ]),
+    ).toEqual([
+        [null, 'start', 2],
+        [2, 'yes', merge.id],
+        [2, 'else', merge.id],
+        [merge.id, 'next', 3],
+    ]);
+
+    const ids = [rule.id, ...rule.blocks, ...rule.arrows].map((item) =>
+        typeof item === 'number' ? item : item.id,
     );
-    expect(rule.arrows.filter((arrow) => arrow.toBlockId === 3)).toHaveLength(
-        1,
-    );
+    expect(new Set(ids).size).toBe(ids.length);
 });
 
 test('a third arrow joins the Merge already there', () => {
-    const withMerge = changed(connect(rules(), 2, 'else', 3)).rules;
-    const withRule = changed(addRule(withMerge, 'when', 'other-key'));
-    const third = changed(addAfter(withRule.rules, 3, 'step'));
-    const thirdId = third.pickedBlockId!;
-    const joined = changed(connect(third.rules, thirdId, 'next', 3));
-    const rule = joined.rules[1];
-    const merge = rule.blocks.find((candidate) => candidate.kind === 'merge')!;
-
-    expect(
-        rule.blocks.filter((candidate) => candidate.kind === 'merge'),
-    ).toHaveLength(1);
-    expect(rule.arrows).toEqual(
-        expect.arrayContaining([
-            expect.objectContaining({
-                fromBlockId: thirdId,
-                toBlockId: merge.id,
-            }),
-        ]),
+    const withMerge = changed(
+        connect(rules(), { blockId: 2, exit: 'else' }, 3),
+    ).rules;
+    const third = changed(addAfter(withMerge, pickBlock(3), 'step'));
+    const thirdId = third.rules[1].blocks.at(-1)!.id;
+    const joined = changed(
+        connect(third.rules, { blockId: thirdId, exit: 'next' }, 3),
     );
-    expect(joined.notice).toBeUndefined();
+    const rule = joined.rules[1];
+    const merges = rule.blocks.filter(
+        (candidate) => candidate.kind === 'merge',
+    );
+
+    expect(merges).toHaveLength(1);
+    expect(
+        rule.arrows.filter((arrow) => arrow.toBlockId === merges[0].id),
+    ).toHaveLength(3);
 });
 
-test('an arrow to another rule, to itself or to a rule start is refused', () => {
-    expect(connect(rules(), 3, 'next', 11)).toEqual({
-        refusal:
-            'Arrows stay inside one rule. Add the block to this rule instead.',
+test('an arrow to another rule or to itself is refused', () => {
+    const refusal =
+        'Arrows stay inside one rule. Add the block to this rule instead.';
+
+    expect(connect(rules(), { blockId: 3, exit: 'next' }, 12)).toEqual({
+        refusal,
     });
-    expect(connect(rules(), 3, 'next', 3)).toEqual({
+    expect(connect(rules(), { trigger: 'when' }, 12)).toEqual({
+        refusal:
+            '"Short replies" is in a rule of Always. Draw its arrow from Always.',
+    });
+    expect(connect(rules(), { blockId: 3, exit: 'next' }, 3)).toEqual({
         refusal: 'A block cannot point to itself.',
     });
-    expect(connect(rules(), 3, 'next', 1)).toEqual({
-        refusal: '"Weddings" starts a rule, so no arrow can point to it.',
-    });
-    expect(connect(rules(), 3, 'next', 12)).toEqual({
-        refusal:
-            'Arrows stay inside one rule. Add the block to this rule instead.',
-    });
 });
 
-test('an arrow drawn from a used exit moves it', () => {
-    const rule = changed(connect(rules(), 2, 'yes', 3)).rules[1];
+test('an arrow drawn from a used exit moves it, also from a trigger', () => {
+    const freed = deleteArrow(rules(), 32);
+    const result = changed(connect(freed, { trigger: 'when' }, 3));
 
-    expect(
-        rule.arrows.filter(
-            (arrow) => arrow.fromBlockId === 2 && arrow.exit === 'yes',
-        ),
-    ).toHaveLength(1);
+    expect(result.rules[1].arrows).toEqual([
+        expect.objectContaining({
+            fromBlockId: null,
+            exit: 'start',
+            toBlockId: 3,
+        }),
+    ]);
 });
 
-test('deleting a block takes its arrows with it, and deleting a rule removes all of it', () => {
-    const afterBlock = deleteBlock(rules(), 2)[1];
+test('an arrow from a trigger to a first block changes nothing', () => {
+    const before = rules();
 
-    expect(afterBlock.blocks.map((candidate) => candidate.id)).toEqual([1, 3]);
-    expect(afterBlock.arrows).toEqual([]);
+    expect(changed(connect(before, { trigger: 'when' }, 2)).rules).toBe(before);
+});
+
+test('each trigger box is level with the middle of its rules, and they never touch', () => {
+    const two = changed(addRule(rules(), 'when', 'new-key')).rules;
+
+    expect(triggerMiddles(rules())).toEqual({ always: 170, when: 330 });
+    expect(triggerMiddles(two)).toEqual({ always: 170, when: 390 });
+    expect(triggerMiddles(rules().slice(0, 1))).toEqual({
+        always: 170,
+        when: 330,
+    });
+    expect(triggerMiddles([])).toEqual({ always: 50, when: 210 });
+});
+
+test('deleting a block keeps its rule, and deleting a rule removes all of it', () => {
+    const [always] = deleteBlock(rules(), 12);
+
+    expect(always.blocks).toEqual([]);
+    expect(always.arrows).toEqual([]);
+    expect(ruleLabel(always)).toBe('New rule');
     expect(deleteRule(rules(), 'wedding-key').map((rule) => rule.key)).toEqual([
         'always-key',
     ]);
 });
 
-test('the start box is drawn from the trigger and left out of the payload', () => {
-    const [rule] = toCanvasRules([
-        {
-            id: 5,
-            key: 'parking-key',
-            trigger: 'when',
-            question: 'asks about parking',
-            position: 1,
-            isLocked: false,
-            line: null,
-            blocks: [block(6, 'step', 'Free parking', 320, 0)],
-            arrows: [{ id: 7, fromBlockId: null, exit: 'start', toBlockId: 6 }],
-        },
+test('a rule is called by its question, or the first block of an Always rule', () => {
+    expect(rules().map(ruleLabel)).toEqual([
+        'Short replies',
+        'asks about weddings',
     ]);
-    const start = rule.blocks.find((candidate) => candidate.kind === 'when')!;
+});
 
-    expect(start).toMatchObject({ wording: 'asks about parking', x: 0, y: 0 });
-    expect(rule.arrows).toEqual([
-        expect.objectContaining({ fromBlockId: start.id, toBlockId: 6 }),
-    ]);
-    expect(toRulePayload(rule)).toMatchObject({
+test('the payload keeps the arrow from the trigger without a block', () => {
+    expect(toRulePayload(rules()[1])).toMatchObject({
         trigger: 'when',
-        question: 'asks about parking',
-        blocks: [expect.objectContaining({ ref: '6', kind: 'step' })],
-        arrows: [{ from: null, exit: 'start', to: '6' }],
+        question: 'asks about weddings',
+        arrows: [
+            { from: null, exit: 'start', to: '2' },
+            { from: '2', exit: 'yes', to: '3' },
+        ],
     });
 });

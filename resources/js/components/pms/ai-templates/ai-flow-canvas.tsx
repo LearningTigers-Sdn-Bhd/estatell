@@ -1,29 +1,73 @@
-import { Background, Controls, ReactFlow } from '@xyflow/react';
-import type { Edge } from '@xyflow/react';
+import { Background, Controls, MarkerType, ReactFlow } from '@xyflow/react';
+import type { Edge, ReactFlowInstance } from '@xyflow/react';
 import '@xyflow/react/style.css';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { AiFlowBlockNode } from '@/components/pms/ai-templates/ai-flow-block-node';
 import { AiFlowBlockNodeView } from '@/components/pms/ai-templates/ai-flow-block-node';
+import type {
+    ArrowStart,
+    Picked,
+} from '@/components/pms/ai-templates/ai-flow-edit';
 import { exitsFor } from '@/components/pms/ai-templates/ai-flow-blocks';
+import type { AiFlowStartEdge } from '@/components/pms/ai-templates/ai-flow-start-edge';
+import { AiFlowStartEdgeView } from '@/components/pms/ai-templates/ai-flow-start-edge';
+import type { AiFlowTriggerNode } from '@/components/pms/ai-templates/ai-flow-trigger-node';
+import { AiFlowTriggerNodeView } from '@/components/pms/ai-templates/ai-flow-trigger-node';
+import {
+    firstBlock,
+    ruleLabel,
+    rulesOf,
+    TRIGGER_HEIGHT,
+    TRIGGER_X,
+    triggerMiddles,
+    triggers,
+} from '@/components/pms/ai-templates/ai-flow-triggers';
+import type { Trigger } from '@/components/pms/ai-templates/ai-flow-triggers';
 import { useAppearance } from '@/hooks/use-appearance';
 
 type Rule = App.Data.AiAssistant.AiRuleCanvasData;
 
-const nodeTypes = { block: AiFlowBlockNodeView };
+const nodeTypes = {
+    block: AiFlowBlockNodeView,
+    trigger: AiFlowTriggerNodeView,
+};
 
-/** The gap between the top-left block and the canvas edge when the canvas opens. */
+const edgeTypes = { start: AiFlowStartEdgeView };
+
+const arrowhead = { type: MarkerType.ArrowClosed };
+
+type CanvasNode = AiFlowBlockNode | AiFlowTriggerNode;
+
+type CanvasEdge = Edge | AiFlowStartEdge;
+
+/** The gap between the trigger boxes and the canvas edge when the canvas opens. */
 const START_GAP = 24;
 
-function toNodes(
-    rules: Rule[],
-    pickedBlockId: number | null,
-): AiFlowBlockNode[] {
-    return rules.flatMap((rule) =>
+function toNodes(rules: Rule[], picked: Picked | null): CanvasNode[] {
+    const middles = triggerMiddles(rules);
+    const triggerNodes = triggers.map((trigger) => {
+        return {
+            id: trigger,
+            type: 'trigger' as const,
+            position: {
+                x: TRIGGER_X,
+                y: middles[trigger] - TRIGGER_HEIGHT / 2,
+            },
+            selected: picked?.type === 'trigger' && picked.trigger === trigger,
+            draggable: false,
+            deletable: false,
+            data: {
+                trigger,
+                ruleCount: rulesOf(rules, trigger).length,
+            },
+        };
+    });
+    const blockNodes = rules.flatMap((rule) =>
         rule.blocks.map((block) => ({
             id: String(block.id),
             type: 'block' as const,
             position: { x: block.x, y: block.y },
-            selected: block.id === pickedBlockId,
+            selected: picked?.type === 'block' && picked.blockId === block.id,
             data: {
                 block,
                 isLocked: rule.isLocked,
@@ -36,108 +80,190 @@ function toNodes(
             },
         })),
     );
+
+    return [...triggerNodes, ...blockNodes];
 }
 
 /**
- * The rules of one AI template version as blocks and arrows, at their saved positions. A click picks a block for the
- * side panel, a drag moves it, and a drag from an exit to a block draws an arrow. The page applies every change, so
- * the rules stay the truth. It opens at 100% from the top-left block. See docs/35-ai-assistant/08-ai-templates-admin.md#the-canvas.
+ * The rules of one AI template version: the two fixed triggers, and the blocks and arrows at their saved positions. A
+ * click picks a trigger or a block for the side panel, a drag moves a block, and a drag from an exit to a block draws an
+ * arrow. The page applies every change, so the rules stay the truth. It opens at 100% on the ALWAYS box. See
+ * docs/35-ai-assistant/08-ai-templates-admin.md#the-canvas.
  */
 export function AiFlowCanvas({
     rules,
-    pickedBlockId,
-    pickedArrowId,
+    picked,
     onPick,
-    onPickArrow,
     onMove,
     onConnect,
     onDelete,
 }: {
     rules: Rule[];
-    pickedBlockId: number | null;
-    pickedArrowId: number | null;
-    onPick: (blockId: number | null) => void;
-    onPickArrow: (arrowId: number) => void;
+    picked: Picked | null;
+    onPick: (picked: Picked | null) => void;
     onMove: (blockId: number, x: number, y: number) => void;
-    onConnect: (fromBlockId: number, exit: string, toBlockId: number) => void;
+    onConnect: (start: ArrowStart, toBlockId: number) => void;
     /** Delete or Backspace on the picked block or arrow. The page decides; the canvas deletes nothing itself. */
     onDelete: (blockIds: number[], arrowIds: number[]) => void;
 }) {
     const { resolvedAppearance } = useAppearance();
-    const [nodes, setNodes] = useState(() => toNodes(rules, pickedBlockId));
+    const [nodes, setNodes] = useState(() => toNodes(rules, picked));
 
     // The rules are the truth; the local nodes only carry a block while it is dragged.
     useEffect(() => {
-        setNodes(toNodes(rules, pickedBlockId));
-    }, [rules, pickedBlockId]);
+        setNodes(toNodes(rules, picked));
+    }, [rules, picked]);
 
-    const edges = useMemo<Edge[]>(
+    const edges = useMemo<CanvasEdge[]>(
         () =>
             rules.flatMap((rule) =>
-                rule.arrows.map((arrow) => ({
-                    id: String(arrow.id),
-                    source: String(arrow.fromBlockId),
-                    sourceHandle: arrow.exit,
-                    target: String(arrow.toBlockId),
-                    selected: arrow.id === pickedArrowId,
-                })),
+                rule.arrows.map((arrow) =>
+                    arrow.fromBlockId === null
+                        ? {
+                              id: String(arrow.id),
+                              type: 'start' as const,
+                              source: rule.trigger,
+                              sourceHandle: 'start',
+                              target: String(arrow.toBlockId),
+                              markerEnd: arrowhead,
+                              // It can be moved, but a rule is deleted only from its trigger panel.
+                              deletable: false,
+                              selected:
+                                  picked?.type === 'trigger' &&
+                                  picked.ruleKey === rule.key,
+                              data: {
+                                  question:
+                                      rule.trigger === 'when'
+                                          ? ruleLabel(rule)
+                                          : null,
+                              },
+                          }
+                        : {
+                              id: String(arrow.id),
+                              source: String(arrow.fromBlockId),
+                              sourceHandle: arrow.exit,
+                              target: String(arrow.toBlockId),
+                              markerEnd: arrowhead,
+                              selected:
+                                  picked?.type === 'arrow' &&
+                                  picked.arrowId === arrow.id,
+                          },
+                ),
             ),
-        [rules, pickedArrowId],
+        [rules, picked],
     );
 
-    /** Opens at 100% with the top-left block in view, so the text is readable. Fit view is one click away. */
-    const [startViewport] = useState(() => {
-        const blocks = rules.flatMap((rule) => rule.blocks);
-        const minX = Math.min(...blocks.map((block) => block.x));
-        const minY = Math.min(...blocks.map((block) => block.y));
+    const frame = useRef<HTMLDivElement>(null);
+    const [flow, setFlow] = useState<ReactFlowInstance<
+        CanvasNode,
+        CanvasEdge
+    > | null>(null);
+    const ruleKeys = useRef(new Set(rules.map((rule) => rule.key)));
 
-        return {
-            x: START_GAP - (Number.isFinite(minX) ? minX : 0),
-            y: START_GAP - (Number.isFinite(minY) ? minY : 0),
+    // A new rule goes under the others, often out of view, so the canvas moves to it.
+    useEffect(() => {
+        const added = rules.find((rule) => !ruleKeys.current.has(rule.key));
+        const block = added && firstBlock(added);
+
+        ruleKeys.current = new Set(rules.map((rule) => rule.key));
+
+        if (flow && block) {
+            void flow.setCenter(block.x, block.y, {
+                zoom: flow.getZoom(),
+                duration: 300,
+            });
+        }
+    }, [rules, flow]);
+
+    /** Opens at 100% with the ALWAYS box at the left, halfway down. Fit view is one click away. */
+    function open(instance: ReactFlowInstance<CanvasNode, CanvasEdge>) {
+        setFlow(instance);
+        void instance.setViewport({
+            x: START_GAP - TRIGGER_X,
+            y:
+                (frame.current?.clientHeight ?? 0) / 2 -
+                triggerMiddles(rules).always,
             zoom: 1,
-        };
-    });
+        });
+    }
+
+    /** An arrow from a trigger stands for its rule, so it opens that rule's row. */
+    function pickEdge(id: number) {
+        const rule = rules.find((candidate) =>
+            candidate.arrows.some(
+                (arrow) => arrow.id === id && arrow.fromBlockId === null,
+            ),
+        );
+
+        onPick(
+            rule
+                ? {
+                      type: 'trigger',
+                      trigger: rule.trigger as Trigger,
+                      ruleKey: rule.key,
+                  }
+                : { type: 'arrow', arrowId: id },
+        );
+    }
 
     return (
-        <ReactFlow
-            nodes={nodes}
-            edges={edges}
-            nodeTypes={nodeTypes}
-            onConnect={(connection) =>
-                connection.sourceHandle !== null &&
-                onConnect(
-                    Number(connection.source),
-                    connection.sourceHandle,
-                    Number(connection.target),
-                )
-            }
-            onEdgeClick={(_, edge) => onPickArrow(Number(edge.id))}
-            onBeforeDelete={({ nodes: picked, edges: pickedEdges }) => {
-                onDelete(
-                    picked.map((node) => Number(node.id)),
-                    pickedEdges.map((edge) => Number(edge.id)),
-                );
+        <div ref={frame} className="size-full">
+            <ReactFlow
+                nodes={nodes}
+                edges={edges}
+                nodeTypes={nodeTypes}
+                edgeTypes={edgeTypes}
+                onInit={open}
+                onConnect={(connection) =>
+                    connection.sourceHandle !== null &&
+                    onConnect(
+                        connection.source === 'always' ||
+                            connection.source === 'when'
+                            ? { trigger: connection.source }
+                            : {
+                                  blockId: Number(connection.source),
+                                  exit: connection.sourceHandle,
+                              },
+                        Number(connection.target),
+                    )
+                }
+                onEdgeClick={(_, edge) => pickEdge(Number(edge.id))}
+                onBeforeDelete={({ nodes: picked, edges: pickedEdges }) => {
+                    onDelete(
+                        picked.map((node) => Number(node.id)),
+                        pickedEdges.map((edge) => Number(edge.id)),
+                    );
 
-                return Promise.resolve(false);
-            }}
-            forceColorMode={resolvedAppearance}
-            onNodesChange={(changes) =>
-                setNodes((current) => changes.applyTo(current))
-            }
-            onNodeClick={(_, node) => onPick(Number(node.id))}
-            onNodeDragStop={(_, node) =>
-                onMove(
-                    Number(node.id),
-                    Math.round(node.position.x),
-                    Math.round(node.position.y),
-                )
-            }
-            onPaneClick={() => onPick(null)}
-            defaultViewport={startViewport}
-            minZoom={0.2}
-        >
-            <Background />
-            <Controls showInteractive={false} />
-        </ReactFlow>
+                    return Promise.resolve(false);
+                }}
+                forceColorMode={resolvedAppearance}
+                onNodesChange={(changes) =>
+                    setNodes((current) => changes.applyTo(current))
+                }
+                onNodeClick={(_, node) =>
+                    onPick(
+                        node.type === 'trigger'
+                            ? {
+                                  type: 'trigger',
+                                  trigger: node.data.trigger,
+                                  ruleKey: null,
+                              }
+                            : { type: 'block', blockId: Number(node.id) },
+                    )
+                }
+                onNodeDragStop={(_, node) =>
+                    onMove(
+                        Number(node.id),
+                        Math.round(node.position.x),
+                        Math.round(node.position.y),
+                    )
+                }
+                onPaneClick={() => onPick(null)}
+                minZoom={0.2}
+            >
+                <Background />
+                <Controls showInteractive={false} />
+            </ReactFlow>
+        </div>
     );
 }

@@ -59,14 +59,14 @@ The header always says which state you are in:
 ```
 ┌ ← AI templates   Resort   Draft saved. Guests still get v4.        [Run tests] [Publish] ┐
 ├ Flow │ Prompt preview │ Test cases │ Versions ───────────────────────────────────────────┤
-│ ADD      │  ┌ ALWAYS ┐                                         │ WHEN                    │
-│ Step     │  │        │─ 🔒 Only this property ─▶ [Step]        │ When the guest…         │
-│ Need     │  └────────┘                                         │ [asks about a wedding ] │
-│ If       │  ┌ WHEN ──┐                                         │ [ ] Lock   ↑ ↓  Delete  │
-│ Tool     │  │        │─ asks about a wedding ──▶ [TOOL]        │ [asks about parking   ] │
-│ Channel  │  │        │─ asks about parking ────▶ [Step]        │ [ ] Lock   ↑ ↓  Delete  │
-│ Merge    │  └────────┘                                         │ + Add question          │
-│          │                                                     │ The AI will read …      │
+│ ADD      │                                                     │ WHEN                    │
+│ Step     │  ┌ ALWAYS ┐    ╭──▶ [Step 🔒]                        │ When the guest…         │
+│ Need     │  │13 rules●────┼──▶ [Step]                          │ [asks about a wedding ] │
+│ If       │  └────────┘    ╰──▶ [Step]                          │ [ ] Lock        Delete  │
+│ Tool     │                                                     │ [asks about parking   ] │
+│ Channel  │  ┌ WHEN ──┐    ╭ asks about a wedding ─▶ [TOOL]     │ [ ] Lock        Delete  │
+│ Merge    │  │2 rules ●────┤                                    │ + Add question          │
+│          │  └────────┘    ╰ asks about parking ───▶ [Step]     │ The AI will read …      │
 └──────────┴─────────────────────────────────────────────────────┴─────────────────────────┘
 ```
 
@@ -80,15 +80,15 @@ The header always says which state you are in:
 
 Approved by the user on 2026-12-15.
 
-| Part             | Rule                                                                                                                                                                                                                                                                                                          |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Which version    | The template's draft when it has one, else its live version. The header says which.                                                                                                                                                                                                                           |
-| Tabs             | Only the tabs that are built show. Each tab comes with the commit that builds it.                                                                                                                                                                                                                             |
-| Blocks not built | A NEED, TOOL or Chat channel block shows as a grey box, "Shown in a later step", until its block commit.                                                                                                                                                                                                      |
-| Triggers         | ALWAYS and WHEN sit at the left, ALWAYS on top, each as tall as its exits. They are drawn from the rules, never saved, and cannot be dragged. See [Triggers](07-ai-templates.md#triggers).                                                                                                                    |
-| Layout           | Blocks sit at their saved `x` and `y`; nothing is rearranged. Default v1 is one column of Steps, 120 px apart, to the right of ALWAYS. The canvas fills the screen below the tabs and scrolls inside its own box. It opens at 100% with the top-left in view; Fit view in the zoom controls shows everything. |
-| The AI will read | The line of the picked block's rule, built on the server by `AiRuleLineBuilder::line()`.                                                                                                                                                                                                                      |
-| Colour mode      | Follows the app's light or dark theme, not the system setting.                                                                                                                                                                                                                                                |
+| Part             | Rule                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Which version    | The template's draft when it has one, else its live version. The header says which.                                                                                                                                                                                                                                                                                                                                                                                         |
+| Tabs             | Only the tabs that are built show. Each tab comes with the commit that builds it.                                                                                                                                                                                                                                                                                                                                                                                           |
+| Blocks not built | A NEED, TOOL or Chat channel block shows as a grey box, "Shown in a later step", until its block commit.                                                                                                                                                                                                                                                                                                                                                                    |
+| Triggers         | Two small boxes at the left, ALWAYS and WHEN, each with its number of rules and **one exit**. A curved arrow goes from that exit to the first block of each rule; an arrow from WHEN shows the question near its end. Each box sits level with the middle of its rules. A click on the box opens its panel; a click on an arrow also picks that rule's row. They are drawn from the rules, never saved, and cannot be dragged. See [Triggers](07-ai-templates.md#triggers). |
+| Layout           | Blocks sit at their saved `x` and `y`; nothing is rearranged. Default v1 is one column of Steps, 120 px apart, to the right of ALWAYS. The canvas fills the screen below the tabs and scrolls inside its own box. It opens at 100% on the ALWAYS box, and moves to a new rule when one is added; Fit view in the zoom controls shows everything.                                                                                                                            |
+| The AI will read | The line of the picked block's rule, built on the server by `AiRuleLineBuilder::line()`.                                                                                                                                                                                                                                                                                                                                                                                    |
+| Colour mode      | Follows the app's light or dark theme, not the system setting.                                                                                                                                                                                                                                                                                                                                                                                                              |
 
 ### Editing and saving
 
@@ -103,19 +103,19 @@ Approved by the user on 2026-12-15.
 | The AI will read         | Built on the server by `AiRuleLineBuilder::line()`, also while typing: the panel asks for the line of the rule as it is on screen, a moment after the last key. Nothing is saved by that. There is one builder, so the preview and the prompt match. |
 | Header                   | "v4 is live", "Unsaved changes" with **Save draft**, or "Draft saved. Guests still get v4.". "Rules not updated" comes with Publish.                                                                                                                 |
 | The panel                | A kind badge and the block name as the title, a Locked badge, the guidance note once, the fields, and "The AI will read" pinned at the bottom.                                                                                                       |
-| Trigger panel            | A click on a trigger lists its rules in exit order. Each row has **Lock**, ↑ ↓ to move the rule, and **Delete**; on WHEN it also has the question. "The AI will read" shows the line of the row in focus. A click on an exit label picks that row.   |
+| Trigger panel            | A click on a trigger lists its rules in prompt order. Each row has **Lock** and **Delete**; on WHEN it also has the question. "The AI will read" shows the line of the row in focus. A click on an arrow from the trigger picks that row.            |
 
 ### Adding and deleting
 
 Approved by the user on 2026-12-15. Built in the commit after the save.
 
-| Part       | Rule                                                                                                                                                                                                                                                                                                                                                               |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| ADD list   | Step, IF and Merge, each with one line on what it does. NEED, TOOL and Chat channel join the list in their block commits. They go after the picked block, in its rule, on its first free exit. Otherwise the line under them says why not: "Pick a block first" or "{name} has no free exit".                                                                      |
-| New rule   | Only from a trigger panel. **+ Add rule** on ALWAYS adds a rule with one empty Step. **+ Add question** on WHEN adds a rule with an empty question and one empty Step. The Step is picked, ready to type.                                                                                                                                                          |
-| Arrows     | Drag from an exit to a block. An arrow from an exit that already has one moves it. A trigger exit can point only to a block of its own rule. An arrow to another rule, to the block itself or to a trigger is refused, with a message saying why.                                                                                                                  |
-| Rule order | A new rule goes last under its trigger. ↑ ↓ in the trigger panel move it; the prompt follows the exit order.                                                                                                                                                                                                                                                       |
-| Delete     | Pick a block or an arrow and press Delete, or use Delete in the panel. Deleting a block keeps its rule; the rule then fails a publish check until it has a first block again. **Delete** on a trigger panel row deletes the rule, after a confirm: "Delete the rule "asks about a wedding"? Its 4 blocks are removed from the draft." A trigger cannot be deleted. |
+| Part       | Rule                                                                                                                                                                                                                                                                                                                                                                                      |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ADD list   | Step, IF and Merge, each with one line on what it does. NEED, TOOL and Chat channel join the list in their block commits. They go after the picked block, in its rule, on its first free exit. With a rule picked in a trigger panel that has no first block, they become its first block. Otherwise the line under them says why not: "Pick a block first" or "{name} has no free exit". |
+| New rule   | Only from a trigger panel. **+ Add rule** on ALWAYS adds a rule with one empty Step, which is picked, ready to type. **+ Add question** on WHEN adds a rule with an empty question and one empty Step; the panel stays open with the cursor in the question. The Step sits under the trigger's lowest block, or under every block when that spot is taken.                                |
+| Arrows     | Drag from an exit to a block. An arrow from an exit that already has one moves it. An arrow from a trigger makes the block the first one of its own rule, so it can only go to a rule of that trigger. It cannot be deleted, only moved. An arrow to another rule or to the block itself is refused, with a message saying why. A trigger has no point to drop an arrow on.               |
+| Rule order | A new rule goes last under its trigger. The order cannot be changed, because each rule stands on its own.                                                                                                                                                                                                                                                                                 |
+| Delete     | Pick a block or an arrow and press Delete, or use Delete in the panel. Deleting a block keeps its rule; the rule then fails a publish check until it has a first block again. **Delete** on a trigger panel row deletes the rule, after a confirm: "Delete the rule "asks about a wedding"? Its 4 blocks are removed from the draft." A trigger cannot be deleted.                        |
 
 ### Prompt preview
 
@@ -162,7 +162,7 @@ The server runs these on Publish. A failed check names the block, and a click on
 
 A draft can be saved with these problems. Only Publish is refused.
 
-"Has no text" applies to Step and IF, and names the block's field. A check on a rule names its exit label and picks that row in the trigger panel. Merge has no text. The TOOL check is ready for when the tool block is built.
+"Has no text" applies to Step and IF, and names the block's field. A check on a rule names the question, or "New rule", and picks that row in the trigger panel. Merge has no text. The TOOL check is ready for when the tool block is built.
 
 ### Publishing
 

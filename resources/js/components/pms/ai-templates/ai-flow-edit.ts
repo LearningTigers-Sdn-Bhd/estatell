@@ -1,35 +1,54 @@
+import { blockExits } from '@/components/pms/ai-templates/ai-flow-blocks';
 import {
-    blockExits,
-    startKinds,
-} from '@/components/pms/ai-templates/ai-flow-blocks';
-import { startBlock } from '@/components/pms/ai-templates/ai-rule-payload';
+    FIRST_BLOCK_X,
+    ruleLabel,
+    rulesOf,
+    startArrow,
+    triggerLabels,
+} from '@/components/pms/ai-templates/ai-flow-triggers';
+import type { Trigger } from '@/components/pms/ai-templates/ai-flow-triggers';
 
 type Rule = App.Data.AiAssistant.AiRuleCanvasData;
 type Block = App.Data.AiAssistant.AiRuleBlockCanvasData;
 
 /** The kinds the ADD list offers now. NEED, TOOL and Chat channel come with their block commits. */
-export const addableKinds = ['always', 'when', 'if', 'step', 'merge'] as const;
+export const addableKinds = ['step', 'if', 'merge'] as const;
 
 export type AddableKind = (typeof addableKinds)[number];
 
 export const kindLabels = new Map<AddableKind, string>([
-    ['always', 'Always'],
-    ['when', 'When'],
-    ['if', 'If'],
     ['step', 'Step'],
+    ['if', 'If'],
     ['merge', 'Merge'],
 ]);
 
+/**
+ * What the side panel shows: a block, an arrow, or a trigger with one of its rules picked or none.
+ */
+export type Picked =
+    | { type: 'block'; blockId: number }
+    | { type: 'arrow'; arrowId: number }
+    | { type: 'trigger'; trigger: Trigger; ruleKey: string | null };
+
 /** A change to the rules, or the reason it was refused. `notice` says what else happened, such as an added Merge. */
 export type EditResult =
-    | { rules: Rule[]; pickedBlockId?: number; notice?: string }
+    | { rules: Rule[]; picked?: Picked; notice?: string }
     | { refusal: string };
+
+/** Where an arrow starts: an exit of a block, or a trigger. */
+export type ArrowStart =
+    | { blockId: number; exit: string }
+    | { trigger: Trigger };
 
 /** How far a new block sits to the right of the block it follows. */
 const STEP_X = 320;
 
 /** How far apart blocks sit from top to bottom. */
 const STEP_Y = 120;
+
+/** Closer than this to a block, a new one would cover it. */
+const BLOCK_WIDTH = 280;
+const BLOCK_HEIGHT = 110;
 
 /**
  * A new id below every id on screen. Saved rows have positive ids; new ones are negative until the save, where the
@@ -79,16 +98,28 @@ export function freeExits(rule: Rule, block: Block): string[] {
     );
 }
 
-/** Why IF, Step or Merge cannot be added after the picked block, or null when they can. */
+/** Why Step, If or Merge cannot be added at the picked place, or null when they can. */
 export function addAfterRefusal(
     rules: Rule[],
-    pickedBlockId: number | null,
+    picked: Picked | null,
 ): string | null {
-    const rule =
-        pickedBlockId === null ? undefined : ruleOf(rules, pickedBlockId);
-    const block = rule?.blocks.find(
-        (candidate) => candidate.id === pickedBlockId,
-    );
+    if (picked?.type === 'trigger') {
+        const rule = rules.find(
+            (candidate) => candidate.key === picked.ruleKey,
+        );
+
+        if (!rule) {
+            return 'Pick a block first';
+        }
+
+        return startArrow(rule)
+            ? `"${ruleLabel(rule)}" has no free exit`
+            : null;
+    }
+
+    const blockId = picked?.type === 'block' ? picked.blockId : null;
+    const rule = blockId === null ? undefined : ruleOf(rules, blockId);
+    const block = rule?.blocks.find((candidate) => candidate.id === blockId);
 
     if (!rule || !block) {
         return 'Pick a block first';
@@ -105,71 +136,116 @@ export function addAfterRefusal(
     return null;
 }
 
-/**
- * ALWAYS or WHEN: a new rule, last under its trigger, under the lowest block. An Always rule comes with an empty Step to
- * type in; a When rule starts with its question.
- */
-export function addRule(
+/** Under the lowest block of the rule's trigger, or under every block when a block is already there. */
+function firstBlockSpot(
     rules: Rule[],
-    kind: 'always' | 'when',
-    key: string,
-): EditResult {
+    trigger: string,
+): { x: number; y: number } {
     const blocks = rules.flatMap((rule) => rule.blocks);
-    const ruleId = nextId(rules);
-    const startId = ruleId - 1;
-    const stepId = ruleId - 2;
-    const x = blocks.length === 0 ? 0 : Math.min(...blocks.map((b) => b.x));
-    const y =
-        blocks.length === 0 ? 0 : Math.max(...blocks.map((b) => b.y)) + STEP_Y;
-    const start = startBlock(startId, kind, null, x, y);
+    const own = rulesOf(rules, trigger as Trigger).flatMap(
+        (rule) => rule.blocks,
+    );
+    const below = (group: Block[]) =>
+        group.length === 0
+            ? 0
+            : Math.max(...group.map((block) => block.y)) + STEP_Y;
+    const y = below(own.length === 0 ? blocks : own);
+    const taken = blocks.some(
+        (block) =>
+            Math.abs(block.x - FIRST_BLOCK_X) < BLOCK_WIDTH &&
+            Math.abs(block.y - y) < BLOCK_HEIGHT,
+    );
+
+    return { x: FIRST_BLOCK_X, y: taken ? below(blocks) : y };
+}
+
+/** Puts a new block after the rule's trigger. */
+function withFirstBlock(
+    rules: Rule[],
+    rule: Rule,
+    kind: AddableKind,
+): { rules: Rule[]; blockId: number } {
+    const blockId = nextId(rules);
+    const { x, y } = firstBlockSpot(rules, rule.trigger);
 
     return {
-        rules: [
-            ...rules,
-            {
-                id: ruleId,
-                key,
-                trigger: kind,
-                question: null,
-                position:
-                    Math.max(0, ...rules.map((rule) => rule.position)) + 1,
-                isLocked: false,
-                line: null,
-                blocks:
-                    kind === 'always'
-                        ? [start, newBlock(stepId, 'step', x + STEP_X, y)]
-                        : [start],
-                arrows:
-                    kind === 'always'
-                        ? [
-                              {
-                                  id: ruleId - 3,
-                                  fromBlockId: startId,
-                                  exit: 'next',
-                                  toBlockId: stepId,
-                              },
-                          ]
-                        : [],
-            },
-        ],
-        pickedBlockId: kind === 'always' ? stepId : startId,
+        rules: replaceRule(rules, {
+            ...rule,
+            blocks: [...rule.blocks, newBlock(blockId, kind, x, y)],
+            arrows: [
+                ...rule.arrows,
+                {
+                    id: blockId - 1,
+                    fromBlockId: null,
+                    exit: 'start',
+                    toBlockId: blockId,
+                },
+            ],
+        }),
+        blockId,
     };
 }
 
-/** IF, Step or Merge after the picked block, in its rule, on its first free exit. */
+/**
+ * A new rule with one empty Step, last under its trigger. An Always rule picks the Step, to type in; a When rule picks
+ * its row in the trigger panel, to type the question first.
+ */
+export function addRule(
+    rules: Rule[],
+    trigger: Trigger,
+    key: string,
+): EditResult {
+    const rule: Rule = {
+        id: nextId(rules),
+        key,
+        trigger,
+        question: null,
+        position: Math.max(0, ...rules.map((other) => other.position)) + 1,
+        isLocked: false,
+        line: null,
+        blocks: [],
+        arrows: [],
+    };
+    const added = withFirstBlock([...rules, rule], rule, 'step');
+
+    return {
+        rules: added.rules,
+        picked:
+            trigger === 'always'
+                ? { type: 'block', blockId: added.blockId }
+                : { type: 'trigger', trigger, ruleKey: key },
+    };
+}
+
+/**
+ * Step, If or Merge after the picked block, in its rule, on its first free exit; or as the first block of the picked
+ * rule.
+ */
 export function addAfter(
     rules: Rule[],
-    pickedBlockId: number | null,
-    kind: 'if' | 'step' | 'merge',
+    picked: Picked | null,
+    kind: AddableKind,
 ): EditResult {
-    const refusal = addAfterRefusal(rules, pickedBlockId);
+    const refusal = addAfterRefusal(rules, picked);
 
-    if (refusal !== null || pickedBlockId === null) {
+    if (refusal !== null || picked === null || picked.type === 'arrow') {
         return { refusal: refusal ?? 'Pick a block first' };
     }
 
-    const rule = ruleOf(rules, pickedBlockId)!;
-    const from = rule.blocks.find((block) => block.id === pickedBlockId)!;
+    if (picked.type === 'trigger') {
+        const rule = rules.find(
+            (candidate) => candidate.key === picked.ruleKey,
+        )!;
+        const added = withFirstBlock(rules, rule, kind);
+
+        return {
+            rules: added.rules,
+            picked: { type: 'block', blockId: added.blockId },
+        };
+    }
+
+    const rule = ruleOf(rules, picked.blockId)!;
+    const from = rule.blocks.find((block) => block.id === picked.blockId)!;
     const exit = freeExits(rule, from)[0];
     const exitIndex = (blockExits.get(from.kind) ?? []).indexOf(exit);
     const blockId = nextId(rules);
@@ -196,25 +272,28 @@ export function addAfter(
                 },
             ],
         }),
-        pickedBlockId: blockId,
+        picked: { type: 'block', blockId },
     };
 }
 
 /**
- * Draws an arrow from a block's exit to another block of the same rule. An arrow already on that exit moves. A block
- * takes one arrow in: a second arrow joins the Merge in front of it, or a Merge is added there.
+ * Draws an arrow from a block's exit to a block of the same rule, or from a trigger to the block that becomes the first
+ * one of its own rule. An arrow already on that exit moves, and so does the rule's arrow from its trigger. A block takes one arrow in: a second arrow joins the Merge in front of it, or a Merge is added there.
  */
 export function connect(
     rules: Rule[],
-    fromBlockId: number,
-    exit: string,
+    start: ArrowStart,
     toBlockId: number,
 ): EditResult {
-    const rule = ruleOf(rules, fromBlockId);
-    const from = rule?.blocks.find((block) => block.id === fromBlockId);
+    const fromBlockId = 'blockId' in start ? start.blockId : null;
+    const exit = 'blockId' in start ? start.exit : 'start';
+    const rule =
+        'blockId' in start
+            ? ruleOf(rules, start.blockId)
+            : ruleOf(rules, toBlockId);
     const to = rule?.blocks.find((block) => block.id === toBlockId);
 
-    if (!rule || !from) {
+    if (!rule) {
         return { refusal: 'That block is no longer on the canvas.' };
     }
 
@@ -225,18 +304,26 @@ export function connect(
         };
     }
 
-    if (from.id === to.id) {
+    if ('trigger' in start) {
+        if (rule.trigger !== start.trigger) {
+            const own = triggerLabels[rule.trigger as Trigger];
+
+            return {
+                refusal: `"${to.name}" is in a rule of ${own}. Draw its arrow from ${own}.`,
+            };
+        }
+
+        if (startArrow(rule)?.toBlockId === to.id) {
+            return { rules };
+        }
+    }
+
+    if (fromBlockId === to.id) {
         return { refusal: 'A block cannot point to itself.' };
     }
 
-    if (startKinds.includes(to.kind)) {
-        return {
-            refusal: `"${to.name}" starts a rule, so no arrow can point to it.`,
-        };
-    }
-
     const arrows = rule.arrows.filter(
-        (arrow) => !(arrow.fromBlockId === from.id && arrow.exit === exit),
+        (arrow) => !(arrow.fromBlockId === fromBlockId && arrow.exit === exit),
     );
     const incoming = arrows.find((arrow) => arrow.toBlockId === to.id);
     const id = nextId(rules);
@@ -247,7 +334,7 @@ export function connect(
                 ...rule,
                 arrows: [
                     ...arrows,
-                    { id, fromBlockId: from.id, exit, toBlockId: to.id },
+                    { id, fromBlockId, exit, toBlockId: to.id },
                 ],
             }),
         };
@@ -263,7 +350,7 @@ export function connect(
                 ...rule,
                 arrows: [
                     ...arrows,
-                    { id, fromBlockId: from.id, exit, toBlockId: before.id },
+                    { id, fromBlockId, exit, toBlockId: before.id },
                 ],
             }),
         };
@@ -289,7 +376,7 @@ export function connect(
                 ),
                 {
                     id: mergeId - 1,
-                    fromBlockId: from.id,
+                    fromBlockId,
                     exit,
                     toBlockId: mergeId,
                 },
@@ -305,7 +392,7 @@ export function connect(
     };
 }
 
-/** Removes a block that does not start its rule, with the arrows into and out of it. */
+/** Removes a block, with the arrows into and out of it. */
 export function deleteBlock(rules: Rule[], blockId: number): Rule[] {
     const rule = ruleOf(rules, blockId);
 
@@ -323,7 +410,7 @@ export function deleteBlock(rules: Rule[], blockId: number): Rule[] {
     });
 }
 
-/** Removes a whole rule, which is what deleting its start box means. */
+/** Removes a whole rule with its blocks. */
 export function deleteRule(rules: Rule[], key: string): Rule[] {
     return rules.filter((rule) => rule.key !== key);
 }

@@ -1,18 +1,18 @@
-import { Info, MousePointerClick, Trash2 } from 'lucide-react';
-import { toRulePayload } from '@/components/pms/ai-templates/ai-rule-payload';
-import { useRuleLinePreview } from '@/components/pms/ai-templates/use-rule-line-preview';
+import { MousePointerClick, Trash2 } from 'lucide-react';
+import {
+    AiGuidanceNote,
+    AiLinePreview,
+} from '@/components/pms/ai-templates/ai-panel-parts';
+import { exitLabels } from '@/components/pms/ai-templates/ai-flow-blocks';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
 import {
     Field,
-    FieldContent,
     FieldDescription,
     FieldError,
     FieldLabel,
 } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
 
 type Rule = App.Data.AiAssistant.AiRuleCanvasData;
@@ -23,14 +23,6 @@ const wordingFields = new Map<
     string,
     { label: string; placeholder: string; help: string }
 >([
-    [
-        'when',
-        {
-            label: 'When the guest…',
-            placeholder: 'e.g. asks about a wedding or an event',
-            help: 'Write what the guest wants, not their exact words.',
-        },
-    ],
     [
         'if',
         {
@@ -59,46 +51,15 @@ type Props = {
     /** Errors of a refused save for this rule and block: `rule` and the block's `name` and `wording`. */
     errors: { rule?: string; name?: string; wording?: string };
     onBlockChange: (changes: { name?: string; wording?: string }) => void;
-    onLockChange: (isLocked: boolean) => void;
-    /** Deletes the picked block, or its whole rule when the block starts it (after a confirm). */
     onDelete: () => void;
     /** The picked arrow, when an arrow is picked instead of a block. */
     arrow: { from: string; exit: string; to: string } | null;
     onDeleteArrow: () => void;
 };
 
-function LinePreview({
-    rule,
-    savedRule,
-    previewUrl,
-}: Pick<Props, 'savedRule' | 'previewUrl'> & { rule: Rule }) {
-    const { line, updating } = useRuleLinePreview(
-        previewUrl,
-        toRulePayload(rule),
-        savedRule && { rule: toRulePayload(savedRule), line: savedRule.line },
-    );
-
-    return (
-        <div className="flex flex-col gap-1 rounded-lg bg-muted p-3 text-sm">
-            <span className="flex items-center gap-2 font-medium">
-                The AI will read
-                {updating && <Spinner className="size-3.5" />}
-            </span>
-            {line ? (
-                <p className="whitespace-pre-wrap">{line}</p>
-            ) : (
-                <p className="text-muted-foreground">
-                    Nothing yet. This rule's blocks are not filled in or
-                    connected in a way the AI can read.
-                </p>
-            )}
-        </div>
-    );
-}
-
 /**
- * The side panel of the AI template canvas: the picked block's fields, the lock of its rule, and the line the AI reads,
- * pinned at the bottom. See docs/35-ai-assistant/08-ai-templates-admin.md#editing-and-saving.
+ * The side panel of the AI template canvas: the picked block's fields or the picked arrow, and the line the AI reads, pinned at
+ * the bottom. A trigger has its own panel (ai-trigger-panel.tsx). See docs/35-ai-assistant/08-ai-templates-admin.md#editing-and-saving.
  */
 export function AiBlockPanel({
     rule,
@@ -107,14 +68,11 @@ export function AiBlockPanel({
     previewUrl,
     errors,
     onBlockChange,
-    onLockChange,
     onDelete,
     arrow,
     onDeleteArrow,
 }: Props) {
     const wording = block ? wordingFields.get(block.kind) : undefined;
-    const startsRule = block?.kind === 'always' || block?.kind === 'when';
-    const showsName = block?.kind !== 'merge' && !startsRule;
 
     return (
         <aside className="flex w-80 shrink-0 flex-col border-l">
@@ -135,14 +93,7 @@ export function AiBlockPanel({
                             </h2>
                         </div>
 
-                        <p className="flex gap-2 text-xs text-muted-foreground">
-                            <Info
-                                aria-hidden
-                                className="mt-0.5 size-3.5 shrink-0"
-                            />
-                            The AI follows these rules as guidance. Prices,
-                            rooms and bookings are always checked by Estatell.
-                        </p>
+                        <AiGuidanceNote />
 
                         {errors.rule && (
                             <p className="text-sm text-destructive">
@@ -156,37 +107,28 @@ export function AiBlockPanel({
                             </p>
                         ) : (
                             <>
-                                {block.kind === 'always' && (
-                                    <p className="text-sm text-muted-foreground">
-                                        Applies to every reply. Write what the
-                                        AI must do in the blocks after it.
-                                    </p>
-                                )}
-
-                                {showsName && (
-                                    <Field data-invalid={!!errors.name}>
-                                        <FieldLabel htmlFor="ai-block-name">
-                                            Name on the canvas
-                                        </FieldLabel>
-                                        <Input
-                                            id="ai-block-name"
-                                            placeholder="e.g. Asks about weddings"
-                                            maxLength={100}
-                                            value={block.name}
-                                            onChange={(event) =>
-                                                onBlockChange({
-                                                    name: event.target.value,
-                                                })
-                                            }
-                                            aria-invalid={!!errors.name}
-                                        />
-                                        <FieldDescription>
-                                            Only admins see this. The AI does
-                                            not read it.
-                                        </FieldDescription>
-                                        <FieldError>{errors.name}</FieldError>
-                                    </Field>
-                                )}
+                                <Field data-invalid={!!errors.name}>
+                                    <FieldLabel htmlFor="ai-block-name">
+                                        Name on the canvas
+                                    </FieldLabel>
+                                    <Input
+                                        id="ai-block-name"
+                                        placeholder="e.g. Suggest breakfast"
+                                        maxLength={100}
+                                        value={block.name}
+                                        onChange={(event) =>
+                                            onBlockChange({
+                                                name: event.target.value,
+                                            })
+                                        }
+                                        aria-invalid={!!errors.name}
+                                    />
+                                    <FieldDescription>
+                                        Only admins see this. The AI does not
+                                        read it.
+                                    </FieldDescription>
+                                    <FieldError>{errors.name}</FieldError>
+                                </Field>
 
                                 {wording ? (
                                     <Field data-invalid={!!errors.wording}>
@@ -214,33 +156,9 @@ export function AiBlockPanel({
                                         </FieldError>
                                     </Field>
                                 ) : (
-                                    !startsRule && (
-                                        <p className="text-sm text-muted-foreground">
-                                            This block is edited in a later
-                                            step.
-                                        </p>
-                                    )
-                                )}
-
-                                {startsRule && (
-                                    <Field orientation="horizontal">
-                                        <Checkbox
-                                            id="ai-rule-locked"
-                                            checked={rule.isLocked}
-                                            onCheckedChange={(checked) =>
-                                                onLockChange(checked === true)
-                                            }
-                                        />
-                                        <FieldContent>
-                                            <FieldLabel htmlFor="ai-rule-locked">
-                                                Lock this rule
-                                            </FieldLabel>
-                                            <FieldDescription>
-                                                Properties use this rule as it
-                                                is and cannot change it.
-                                            </FieldDescription>
-                                        </FieldContent>
-                                    </Field>
+                                    <p className="text-sm text-muted-foreground">
+                                        This block is edited in a later step.
+                                    </p>
                                 )}
                             </>
                         )}
@@ -251,7 +169,7 @@ export function AiBlockPanel({
                             onClick={onDelete}
                         >
                             <Trash2 data-icon="inline-start" />
-                            {startsRule ? 'Delete rule' : 'Delete block'}
+                            Delete block
                         </Button>
                     </>
                 ) : arrow ? (
@@ -261,8 +179,9 @@ export function AiBlockPanel({
                         </Badge>
                         <p>
                             From "{arrow.from}"
-                            {arrow.exit !== 'next' && ` (${arrow.exit})`} to "
-                            {arrow.to}".
+                            {exitLabels[arrow.exit] &&
+                                ` (${exitLabels[arrow.exit]})`}{' '}
+                            to "{arrow.to}".
                         </p>
                         <Button
                             variant="outline"
@@ -275,18 +194,11 @@ export function AiBlockPanel({
                     </div>
                 ) : (
                     <>
-                        <p className="flex gap-2 text-xs text-muted-foreground">
-                            <Info
-                                aria-hidden
-                                className="mt-0.5 size-3.5 shrink-0"
-                            />
-                            The AI follows these rules as guidance. Prices,
-                            rooms and bookings are always checked by Estatell.
-                        </p>
+                        <AiGuidanceNote />
                         <p className="flex items-center gap-2 text-sm text-muted-foreground">
                             <MousePointerClick aria-hidden className="size-4" />
                             Pick a block to edit it, or add one from the list on
-                            the left.
+                            the left. Pick Always or When to add a rule.
                         </p>
                     </>
                 )}
@@ -294,7 +206,7 @@ export function AiBlockPanel({
 
             {rule && block && (
                 <div className="border-t p-4">
-                    <LinePreview
+                    <AiLinePreview
                         key={rule.key}
                         rule={rule}
                         savedRule={savedRule}

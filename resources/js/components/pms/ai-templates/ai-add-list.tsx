@@ -1,41 +1,26 @@
-import {
-    CircleDot,
-    GitBranch,
-    GitMerge,
-    MessageCircleQuestion,
-    MoveRight,
-} from 'lucide-react';
+import { GitBranch, GitMerge, MoveRight } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { AddableKind } from '@/components/pms/ai-templates/ai-flow-edit';
 import {
     addableKinds,
     kindLabels,
 } from '@/components/pms/ai-templates/ai-flow-edit';
-import { cn } from '@/lib/utils';
 
 const kindHelp = new Map<AddableKind, { icon: LucideIcon; text: string }>([
-    ['always', { icon: CircleDot, text: 'A new rule for every reply' }],
-    [
-        'when',
-        {
-            icon: MessageCircleQuestion,
-            text: 'A new rule for one kind of question',
-        },
-    ],
-    ['if', { icon: GitBranch, text: 'A choice, with Yes and Else' }],
     ['step', { icon: MoveRight, text: 'What the AI should do' }],
+    ['if', { icon: GitBranch, text: 'A choice, with Yes and Else' }],
     ['merge', { icon: GitMerge, text: 'Joins arrows into one' }],
 ]);
 
 /**
- * The ADD column of the AI template canvas. Always and When start a new rule; If, Step and Merge go after the picked
- * block. See docs/35-ai-assistant/08-ai-templates-admin.md#adding-and-deleting.
+ * The ADD column of the AI template canvas. Each block goes after the picked block, or first in a picked rule that has
+ * no first block. New rules are added in the trigger panel. See docs/35-ai-assistant/08-ai-templates-admin.md#adding-and-deleting.
  */
 export function AiAddList({
     addAfterRefusal,
     onAdd,
 }: {
-    /** Why If, Step and Merge cannot be added now, or null when they can. */
+    /** Why nothing can be added now, or null when they can. */
     addAfterRefusal: string | null;
     onAdd: (kind: AddableKind) => void;
 }) {
@@ -49,20 +34,14 @@ export function AiAddList({
             </span>
             {addableKinds.map((kind) => {
                 const { icon: Icon, text } = kindHelp.get(kind)!;
-                const refusal =
-                    kind === 'always' || kind === 'when'
-                        ? null
-                        : addAfterRefusal;
 
                 return (
                     <button
                         key={kind}
                         type="button"
-                        disabled={refusal !== null}
+                        disabled={addAfterRefusal !== null}
                         onClick={() => onAdd(kind)}
-                        className={cn(
-                            'flex items-start gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-muted disabled:pointer-events-none disabled:opacity-50',
-                        )}
+                        className="flex items-start gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-muted disabled:pointer-events-none disabled:opacity-50"
                     >
                         <Icon
                             aria-hidden
@@ -73,7 +52,7 @@ export function AiAddList({
                                 {kindLabels.get(kind)}
                             </span>
                             <span className="text-xs text-muted-foreground">
-                                {refusal ?? text}
+                                {addAfterRefusal ?? text}
                             </span>
                         </span>
                     </button>

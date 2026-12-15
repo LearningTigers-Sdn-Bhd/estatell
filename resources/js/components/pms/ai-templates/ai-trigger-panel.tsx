@@ -1,0 +1,217 @@
+import { Plus, Trash2 } from 'lucide-react';
+import { useEffect, useRef } from 'react';
+import {
+    ruleLabel,
+    rulesOf,
+} from '@/components/pms/ai-templates/ai-flow-triggers';
+import type { Trigger } from '@/components/pms/ai-templates/ai-flow-triggers';
+import {
+    AiGuidanceNote,
+    AiLinePreview,
+} from '@/components/pms/ai-templates/ai-panel-parts';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Field, FieldError, FieldLabel } from '@/components/ui/field';
+import { Textarea } from '@/components/ui/textarea';
+import { cn } from '@/lib/utils';
+
+type Rule = App.Data.AiAssistant.AiRuleCanvasData;
+
+type RowErrors = { rule?: string; question?: string };
+
+type RowProps = {
+    rule: Rule;
+    isPicked: boolean;
+    errors: RowErrors;
+    onPick: () => void;
+    onChange: (changes: { question?: string; isLocked?: boolean }) => void;
+    onDelete: () => void;
+};
+
+function TriggerRuleRow({
+    rule,
+    isPicked,
+    errors,
+    onPick,
+    onChange,
+    onDelete,
+}: RowProps) {
+    const row = useRef<HTMLLIElement>(null);
+    const question = useRef<HTMLTextAreaElement>(null);
+    const label = ruleLabel(rule);
+    const questionId = `ai-rule-question-${rule.key}`;
+    const lockId = `ai-rule-lock-${rule.key}`;
+
+    // Picked from the canvas, a publish problem or "Add question": show the row and put the cursor in its question.
+    useEffect(() => {
+        if (isPicked && !row.current?.contains(document.activeElement)) {
+            row.current?.scrollIntoView({ block: 'nearest' });
+            question.current?.focus();
+        }
+    }, [isPicked]);
+
+    return (
+        <li
+            ref={row}
+            onFocus={onPick}
+            onClick={onPick}
+            className={cn(
+                'flex flex-col gap-2 rounded-lg border p-3',
+                isPicked && 'ring-2 ring-ring',
+            )}
+        >
+            {rule.trigger === 'when' ? (
+                <Field data-invalid={!!errors.question}>
+                    <FieldLabel htmlFor={questionId} className="sr-only">
+                        When the guest…
+                    </FieldLabel>
+                    <Textarea
+                        ref={question}
+                        id={questionId}
+                        rows={2}
+                        maxLength={1000}
+                        placeholder="e.g. asks about a wedding or an event"
+                        value={rule.question ?? ''}
+                        onChange={(event) =>
+                            onChange({ question: event.target.value })
+                        }
+                        aria-invalid={!!errors.question}
+                    />
+                    <FieldError>{errors.question}</FieldError>
+                </Field>
+            ) : (
+                <span className="text-sm font-medium break-words">{label}</span>
+            )}
+
+            {errors.rule && (
+                <p className="text-sm text-destructive">{errors.rule}</p>
+            )}
+
+            <div className="flex items-center gap-1">
+                <Field orientation="horizontal" className="w-auto flex-1">
+                    <Checkbox
+                        id={lockId}
+                        checked={rule.isLocked}
+                        onCheckedChange={(checked) =>
+                            onChange({ isLocked: checked === true })
+                        }
+                    />
+                    <FieldLabel htmlFor={lockId}>Lock</FieldLabel>
+                </Field>
+                <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    className="text-destructive"
+                    aria-label={`Delete the rule "${label}"`}
+                    onClick={onDelete}
+                >
+                    <Trash2 />
+                </Button>
+            </div>
+        </li>
+    );
+}
+
+/**
+ * The side panel of a trigger: its rules in prompt order, each with its question (on WHEN), lock and delete, and
+ * the line of the picked rule. See docs/35-ai-assistant/08-ai-templates-admin.md#editing-and-saving.
+ */
+export function AiTriggerPanel({
+    trigger,
+    rules,
+    savedRules,
+    pickedRuleKey,
+    previewUrl,
+    errorsFor,
+    onPickRule,
+    onAdd,
+    onChange,
+    onDelete,
+}: {
+    trigger: Trigger;
+    rules: Rule[];
+    savedRules: Rule[];
+    pickedRuleKey: string | null;
+    previewUrl: string;
+    /** Errors of a refused save for one rule. */
+    errorsFor: (rule: Rule) => RowErrors;
+    onPickRule: (key: string) => void;
+    onAdd: () => void;
+    onChange: (
+        key: string,
+        changes: { question?: string; isLocked?: boolean },
+    ) => void;
+    onDelete: (rule: Rule) => void;
+}) {
+    const rows = rulesOf(rules, trigger);
+    const pickedRule = rows.find((rule) => rule.key === pickedRuleKey);
+
+    return (
+        <aside className="flex w-80 shrink-0 flex-col border-l">
+            <div className="relative flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
+                <div className="flex flex-col gap-2">
+                    <Badge variant="outline">Trigger</Badge>
+                    <h2 className="text-base font-medium">
+                        {trigger === 'always' ? 'Always' : 'When the guest…'}
+                    </h2>
+                    <p className="text-sm text-muted-foreground">
+                        {trigger === 'always'
+                            ? 'Rules here apply to every reply.'
+                            : 'Write what the guest wants, not their exact words.'}
+                    </p>
+                </div>
+
+                <AiGuidanceNote />
+
+                {rows.length > 0 && (
+                    <>
+                        <p className="text-xs text-muted-foreground">
+                            Properties use a locked rule as it is and cannot
+                            change it.
+                        </p>
+                        <ol className="flex flex-col gap-2">
+                            {rows.map((rule) => (
+                                <TriggerRuleRow
+                                    key={rule.key}
+                                    rule={rule}
+                                    isPicked={rule.key === pickedRuleKey}
+                                    errors={errorsFor(rule)}
+                                    onPick={() => onPickRule(rule.key)}
+                                    onChange={(changes) =>
+                                        onChange(rule.key, changes)
+                                    }
+                                    onDelete={() => onDelete(rule)}
+                                />
+                            ))}
+                        </ol>
+                    </>
+                )}
+
+                <Button
+                    variant="outline"
+                    className="self-start"
+                    onClick={onAdd}
+                >
+                    <Plus data-icon="inline-start" />
+                    {trigger === 'always' ? 'Add rule' : 'Add question'}
+                </Button>
+            </div>
+
+            {pickedRule && (
+                <div className="border-t p-4">
+                    <AiLinePreview
+                        key={pickedRule.key}
+                        rule={pickedRule}
+                        savedRule={
+                            savedRules.find(
+                                (rule) => rule.key === pickedRule.key,
+                            ) ?? null
+                        }
+                        previewUrl={previewUrl}
+                    />
+                </div>
+            )}
+        </aside>
+    );
+}

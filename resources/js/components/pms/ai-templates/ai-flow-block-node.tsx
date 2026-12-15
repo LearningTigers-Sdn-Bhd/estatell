@@ -4,7 +4,6 @@ import { Lock } from 'lucide-react';
 import {
     exitLabels,
     isDrawnKind,
-    startKinds,
 } from '@/components/pms/ai-templates/ai-flow-blocks';
 import { cn } from '@/lib/utils';
 
@@ -17,7 +16,7 @@ export type AiFlowBlockNode = Node<
     'block'
 >;
 
-/** One block on the AI template canvas: its kind, its name and the start of its wording. Read only for now. */
+/** One block on the AI template canvas: its kind, its name and the start of its wording. */
 export function AiFlowBlockNodeView({
     data,
     selected,
@@ -33,9 +32,7 @@ export function AiFlowBlockNodeView({
                 selected && 'ring-2 ring-ring',
             )}
         >
-            {!startKinds.includes(block.kind) && (
-                <Handle type="target" position={Position.Left} />
-            )}
+            <Handle type="target" position={Position.Left} />
             <div className="flex items-center justify-between gap-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">
                 <span>{block.kindLabel}</span>
                 {isLocked && (
