@@ -1,5 +1,5 @@
 import { Head, router } from '@inertiajs/react';
-import { CircleAlert, Save, Workflow } from 'lucide-react';
+import { CircleAlert, Rocket, Save, Workflow } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { AiAddList } from '@/components/pms/ai-templates/ai-add-list';
 import { AiBlockPanel } from '@/components/pms/ai-templates/ai-block-panel';
@@ -36,7 +36,12 @@ import { Spinner } from '@/components/ui/spinner';
 import { toast } from '@/components/ui/toast';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { dashboard } from '@/routes/admin';
-import { index, linePreview, show } from '@/routes/admin/ai-templates';
+import {
+    index,
+    linePreview,
+    publish as publishRoute,
+    show,
+} from '@/routes/admin/ai-templates';
 import { update as saveDraft } from '@/routes/admin/ai-templates/draft';
 
 type Template = App.Data.AiAssistant.AiTemplateCanvasData;
@@ -58,6 +63,31 @@ function versionState(template: Template, dirty: boolean): string {
     }
 
     return `v${template.liveNumber} is live.`;
+}
+
+/** What a publish reaches, for the confirm. */
+function publishImpact(template: Template): string {
+    if (template.propertyCount === 0) {
+        return 'No property uses this template yet.';
+    }
+
+    const properties =
+        template.propertyCount === 1
+            ? '1 property'
+            : `${template.propertyCount} properties`;
+    const rest =
+        'The other changes wait until you apply them to each property.';
+
+    if (template.lockedChanges === 0) {
+        return `No locked rule changes for the ${properties} on it. ${rest}`;
+    }
+
+    const rules =
+        template.lockedChanges === 1
+            ? '1 locked rule changes'
+            : `${template.lockedChanges} locked rules change`;
+
+    return `${rules} now for ${properties}. ${rest}`;
 }
 
 /** Changes one block of the rules, wherever it is. */
@@ -86,6 +116,11 @@ function AiTemplateEditor({ template }: { template: Template }) {
     const [savedFirst, setSavedFirst] = useState<string | null>(null);
     const [pickedArrowId, setPickedArrowId] = useState<number | null>(null);
     const [ruleToDelete, setRuleToDelete] = useState<Rule | null>(null);
+    const [confirmingPublish, setConfirmingPublish] = useState(false);
+    const [publishing, setPublishing] = useState(false);
+    const [publishProblems, setPublishProblems] = useState<
+        { blockId: number; message: string }[]
+    >([]);
     const dirty = useMemo(
         () => JSON.stringify(rules) !== JSON.stringify(template.rules),
         [rules, template.rules],
@@ -206,7 +241,39 @@ function AiTemplateEditor({ template }: { template: Template }) {
         );
     }
 
+    function publish() {
+        router.post(
+            publishRoute.url(template.id),
+            { draft_updated_at: template.draftUpdatedAt },
+            {
+                preserveScroll: true,
+                preserveState: true,
+                onStart: () => setPublishing(true),
+                onFinish: () => {
+                    setPublishing(false);
+                    setConfirmingPublish(false);
+                },
+                onSuccess: () => setPublishProblems([]),
+                onError: (refused) => {
+                    if (refused.draft) {
+                        setSavedFirst(refused.draft);
+
+                        return;
+                    }
+
+                    setPublishProblems(
+                        Object.entries(refused).map(([key, message]) => ({
+                            blockId: Number(key.replace('block_', '')),
+                            message,
+                        })),
+                    );
+                },
+            },
+        );
+    }
+
     const firstError = Object.values(errors)[0];
+    const nextNumber = (template.liveNumber ?? 0) + 1;
 
     return (
         <div className="flex min-h-0 flex-1 flex-col gap-4 p-4">
@@ -215,7 +282,7 @@ function AiTemplateEditor({ template }: { template: Template }) {
                 title={template.name}
                 description={versionState(template, dirty)}
                 actions={
-                    dirty && (
+                    dirty ? (
                         <Button
                             onClick={save}
                             disabled={saving}
@@ -228,6 +295,13 @@ function AiTemplateEditor({ template }: { template: Template }) {
                             )}
                             Save draft
                         </Button>
+                    ) : (
+                        template.showsDraft && (
+                            <Button onClick={() => setConfirmingPublish(true)}>
+                                <Rocket data-icon="inline-start" />
+                                Publish
+                            </Button>
+                        )
                     )
                 }
             />
@@ -238,6 +312,28 @@ function AiTemplateEditor({ template }: { template: Template }) {
                     <AlertTitle>The draft was not saved</AlertTitle>
                     <AlertDescription>
                         {firstError} Fix it and save again.
+                    </AlertDescription>
+                </Alert>
+            )}
+
+            {publishProblems.length > 0 && (
+                <Alert variant="destructive">
+                    <CircleAlert />
+                    <AlertTitle>Not published. Fix these first:</AlertTitle>
+                    <AlertDescription>
+                        <ul className="flex flex-col gap-1">
+                            {publishProblems.map((problem) => (
+                                <li key={problem.blockId}>
+                                    <Button
+                                        variant="link"
+                                        className="h-auto p-0 text-left whitespace-normal"
+                                        onClick={() => pick(problem.blockId)}
+                                    >
+                                        {problem.message}
+                                    </Button>
+                                </li>
+                            ))}
+                        </ul>
                     </AlertDescription>
                 </Alert>
             )}
@@ -376,6 +472,35 @@ function AiTemplateEditor({ template }: { template: Template }) {
                         </AlertDialogFooter>
                     </AlertDialogContent>
                 )}
+            </AlertDialog>
+
+            <AlertDialog
+                open={confirmingPublish}
+                onOpenChange={(open) => !open && setConfirmingPublish(false)}
+            >
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>
+                            Publish {template.name} v{nextNumber}?
+                        </AlertDialogTitle>
+                        <AlertDialogDescription>
+                            {publishImpact(template)}
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel disabled={publishing}>
+                            Cancel
+                        </AlertDialogCancel>
+                        <Button
+                            onClick={publish}
+                            disabled={publishing}
+                            focusableWhenDisabled
+                        >
+                            {publishing && <Spinner data-icon="inline-start" />}
+                            Publish
+                        </Button>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
             </AlertDialog>
 
             <AlertDialog

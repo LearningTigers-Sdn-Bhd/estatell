@@ -1,0 +1,141 @@
+<?php
+
+namespace App\Services\AiAssistant;
+
+use App\Enums\AiRuleBlockKind;
+use App\Models\AiRule;
+use App\Models\AiRuleBlock;
+use App\Models\AiRuleVersion;
+
+/**
+ * The checks a template version must pass before it is published. A draft may be saved with these problems; only
+ * Publish is refused. See docs/35-ai-assistant/08-ai-templates-admin.md#publish-checks.
+ */
+class AiRulePublishChecks
+{
+    /**
+     * Each problem block's message, by block id, in rule and block order. Empty when the version can be published.
+     *
+     * @return array<int, string>
+     */
+    public function problems(AiRuleVersion $version): array
+    {
+        $version->loadMissing(['rules.blocks', 'rules.connections']);
+
+        $problems = [];
+
+        foreach ($version->rules as $rule) {
+            $problems += $this->ruleProblems($rule);
+        }
+
+        return $problems;
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function ruleProblems(AiRule $rule): array
+    {
+        /** @var array<int, array<string, int>> $exits */
+        $exits = [];
+        /** @var array<int, true> $hasArrowIn */
+        $hasArrowIn = [];
+
+        foreach ($rule->connections as $connection) {
+            $exits[$connection->from_block_id][$connection->exit] = $connection->to_block_id;
+            $hasArrowIn[$connection->to_block_id] = true;
+        }
+
+        $problems = [];
+
+        foreach ($rule->blocks as $block) {
+            $problem = $this->blockProblem($block, $exits[$block->id] ?? [], isset($hasArrowIn[$block->id]));
+
+            if ($problem !== null) {
+                $problems[$block->id] = $problem;
+            }
+        }
+
+        foreach ($rule->blocks as $block) {
+            if (! isset($problems[$block->id]) && $this->leadsBackToItself($block->id, $exits)) {
+                $problems[$block->id] = __('":name" leads back to itself. Remove one of the arrows.', ['name' => $block->name]);
+            }
+        }
+
+        return $problems;
+    }
+
+    /**
+     * @param  array<string, int>  $exits
+     */
+    private function blockProblem(AiRuleBlock $block, array $exits, bool $hasArrowIn): ?string
+    {
+        $name = ['name' => $block->name];
+
+        if ($block->kind === AiRuleBlockKind::When && ! isset($exits['next'])) {
+            return __('":name" has no next step. Connect it to a block.', $name);
+        }
+
+        if (! $block->kind->startsRule() && ! $hasArrowIn) {
+            return __('":name" is not connected. Connect it or delete it.', $name);
+        }
+
+        $field = $this->wordingField($block->kind);
+
+        if ($field !== null && trim((string) $block->wording) === '') {
+            return __('":name" has no text. Fill in ":field".', [...$name, 'field' => $field]);
+        }
+
+        if ($block->kind === AiRuleBlockKind::Tool && $block->tool === null) {
+            return __('Choose a tool for ":name".', $name);
+        }
+
+        if ($block->kind === AiRuleBlockKind::If && ! isset($exits['yes'])) {
+            return __('":name" has no Yes step. Connect Yes to a block.', $name);
+        }
+
+        return null;
+    }
+
+    /**
+     * The label of the block's text field, or null for a block without one.
+     */
+    private function wordingField(AiRuleBlockKind $kind): ?string
+    {
+        return match ($kind) {
+            AiRuleBlockKind::Always => __('In every reply, the AI must…'),
+            AiRuleBlockKind::When => __('When the guest…'),
+            AiRuleBlockKind::If => __('Only if…'),
+            AiRuleBlockKind::Then => __('The AI should…'),
+            default => null,
+        };
+    }
+
+    /**
+     * Whether following the arrows from a block can reach it again.
+     *
+     * @param  array<int, array<string, int>>  $exits
+     */
+    private function leadsBackToItself(int $blockId, array $exits): bool
+    {
+        $seen = [];
+        $queue = array_values($exits[$blockId] ?? []);
+
+        while ($queue !== []) {
+            $next = array_shift($queue);
+
+            if ($next === $blockId) {
+                return true;
+            }
+
+            if (isset($seen[$next])) {
+                continue;
+            }
+
+            $seen[$next] = true;
+            array_push($queue, ...array_values($exits[$next] ?? []));
+        }
+
+        return false;
+    }
+}

@@ -113,6 +113,8 @@ Publish ──▶ check the flow ──▶ build each rule ──▶ replace ai_
 ```
 
 1. `AiRuleLineBuilder` (a Service) takes the property's live version plus the Linked rules of its template, in `position` order (a tie goes to the template's rule).
+    - The Linked rules are the locked rules of the template's live version, plus a rule that was locked in the version the property is based on, is unlocked now, and has no copy on the property. So an unlocked rule is never lost before Compare.
+    - A property's rule with the same `key` as a Linked rule is skipped, so a rule that becomes locked never shows twice.
 2. Each rule is built once per channel. When every channel gives the same text, one row with a null `channel` is saved; otherwise one row per channel.
 3. The tools the rule calls are saved in `ai_rule_line_tools`.
 4. `BuildPropertyAiRules` (an Action) replaces a property's rows in one transaction. On an error it changes nothing.
@@ -134,7 +136,7 @@ TEMPLATE  Resort v4                        PROPERTY  Sand Bay
 ```
 
 - Turning on the AI assistant for a property puts it on Default (`StartPropertyAiRules`, called by `SetPropertyFeature`): a published v1 with copies of Default's editable rules. Properties that already have it move to Default v1 by a data migration. Turning it off keeps the rules.
-- **A template publish reaches Linked rules at once.** A queued job rebuilds each property on that template. The confirm says how many.
+- **A template publish reaches Linked rules at once.** One queued job per property on that template rebuilds its lines, sent after the publish is saved, so one failing property does not stop the others. The confirm says how many.
 - **Copied rules change only when an admin takes the update** on that property: Compare, tick the rules, Apply, then Publish.
 
 | In Compare                                   | Ticked by default                  |

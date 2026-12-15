@@ -179,6 +179,8 @@ liveNumber: number | null,
 showsDraft: boolean,
 draftUpdatedAt: string | null,
 rules: App.Data.AiAssistant.AiRuleCanvasData[],
+propertyCount: number,
+lockedChanges: number,
 };
 export type AiTemplateData = {
 id: number,
@@ -203,6 +205,20 @@ showsDraft: boolean,
 ruleCount: number,
 leftOutRules: string[],
 channels: App.Data.AiAssistant.AiPromptChannelData[],
+};
+export type AiTemplateVersionRowData = {
+id: number,
+number: number,
+publishedBy: string | null,
+publishedAt: string | null,
+isLive: boolean,
+};
+export type AiTemplateVersionsData = {
+id: number,
+name: string,
+liveNumber: number | null,
+hasDraft: boolean,
+versions: App.Data.AiAssistant.AiTemplateVersionRowData[],
 };
 export type AiThreadData = {
 row: App.Data.AiAssistant.AiThreadRowData,

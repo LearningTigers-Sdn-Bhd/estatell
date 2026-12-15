@@ -6,6 +6,7 @@ use App\Models\AiRuleVersion;
 use App\Models\AiTemplate;
 use App\Models\Property;
 use App\Services\AiAssistant\AiRuleLineBuilder;
+use Illuminate\Support\Str;
 
 require_once __DIR__.'/../Support/AiRuleSetup.php';
 
@@ -155,4 +156,40 @@ test('a property with no published rules gets no lines', function () {
     AiRuleVersion::factory()->forProperty($property)->draft()->create();
 
     expect(app(AiRuleLineBuilder::class)->forProperty($property))->toBeNull();
+});
+
+test('a rule that becomes locked replaces the property\'s copy of it', function () {
+    $key = (string) Str::uuid();
+    $property = Property::factory()->create();
+    $template = AiTemplate::factory()->create();
+    $takenVersion = AiRuleVersion::factory()->forTemplate($template)->published()->create();
+    addAlwaysAiRule($takenVersion, 'Old wording.', 1)->update(['key' => $key]);
+    $liveTemplateVersion = AiRuleVersion::factory()->forTemplate($template)->published()->create();
+    addAlwaysAiRule($liveTemplateVersion, 'Template wording.', 1, locked: true)->update(['key' => $key]);
+
+    $propertyVersion = AiRuleVersion::factory()->forProperty($property, $takenVersion)->published()->create();
+    addAlwaysAiRule($propertyVersion, 'Property wording.', 1)->update(['key' => $key]);
+
+    expect(array_column(app(AiRuleLineBuilder::class)->forProperty($property), 'text'))->toBe(['Template wording.']);
+});
+
+test('a rule that becomes unlocked stays linked until the property takes its own copy', function () {
+    $key = (string) Str::uuid();
+    $property = Property::factory()->create();
+    $template = AiTemplate::factory()->create();
+    $takenVersion = AiRuleVersion::factory()->forTemplate($template)->published()->create();
+    addAlwaysAiRule($takenVersion, 'Never promise a refund.', 1, locked: true)->update(['key' => $key]);
+    $liveTemplateVersion = AiRuleVersion::factory()->forTemplate($template)->published()->create();
+    addAlwaysAiRule($liveTemplateVersion, 'Hand over refund questions.', 1)->update(['key' => $key]);
+
+    $propertyVersion = AiRuleVersion::factory()->forProperty($property, $takenVersion)->published()->create();
+    addAlwaysAiRule($propertyVersion, 'Keep replies short.', 2);
+
+    expect(array_column(app(AiRuleLineBuilder::class)->forProperty($property), 'text'))
+        ->toBe(['Hand over refund questions.', 'Keep replies short.']);
+
+    addAlwaysAiRule($propertyVersion, 'Our own refund wording.', 1)->update(['key' => $key]);
+
+    expect(array_column(app(AiRuleLineBuilder::class)->forProperty($property->fresh()), 'text'))
+        ->toBe(['Our own refund wording.', 'Keep replies short.']);
 });

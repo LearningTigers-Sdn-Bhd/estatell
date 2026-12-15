@@ -180,6 +180,9 @@ Route::middleware(['auth', 'can:admin'])->prefix('admin')->name('admin.')->group
     Route::get('ai-templates', [AiTemplateController::class, 'index'])->name('ai-templates.index');
     Route::get('ai-templates/{aiTemplate}', [AiTemplateController::class, 'show'])->whereNumber('aiTemplate')->name('ai-templates.show');
     Route::get('ai-templates/{aiTemplate}/preview', [AiTemplateController::class, 'preview'])->whereNumber('aiTemplate')->name('ai-templates.preview');
+    Route::get('ai-templates/{aiTemplate}/versions', [AiTemplateController::class, 'versions'])->whereNumber('aiTemplate')->name('ai-templates.versions');
+    Route::post('ai-templates/{aiTemplate}/publish', [AiTemplateController::class, 'publish'])->whereNumber('aiTemplate')->middleware('support.2fa')->name('ai-templates.publish');
+    Route::post('ai-templates/{aiTemplate}/versions/{version}/restore', [AiTemplateController::class, 'restore'])->whereNumber(['aiTemplate', 'version'])->middleware('support.2fa')->name('ai-templates.versions.restore');
     Route::post('ai-templates', [AiTemplateController::class, 'store'])->middleware('support.2fa')->name('ai-templates.store');
     Route::put('ai-templates/{aiTemplate}/draft', [AiTemplateController::class, 'saveDraft'])->whereNumber('aiTemplate')->middleware('support.2fa')->name('ai-templates.draft.update');
     Route::post('ai-templates/{aiTemplate}/line-preview', [AiTemplateController::class, 'previewLine'])->whereNumber('aiTemplate')->name('ai-templates.line-preview');

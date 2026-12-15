@@ -37,9 +37,11 @@ class AiRuleLineBuilder
         }
 
         $linked = $this->linkedRules($version);
+        $linkedKeys = $linked->pluck('key')->all();
+        $own = $version->rules->reject(fn (AiRule $rule): bool => in_array($rule->key, $linkedKeys, true));
 
         $rules = $linked->map(fn (AiRule $rule): array => ['rule' => $rule, 'fromTemplate' => 0])
-            ->concat($version->rules->map(fn (AiRule $rule): array => ['rule' => $rule, 'fromTemplate' => 1]))
+            ->concat($own->map(fn (AiRule $rule): array => ['rule' => $rule, 'fromTemplate' => 1]))
             ->sortBy([
                 fn (array $a, array $b): int => $a['rule']->position <=> $b['rule']->position,
                 fn (array $a, array $b): int => $a['fromTemplate'] <=> $b['fromTemplate'],
@@ -266,22 +268,32 @@ class AiRuleLineBuilder
     }
 
     /**
-     * The locked rules of the live version of the template the property is on.
+     * The template rules a property uses as they are: the locked rules of its template's live version, plus a rule that
+     * was locked in the version the property is based on and is unlocked now, until the property takes its own copy.
      *
      * @return Collection<int, AiRule>
      */
     private function linkedRules(AiRuleVersion $version): Collection
     {
-        $templateId = $version->basedOn?->ai_template_id;
+        $basedOn = $version->basedOn;
+        $templateId = $basedOn?->ai_template_id;
 
-        if ($templateId === null) {
+        if ($basedOn === null || $templateId === null) {
             return collect();
         }
 
         $templateVersion = $this->liveVersion(AiRuleVersion::query()->where('ai_template_id', $templateId));
 
-        return $templateVersion === null
-            ? collect()
-            : $templateVersion->rules->filter(fn (AiRule $rule): bool => $rule->is_locked)->values();
+        if ($templateVersion === null) {
+            return collect();
+        }
+
+        $wasLocked = $basedOn->rules()->where('is_locked', true)->pluck('key')->all();
+        $copied = $version->rules->pluck('key')->all();
+
+        return $templateVersion->rules
+            ->filter(fn (AiRule $rule): bool => $rule->is_locked
+                || (in_array($rule->key, $wasLocked, true) && ! in_array($rule->key, $copied, true)))
+            ->values();
     }
 }

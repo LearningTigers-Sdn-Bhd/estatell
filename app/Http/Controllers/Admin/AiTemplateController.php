@@ -4,20 +4,25 @@ namespace App\Http\Controllers\Admin;
 
 use App\Actions\AiAssistant\CreateAiTemplate;
 use App\Actions\AiAssistant\DeleteAiTemplate;
+use App\Actions\AiAssistant\PublishAiTemplate;
+use App\Actions\AiAssistant\RestoreAiTemplateVersion;
 use App\Actions\AiAssistant\SaveAiTemplateDraft;
 use App\Actions\AiAssistant\SetAiTemplateStatus;
 use App\Enums\AiTemplateStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\PreviewAiRuleLineRequest;
+use App\Http\Requests\Admin\PublishAiTemplateRequest;
 use App\Http\Requests\Admin\SaveAiTemplateDraftRequest;
 use App\Http\Requests\Admin\SetAiTemplateStatusRequest;
 use App\Http\Requests\Admin\StoreAiTemplateRequest;
+use App\Models\AiRuleVersion;
 use App\Models\AiTemplate;
 use App\Services\AiAssistant\AiRuleInput;
 use App\Services\AiAssistant\AiRuleLineBuilder;
 use App\Services\AiAssistant\AiTemplateCanvas;
 use App\Services\AiAssistant\AiTemplateList;
 use App\Services\AiAssistant\AiTemplatePromptPreview;
+use App\Services\AiAssistant\AiTemplateVersions;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -67,6 +72,42 @@ class AiTemplateController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Draft saved. Guests still get the live rules.')]);
 
         return back();
+    }
+
+    /**
+     * Publishes the saved draft. A failed publish check comes back as errors keyed `block_{id}`. See
+     * docs/35-ai-assistant/08-ai-templates-admin.md#publishing.
+     */
+    public function publish(PublishAiTemplateRequest $request, AiTemplate $aiTemplate, PublishAiTemplate $publish, AiTemplateCanvas $canvas): RedirectResponse
+    {
+        $version = $publish($request->user(), $aiTemplate, $request->string('draft_updated_at')->toString());
+
+        if ($version === null) {
+            return back()->withErrors(['draft' => $canvas->savedFirstMessage($aiTemplate)]);
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __(':name v:number is live.', ['name' => $aiTemplate->name, 'number' => $version->number])]);
+
+        return back();
+    }
+
+    /**
+     * Each published version, who and when. See docs/35-ai-assistant/08-ai-templates-admin.md#versions.
+     */
+    public function versions(AiTemplate $aiTemplate, AiTemplateVersions $versions): Response
+    {
+        return Inertia::render('admin/ai-templates/versions', [
+            'template' => $versions->forTemplate($aiTemplate),
+        ]);
+    }
+
+    public function restore(Request $request, AiTemplate $aiTemplate, AiRuleVersion $version, RestoreAiTemplateVersion $restore): RedirectResponse
+    {
+        Inertia::flash('toast', $restore($request->user(), $aiTemplate, $version) === null
+            ? ['type' => 'error', 'message' => __('That version cannot be restored. Reload the page and try again.')]
+            : ['type' => 'success', 'message' => __('v:number copied into the draft. Guests keep the live rules until you publish.', ['number' => $version->number])]);
+
+        return redirect()->route('admin.ai-templates.show', $aiTemplate);
     }
 
     /**

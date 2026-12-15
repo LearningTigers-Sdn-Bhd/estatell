@@ -159,6 +159,27 @@ The server runs these on Publish. A failed check names the block, and a click on
 
 A draft can be saved with these problems. Only Publish is refused.
 
+"Has no text" applies to ALWAYS, WHEN, IF and THEN, and names the block's first field. Merge has no text. The TOOL check is ready for when the tool block is built.
+
+### Publishing
+
+Approved by the user on 2026-12-15.
+
+| Part                  | Rule                                                                                                                                                                                                        |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| When                  | **Publish** shows only in the Saved draft state. It sends `draft_updated_at`, like Save; a newer draft is refused with "Someone else saved first".                                                          |
+| Refused               | A failed check keeps the draft. An alert lists every problem; a click on one picks its block on the canvas.                                                                                                 |
+| "Locked rules change" | Locked rules added, removed, locked, unlocked, or with a different line from the live version, matched by `key`. With no change or no property on the template, the confirm says only "Publish Resort v5?". |
+| What it does          | The draft gets the next number, `published_at` and the publisher, all in one transaction, and goes to the activity log. Then one rebuild job per property on the template.                                  |
+| Test warnings         | Come with the [test cases](#test-cases) run commit.                                                                                                                                                         |
+
+### Versions
+
+| Part     | Rule                                                                                                                                                                                                         |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| The list | Each published version, newest first: number, who published it, when, and Live on the newest.                                                                                                                |
+| Restore  | Copies that version's rules, keys and locks into the draft, replacing a draft there. Guests keep the live rules until Publish. Written to the activity log. Every version can be restored, the live one too. |
+
 ## Messages
 
 | When                           | Message                                                                                                                       | Buttons                   |

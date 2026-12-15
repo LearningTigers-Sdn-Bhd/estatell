@@ -13,12 +13,16 @@ use LogicException;
 use Spatie\Activitylog\Models\Activity;
 
 /**
- * The Flow tab of an AI template: its draft when it has one, else its live version, with the line each rule gives.
+ * The Flow tab of an AI template: its draft when it has one, else its live version, with the line each rule gives and
+ * what a publish would reach.
  * See docs/35-ai-assistant/08-ai-templates-admin.md#the-canvas.
  */
 class AiTemplateCanvas
 {
-    public function __construct(private readonly AiRuleLineBuilder $lineBuilder) {}
+    public function __construct(
+        private readonly AiRuleLineBuilder $lineBuilder,
+        private readonly AiTemplatePublishImpact $impact,
+    ) {}
 
     public function forTemplate(AiTemplate $template): AiTemplateCanvasData
     {
@@ -36,6 +40,8 @@ class AiTemplateCanvas
             showsDraft: $draft !== null,
             draftUpdatedAt: $draft?->updated_at?->toIso8601String(),
             rules: $version === null ? [] : $this->rules($version),
+            propertyCount: count($this->impact->propertyIds($template)),
+            lockedChanges: $draft === null ? 0 : $this->impact->lockedChanges($draft, $live),
         );
     }
 

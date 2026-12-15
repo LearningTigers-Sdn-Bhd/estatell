@@ -15,6 +15,8 @@ class AiTemplateCanvasData extends Data
      * @param  bool  $showsDraft  Whether the canvas shows the draft rather than the live version.
      * @param  string|null  $draftUpdatedAt  When the draft was last saved, sent back on Save to catch someone else's save.
      * @param  list<AiRuleCanvasData>  $rules
+     * @param  int  $propertyCount  The properties on this template, rebuilt on Publish.
+     * @param  int  $lockedChanges  The locked rules the saved draft changes, which reach those properties at once.
      */
     public function __construct(
         public int $id,
@@ -24,5 +26,7 @@ class AiTemplateCanvasData extends Data
         public bool $showsDraft,
         public ?string $draftUpdatedAt,
         public array $rules,
+        public int $propertyCount,
+        public int $lockedChanges,
     ) {}
 }

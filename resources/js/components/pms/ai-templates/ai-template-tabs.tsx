@@ -1,12 +1,11 @@
-import { ScrollText, Workflow } from 'lucide-react';
+import { History, ScrollText, Workflow } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { TabLinks } from '@/components/pms/tab-links';
 import type { TabLink } from '@/components/pms/tab-links';
-import { preview, show } from '@/routes/admin/ai-templates';
+import { preview, show, versions } from '@/routes/admin/ai-templates';
 
 /**
- * The tabs of one AI template. Only built tabs are listed; Test cases and Versions come with the commits that build
- * them. See docs/35-ai-assistant/08-ai-templates-admin.md#the-canvas.
+ * The tabs of one AI template. Only built tabs are listed; Test cases comes with the commit that builds it. See docs/35-ai-assistant/08-ai-templates-admin.md#the-canvas.
  */
 export function aiTemplateTabs(templateId: number): TabLink[] {
     return [
@@ -22,6 +21,12 @@ export function aiTemplateTabs(templateId: number): TabLink[] {
             icon: ScrollText,
             href: preview(templateId),
         },
+        {
+            value: 'versions',
+            label: 'Versions',
+            icon: History,
+            href: versions(templateId),
+        },
     ];
 }
 
@@ -31,7 +36,7 @@ export function AiTemplateTabs({
     children,
 }: {
     templateId: number;
-    activeTab: 'flow' | 'preview';
+    activeTab: 'flow' | 'preview' | 'versions';
     children: ReactNode;
 }) {
     return (
