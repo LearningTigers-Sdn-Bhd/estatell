@@ -27,7 +27,7 @@ export function AiFlowBlockNodeView({
     return (
         <div
             className={cn(
-                'flex w-64 flex-col gap-1 rounded-lg border bg-card p-3 text-card-foreground shadow-xs',
+                'flex min-h-25 w-64 flex-col gap-1 rounded-lg border bg-card p-3 text-card-foreground shadow-xs',
                 !drawn && 'border-dashed bg-muted text-muted-foreground',
                 selected && 'ring-2 ring-ring',
             )}

@@ -200,6 +200,10 @@ function AiTemplateEditor({ template }: { template: Template }) {
         setErrors({});
     }
 
+    function addRuleTo(trigger: Trigger) {
+        apply(addRule(rules, trigger, crypto.randomUUID()));
+    }
+
     function changeRule(key: string, changes: Partial<Rule>) {
         setRules((current) =>
             current.map((rule) =>
@@ -363,6 +367,7 @@ function AiTemplateEditor({ template }: { template: Template }) {
                             rules={rules}
                             picked={picked}
                             onPick={setPicked}
+                            onAddRule={addRuleTo}
                             onConnect={(start, to) =>
                                 apply(connect(rules, start, to))
                             }
@@ -397,15 +402,7 @@ function AiTemplateEditor({ template }: { template: Template }) {
                                 picked.ruleKey !== ruleKey &&
                                 setPicked({ ...picked, ruleKey })
                             }
-                            onAdd={() =>
-                                apply(
-                                    addRule(
-                                        rules,
-                                        picked.trigger,
-                                        crypto.randomUUID(),
-                                    ),
-                                )
-                            }
+                            onAdd={() => addRuleTo(picked.trigger)}
                             onChange={changeRule}
                             onDelete={setRuleToDelete}
                         />

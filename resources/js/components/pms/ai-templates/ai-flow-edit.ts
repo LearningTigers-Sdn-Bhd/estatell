@@ -1,10 +1,11 @@
 import { blockExits } from '@/components/pms/ai-templates/ai-flow-blocks';
 import {
-    FIRST_BLOCK_X,
+    addSpots,
+    ROW,
     ruleLabel,
-    rulesOf,
     startArrow,
     triggerLabels,
+    withRoomForAlways,
 } from '@/components/pms/ai-templates/ai-flow-triggers';
 import type { Trigger } from '@/components/pms/ai-templates/ai-flow-triggers';
 
@@ -42,13 +43,6 @@ export type ArrowStart =
 
 /** How far a new block sits to the right of the block it follows. */
 const STEP_X = 320;
-
-/** How far apart blocks sit from top to bottom. */
-const STEP_Y = 120;
-
-/** Closer than this to a block, a new one would cover it. */
-const BLOCK_WIDTH = 280;
-const BLOCK_HEIGHT = 110;
 
 /**
  * A new id below every id on screen. Saved rows have positive ids; new ones are negative until the save, where the
@@ -136,37 +130,14 @@ export function addAfterRefusal(
     return null;
 }
 
-/** Under the lowest block of the rule's trigger, or under every block when a block is already there. */
-function firstBlockSpot(
-    rules: Rule[],
-    trigger: string,
-): { x: number; y: number } {
-    const blocks = rules.flatMap((rule) => rule.blocks);
-    const own = rulesOf(rules, trigger as Trigger).flatMap(
-        (rule) => rule.blocks,
-    );
-    const below = (group: Block[]) =>
-        group.length === 0
-            ? 0
-            : Math.max(...group.map((block) => block.y)) + STEP_Y;
-    const y = below(own.length === 0 ? blocks : own);
-    const taken = blocks.some(
-        (block) =>
-            Math.abs(block.x - FIRST_BLOCK_X) < BLOCK_WIDTH &&
-            Math.abs(block.y - y) < BLOCK_HEIGHT,
-    );
-
-    return { x: FIRST_BLOCK_X, y: taken ? below(blocks) : y };
-}
-
-/** Puts a new block after the rule's trigger. */
+/** Puts a new block after the rule's trigger, where the add box is. */
 function withFirstBlock(
     rules: Rule[],
     rule: Rule,
     kind: AddableKind,
 ): { rules: Rule[]; blockId: number } {
     const blockId = nextId(rules);
-    const { x, y } = firstBlockSpot(rules, rule.trigger);
+    const { x, y } = addSpots(rules)[rule.trigger as Trigger];
 
     return {
         rules: replaceRule(rules, {
@@ -209,7 +180,7 @@ export function addRule(
     const added = withFirstBlock([...rules, rule], rule, 'step');
 
     return {
-        rules: added.rules,
+        rules: withRoomForAlways(added.rules),
         picked:
             trigger === 'always'
                 ? { type: 'block', blockId: added.blockId }
@@ -239,7 +210,7 @@ export function addAfter(
         const added = withFirstBlock(rules, rule, kind);
 
         return {
-            rules: added.rules,
+            rules: withRoomForAlways(added.rules),
             picked: { type: 'block', blockId: added.blockId },
         };
     }
@@ -259,7 +230,7 @@ export function addAfter(
                     blockId,
                     kind,
                     from.x + STEP_X,
-                    from.y + exitIndex * STEP_Y,
+                    from.y + exitIndex * ROW,
                 ),
             ],
             arrows: [
@@ -357,12 +328,7 @@ export function connect(
     }
 
     const mergeId = id;
-    const merge = newBlock(
-        mergeId,
-        'merge',
-        to.x - STEP_X / 2,
-        to.y - STEP_Y / 2,
-    );
+    const merge = newBlock(mergeId, 'merge', to.x - STEP_X / 2, to.y - ROW / 2);
 
     return {
         rules: replaceRule(rules, {

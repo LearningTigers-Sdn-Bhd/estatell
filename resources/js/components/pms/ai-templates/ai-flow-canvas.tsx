@@ -2,6 +2,8 @@ import { Background, Controls, MarkerType, ReactFlow } from '@xyflow/react';
 import type { Edge, ReactFlowInstance } from '@xyflow/react';
 import '@xyflow/react/style.css';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import type { AiFlowAddNode } from '@/components/pms/ai-templates/ai-flow-add-node';
+import { AiFlowAddNodeView } from '@/components/pms/ai-templates/ai-flow-add-node';
 import type { AiFlowBlockNode } from '@/components/pms/ai-templates/ai-flow-block-node';
 import { AiFlowBlockNodeView } from '@/components/pms/ai-templates/ai-flow-block-node';
 import type {
@@ -14,6 +16,7 @@ import { AiFlowStartEdgeView } from '@/components/pms/ai-templates/ai-flow-start
 import type { AiFlowTriggerNode } from '@/components/pms/ai-templates/ai-flow-trigger-node';
 import { AiFlowTriggerNodeView } from '@/components/pms/ai-templates/ai-flow-trigger-node';
 import {
+    addSpots,
     firstBlock,
     ruleLabel,
     rulesOf,
@@ -30,21 +33,35 @@ type Rule = App.Data.AiAssistant.AiRuleCanvasData;
 const nodeTypes = {
     block: AiFlowBlockNodeView,
     trigger: AiFlowTriggerNodeView,
+    add: AiFlowAddNodeView,
 };
 
 const edgeTypes = { start: AiFlowStartEdgeView };
 
 const arrowhead = { type: MarkerType.ArrowClosed };
 
-type CanvasNode = AiFlowBlockNode | AiFlowTriggerNode;
+type CanvasNode = AiFlowBlockNode | AiFlowTriggerNode | AiFlowAddNode;
 
 type CanvasEdge = Edge | AiFlowStartEdge;
+
+/** The dashed lines from the triggers to their add boxes. */
+const addEdges: CanvasEdge[] = triggers.map((trigger) => ({
+    id: `add-${trigger}`,
+    source: trigger,
+    sourceHandle: 'start',
+    target: `add-${trigger}`,
+    selectable: false,
+    focusable: false,
+    deletable: false,
+    style: { strokeDasharray: '6 4' },
+}));
 
 /** The gap between the trigger boxes and the canvas edge when the canvas opens. */
 const START_GAP = 24;
 
 function toNodes(rules: Rule[], picked: Picked | null): CanvasNode[] {
     const middles = triggerMiddles(rules);
+    const spots = addSpots(rules);
     const triggerNodes = triggers.map((trigger) => {
         return {
             id: trigger,
@@ -81,19 +98,31 @@ function toNodes(rules: Rule[], picked: Picked | null): CanvasNode[] {
         })),
     );
 
-    return [...triggerNodes, ...blockNodes];
+    const addNodes = triggers.map((trigger) => ({
+        id: `add-${trigger}`,
+        type: 'add' as const,
+        position: spots[trigger],
+        draggable: false,
+        deletable: false,
+        selectable: false,
+        focusable: false,
+        data: { trigger },
+    }));
+
+    return [...triggerNodes, ...blockNodes, ...addNodes];
 }
 
 /**
- * The rules of one AI template version: the two fixed triggers, and the blocks and arrows at their saved positions. A
- * click picks a trigger or a block for the side panel, a drag moves a block, and a drag from an exit to a block draws an
- * arrow. The page applies every change, so the rules stay the truth. It opens at 100% on the ALWAYS box. See
- * docs/35-ai-assistant/08-ai-templates-admin.md#the-canvas.
+ * The rules of one AI template version: the two fixed triggers with their add boxes, and the blocks and arrows at their
+ * saved positions. A click picks a trigger or a block for the side panel, or adds a rule on an add box. A drag moves a
+ * block, and a drag from an exit to a block draws an arrow. The page applies every change, so the rules stay the truth.
+ * It opens at 100% on the ALWAYS box. See docs/35-ai-assistant/08-ai-templates-admin.md#the-canvas.
  */
 export function AiFlowCanvas({
     rules,
     picked,
     onPick,
+    onAddRule,
     onMove,
     onConnect,
     onDelete,
@@ -101,6 +130,8 @@ export function AiFlowCanvas({
     rules: Rule[];
     picked: Picked | null;
     onPick: (picked: Picked | null) => void;
+    /** A click on a trigger's add box. */
+    onAddRule: (trigger: Trigger) => void;
     onMove: (blockId: number, x: number, y: number) => void;
     onConnect: (start: ArrowStart, toBlockId: number) => void;
     /** Delete or Backspace on the picked block or arrow. The page decides; the canvas deletes nothing itself. */
@@ -115,8 +146,9 @@ export function AiFlowCanvas({
     }, [rules, picked]);
 
     const edges = useMemo<CanvasEdge[]>(
-        () =>
-            rules.flatMap((rule) =>
+        () => [
+            ...addEdges,
+            ...rules.flatMap((rule) =>
                 rule.arrows.map((arrow) =>
                     arrow.fromBlockId === null
                         ? {
@@ -150,6 +182,7 @@ export function AiFlowCanvas({
                           },
                 ),
             ),
+        ],
         [rules, picked],
     );
 
@@ -227,7 +260,11 @@ export function AiFlowCanvas({
                         Number(connection.target),
                     )
                 }
-                onEdgeClick={(_, edge) => pickEdge(Number(edge.id))}
+                onEdgeClick={(_, edge) =>
+                    edge.selectable !== false && pickEdge(Number(edge.id))
+                }
+                // A raised arrow would cover its own question.
+                elevateEdgesOnSelect={false}
                 onBeforeDelete={({ nodes: picked, edges: pickedEdges }) => {
                     onDelete(
                         picked.map((node) => Number(node.id)),
@@ -240,7 +277,13 @@ export function AiFlowCanvas({
                 onNodesChange={(changes) =>
                     setNodes((current) => changes.applyTo(current))
                 }
-                onNodeClick={(_, node) =>
+                onNodeClick={(_, node) => {
+                    if (node.type === 'add') {
+                        onAddRule(node.data.trigger);
+
+                        return;
+                    }
+
                     onPick(
                         node.type === 'trigger'
                             ? {
@@ -249,8 +292,8 @@ export function AiFlowCanvas({
                                   ruleKey: null,
                               }
                             : { type: 'block', blockId: Number(node.id) },
-                    )
-                }
+                    );
+                }}
                 onNodeDragStop={(_, node) =>
                     onMove(
                         Number(node.id),
