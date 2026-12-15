@@ -1,0 +1,74 @@
+import { Handle, Position } from '@xyflow/react';
+import type { Node, NodeProps } from '@xyflow/react';
+import { Lock } from 'lucide-react';
+import {
+    exitLabels,
+    isDrawnKind,
+    startKinds,
+} from '@/components/pms/ai-templates/ai-flow-blocks';
+import { cn } from '@/lib/utils';
+
+export type AiFlowBlockNode = Node<
+    {
+        block: App.Data.AiAssistant.AiRuleBlockCanvasData;
+        isLocked: boolean;
+        exits: string[];
+    },
+    'block'
+>;
+
+/** One block on the AI template canvas: its kind, its name and the start of its wording. Read only for now. */
+export function AiFlowBlockNodeView({
+    data,
+    selected,
+}: NodeProps<AiFlowBlockNode>) {
+    const { block, isLocked, exits } = data;
+    const drawn = isDrawnKind(block.kind);
+
+    return (
+        <div
+            className={cn(
+                'flex w-64 flex-col gap-1 rounded-lg border bg-card p-3 text-card-foreground shadow-xs',
+                !drawn && 'border-dashed bg-muted text-muted-foreground',
+                selected && 'ring-2 ring-ring',
+            )}
+        >
+            {!startKinds.includes(block.kind) && (
+                <Handle type="target" position={Position.Left} />
+            )}
+            <div className="flex items-center justify-between gap-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                <span>{block.kindLabel}</span>
+                {isLocked && (
+                    <Lock aria-label="Locked rule" className="size-3.5" />
+                )}
+            </div>
+            <div className="truncate text-sm font-medium">{block.name}</div>
+            {drawn ? (
+                block.wording && (
+                    <p className="line-clamp-2 text-xs text-muted-foreground">
+                        {block.wording}
+                    </p>
+                )
+            ) : (
+                <p className="text-xs">Shown in a later step</p>
+            )}
+            {exits.map((exit, index) => (
+                <Handle
+                    key={exit}
+                    id={exit}
+                    type="source"
+                    position={Position.Right}
+                    style={{
+                        top: `${((index + 1) / (exits.length + 1)) * 100}%`,
+                    }}
+                >
+                    {exitLabels[exit] && (
+                        <span className="pointer-events-none absolute left-3 -translate-y-1/2 text-xs text-muted-foreground">
+                            {exitLabels[exit]}
+                        </span>
+                    )}
+                </Handle>
+            ))}
+        </div>
+    );
+}

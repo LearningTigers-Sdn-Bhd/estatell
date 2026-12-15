@@ -1,0 +1,60 @@
+<?php
+
+use App\Enums\AiRuleBlockKind;
+use App\Models\AiRule;
+use App\Models\AiRuleVersion;
+use App\Models\AiTemplate;
+use App\Models\User;
+use Inertia\Testing\AssertableInertia as Assert;
+
+require_once __DIR__.'/../Support/AiRuleSetup.php';
+
+test('the Flow tab shows the live version with each rule line when there is no draft', function () {
+    $template = AiTemplate::factory()->create(['name' => 'Resort']);
+    $live = AiRuleVersion::factory()->forTemplate($template)->published()->create();
+    addAlwaysAiRule($live, 'keep replies short', 1, locked: true);
+    $rule = AiRule::factory()->for($live, 'version')->create(['position' => 2]);
+    $when = addAiRuleBlock($rule, AiRuleBlockKind::When, 'asks about weddings', 'Weddings');
+    $if = addAiRuleBlock($rule, AiRuleBlockKind::If, 'the date is within 30 days');
+    addAiRuleArrow($when, $if);
+    addAiRuleArrow($if, addAiRuleBlock($rule, AiRuleBlockKind::Then, 'hand over'), 'yes');
+
+    $this->actingAs(User::factory()->admin()->create())
+        ->get(route('admin.ai-templates.show', $template))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('admin/ai-templates/show')
+            ->where('template.name', 'Resort')
+            ->where('template.liveNumber', 1)
+            ->where('template.showsDraft', false)
+            ->has('template.rules', 2)
+            ->where('template.rules.0.isLocked', true)
+            ->where('template.rules.0.line', 'Keep replies short.')
+            ->where('template.rules.1.blocks.0.name', 'Weddings')
+            ->where('template.rules.1.blocks.0.kindLabel', 'When')
+            ->has('template.rules.1.arrows', 2)
+            ->where('template.rules.1.arrows.1.exit', 'yes')
+            ->where('template.rules.1.line', 'When the guest asks about weddings: if the date is within 30 days, hand over.'));
+});
+
+test('the Flow tab shows the draft when there is one, and a broken rule has no line', function () {
+    $template = AiTemplate::factory()->create();
+    addAlwaysAiRule(AiRuleVersion::factory()->forTemplate($template)->published()->create(), 'Live rule.', 1);
+    $draft = AiRuleVersion::factory()->forTemplate($template)->draft()->create();
+    addAiRuleBlock(AiRule::factory()->for($draft, 'version')->create(['position' => 1]), AiRuleBlockKind::When, 'asks about weddings');
+
+    $this->actingAs(User::factory()->admin()->create())
+        ->get(route('admin.ai-templates.show', $template))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('template.liveNumber', 1)
+            ->where('template.showsDraft', true)
+            ->has('template.rules', 1)
+            ->where('template.rules.0.blocks.0.wording', 'asks about weddings')
+            ->where('template.rules.0.line', null));
+});
+
+test('property staff cannot open the Flow tab', function () {
+    $this->actingAs(User::factory()->owner()->create())
+        ->get(route('admin.ai-templates.show', AiTemplate::factory()->create()))
+        ->assertNotFound();
+});

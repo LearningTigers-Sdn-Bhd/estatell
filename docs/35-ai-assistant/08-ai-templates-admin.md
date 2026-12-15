@@ -31,7 +31,7 @@ Approved by the user on 2026-12-15.
 | Availability      | A new template is Draft. It can be made Available only after its first publish. Default cannot be retired.                                                                                                           |
 | Duplicate         | The Add template dialog, with this row picked as the template to copy.                                                                                                                                               |
 | Delete            | Refused for Default and for a template that any property's version is based on. It deletes every version of the template.                                                                                            |
-| Template name     | Plain text until the Flow tab is built, then a link to it.                                                                                                                                                           |
+| Template name     | A link to the Flow tab.                                                                                                                                                                                              |
 | Properties        | The properties whose live rules are based on one of the template's versions.                                                                                                                                         |
 
 The test cases of the source are copied too, once [test cases](#test-cases) are built.
@@ -76,6 +76,19 @@ The header always says which state you are in:
 - Tools show a plain name ("Check rooms and prices"), with the code name in small text.
 - On a property, each rule says where it comes from: Linked (locked, with a link to the template), Copied or Own.
 - The right panel shows this once, above the fields: "The AI follows these rules as guidance. Prices, rooms and bookings are always checked by Estatell."
+
+### The canvas
+
+Approved by the user on 2026-12-15.
+
+| Part             | Rule                                                                                                                                                    |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Which version    | The template's draft when it has one, else its live version. The header says which.                                                                     |
+| Tabs             | Only the tabs that are built show. Each tab comes with the commit that builds it.                                                                       |
+| Blocks not built | A NEED, TOOL or Chat channel block shows as a grey box, "Shown in a later step", until its block commit.                                                |
+| Layout           | Blocks sit at their saved `x` and `y`; nothing is rearranged. Default v1 is one column, 120 px apart. The canvas fits the screen and has zoom controls. |
+| The AI will read | The line of the picked block's rule, built on the server by `AiRuleLineBuilder::line()`.                                                                |
+| Colour mode      | Follows the app's light or dark theme, not the system setting.                                                                                          |
 
 ## Inputs
 

@@ -127,6 +127,30 @@ handoverMessage: string | null,
 defaultHandoverMessage: string,
 maxQuoteRooms: number,
 };
+export type AiRuleArrowData = {
+id: number,
+fromBlockId: number,
+exit: string,
+toBlockId: number,
+};
+export type AiRuleBlockCanvasData = {
+id: number,
+kind: string,
+kindLabel: string,
+name: string,
+wording: string | null,
+x: number,
+y: number,
+};
+export type AiRuleCanvasData = {
+id: number,
+key: string,
+position: number,
+isLocked: boolean,
+line: string | null,
+blocks: App.Data.AiAssistant.AiRuleBlockCanvasData[],
+arrows: App.Data.AiAssistant.AiRuleArrowData[],
+};
 export type AiScopeData = {
 scope: App.Enums.AiScope,
 kind: App.Enums.AiScopeKind,
@@ -136,6 +160,14 @@ allowed: boolean,
 enabled: boolean,
 available: boolean,
 note: string | null,
+};
+export type AiTemplateCanvasData = {
+id: number,
+key: string,
+name: string,
+liveNumber: number | null,
+showsDraft: boolean,
+rules: App.Data.AiAssistant.AiRuleCanvasData[],
 };
 export type AiTemplateData = {
 id: number,

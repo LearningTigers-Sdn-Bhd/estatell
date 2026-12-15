@@ -1,4 +1,4 @@
-import { Head, router } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 import {
     Archive,
     Bot,
@@ -36,7 +36,7 @@ import {
 } from '@/components/ui/table';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { dashboard } from '@/routes/admin';
-import { index } from '@/routes/admin/ai-templates';
+import { index, show } from '@/routes/admin/ai-templates';
 import { update as updateStatus } from '@/routes/admin/ai-templates/status';
 
 type Template = App.Data.AiAssistant.AiTemplateData;
@@ -192,7 +192,12 @@ export default function AiTemplatesIndex({
                                     <TableCell>
                                         <div className="flex flex-col">
                                             <span className="flex items-center gap-2 font-medium">
-                                                {template.name}
+                                                <Link
+                                                    href={show(template.id)}
+                                                    className="hover:underline"
+                                                >
+                                                    {template.name}
+                                                </Link>
                                                 {template.isDefault && (
                                                     <Badge variant="secondary">
                                                         New properties

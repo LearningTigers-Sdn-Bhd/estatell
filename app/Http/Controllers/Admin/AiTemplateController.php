@@ -10,6 +10,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\SetAiTemplateStatusRequest;
 use App\Http\Requests\Admin\StoreAiTemplateRequest;
 use App\Models\AiTemplate;
+use App\Services\AiAssistant\AiTemplateCanvas;
 use App\Services\AiAssistant\AiTemplateList;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -27,6 +28,13 @@ class AiTemplateController extends Controller
             'templates' => $list->rows(),
             'copyOptions' => $list->copyOptions(),
             'statusOptions' => AiTemplateStatus::options(),
+        ]);
+    }
+
+    public function show(AiTemplate $aiTemplate, AiTemplateCanvas $canvas): Response
+    {
+        return Inertia::render('admin/ai-templates/show', [
+            'template' => $canvas->forTemplate($aiTemplate),
         ]);
     }
 

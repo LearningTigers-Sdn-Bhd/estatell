@@ -178,6 +178,7 @@ Route::middleware(['auth', 'can:admin'])->prefix('admin')->name('admin.')->group
     Route::put('site-templates/{siteTemplate}', [SiteTemplateController::class, 'update'])->whereNumber('siteTemplate')->middleware('support.2fa')->name('site-templates.update');
     Route::put('site-templates/{siteTemplate}/status', [SiteTemplateController::class, 'status'])->whereNumber('siteTemplate')->middleware('support.2fa')->name('site-templates.status.update');
     Route::get('ai-templates', [AiTemplateController::class, 'index'])->name('ai-templates.index');
+    Route::get('ai-templates/{aiTemplate}', [AiTemplateController::class, 'show'])->whereNumber('aiTemplate')->name('ai-templates.show');
     Route::post('ai-templates', [AiTemplateController::class, 'store'])->middleware('support.2fa')->name('ai-templates.store');
     Route::put('ai-templates/{aiTemplate}/status', [AiTemplateController::class, 'status'])->whereNumber('aiTemplate')->middleware('support.2fa')->name('ai-templates.status.update');
     Route::delete('ai-templates/{aiTemplate}', [AiTemplateController::class, 'destroy'])->whereNumber('aiTemplate')->middleware('support.2fa')->name('ai-templates.destroy');

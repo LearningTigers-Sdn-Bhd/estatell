@@ -1,0 +1,26 @@
+<?php
+
+namespace App\Data\AiAssistant;
+
+use Spatie\LaravelData\Data;
+
+/**
+ * The Flow tab of one AI template: the version on the canvas and its rules. See
+ * docs/35-ai-assistant/08-ai-templates-admin.md#the-canvas.
+ */
+class AiTemplateCanvasData extends Data
+{
+    /**
+     * @param  int|null  $liveNumber  The version guests get, or null before the first publish.
+     * @param  bool  $showsDraft  Whether the canvas shows the draft rather than the live version.
+     * @param  list<AiRuleCanvasData>  $rules
+     */
+    public function __construct(
+        public int $id,
+        public string $key,
+        public string $name,
+        public ?int $liveNumber,
+        public bool $showsDraft,
+        public array $rules,
+    ) {}
+}
