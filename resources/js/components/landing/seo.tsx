@@ -36,6 +36,11 @@ type PageMetaProps = {
     /** Page title. The brand is added here, so leave it out. */
     title: string;
     description: string;
+    /**
+     * The search terms this page targets, written as a keywords meta tag. Google ignores that tag and Bing gives it
+     * little weight; it is here because SEO tools report it. Rankings come from the title, description and page text.
+     */
+    keywords?: string[];
     /** Path of this page, for the canonical and og:url. */
     path: string;
     image?: ShareImage;
@@ -49,6 +54,7 @@ type PageMetaProps = {
 export function PageMeta({
     title,
     description,
+    keywords = [],
     path,
     image = defaultImage,
     type = 'website',
@@ -69,6 +75,9 @@ export function PageMeta({
     return (
         <Head title={fullTitle}>
             <meta name="description" content={description} />
+            {keywords.length > 0 && (
+                <meta name="keywords" content={keywords.join(', ')} />
+            )}
             <link rel="canonical" href={url} />
             <meta property="og:type" content={type} />
             <meta property="og:site_name" content="Estatell" />

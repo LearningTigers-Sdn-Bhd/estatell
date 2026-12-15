@@ -33,6 +33,13 @@ export default function Landing() {
             <PageMeta
                 title="Hotel PMS, Channel Manager and Booking Engine in Malaysia"
                 description={description}
+                keywords={[
+                    'hotel PMS Malaysia',
+                    'hotel channel manager Malaysia',
+                    'hotel booking engine Malaysia',
+                    'hotel management software Malaysia',
+                    'Estatell',
+                ]}
                 path="/"
                 nodes={[
                     {

@@ -12,11 +12,11 @@ final class ServicePages
     private const SOURCE = 'js/components/landing/services.json';
 
     /**
-     * @return list<array{slug: string, name: string, description: string, blurb: string}>
+     * @return list<array{slug: string, name: string, description: string, keywords: list<string>, blurb: string}>
      */
     public static function all(): array
     {
-        /** @var list<array{slug: string, name: string, description: string, blurb: string}> */
+        /** @var list<array{slug: string, name: string, description: string, keywords: list<string>, blurb: string}> */
         return json_decode((string) file_get_contents(resource_path(self::SOURCE)), true, flags: JSON_THROW_ON_ERROR);
     }
 

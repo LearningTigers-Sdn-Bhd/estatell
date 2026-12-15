@@ -19,6 +19,7 @@ export type Service = {
     name: string;
     metaTitle: string;
     description: string;
+    keywords: string[];
     headline: [string, string];
     answer: string;
     featuresTitle: string;
