@@ -5,11 +5,11 @@ use App\Models\AiRule;
 use App\Models\AiRuleVersion;
 use App\Models\AiTemplate;
 use App\Models\AiThread;
-use App\Services\AiAssistant\AiRuleLineBuilder;
 use App\Services\AiAssistant\AssistantInstructions;
 use Illuminate\Support\Str;
 
 require_once __DIR__.'/../Support/ConciergeQuoteSetup.php';
+require_once __DIR__.'/../Support/AiRuleSetup.php';
 
 /**
  * The published v1 of the Default template the migration made.
@@ -24,14 +24,14 @@ function defaultAiTemplateVersion(): AiRuleVersion
 
 test('Default v1 gives the same rules text as today\'s instructions, character for character', function () {
     $thread = AiThread::factory()->for(conciergeQuoteSetup()['property'])->create();
-    $instructions = app(AssistantInstructions::class)->for($thread);
-    $todaysRules = Str::before(Str::after($instructions, "# Rules\n\n"), "\n\n");
+    $rulesSection = fn (): string => Str::before(Str::after(app(AssistantInstructions::class)->for($thread), "# Rules\n\n"), "\n\n");
 
-    $lines = app(AiRuleLineBuilder::class)->forVersion(defaultAiTemplateVersion());
-    $defaultRules = implode("\n", array_map(fn (array $line): string => '- '.$line['text'], $lines));
+    $fromDefault = $rulesSection();
+    removeDefaultAiTemplate();
+    $fixedText = $rulesSection();
 
-    expect($lines)->toHaveCount(13)
-        ->and($defaultRules)->toBe($todaysRules);
+    expect(substr_count($fixedText, "\n- ") + 1)->toBe(13)
+        ->and($fromDefault)->toBe($fixedText);
 });
 
 test('Default v1 locks the safety rules and leaves the rest editable', function () {

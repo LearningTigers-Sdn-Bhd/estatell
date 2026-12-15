@@ -26,6 +26,7 @@ class AssistantInstructions
         private readonly AiHandoverMessage $handover,
         private readonly PropertyToday $today,
         private readonly BookingContent $booking,
+        private readonly PropertyAiRuleLines $ruleLines,
     ) {}
 
     public function for(AiThread $thread): string
@@ -94,13 +95,24 @@ class AssistantInstructions
         ])->all());
     }
 
+    /**
+     * The opening line, then the property's rule lines. See docs/35-ai-assistant/07-ai-templates.md#building-the-lines.
+     */
     private function rules(Property $property): string
     {
-        return <<<TEXT
-            You are the assistant of {$property->name}, a place to stay. You help guests with questions about this property only.
+        $lines = $this->ruleLines->forProperty($property);
+        $rules = $lines === [] ? $this->fixedRules() : implode("\n", array_map(fn (string $line): string => '- '.$line, $lines));
 
-            # Rules
+        return "You are the assistant of {$property->name}, a place to stay. You help guests with questions about this property only.\n\n# Rules\n\n".$rules;
+    }
 
+    /**
+     * Today's rules as fixed text, used only when there is no published Default template. Default v1 holds the same lines.
+     * Removed once Default v2 is live.
+     */
+    private function fixedRules(): string
+    {
+        return <<<'TEXT'
             - Answer only about this property and the guest's stay. Politely decline anything else.
             - Use only the facts below and what your tools return. If the answer is not there, say you do not know and hand over.
             - For a broad question, such as what to know before booking, sum up the key facts (times, deposit, house rules) instead of handing over.

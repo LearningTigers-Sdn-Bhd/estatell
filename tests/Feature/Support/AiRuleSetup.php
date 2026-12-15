@@ -5,6 +5,7 @@ use App\Models\AiRule;
 use App\Models\AiRuleBlock;
 use App\Models\AiRuleConnection;
 use App\Models\AiRuleVersion;
+use App\Models\AiTemplate;
 
 /**
  * Add a block to an AI rule.
@@ -31,4 +32,14 @@ function addAlwaysAiRule(AiRuleVersion $version, string $wording, int $position,
     addAiRuleBlock($rule, AiRuleBlockKind::Always, $wording);
 
     return $rule;
+}
+
+/**
+ * Delete the Default template the migration made, so a test can see what happens without it.
+ */
+function removeDefaultAiTemplate(): void
+{
+    $template = AiTemplate::query()->where('key', AiTemplate::DEFAULT_KEY)->sole();
+    AiRuleVersion::query()->where('ai_template_id', $template->id)->delete();
+    $template->delete();
 }

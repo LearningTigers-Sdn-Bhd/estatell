@@ -133,7 +133,7 @@ TEMPLATE  Resort v4                        PROPERTY  Sand Bay
                                             + own rules
 ```
 
-- Turning on the AI assistant for a property puts it on Default. Properties that already have it move to Default v1 by a data migration.
+- Turning on the AI assistant for a property puts it on Default (`StartPropertyAiRules`, called by `SetPropertyFeature`): a published v1 with copies of Default's editable rules. Properties that already have it move to Default v1 by a data migration. Turning it off keeps the rules.
 - **A template publish reaches Linked rules at once.** A queued job rebuilds each property on that template. The confirm says how many.
 - **Copied rules change only when an admin takes the update** on that property: Compare, tick the rules, Apply, then Publish.
 
