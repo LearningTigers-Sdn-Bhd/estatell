@@ -17,6 +17,7 @@ use App\Services\AiAssistant\AiRuleInput;
 use App\Services\AiAssistant\AiRuleLineBuilder;
 use App\Services\AiAssistant\AiTemplateCanvas;
 use App\Services\AiAssistant\AiTemplateList;
+use App\Services\AiAssistant\AiTemplatePromptPreview;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -42,6 +43,16 @@ class AiTemplateController extends Controller
     {
         return Inertia::render('admin/ai-templates/show', [
             'template' => $canvas->forTemplate($aiTemplate),
+        ]);
+    }
+
+    /**
+     * The whole prompt the template gives, per chat channel. See docs/35-ai-assistant/08-ai-templates-admin.md#prompt-preview.
+     */
+    public function preview(AiTemplate $aiTemplate, AiTemplatePromptPreview $preview): Response
+    {
+        return Inertia::render('admin/ai-templates/preview', [
+            'template' => $preview->forTemplate($aiTemplate),
         ]);
     }
 

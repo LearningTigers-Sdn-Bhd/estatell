@@ -179,6 +179,7 @@ Route::middleware(['auth', 'can:admin'])->prefix('admin')->name('admin.')->group
     Route::put('site-templates/{siteTemplate}/status', [SiteTemplateController::class, 'status'])->whereNumber('siteTemplate')->middleware('support.2fa')->name('site-templates.status.update');
     Route::get('ai-templates', [AiTemplateController::class, 'index'])->name('ai-templates.index');
     Route::get('ai-templates/{aiTemplate}', [AiTemplateController::class, 'show'])->whereNumber('aiTemplate')->name('ai-templates.show');
+    Route::get('ai-templates/{aiTemplate}/preview', [AiTemplateController::class, 'preview'])->whereNumber('aiTemplate')->name('ai-templates.preview');
     Route::post('ai-templates', [AiTemplateController::class, 'store'])->middleware('support.2fa')->name('ai-templates.store');
     Route::put('ai-templates/{aiTemplate}/draft', [AiTemplateController::class, 'saveDraft'])->whereNumber('aiTemplate')->middleware('support.2fa')->name('ai-templates.draft.update');
     Route::post('ai-templates/{aiTemplate}/line-preview', [AiTemplateController::class, 'previewLine'])->whereNumber('aiTemplate')->name('ai-templates.line-preview');

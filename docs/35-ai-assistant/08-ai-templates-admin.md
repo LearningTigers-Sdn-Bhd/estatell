@@ -8,14 +8,14 @@ The screens where an Estatell admin edits, tests and publishes the assistant's r
 
 ## Pages
 
-| Page                                       | Route                                     | Shows                                                                      |
-| ------------------------------------------ | ----------------------------------------- | -------------------------------------------------------------------------- |
-| Admin › Content › AI templates             | `/admin/ai-templates`                     | The list: availability, name, version, properties using it, last published |
-| Template › Flow                            | `/admin/ai-templates/{template}`          | The canvas                                                                 |
-| Template › Prompt preview                  | `/admin/ai-templates/{template}/preview`  | The whole text the AI gets, per channel. Parts from code are marked        |
-| Template › Test cases                      | `/admin/ai-templates/{template}/tests`    | The cases, the last run and the test chat                                  |
-| Template › Versions                        | `/admin/ai-templates/{template}/versions` | Each published version, who and when, **Restore**                          |
-| Admin › Properties › {property} › AI rules | `/admin/properties/{code}/ai-rules`       | The property's template, its canvas, Compare and Publish                   |
+| Page                                       | Route                                     | Shows                                                                                                      |
+| ------------------------------------------ | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Admin › Content › AI templates             | `/admin/ai-templates`                     | The list: availability, name, version, properties using it, last published                                 |
+| Template › Flow                            | `/admin/ai-templates/{template}`          | The canvas                                                                                                 |
+| Template › Prompt preview                  | `/admin/ai-templates/{template}/preview`  | The whole text the AI gets, per channel. Parts from code are marked. See [Prompt preview](#prompt-preview) |
+| Template › Test cases                      | `/admin/ai-templates/{template}/tests`    | The cases, the last run and the test chat                                                                  |
+| Template › Versions                        | `/admin/ai-templates/{template}/versions` | Each published version, who and when, **Restore**                                                          |
+| Admin › Properties › {property} › AI rules | `/admin/properties/{code}/ai-rules`       | The property's template, its canvas, Compare and Publish                                                   |
 
 Tabs are links with their own URL. Every write needs `support.2fa`, like the other admin writes. The list copies the Website templates page. **Add template** asks for a name and the template to copy (Default first), so a new one always starts with the safety rules.
 
@@ -114,6 +114,19 @@ Approved by the user on 2026-12-15. Built in the commit after the save.
 | Arrows     | Drag from an exit to a block. An arrow from an exit that already has one moves it. An arrow to another rule, to the block itself or to a rule's start is refused, with a message saying why.                                                                                                                                                                                                |
 | Rule order | A new rule goes last in the prompt. Changing the order is on the [To verify](07-ai-templates.md#to-verify) list.                                                                                                                                                                                                                                                                            |
 | Delete     | Pick a block or an arrow and press Delete, or use Delete in the panel. Deleting an ALWAYS or WHEN block deletes its rule, after a confirm: "Delete the Weddings rule? Its 4 blocks are removed from the draft."                                                                                                                                                                             |
+
+### Prompt preview
+
+Approved by the user on 2026-12-15.
+
+| Part           | Rule                                                                                                                                                                                                                                           |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Which version  | Same as the canvas: the saved draft when there is one, else the live version. The header says which. Unsaved edits on the canvas are not shown; "Leave without saving?" asks first.                                                            |
+| The parts      | The whole prompt in order, each part marked **From code** or **From this template**. Only the Rules lines come from the template.                                                                                                              |
+| Property parts | A template has no property, so the property's name, facts, language, handover message and today show as grey placeholders in braces, such as "{the property's facts}". The test chat shows a real property later.                              |
+| Chat channel   | A picker: Web chat (lobby), Web chat (stay), WhatsApp, Instagram, Messenger, Telegram and Other. Today it changes only "Where you are"; every app channel gets the same text. It picks the channel lines once the Chat channel block is built. |
+| Left-out rules | A rule that cannot be built yet is left out, with a note to fix it on the Flow tab. Leaving out a rule whose tool the chat does not have comes with the tool block.                                                                            |
+| One source     | The preview uses the same code texts and the same `AiRuleLineBuilder` as the real prompt, so the two cannot drift. The server sends every channel at once; the picker makes no request.                                                        |
 
 ## Inputs
 

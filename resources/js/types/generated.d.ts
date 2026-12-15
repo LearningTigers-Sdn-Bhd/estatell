@@ -127,6 +127,15 @@ handoverMessage: string | null,
 defaultHandoverMessage: string,
 maxQuoteRooms: number,
 };
+export type AiPromptChannelData = {
+value: string,
+label: string,
+parts: App.Data.AiAssistant.AiPromptPartData[],
+};
+export type AiPromptPartData = {
+text: string,
+fromCode: boolean,
+};
 export type AiRuleArrowData = {
 id: number,
 fromBlockId: number,
@@ -185,6 +194,15 @@ value: string,
 label: string,
 }[],
 deleteBlockedReason: string | null,
+};
+export type AiTemplatePreviewData = {
+id: number,
+name: string,
+liveNumber: number | null,
+showsDraft: boolean,
+ruleCount: number,
+leftOutRules: string[],
+channels: App.Data.AiAssistant.AiPromptChannelData[],
 };
 export type AiThreadData = {
 row: App.Data.AiAssistant.AiThreadRowData,
