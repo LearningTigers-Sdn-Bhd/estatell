@@ -16,6 +16,7 @@ class AiRuleBlockCanvasData extends Data
         public string $kindLabel,
         public string $name,
         public ?string $wording,
+        public ?string $tool,
         public int $x,
         public int $y,
     ) {}
@@ -28,6 +29,7 @@ class AiRuleBlockCanvasData extends Data
             kindLabel: $block->kind->label(),
             name: $block->name,
             wording: $block->wording,
+            tool: $block->tool?->value,
             x: $block->x,
             y: $block->y,
         );

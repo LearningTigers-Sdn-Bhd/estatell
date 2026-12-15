@@ -75,13 +75,12 @@ class AiTemplateList
      */
     private function templatesInUse(): array
     {
-        return DB::table('ai_rule_versions as property_version')
+        return array_values(DB::table('ai_rule_versions as property_version')
             ->join('ai_rule_versions as template_version', 'template_version.id', '=', 'property_version.based_on_version_id')
             ->whereNotNull('property_version.property_id')
             ->distinct()
             ->pluck('template_version.ai_template_id')
             ->map(fn (mixed $id): int => (int) $id)
-            ->values()
-            ->all();
+            ->all());
     }
 }

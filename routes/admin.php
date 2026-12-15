@@ -180,6 +180,8 @@ Route::middleware(['auth', 'can:admin'])->prefix('admin')->name('admin.')->group
     Route::get('ai-templates', [AiTemplateController::class, 'index'])->name('ai-templates.index');
     Route::get('ai-templates/{aiTemplate}', [AiTemplateController::class, 'show'])->whereNumber('aiTemplate')->name('ai-templates.show');
     Route::post('ai-templates', [AiTemplateController::class, 'store'])->middleware('support.2fa')->name('ai-templates.store');
+    Route::put('ai-templates/{aiTemplate}/draft', [AiTemplateController::class, 'saveDraft'])->whereNumber('aiTemplate')->middleware('support.2fa')->name('ai-templates.draft.update');
+    Route::post('ai-templates/{aiTemplate}/line-preview', [AiTemplateController::class, 'previewLine'])->whereNumber('aiTemplate')->name('ai-templates.line-preview');
     Route::put('ai-templates/{aiTemplate}/status', [AiTemplateController::class, 'status'])->whereNumber('aiTemplate')->middleware('support.2fa')->name('ai-templates.status.update');
     Route::delete('ai-templates/{aiTemplate}', [AiTemplateController::class, 'destroy'])->whereNumber('aiTemplate')->middleware('support.2fa')->name('ai-templates.destroy');
     Route::get('settings', [PlatformSettingsController::class, 'edit'])->name('settings.edit');

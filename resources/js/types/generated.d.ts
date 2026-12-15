@@ -139,6 +139,7 @@ kind: string,
 kindLabel: string,
 name: string,
 wording: string | null,
+tool: string | null,
 x: number,
 y: number,
 };
@@ -167,6 +168,7 @@ key: string,
 name: string,
 liveNumber: number | null,
 showsDraft: boolean,
+draftUpdatedAt: string | null,
 rules: App.Data.AiAssistant.AiRuleCanvasData[],
 };
 export type AiTemplateData = {

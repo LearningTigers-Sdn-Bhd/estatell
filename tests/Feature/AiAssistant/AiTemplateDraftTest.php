@@ -1,0 +1,172 @@
+<?php
+
+use App\Enums\AiRuleBlockKind;
+use App\Models\AiRule;
+use App\Models\AiRuleBlock;
+use App\Models\AiRuleBlockNeed;
+use App\Models\AiRuleVersion;
+use App\Models\AiTemplate;
+use App\Models\User;
+use Spatie\Activitylog\Models\Activity;
+
+require_once __DIR__.'/../Support/AiRuleSetup.php';
+
+/**
+ * A template with a live v1: a locked ALWAYS rule, and a WHEN, IF, THEN rule whose IF block has a NEED line.
+ *
+ * @return array{template: AiTemplate, live: AiRuleVersion, always: AiRule, when: AiRule}
+ */
+function aiTemplateWithLiveRules(): array
+{
+    $template = AiTemplate::factory()->create(['name' => 'Resort']);
+    $live = AiRuleVersion::factory()->forTemplate($template)->published()->create();
+    $always = addAlwaysAiRule($live, 'keep replies short', 1, locked: true);
+    $when = AiRule::factory()->for($live, 'version')->create(['position' => 2]);
+    $start = addAiRuleBlock($when, AiRuleBlockKind::When, 'asks about weddings', 'Weddings');
+    $if = addAiRuleBlock($when, AiRuleBlockKind::If, 'the date is within 30 days', '30 days');
+    AiRuleBlockNeed::factory()->create(['ai_rule_block_id' => $if->id, 'position' => 1, 'wording' => 'the wedding date']);
+    addAiRuleArrow($start, $if);
+    addAiRuleArrow($if, addAiRuleBlock($when, AiRuleBlockKind::Then, 'hand over', 'Hand over'), 'yes');
+
+    return ['template' => $template, 'live' => $live, 'always' => $always, 'when' => $when];
+}
+
+/**
+ * The rules of a version as the canvas sends them.
+ *
+ * @return list<array<string, mixed>>
+ */
+function aiCanvasRules(AiRuleVersion $version): array
+{
+    return $version->rules()->with(['blocks', 'connections'])->get()->map(fn (AiRule $rule): array => [
+        'key' => $rule->key,
+        'is_locked' => $rule->is_locked,
+        'blocks' => $rule->blocks->map(fn (AiRuleBlock $block): array => [
+            'ref' => (string) $block->id,
+            'kind' => $block->kind->value,
+            'name' => $block->name,
+            'wording' => $block->wording,
+            'tool' => $block->tool?->value,
+            'x' => $block->x,
+            'y' => $block->y,
+        ])->all(),
+        'arrows' => $rule->connections->map(fn ($arrow): array => [
+            'from' => (string) $arrow->from_block_id,
+            'exit' => $arrow->exit,
+            'to' => (string) $arrow->to_block_id,
+        ])->all(),
+    ])->all();
+}
+
+test('the first save makes a draft from the live rules with the edits, and leaves the live version alone', function () {
+    ['template' => $template, 'live' => $live, 'when' => $when] = aiTemplateWithLiveRules();
+    $rules = aiCanvasRules($live);
+    $rules[1]['blocks'][0]['wording'] = 'asks about a wedding or an event';
+    $rules[1]['blocks'][0]['x'] = 300;
+    $rules[1]['is_locked'] = true;
+
+    $this->actingAs($admin = User::factory()->admin()->withTwoFactor()->create())
+        ->put(route('admin.ai-templates.draft.update', $template), ['draft_updated_at' => null, 'rules' => $rules])
+        ->assertSessionHasNoErrors()
+        ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Draft saved. Guests still get the live rules.']);
+
+    $draft = $template->versions()->draft()->with('rules.blocks.needs')->sole();
+    $editedRule = $draft->rules[1];
+
+    expect($draft->rules->pluck('key')->all())->toBe([$live->rules[0]->key, $when->key])
+        ->and($editedRule->is_locked)->toBeTrue()
+        ->and($editedRule->blocks[0]->wording)->toBe('asks about a wedding or an event')
+        ->and($editedRule->blocks[0]->x)->toBe(300)
+        ->and($editedRule->blocks[1]->needs->pluck('wording')->all())->toBe(['the wedding date'])
+        ->and($editedRule->connections()->count())->toBe(2)
+        ->and($live->refresh()->rules[1]->blocks()->first()->wording)->toBe('asks about weddings')
+        ->and(Activity::query()->where('event', 'ai-template.draft-saved')->sole()->causer_id)->toBe($admin->id);
+});
+
+test('a later save replaces the draft', function () {
+    ['template' => $template, 'live' => $live] = aiTemplateWithLiveRules();
+    $admin = User::factory()->admin()->withTwoFactor()->create();
+    $this->actingAs($admin)->put(route('admin.ai-templates.draft.update', $template), ['draft_updated_at' => null, 'rules' => aiCanvasRules($live)]);
+    $draft = $template->versions()->draft()->sole();
+    $rules = aiCanvasRules($draft);
+    $rules[0]['blocks'][0]['wording'] = 'keep every reply under 80 words';
+
+    $this->travel(1)->minutes();
+    $this->actingAs($admin)
+        ->put(route('admin.ai-templates.draft.update', $template), ['draft_updated_at' => $draft->updated_at->toIso8601String(), 'rules' => $rules])
+        ->assertSessionHasNoErrors();
+
+    expect($template->versions()->draft()->sole()->id)->toBe($draft->id)
+        ->and(AiRule::query()->where('ai_rule_version_id', $draft->id)->count())->toBe(2)
+        ->and(AiRuleBlock::query()->whereIn('ai_rule_id', $draft->rules()->select('id'))->where('wording', 'keep every reply under 80 words')->exists())->toBeTrue();
+});
+
+test('a save is refused when someone else saved the draft first, naming them', function () {
+    ['template' => $template, 'live' => $live] = aiTemplateWithLiveRules();
+    $aina = User::factory()->admin()->withTwoFactor()->create(['name' => 'Aina']);
+    $this->travelTo(now()->setTime(2, 42));
+    $this->actingAs($aina)->put(route('admin.ai-templates.draft.update', $template), ['draft_updated_at' => null, 'rules' => aiCanvasRules($live)]);
+    $draft = $template->versions()->draft()->sole();
+    $updatedAt = $draft->updated_at;
+    $rules = aiCanvasRules($live);
+    $rules[0]['blocks'][0]['wording'] = 'Late edit.';
+
+    $this->actingAs(User::factory()->admin()->withTwoFactor()->create())
+        ->put(route('admin.ai-templates.draft.update', $template), ['draft_updated_at' => null, 'rules' => $rules])
+        ->assertSessionHasErrors(['draft' => 'Aina saved this draft at 14 Oct 10:42. Reload to see the changes. Your unsaved changes will be lost.']);
+
+    expect($draft->refresh()->updated_at->eq($updatedAt))->toBeTrue()
+        ->and(AiRuleBlock::query()->where('wording', 'Late edit.')->exists())->toBeFalse();
+});
+
+test('a rule with a broken shape is refused and nothing is saved', function (Closure $break, string $message) {
+    ['template' => $template, 'live' => $live] = aiTemplateWithLiveRules();
+    $rules = aiCanvasRules($live);
+    $rules[1] = $break($rules[1], $rules[0]);
+
+    $this->actingAs(User::factory()->admin()->withTwoFactor()->create())
+        ->put(route('admin.ai-templates.draft.update', $template), ['draft_updated_at' => null, 'rules' => $rules])
+        ->assertSessionHasErrors(['rules.1' => $message]);
+
+    expect($template->versions()->draft()->exists())->toBeFalse();
+})->with([
+    'two starts' => [fn (array $rule): array => [...$rule, 'blocks' => [...$rule['blocks'], [...$rule['blocks'][0], 'ref' => 'new-1', 'name' => 'Events']]], '"Weddings" and "Events" are in the same rule. Each rule starts with one Always or When block.'],
+    'an arrow to another rule' => [fn (array $rule, array $other): array => [...$rule, 'arrows' => [...$rule['arrows'], ['from' => $rule['blocks'][2]['ref'], 'exit' => 'next', 'to' => $other['blocks'][0]['ref']]]], 'An arrow points to a block of another rule. Arrows stay inside one rule.'],
+    'an exit the block lacks' => [fn (array $rule): array => [...$rule, 'arrows' => [...$rule['arrows'], ['from' => $rule['blocks'][1]['ref'], 'exit' => 'next', 'to' => $rule['blocks'][2]['ref']]]], '"30 days" has no next exit.'],
+    'two arrows in' => [fn (array $rule): array => [...$rule, 'arrows' => [...$rule['arrows'], ['from' => $rule['blocks'][1]['ref'], 'exit' => 'else', 'to' => $rule['blocks'][2]['ref']]]], '"Hand over" takes one arrow in. Add a Merge in front of it.'],
+]);
+
+test('saving the draft needs two factor and the admin role', function () {
+    ['template' => $template, 'live' => $live] = aiTemplateWithLiveRules();
+    config(['estatell.support_require_two_factor' => true]);
+
+    $this->actingAs(User::factory()->admin()->create())
+        ->put(route('admin.ai-templates.draft.update', $template), ['draft_updated_at' => null, 'rules' => aiCanvasRules($live)])
+        ->assertInertiaFlash('toast', ['type' => 'error', 'message' => 'Two-factor required for this action.']);
+
+    $this->actingAs(User::factory()->owner()->create())
+        ->put(route('admin.ai-templates.draft.update', $template), ['draft_updated_at' => null, 'rules' => aiCanvasRules($live)])
+        ->assertNotFound();
+
+    expect($template->versions()->draft()->exists())->toBeFalse();
+});
+
+test('the line preview builds the rule on screen and saves nothing', function () {
+    ['template' => $template, 'live' => $live] = aiTemplateWithLiveRules();
+    $rule = aiCanvasRules($live)[1];
+    $rule['blocks'][2]['wording'] = 'share the events page';
+    $admin = User::factory()->admin()->create();
+
+    $this->actingAs($admin)
+        ->postJson(route('admin.ai-templates.line-preview', $template), ['rule' => $rule])
+        ->assertOk()
+        ->assertExactJson(['line' => 'When the guest asks about weddings: if the date is within 30 days, share the events page.']);
+
+    $rule['arrows'] = [];
+
+    $this->actingAs($admin)
+        ->postJson(route('admin.ai-templates.line-preview', $template), ['rule' => $rule])
+        ->assertExactJson(['line' => null]);
+
+    expect($template->versions()->draft()->exists())->toBeFalse();
+});

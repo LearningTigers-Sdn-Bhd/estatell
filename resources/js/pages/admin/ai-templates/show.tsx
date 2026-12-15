@@ -1,20 +1,41 @@
-import { Head } from '@inertiajs/react';
-import { Workflow } from 'lucide-react';
-import { useState } from 'react';
+import { Head, router } from '@inertiajs/react';
+import { CircleAlert, Save, Workflow } from 'lucide-react';
+import { useMemo, useState } from 'react';
 import { AiBlockPanel } from '@/components/pms/ai-templates/ai-block-panel';
 import { AiFlowCanvas } from '@/components/pms/ai-templates/ai-flow-canvas';
+import { toRulePayload } from '@/components/pms/ai-templates/ai-rule-payload';
 import { AiTemplateTabs } from '@/components/pms/ai-templates/ai-template-tabs';
 import { EmptyState } from '@/components/pms/empty-state';
 import { PageHeader } from '@/components/pms/page-header';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import {
+    AlertDialog,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { Button } from '@/components/ui/button';
+import { Spinner } from '@/components/ui/spinner';
+import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { dashboard } from '@/routes/admin';
-import { index, show } from '@/routes/admin/ai-templates';
+import { index, linePreview, show } from '@/routes/admin/ai-templates';
+import { update as saveDraft } from '@/routes/admin/ai-templates/draft';
 
 type Template = App.Data.AiAssistant.AiTemplateCanvasData;
+type Rule = App.Data.AiAssistant.AiRuleCanvasData;
+type Block = App.Data.AiAssistant.AiRuleBlockCanvasData;
 
-/** The header line that says which version the canvas shows and what guests get. */
-function versionState(template: Template): string {
+/** The header line: which version the canvas shows and what guests get. */
+function versionState(template: Template, dirty: boolean): string {
+    if (dirty) {
+        return 'Unsaved changes.';
+    }
+
     if (template.liveNumber === null) {
-        return 'Draft. Not published yet, so no property can use it.';
+        return 'Draft saved. Not published yet, so no property can use it.';
     }
 
     if (template.showsDraft) {
@@ -24,50 +45,239 @@ function versionState(template: Template): string {
     return `v${template.liveNumber} is live.`;
 }
 
-export default function AiTemplateShow({ template }: { template: Template }) {
-    const [pickedBlockId, setPickedBlockId] = useState<number | null>(null);
-    const pickedRule =
-        template.rules.find((rule) =>
-            rule.blocks.some((block) => block.id === pickedBlockId),
-        ) ?? null;
-    const pickedBlock =
-        pickedRule?.blocks.find((block) => block.id === pickedBlockId) ?? null;
+/** Changes one block of the rules, wherever it is. */
+function withBlock(
+    rules: Rule[],
+    blockId: number,
+    change: (block: Block) => Block,
+): Rule[] {
+    return rules.map((rule) =>
+        rule.blocks.some((block) => block.id === blockId)
+            ? {
+                  ...rule,
+                  blocks: rule.blocks.map((block) =>
+                      block.id === blockId ? change(block) : block,
+                  ),
+              }
+            : rule,
+    );
+}
 
+function AiTemplateEditor({ template }: { template: Template }) {
+    const [rules, setRules] = useState(template.rules);
+    const [pickedBlockId, setPickedBlockId] = useState<number | null>(null);
+    const [saving, setSaving] = useState(false);
+    const [errors, setErrors] = useState<Record<string, string>>({});
+    const [savedFirst, setSavedFirst] = useState<string | null>(null);
+    const dirty = useMemo(
+        () => JSON.stringify(rules) !== JSON.stringify(template.rules),
+        [rules, template.rules],
+    );
+    const guard = useUnsavedChanges(dirty);
+
+    const ruleIndex = rules.findIndex((rule) =>
+        rule.blocks.some((block) => block.id === pickedBlockId),
+    );
+    const pickedRule = ruleIndex === -1 ? null : rules[ruleIndex];
+    const blockIndex =
+        pickedRule?.blocks.findIndex((block) => block.id === pickedBlockId) ??
+        -1;
+    const pickedBlock = pickedRule?.blocks[blockIndex] ?? null;
+
+    function save() {
+        router.put(
+            saveDraft.url(template.id),
+            {
+                draft_updated_at: template.draftUpdatedAt,
+                rules: rules.map(toRulePayload),
+            },
+            {
+                preserveScroll: true,
+                preserveState: true,
+                onStart: () => setSaving(true),
+                onFinish: () => setSaving(false),
+                onSuccess: () => setErrors({}),
+                onError: (refused) => {
+                    if (refused.draft) {
+                        setSavedFirst(refused.draft);
+                    } else {
+                        setErrors(refused);
+                    }
+                },
+            },
+        );
+    }
+
+    const firstError = Object.values(errors)[0];
+
+    return (
+        <div className="flex min-h-0 flex-1 flex-col gap-4 p-4">
+            <PageHeader
+                back={{ href: index(), label: 'AI templates' }}
+                title={template.name}
+                description={versionState(template, dirty)}
+                actions={
+                    dirty && (
+                        <Button
+                            onClick={save}
+                            disabled={saving}
+                            focusableWhenDisabled
+                        >
+                            {saving ? (
+                                <Spinner data-icon="inline-start" />
+                            ) : (
+                                <Save data-icon="inline-start" />
+                            )}
+                            Save draft
+                        </Button>
+                    )
+                }
+            />
+
+            {firstError && (
+                <Alert variant="destructive">
+                    <CircleAlert />
+                    <AlertTitle>The draft was not saved</AlertTitle>
+                    <AlertDescription>
+                        {firstError} Fix it and save again.
+                    </AlertDescription>
+                </Alert>
+            )}
+
+            <AiTemplateTabs templateId={template.id} activeTab="flow">
+                {rules.length === 0 ? (
+                    <EmptyState
+                        icon={Workflow}
+                        title="No rules yet"
+                        description="Adding blocks comes in the next step of the editor."
+                    />
+                ) : (
+                    <div className="flex min-h-96 flex-1 overflow-hidden rounded-lg border">
+                        <div className="min-w-0 flex-1">
+                            <AiFlowCanvas
+                                rules={rules}
+                                pickedBlockId={pickedBlockId}
+                                onPick={setPickedBlockId}
+                                onMove={(blockId, x, y) =>
+                                    setRules((current) =>
+                                        withBlock(current, blockId, (block) =>
+                                            block.x === x && block.y === y
+                                                ? block
+                                                : { ...block, x, y },
+                                        ),
+                                    )
+                                }
+                            />
+                        </div>
+                        <AiBlockPanel
+                            rule={pickedRule}
+                            block={pickedBlock}
+                            savedRule={
+                                template.rules.find(
+                                    (rule) => rule.key === pickedRule?.key,
+                                ) ?? null
+                            }
+                            previewUrl={linePreview.url(template.id)}
+                            errors={{
+                                rule: errors[`rules.${ruleIndex}`],
+                                name: errors[
+                                    `rules.${ruleIndex}.blocks.${blockIndex}.name`
+                                ],
+                                wording:
+                                    errors[
+                                        `rules.${ruleIndex}.blocks.${blockIndex}.wording`
+                                    ],
+                            }}
+                            onBlockChange={(changes) =>
+                                pickedBlockId !== null &&
+                                setRules((current) =>
+                                    withBlock(
+                                        current,
+                                        pickedBlockId,
+                                        (block) => ({
+                                            ...block,
+                                            ...changes,
+                                        }),
+                                    ),
+                                )
+                            }
+                            onLockChange={(isLocked) =>
+                                setRules((current) =>
+                                    current.map((rule) =>
+                                        rule.key === pickedRule?.key
+                                            ? { ...rule, isLocked }
+                                            : rule,
+                                    ),
+                                )
+                            }
+                        />
+                    </div>
+                )}
+            </AiTemplateTabs>
+
+            <AlertDialog
+                open={savedFirst !== null}
+                onOpenChange={(open) => !open && setSavedFirst(null)}
+            >
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>
+                            Someone else saved first
+                        </AlertDialogTitle>
+                        <AlertDialogDescription>
+                            {savedFirst}
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Stay here</AlertDialogCancel>
+                        <Button
+                            variant="destructive"
+                            onClick={() => {
+                                setSavedFirst(null);
+                                router.reload();
+                            }}
+                        >
+                            Reload
+                        </Button>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+
+            <AlertDialog
+                open={guard.target !== null}
+                onOpenChange={(open) => !open && guard.stay()}
+            >
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>
+                            Leave without saving?
+                        </AlertDialogTitle>
+                        <AlertDialogDescription>
+                            Your changes to the draft are lost. Guests keep the
+                            rules they have now.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Stay</AlertDialogCancel>
+                        <Button variant="destructive" onClick={guard.proceed}>
+                            Leave
+                        </Button>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+        </div>
+    );
+}
+
+export default function AiTemplateShow({ template }: { template: Template }) {
     return (
         <>
             <Head title={template.name} />
-
-            <div className="flex min-h-0 flex-1 flex-col gap-4 p-4">
-                <PageHeader
-                    back={{ href: index(), label: 'AI templates' }}
-                    title={template.name}
-                    description={versionState(template)}
-                />
-
-                <AiTemplateTabs templateId={template.id} activeTab="flow">
-                    {template.rules.length === 0 ? (
-                        <EmptyState
-                            icon={Workflow}
-                            title="No rules yet"
-                            description="Adding blocks comes with the editor."
-                        />
-                    ) : (
-                        <div className="flex min-h-96 flex-1 overflow-hidden rounded-lg border">
-                            <div className="min-w-0 flex-1">
-                                <AiFlowCanvas
-                                    rules={template.rules}
-                                    pickedBlockId={pickedBlockId}
-                                    onPick={setPickedBlockId}
-                                />
-                            </div>
-                            <AiBlockPanel
-                                rule={pickedRule}
-                                block={pickedBlock}
-                            />
-                        </div>
-                    )}
-                </AiTemplateTabs>
-            </div>
+            {/* A new save, or someone else's, starts the editor again from the server's rules. */}
+            <AiTemplateEditor
+                key={template.draftUpdatedAt ?? 'live'}
+                template={template}
+            />
         </>
     );
 }

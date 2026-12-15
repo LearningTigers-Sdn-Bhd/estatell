@@ -90,6 +90,30 @@ Approved by the user on 2026-12-15.
 | The AI will read | The line of the picked block's rule, built on the server by `AiRuleLineBuilder::line()`.                                                                                                                                                                                           |
 | Colour mode      | Follows the app's light or dark theme, not the system setting.                                                                                                                                                                                                                     |
 
+### Editing and saving
+
+Approved by the user on 2026-12-15.
+
+| Part                     | Rule                                                                                                                                                                                                                                                 |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Save draft               | Sends the whole canvas. The server replaces the draft's rules, blocks and arrows in one transaction, and keeps each rule's `key`.                                                                                                                    |
+| No draft yet             | Edits stay in the browser. The first Save makes the draft: the live version with the edits. Opening a template never leaves an empty draft.                                                                                                          |
+| What a save checks       | Each rule has one ALWAYS or WHEN block, exits fit their block, arrows stay inside their rule, and a block takes one arrow in. The [publish checks](#publish-checks) do not run on a save.                                                            |
+| Someone else saved first | A save sends the draft's `updated_at`. When it changed, the save is refused and the message names the last saver and the time, from the activity log.                                                                                                |
+| The AI will read         | Built on the server by `AiRuleLineBuilder::line()`, also while typing: the panel asks for the line of the rule as it is on screen, a moment after the last key. Nothing is saved by that. There is one builder, so the preview and the prompt match. |
+| Header                   | "v4 is live", "Unsaved changes" with **Save draft**, or "Draft saved. Guests still get v4.". "Rules not updated" comes with Publish.                                                                                                                 |
+| The panel                | A kind badge and the block name as the title, a Locked badge, the guidance note once, the fields, and "The AI will read" pinned at the bottom.                                                                                                       |
+
+### Adding and deleting
+
+Approved by the user on 2026-12-15. Built in the commit after the save.
+
+| Part       | Rule                                                                                                                                                                                                            |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ADD list   | ALWAYS and WHEN start a new rule. IF, THEN and Merge go after the picked block, in its rule, on its first free exit. With no block picked they are greyed out: "Pick a block first".                            |
+| Rule order | A new rule goes last in the prompt. Changing the order is on the [To verify](07-ai-templates.md#to-verify) list.                                                                                                |
+| Delete     | Pick a block or an arrow and press Delete, or use Delete in the panel. Deleting an ALWAYS or WHEN block deletes its rule, after a confirm: "Delete the Weddings rule? Its 4 blocks are removed from the draft." |
+
 ## Inputs
 
 | Block        | Field                        | Placeholder                                           | Help text                                               |

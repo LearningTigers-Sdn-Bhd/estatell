@@ -29,4 +29,29 @@ enum AiRuleBlockKind: string
             self::Merge => __('Merge'),
         };
     }
+
+    /**
+     * The exits an arrow may leave this block from. Null means any name: a Chat channel exit is a channel. See
+     * docs/35-ai-assistant/07-ai-templates.md#blocks.
+     *
+     * @return list<string>|null
+     */
+    public function exits(): ?array
+    {
+        return match ($this) {
+            self::Always => [],
+            self::When, self::Need, self::Then, self::Merge => ['next'],
+            self::If => ['yes', 'else'],
+            self::Tool => ['next', 'found', 'none'],
+            self::ChatChannel => null,
+        };
+    }
+
+    /**
+     * Whether this block starts a rule: every rule has exactly one, and no arrow points into it.
+     */
+    public function startsRule(): bool
+    {
+        return in_array($this, [self::Always, self::When], true);
+    }
 }

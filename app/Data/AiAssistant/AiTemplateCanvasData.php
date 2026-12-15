@@ -13,6 +13,7 @@ class AiTemplateCanvasData extends Data
     /**
      * @param  int|null  $liveNumber  The version guests get, or null before the first publish.
      * @param  bool  $showsDraft  Whether the canvas shows the draft rather than the live version.
+     * @param  string|null  $draftUpdatedAt  When the draft was last saved, sent back on Save to catch someone else's save.
      * @param  list<AiRuleCanvasData>  $rules
      */
     public function __construct(
@@ -21,6 +22,7 @@ class AiTemplateCanvasData extends Data
         public string $name,
         public ?int $liveNumber,
         public bool $showsDraft,
+        public ?string $draftUpdatedAt,
         public array $rules,
     ) {}
 }

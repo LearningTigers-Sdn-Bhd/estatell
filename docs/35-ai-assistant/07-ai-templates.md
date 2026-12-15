@@ -182,6 +182,7 @@ After a deploy, restart Horizon, or the rebuild job runs old code.
 1. **Test runs that leave nothing behind.** Each case would run in a database transaction that is rolled back after a live OpenAI call. Try it with one case before building the rest. If it locks too much, delete the test hotel's chats after the run instead.
 2. **Locked rules across templates.** A new template starts as a copy of another, so a fix to a locked rule in Default does not reach Resort. Recommendation: fix it in each template by hand while there are only a few.
 3. **A rule for one place.** Lobby or stay page is an IF for now. Decide in the v2 work if code should pick it, like the channel.
+4. **The order of rules.** A new rule goes last in the prompt, and there is no way to move it yet. Decide if the order matters enough for a reorder control.
 
 ## Not in this plan
 
