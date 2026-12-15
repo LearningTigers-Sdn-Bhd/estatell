@@ -81,14 +81,14 @@ The header always says which state you are in:
 
 Approved by the user on 2026-12-15.
 
-| Part             | Rule                                                                                                                                                    |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Which version    | The template's draft when it has one, else its live version. The header says which.                                                                     |
-| Tabs             | Only the tabs that are built show. Each tab comes with the commit that builds it.                                                                       |
-| Blocks not built | A NEED, TOOL or Chat channel block shows as a grey box, "Shown in a later step", until its block commit.                                                |
-| Layout           | Blocks sit at their saved `x` and `y`; nothing is rearranged. Default v1 is one column, 120 px apart. The canvas fits the screen and has zoom controls. |
-| The AI will read | The line of the picked block's rule, built on the server by `AiRuleLineBuilder::line()`.                                                                |
-| Colour mode      | Follows the app's light or dark theme, not the system setting.                                                                                          |
+| Part             | Rule                                                                                                                                                                                                                                                                               |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Which version    | The template's draft when it has one, else its live version. The header says which.                                                                                                                                                                                                |
+| Tabs             | Only the tabs that are built show. Each tab comes with the commit that builds it.                                                                                                                                                                                                  |
+| Blocks not built | A NEED, TOOL or Chat channel block shows as a grey box, "Shown in a later step", until its block commit.                                                                                                                                                                           |
+| Layout           | Blocks sit at their saved `x` and `y`; nothing is rearranged. Default v1 is one column, 120 px apart. The canvas fills the screen below the tabs and scrolls inside its own box. It opens at 100% with the top-left block in view; Fit view in the zoom controls shows everything. |
+| The AI will read | The line of the picked block's rule, built on the server by `AiRuleLineBuilder::line()`.                                                                                                                                                                                           |
+| Colour mode      | Follows the app's light or dark theme, not the system setting.                                                                                                                                                                                                                     |
 
 ## Inputs
 

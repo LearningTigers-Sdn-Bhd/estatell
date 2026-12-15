@@ -11,9 +11,12 @@ type Rule = App.Data.AiAssistant.AiRuleCanvasData;
 
 const nodeTypes = { block: AiFlowBlockNodeView };
 
+/** The gap between the top-left block and the canvas edge when the canvas opens. */
+const START_GAP = 24;
+
 /**
  * The rules of one AI template version as blocks and arrows, at their saved positions. Read only: a click picks a
- * block for the side panel. See docs/35-ai-assistant/08-ai-templates-admin.md#the-canvas.
+ * block for the side panel. It opens at 100% from the top-left block. See docs/35-ai-assistant/08-ai-templates-admin.md#the-canvas.
  */
 export function AiFlowCanvas({
     rules,
@@ -64,6 +67,19 @@ export function AiFlowCanvas({
         [rules],
     );
 
+    /** Opens at 100% with the top-left block in view, so the text is readable. Fit view is one click away. */
+    const startViewport = useMemo(() => {
+        const blocks = rules.flatMap((rule) => rule.blocks);
+        const minX = Math.min(...blocks.map((block) => block.x));
+        const minY = Math.min(...blocks.map((block) => block.y));
+
+        return {
+            x: START_GAP - (Number.isFinite(minX) ? minX : 0),
+            y: START_GAP - (Number.isFinite(minY) ? minY : 0),
+            zoom: 1,
+        };
+    }, [rules]);
+
     return (
         <ReactFlow
             nodes={nodes}
@@ -75,7 +91,7 @@ export function AiFlowCanvas({
             forceColorMode={resolvedAppearance}
             onNodeClick={(_, node) => onPick(Number(node.id))}
             onPaneClick={() => onPick(null)}
-            fitView
+            defaultViewport={startViewport}
             minZoom={0.2}
         >
             <Background />

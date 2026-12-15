@@ -78,4 +78,5 @@ AiTemplateShow.layout = (props: { template: Template }) => ({
         { title: 'AI templates', href: index() },
         { title: props.template.name, href: show(props.template.id) },
     ],
+    variant: 'fixed' as const,
 });
