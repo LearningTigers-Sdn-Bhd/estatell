@@ -158,3 +158,15 @@ test('the public pages, the blog included, are rendered on the server and the st
     $this->get(route('login'))->assertOk()->assertDontSee('Rendered on the server');
     Http::assertSentCount(4);
 });
+
+test('Google Tag Manager loads on the public pages only, and only when a container is set', function () {
+    $this->withoutVite();
+
+    $this->get('/')->assertOk()->assertDontSee('googletagmanager.com', false);
+
+    config(['services.google_tag_manager.container_id' => 'GTM-TEST123']);
+
+    $this->get('/')->assertOk()->assertSee('GTM-TEST123')->assertSee('googletagmanager.com/ns.html?id=GTM-TEST123', false);
+    $this->get(route('contact'))->assertOk()->assertSee('GTM-TEST123');
+    $this->get(route('login'))->assertOk()->assertDontSee('GTM-TEST123');
+});

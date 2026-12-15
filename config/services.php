@@ -14,6 +14,11 @@ return [
     |
     */
 
+    // Google Tag Manager on the public pages only. Leave it empty outside production so demo and local visits are not counted.
+    'google_tag_manager' => [
+        'container_id' => env('GTM_CONTAINER_ID'),
+    ],
+
     'postmark' => [
         'key' => env('POSTMARK_API_KEY'),
     ],
