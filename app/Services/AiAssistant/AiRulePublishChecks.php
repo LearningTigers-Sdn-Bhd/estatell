@@ -15,6 +15,8 @@ use App\Models\AiRuleVersion;
  */
 class AiRulePublishChecks
 {
+    public function __construct(private readonly AiRuleLineBuilder $lineBuilder) {}
+
     /**
      * Each problem's message, keyed `rule_{id}` for a problem of the rule itself and `block_{id}` for one of a block, in
      * rule and block order. Empty when the version can be published.
@@ -23,7 +25,7 @@ class AiRulePublishChecks
      */
     public function problems(AiRuleVersion $version): array
     {
-        $version->loadMissing(['rules.blocks', 'rules.connections']);
+        $version->loadMissing(['rules.blocks.needs', 'rules.connections']);
 
         $problems = [];
 
@@ -67,8 +69,11 @@ class AiRulePublishChecks
             $hasArrowIn[$connection->to_block_id] = true;
         }
 
+        $blocks = $rule->blocks->keyBy('id');
+
         foreach ($rule->blocks as $block) {
-            $problem = $this->blockProblem($block, $exits[$block->id] ?? [], isset($hasArrowIn[$block->id]));
+            $next = $blocks->get($exits[$block->id]['next'] ?? 0);
+            $problem = $this->blockProblem($block, $exits[$block->id] ?? [], isset($hasArrowIn[$block->id]), $next);
 
             if ($problem !== null) {
                 $problems["block_{$block->id}"] = $problem;
@@ -87,7 +92,7 @@ class AiRulePublishChecks
     /**
      * @param  array<string, int>  $exits
      */
-    private function blockProblem(AiRuleBlock $block, array $exits, bool $hasArrowIn): ?string
+    private function blockProblem(AiRuleBlock $block, array $exits, bool $hasArrowIn, ?AiRuleBlock $next): ?string
     {
         $name = ['name' => $block->name];
 
@@ -103,6 +108,10 @@ class AiRulePublishChecks
 
         if ($block->kind === AiRuleBlockKind::Tool && $block->tool === null) {
             return __('Choose a tool for ":name".', $name);
+        }
+
+        if ($block->kind === AiRuleBlockKind::Need && $this->lineBuilder->needDetails($block, $next) === []) {
+            return __('":name" has nothing to ask. Add a detail or delete it.', $name);
         }
 
         if ($block->kind === AiRuleBlockKind::If && ! isset($exits['yes'])) {

@@ -26,6 +26,8 @@ trait ValidatesAiRuleInput
             "{$prefix}.blocks.*.name" => ['required', 'string', 'max:100'],
             "{$prefix}.blocks.*.wording" => ['nullable', 'string', 'max:1000'],
             "{$prefix}.blocks.*.tool" => ['nullable', Rule::enum(AiTool::class)->only(AiTool::forTemplates())],
+            "{$prefix}.blocks.*.needs" => ['nullable', 'array', 'max:100'],
+            "{$prefix}.blocks.*.needs.*" => ['nullable', 'string', 'max:1000'],
             "{$prefix}.blocks.*.x" => ['required', 'integer', 'between:-100000,100000'],
             "{$prefix}.blocks.*.y" => ['required', 'integer', 'between:-100000,100000'],
             "{$prefix}.arrows" => ['present', 'array', 'max:200'],
@@ -47,6 +49,8 @@ trait ValidatesAiRuleInput
             'rules.*.blocks.*.wording' => __('wording'),
             'rule.blocks.*.name' => __('name on the canvas'),
             'rule.blocks.*.wording' => __('wording'),
+            'rules.*.blocks.*.needs.*' => __('detail'),
+            'rule.blocks.*.needs.*' => __('detail'),
         ];
     }
 }

@@ -151,6 +151,7 @@ name: string,
 wording: string | null,
 tool: string | null,
 exits: string[],
+needs: string[],
 x: number,
 y: number,
 };
@@ -255,6 +256,7 @@ label: string,
 summary: string,
 places: string[],
 exits: string[],
+guestNeeds: string[],
 };
 export type AiUsageBookingData = {
 id: number,

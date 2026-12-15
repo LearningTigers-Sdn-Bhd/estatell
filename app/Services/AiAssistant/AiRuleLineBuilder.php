@@ -7,6 +7,7 @@ use App\Enums\AiRuleTrigger;
 use App\Enums\AiTool;
 use App\Models\AiRule;
 use App\Models\AiRuleBlock;
+use App\Models\AiRuleBlockNeed;
 use App\Models\AiRuleConnection;
 use App\Models\AiRuleVersion;
 use App\Models\Property;
@@ -62,7 +63,7 @@ class AiRuleLineBuilder
      */
     public function forVersion(AiRuleVersion $version): array
     {
-        $version->loadMissing(['rules.blocks', 'rules.connections']);
+        $version->loadMissing(['rules.blocks.needs', 'rules.connections']);
 
         return $this->lines($this->inPromptOrder($version->rules));
     }
@@ -183,6 +184,7 @@ class AiRuleLineBuilder
             AiRuleBlockKind::Step => $this->step($flow, $block, $path),
             AiRuleBlockKind::If => $this->choice($flow, $block, $path),
             AiRuleBlockKind::Tool => $this->tool($flow, $block, $path),
+            AiRuleBlockKind::Need => $this->need($flow, $block, $path),
             default => throw new LogicException("Block [{$block->name}] of kind [{$block->kind->value}] cannot be built here."),
         };
     }
@@ -291,6 +293,63 @@ class AiRuleLineBuilder
     }
 
     /**
+     * "first make sure you know {a}, {b} and {c}, and ask for the missing ones; then {next}". See
+     * docs/35-ai-assistant/07-ai-templates.md#need-block.
+     *
+     * @param  array{blocks: array<int, AiRuleBlock>, exits: array<int, array<string, int>>}  $flow
+     * @param  list<int>  $path
+     * @return array{0: string, 1: AiRuleBlock|null}
+     */
+    private function need(array $flow, AiRuleBlock $block, array $path): array
+    {
+        $next = $this->next($flow, $block, 'next');
+        $details = $this->needDetails($block, $next);
+
+        if ($details === []) {
+            throw new LogicException("Block [{$block->name}] has nothing to ask.");
+        }
+
+        $text = 'first make sure you know '.$this->listOf($details)
+            .(count($details) === 1 ? ', and ask for it if it is missing' : ', and ask for the missing ones');
+        [$rest, $merge] = $this->sequence($flow, $next, $path);
+
+        return [$this->join($text, $rest, self::AFTER_CHOICE), $merge];
+    }
+
+    /**
+     * What a NEED block asks for: the guest details of the TOOL right after it, then the admin's own, in order. Needs
+     * the block's `needs` loaded.
+     *
+     * @return list<string>
+     */
+    public function needDetails(AiRuleBlock $block, ?AiRuleBlock $next): array
+    {
+        $fromTool = $next?->kind === AiRuleBlockKind::Tool && $next->tool !== null
+            ? array_values($next->tool->guestNeeds())
+            : [];
+
+        $own = $block->needs->sortBy('position')
+            ->map(fn (AiRuleBlockNeed $need): string => trim($need->wording))
+            ->filter(fn (string $wording): bool => $wording !== '')
+            ->values()
+            ->all();
+
+        return [...$fromTool, ...$own];
+    }
+
+    /**
+     * "a", "a and b", or "a, b and c".
+     *
+     * @param  non-empty-list<string>  $items
+     */
+    private function listOf(array $items): string
+    {
+        $last = array_pop($items);
+
+        return $items === [] ? $last : implode(', ', $items).' and '.$last;
+    }
+
+    /**
      * Adds the steps after a Merge to the text before it.
      *
      * @param  array{blocks: array<int, AiRuleBlock>, exits: array<int, array<string, int>>}  $flow
@@ -360,7 +419,7 @@ class AiRuleLineBuilder
     {
         return $query->published()
             ->orderByDesc('number')
-            ->with(['rules.blocks', 'rules.connections'])
+            ->with(['rules.blocks.needs', 'rules.connections'])
             ->first();
     }
 

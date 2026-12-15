@@ -4,6 +4,7 @@ use App\Enums\AiRuleBlockKind;
 use App\Enums\AiTool;
 use App\Models\AiRule;
 use App\Models\AiRuleBlock;
+use App\Models\AiRuleBlockNeed;
 use App\Models\AiRuleConnection;
 use App\Models\AiRuleVersion;
 use App\Models\AiTemplate;
@@ -22,6 +23,22 @@ function addAiRuleBlock(AiRule $rule, AiRuleBlockKind $kind, ?string $wording = 
 function addAiToolBlock(AiRule $rule, AiTool $tool, string $name = 'Tool'): AiRuleBlock
 {
     return AiRuleBlock::factory()->for($rule, 'rule')->kind(AiRuleBlockKind::Tool)->create(['tool' => $tool, 'name' => $name]);
+}
+
+/**
+ * Add a NEED block with the admin's own details to an AI rule.
+ *
+ * @param  list<string>  $details
+ */
+function addAiNeedBlock(AiRule $rule, array $details = [], string $name = 'Need'): AiRuleBlock
+{
+    $block = addAiRuleBlock($rule, AiRuleBlockKind::Need, null, $name);
+
+    foreach ($details as $index => $wording) {
+        AiRuleBlockNeed::factory()->for($block, 'block')->create(['position' => $index + 1, 'wording' => $wording]);
+    }
+
+    return $block;
 }
 
 /**

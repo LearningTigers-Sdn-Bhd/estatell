@@ -379,6 +379,7 @@ function AiTemplateEditor({ template }: { template: Template }) {
                         <AiFlowCanvas
                             rules={rules}
                             picked={picked}
+                            tools={template.tools}
                             onPick={setPicked}
                             onAdd={(trigger, ruleKey) =>
                                 ruleKey === null
@@ -455,6 +456,11 @@ function AiTemplateEditor({ template }: { template: Template }) {
                                 tool: errors[
                                     `rules.${ruleIndex}.blocks.${blockIndex}.tool`
                                 ],
+                                needs: Object.entries(errors).find(([key]) =>
+                                    key.startsWith(
+                                        `rules.${ruleIndex}.blocks.${blockIndex}.needs.`,
+                                    ),
+                                )?.[1],
                             }}
                             tools={template.tools}
                             onToolChange={(value) => {

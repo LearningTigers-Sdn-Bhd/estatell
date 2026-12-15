@@ -8,6 +8,7 @@ import {
     deleteArrow,
     deleteBlock,
     deleteRule,
+    needToolDetails,
     ruleDeletedWith,
 } from './ai-flow-edit';
 import type { EditResult, Picked } from './ai-flow-edit';
@@ -25,6 +26,7 @@ function block(id: number, kind: string, name: string, x = 0, y = 0) {
         name,
         wording: null,
         tool: null as string | null,
+        needs: [] as string[],
         exits: blockExits.get(kind) ?? [],
         x,
         y,
@@ -359,6 +361,11 @@ const tools: App.Data.AiAssistant.AiToolOptionData[] = [
         summary: 'Finds rooms.',
         places: ['Concierge lobby'],
         exits: ['found', 'none'],
+        guestNeeds: [
+            'the arrival date',
+            'the departure date',
+            'the number of adults',
+        ],
     },
     {
         value: 'HandOver',
@@ -366,6 +373,7 @@ const tools: App.Data.AiAssistant.AiToolOptionData[] = [
         summary: 'Passes the chat on.',
         places: ['Concierge lobby'],
         exits: ['next'],
+        guestNeeds: [],
     },
 ];
 
@@ -459,4 +467,71 @@ test('a block the admin renamed keeps its name when the tool changes', () => {
         changed(changeTool(renamed, 4, tools[1], tools)).rules[0].blocks[0]
             .name,
     ).toBe('Look for rooms');
+});
+
+test('a Need is added with one exit and no details of its own', () => {
+    const result = changed(addAfter(rules(), pickBlock(3), 'need'));
+    const added = result.rules[1].blocks.at(-1)!;
+
+    expect(added).toMatchObject({
+        kind: 'need',
+        name: 'New need',
+        needs: [],
+        exits: ['next'],
+    });
+});
+
+test('a Need shows the details of the tool right after it, and none with another block between', () => {
+    const need = { ...block(6, 'need', 'Ask first'), needs: ['a pet'] };
+    const check = {
+        ...block(7, 'tool', 'Check rooms'),
+        tool: 'CheckRoomsAndPrices',
+    };
+    const step = block(8, 'step', 'Greet');
+    const rule: Rule = {
+        ...rules()[1],
+        blocks: [need, check, step],
+        arrows: [
+            { id: 61, fromBlockId: null, exit: 'start', toBlockId: 6 },
+            { id: 62, fromBlockId: 6, exit: 'next', toBlockId: 7 },
+        ],
+    };
+
+    expect(needToolDetails(rule, need, tools)).toEqual({
+        tool: tools[0],
+        details: [
+            'the arrival date',
+            'the departure date',
+            'the number of adults',
+        ],
+    });
+
+    const between: Rule = {
+        ...rule,
+        arrows: [
+            { id: 61, fromBlockId: null, exit: 'start', toBlockId: 6 },
+            { id: 62, fromBlockId: 6, exit: 'next', toBlockId: 8 },
+            { id: 63, fromBlockId: 8, exit: 'next', toBlockId: 7 },
+        ],
+    };
+
+    expect(needToolDetails(between, need, tools)).toEqual({
+        tool: null,
+        details: [],
+    });
+});
+
+test("the payload sends a Need block's own details, and no details for other blocks", () => {
+    const rule: Rule = {
+        ...rules()[1],
+        blocks: [
+            { ...block(6, 'need', 'Ask first'), needs: ['a pet'] },
+            block(7, 'step', 'Greet'),
+        ],
+    };
+
+    expect(toRulePayload(rule).blocks).toMatchObject([
+        { ref: '6', needs: ['a pet'] },
+        { ref: '7', needs: null },
+    ]);
 });

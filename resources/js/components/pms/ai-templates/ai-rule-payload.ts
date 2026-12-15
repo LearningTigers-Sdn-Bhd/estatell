@@ -12,6 +12,8 @@ export type AiRulePayload = {
         name: string;
         wording: string | null;
         tool: string | null;
+        /** A NEED block's own details; null for the other kinds. */
+        needs: string[] | null;
         x: number;
         y: number;
     }[];
@@ -19,7 +21,7 @@ export type AiRulePayload = {
     arrows: { from: string | null; exit: string; to: string }[];
 };
 
-/** The rule on screen in the shape the server takes. Saved block ids become refs, so NEED lines are kept. */
+/** The rule on screen in the shape the server takes. Saved block ids become refs. */
 export function toRulePayload(rule: Rule): AiRulePayload {
     return {
         key: rule.key,
@@ -32,6 +34,7 @@ export function toRulePayload(rule: Rule): AiRulePayload {
             name: block.name,
             wording: block.wording,
             tool: block.tool,
+            needs: block.kind === 'need' ? block.needs : null,
             x: Math.round(block.x),
             y: Math.round(block.y),
         })),

@@ -7,6 +7,7 @@ use App\Enums\AiRuleTrigger;
 use App\Enums\AiTool;
 use App\Models\AiRule;
 use App\Models\AiRuleBlock;
+use App\Models\AiRuleBlockNeed;
 use App\Models\AiRuleConnection;
 use Illuminate\Database\Eloquent\Collection;
 
@@ -16,7 +17,7 @@ use Illuminate\Database\Eloquent\Collection;
  * unsaved rule for the line preview. The publish checks are not run here. See
  * docs/35-ai-assistant/08-ai-templates-admin.md#editing-and-saving.
  *
- * @phpstan-type BlockInput array{ref: string, kind: string, name: string, wording?: string|null, tool?: string|null, x: int, y: int}
+ * @phpstan-type BlockInput array{ref: string, kind: string, name: string, wording?: string|null, tool?: string|null, needs?: list<string|null>|null, x: int, y: int}
  * @phpstan-type ArrowInput array{from: string|null, exit: string, to: string}
  * @phpstan-type RuleInput array{key?: string, trigger: string, question?: string|null, is_locked?: bool, blocks: list<BlockInput>, arrows?: list<ArrowInput>}
  * @phpstan-type SavedRuleInput array{key: string, trigger: string, question?: string|null, is_locked: bool, blocks: list<BlockInput>, arrows: list<ArrowInput>}
@@ -119,6 +120,27 @@ class AiRuleInput
     }
 
     /**
+     * The admin's own NEED details of a block, without empty rows, numbered from 1. See
+     * docs/35-ai-assistant/07-ai-templates.md#need-block.
+     *
+     * @param  BlockInput  $block
+     * @return list<array{position: int, wording: string}>
+     */
+    public function needs(array $block): array
+    {
+        if (AiRuleBlockKind::from($block['kind']) !== AiRuleBlockKind::Need) {
+            return [];
+        }
+
+        $details = array_values(array_filter(
+            array_map(fn (?string $wording): string => trim((string) $wording), $block['needs'] ?? []),
+            fn (string $wording): bool => $wording !== '',
+        ));
+
+        return array_map(fn (string $wording, int $index): array => ['position' => $index + 1, 'wording' => $wording], $details, array_keys($details));
+    }
+
+    /**
      * An unsaved rule with its blocks and arrows, for `AiRuleLineBuilder::line()`. Refs become ids 1, 2, 3 and so on.
      *
      * @param  RuleInput  $rule
@@ -131,7 +153,7 @@ class AiRuleInput
 
         foreach ($rule['blocks'] as $index => $input) {
             $ids[(string) $input['ref']] = $index + 1;
-            $blocks->push((new AiRuleBlock)->forceFill([
+            $block = (new AiRuleBlock)->forceFill([
                 'id' => $index + 1,
                 'kind' => AiRuleBlockKind::from($input['kind']),
                 'name' => $input['name'],
@@ -139,7 +161,12 @@ class AiRuleInput
                 'tool' => isset($input['tool']) ? AiTool::from($input['tool']) : null,
                 'x' => $input['x'],
                 'y' => $input['y'],
-            ]));
+            ]);
+            $block->setRelation('needs', new Collection(array_map(
+                fn (array $need): AiRuleBlockNeed => (new AiRuleBlockNeed)->forceFill($need),
+                $this->needs($input),
+            )));
+            $blocks->push($block);
         }
 
         $connections = new Collection;

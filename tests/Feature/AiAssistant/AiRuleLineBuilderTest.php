@@ -7,6 +7,7 @@ use App\Models\AiRuleVersion;
 use App\Models\AiTemplate;
 use App\Models\Property;
 use App\Services\AiAssistant\AiRuleLineBuilder;
+use Illuminate\JsonSchema\JsonSchemaTypeFactory;
 use Illuminate\Support\Str;
 
 require_once __DIR__.'/../Support/AiRuleSetup.php';
@@ -16,7 +17,7 @@ require_once __DIR__.'/../Support/AiRuleSetup.php';
  */
 function builtAiRuleLine(AiRule $rule): string
 {
-    return app(AiRuleLineBuilder::class)->line($rule->load(['blocks', 'connections']));
+    return app(AiRuleLineBuilder::class)->line($rule->load(['blocks.needs', 'connections']));
 }
 
 test('an always rule keeps its wording word for word', function () {
@@ -118,6 +119,49 @@ test('the steps after a merge both tool exits reach come after the whole tool bl
     expect(builtAiRuleLine($rule))->toBe('When the guest asks for a room: call CheckRoomsAndPrices; when it finds something, list the rooms; when it finds nothing, say sorry; then thank them.');
 });
 
+test('a need block before a tool asks for the tool\'s details, then the admin\'s own', function () {
+    $rule = AiRule::factory()->forQuestion('asks about a room for a family')->create();
+    $need = startAiRuleAt(addAiNeedBlock($rule, ['whether they bring a pet']));
+    $call = addAiToolBlock($rule, AiTool::CheckRoomsAndPrices);
+    addAiRuleArrow($need, $call);
+    addAiRuleArrow($call, addAiRuleBlock($rule, AiRuleBlockKind::Step, 'list the rooms'), 'found');
+
+    expect(builtAiRuleLine($rule))->toBe('When the guest asks about a room for a family: first make sure you know the arrival date, the departure date, the number of adults and whether they bring a pet, and ask for the missing ones; then call CheckRoomsAndPrices; when it finds something, list the rooms.');
+});
+
+test('a need block words one detail, two details and no next step', function (array $details, bool $withNext, string $line) {
+    $rule = AiRule::factory()->forQuestion('asks to be called back')->create();
+    $need = startAiRuleAt(addAiNeedBlock($rule, $details));
+
+    if ($withNext) {
+        addAiRuleArrow($need, addAiRuleBlock($rule, AiRuleBlockKind::Step, 'say the team will call'));
+    }
+
+    expect(builtAiRuleLine($rule))->toBe($line);
+})->with([
+    'one detail' => [['the guest\'s phone number'], true, 'When the guest asks to be called back: first make sure you know the guest\'s phone number, and ask for it if it is missing; then say the team will call.'],
+    'two details' => [['the guest\'s name', 'the guest\'s phone number'], true, 'When the guest asks to be called back: first make sure you know the guest\'s name and the guest\'s phone number, and ask for the missing ones; then say the team will call.'],
+    'no next step' => [['the guest\'s phone number'], false, 'When the guest asks to be called back: first make sure you know the guest\'s phone number, and ask for it if it is missing.'],
+]);
+
+test('a need block takes tool details only from the block right after it', function () {
+    $rule = AiRule::factory()->forQuestion('asks for a room')->create();
+    $need = startAiRuleAt(addAiNeedBlock($rule, ['the guest\'s name']));
+    $greet = addAiRuleBlock($rule, AiRuleBlockKind::Step, 'greet them');
+    addAiRuleArrow($need, $greet);
+    addAiRuleArrow($greet, addAiToolBlock($rule, AiTool::CheckRoomsAndPrices));
+
+    expect(builtAiRuleLine($rule))->toBe('When the guest asks for a room: first make sure you know the guest\'s name, and ask for it if it is missing; then greet them, then call CheckRoomsAndPrices.');
+});
+
+test('each tool\'s guest details are required fields of its schema', function (AiTool $tool) {
+    $class = new ReflectionClass('App\\Ai\\Tools\\'.$tool->value);
+    $schema = $class->newInstanceWithoutConstructor()->schema(new JsonSchemaTypeFactory);
+    $required = (new JsonSchemaTypeFactory)->object($schema)->toArray()['required'] ?? [];
+
+    expect(array_diff(array_keys($tool->guestNeeds()), $required))->toBe([]);
+})->with(AiTool::forTemplates());
+
 test('a line lists the tools its rule calls, once each', function () {
     $version = AiRuleVersion::factory()->forTemplate(AiTemplate::factory()->create())->published()->create();
     addAlwaysAiRule($version, 'Keep replies short.', 1);
@@ -159,6 +203,10 @@ test('a flow that cannot be built throws and names the block or rule', function 
     'a tool block with no tool' => [function (AiRule $rule): void {
         startAiRuleAt(addAiRuleBlock($rule, AiRuleBlockKind::Tool, null, 'New tool'));
     }, 'Block [New tool] has no tool.'],
+    'a need block with nothing to ask' => [function (AiRule $rule): void {
+        $need = startAiRuleAt(addAiNeedBlock($rule, ['  '], 'Ask first'));
+        addAiRuleArrow($need, addAiRuleBlock($rule, AiRuleBlockKind::Step, 'list the rooms'));
+    }, 'Block [Ask first] has nothing to ask.'],
     'empty wording' => [function (AiRule $rule): void {
         startAiRuleAt(addAiRuleBlock($rule, AiRuleBlockKind::Step, '  ', 'Be kind'));
     }, 'Block [Be kind] has no text.'],

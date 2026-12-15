@@ -10,6 +10,7 @@ import type {
     ArrowStart,
     Picked,
 } from '@/components/pms/ai-templates/ai-flow-edit';
+import { needToolDetails } from '@/components/pms/ai-templates/ai-flow-edit';
 import { exitsFor } from '@/components/pms/ai-templates/ai-flow-blocks';
 import type { AiFlowStartEdge } from '@/components/pms/ai-templates/ai-flow-start-edge';
 import { AiFlowStartEdgeView } from '@/components/pms/ai-templates/ai-flow-start-edge';
@@ -29,6 +30,7 @@ import type { Trigger } from '@/components/pms/ai-templates/ai-flow-triggers';
 import { useAppearance } from '@/hooks/use-appearance';
 
 type Rule = App.Data.AiAssistant.AiRuleCanvasData;
+type Tool = App.Data.AiAssistant.AiToolOptionData;
 
 const nodeTypes = {
     block: AiFlowBlockNodeView,
@@ -61,7 +63,11 @@ const addEdges: CanvasEdge[] = triggers.map((trigger) => ({
 /** The gap between the trigger boxes and the canvas edge when the canvas opens. */
 const START_GAP = 24;
 
-function toNodes(rules: Rule[], picked: Picked | null): CanvasNode[] {
+function toNodes(
+    rules: Rule[],
+    picked: Picked | null,
+    tools: Tool[],
+): CanvasNode[] {
     const middles = triggerMiddles(rules);
     const spots = addSpots(rules);
     const triggerNodes = triggers.map((trigger) => {
@@ -96,6 +102,15 @@ function toNodes(rules: Rule[], picked: Picked | null): CanvasNode[] {
                         .filter((arrow) => arrow.fromBlockId === block.id)
                         .map((arrow) => arrow.exit),
                 ),
+                details:
+                    block.kind === 'need'
+                        ? [
+                              ...needToolDetails(rule, block, tools).details,
+                              ...block.needs.filter(
+                                  (need) => need.trim() !== '',
+                              ),
+                          ]
+                        : [],
             },
         })),
     );
@@ -134,6 +149,7 @@ function toNodes(rules: Rule[], picked: Picked | null): CanvasNode[] {
 export function AiFlowCanvas({
     rules,
     picked,
+    tools,
     onPick,
     onAdd,
     onMove,
@@ -142,6 +158,8 @@ export function AiFlowCanvas({
 }: {
     rules: Rule[];
     picked: Picked | null;
+    /** The tools a TOOL block may call, for the details a NEED block shows. */
+    tools: Tool[];
     onPick: (picked: Picked | null) => void;
     /** A click on a dashed box: a first Step for this rule, or a new rule when the key is null. */
     onAdd: (trigger: Trigger, ruleKey: string | null) => void;
@@ -151,12 +169,12 @@ export function AiFlowCanvas({
     onDelete: (blockIds: number[], arrowIds: number[]) => void;
 }) {
     const { resolvedAppearance } = useAppearance();
-    const [nodes, setNodes] = useState(() => toNodes(rules, picked));
+    const [nodes, setNodes] = useState(() => toNodes(rules, picked, tools));
 
     // The rules are the truth; the local nodes only carry a block while it is dragged.
     useEffect(() => {
-        setNodes(toNodes(rules, picked));
-    }, [rules, picked]);
+        setNodes(toNodes(rules, picked, tools));
+    }, [rules, picked, tools]);
 
     const edges = useMemo<CanvasEdge[]>(
         () => [

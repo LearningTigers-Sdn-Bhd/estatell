@@ -73,7 +73,22 @@ test('the Flow tab sends the guest tools and each block\'s exits, a tool block\'
             ->where('template.tools', fn ($tools): bool => collect($tools)->pluck('value')->all() === ['PropertyFacts', 'CheckRoomsAndPrices', 'SendQuoteLink', 'ReadMyStay', 'MakeGuestRequest', 'HandOver'])
             ->where('template.tools.1.label', 'Check rooms and prices')
             ->where('template.tools.1.exits', ['found', 'none'])
-            ->where('template.tools.3.places', ['Concierge stay']));
+            ->where('template.tools.3.places', ['Concierge stay'])
+            ->where('template.tools.1.guestNeeds', ['the arrival date', 'the departure date', 'the number of adults'])
+            ->where('template.tools.5.guestNeeds', []));
+});
+
+test('the Flow tab sends a need block\'s own details in order', function () {
+    $template = AiTemplate::factory()->create();
+    $live = AiRuleVersion::factory()->forTemplate($template)->published()->create();
+    $rule = AiRule::factory()->for($live, 'version')->forQuestion('asks to be called back')->create(['position' => 1]);
+    startAiRuleAt(addAiNeedBlock($rule, ['the guest\'s name', 'the guest\'s phone number']));
+
+    $this->actingAs(User::factory()->admin()->create())
+        ->get(route('admin.ai-templates.show', $template))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('template.rules.0.blocks.0.needs', ['the guest\'s name', 'the guest\'s phone number'])
+            ->where('template.rules.0.line', 'When the guest asks to be called back: first make sure you know the guest\'s name and the guest\'s phone number, and ask for the missing ones.'));
 });
 
 test('property staff cannot open the Flow tab', function () {

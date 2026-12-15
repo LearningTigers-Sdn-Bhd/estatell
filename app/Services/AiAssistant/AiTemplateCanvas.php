@@ -32,7 +32,7 @@ class AiTemplateCanvas
         $draft = $template->versions()->draft()->first();
         $version = $draft ?? $live;
 
-        $version?->load(['rules.blocks', 'rules.connections']);
+        $version?->load(['rules.blocks.needs', 'rules.connections']);
 
         return new AiTemplateCanvasData(
             id: $template->id,

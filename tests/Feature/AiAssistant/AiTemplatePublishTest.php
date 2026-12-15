@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\AiRuleBlockKind;
+use App\Enums\AiTool;
 use App\Jobs\RebuildPropertyAiRulesJob;
 use App\Models\AiRule;
 use App\Models\AiRuleLine;
@@ -139,6 +140,15 @@ test('a broken flow is not published and the message names the block or rule', f
         fn (AiRule $rule) => 'block_'.startAiRuleAt(addAiRuleBlock($rule, AiRuleBlockKind::Tool, null, 'New tool'))->id,
         'Choose a tool for "New tool".',
     ],
+    'a need with nothing to ask' => [
+        function (AiRule $rule) {
+            $need = startAiRuleAt(addAiNeedBlock($rule, [], 'Ask first'));
+            addAiRuleArrow($need, addAiRuleBlock($rule, AiRuleBlockKind::Step, 'say the price'));
+
+            return "block_{$need->id}";
+        },
+        '"Ask first" has nothing to ask. Add a detail or delete it.',
+    ],
     'a loop' => [
         function (AiRule $rule) {
             $merge = startAiRuleAt(addAiRuleBlock($rule, AiRuleBlockKind::Merge, null, 'Check again'));
@@ -151,6 +161,20 @@ test('a broken flow is not published and the message names the block or rule', f
         '"Check again" leads back to itself. Remove one of the arrows.',
     ],
 ]);
+
+test('a need with no details of its own publishes when the tool after it has some', function () {
+    Queue::fake();
+    ['template' => $template, 'draft' => $draft] = aiTemplateWithDraft();
+    $rule = AiRule::factory()->for($draft, 'version')->forQuestion('asks for a room')->create(['position' => 3]);
+    $need = startAiRuleAt(addAiNeedBlock($rule));
+    addAiRuleArrow($need, addAiToolBlock($rule, AiTool::CheckRoomsAndPrices));
+
+    $this->actingAs(User::factory()->admin()->withTwoFactor()->create())
+        ->post(route('admin.ai-templates.publish', $template), ['draft_updated_at' => $draft->fresh()->updated_at->toIso8601String()])
+        ->assertSessionHasNoErrors();
+
+    expect($template->versions()->draft()->exists())->toBeFalse();
+});
 
 test('publishing needs two factor and the admin role', function () {
     ['template' => $template, 'draft' => $draft] = aiTemplateWithDraft();

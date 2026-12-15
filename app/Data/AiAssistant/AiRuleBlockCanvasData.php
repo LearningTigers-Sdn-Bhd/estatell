@@ -13,6 +13,7 @@ class AiRuleBlockCanvasData extends Data
 {
     /**
      * @param  list<string>  $exits  The exits to draw. A TOOL's come from its tool, or Found and None before one is picked.
+     * @param  list<string>  $needs  A NEED block's own details, in order. The TOOL after it adds its own on screen.
      */
     public function __construct(
         public int $id,
@@ -22,6 +23,7 @@ class AiRuleBlockCanvasData extends Data
         public ?string $wording,
         public ?string $tool,
         public array $exits,
+        public array $needs,
         public int $x,
         public int $y,
     ) {}
@@ -36,6 +38,7 @@ class AiRuleBlockCanvasData extends Data
             wording: $block->wording,
             tool: $block->tool?->value,
             exits: self::exits($block),
+            needs: array_values($block->needs->sortBy('position')->pluck('wording')->all()),
             x: $block->x,
             y: $block->y,
         );

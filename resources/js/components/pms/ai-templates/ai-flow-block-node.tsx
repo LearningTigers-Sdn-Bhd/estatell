@@ -14,16 +14,21 @@ export type AiFlowBlockNode = Node<
         block: App.Data.AiAssistant.AiRuleBlockCanvasData;
         isLocked: boolean;
         exits: string[];
+        /** A NEED block's details: the TOOL's after it first, then its own. */
+        details: string[];
     },
     'block'
 >;
 
-/** One block on the AI template canvas: its kind, its name and the start of its wording, or a TOOL's code name. */
+/**
+ * One block on the AI template canvas: its kind, its name and the start of its wording, a TOOL's code name, or what a
+ * NEED asks for.
+ */
 export function AiFlowBlockNodeView({
     data,
     selected,
 }: NodeProps<AiFlowBlockNode>) {
-    const { block, isLocked, exits } = data;
+    const { block, isLocked, exits, details } = data;
     const drawn = isDrawnKind(block.kind);
 
     return (
@@ -51,6 +56,12 @@ export function AiFlowBlockNodeView({
                     <span className={cn('truncate', block.tool && 'font-mono')}>
                         {block.tool ?? 'Not set'}
                     </span>
+                </p>
+            ) : block.kind === 'need' ? (
+                <p className="line-clamp-2 text-xs text-muted-foreground">
+                    {details.length > 0
+                        ? `Asks for ${details.join(', ')}`
+                        : 'Nothing to ask yet'}
                 </p>
             ) : drawn ? (
                 block.wording && (

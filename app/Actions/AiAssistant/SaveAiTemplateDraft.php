@@ -3,24 +3,25 @@
 namespace App\Actions\AiAssistant;
 
 use App\Models\AiRule;
-use App\Models\AiRuleBlock;
-use App\Models\AiRuleBlockNeed;
 use App\Models\AiRuleVersion;
 use App\Models\AiTemplate;
 use App\Models\User;
+use App\Services\AiAssistant\AiRuleInput;
 use Illuminate\Support\Facades\DB;
 
 /**
  * Saves the canvas as the template's draft: replaces the draft's rules, blocks and arrows in one transaction and keeps
  * each rule's key. With no draft yet, the first save makes it. The live version is never touched. Returns null, writing
- * nothing, when the draft changed since the admin opened it (`$draftUpdatedAt` no longer matches). A block whose ref is
- * the id of a block of the version on screen keeps that block's NEED lines. See
+ * nothing, when the draft changed since the admin opened it (`$draftUpdatedAt` no longer matches). A NEED block's
+ * details come from the canvas, without empty rows. See
  * docs/35-ai-assistant/08-ai-templates-admin.md#editing-and-saving.
  *
  * @phpstan-import-type SavedRuleInput from \App\Services\AiAssistant\AiRuleInput
  */
 class SaveAiTemplateDraft
 {
+    public function __construct(private readonly AiRuleInput $ruleInput) {}
+
     /**
      * @param  list<SavedRuleInput>  $rules
      */
@@ -35,9 +36,6 @@ class SaveAiTemplateDraft
                 return null;
             }
 
-            $onScreen = $draft ?? $template->liveVersion()->first();
-            $needs = $this->needsByBlock($onScreen);
-
             if ($draft === null) {
                 $draft = AiRuleVersion::query()->create(['ai_template_id' => $template->id]);
             } else {
@@ -45,7 +43,7 @@ class SaveAiTemplateDraft
             }
 
             foreach ($rules as $index => $rule) {
-                $this->createRule($draft, $rule, $index + 1, $needs);
+                $this->createRule($draft, $rule, $index + 1);
             }
 
             $draft->touch();
@@ -63,9 +61,8 @@ class SaveAiTemplateDraft
 
     /**
      * @param  SavedRuleInput  $input
-     * @param  array<int, list<array{position: int, wording: string}>>  $needs
      */
-    private function createRule(AiRuleVersion $draft, array $input, int $position, array $needs): void
+    private function createRule(AiRuleVersion $draft, array $input, int $position): void
     {
         $rule = $draft->rules()->create([
             'key' => $input['key'],
@@ -88,7 +85,7 @@ class SaveAiTemplateDraft
                 'y' => $block['y'],
             ]);
 
-            $created->needs()->createMany($needs[(int) $block['ref']] ?? []);
+            $created->needs()->createMany($this->ruleInput->needs($block));
             $ids[(string) $block['ref']] = $created->id;
         }
 
@@ -99,26 +96,5 @@ class SaveAiTemplateDraft
                 'to_block_id' => $ids[(string) $arrow['to']],
             ]);
         }
-    }
-
-    /**
-     * The NEED lines of each block of the version on screen, by block id. The canvas does not edit them yet.
-     *
-     * @return array<int, list<array{position: int, wording: string}>>
-     */
-    private function needsByBlock(?AiRuleVersion $version): array
-    {
-        if ($version === null) {
-            return [];
-        }
-
-        return AiRuleBlock::query()
-            ->whereIn('ai_rule_id', $version->rules()->select('id'))
-            ->with('needs')
-            ->get()
-            ->mapWithKeys(fn (AiRuleBlock $block): array => [
-                $block->id => array_values($block->needs->map(fn (AiRuleBlockNeed $need): array => ['position' => $need->position, 'wording' => $need->wording])->all()),
-            ])
-            ->all();
     }
 }

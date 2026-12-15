@@ -17,13 +17,14 @@ type Rule = App.Data.AiAssistant.AiRuleCanvasData;
 type Block = App.Data.AiAssistant.AiRuleBlockCanvasData;
 type Tool = App.Data.AiAssistant.AiToolOptionData;
 
-/** The kinds the ADD list offers now. NEED and Chat channel come with their block commits. */
-export const addableKinds = ['step', 'if', 'tool', 'merge'] as const;
+/** The kinds the ADD list offers now. Chat channel comes with its block commit. */
+export const addableKinds = ['step', 'need', 'if', 'tool', 'merge'] as const;
 
 export type AddableKind = (typeof addableKinds)[number];
 
 export const kindLabels = new Map<AddableKind, string>([
     ['step', 'Step'],
+    ['need', 'Need'],
     ['if', 'If'],
     ['tool', 'Tool'],
     ['merge', 'Merge'],
@@ -72,10 +73,32 @@ function newBlock(id: number, kind: AddableKind, x: number, y: number): Block {
         name: kind === 'merge' ? 'Merge' : `New ${kind}`,
         wording: null,
         tool: null,
+        needs: [],
         exits: blockExits.get(kind) ?? [],
         x,
         y,
     };
+}
+
+/**
+ * The details a NEED block asks for that come from the TOOL right after it, with that tool. Nothing when another kind of
+ * block, or no block, comes next. See docs/35-ai-assistant/07-ai-templates.md#need-block.
+ */
+export function needToolDetails(
+    rule: Rule,
+    block: Block,
+    tools: Tool[],
+): { tool: Tool | null; details: string[] } {
+    const nextId = rule.arrows.find(
+        (arrow) => arrow.fromBlockId === block.id && arrow.exit === 'next',
+    )?.toBlockId;
+    const next = rule.blocks.find((candidate) => candidate.id === nextId);
+    const tool =
+        next?.kind === 'tool'
+            ? (tools.find((option) => option.value === next.tool) ?? null)
+            : null;
+
+    return { tool, details: tool?.guestNeeds ?? [] };
 }
 
 function ruleOf(rules: Rule[], blockId: number): Rule | undefined {

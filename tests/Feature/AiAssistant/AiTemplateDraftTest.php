@@ -3,7 +3,6 @@
 use App\Enums\AiRuleBlockKind;
 use App\Models\AiRule;
 use App\Models\AiRuleBlock;
-use App\Models\AiRuleBlockNeed;
 use App\Models\AiRuleVersion;
 use App\Models\AiTemplate;
 use App\Models\User;
@@ -14,7 +13,7 @@ use Spatie\Activitylog\Models\Activity;
 require_once __DIR__.'/../Support/AiRuleSetup.php';
 
 /**
- * A template with a live v1: a locked Always rule, and a When rule of IF then Step whose IF block has a NEED line.
+ * A template with a live v1: a locked Always rule, and a When rule of IF then Step.
  *
  * @return array{template: AiTemplate, live: AiRuleVersion, always: AiRule, when: AiRule}
  */
@@ -25,7 +24,6 @@ function aiTemplateWithLiveRules(): array
     $always = addAlwaysAiRule($live, 'keep replies short', 1, locked: true);
     $when = AiRule::factory()->for($live, 'version')->forQuestion('asks about weddings')->create(['position' => 2]);
     $if = startAiRuleAt(addAiRuleBlock($when, AiRuleBlockKind::If, 'the date is within 30 days', '30 days'));
-    AiRuleBlockNeed::factory()->create(['ai_rule_block_id' => $if->id, 'position' => 1, 'wording' => 'the wedding date']);
     addAiRuleArrow($if, addAiRuleBlock($when, AiRuleBlockKind::Step, 'hand over', 'Hand over'), 'yes');
 
     return ['template' => $template, 'live' => $live, 'always' => $always, 'when' => $when];
@@ -38,7 +36,7 @@ function aiTemplateWithLiveRules(): array
  */
 function aiCanvasRules(AiRuleVersion $version): array
 {
-    return $version->rules()->with(['blocks', 'connections'])->get()->map(fn (AiRule $rule): array => [
+    return $version->rules()->with(['blocks.needs', 'connections'])->get()->map(fn (AiRule $rule): array => [
         'key' => $rule->key,
         'trigger' => $rule->trigger->value,
         'question' => $rule->question,
@@ -49,6 +47,7 @@ function aiCanvasRules(AiRuleVersion $version): array
             'name' => $block->name,
             'wording' => $block->wording,
             'tool' => $block->tool?->value,
+            'needs' => $block->needs->pluck('wording')->all(),
             'x' => $block->x,
             'y' => $block->y,
         ])->all(),
@@ -72,14 +71,13 @@ test('the first save makes a draft from the live rules with the edits, and leave
         ->assertSessionHasNoErrors()
         ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Draft saved. Guests still get the live rules.']);
 
-    $draft = $template->versions()->draft()->with('rules.blocks.needs')->sole();
+    $draft = $template->versions()->draft()->with('rules.blocks')->sole();
     $editedRule = $draft->rules[1];
 
     expect($draft->rules->pluck('key')->all())->toBe([$live->rules[0]->key, $when->key])
         ->and($editedRule->is_locked)->toBeTrue()
         ->and($editedRule->question)->toBe('asks about a wedding or an event')
         ->and($editedRule->blocks[0]->x)->toBe(300)
-        ->and($editedRule->blocks[0]->needs->pluck('wording')->all())->toBe(['the wedding date'])
         ->and($editedRule->connections()->pluck('exit')->all())->toBe(['start', 'yes'])
         ->and($live->refresh()->rules[1]->question)->toBe('asks about weddings')
         ->and(Activity::query()->where('event', 'ai-template.draft-saved')->sole()->causer_id)->toBe($admin->id);
@@ -255,4 +253,36 @@ test('a tool block saves without a tool yet, and only with a guest tool', functi
 
     expect($draftTool->tool)->toBeNull()
         ->and($draftTool->rule->version->number)->toBeNull();
+});
+
+test('a need block saves its own details from the canvas, without empty rows, and the preview reads them', function () {
+    ['template' => $template, 'live' => $live] = aiTemplateWithLiveRules();
+    $rules = aiCanvasRules($live);
+    $wedding = $rules[1];
+    $wedding['blocks'][] = ['ref' => '-1', 'kind' => 'need', 'name' => 'Ask first', 'wording' => null, 'tool' => null, 'needs' => ['the wedding date', '  ', null, 'the number of guests'], 'x' => 0, 'y' => 0];
+    $wedding['blocks'][] = ['ref' => '-2', 'kind' => 'tool', 'name' => 'Check rooms', 'wording' => null, 'tool' => 'CheckRoomsAndPrices', 'needs' => null, 'x' => 320, 'y' => 0];
+    $wedding['arrows'] = [
+        ['from' => null, 'exit' => 'start', 'to' => '-1'],
+        ['from' => '-1', 'exit' => 'next', 'to' => '-2'],
+        ['from' => '-2', 'exit' => 'found', 'to' => $wedding['blocks'][0]['ref']],
+        $wedding['arrows'][1],
+    ];
+    $admin = User::factory()->admin()->withTwoFactor()->create();
+    $line = 'When the guest asks about weddings: first make sure you know the arrival date, the departure date, the number of adults, the wedding date and the number of guests, and ask for the missing ones; then call CheckRoomsAndPrices; when it finds something, if the date is within 30 days, hand over.';
+
+    $this->actingAs($admin)
+        ->postJson(route('admin.ai-templates.line-preview', $template), ['rule' => $wedding])
+        ->assertExactJson(['line' => $line]);
+
+    $this->actingAs($admin)
+        ->put(route('admin.ai-templates.draft.update', $template), ['draft_updated_at' => null, 'rules' => [$rules[0], $wedding]])
+        ->assertSessionHasNoErrors();
+
+    $need = AiRuleBlock::query()->where('kind', AiRuleBlockKind::Need)->with('needs', 'rule.blocks.needs', 'rule.connections')->sole();
+
+    expect($need->needs->map->only(['position', 'wording'])->all())->toBe([
+        ['position' => 1, 'wording' => 'the wedding date'],
+        ['position' => 2, 'wording' => 'the number of guests'],
+    ])
+        ->and(app(AiRuleLineBuilder::class)->line($need->rule))->toBe($line);
 });

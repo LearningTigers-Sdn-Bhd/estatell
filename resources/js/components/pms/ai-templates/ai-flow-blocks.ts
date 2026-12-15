@@ -1,11 +1,12 @@
 /**
  * What the canvas knows about each block kind: the exits of a new block and whether it is drawn yet. A saved block's
- * exits come from the server (a TOOL's from its tool). NEED and Chat channel are drawn by later commits; until then they
- * show as a grey box. See docs/35-ai-assistant/07-ai-templates.md#blocks.
+ * exits come from the server (a TOOL's from its tool). Chat channel is drawn by a later commit; until then it shows as a
+ * grey box. See docs/35-ai-assistant/07-ai-templates.md#blocks.
  */
 export const blockExits = new Map<string, string[]>([
     ['if', ['yes', 'else']],
     ['step', ['next']],
+    ['need', ['next']],
     ['merge', ['next']],
     ['tool', ['found', 'none']],
 ]);

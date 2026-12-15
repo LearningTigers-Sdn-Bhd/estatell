@@ -69,7 +69,7 @@ class AiTemplatePublishImpact
      */
     private function byKey(AiRuleVersion $version): array
     {
-        $version->loadMissing(['rules.blocks', 'rules.connections']);
+        $version->loadMissing(['rules.blocks.needs', 'rules.connections']);
 
         return $version->rules
             ->mapWithKeys(fn (AiRule $rule): array => [$rule->key => ['locked' => $rule->is_locked, 'line' => $this->line($rule)]])

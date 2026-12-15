@@ -64,6 +64,25 @@ enum AiTool: string
     }
 
     /**
+     * What the guest must tell the AI before it calls this tool, by the required `schema()` field each one fills. A NEED
+     * block right before a TOOL block shows these and cannot drop them. The labels are prompt wording, so they are not
+     * translated. See docs/35-ai-assistant/07-ai-templates.md#need-block.
+     *
+     * @return array<string, string>
+     */
+    public function guestNeeds(): array
+    {
+        return match ($this) {
+            self::CheckRoomsAndPrices, self::SendQuoteLink => [
+                'arrival_date' => 'the arrival date',
+                'departure_date' => 'the departure date',
+                'adults' => 'the number of adults',
+            ],
+            default => [],
+        };
+    }
+
+    /**
      * The guest places that offer this tool, before the capability scopes are checked.
      *
      * @return list<AiPlace>
