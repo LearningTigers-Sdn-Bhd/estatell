@@ -27,6 +27,7 @@ class AssistantInstructions
         private readonly PropertyToday $today,
         private readonly BookingContent $booking,
         private readonly PropertyAiRuleLines $ruleLines,
+        private readonly AiChatTools $chatTools,
     ) {}
 
     public function for(AiThread $thread): string
@@ -34,7 +35,7 @@ class AssistantInstructions
         $property = $thread->property;
 
         return implode("\n\n", [
-            $this->rules($property),
+            $this->rules($thread),
             $this->place($thread->place),
             $this->factsSection($this->json($this->knowledge($property))),
             $this->languageSection($property->settings->default_locale->label()),
@@ -141,10 +142,11 @@ class AssistantInstructions
     /**
      * The opening line, then the property's rule lines. See docs/35-ai-assistant/07-ai-templates.md#building-the-lines.
      */
-    private function rules(Property $property): string
+    private function rules(AiThread $thread): string
     {
-        $lines = $this->ruleLines->forProperty($property);
-        $rules = $lines === [] ? $this->fixedRules() : $this->ruleList($lines);
+        $property = $thread->property;
+        $lines = $this->ruleLines->forProperty($property, $this->chatTools->for($thread));
+        $rules = $lines === null ? $this->fixedRules() : $this->ruleList($lines);
 
         return $this->opening($property->name)."\n\n".$this->rulesSection($rules);
     }

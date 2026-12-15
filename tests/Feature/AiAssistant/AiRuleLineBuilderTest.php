@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\AiRuleBlockKind;
+use App\Enums\AiTool;
 use App\Models\AiRule;
 use App\Models\AiRuleVersion;
 use App\Models\AiTemplate;
@@ -84,6 +85,53 @@ test('a merge only one branch reaches stays in that branch', function () {
     expect(builtAiRuleLine($rule))->toBe('When the guest asks about breakfast: if the stay has breakfast, give the times, then share the menu; otherwise, suggest the breakfast plan once.');
 });
 
+test('a tool block calls the tool by its code name, with only the exits that are filled', function (AiTool $tool, array $exits, string $line) {
+    $rule = AiRule::factory()->forQuestion('asks for a room')->create();
+    $call = startAiRuleAt(addAiToolBlock($rule, $tool));
+
+    foreach ($exits as $exit => $wording) {
+        addAiRuleArrow($call, addAiRuleBlock($rule, AiRuleBlockKind::Step, $wording), $exit);
+    }
+
+    expect(builtAiRuleLine($rule))->toBe($line);
+})->with([
+    'found and none' => [AiTool::CheckRoomsAndPrices, ['found' => 'list the rooms', 'none' => 'hand over'], 'When the guest asks for a room: call CheckRoomsAndPrices; when it finds something, list the rooms; when it finds nothing, hand over.'],
+    'found only' => [AiTool::CheckRoomsAndPrices, ['found' => 'list the rooms'], 'When the guest asks for a room: call CheckRoomsAndPrices; when it finds something, list the rooms.'],
+    'none only' => [AiTool::CheckRoomsAndPrices, ['none' => 'hand over'], 'When the guest asks for a room: call CheckRoomsAndPrices; when it finds nothing, hand over.'],
+    'one exit' => [AiTool::HandOver, ['next' => 'say the team will reply soon'], 'When the guest asks for a room: call HandOver, then say the team will reply soon.'],
+    'no exit filled' => [AiTool::HandOver, [], 'When the guest asks for a room: call HandOver.'],
+]);
+
+test('the steps after a merge both tool exits reach come after the whole tool block', function () {
+    $rule = AiRule::factory()->forQuestion('asks for a room')->create();
+    $call = startAiRuleAt(addAiToolBlock($rule, AiTool::CheckRoomsAndPrices));
+    $list = addAiRuleBlock($rule, AiRuleBlockKind::Step, 'list the rooms');
+    $sorry = addAiRuleBlock($rule, AiRuleBlockKind::Step, 'say sorry');
+    $merge = addAiRuleBlock($rule, AiRuleBlockKind::Merge);
+    $thank = addAiRuleBlock($rule, AiRuleBlockKind::Step, 'thank them');
+    addAiRuleArrow($call, $list, 'found');
+    addAiRuleArrow($call, $sorry, 'none');
+    addAiRuleArrow($list, $merge);
+    addAiRuleArrow($sorry, $merge);
+    addAiRuleArrow($merge, $thank);
+
+    expect(builtAiRuleLine($rule))->toBe('When the guest asks for a room: call CheckRoomsAndPrices; when it finds something, list the rooms; when it finds nothing, say sorry; then thank them.');
+});
+
+test('a line lists the tools its rule calls, once each', function () {
+    $version = AiRuleVersion::factory()->forTemplate(AiTemplate::factory()->create())->published()->create();
+    addAlwaysAiRule($version, 'Keep replies short.', 1);
+    $rule = AiRule::factory()->for($version, 'version')->forQuestion('asks for a room')->create(['position' => 2]);
+    $check = startAiRuleAt(addAiToolBlock($rule, AiTool::CheckRoomsAndPrices));
+    $handOver = addAiToolBlock($rule, AiTool::HandOver);
+    $again = addAiToolBlock($rule, AiTool::CheckRoomsAndPrices);
+    addAiRuleArrow($check, $handOver, 'none');
+    addAiRuleArrow($check, $again, 'found');
+
+    expect(array_column(app(AiRuleLineBuilder::class)->forVersion($version), 'tools'))
+        ->toBe([[], [AiTool::CheckRoomsAndPrices, AiTool::HandOver]]);
+});
+
 test('a flow that cannot be built throws and names the block or rule', function (Closure $build, string $message) {
     $rule = AiRule::factory()->forQuestion('asks about rooms')->create(['key' => '00000000-0000-0000-0000-000000000001']);
     $build($rule);
@@ -108,6 +156,9 @@ test('a flow that cannot be built throws and names the block or rule', function 
         $else = addAiRuleBlock($rule, AiRuleBlockKind::Step, 'say the usual price');
         addAiRuleArrow($if, $else, 'else');
     }, 'Block [3 nights or more] has no Yes step.'],
+    'a tool block with no tool' => [function (AiRule $rule): void {
+        startAiRuleAt(addAiRuleBlock($rule, AiRuleBlockKind::Tool, null, 'New tool'));
+    }, 'Block [New tool] has no tool.'],
     'empty wording' => [function (AiRule $rule): void {
         startAiRuleAt(addAiRuleBlock($rule, AiRuleBlockKind::Step, '  ', 'Be kind'));
     }, 'Block [Be kind] has no text.'],

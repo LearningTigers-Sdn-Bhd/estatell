@@ -97,8 +97,26 @@ class AiRuleLineBuilder
             'position' => $index + 1,
             'channel' => null,
             'text' => $this->line($rule),
-            'tools' => [],
+            'tools' => $this->tools($rule),
         ])->all());
+    }
+
+    /**
+     * The tools a rule calls, once each, in block order. A chat that lacks one of them leaves the rule out.
+     *
+     * @return list<AiTool>
+     */
+    public function tools(AiRule $rule): array
+    {
+        $tools = [];
+
+        foreach ($rule->blocks->sortBy('id') as $block) {
+            if ($block->kind === AiRuleBlockKind::Tool && $block->tool !== null && ! in_array($block->tool, $tools, true)) {
+                $tools[] = $block->tool;
+            }
+        }
+
+        return $tools;
     }
 
     /**
@@ -164,6 +182,7 @@ class AiRuleLineBuilder
             AiRuleBlockKind::Merge => ['', $block],
             AiRuleBlockKind::Step => $this->step($flow, $block, $path),
             AiRuleBlockKind::If => $this->choice($flow, $block, $path),
+            AiRuleBlockKind::Tool => $this->tool($flow, $block, $path),
             default => throw new LogicException("Block [{$block->name}] of kind [{$block->kind->value}] cannot be built here."),
         };
     }
@@ -212,6 +231,57 @@ class AiRuleLineBuilder
         }
 
         $text = 'if '.$this->wording($block).', '.$yes.($else === '' ? '' : '; otherwise, '.$else);
+
+        if ($shared === null) {
+            return [$text, null];
+        }
+
+        return $this->continueAfter($flow, $shared, $text, self::AFTER_CHOICE, $path);
+    }
+
+    /**
+     * "call {tool}; when it finds something, {found}; when it finds nothing, {none}", or "call {tool}, then {next}" for a
+     * tool with one exit. The tool's code name is used, because that is the name the model sees. Either branch may stay
+     * empty. A Merge both branches reach is handled as after an IF. See docs/35-ai-assistant/07-ai-templates.md#tool-block.
+     *
+     * @param  array{blocks: array<int, AiRuleBlock>, exits: array<int, array<string, int>>}  $flow
+     * @param  list<int>  $path
+     * @return array{0: string, 1: AiRuleBlock|null}
+     */
+    private function tool(array $flow, AiRuleBlock $block, array $path): array
+    {
+        if ($block->tool === null) {
+            throw new LogicException("Block [{$block->name}] has no tool.");
+        }
+
+        $call = 'call '.$block->tool->value;
+
+        if ($block->tool->exits() === ['next']) {
+            [$rest, $merge] = $this->sequence($flow, $this->next($flow, $block, 'next'), $path);
+
+            return [$this->join($call, $rest, self::STEP), $merge];
+        }
+
+        [$found, $foundMerge] = $this->sequence($flow, $this->next($flow, $block, 'found'), $path);
+        [$none, $noneMerge] = $this->sequence($flow, $this->next($flow, $block, 'none'), $path);
+
+        if ($foundMerge !== null && $noneMerge !== null && $foundMerge->id !== $noneMerge->id) {
+            throw new LogicException("Block [{$block->name}] has branches that end at different Merge blocks.");
+        }
+
+        $shared = $foundMerge !== null && $noneMerge !== null ? $foundMerge : null;
+
+        if ($shared === null && $foundMerge !== null) {
+            [$found] = $this->continueAfter($flow, $foundMerge, $found, self::STEP, $path);
+        }
+
+        if ($shared === null && $noneMerge !== null) {
+            [$none] = $this->continueAfter($flow, $noneMerge, $none, self::STEP, $path);
+        }
+
+        $text = $call
+            .($found === '' ? '' : '; when it finds something, '.$found)
+            .($none === '' ? '' : '; when it finds nothing, '.$none);
 
         if ($shared === null) {
             return [$text, null];

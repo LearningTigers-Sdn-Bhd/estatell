@@ -1,5 +1,5 @@
 import { Head } from '@inertiajs/react';
-import { CircleAlert } from 'lucide-react';
+import { CircleAlert, Info } from 'lucide-react';
 import { useState } from 'react';
 import { AiTemplateTabs } from '@/components/pms/ai-templates/ai-template-tabs';
 import { PageHeader } from '@/components/pms/page-header';
@@ -145,6 +145,25 @@ export default function AiTemplatePreview({
                             <AlertDescription>
                                 {template.leftOutRules.join(', ')} cannot be
                                 built yet. Fix them on the Flow tab.
+                            </AlertDescription>
+                        </Alert>
+                    )}
+
+                    {channel && channel.missingToolRules.length > 0 && (
+                        <Alert>
+                            <Info />
+                            <AlertTitle>
+                                {channel.missingToolRules.length === 1
+                                    ? '1 rule is left out on this channel'
+                                    : `${channel.missingToolRules.length} rules are left out on this channel`}
+                            </AlertTitle>
+                            <AlertDescription>
+                                <ul className="list-disc pl-4">
+                                    {channel.missingToolRules.map((note) => (
+                                        <li key={note}>{note}</li>
+                                    ))}
+                                </ul>
+                                Guests here never get these rules.
                             </AlertDescription>
                         </Alert>
                     )}

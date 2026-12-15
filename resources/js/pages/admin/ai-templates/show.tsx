@@ -12,6 +12,7 @@ import {
     addAfter,
     addAfterRefusal,
     addRule,
+    changeTool,
     connect,
     deleteArrow,
     deleteBlock,
@@ -451,6 +452,26 @@ function AiTemplateEditor({ template }: { template: Template }) {
                                     errors[
                                         `rules.${ruleIndex}.blocks.${blockIndex}.wording`
                                     ],
+                                tool: errors[
+                                    `rules.${ruleIndex}.blocks.${blockIndex}.tool`
+                                ],
+                            }}
+                            tools={template.tools}
+                            onToolChange={(value) => {
+                                const tool = template.tools.find(
+                                    (option) => option.value === value,
+                                );
+
+                                if (tool && pickedBlockId !== null) {
+                                    apply(
+                                        changeTool(
+                                            rules,
+                                            pickedBlockId,
+                                            tool,
+                                            template.tools,
+                                        ),
+                                    );
+                                }
                             }}
                             onBlockChange={(changes) =>
                                 pickedBlockId !== null &&

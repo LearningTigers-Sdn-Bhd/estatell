@@ -8,6 +8,7 @@ import { AiKindIcon } from '@/components/pms/ai-templates/ai-kind-icon';
 const kindHelp = new Map<AddableKind, string>([
     ['step', 'What the AI should do'],
     ['if', 'A choice, with Yes and Else'],
+    ['tool', 'Calls a tool, with Found and None'],
     ['merge', 'Joins arrows into one'],
 ]);
 

@@ -3,6 +3,7 @@ import {
     addAfter,
     addAfterRefusal,
     addRule,
+    changeTool,
     connect,
     deleteArrow,
     deleteBlock,
@@ -10,6 +11,7 @@ import {
     ruleDeletedWith,
 } from './ai-flow-edit';
 import type { EditResult, Picked } from './ai-flow-edit';
+import { blockExits } from './ai-flow-blocks';
 import { addSpots, ruleLabel, triggerMiddles } from './ai-flow-triggers';
 import { toRulePayload } from './ai-rule-payload';
 
@@ -22,7 +24,8 @@ function block(id: number, kind: string, name: string, x = 0, y = 0) {
         kindLabel: kind,
         name,
         wording: null,
-        tool: null,
+        tool: null as string | null,
+        exits: blockExits.get(kind) ?? [],
         x,
         y,
     };
@@ -347,4 +350,113 @@ test('the payload keeps the arrow from the trigger without a block', () => {
             { from: '2', exit: 'yes', to: '3' },
         ],
     });
+});
+
+const tools: App.Data.AiAssistant.AiToolOptionData[] = [
+    {
+        value: 'CheckRoomsAndPrices',
+        label: 'Check rooms and prices',
+        summary: 'Finds rooms.',
+        places: ['Concierge lobby'],
+        exits: ['found', 'none'],
+    },
+    {
+        value: 'HandOver',
+        label: 'Hand over',
+        summary: 'Passes the chat on.',
+        places: ['Concierge lobby'],
+        exits: ['next'],
+    },
+];
+
+/** WHEN → TOOL 4 (found → Step 5, none → Step 6). */
+function toolRules(): Rule[] {
+    const rule = rules()[1];
+
+    return [
+        {
+            ...rule,
+            blocks: [
+                {
+                    ...block(4, 'tool', 'New tool'),
+                    tool: 'CheckRoomsAndPrices',
+                },
+                block(5, 'step', 'Offer rooms'),
+                block(6, 'step', 'Say sorry'),
+            ],
+            arrows: [
+                { id: 41, fromBlockId: null, exit: 'start', toBlockId: 4 },
+                { id: 42, fromBlockId: 4, exit: 'found', toBlockId: 5 },
+                { id: 43, fromBlockId: 4, exit: 'none', toBlockId: 6 },
+            ],
+        },
+    ];
+}
+
+test('a TOOL is added with Found and None, and adds after it on Found first', () => {
+    const added = changed(addAfter(rules(), pickBlock(3), 'tool'));
+    const tool = added.rules[1].blocks.at(-1)!;
+
+    expect(tool).toMatchObject({
+        kind: 'tool',
+        name: 'New tool',
+        tool: null,
+        exits: ['found', 'none'],
+    });
+
+    const next = changed(addAfter(added.rules, pickBlock(tool.id), 'step'));
+
+    expect(next.rules[1].arrows.at(-1)).toMatchObject({
+        fromBlockId: tool.id,
+        exit: 'found',
+    });
+});
+
+test('changing to a one-exit tool keeps Found as Next and removes None, with a notice', () => {
+    const result = changed(changeTool(toolRules(), 4, tools[1], tools));
+    const [rule] = result.rules;
+
+    expect(rule.blocks[0]).toMatchObject({
+        tool: 'HandOver',
+        exits: ['next'],
+        name: 'Hand over',
+    });
+    expect(
+        rule.arrows.map((arrow) => [
+            arrow.fromBlockId,
+            arrow.exit,
+            arrow.toBlockId,
+        ]),
+    ).toEqual([
+        [null, 'start', 4],
+        [4, 'next', 5],
+    ]);
+    expect(result.notice).toBe(
+        'Removed the None arrow, because Hand over has one exit.',
+    );
+});
+
+test('changing back to a two-exit tool turns Next into Found and removes nothing', () => {
+    const handOver = changed(changeTool(toolRules(), 4, tools[1], tools)).rules;
+    const result = changed(changeTool(handOver, 4, tools[0], tools));
+
+    expect(result.rules[0].blocks[0]).toMatchObject({
+        tool: 'CheckRoomsAndPrices',
+        exits: ['found', 'none'],
+        name: 'Check rooms and prices',
+    });
+    expect(
+        result.rules[0].arrows.find((arrow) => arrow.fromBlockId === 4)?.exit,
+    ).toBe('found');
+    expect(result.notice).toBeUndefined();
+});
+
+test('a block the admin renamed keeps its name when the tool changes', () => {
+    const renamed = toolRules();
+    renamed[0].blocks[0].name = 'Look for rooms';
+
+    expect(
+        changed(changeTool(renamed, 4, tools[1], tools)).rules[0].blocks[0]
+            .name,
+    ).toBe('Look for rooms');
 });

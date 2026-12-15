@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\AiRuleBlockKind;
+use App\Enums\AiTool;
 use App\Models\AiRule;
 use App\Models\AiRuleBlock;
 use App\Models\AiRuleConnection;
@@ -13,6 +14,14 @@ use App\Models\AiTemplate;
 function addAiRuleBlock(AiRule $rule, AiRuleBlockKind $kind, ?string $wording = null, string $name = 'Block'): AiRuleBlock
 {
     return AiRuleBlock::factory()->for($rule, 'rule')->kind($kind)->create(['wording' => $wording, 'name' => $name]);
+}
+
+/**
+ * Add a TOOL block that calls a tool to an AI rule.
+ */
+function addAiToolBlock(AiRule $rule, AiTool $tool, string $name = 'Tool'): AiRuleBlock
+{
+    return AiRuleBlock::factory()->for($rule, 'rule')->kind(AiRuleBlockKind::Tool)->create(['tool' => $tool, 'name' => $name]);
 }
 
 /**

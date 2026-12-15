@@ -2,6 +2,7 @@
 
 use App\Enums\AiPlace;
 use App\Enums\AiRuleBlockKind;
+use App\Enums\AiTool;
 use App\Models\AiRule;
 use App\Models\AiRuleVersion;
 use App\Models\AiTemplate;
@@ -57,6 +58,23 @@ test('the preview shows the draft when there is one and leaves out a rule that c
             ->where('template.ruleCount', 1)
             ->where('template.leftOutRules', ['When the guest asks about weddings'])
             ->where('template.channels.0.parts.1.text', "# Rules\n\n- Draft rule."));
+});
+
+test('the preview leaves out a rule on a channel whose place lacks its tool, with a note', function () {
+    $template = AiTemplate::factory()->create();
+    $live = AiRuleVersion::factory()->forTemplate($template)->published()->create();
+    addAlwaysAiRule($live, 'Keep replies short.', 1);
+    $bill = AiRule::factory()->for($live, 'version')->forQuestion('asks about their bill')->create(['position' => 2]);
+    startAiRuleAt(addAiToolBlock($bill, AiTool::ReadMyStay));
+
+    $this->actingAs(User::factory()->admin()->create())
+        ->get(route('admin.ai-templates.preview', $template))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('template.channels.0.parts.1.text', "# Rules\n\n- Keep replies short.")
+            ->where('template.channels.0.missingToolRules', ['When the guest asks about their bill: Concierge lobby has no Read my stay.'])
+            ->where('template.channels.1.parts.1.text', "# Rules\n\n- Keep replies short.\n- When the guest asks about their bill: call ReadMyStay.")
+            ->where('template.channels.1.missingToolRules', [])
+            ->where('template.channels.2.missingToolRules', ['When the guest asks about their bill: Chat API has no Read my stay.']));
 });
 
 test('property staff cannot open the prompt preview', function () {

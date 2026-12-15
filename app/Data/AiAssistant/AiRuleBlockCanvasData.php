@@ -2,6 +2,7 @@
 
 namespace App\Data\AiAssistant;
 
+use App\Enums\AiRuleBlockKind;
 use App\Models\AiRuleBlock;
 use Spatie\LaravelData\Data;
 
@@ -10,6 +11,9 @@ use Spatie\LaravelData\Data;
  */
 class AiRuleBlockCanvasData extends Data
 {
+    /**
+     * @param  list<string>  $exits  The exits to draw. A TOOL's come from its tool, or Found and None before one is picked.
+     */
     public function __construct(
         public int $id,
         public string $kind,
@@ -17,6 +21,7 @@ class AiRuleBlockCanvasData extends Data
         public string $name,
         public ?string $wording,
         public ?string $tool,
+        public array $exits,
         public int $x,
         public int $y,
     ) {}
@@ -30,8 +35,21 @@ class AiRuleBlockCanvasData extends Data
             name: $block->name,
             wording: $block->wording,
             tool: $block->tool?->value,
+            exits: self::exits($block),
             x: $block->x,
             y: $block->y,
         );
+    }
+
+    /**
+     * @return list<string>
+     */
+    private static function exits(AiRuleBlock $block): array
+    {
+        if ($block->kind === AiRuleBlockKind::Tool) {
+            return $block->tool?->exits() ?? ['found', 'none'];
+        }
+
+        return $block->kind->exits() ?? [];
     }
 }

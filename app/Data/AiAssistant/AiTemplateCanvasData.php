@@ -17,6 +17,7 @@ class AiTemplateCanvasData extends Data
      * @param  list<AiRuleCanvasData>  $rules
      * @param  int  $propertyCount  The properties on this template, rebuilt on Publish.
      * @param  int  $lockedChanges  The locked rules the saved draft changes, which reach those properties at once.
+     * @param  list<AiToolOptionData>  $tools  The tools a TOOL block may call.
      */
     public function __construct(
         public int $id,
@@ -28,5 +29,6 @@ class AiTemplateCanvasData extends Data
         public array $rules,
         public int $propertyCount,
         public int $lockedChanges,
+        public array $tools,
     ) {}
 }

@@ -1,5 +1,7 @@
 import { MousePointerClick, Trash2 } from 'lucide-react';
 import { AiKindIcon } from '@/components/pms/ai-templates/ai-kind-icon';
+import { AiToolIcon } from '@/components/pms/ai-templates/ai-tool-icon';
+import { EnumSelect } from '@/components/pms/enum-select';
 import {
     AiGuidanceNote,
     AiLinePreview,
@@ -15,9 +17,11 @@ import {
 } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { cn } from '@/lib/utils';
 
 type Rule = App.Data.AiAssistant.AiRuleCanvasData;
 type Block = App.Data.AiAssistant.AiRuleBlockCanvasData;
+type Tool = App.Data.AiAssistant.AiToolOptionData;
 
 /** The wording field of each kind. See docs/35-ai-assistant/08-ai-templates-admin.md#inputs. */
 const wordingFields = new Map<
@@ -49,9 +53,12 @@ type Props = {
     /** The same rule as saved, so the preview starts from its line. Null for a rule that is not saved. */
     savedRule: Rule | null;
     previewUrl: string;
-    /** Errors of a refused save for this rule and block: `rule` and the block's `name` and `wording`. */
-    errors: { rule?: string; name?: string; wording?: string };
+    /** Errors of a refused save for this rule and block: `rule` and the block's `name`, `wording` and `tool`. */
+    errors: { rule?: string; name?: string; wording?: string; tool?: string };
     onBlockChange: (changes: { name?: string; wording?: string }) => void;
+    /** The tools a TOOL block may call. */
+    tools: Tool[];
+    onToolChange: (tool: string) => void;
     onDelete: () => void;
     /** The picked arrow, when an arrow is picked instead of a block. */
     arrow: { from: string; exit: string; to: string } | null;
@@ -69,6 +76,8 @@ export function AiBlockPanel({
     previewUrl,
     errors,
     onBlockChange,
+    tools,
+    onToolChange,
     onDelete,
     arrow,
     onDeleteArrow,
@@ -132,7 +141,14 @@ export function AiBlockPanel({
                                     <FieldError>{errors.name}</FieldError>
                                 </Field>
 
-                                {wording ? (
+                                {block.kind === 'tool' ? (
+                                    <ToolField
+                                        tools={tools}
+                                        value={block.tool}
+                                        error={errors.tool}
+                                        onChange={onToolChange}
+                                    />
+                                ) : wording ? (
                                     <Field data-invalid={!!errors.wording}>
                                         <FieldLabel htmlFor="ai-block-wording">
                                             {wording.label}
@@ -218,4 +234,57 @@ export function AiBlockPanel({
             )}
         </aside>
     );
+}
+
+/** The tool picker of a TOOL block: each tool with its icon and what it does, then where it is and its code name. */
+function ToolField({
+    tools,
+    value,
+    error,
+    onChange,
+}: {
+    tools: Tool[];
+    value: string | null;
+    error?: string;
+    onChange: (tool: string) => void;
+}) {
+    const picked = tools.find((tool) => tool.value === value);
+
+    return (
+        <Field data-invalid={!!error}>
+            <FieldLabel htmlFor="ai-block-tool">Use this tool</FieldLabel>
+            <EnumSelect
+                id="ai-block-tool"
+                name="tool"
+                variant="rich"
+                options={tools.map((tool) => ({
+                    value: tool.value,
+                    label: tool.label,
+                    description: tool.summary,
+                    icon: <AiToolIcon tool={tool.value} />,
+                }))}
+                value={value ?? undefined}
+                onValueChange={(next) => next && onChange(next)}
+                placeholder="Choose a tool"
+                placeholderIcon={<AiToolIcon tool={null} />}
+                placeholderDescription="What the AI calls at this step."
+                className={cn(!picked && 'border-dashed')}
+                aria-invalid={!!error}
+            />
+            {picked && (
+                <FieldDescription>
+                    In {listOf(picked.places)}.{' '}
+                    <span className="font-mono text-xs">{picked.value}</span>
+                </FieldDescription>
+            )}
+            <FieldError>{error}</FieldError>
+        </Field>
+    );
+}
+
+/** "a", "a and b", "a, b and c". */
+function listOf(items: string[]): string {
+    return items.length <= 1
+        ? (items[0] ?? '')
+        : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`;
 }

@@ -131,6 +131,7 @@ export type AiPromptChannelData = {
 value: string,
 label: string,
 parts: App.Data.AiAssistant.AiPromptPartData[],
+missingToolRules: string[],
 };
 export type AiPromptPartData = {
 text: string,
@@ -149,6 +150,7 @@ kindLabel: string,
 name: string,
 wording: string | null,
 tool: string | null,
+exits: string[],
 x: number,
 y: number,
 };
@@ -183,6 +185,7 @@ draftUpdatedAt: string | null,
 rules: App.Data.AiAssistant.AiRuleCanvasData[],
 propertyCount: number,
 lockedChanges: number,
+tools: App.Data.AiAssistant.AiToolOptionData[],
 };
 export type AiTemplateData = {
 id: number,
@@ -245,6 +248,13 @@ turns: number,
 startedAt: string,
 lastMessageAt: string,
 escalatedAt: string | null,
+};
+export type AiToolOptionData = {
+value: string,
+label: string,
+summary: string,
+places: string[],
+exits: string[],
 };
 export type AiUsageBookingData = {
 id: number,

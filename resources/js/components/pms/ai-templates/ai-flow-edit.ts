@@ -1,4 +1,8 @@
-import { blockExits } from '@/components/pms/ai-templates/ai-flow-blocks';
+import {
+    blockExits,
+    exitLabels,
+    isDrawnKind,
+} from '@/components/pms/ai-templates/ai-flow-blocks';
 import {
     addSpots,
     ROW,
@@ -11,15 +15,17 @@ import type { Trigger } from '@/components/pms/ai-templates/ai-flow-triggers';
 
 type Rule = App.Data.AiAssistant.AiRuleCanvasData;
 type Block = App.Data.AiAssistant.AiRuleBlockCanvasData;
+type Tool = App.Data.AiAssistant.AiToolOptionData;
 
-/** The kinds the ADD list offers now. NEED, TOOL and Chat channel come with their block commits. */
-export const addableKinds = ['step', 'if', 'merge'] as const;
+/** The kinds the ADD list offers now. NEED and Chat channel come with their block commits. */
+export const addableKinds = ['step', 'if', 'tool', 'merge'] as const;
 
 export type AddableKind = (typeof addableKinds)[number];
 
 export const kindLabels = new Map<AddableKind, string>([
     ['step', 'Step'],
     ['if', 'If'],
+    ['tool', 'Tool'],
     ['merge', 'Merge'],
 ]);
 
@@ -66,6 +72,7 @@ function newBlock(id: number, kind: AddableKind, x: number, y: number): Block {
         name: kind === 'merge' ? 'Merge' : `New ${kind}`,
         wording: null,
         tool: null,
+        exits: blockExits.get(kind) ?? [],
         x,
         y,
     };
@@ -83,7 +90,7 @@ function replaceRule(rules: Rule[], changed: Rule): Rule[] {
 
 /** The exits of a block no arrow leaves from yet, in order. */
 export function freeExits(rule: Rule, block: Block): string[] {
-    return (blockExits.get(block.kind) ?? []).filter(
+    return block.exits.filter(
         (exit) =>
             !rule.arrows.some(
                 (arrow) =>
@@ -119,7 +126,7 @@ export function addAfterRefusal(
         return 'Pick a block first';
     }
 
-    if (!blockExits.has(block.kind)) {
+    if (!isDrawnKind(block.kind)) {
         return 'This block is edited in a later step';
     }
 
@@ -218,7 +225,7 @@ export function addAfter(
     const rule = ruleOf(rules, picked.blockId)!;
     const from = rule.blocks.find((block) => block.id === picked.blockId)!;
     const exit = freeExits(rule, from)[0];
-    const exitIndex = (blockExits.get(from.kind) ?? []).indexOf(exit);
+    const exitIndex = from.exits.indexOf(exit);
     const blockId = nextId(rules);
 
     return {
@@ -406,4 +413,69 @@ export function deleteArrow(rules: Rule[], arrowId: number): Rule[] {
               }
             : rule,
     );
+}
+
+/** The exit an arrow moves to when its block's tool changes: Found and Next stand for each other. */
+const matchingExit: Record<string, string> = { found: 'next', next: 'found' };
+
+/**
+ * Picks the tool of a TOOL block. Its exits become the tool's; an arrow on an exit the tool still has stays, Found and
+ * Next swap, and any other arrow is removed, with a notice that says so. A block still named after its old tool (or
+ * "New tool") takes the new tool's name. See docs/35-ai-assistant/07-ai-templates.md#tool-block.
+ */
+export function changeTool(
+    rules: Rule[],
+    blockId: number,
+    tool: Tool,
+    tools: Tool[],
+): EditResult {
+    const rule = ruleOf(rules, blockId);
+    const block = rule?.blocks.find((candidate) => candidate.id === blockId);
+
+    if (!rule || !block) {
+        return { refusal: 'That block is no longer on the canvas.' };
+    }
+
+    const oldLabel = tools.find((option) => option.value === block.tool)?.label;
+    const removed: string[] = [];
+    const arrows = rule.arrows.flatMap((arrow) => {
+        if (arrow.fromBlockId !== blockId || tool.exits.includes(arrow.exit)) {
+            return [arrow];
+        }
+
+        const moved = matchingExit[arrow.exit];
+
+        if (moved && tool.exits.includes(moved)) {
+            return [{ ...arrow, exit: moved }];
+        }
+
+        removed.push(exitLabels[arrow.exit] ?? arrow.exit);
+
+        return [];
+    });
+    const name =
+        block.name === 'New tool' || block.name === oldLabel
+            ? tool.label
+            : block.name;
+
+    return {
+        rules: replaceRule(rules, {
+            ...rule,
+            blocks: rule.blocks.map((candidate) =>
+                candidate.id === blockId
+                    ? {
+                          ...candidate,
+                          tool: tool.value,
+                          exits: tool.exits,
+                          name,
+                      }
+                    : candidate,
+            ),
+            arrows,
+        }),
+        notice:
+            removed.length === 0
+                ? undefined
+                : `Removed the ${removed.join(' and ')} arrow, because ${tool.label} has ${tool.exits.length === 1 ? 'one exit' : `no ${removed.join(' or ')} exit`}.`,
+    };
 }

@@ -8,6 +8,7 @@ use App\Data\AiAssistant\AiTemplatePreviewData;
 use App\Enums\AiChannel;
 use App\Enums\AiPlace;
 use App\Enums\AiRuleTrigger;
+use App\Enums\AiTool;
 use App\Models\AiRule;
 use App\Models\AiRuleBlock;
 use App\Models\AiRuleConnection;
@@ -33,12 +34,12 @@ class AiTemplatePromptPreview
 
         $version?->load(['rules.blocks', 'rules.connections']);
 
-        $lines = [];
+        $built = [];
         $leftOut = [];
 
         foreach ($version === null ? [] : $this->lineBuilder->inPromptOrder($version->rules) as $rule) {
             try {
-                $lines[] = $this->lineBuilder->line($rule);
+                $built[] = ['name' => $this->ruleName($rule), 'text' => $this->lineBuilder->line($rule), 'tools' => $this->lineBuilder->tools($rule)];
             } catch (LogicException) {
                 $leftOut[] = $this->ruleName($rule);
             }
@@ -49,13 +50,42 @@ class AiTemplatePromptPreview
             name: $template->name,
             liveNumber: $live?->number,
             showsDraft: $draft !== null,
-            ruleCount: count($lines),
+            ruleCount: count($built),
             leftOutRules: $leftOut,
-            channels: array_map(
-                fn (array $channel): AiPromptChannelData => new AiPromptChannelData($channel['value'], $channel['label'], $this->parts($channel['place'], $lines)),
-                $this->channels(),
-            ),
+            channels: array_map(fn (array $channel): AiPromptChannelData => $this->channel($channel, $built), $this->channels()),
         );
+    }
+
+    /**
+     * The prompt on one chat channel. A rule that calls a tool the channel's place does not have is left out, with a
+     * note, as a guest chat leaves it out. A template has no property, so only the place's tools count, not the scopes.
+     *
+     * @param  array{value: string, label: string, place: AiPlace}  $channel
+     * @param  list<array{name: string, text: string, tools: list<AiTool>}>  $built
+     */
+    private function channel(array $channel, array $built): AiPromptChannelData
+    {
+        $placeTools = $channel['place']->tools();
+        $lines = [];
+        $notes = [];
+
+        foreach ($built as $rule) {
+            $missing = array_values(array_filter($rule['tools'], fn (AiTool $tool): bool => ! in_array($tool, $placeTools, true)));
+
+            if ($missing === []) {
+                $lines[] = $rule['text'];
+
+                continue;
+            }
+
+            $notes[] = __(':rule: :place has no :tool.', [
+                'rule' => $rule['name'],
+                'place' => $channel['place']->label(),
+                'tool' => implode(', ', array_map(fn (AiTool $tool): string => $tool->label(), $missing)),
+            ]);
+        }
+
+        return new AiPromptChannelData($channel['value'], $channel['label'], $this->parts($channel['place'], $lines), $notes);
     }
 
     /**

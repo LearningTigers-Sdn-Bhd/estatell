@@ -136,6 +136,11 @@ test('a rule with a broken shape is refused and nothing is saved', function (Clo
     'a first arrow to another rule' => [fn (array $rule, array $other): array => [...$rule, 'arrows' => [['from' => null, 'exit' => 'start', 'to' => $other['blocks'][0]['ref']], $rule['arrows'][1]]], 'The rule\'s first arrow must point to a block of the same rule.'],
     'an arrow to another rule' => [fn (array $rule, array $other): array => [...$rule, 'arrows' => [...$rule['arrows'], ['from' => $rule['blocks'][1]['ref'], 'exit' => 'next', 'to' => $other['blocks'][0]['ref']]]], 'An arrow points to a block of another rule. Arrows stay inside one rule.'],
     'an exit the block lacks' => [fn (array $rule): array => [...$rule, 'arrows' => [...$rule['arrows'], ['from' => $rule['blocks'][0]['ref'], 'exit' => 'next', 'to' => $rule['blocks'][1]['ref']]]], '"30 days" has no next exit.'],
+    'an exit the picked tool lacks' => [fn (array $rule): array => [
+        ...$rule,
+        'blocks' => [[...$rule['blocks'][0], 'kind' => 'tool', 'tool' => 'CheckRoomsAndPrices'], $rule['blocks'][1]],
+        'arrows' => [$rule['arrows'][0], ['from' => $rule['blocks'][0]['ref'], 'exit' => 'next', 'to' => $rule['blocks'][1]['ref']]],
+    ], '"30 days" has no next exit.'],
     'two arrows in' => [fn (array $rule): array => [...$rule, 'arrows' => [...$rule['arrows'], ['from' => $rule['blocks'][0]['ref'], 'exit' => 'else', 'to' => $rule['blocks'][1]['ref']]]], '"Hand over" takes one arrow in. Add a Merge in front of it.'],
 ]);
 
@@ -225,4 +230,29 @@ test('a question is refused on an Always rule', function () {
         ->assertSessionHasErrors('rules.0.question');
 
     expect($template->versions()->draft()->exists())->toBeFalse();
+});
+
+test('a tool block saves without a tool yet, and only with a guest tool', function () {
+    ['template' => $template, 'live' => $live] = aiTemplateWithLiveRules();
+    $rules = aiCanvasRules($live);
+    $rules[1]['blocks'][0] = [...$rules[1]['blocks'][0], 'kind' => 'tool', 'wording' => null, 'tool' => null];
+    $rules[1]['arrows'][1]['exit'] = 'found';
+    $admin = User::factory()->admin()->withTwoFactor()->create();
+
+    $rules[1]['blocks'][0]['tool'] = 'DailyNumbers';
+
+    $this->actingAs($admin)
+        ->put(route('admin.ai-templates.draft.update', $template), ['draft_updated_at' => null, 'rules' => $rules])
+        ->assertSessionHasErrors('rules.1.blocks.0.tool');
+
+    $rules[1]['blocks'][0]['tool'] = null;
+
+    $this->actingAs($admin)
+        ->put(route('admin.ai-templates.draft.update', $template), ['draft_updated_at' => null, 'rules' => $rules])
+        ->assertSessionHasNoErrors();
+
+    $draftTool = AiRuleBlock::query()->where('kind', AiRuleBlockKind::Tool)->sole();
+
+    expect($draftTool->tool)->toBeNull()
+        ->and($draftTool->rule->version->number)->toBeNull();
 });

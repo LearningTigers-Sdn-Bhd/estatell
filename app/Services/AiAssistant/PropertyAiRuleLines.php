@@ -2,6 +2,7 @@
 
 namespace App\Services\AiAssistant;
 
+use App\Enums\AiTool;
 use App\Models\AiRuleLine;
 use App\Models\AiRuleVersion;
 use App\Models\AiTemplate;
@@ -17,27 +18,40 @@ class PropertyAiRuleLines
     public function __construct(private readonly AiRuleLineBuilder $builder) {}
 
     /**
-     * The lines in prompt order. Empty only when the property has no lines and there is no published Default.
+     * The lines in prompt order, without a line that calls a tool the chat does not have. Null only when the property
+     * has no lines and there is no published Default. See docs/35-ai-assistant/07-ai-templates.md#tool-block.
      *
-     * @return list<string>
+     * @param  list<AiTool>  $chatTools
+     * @return list<string>|null
      */
-    public function forProperty(Property $property): array
+    public function forProperty(Property $property, array $chatTools): ?array
     {
-        /** @var list<string> $lines */
         $lines = AiRuleLine::query()
             ->where('property_id', $property->id)
+            ->with('tools')
             ->orderBy('position')
             ->orderBy('id')
-            ->pluck('text')
+            ->get()
+            ->map(fn (AiRuleLine $line): array => ['text' => $line->text, 'tools' => $line->tools->pluck('tool')->all()])
             ->all();
 
-        if ($lines !== []) {
-            return $lines;
+        if ($lines === []) {
+            $default = $this->defaultVersion();
+
+            if ($default === null) {
+                return null;
+            }
+
+            $lines = $this->builder->forVersion($default);
         }
 
-        $default = $this->defaultVersion();
-
-        return $default === null ? [] : array_column($this->builder->forVersion($default), 'text');
+        return array_values(array_map(
+            fn (array $line): string => $line['text'],
+            array_filter($lines, fn (array $line): bool => array_diff(
+                array_map(fn (AiTool $tool): string => $tool->value, $line['tools']),
+                array_map(fn (AiTool $tool): string => $tool->value, $chatTools),
+            ) === []),
+        ));
     }
 
     /**

@@ -91,7 +91,7 @@ function toNodes(rules: Rule[], picked: Picked | null): CanvasNode[] {
                 block,
                 isLocked: rule.isLocked,
                 exits: exitsFor(
-                    block.kind,
+                    block.exits,
                     rule.arrows
                         .filter((arrow) => arrow.fromBlockId === block.id)
                         .map((arrow) => arrow.exit),

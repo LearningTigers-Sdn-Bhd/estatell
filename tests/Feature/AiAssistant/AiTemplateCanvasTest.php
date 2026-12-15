@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\AiRuleBlockKind;
+use App\Enums\AiTool;
 use App\Models\AiRule;
 use App\Models\AiRuleVersion;
 use App\Models\AiTemplate;
@@ -54,6 +55,25 @@ test('the Flow tab shows the draft when there is one, and a broken rule has no l
             ->has('template.rules', 1)
             ->where('template.rules.0.question', 'asks about weddings')
             ->where('template.rules.0.line', null));
+});
+
+test('the Flow tab sends the guest tools and each block\'s exits, a tool block\'s from its tool', function () {
+    $template = AiTemplate::factory()->create();
+    $live = AiRuleVersion::factory()->forTemplate($template)->published()->create();
+    $rule = AiRule::factory()->for($live, 'version')->forQuestion('asks for a person')->create(['position' => 1]);
+    startAiRuleAt(addAiToolBlock($rule, AiTool::HandOver));
+    $check = AiRule::factory()->for($live, 'version')->forQuestion('asks for a room')->create(['position' => 2]);
+    startAiRuleAt(addAiToolBlock($check, AiTool::CheckRoomsAndPrices));
+
+    $this->actingAs(User::factory()->admin()->create())
+        ->get(route('admin.ai-templates.show', $template))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('template.rules.0.blocks.0.exits', ['next'])
+            ->where('template.rules.1.blocks.0.exits', ['found', 'none'])
+            ->where('template.tools', fn ($tools): bool => collect($tools)->pluck('value')->all() === ['PropertyFacts', 'CheckRoomsAndPrices', 'SendQuoteLink', 'ReadMyStay', 'MakeGuestRequest', 'HandOver'])
+            ->where('template.tools.1.label', 'Check rooms and prices')
+            ->where('template.tools.1.exits', ['found', 'none'])
+            ->where('template.tools.3.places', ['Concierge stay']));
 });
 
 test('property staff cannot open the Flow tab', function () {

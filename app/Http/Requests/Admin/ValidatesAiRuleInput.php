@@ -25,7 +25,7 @@ trait ValidatesAiRuleInput
             "{$prefix}.blocks.*.kind" => ['required', Rule::enum(AiRuleBlockKind::class)],
             "{$prefix}.blocks.*.name" => ['required', 'string', 'max:100'],
             "{$prefix}.blocks.*.wording" => ['nullable', 'string', 'max:1000'],
-            "{$prefix}.blocks.*.tool" => ['nullable', Rule::enum(AiTool::class)],
+            "{$prefix}.blocks.*.tool" => ['nullable', Rule::enum(AiTool::class)->only(AiTool::forTemplates())],
             "{$prefix}.blocks.*.x" => ['required', 'integer', 'between:-100000,100000'],
             "{$prefix}.blocks.*.y" => ['required', 'integer', 'between:-100000,100000'],
             "{$prefix}.arrows" => ['present', 'array', 'max:200'],

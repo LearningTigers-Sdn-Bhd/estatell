@@ -6,6 +6,7 @@ import {
     isDrawnKind,
 } from '@/components/pms/ai-templates/ai-flow-blocks';
 import { AiKindIcon } from '@/components/pms/ai-templates/ai-kind-icon';
+import { AiToolIcon } from '@/components/pms/ai-templates/ai-tool-icon';
 import { cn } from '@/lib/utils';
 
 export type AiFlowBlockNode = Node<
@@ -17,7 +18,7 @@ export type AiFlowBlockNode = Node<
     'block'
 >;
 
-/** One block on the AI template canvas: its kind, its name and the start of its wording. */
+/** One block on the AI template canvas: its kind, its name and the start of its wording, or a TOOL's code name. */
 export function AiFlowBlockNodeView({
     data,
     selected,
@@ -44,7 +45,14 @@ export function AiFlowBlockNodeView({
                 )}
             </div>
             <div className="truncate text-sm font-medium">{block.name}</div>
-            {drawn ? (
+            {block.kind === 'tool' ? (
+                <p className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+                    <AiToolIcon tool={block.tool} size="sm" />
+                    <span className={cn('truncate', block.tool && 'font-mono')}>
+                        {block.tool ?? 'Not set'}
+                    </span>
+                </p>
+            ) : drawn ? (
                 block.wording && (
                     <p className="line-clamp-2 text-xs text-muted-foreground">
                         {block.wording}

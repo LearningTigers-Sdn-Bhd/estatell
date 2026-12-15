@@ -68,7 +68,7 @@ class AiRuleInput
                 continue;
             }
 
-            $allowed = AiRuleBlockKind::from($from['kind'])->exits();
+            $allowed = $this->exits($from);
 
             if ($allowed !== null && ! in_array($arrow['exit'], $allowed, true)) {
                 $problems[] = __('":name" has no :exit exit.', ['name' => $from['name'], 'exit' => $arrow['exit']]);
@@ -98,6 +98,24 @@ class AiRuleInput
         }
 
         return array_values(array_unique($problems));
+    }
+
+    /**
+     * The exits a block may use: a TOOL's come from its tool once one is picked, the others from the block kind. Null
+     * when any exit is allowed.
+     *
+     * @param  BlockInput  $block
+     * @return list<string>|null
+     */
+    private function exits(array $block): ?array
+    {
+        $kind = AiRuleBlockKind::from($block['kind']);
+
+        if ($kind === AiRuleBlockKind::Tool && isset($block['tool'])) {
+            return AiTool::from($block['tool'])->exits();
+        }
+
+        return $kind->exits();
     }
 
     /**

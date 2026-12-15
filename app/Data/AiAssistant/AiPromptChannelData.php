@@ -11,10 +11,12 @@ class AiPromptChannelData extends Data
 {
     /**
      * @param  list<AiPromptPartData>  $parts  In prompt order.
+     * @param  list<string>  $missingToolRules  The rules left out here because this place lacks their tool, with why.
      */
     public function __construct(
         public string $value,
         public string $label,
         public array $parts,
+        public array $missingToolRules,
     ) {}
 }

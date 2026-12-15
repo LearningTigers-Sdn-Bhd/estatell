@@ -4,6 +4,8 @@ namespace App\Services\AiAssistant;
 
 use App\Data\AiAssistant\AiRuleCanvasData;
 use App\Data\AiAssistant\AiTemplateCanvasData;
+use App\Data\AiAssistant\AiToolOptionData;
+use App\Enums\AiTool;
 use App\Models\AiRule;
 use App\Models\AiRuleVersion;
 use App\Models\AiTemplate;
@@ -42,6 +44,7 @@ class AiTemplateCanvas
             rules: $version === null ? [] : $this->rules($version),
             propertyCount: count($this->impact->propertyIds($template)),
             lockedChanges: $draft === null ? 0 : $this->impact->lockedChanges($draft, $live),
+            tools: array_map(AiToolOptionData::fromTool(...), AiTool::forTemplates()),
         );
     }
 

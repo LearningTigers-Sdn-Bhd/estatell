@@ -93,7 +93,7 @@ Rules:
 - Set `name` on the root in forms. Base UI renders a hidden input, so Inertia `<Form>` submits it.
 - Object values use `{ value, label }`, or `itemToStringLabel` (display) and `itemToStringValue` (submission).
 - Use `alignItemWithTrigger={false}` for dropdown-style positioning.
-- `EnumSelect` options can carry an `icon` (shown in the menu and in the trigger) and a `description`. `menuClassName` sets the menu width, for example `w-80`.
+- `EnumSelect` options can carry an `icon` (shown in the menu and in the trigger) and a `description`. `menuClassName` sets the menu width, for example `w-80`. `variant="rich"` makes the trigger as tall as a menu row, with the picked option's icon, label and description, and opens the menu below it, as wide as the trigger. Its rows are highlighted in light grey (`bg-muted`), not the green `accent`, so each icon keeps its colour and the description stays muted. `placeholderIcon` and `placeholderDescription` fill it while nothing is picked. First used by the AI template tool picker.
 - Items always sit inside their group (`SelectItem` in `SelectGroup`).
 
 ## Multiple values
