@@ -829,7 +829,7 @@
             "MyInvois for hotels",
             "e-invoice system for hotels"
         ],
-        "headline": ["E-invoice.", "Sent to LHDN at check-out."],
+        "headline": ["E-invoice.", "Sent to LHDN at check‑out."],
         "answer": "Estatell sends your e-invoices to LHDN MyInvois from the PMS. Guests with a tax number get theirs at check-out, and every other stay goes into one monthly summary.",
         "featuresTitle": "What Estatell sends to LHDN",
         "features": [

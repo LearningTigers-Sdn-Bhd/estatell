@@ -306,8 +306,13 @@ export function Navbar() {
                 <nav
                     id="mobile-navigation"
                     aria-label="Mobile"
-                    hidden={!open}
-                    className="absolute top-full right-[max(0.75rem,env(safe-area-inset-right))] left-[max(0.75rem,env(safe-area-inset-left))] mx-auto mt-3 max-h-[calc(100dvh-7rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] max-w-7xl overflow-y-auto overscroll-contain rounded-2xl border border-border bg-background p-3 shadow-lg shadow-foreground/10 lg:hidden"
+                    inert={!open}
+                    className={cn(
+                        'absolute top-full right-[max(0.75rem,env(safe-area-inset-right))] left-[max(0.75rem,env(safe-area-inset-left))] mx-auto mt-3 max-h-[calc(100dvh-7rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] max-w-7xl overflow-y-auto overscroll-contain rounded-2xl border border-border bg-background p-3 shadow-lg shadow-foreground/10 transition-[opacity,translate,visibility] duration-200 ease-out motion-reduce:transition-none lg:hidden',
+                        open
+                            ? 'visible translate-y-0 opacity-100'
+                            : 'invisible -translate-y-2 opacity-0',
+                    )}
                 >
                     {menuGroups.map((group) => (
                         <div key={group.key}>
