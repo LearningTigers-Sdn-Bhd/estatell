@@ -44,6 +44,8 @@ function rules(): Rule[] {
             position: 1,
             isLocked: true,
             line: null,
+            source: null,
+            sourceDescription: null,
             blocks: [block(12, 'step', 'Short replies', 320, 120)],
             arrows: [
                 { id: 13, fromBlockId: null, exit: 'start', toBlockId: 12 },
@@ -57,6 +59,8 @@ function rules(): Rule[] {
             position: 2,
             isLocked: false,
             line: null,
+            source: null,
+            sourceDescription: null,
             blocks: [
                 block(2, 'if', '30 days', 320, 360),
                 block(3, 'step', 'Hand over', 640, 360),

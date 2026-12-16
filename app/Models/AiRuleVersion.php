@@ -14,7 +14,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * One version of a template's or a property's rules. A draft has no `number`; a published version is never edited.
- * A property's version holds only its Copied and Own rules, and `based_on_version_id` is the template version it last took.
+ * A property's version holds only its Property copy and Property only rules, and `based_on_version_id` is the template version it last took.
  *
  * @property int $id
  * @property int|null $ai_template_id

@@ -165,6 +165,8 @@ isLocked: boolean,
 line: string | null,
 blocks: App.Data.AiAssistant.AiRuleBlockCanvasData[],
 arrows: App.Data.AiAssistant.AiRuleArrowData[],
+source: App.Data.Shared.BadgeData | null,
+sourceDescription: string | null,
 };
 export type AiScopeData = {
 scope: App.Enums.AiScope,
@@ -304,6 +306,13 @@ connections: App.Data.AiAssistant.AiConnectionRowData[],
 endpoint: string,
 keyStatus: App.Data.Shared.BadgeData,
 keyBlocksReplies: boolean,
+};
+export type PropertyAiRulesData = {
+liveNumber: number | null,
+templateName: string | null,
+templateNumber: number | null,
+rules: App.Data.AiAssistant.AiRuleCanvasData[],
+tools: App.Data.AiAssistant.AiToolOptionData[],
 };
 }
 namespace ApiAccess {
@@ -8201,6 +8210,7 @@ export type AiKeyStatus = 'working' | 'failing';
 export type AiOutcome = 'answered' | 'quote-sent' | 'booked' | 'escalated' | 'refused' | 'failed' | 'cap-reached';
 export type AiPlace = 'concierge-lobby' | 'concierge-stay' | 'booking-engine' | 'staff' | 'api';
 export type AiRuleBlockKind = 'step' | 'need' | 'if' | 'tool' | 'merge';
+export type AiRuleSource = 'from_template' | 'property_copy' | 'property_only';
 export type AiRuleTrigger = 'always' | 'when';
 export type AiScope = 'concierge' | 'booking-engine' | 'staff' | 'api' | 'room-quotes' | 'stay-details' | 'guest-requests' | 'daily-numbers' | 'how-to';
 export type AiScopeKind = 'place' | 'capability';

@@ -67,6 +67,7 @@ function toNodes(
     rules: Rule[],
     picked: Picked | null,
     tools: Tool[],
+    readOnly: boolean,
 ): CanvasNode[] {
     const middles = triggerMiddles(rules);
     const spots = addSpots(rules);
@@ -93,9 +94,12 @@ function toNodes(
             type: 'block' as const,
             position: { x: block.x, y: block.y },
             selected: picked?.type === 'block' && picked.blockId === block.id,
+            draggable: !readOnly,
+            deletable: !readOnly,
             data: {
                 block,
                 isLocked: rule.isLocked,
+                source: block.id === firstBlock(rule)?.id ? rule.source : null,
                 exits: exitsFor(
                     block.exits,
                     rule.arrows
@@ -137,19 +141,23 @@ function toNodes(
             data: { trigger: rule.trigger as Trigger, ruleKey: rule.key },
         }));
 
-    return [...triggerNodes, ...blockNodes, ...addNodes, ...addStepNodes];
+    return readOnly
+        ? [...triggerNodes, ...blockNodes]
+        : [...triggerNodes, ...blockNodes, ...addNodes, ...addStepNodes];
 }
 
 /**
  * The rules of one AI template version: the two fixed triggers with their add boxes, and the blocks and arrows at their
  * saved positions. A click picks a trigger or a block for the side panel, or adds a rule on an add box. A drag moves a
  * block, and a drag from an exit to a block draws an arrow. The page applies every change, so the rules stay the truth.
- * It opens at 100% on the ALWAYS box. See docs/35-ai-assistant/08-ai-templates-admin.md#the-canvas.
+ * It opens at 100% on the ALWAYS box. `readOnly` (a property's AI rules tab) keeps only picking: no add boxes, no
+ * dragging, no arrows to draw and no Delete. See docs/35-ai-assistant/08-ai-templates-admin.md#the-canvas.
  */
 export function AiFlowCanvas({
     rules,
     picked,
     tools,
+    readOnly = false,
     onPick,
     onAdd,
     onMove,
@@ -160,25 +168,28 @@ export function AiFlowCanvas({
     picked: Picked | null;
     /** The tools a TOOL block may call, for the details a NEED block shows. */
     tools: Tool[];
+    readOnly?: boolean;
     onPick: (picked: Picked | null) => void;
     /** A click on a dashed box: a first Step for this rule, or a new rule when the key is null. */
-    onAdd: (trigger: Trigger, ruleKey: string | null) => void;
-    onMove: (blockId: number, x: number, y: number) => void;
-    onConnect: (start: ArrowStart, toBlockId: number) => void;
+    onAdd?: (trigger: Trigger, ruleKey: string | null) => void;
+    onMove?: (blockId: number, x: number, y: number) => void;
+    onConnect?: (start: ArrowStart, toBlockId: number) => void;
     /** Delete or Backspace on the picked block or arrow. The page decides; the canvas deletes nothing itself. */
-    onDelete: (blockIds: number[], arrowIds: number[]) => void;
+    onDelete?: (blockIds: number[], arrowIds: number[]) => void;
 }) {
     const { resolvedAppearance } = useAppearance();
-    const [nodes, setNodes] = useState(() => toNodes(rules, picked, tools));
+    const [nodes, setNodes] = useState(() =>
+        toNodes(rules, picked, tools, readOnly),
+    );
 
     // The rules are the truth; the local nodes only carry a block while it is dragged.
     useEffect(() => {
-        setNodes(toNodes(rules, picked, tools));
-    }, [rules, picked, tools]);
+        setNodes(toNodes(rules, picked, tools, readOnly));
+    }, [rules, picked, tools, readOnly]);
 
     const edges = useMemo<CanvasEdge[]>(
         () => [
-            ...addEdges,
+            ...(readOnly ? [] : addEdges),
             ...rules.flatMap((rule) => {
                 /** An arrow from a trigger can be moved, but a rule is deleted only from its trigger panel. */
                 const start = {
@@ -215,7 +226,7 @@ export function AiFlowCanvas({
                           },
                 );
 
-                return firstBlock(rule)
+                return firstBlock(rule) || readOnly
                     ? arrows
                     : [
                           ...arrows,
@@ -228,7 +239,7 @@ export function AiFlowCanvas({
                       ];
             }),
         ],
-        [rules, picked],
+        [rules, picked, readOnly],
     );
 
     const frame = useRef<HTMLDivElement>(null);
@@ -290,9 +301,11 @@ export function AiFlowCanvas({
                 nodeTypes={nodeTypes}
                 edgeTypes={edgeTypes}
                 onInit={open}
+                nodesConnectable={!readOnly}
+                deleteKeyCode={readOnly ? null : undefined}
                 onConnect={(connection) =>
                     connection.sourceHandle !== null &&
-                    onConnect(
+                    onConnect?.(
                         connection.source === 'always' ||
                             connection.source === 'when'
                             ? { trigger: connection.source }
@@ -309,7 +322,7 @@ export function AiFlowCanvas({
                 // A raised arrow would cover its own question.
                 elevateEdgesOnSelect={false}
                 onBeforeDelete={({ nodes: picked, edges: pickedEdges }) => {
-                    onDelete(
+                    onDelete?.(
                         picked.map((node) => Number(node.id)),
                         pickedEdges.map((edge) => Number(edge.id)),
                     );
@@ -322,7 +335,7 @@ export function AiFlowCanvas({
                 }
                 onNodeClick={(_, node) => {
                     if (node.type === 'add') {
-                        onAdd(node.data.trigger, node.data.ruleKey);
+                        onAdd?.(node.data.trigger, node.data.ruleKey);
 
                         return;
                     }
@@ -338,7 +351,7 @@ export function AiFlowCanvas({
                     );
                 }}
                 onNodeDragStop={(_, node) =>
-                    onMove(
+                    onMove?.(
                         Number(node.id),
                         Math.round(node.position.x),
                         Math.round(node.position.y),

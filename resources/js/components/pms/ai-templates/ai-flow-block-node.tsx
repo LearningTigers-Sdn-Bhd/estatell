@@ -4,12 +4,15 @@ import { Lock } from 'lucide-react';
 import { exitLabels } from '@/components/pms/ai-templates/ai-flow-blocks';
 import { AiKindIcon } from '@/components/pms/ai-templates/ai-kind-icon';
 import { AiToolIcon } from '@/components/pms/ai-templates/ai-tool-icon';
+import { StatusBadge } from '@/components/pms/status-badge';
 import { cn } from '@/lib/utils';
 
 export type AiFlowBlockNode = Node<
     {
         block: App.Data.AiAssistant.AiRuleBlockCanvasData;
         isLocked: boolean;
+        /** From template, Property copy or Property only, on a property rule's first block only. */
+        source: App.Data.Shared.BadgeData | null;
         exits: string[];
         /** A NEED block's details: the TOOL's after it first, then its own. */
         details: string[];
@@ -25,7 +28,7 @@ export function AiFlowBlockNodeView({
     data,
     selected,
 }: NodeProps<AiFlowBlockNode>) {
-    const { block, isLocked, exits, details } = data;
+    const { block, isLocked, source, exits, details } = data;
 
     return (
         <div
@@ -40,9 +43,22 @@ export function AiFlowBlockNodeView({
                     <AiKindIcon kind={block.kind} />
                     {block.kindLabel}
                 </span>
-                {isLocked && (
-                    <Lock aria-label="Locked rule" className="size-3.5" />
-                )}
+                <span className="flex items-center gap-1.5">
+                    {source ? (
+                        <StatusBadge
+                            status={source}
+                            icon={isLocked ? Lock : undefined}
+                            className="tracking-normal normal-case"
+                        />
+                    ) : (
+                        isLocked && (
+                            <Lock
+                                aria-label="Locked rule"
+                                className="size-3.5"
+                            />
+                        )
+                    )}
+                </span>
             </div>
             <div className="truncate text-sm font-medium">{block.name}</div>
             {block.kind === 'tool' ? (

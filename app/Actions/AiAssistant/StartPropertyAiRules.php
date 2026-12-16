@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Puts a property with no AI rules on the Default template: a published v1 that copies Default's editable rules (its
- * locked rules stay Linked), then builds the lines. Returns false, writing nothing, when the property already has
+ * locked rules stay From template), then builds the lines. Returns false, writing nothing, when the property already has
  * rules or there is no published Default. See docs/35-ai-assistant/07-ai-templates.md#template-to-property.
  */
 class StartPropertyAiRules

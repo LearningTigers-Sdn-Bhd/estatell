@@ -201,6 +201,8 @@ export function addRule(
         line: null,
         blocks: [],
         arrows: [],
+        source: null,
+        sourceDescription: null,
     };
     const added = withFirstBlock([...rules, rule], rule, 'step');
 

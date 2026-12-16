@@ -27,7 +27,7 @@ Approved by the user on 2026-12-15.
 | --- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1   | Estatell admins only. Hotels cannot see or edit their rules; they ask Estatell.                                                                    |
 | 2   | The editor is a canvas built with `@xyflow/react` (MIT), on admin pages only.                                                                      |
-| 3   | A property copies the template's editable rules. Locked rules stay linked to the template.                                                         |
+| 3   | A property copies the template's editable rules. Locked rules stay **From template**: the property uses them as they are.                          |
 | 4   | The lock is on a **whole rule**, not on one block, so a property's block can never hang from a template block that is gone.                        |
 | 5   | **Default v1** is today's text word for word. The flow blocks come in **Default v2**, which is published only after the live eval passes.          |
 | 6   | No Chat channel block (changed 2026-12-16). The rules differ by place, never by channel. See [Places and channels](#places-and-channels).          |
@@ -40,17 +40,17 @@ Approved by the user on 2026-12-15.
 
 ## Terms
 
-| Term     | Means                                                                    |
-| -------- | ------------------------------------------------------------------------ |
-| Template | A named set of rules, such as Default or Resort                          |
-| Rule     | One arrow from a trigger and the blocks after it. One line in the prompt |
-| Trigger  | ALWAYS or WHEN. Fixed on the canvas; it starts rules and is not a block  |
-| Question | What the guest wants, of a WHEN rule, such as "asks about a wedding"     |
-| Block    | One box after a trigger                                                  |
-| Linked   | A locked rule a property uses straight from its template                 |
-| Copied   | A rule a property copied from its template and may edit                  |
-| Own      | A rule added for one property                                            |
-| Draft    | Edits not published yet. Guests never get them                           |
+| Term          | Means                                                                                                                   |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Template      | A named set of rules, such as Default or Resort                                                                         |
+| Rule          | One arrow from a trigger and the blocks after it. One line in the prompt                                                |
+| Trigger       | ALWAYS or WHEN. Fixed on the canvas; it starts rules and is not a block                                                 |
+| Question      | What the guest wants, of a WHEN rule, such as "asks about a wedding"                                                    |
+| Block         | One box after a trigger                                                                                                 |
+| From template | A rule the property uses as it is from its template. Only the template can change it. Renamed from Linked on 2026-12-16 |
+| Property copy | The property's copy of a template rule. The property may change it. Renamed from Copied on 2026-12-16                   |
+| Property only | A rule added for one property. No template has it. Renamed from Own on 2026-12-16                                       |
+| Draft         | Edits not published yet. Guests never get them                                                                          |
 
 ## Triggers
 
@@ -194,7 +194,7 @@ ai_rule_line_tools    id, ai_rule_line_id, tool (AiTool)
 - The newest version with a `number` is live. A published version is never edited; the next edit starts a draft as a copy of it.
 - `ai_rules.key` stays the same from version to version and from template to property. Compare uses it to match rules.
 - `based_on_version_id` is set on a property's version: the template version it last took. It also says which template the property is on.
-- A property's version holds only its Copied and Own rules, never the Linked ones.
+- A property's version holds only its Property copy and Property only rules, never the From template ones.
 - `ai_rule_lines` is the finished text. It is the only table of these that a guest chat reads.
 - `ai_rule_connections.exit` is a plain string: start, next, yes, else, found or none. `AiRuleBlockKind::exits()`, and `AiTool::exits()` for a TOOL, say which exits a block has.
 
@@ -206,9 +206,9 @@ Publish ──▶ check the flow ──▶ build each rule ──▶ replace ai_
               └─ not published, says what to fix       └─ old lines stay live, property is flagged
 ```
 
-1. `AiRuleLineBuilder` (a Service) takes the property's live version plus the Linked rules of its template: the Always rules, then the When rules, each in `position` order (a tie goes to the template's rule).
-    - The Linked rules are the locked rules of the template's live version, plus a rule that was locked in the version the property is based on, is unlocked now, and has no copy on the property. So an unlocked rule is never lost before Compare.
-    - A property's rule with the same `key` as a Linked rule is skipped, so a rule that becomes locked never shows twice.
+1. `AiRuleLineBuilder` (a Service) takes the property's live version plus the From template rules of its template: the Always rules, then the When rules, each in `position` order (a tie goes to the template's rule).
+    - The From template rules are the locked rules of the template's live version, plus a rule that was locked in the version the property is based on, is unlocked now, and has no copy on the property. So an unlocked rule is never lost before Compare.
+    - A property's rule with the same `key` as a From template rule is skipped, so a rule that becomes locked never shows twice.
 2. Each rule is built once, into one row, for every place and channel.
 3. The tools the rule calls are saved in `ai_rule_line_tools`.
 4. `BuildPropertyAiRules` (an Action) replaces a property's rows in one transaction. On an error it changes nothing.
@@ -224,14 +224,14 @@ A property with no lines gets the Default template's live rules, so a chat is ne
 
 ```
 TEMPLATE  Resort v4                        PROPERTY  Sand Bay
- 🔒 Never promise a refund   ── linked ──▶  always the template's live text
-    Price list wording       ── copied ──▶  may be edited
-                                            + own rules
+ 🔒 Never promise a refund   ── From template ──▶  always the template's live text
+    Price list wording       ── Property copy ──▶  may be edited
+                                                   + Property only rules
 ```
 
 - Turning on the AI assistant for a property puts it on Default (`StartPropertyAiRules`, called by `SetPropertyFeature`): a published v1 with copies of Default's editable rules. Properties that already have it move to Default v1 by a data migration. Turning it off keeps the rules.
-- **A template publish reaches Linked rules at once.** One queued job per property on that template rebuilds its lines, sent after the publish is saved, so one failing property does not stop the others. The confirm says how many.
-- **Copied rules change only when an admin takes the update** on that property: Compare, tick the rules, Apply, then Publish.
+- **A template publish reaches From template rules at once.** One queued job per property on that template rebuilds its lines, sent after the publish is saved, so one failing property does not stop the others. The confirm says how many.
+- **Property copy rules change only when an admin takes the update** on that property: Compare, tick the rules, Apply, then Publish.
 
 | In Compare                                   | Ticked by default                  |
 | -------------------------------------------- | ---------------------------------- |
@@ -241,8 +241,8 @@ TEMPLATE  Resort v4                        PROPERTY  Sand Bay
 | Removed from the template                    | Yes, unless it was edited here     |
 
 - **A rule that becomes locked** replaces the property's copy with the same `key`.
-- **A rule that is unlocked** stays Linked until the property takes the update. It then becomes Copied. It is never lost in between.
-- Picking another template replaces the Copied rules, keeps the Own rules, and changes only the draft until Publish.
+- **A rule that is unlocked** stays From template until the property takes the update. It then becomes a Property copy. It is never lost in between.
+- Picking another template replaces the Property copy rules, keeps the Property only rules, and changes only the draft until Publish.
 - Default cannot be retired or deleted. A template in use cannot be deleted.
 
 ## Moving today's rules
@@ -263,7 +263,7 @@ The fixed text in `rules()` is removed last, after v1 has run and the eval passe
 | A draft never reaches a guest                  | Chats read only `ai_rule_lines`, which only a publish writes                      |
 | A broken flow is never published               | The [publish checks](08-ai-templates-admin.md#publish-checks) run on the server   |
 | A failed build does not stop a chat            | The old lines stay, and the property shows "Rules not updated" with **Try again** |
-| One property's edit never changes another      | Copied and Own rules belong to the property's version                             |
+| One property's edit never changes another      | Property copy and Property only rules belong to the property's version            |
 | A bad publish can be undone                    | **Restore** copies an old version into the draft; publish it again                |
 | Two admins do not overwrite each other         | Saving an out-of-date draft is refused with a message                             |
 | Bad wording cannot leak data or change a price | Tools, scopes, prices and permissions stay in code                                |

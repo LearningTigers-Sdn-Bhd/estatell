@@ -16,8 +16,8 @@ use Illuminate\Support\Collection;
 use LogicException;
 
 /**
- * Turns a property's rules into the finished lines of its prompt: its live version's Copied and Own rules plus the
- * locked rules of its template's live version, each rule one line: the Always rules first, then the When rules. Throws
+ * Turns a property's rules into the finished lines of its prompt: its live version's Property copy and Property only
+ * rules plus the From template rules of its template's live version, each rule one line: the Always rules first, then the When rules. Throws
  * a LogicException, naming the block, for a flow it cannot build. See docs/35-ai-assistant/07-ai-templates.md#building-the-lines.
  */
 class AiRuleLineBuilder
@@ -33,18 +33,33 @@ class AiRuleLineBuilder
      */
     public function forProperty(Property $property): ?array
     {
-        $version = $this->liveVersion(AiRuleVersion::query()->where('property_id', $property->id));
+        $version = $this->livePropertyVersion($property);
 
-        if ($version === null) {
-            return null;
-        }
+        return $version === null ? null : $this->lines($this->propertyRules($version));
+    }
 
-        $linked = $this->linkedRules($version);
-        $linkedKeys = $linked->pluck('key')->all();
-        $own = $version->rules->reject(fn (AiRule $rule): bool => in_array($rule->key, $linkedKeys, true));
+    /**
+     * The property's newest published version, with what building needs, or null when it has none.
+     */
+    public function livePropertyVersion(Property $property): ?AiRuleVersion
+    {
+        return $this->liveVersion(AiRuleVersion::query()->where('property_id', $property->id));
+    }
 
-        $rules = $linked->map(fn (AiRule $rule): array => ['rule' => $rule, 'fromTemplate' => 0])
-            ->concat($own->map(fn (AiRule $rule): array => ['rule' => $rule, 'fromTemplate' => 1]))
+    /**
+     * The rules a property version gives, in prompt order: the template's From template rules (their version is the
+     * template's) and the version's Property copy and Property only rules, less a copy of a From template rule.
+     *
+     * @return Collection<int, AiRule>
+     */
+    public function propertyRules(AiRuleVersion $version): Collection
+    {
+        $fromTemplate = $this->fromTemplateRules($version);
+        $fromTemplateKeys = $fromTemplate->pluck('key')->all();
+        $propertyRules = $version->rules->reject(fn (AiRule $rule): bool => in_array($rule->key, $fromTemplateKeys, true));
+
+        $rules = $fromTemplate->map(fn (AiRule $rule): array => ['rule' => $rule, 'fromTemplate' => 0])
+            ->concat($propertyRules->map(fn (AiRule $rule): array => ['rule' => $rule, 'fromTemplate' => 1]))
             ->sortBy([
                 fn (array $a, array $b): int => $this->triggerOrder($a['rule']) <=> $this->triggerOrder($b['rule']),
                 fn (array $a, array $b): int => $a['rule']->position <=> $b['rule']->position,
@@ -53,7 +68,7 @@ class AiRuleLineBuilder
             ])
             ->values();
 
-        return $this->lines($rules->map(fn (array $item): AiRule => $item['rule']));
+        return $rules->map(fn (array $item): AiRule => $item['rule']);
     }
 
     /**
@@ -427,7 +442,7 @@ class AiRuleLineBuilder
      *
      * @return Collection<int, AiRule>
      */
-    private function linkedRules(AiRuleVersion $version): Collection
+    private function fromTemplateRules(AiRuleVersion $version): Collection
     {
         $basedOn = $version->basedOn;
         $templateId = $basedOn?->ai_template_id;
@@ -443,11 +458,11 @@ class AiRuleLineBuilder
         }
 
         $wasLocked = $basedOn->rules()->where('is_locked', true)->pluck('key')->all();
-        $copied = $version->rules->pluck('key')->all();
+        $propertyKeys = $version->rules->pluck('key')->all();
 
         return $templateVersion->rules
             ->filter(fn (AiRule $rule): bool => $rule->is_locked
-                || (in_array($rule->key, $wasLocked, true) && ! in_array($rule->key, $copied, true)))
+                || (in_array($rule->key, $wasLocked, true) && ! in_array($rule->key, $propertyKeys, true)))
             ->values();
     }
 }

@@ -270,7 +270,7 @@ test('a rule that becomes locked replaces the property\'s copy of it', function 
     expect(array_column(app(AiRuleLineBuilder::class)->forProperty($property), 'text'))->toBe(['Template wording.']);
 });
 
-test('a rule that becomes unlocked stays linked until the property takes its own copy', function () {
+test('a rule that becomes unlocked stays From template until the property takes its own copy', function () {
     $key = (string) Str::uuid();
     $property = Property::factory()->create();
     $template = AiTemplate::factory()->create();

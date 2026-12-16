@@ -73,7 +73,7 @@ The header always says which state you are in:
 - Left: the blocks, each with one line on what it does. Right: the panel of the picked trigger or block. With no block picked, it says "Pick a block to edit it, or add one from the list on the left." With an arrow picked, it names both ends and offers **Delete arrow**.
 - The panel always ends with **The AI will read**: the finished line, updated while typing.
 - Tools show a plain name ("Check rooms and prices"), with the code name in small text. Each tool has its own icon on a rounded violet tile (`ai-tool-icon.tsx`), the TOOL colour, on the canvas and in the picker; with no tool picked, a grey wrench. See [Tool block](07-ai-templates.md#tool-block).
-- On a property, each rule says where it comes from: Linked (locked, with a link to the template), Copied or Own.
+- On a property, each rule says where it comes from: From template, Property copy or Property only. See [Property page](#property-page).
 - The right panel shows this once, above the fields: "The AI follows these rules as guidance. Prices, rooms and bookings are always checked by Estatell."
 
 ### The canvas
@@ -183,6 +183,21 @@ Approved by the user on 2026-12-15.
 | The list | Each published version, newest first: number, who published it, when, and Live on the newest.                                                                                                                |
 | Restore  | Copies that version's rules, keys and locks into the draft, replacing a draft there. Guests keep the live rules until Publish. Written to the activity log. Every version can be restored, the live one too. |
 
+## Property page
+
+Approved by the user on 2026-12-16. Admin › Properties › {property} › **AI rules** shows the rules the property's guests get, read only. Picking a template, editing and Publish come with the property draft. The "template update" notice comes with Compare.
+
+| Part          | Rule                                                                                                                                                                                                                                                                                                               |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| The tab       | A tab of the property page, shown only while the AI assistant feature is on. With the feature off the URL returns 404. The property summary is hidden on this tab, so the canvas takes the width.                                                                                                                  |
+| The header    | "Based on {template} v{n}. {property} v{n} is live."                                                                                                                                                                                                                                                               |
+| The canvas    | The property's live version and its template's From template rules, in prompt order, from the same `AiRuleLineBuilder` as a guest's chat. No add boxes, no dragging, no arrows to draw and no Delete.                                                                                                              |
+| Source        | Each rule's first block shows **From template**, **Property copy** or **Property only** (`AiRuleSource`). The terms are in [AI templates](07-ai-templates.md#terms). A locked rule's badge has a lock in place of the dot. The side panel shows the source, what it means, the question and the line the AI reads. |
+| From template | A rule from [the From template rules](07-ai-templates.md#building-the-lines): locked in the template, or unlocked but not copied yet.                                                                                                                                                                              |
+| Property copy | A property rule whose `key` is in the template version the property is based on.                                                                                                                                                                                                                                   |
+| Property only | A property rule whose `key` is not in that version: added for this property.                                                                                                                                                                                                                                       |
+| No rules      | A property with no published version: "No rules of its own yet. Guests get the Default template's live rules." This is the fallback a guest's chat uses.                                                                                                                                                           |
+
 ## Messages
 
 | When                           | Message                                                                                                                       | Buttons                   |
@@ -194,7 +209,7 @@ Approved by the user on 2026-12-15.
 | Published                      | Resort v5 is live.                                                                                                            | None                      |
 | Template update on a property  | Resort v5 is out. Sand Bay uses v4. Its locked rules are already up to date.                                                  | Compare                   |
 | Restore                        | Copy v3 into the draft? This replaces your draft. Guests keep the live rules until you publish.                               | Cancel, Restore           |
-| Change the property's template | Change to City hotel? This replaces the copied rules in the draft and keeps Sand Bay's own rules.                             | Cancel, Change            |
+| Change the property's template | Change to City hotel? This replaces the Property copy rules in the draft and keeps Sand Bay's Property only rules.            | Cancel, Change            |
 | Someone else saved first       | Aina saved this draft at 10:42. Reload to see the changes. Your unsaved changes will be lost.                                 | Stay here, Reload         |
 | Leave with unsaved changes     | Leave without saving?                                                                                                         | Stay, Leave               |
 | A second arrow into a block    | Added a Merge, because a block takes one arrow in.                                                                            | None                      |
