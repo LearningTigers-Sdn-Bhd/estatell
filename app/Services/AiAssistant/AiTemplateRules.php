@@ -38,7 +38,7 @@ class AiTemplateRules
     /**
      * The rules of one version, in prompt order, without those that cannot be built yet.
      *
-     * @return list<array{name: string, text: string, tools: list<AiTool>}>
+     * @return list<array{trigger: AiRuleTrigger, question: string, name: string, isLocked: bool, text: string, tools: list<AiTool>}>
      */
     public function forVersion(AiRuleVersion $version): array
     {
@@ -46,7 +46,7 @@ class AiTemplateRules
     }
 
     /**
-     * @return array{list<array{name: string, text: string, tools: list<AiTool>}>, list<string>}
+     * @return array{list<array{trigger: AiRuleTrigger, question: string, name: string, isLocked: bool, text: string, tools: list<AiTool>}>, list<string>}
      */
     private function build(AiRuleVersion $version): array
     {
@@ -56,7 +56,14 @@ class AiTemplateRules
 
         foreach ($this->lineBuilder->inPromptOrder($version->rules) as $rule) {
             try {
-                $built[] = ['name' => $this->ruleName($rule), 'text' => $this->lineBuilder->line($rule), 'tools' => $this->lineBuilder->tools($rule)];
+                $built[] = [
+                    'trigger' => $rule->trigger,
+                    'question' => trim((string) $rule->question),
+                    'name' => $this->ruleName($rule),
+                    'isLocked' => $rule->is_locked,
+                    'text' => $this->lineBuilder->line($rule),
+                    'tools' => $this->lineBuilder->tools($rule),
+                ];
             } catch (LogicException) {
                 $leftOut[] = $this->ruleName($rule);
             }

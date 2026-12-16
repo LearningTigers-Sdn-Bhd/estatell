@@ -128,6 +128,8 @@ defaultHandoverMessage: string,
 maxQuoteRooms: number,
 };
 export type AiPromptPartData = {
+title: string,
+source: string | null,
 text: string,
 fromCode: boolean,
 };
@@ -135,7 +137,20 @@ export type AiPromptPlaceData = {
 value: string,
 label: string,
 parts: App.Data.AiAssistant.AiPromptPartData[],
+rules: App.Data.AiAssistant.AiPromptRuleData[],
 missingToolRules: string[],
+};
+export type AiPromptRuleData = {
+trigger: string,
+name: string,
+isLocked: boolean,
+text: string,
+tools: App.Data.AiAssistant.AiPromptToolData[],
+leftOut: string | null,
+};
+export type AiPromptToolData = {
+value: string,
+label: string,
 };
 export type AiRuleArrowData = {
 id: number,

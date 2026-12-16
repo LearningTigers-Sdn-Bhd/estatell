@@ -40,7 +40,15 @@ test('the preview shows the live rules between the parts from code, per place', 
             ->where('template.places.0.parts.2.text', $instructions->place(AiPlace::ConciergeLobby))
             ->where('template.places.1.parts.2.text', $instructions->place(AiPlace::ConciergeStay))
             ->where('template.places.2.parts.2.text', $instructions->place(AiPlace::Api))
-            ->has('template.places.0.parts', 7));
+            ->where('template.places.0.parts', fn ($parts): bool => collect($parts)->map(fn (array $part): array => [$part['title'], $part['source']])->all() === [
+                ['Opening', 'From code'],
+                ['Rules', null],
+                ['Where the chat is', 'From code'],
+                ['Property facts', 'Filled in by each property'],
+                ['Language', 'From code'],
+                ['Handover message', 'Filled in by each property'],
+                ['Today', 'Filled in by each property'],
+            ]));
 });
 
 test('the preview shows the draft when there is one and leaves out a rule that cannot be built', function () {
@@ -74,6 +82,33 @@ test('the preview leaves out a rule in a place that lacks its tool, with a note'
             ->where('template.places.1.parts.1.text', "# Rules\n\n- Keep replies short.\n- When the guest asks about their bill: call ReadMyStay.")
             ->where('template.places.1.missingToolRules', [])
             ->where('template.places.2.missingToolRules', ['When the guest asks about their bill: Chat API has no Read my stay.']));
+});
+
+test('the preview lists each rule with its lock, its tools and why a place leaves it out', function () {
+    $template = AiTemplate::factory()->create();
+    $live = AiRuleVersion::factory()->forTemplate($template)->published()->create();
+    addAlwaysAiRule($live, 'never promise a refund', 1, locked: true);
+    $bill = AiRule::factory()->for($live, 'version')->forQuestion('asks about their bill')->create(['position' => 2]);
+    startAiRuleAt(addAiToolBlock($bill, AiTool::ReadMyStay));
+    $billRule = [
+        'trigger' => 'when',
+        'name' => 'asks about their bill',
+        'isLocked' => false,
+        'text' => 'call ReadMyStay.',
+        'tools' => [['value' => 'ReadMyStay', 'label' => 'Read my stay']],
+    ];
+
+    $this->actingAs(User::factory()->admin()->create())
+        ->get(route('admin.ai-templates.preview', $template))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('template.places.0.rules', 2)
+            ->where('template.places.0.rules.0.trigger', 'always')
+            ->where('template.places.0.rules.0.isLocked', true)
+            ->where('template.places.0.rules.0.text', 'Never promise a refund.')
+            ->where('template.places.0.rules.0.tools', [])
+            ->where('template.places.0.rules.0.leftOut', null)
+            ->where('template.places.0.rules.1', [...$billRule, 'leftOut' => 'Concierge lobby has no Read my stay.'])
+            ->where('template.places.1.rules.1', [...$billRule, 'leftOut' => null]));
 });
 
 test('property staff cannot open the prompt preview', function () {

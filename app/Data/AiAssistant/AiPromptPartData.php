@@ -11,9 +11,13 @@ use Spatie\LaravelData\Data;
 class AiPromptPartData extends Data
 {
     /**
+     * @param  string  $title  The section's name, such as "Where the chat is".
+     * @param  string|null  $source  Who writes a section that is not the template's rules: "From code" or "Filled in by each property".
      * @param  bool  $fromCode  True for a part written in code; false for the template's rule lines.
      */
     public function __construct(
+        public string $title,
+        public ?string $source,
         public string $text,
         public bool $fromCode,
     ) {}
