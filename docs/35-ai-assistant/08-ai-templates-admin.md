@@ -93,6 +93,20 @@ Approved by the user on 2026-12-15.
 | Full screen      | A **Full screen** button at the right end of the header, on a template and on a property's AI rules tab. The editor covers the window, with its header, notices and side panels; the template's tabs are hidden. The button, now **Exit full screen**, or Esc leaves it; an Esc that closes a menu or a dialog does not. Saving and publishing keep it. It is not remembered. It is a layer in the page, as in the [blog editor](../01-platform/11-blog.md), because admin pages do not have the staff shell's `fullScreen`.                          |
 | Colour mode      | Follows the app's light or dark theme, not the system setting.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 
+### Block colours and text
+
+> **Planned**, approved by the user on 2026-12-16, not built yet. The commits that build it move these rules into [The canvas](#the-canvas).
+
+| Part          | Rule                                                                                                                                                                                                                                                          |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Colour        | Each block has its kind's icon colour: a light tint on its header and the same colour on its border. The body stays the card colour. Always green, When and its questions blue, NEED orange, TOOL violet, IF amber, Step teal, Merge gray.                    |
+| From template | On a property, a From template rule's blocks keep the grey body, so they still look read only.                                                                                                                                                                |
+| Contrast      | The label on its tint must reach 4.5:1 in light and dark. A colour that fails uses the normal text colour for the label and keeps the coloured icon.                                                                                                          |
+| Text          | The kind label is 14 px in normal case (was 12 px capitals), the name or question 16 px (was 14 px), and the wording and the exit labels 14 px (was 12 px).                                                                                                   |
+| Zoomed out    | Below about 70% zoom a block shows only its icon and its name, in text that grows as the canvas zooms out, so it stays about 12 px on screen. The block keeps its size, so nothing moves.                                                                     |
+| Spacing       | The blocks are larger, so columns and rows are wider apart. Saved positions change in the Default v1 and v2 migrations, in place, because nothing is merged. A local database is updated in place too, after the user has seen the change; it is never wiped. |
+| Styles        | Only Tailwind classes with the swatch colours already in `app.css`. `DESIGN.md` allows these colours for the block icons only, so the commit that adds the colours extends that rule to the whole block.                                                      |
+
 ### Editing and saving
 
 Approved by the user on 2026-12-15.
