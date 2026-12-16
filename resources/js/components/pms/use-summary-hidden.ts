@@ -19,7 +19,7 @@ function stored(storageKey: string): boolean {
 
 /**
  * Whether the user hid the summary card. On the staff reservation page one choice serves the Folio and Guests tabs
- * (the old Folio-only key is read as a fallback); the portal booking page passes its own `storageKey`. The page applies
+ * (the old Folio-only key is read as a fallback); the portal booking page and the AI rules editor's ADD list pass their own `storageKey`. The page applies
  * it on those tabs only, so the other tabs always show the summary. The first render always says "shown", the same as
  * the server render, and the stored choice is read right after mounting, so hydration never mismatches.
  */
