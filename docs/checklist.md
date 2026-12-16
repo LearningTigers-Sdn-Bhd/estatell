@@ -453,7 +453,7 @@ Finish.
 - [x] `docs(ai): plan the prompt preview table` — approved 2026-12-16: a grouped table per section and rule, and the exact text as a second view. Docs: [Prompt preview](35-ai-assistant/08-ai-templates-admin.md#prompt-preview).
 - [x] `feat(admin): name the prompt sections and list the rules` — the preview data gets each section's name and source, and each rule's name, trigger, lock, text, tools and why it is left out. The prompt stays identical. Tests: `tests/Feature/AiAssistant/AiTemplatePreviewTest.php`. Docs: [Prompt preview](35-ai-assistant/08-ai-templates-admin.md#prompt-preview).
 - [x] `feat(admin): show the prompt preview as a grouped table` — one group row per section, one row per rule, left-out rules in place. Tests: `tests/Feature/AiAssistant/AiTemplatePreviewTest.php`. Docs: [Prompt preview](35-ai-assistant/08-ai-templates-admin.md#prompt-preview).
-- [ ] `feat(admin): show and copy the exact prompt text` — the Table and Exact text switch, and Copy. Docs: [Prompt preview](35-ai-assistant/08-ai-templates-admin.md#prompt-preview).
+- [x] `feat(admin): show and copy the exact prompt text` — the Table and Exact text switch, and Copy. Docs: [Prompt preview](35-ai-assistant/08-ai-templates-admin.md#prompt-preview).
 
 ### Translations and accessibility
 

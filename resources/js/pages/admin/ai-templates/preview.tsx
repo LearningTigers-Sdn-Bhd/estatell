@@ -1,10 +1,18 @@
 import { Head } from '@inertiajs/react';
-import { CircleAlert } from 'lucide-react';
+import {
+    Check,
+    CircleAlert,
+    Copy,
+    ScrollText,
+    TableProperties,
+} from 'lucide-react';
 import { useState } from 'react';
 import { AiPromptTable } from '@/components/pms/ai-templates/ai-prompt-table';
+import { AiPromptText } from '@/components/pms/ai-templates/ai-prompt-text';
 import { AiTemplateTabs } from '@/components/pms/ai-templates/ai-template-tabs';
 import { PageHeader } from '@/components/pms/page-header';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
 import { Field, FieldLabel } from '@/components/ui/field';
 import {
     Select,
@@ -14,10 +22,13 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { useClipboard } from '@/hooks/use-clipboard';
 import { dashboard } from '@/routes/admin';
 import { index, preview, show } from '@/routes/admin/ai-templates';
 
 type Template = App.Data.AiAssistant.AiTemplatePreviewData;
+type View = 'table' | 'exact';
 
 /** The header line: which version the preview shows and what guests get. */
 function versionState(template: Template): string {
@@ -32,6 +43,31 @@ function versionState(template: Template): string {
     return `Shows v${template.liveNumber}, the live version.`;
 }
 
+/** The whole prompt as one text, joined as a guest's chat joins it, with Copy. */
+function ExactText({ text }: { text: string }) {
+    const [copiedText, copy] = useClipboard();
+    const isCopied = copiedText === text;
+
+    return (
+        <section className="flex shrink-0 flex-col gap-3 rounded-lg border p-4">
+            <Button
+                variant="outline"
+                size="sm"
+                className="self-end"
+                onClick={() => copy(text)}
+            >
+                {isCopied ? (
+                    <Check data-icon="inline-start" />
+                ) : (
+                    <Copy data-icon="inline-start" />
+                )}
+                {isCopied ? 'Copied' : 'Copy'}
+            </Button>
+            <AiPromptText text={text} className="font-mono" />
+        </section>
+    );
+}
+
 export default function AiTemplatePreview({
     template,
 }: {
@@ -40,6 +76,7 @@ export default function AiTemplatePreview({
     const [placeValue, setPlaceValue] = useState(
         template.places[0]?.value ?? '',
     );
+    const [view, setView] = useState<View>('table');
     const place =
         template.places.find((item) => item.value === placeValue) ??
         template.places[0];
@@ -65,33 +102,62 @@ export default function AiTemplatePreview({
                         filled in with each property's own details.
                     </p>
 
-                    <Field className="max-w-xs">
-                        <FieldLabel htmlFor="prompt-place">Place</FieldLabel>
-                        <Select
-                            name="place"
-                            items={items}
-                            value={placeValue}
-                            onValueChange={(next) =>
-                                setPlaceValue(next as string)
-                            }
+                    <div className="flex flex-wrap items-end justify-between gap-3">
+                        <Field className="max-w-xs">
+                            <FieldLabel htmlFor="prompt-place">
+                                Place
+                            </FieldLabel>
+                            <Select
+                                name="place"
+                                items={items}
+                                value={placeValue}
+                                onValueChange={(next) =>
+                                    setPlaceValue(next as string)
+                                }
+                            >
+                                <SelectTrigger
+                                    id="prompt-place"
+                                    className="w-full"
+                                >
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectGroup>
+                                        {items.map((item) => (
+                                            <SelectItem
+                                                key={item.value}
+                                                value={item.value}
+                                            >
+                                                {item.label}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectGroup>
+                                </SelectContent>
+                            </Select>
+                        </Field>
+                        <ToggleGroup
+                            variant="outline"
+                            spacing={0}
+                            aria-label="View"
+                            value={[view]}
+                            onValueChange={(values) => {
+                                const next = values[0];
+
+                                if (next === 'table' || next === 'exact') {
+                                    setView(next);
+                                }
+                            }}
                         >
-                            <SelectTrigger id="prompt-place" className="w-full">
-                                <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectGroup>
-                                    {items.map((item) => (
-                                        <SelectItem
-                                            key={item.value}
-                                            value={item.value}
-                                        >
-                                            {item.label}
-                                        </SelectItem>
-                                    ))}
-                                </SelectGroup>
-                            </SelectContent>
-                        </Select>
-                    </Field>
+                            <ToggleGroupItem value="table">
+                                <TableProperties />
+                                Table
+                            </ToggleGroupItem>
+                            <ToggleGroupItem value="exact">
+                                <ScrollText />
+                                Exact text
+                            </ToggleGroupItem>
+                        </ToggleGroup>
+                    </div>
 
                     {template.leftOutRules.length > 0 && (
                         <Alert variant="destructive">
@@ -108,7 +174,16 @@ export default function AiTemplatePreview({
                         </Alert>
                     )}
 
-                    {place && <AiPromptTable place={place} />}
+                    {place &&
+                        (view === 'table' ? (
+                            <AiPromptTable place={place} />
+                        ) : (
+                            <ExactText
+                                text={place.parts
+                                    .map((part) => part.text)
+                                    .join('\n\n')}
+                            />
+                        ))}
                 </div>
             </AiTemplateTabs>
         </div>
