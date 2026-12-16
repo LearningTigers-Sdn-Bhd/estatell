@@ -1,5 +1,5 @@
 import { router } from '@inertiajs/react';
-import { CircleAlert, Rocket, Save } from 'lucide-react';
+import { CircleAlert, Rocket, Save, TriangleAlert } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import type { ComponentProps, ReactNode } from 'react';
 import { AiAddList } from '@/components/pms/ai-templates/ai-add-list';
@@ -129,7 +129,13 @@ export function AiRulesEditor({
     /** Whether there is a saved draft to publish. */
     canPublish: boolean;
     /** Where Publish goes and what its confirm says. Without it there is no Publish button. */
-    publish?: { url: string; title: string; description: string };
+    publish?: {
+        url: string;
+        title: string;
+        description: string;
+        /** Shown in the confirm. They never block the publish. */
+        warnings?: string[];
+    };
     saveUrl: string;
     previewUrl: string;
     /** A frozen rule (From template on a property) is shown but changes only on its template. It is not saved. */
@@ -659,6 +665,19 @@ export function AiRulesEditor({
                             {publish?.description}
                         </AlertDialogDescription>
                     </AlertDialogHeader>
+                    {publish?.warnings && publish.warnings.length > 0 && (
+                        <ul className="flex flex-col gap-1 text-sm text-warning-text">
+                            {publish.warnings.map((warning) => (
+                                <li key={warning} className="flex gap-2">
+                                    <TriangleAlert
+                                        aria-hidden
+                                        className="mt-0.5 size-4 shrink-0"
+                                    />
+                                    {warning}
+                                </li>
+                            ))}
+                        </ul>
+                    )}
                     <AlertDialogFooter>
                         <AlertDialogCancel disabled={publishing}>
                             Cancel

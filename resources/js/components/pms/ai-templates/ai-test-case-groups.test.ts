@@ -3,7 +3,8 @@ import { countResults, foldedAtFirst, groupCases } from './ai-test-case-groups';
 
 type Result = App.Data.AiAssistant.AiTestResultData;
 
-const result = (value: string): Result => ({
+const result = (value: string, isOutdated = false): Result => ({
+    isOutdated,
     badge: { value, label: value, tone: 'neutral' },
     isOpen: value === 'queued' || value === 'running',
     needsAttention: value === 'failed' || value === 'could-not-run',
@@ -14,12 +15,13 @@ const row = (
     name: string,
     group: string,
     last: string | null = null,
+    isOutdated = false,
 ) => ({
     id,
     name,
     group,
     place: 'Lobby',
-    result: last === null ? null : result(last),
+    result: last === null ? null : result(last, isOutdated),
 });
 const cases = [
     row(1, 'Breakfast', 'Facts'),
@@ -55,8 +57,17 @@ test('results are counted, and a case that could not run counts as failed', () =
             row(3, 'C', 'Facts', 'could-not-run'),
             row(4, 'D', 'Facts', 'running'),
             row(5, 'E', 'Facts'),
+            row(6, 'F', 'Facts', 'passed', true),
+            row(7, 'G', 'Facts', 'failed', true),
         ]),
-    ).toEqual({ passed: 1, failed: 2, open: 1, notRun: 1 });
+    ).toEqual({
+        passed: 1,
+        failed: 2,
+        outdated: 2,
+        retry: 3,
+        open: 1,
+        notRun: 1,
+    });
 });
 
 test('only a group where every case passed starts folded', () => {
@@ -67,6 +78,7 @@ test('only a group where every case passed starts folded', () => {
             row(3, 'C', 'One failed', 'failed'),
             row(4, 'D', 'One new', 'passed'),
             row(5, 'E', 'One new'),
+            row(6, 'F', 'Passed before', 'passed', true),
         ]),
-    ).toEqual(['All passed']);
+    ).toEqual(['All passed', 'Passed before']);
 });

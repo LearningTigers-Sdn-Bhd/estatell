@@ -188,6 +188,7 @@ draftUpdatedAt: string | null,
 rules: App.Data.AiAssistant.AiRuleCanvasData[],
 propertyCount: number,
 lockedChanges: number,
+testWarnings: string[],
 tools: App.Data.AiAssistant.AiToolOptionData[],
 };
 export type AiTemplateData = {
@@ -295,6 +296,24 @@ mustNotUse: string[],
 saysOneOf: string[][],
 neverSays: string[],
 };
+export type AiTestChatData = {
+name: string,
+place: string,
+isPlainText: boolean,
+ranAt: string,
+result: App.Data.AiAssistant.AiTestResultData,
+runs: App.Data.AiAssistant.AiTestChatRunData[],
+};
+export type AiTestChatLineData = {
+kind: App.Enums.AiTestLineKind,
+text: string,
+passed: boolean | null,
+};
+export type AiTestChatRunData = {
+number: number,
+passed: boolean | null,
+lines: App.Data.AiAssistant.AiTestChatLineData[],
+};
 export type AiTestPlaceData = {
 value: string,
 label: string,
@@ -307,6 +326,7 @@ export type AiTestResultData = {
 badge: App.Data.Shared.BadgeData,
 isOpen: boolean,
 needsAttention: boolean,
+isOutdated: boolean,
 reason: string | null,
 };
 export type AiTestRunData = {

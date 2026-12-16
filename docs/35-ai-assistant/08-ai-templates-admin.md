@@ -168,13 +168,13 @@ A draft can be saved with these problems. Only Publish is refused.
 
 Approved by the user on 2026-12-15.
 
-| Part                  | Rule                                                                                                                                                                                                        |
-| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| When                  | **Publish** shows only in the Saved draft state. It sends `draft_updated_at`, like Save; a newer draft is refused with "Someone else saved first".                                                          |
-| Refused               | A failed check keeps the draft. An alert lists every problem; a click on one picks its block on the canvas.                                                                                                 |
-| "Locked rules change" | Locked rules added, removed, locked, unlocked, or with a different line from the live version, matched by `key`. With no change or no property on the template, the confirm says only "Publish Resort v5?". |
-| What it does          | The draft gets the next number, `published_at` and the publisher, all in one transaction, and goes to the activity log. Then one rebuild job per property on the template.                                  |
-| Test warnings         | A line in the confirm when cases failed on the last run, or tests have not run since the draft was saved. Never blocks. See [Running](#running).                                                            |
+| Part                  | Rule                                                                                                                                                                                                                                                                                       |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| When                  | **Publish** shows only in the Saved draft state. It sends `draft_updated_at`, like Save; a newer draft is refused with "Someone else saved first".                                                                                                                                         |
+| Refused               | A failed check keeps the draft. An alert lists every problem; a click on one picks its block on the canvas.                                                                                                                                                                                |
+| "Locked rules change" | Locked rules added, removed, locked, unlocked, or with a different line from the live version, matched by `key`. With no change or no property on the template, the confirm says only "Publish Resort v5?".                                                                                |
+| What it does          | The draft gets the next number, `published_at` and the publisher, all in one transaction, and goes to the activity log. Then one rebuild job per property on the template.                                                                                                                 |
+| Test warnings         | Lines in the confirm: "Tests are still running.", "2 test cases failed on their last run." and "5 test cases have not run since your last changes." The last one counts cases that never ran or could not run. With no test cases there is no line. Never blocks. See [Running](#running). |
 
 ### Versions
 
@@ -256,19 +256,19 @@ Default                                          Draft · v2 is live
 └───────────────────────────────────────────────┴──────────────────────────────┘
 ```
 
-| Part        | Rule                                                                                                                                                                                                                                                                         |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Summary     | The latest result of every case: "70 of 72 passed · 3 not run yet", or "Not run yet". Under it, when the last run ended and what it cost. While a run goes: "Running 12 of 72", over the cases of that run.                                                                  |
-| Buttons     | **Run all** (the one primary button), **Run {n} failed** (only with failures; it counts Could not run too) and **+ New case** (the case page, empty). The run buttons are off while a run of this template goes or when the [key](#key) is missing.                          |
-| Table       | One table with a [group row](../design-system/08-data-loading-and-grids.md#grouped-table) per group: the group name, "{n} cases · {n} failed" (or "· {n} passed", or "Not run yet") and [▶] to run only that group.                                                          |
-| Folding     | A group where every case passed starts folded. Every other group starts open, so a failed or new case is never hidden. Search filters the case rows by name, opens the groups and hides a group with no match.                                                               |
-| Group order | A group sits where its first case is.                                                                                                                                                                                                                                        |
-| Case row    | Name, Where and the last result. The ⋯ menu has View chat, Edit, Duplicate, Move up, Move down and Delete. There is no sort by result.                                                                                                                                       |
-| Duplicate   | Saves "{name} (copy)" right below the original.                                                                                                                                                                                                                              |
-| Move        | Swaps the case with its neighbour in the same group. To change the group, edit the case.                                                                                                                                                                                     |
-| Delete      | Permanent, after an AlertDialog that names the case.                                                                                                                                                                                                                         |
-| Last result | Not run yet, Waiting, Running, Passed, Passed 2 of 3, Failed, or Could not run (the AI did not answer, or the test stopped). The reason sits under the case name. "Before your last changes" (grey), when the draft was saved after the case last ran, comes with View chat. |
-| Test chat   | A 28rem rail. The place picker: Lobby, Stay or WhatsApp. Each tool call shows as a grey line. **Clear** deletes the chat. **Save as test case** opens the case page with the guest messages and the tools called filled in.                                                  |
+| Part        | Rule                                                                                                                                                                                                                                                                                                                                    |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Summary     | The latest result of every case: "40 of 40 passed · 32 to run again · 3 not run yet", or "Not run yet". A result from before the last changes counts as "to run again", not as passed or failed. Under it, when the last run ended and what it cost. While a run goes: "Running 12 of 72", over the cases of that run.                  |
+| Buttons     | **Run all** (the one primary button), **Run {n} failed** (only with failures; it counts Could not run and failures from before the last changes too) and **+ New case** (the case page, empty). The run buttons are off while a run of this template goes or when the [key](#key) is missing.                                           |
+| Table       | One table with a [group row](../design-system/08-data-loading-and-grids.md#grouped-table) per group: the group name, "{n} cases · {n} failed" (or "· {n} passed", or "Not run yet") and [▶] to run only that group.                                                                                                                     |
+| Folding     | A group where every case passed starts folded, also when it passed before the last changes. Every other group starts open, so a failed or new case is never hidden. Search filters the case rows by name, opens the groups and hides a group with no match.                                                                             |
+| Group order | A group sits where its first case is.                                                                                                                                                                                                                                                                                                   |
+| Case row    | Name, Where and the last result. The ⋯ menu has View chat, Edit, Duplicate, Move up, Move down and Delete. There is no sort by result.                                                                                                                                                                                                  |
+| Duplicate   | Saves "{name} (copy)" right below the original.                                                                                                                                                                                                                                                                                         |
+| Move        | Swaps the case with its neighbour in the same group. To change the group, edit the case.                                                                                                                                                                                                                                                |
+| Delete      | Permanent, after an AlertDialog that names the case.                                                                                                                                                                                                                                                                                    |
+| Last result | Not run yet, Waiting, Running, Passed, Passed 2 of 3, Failed, or Could not run (the AI did not answer, or the test stopped). The reason sits under the case name. "Before your last changes" (grey) replaces it when the draft or the case was saved after the case last ran. Moving a case or publishing the draft does not change it. |
+| Test chat   | A 28rem rail. The place picker: Lobby, Stay or WhatsApp. Each tool call shows as a grey line. **Clear** deletes the chat. **Save as test case** opens the case page with the guest messages and the tools called filled in.                                                                                                             |
 
 ### Test chat
 
@@ -331,9 +331,11 @@ Approved by the user on 2026-12-16. `AiTestDates` writes them, for the Pest eval
 
 ### View chat
 
-Not built yet. It comes in the next commit, with the publish warnings.
+A Sheet from the ⋯ menu of a case row, or from **View chat** beside the last result on the case page. It loads when it opens (`AiTestRuns::chat`).
 
-A Sheet from a case row. It shows each run of the last result (Run 1, 2, 3): the guest messages, the grey tool lines, each reply and under it every check with ✓ or ✗ and the judge's reason. **Open in test chat** replays the guest messages in the rail. **Edit case** opens the case page.
+- **A tab per run** when the case ran more than once: "Run 1: failed". Each shows the guest messages, the grey tool lines, each reply and under it every check with ✓ or ✗ and its reason.
+- **An old result** still opens. The line under the name says it ran before your last changes.
+- **Edit case** opens the case page. There is no "Open in test chat": **Run this case** already replays the messages and checks them (decided 2026-12-16).
 
 ### Running
 
@@ -346,7 +348,8 @@ A Sheet from a case row. It shows each run of the last result (Run 1, 2, 3): the
 - **A run that lost its worker** (nothing moved for 15 minutes) no longer blocks a new one. Its open cases show Could not run.
 - **Its own queue.** Horizon runs the `ai-tests` queue with 4 workers, so tests never delay a hotel's jobs. Measured on 2026-12-16 with 24 eval cases: 36 seconds with 4 workers and 18 with 8, almost no lock waits, about US$ 0.02. So 72 cases take about 2 minutes. After a deploy, restart Horizon.
 - **The checks** are the shared eval checks (`AiTestChecks`), so a case gives the same result here and in the Pest eval.
-- **Publish warnings** follow [decision 9](07-ai-templates.md#decisions): failing cases or a run older than the draft add a line to the publish confirm ("2 test cases failed on the last run." or "Tests have not run since your last changes."). They never block it.
+- **Publish warnings** follow [decision 9](07-ai-templates.md#decisions) and never block it. See [Publishing](#publishing).
+- **Before your last changes** compares the start of the run with the last save of the rules and of the case, and the version it ran on. A publish keeps the version's `updated_at`, so the results of the draft stay current when it goes live.
 
 ### Test hotel
 

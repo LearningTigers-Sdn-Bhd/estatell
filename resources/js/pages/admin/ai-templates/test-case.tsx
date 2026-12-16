@@ -11,10 +11,11 @@ import {
 import type { TestTurn } from '@/components/pms/ai-templates/ai-test-case-payload';
 import { AiTestGroupInput } from '@/components/pms/ai-templates/ai-test-group-input';
 import { AiTestTurnCard } from '@/components/pms/ai-templates/ai-test-turn-card';
+import { AiTestChatSheet } from '@/components/pms/ai-templates/ai-test-chat-sheet';
+import { AiTestResultBadge } from '@/components/pms/ai-templates/ai-test-result-badge';
 import { useStartTestRun } from '@/components/pms/ai-templates/use-start-test-run';
 import { announceFormError, FormError } from '@/components/pms/form-error';
 import { PageHeader } from '@/components/pms/page-header';
-import { StatusBadge } from '@/components/pms/status-badge';
 import { UnsavedChangesDialog } from '@/components/pms/unsaved-changes-dialog';
 import {
     AlertDialog,
@@ -81,6 +82,7 @@ export default function AiTestCasePage({ page }: { page: Page }) {
     const place =
         page.places.find((option) => option.value === data.place) ??
         page.places[0];
+    const [viewingChat, setViewingChat] = useState(false);
     const { start, starting } = useStartTestRun(page.templateId);
     usePollWhile(page.isRunning, {
         only: ['page'],
@@ -195,11 +197,21 @@ export default function AiTestCasePage({ page }: { page: Page }) {
                 >
                     <span>Last result:</span>
                     {page.result ? (
-                        <StatusBadge status={page.result.badge} />
+                        <AiTestResultBadge result={page.result} />
                     ) : (
                         <span>Not run yet.</span>
                     )}
-                    {page.result?.reason && (
+                    {page.result && !page.result.isOpen && (
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setViewingChat(true)}
+                        >
+                            View chat
+                        </Button>
+                    )}
+                    {page.result?.reason && !page.result.isOutdated && (
                         <span className="min-w-0 break-words">
                             {page.result.reason}
                         </span>
@@ -369,6 +381,12 @@ export default function AiTestCasePage({ page }: { page: Page }) {
                     </Field>
                 </FieldGroup>
             </section>
+
+            <AiTestChatSheet
+                templateId={page.templateId}
+                caseId={viewingChat ? opened.id : null}
+                onClose={() => setViewingChat(false)}
+            />
 
             <UnsavedChangesDialog
                 guard={guard}

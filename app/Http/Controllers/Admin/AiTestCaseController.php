@@ -17,6 +17,7 @@ use App\Services\AiAssistant\AiDraftSavedFirst;
 use App\Services\AiAssistant\AiTestCases;
 use App\Services\AiAssistant\AiTestChats;
 use App\Services\AiAssistant\AiTestDates;
+use App\Services\AiAssistant\AiTestRuns;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -90,6 +91,17 @@ class AiTestCaseController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => __(':name deleted.', ['name' => $testCase->name])]);
 
         return back();
+    }
+
+    /**
+     * What the case did on its last run, for View chat.
+     */
+    public function chat(AiTemplate $aiTemplate, AiTestCase $testCase, AiTestRuns $runs): JsonResponse
+    {
+        $chat = $runs->chat($aiTemplate, $testCase);
+        abort_if($chat === null, 404);
+
+        return response()->json($chat);
     }
 
     /**

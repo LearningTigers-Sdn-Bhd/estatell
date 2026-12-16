@@ -5,19 +5,21 @@ import type { ResultCounts } from '@/components/pms/ai-templates/ai-test-case-gr
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 
-/** "70 of 72 passed · 3 not run yet", over the latest result of every case. */
+/** "40 of 40 passed · 32 to run again · 3 not run yet", over the latest result of every case. */
 function summary(counts: ResultCounts): string {
     const ran = counts.passed + counts.failed;
 
-    if (ran === 0) {
+    if (ran + counts.outdated === 0) {
         return 'Not run yet';
     }
 
-    const passed = `${counts.passed} of ${ran} passed`;
-
-    return counts.notRun === 0
-        ? passed
-        : `${passed} · ${counts.notRun} not run yet`;
+    return [
+        ran > 0 && `${counts.passed} of ${ran} passed`,
+        counts.outdated > 0 && `${counts.outdated} to run again`,
+        counts.notRun > 0 && `${counts.notRun} not run yet`,
+    ]
+        .filter(Boolean)
+        .join(' · ');
 }
 
 /** How the test cases went and the buttons that run them. `action` sits after the run buttons. */
@@ -70,14 +72,14 @@ export function AiTestRunBar({
                     )}
                     Run all
                 </Button>
-                {counts.failed > 0 && (
+                {counts.retry > 0 && (
                     <Button
                         variant="outline"
                         disabled={disabled}
                         focusableWhenDisabled
                         onClick={() => onRun({ failed: true })}
                     >
-                        Run {counts.failed} failed
+                        Run {counts.retry} failed
                     </Button>
                 )}
                 {action}

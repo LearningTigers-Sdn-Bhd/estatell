@@ -21,19 +21,25 @@ use App\Models\AiThread;
  */
 class AiTestCases
 {
-    public function __construct(private readonly AiThreads $threads) {}
+    public function __construct(
+        private readonly AiThreads $threads,
+        private readonly AiTestRuns $runs,
+        private readonly AiTemplateRules $rules,
+    ) {}
 
     /**
      * @return list<AiTestCaseRowData>
      */
     public function rows(AiTemplate $template): array
     {
-        return array_values($template->testCases()->with('result.run')->get()->map(fn (AiTestCase $case): AiTestCaseRowData => AiTestCaseRowData::fromModel($case))->all());
+        $tested = $this->rules->testedVersion($template);
+
+        return array_values($template->testCases()->with('result.run')->get()->map(fn (AiTestCase $case): AiTestCaseRowData => AiTestCaseRowData::fromModel($case, $this->runs->resultOf($case, $tested)))->all());
     }
 
     public function editPage(AiTemplate $template, AiTestCase $case): AiTestCasePageData
     {
-        return $this->page($template, AiTestCaseData::fromModel($case->load(['turns.checks.words', 'result.run'])), result: $case->result === null ? null : AiTestResultData::fromModel($case->result));
+        return $this->page($template, AiTestCaseData::fromModel($case->load(['turns.checks.words', 'result.run'])), result: $this->runs->resultOf($case, $this->rules->testedVersion($template)));
     }
 
     /**

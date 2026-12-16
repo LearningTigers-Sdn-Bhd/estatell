@@ -6,6 +6,7 @@ import {
     Copy,
     Ellipsis,
     MessageCircleQuestion,
+    MessagesSquare,
     Pencil,
     Play,
     Plus,
@@ -17,11 +18,12 @@ import {
     foldedAtFirst,
     groupCases,
 } from '@/components/pms/ai-templates/ai-test-case-groups';
+import { AiTestChatSheet } from '@/components/pms/ai-templates/ai-test-chat-sheet';
+import { AiTestResultBadge } from '@/components/pms/ai-templates/ai-test-result-badge';
 import { AiTestRunBar } from '@/components/pms/ai-templates/ai-test-run-bar';
 import { useStartTestRun } from '@/components/pms/ai-templates/use-start-test-run';
 import { EmptyState } from '@/components/pms/empty-state';
 import { FilterBar } from '@/components/pms/filter-bar';
-import { StatusBadge } from '@/components/pms/status-badge';
 import {
     AlertDialog,
     AlertDialogCancel,
@@ -58,7 +60,7 @@ import {
 
 type Row = App.Data.AiAssistant.AiTestCaseRowData;
 
-/** "· 1 failed", "· 4 passed", "· running" or "· not run yet", after the number of cases. */
+/** "· 1 failed", "· 2 to run again", "· 4 passed", "· running" or "· not run yet", after the number of cases. */
 function GroupResult({ rows }: { rows: Row[] }) {
     const counts = countResults(rows);
 
@@ -73,6 +75,10 @@ function GroupResult({ rows }: { rows: Row[] }) {
                 <span className="text-destructive">{counts.failed} failed</span>
             </>
         );
+    }
+
+    if (counts.outdated > 0) {
+        return <>{` · ${counts.outdated} to run again`}</>;
     }
 
     return (
@@ -98,6 +104,7 @@ export function AiTestCaseTable({
     const [folded, setFolded] = useState(() => foldedAtFirst(cases));
     const { start, starting } = useStartTestRun(templateId);
     const cannotRun = starting || !hasKey || (run?.isRunning ?? false);
+    const [viewing, setViewing] = useState<number | null>(null);
     const [deleting, setDeleting] = useState<Row | null>(null);
     const [busy, setBusy] = useState(false);
     const groups = useMemo(() => groupCases(cases, search), [cases, search]);
@@ -242,24 +249,26 @@ export function AiTestCaseTable({
                                                         >
                                                             {row.name}
                                                         </Link>
-                                                        {row.result?.reason && (
-                                                            <p className="text-sm break-words text-muted-foreground">
-                                                                {
-                                                                    row.result
-                                                                        .reason
-                                                                }
-                                                            </p>
-                                                        )}
+                                                        {row.result?.reason &&
+                                                            !row.result
+                                                                .isOutdated && (
+                                                                <p className="text-sm break-words text-muted-foreground">
+                                                                    {
+                                                                        row
+                                                                            .result
+                                                                            .reason
+                                                                    }
+                                                                </p>
+                                                            )}
                                                     </TableCell>
                                                     <TableCell>
                                                         {row.place}
                                                     </TableCell>
                                                     <TableCell>
                                                         {row.result ? (
-                                                            <StatusBadge
-                                                                status={
+                                                            <AiTestResultBadge
+                                                                result={
                                                                     row.result
-                                                                        .badge
                                                                 }
                                                             />
                                                         ) : (
@@ -282,6 +291,22 @@ export function AiTestCaseTable({
                                                                 <Ellipsis />
                                                             </DropdownMenuTrigger>
                                                             <DropdownMenuContent align="end">
+                                                                <DropdownMenuItem
+                                                                    disabled={
+                                                                        !row.result ||
+                                                                        row
+                                                                            .result
+                                                                            .isOpen
+                                                                    }
+                                                                    onClick={() =>
+                                                                        setViewing(
+                                                                            row.id,
+                                                                        )
+                                                                    }
+                                                                >
+                                                                    <MessagesSquare />
+                                                                    View chat
+                                                                </DropdownMenuItem>
                                                                 <DropdownMenuItem
                                                                     onClick={() =>
                                                                         router.visit(
@@ -398,6 +423,13 @@ export function AiTestCaseTable({
                     </TableBody>
                 </Table>
             </div>
+
+            <AiTestChatSheet
+                templateId={templateId}
+                caseId={viewing}
+                onClose={() => setViewing(null)}
+                showEdit
+            />
 
             <AlertDialog
                 open={deleting !== null}

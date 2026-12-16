@@ -22,6 +22,7 @@ class AiTemplateCanvas
         private readonly AiRuleLineBuilder $lineBuilder,
         private readonly AiTemplatePublishImpact $impact,
         private readonly AiDraftSavedFirst $savedFirst,
+        private readonly AiTestRuns $testRuns,
     ) {}
 
     public function forTemplate(AiTemplate $template): AiTemplateCanvasData
@@ -42,6 +43,7 @@ class AiTemplateCanvas
             rules: $version === null ? [] : $this->rules($version),
             propertyCount: count($this->impact->propertyIds($template)),
             lockedChanges: $draft === null ? 0 : $this->impact->lockedChanges($draft, $live),
+            testWarnings: $draft === null ? [] : $this->testRuns->publishWarnings($template, $draft),
             tools: array_map(AiToolOptionData::fromTool(...), AiTool::forTemplates()),
         );
     }

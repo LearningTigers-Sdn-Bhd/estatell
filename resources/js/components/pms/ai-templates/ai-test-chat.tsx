@@ -30,6 +30,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
+import { cn } from '@/lib/utils';
 import { clear, send } from '@/routes/admin/ai-templates/test-chat';
 import { create } from '@/routes/admin/ai-templates/tests';
 
@@ -253,7 +254,13 @@ export function AiTestChat({ template }: { template: Template }) {
             </Conversation>
 
             <form onSubmit={submit} className="border-t p-4">
-                <InputGroup>
+                {/* The group fades when any button in it is off. Here that must mean only that nobody can write. */}
+                <InputGroup
+                    className={cn(
+                        template.hasKey &&
+                            'has-disabled:bg-transparent has-disabled:opacity-100 dark:has-disabled:bg-input/30',
+                    )}
+                >
                     <InputGroupTextarea
                         aria-label="Guest message"
                         placeholder={`e.g. ${template.example}`}

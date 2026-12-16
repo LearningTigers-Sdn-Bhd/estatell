@@ -45,11 +45,12 @@ class PublishAiTemplate
             $lockedChanges = $this->impact->lockedChanges($draft, $live);
             $propertyIds = $this->impact->propertyIds($template);
 
-            $draft->update([
+            // `updated_at` stays the last change of the rules, so the test results of the draft stay current.
+            AiRuleVersion::withoutTimestamps(fn (): bool => $draft->update([
                 'number' => ($live->number ?? 0) + 1,
                 'published_at' => now(),
                 'published_by_user_id' => $admin->id,
-            ]);
+            ]));
 
             activity()
                 ->performedOn($template)

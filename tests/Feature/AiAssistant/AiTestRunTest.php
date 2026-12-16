@@ -11,6 +11,7 @@ use App\Enums\AiTestCheckKind;
 use App\Enums\AiTestLineKind;
 use App\Enums\AiTestResultStatus;
 use App\Enums\AiTestRunStatus;
+use App\Enums\AiTool;
 use App\Jobs\RunAiTestCaseJob;
 use App\Models\AiRuleVersion;
 use App\Models\AiTemplate;
@@ -25,6 +26,8 @@ use App\Models\AiThread;
 use App\Models\AiTurn;
 use App\Models\PropertyAgeGroup;
 use App\Models\User;
+use App\Services\AiAssistant\AiTestCases;
+use App\Services\AiAssistant\AiTestRuns;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -279,4 +282,88 @@ test('only an admin can start a run', function () {
     $this->post(route('admin.ai-templates.test-runs.store', $this->template))->assertNotFound();
 
     expect(AiTestRun::query()->count())->toBe(0);
+});
+
+test('a result is old once the rules or the case are saved, but not after a publish or a move', function () {
+    PropertyAssistant::fake(['At 3 pm.', 'At 3 pm.', 'At 3 pm.', 'At 3 pm.'])->preventStrayPrompts();
+    $draft = AiRuleVersion::factory()->forTemplate($this->template)->draft()->create();
+    addAlwaysAiRule($draft, 'Draft rule.', 1);
+    $first = runnableTestCase(['name' => 'First', 'group_name' => 'Facts']);
+    runnableTestCase(['name' => 'Second', 'group_name' => 'Facts']);
+    $this->travel(1)->minutes();
+    startTestRun();
+    $this->travel(1)->minutes();
+    $isOutdated = fn (): array => collect(app(AiTestCases::class)->rows($this->template->fresh()))->mapWithKeys(fn ($row): array => [$row->name => $row->result->isOutdated])->all();
+
+    $this->put(route('admin.ai-templates.tests.move', [$this->template, $first]), ['direction' => 'down']);
+    $this->post(route('admin.ai-templates.publish', $this->template), ['draft_updated_at' => $draft->fresh()->updated_at->toIso8601String()])->assertSessionHasNoErrors();
+    expect($draft->fresh()->number)->toBe(2)
+        ->and($isOutdated())->toBe(['Second' => false, 'First' => false]);
+
+    $first->fresh()->touch();
+    expect($isOutdated())->toBe(['Second' => false, 'First' => true]);
+
+    startTestRun();
+    expect($isOutdated())->toBe(['Second' => false, 'First' => false]);
+
+    AiRuleVersion::factory()->forTemplate($this->template)->draft()->create();
+    expect($isOutdated())->toBe(['Second' => true, 'First' => true]);
+});
+
+test('the publish confirm warns about failed cases and cases to run', function () {
+    $draft = AiRuleVersion::factory()->forTemplate($this->template)->draft()->create();
+    $warnings = fn (): array => app(AiTestRuns::class)->publishWarnings($this->template, $draft);
+    expect($warnings())->toBe([]);
+
+    $run = AiTestRun::factory()->for($draft, 'version')->create();
+    $result = fn (AiTestResultStatus $status, AiTestRun $on) => AiTestResult::factory()->for(runnableTestCase(), 'testCase')->for($on, 'run')->create(['status' => $status]);
+    $result(AiTestResultStatus::Passed, $run);
+    expect($warnings())->toBe([]);
+
+    $result(AiTestResultStatus::Failed, $run);
+    $result(AiTestResultStatus::Failed, $run);
+    runnableTestCase();
+    expect($warnings())->toBe(['2 test cases failed on their last run.', '1 test case has not run since your last changes.']);
+
+    $result(AiTestResultStatus::CouldNotRun, $run);
+    $result(AiTestResultStatus::Failed, AiTestRun::factory()->for($this->live, 'version')->create());
+    $result(AiTestResultStatus::Queued, AiTestRun::factory()->for($draft, 'version')->create(['status' => AiTestRunStatus::Running]));
+    expect($warnings())->toBe(['Tests are still running.', '2 test cases failed on their last run.', '3 test cases have not run since your last changes.']);
+
+    $this->get(route('admin.ai-templates.show', $this->template))->assertInertia(fn (Assert $page) => $page->has('template.testWarnings', 3));
+});
+
+test('view chat shows each play with its tools and checks', function () {
+    PropertyAssistant::fake(['Noon.', 'At 3 pm.', 'Noon.'])->preventStrayPrompts();
+    $case = runnableTestCase(['name' => 'Check-in', 'place' => AiPlace::Api]);
+    $chat = fn (): TestResponse => $this->getJson(route('admin.ai-templates.tests.chat', [$this->template, $case]));
+    $chat()->assertNotFound();
+
+    startTestRun();
+    AiTestResultLine::factory()->for($case->result()->sole(), 'result')->create(['attempt' => 3, 'kind' => AiTestLineKind::Tool, 'text' => 'HandOver']);
+
+    $chat()->assertOk()
+        ->assertJson(['name' => 'Check-in', 'place' => 'WhatsApp', 'isPlainText' => true, 'result' => ['badge' => ['value' => 'failed'], 'isOutdated' => false]])
+        ->assertJsonPath('runs.*.passed', [false, true, false])
+        ->assertJsonPath('runs.0.lines', [
+            ['kind' => 'guest', 'text' => 'Check-in on 2 November 2026?', 'passed' => null],
+            ['kind' => 'reply', 'text' => 'Noon.', 'passed' => null],
+            ['kind' => 'check', 'text' => 'reply says none of "3 pm".', 'passed' => false],
+        ])
+        ->assertJsonPath('runs.2.lines.3.text', AiTool::HandOver->label());
+
+    $this->getJson(route('admin.ai-templates.tests.chat', [AiTemplate::factory()->create(), $case]))->assertNotFound();
+    $this->actingAs(User::factory()->owner()->create());
+    $chat()->assertNotFound();
+});
+
+test('view chat marks the play the AI did not answer', function () {
+    PropertyAssistant::fake(fn () => throw ProviderOverloadedException::forProvider('openai'));
+    $case = runnableTestCase();
+
+    startTestRun();
+
+    $this->getJson(route('admin.ai-templates.tests.chat', [$this->template, $case]))
+        ->assertJsonPath('runs.*.passed', [null])
+        ->assertJsonPath('result.reason', 'The AI did not answer. Run it again.');
 });

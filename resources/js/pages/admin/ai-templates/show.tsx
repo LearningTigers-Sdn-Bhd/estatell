@@ -72,6 +72,7 @@ export default function AiTemplateShow({ template }: { template: Template }) {
                     url: publishRoute.url(template.id),
                     title: `Publish ${template.name} v${(template.liveNumber ?? 0) + 1}?`,
                     description: publishImpact(template),
+                    warnings: template.testWarnings,
                 }}
                 saveUrl={saveDraft.url(template.id)}
                 previewUrl={linePreview.url(template.id)}
