@@ -13,6 +13,9 @@ export const triggerLabels: Record<Trigger, string> = {
 /** Where the first block of a new rule sits. */
 const FIRST_BLOCK_X = 320;
 
+/** Where the question blocks sit, between WHEN and the first blocks. */
+const QUESTION_X = 40;
+
 /** How far apart blocks sit from top to bottom. */
 export const ROW = 120;
 
@@ -20,8 +23,8 @@ export const ROW = 120;
 const BLOCK_WIDTH = 280;
 const BLOCK_HEIGHT = 110;
 
-/** The left edge of the trigger boxes: far enough from the first blocks for the arrows to curve. */
-export const TRIGGER_X = -200;
+/** The left edge of the trigger boxes: far enough from the question blocks for the arrows to curve. */
+export const TRIGGER_X = -240;
 
 /** Matches the box's `h-18`. */
 export const TRIGGER_HEIGHT = 72;
@@ -69,6 +72,14 @@ function covers(blocks: Rule['blocks'], y: number): boolean {
 
 type Spot = { x: number; y: number };
 
+/** Where a rule's question sits: level with its first block, and further left when that block is moved left. */
+export function questionSpot(beside: Spot): Spot {
+    return {
+        x: Math.min(QUESTION_X, beside.x - (FIRST_BLOCK_X - QUESTION_X)),
+        y: beside.y,
+    };
+}
+
 /**
  * Where the dashed boxes sit: one per trigger, where its next rule starts, and one per rule without a first block, so
  * that rule stays on the canvas. They take the rows under the trigger's own blocks, and WHEN comes under ALWAYS, so WHEN
@@ -112,7 +123,7 @@ export function addSpots(
         Math.max(when.length > 0 ? rowUnder(when) : 0, alwaysSpot.y + ROW),
     );
 
-    return { always: alwaysSpot, when: whenSpot, steps };
+    return { always: alwaysSpot, when: questionSpot(whenSpot), steps };
 }
 
 /**

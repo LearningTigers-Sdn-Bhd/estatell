@@ -2,6 +2,7 @@ import { Handle, Position } from '@xyflow/react';
 import type { Node, NodeProps } from '@xyflow/react';
 import { Plus } from 'lucide-react';
 import type { Trigger } from '@/components/pms/ai-templates/ai-flow-triggers';
+import { cn } from '@/lib/utils';
 
 /** `ruleKey` is the rule that needs a first block, or null for the box that adds a rule. */
 export type AiFlowAddNode = Node<
@@ -26,7 +27,11 @@ export function AiFlowAddNodeView({
             />
             <button
                 type="button"
-                className="flex min-h-25 w-64 items-center justify-center gap-2 rounded-lg border border-dashed bg-background text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
+                className={cn(
+                    'flex min-h-25 w-64 items-center justify-center gap-2 rounded-lg border border-dashed bg-background text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground',
+                    // As wide as the question block that takes its place.
+                    ruleKey === null && trigger === 'when' && 'w-56',
+                )}
             >
                 <Plus aria-hidden className="size-4" />
                 {ruleKey !== null

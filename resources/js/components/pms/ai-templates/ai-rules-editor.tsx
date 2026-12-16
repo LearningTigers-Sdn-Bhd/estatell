@@ -489,6 +489,13 @@ export function AiRulesEditor({
                                 );
                             }}
                             onDelete={remove}
+                            onDeleteRule={(ruleKey) =>
+                                setRuleToDelete(
+                                    rules.find(
+                                        (rule) => rule.key === ruleKey,
+                                    ) ?? null,
+                                )
+                            }
                             onMove={(blockId, x, y) =>
                                 setRules((current) =>
                                     withBlock(current, blockId, (block) =>

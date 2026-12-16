@@ -42,9 +42,10 @@ export type EditResult =
     | { rules: Rule[]; picked?: Picked; notice?: string }
     | { refusal: string };
 
-/** Where an arrow starts: an exit of a block, or a trigger. */
+/** Where an arrow starts: an exit of a block, the question of a When rule, or a trigger. */
 export type ArrowStart =
     | { blockId: number; exit: string }
+    | { ruleKey: string }
     | { trigger: Trigger };
 
 /** How far a new block sits to the right of the block it follows. */
@@ -275,8 +276,8 @@ export function addAfter(
 }
 
 /**
- * Draws an arrow from a block's exit to a block of the same rule, or from a trigger to the block that becomes the first
- * one of its own rule. An arrow already on that exit moves, and so does the rule's arrow from its trigger. A block takes one arrow in: a second arrow joins the Merge in front of it, or a Merge is added there.
+ * Draws an arrow from a block's exit or a rule's question to a block of the same rule, or from a trigger to the block
+ * that becomes the first one of its own rule. An arrow already on that exit moves, and so does the rule's arrow from its trigger. A block takes one arrow in: a second arrow joins the Merge in front of it, or a Merge is added there.
  */
 export function connect(
     rules: Rule[],
@@ -288,7 +289,9 @@ export function connect(
     const rule =
         'blockId' in start
             ? ruleOf(rules, start.blockId)
-            : ruleOf(rules, toBlockId);
+            : 'ruleKey' in start
+              ? rules.find((candidate) => candidate.key === start.ruleKey)
+              : ruleOf(rules, toBlockId);
     const to = rule?.blocks.find((block) => block.id === toBlockId);
 
     if (!rule) {
@@ -302,18 +305,16 @@ export function connect(
         };
     }
 
-    if ('trigger' in start) {
-        if (rule.trigger !== start.trigger) {
-            const own = triggerLabels[rule.trigger as Trigger];
+    if ('trigger' in start && rule.trigger !== start.trigger) {
+        const own = triggerLabels[rule.trigger as Trigger];
 
-            return {
-                refusal: `"${to.name}" is in a rule of ${own}. Draw its arrow from ${own}.`,
-            };
-        }
+        return {
+            refusal: `"${to.name}" is in a rule of ${own}. Draw its arrow from ${rule.trigger === 'when' ? 'its question' : own}.`,
+        };
+    }
 
-        if (startArrow(rule)?.toBlockId === to.id) {
-            return { rules };
-        }
+    if (fromBlockId === null && startArrow(rule)?.toBlockId === to.id) {
+        return { rules };
     }
 
     if (fromBlockId === to.id) {

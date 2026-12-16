@@ -36,7 +36,13 @@ export function AiFlowTriggerNodeView({
                       ? '1 rule'
                       : `${ruleCount} rules`}
             </span>
-            <Handle id="start" type="source" position={Position.Right} />
+            {/* Only a question points at blocks, so WHEN's exit cannot be dragged. */}
+            <Handle
+                id="start"
+                type="source"
+                position={Position.Right}
+                isConnectable={trigger === 'always'}
+            />
         </div>
     );
 }

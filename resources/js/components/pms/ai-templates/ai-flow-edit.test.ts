@@ -16,7 +16,12 @@ import {
 } from './ai-flow-edit';
 import type { EditResult, Picked } from './ai-flow-edit';
 import { blockExits } from './ai-flow-blocks';
-import { addSpots, ruleLabel, triggerMiddles } from './ai-flow-triggers';
+import {
+    addSpots,
+    questionSpot,
+    ruleLabel,
+    triggerMiddles,
+} from './ai-flow-triggers';
 import { toRulePayload } from './ai-rule-payload';
 
 type Rule = App.Data.AiAssistant.AiRuleCanvasData;
@@ -246,6 +251,37 @@ test('an arrow drawn from a used exit moves it, also from a trigger', () => {
             toBlockId: 3,
         }),
     ]);
+});
+
+test('an arrow from a question stays inside its own rule and moves its first arrow', () => {
+    const start = { ruleKey: 'wedding-key' };
+    const before = rules();
+
+    expect(connect(before, start, 12)).toEqual({
+        refusal:
+            'Arrows stay inside one rule. Add the block to this rule instead.',
+    });
+    expect(changed(connect(before, start, 2)).rules).toBe(before);
+    expect(
+        changed(connect(deleteArrow(before, 32), start, 3)).rules[1].arrows,
+    ).toEqual([
+        expect.objectContaining({
+            fromBlockId: null,
+            exit: 'start',
+            toBlockId: 3,
+        }),
+    ]);
+    expect(connect(before, { trigger: 'always' }, 2)).toEqual({
+        refusal:
+            '"30 days" is in a rule of When. Draw its arrow from its question.',
+    });
+});
+
+test('a question is level with its first block, and never covers one moved left', () => {
+    expect(questionSpot({ x: 320, y: 360 })).toEqual({ x: 40, y: 360 });
+    expect(questionSpot({ x: 900, y: 360 })).toEqual({ x: 40, y: 360 });
+    expect(questionSpot({ x: 100, y: 360 })).toEqual({ x: -180, y: 360 });
+    expect(addSpots(rules()).when.x).toBe(40);
 });
 
 test('an arrow from a trigger to a first block changes nothing', () => {

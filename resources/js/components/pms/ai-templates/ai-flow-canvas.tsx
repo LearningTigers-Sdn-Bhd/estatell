@@ -12,13 +12,14 @@ import type {
 } from '@/components/pms/ai-templates/ai-flow-edit';
 import { needToolDetails } from '@/components/pms/ai-templates/ai-flow-edit';
 import { exitsFor } from '@/components/pms/ai-templates/ai-flow-blocks';
-import type { AiFlowStartEdge } from '@/components/pms/ai-templates/ai-flow-start-edge';
-import { AiFlowStartEdgeView } from '@/components/pms/ai-templates/ai-flow-start-edge';
+import type { AiFlowQuestionNode } from '@/components/pms/ai-templates/ai-flow-question-node';
+import { AiFlowQuestionNodeView } from '@/components/pms/ai-templates/ai-flow-question-node';
 import type { AiFlowTriggerNode } from '@/components/pms/ai-templates/ai-flow-trigger-node';
 import { AiFlowTriggerNodeView } from '@/components/pms/ai-templates/ai-flow-trigger-node';
 import {
     addSpots,
     firstBlock,
+    questionSpot,
     ruleLabel,
     rulesOf,
     TRIGGER_HEIGHT,
@@ -35,16 +36,37 @@ type Tool = App.Data.AiAssistant.AiToolOptionData;
 const nodeTypes = {
     block: AiFlowBlockNodeView,
     trigger: AiFlowTriggerNodeView,
+    question: AiFlowQuestionNodeView,
     add: AiFlowAddNodeView,
 };
 
-const edgeTypes = { start: AiFlowStartEdgeView };
-
 const arrowhead = { type: MarkerType.ArrowClosed };
 
-type CanvasNode = AiFlowBlockNode | AiFlowTriggerNode | AiFlowAddNode;
+type CanvasNode =
+    | AiFlowBlockNode
+    | AiFlowTriggerNode
+    | AiFlowQuestionNode
+    | AiFlowAddNode;
 
-type CanvasEdge = Edge | AiFlowStartEdge;
+/** `ruleKey` is on the arrows before a rule's first block, which stand for the rule. */
+type CanvasEdge = Edge<{ ruleKey?: string }>;
+
+const questionId = (ruleKey: string) => `question-${ruleKey}`;
+
+const addStepId = (ruleKey: string) => `add-step-${ruleKey}`;
+
+/** Keeps each question level with its first block while that block is dragged. */
+function withQuestionsBeside(nodes: CanvasNode[]): CanvasNode[] {
+    return nodes.map((node) => {
+        const beside =
+            node.type === 'question' &&
+            nodes.find((other) => other.id === node.data.besideId);
+
+        return beside
+            ? { ...node, position: questionSpot(beside.position) }
+            : node;
+    });
+}
 
 const dashed = { strokeDasharray: '6 4' };
 
@@ -80,7 +102,11 @@ function toNodes(
                 x: TRIGGER_X,
                 y: middles[trigger] - TRIGGER_HEIGHT / 2,
             },
-            selected: picked?.type === 'trigger' && picked.trigger === trigger,
+            // A picked When rule has its question ringed instead.
+            selected:
+                picked?.type === 'trigger' &&
+                picked.trigger === trigger &&
+                (trigger === 'always' || picked.ruleKey === null),
             draggable: false,
             deletable: false,
             data: {
@@ -124,6 +150,28 @@ function toNodes(
         }));
     });
 
+    const questionNodes = rulesOf(rules, 'when').map((rule) => {
+        const first = firstBlock(rule);
+        const frozen = isFrozen(rule);
+
+        return {
+            id: questionId(rule.key),
+            type: 'question' as const,
+            position: questionSpot(first ?? spots.steps[rule.key]),
+            selected: picked?.type === 'trigger' && picked.ruleKey === rule.key,
+            draggable: false,
+            deletable: !readOnly && !frozen,
+            connectable: !frozen,
+            data: {
+                ruleKey: rule.key,
+                label: ruleLabel(rule),
+                isLocked: rule.isLocked,
+                frozen,
+                besideId: first ? String(first.id) : addStepId(rule.key),
+            },
+        };
+    });
+
     const addBox = {
         type: 'add' as const,
         draggable: false,
@@ -141,19 +189,25 @@ function toNodes(
         .filter((rule) => !firstBlock(rule))
         .map((rule) => ({
             ...addBox,
-            id: `add-step-${rule.key}`,
+            id: addStepId(rule.key),
             position: spots.steps[rule.key],
             data: { trigger: rule.trigger as Trigger, ruleKey: rule.key },
         }));
 
     return readOnly
-        ? [...triggerNodes, ...blockNodes]
-        : [...triggerNodes, ...blockNodes, ...addNodes, ...addStepNodes];
+        ? [...triggerNodes, ...questionNodes, ...blockNodes]
+        : [
+              ...triggerNodes,
+              ...questionNodes,
+              ...blockNodes,
+              ...addNodes,
+              ...addStepNodes,
+          ];
 }
 
 /**
- * The rules of one AI template version: the two fixed triggers with their add boxes, and the blocks and arrows at their
- * saved positions. A click picks a trigger or a block for the side panel, or adds a rule on an add box. A drag moves a
+ * The rules of one AI template version: the two fixed triggers with their add boxes, the question of each When rule, and
+ * the blocks and arrows at their saved positions. A click picks a trigger, a question or a block for the side panel, or adds a rule on an add box. A drag moves a
  * block, and a drag from an exit to a block draws an arrow. The page applies every change, so the rules stay the truth.
  * It opens at 100% on the ALWAYS box. `readOnly` (a property's AI rules tab) keeps only picking: no add boxes, no
  * dragging, no arrows to draw and no Delete. See docs/35-ai-assistant/08-ai-templates-admin.md#the-canvas.
@@ -169,6 +223,7 @@ export function AiFlowCanvas({
     onMove,
     onConnect,
     onDelete,
+    onDeleteRule,
 }: {
     rules: Rule[];
     picked: Picked | null;
@@ -184,6 +239,8 @@ export function AiFlowCanvas({
     onConnect?: (start: ArrowStart, toBlockId: number) => void;
     /** Delete or Backspace on the picked block or arrow. The page decides; the canvas deletes nothing itself. */
     onDelete?: (blockIds: number[], arrowIds: number[]) => void;
+    /** Delete or Backspace on a question, which stands for its rule. */
+    onDeleteRule?: (ruleKey: string) => void;
 }) {
     const { resolvedAppearance } = useAppearance();
     const [nodes, setNodes] = useState(() =>
@@ -201,24 +258,32 @@ export function AiFlowCanvas({
             ...rules.flatMap((rule) => {
                 /** An arrow from a trigger can be moved, but a rule is deleted only from its trigger panel. */
                 const start = {
-                    type: 'start' as const,
-                    source: rule.trigger,
                     sourceHandle: 'start',
                     deletable: false,
                     selected:
                         picked?.type === 'trigger' &&
                         picked.ruleKey === rule.key,
-                    data: {
-                        ruleKey: rule.key,
-                        question:
-                            rule.trigger === 'when' ? ruleLabel(rule) : null,
-                    },
+                    data: { ruleKey: rule.key },
                 };
+                const isWhen = rule.trigger === 'when';
+                const source = isWhen ? questionId(rule.key) : rule.trigger;
+                const toQuestion: CanvasEdge[] = isWhen
+                    ? [
+                          {
+                              ...start,
+                              id: `to-${questionId(rule.key)}`,
+                              source: rule.trigger,
+                              target: questionId(rule.key),
+                              markerEnd: arrowhead,
+                          },
+                      ]
+                    : [];
                 const arrows = rule.arrows.map((arrow) =>
                     arrow.fromBlockId === null
                         ? {
                               ...start,
                               id: String(arrow.id),
+                              source,
                               target: String(arrow.toBlockId),
                               markerEnd: arrowhead,
                           }
@@ -235,13 +300,15 @@ export function AiFlowCanvas({
                 );
 
                 return firstBlock(rule) || readOnly
-                    ? arrows
+                    ? [...toQuestion, ...arrows]
                     : [
+                          ...toQuestion,
                           ...arrows,
                           {
                               ...start,
-                              id: `add-step-${rule.key}`,
-                              target: `add-step-${rule.key}`,
+                              id: addStepId(rule.key),
+                              source,
+                              target: addStepId(rule.key),
                               style: dashed,
                           },
                       ];
@@ -284,7 +351,7 @@ export function AiFlowCanvas({
         });
     }
 
-    /** An arrow from a trigger stands for its rule, so it opens that rule's row. */
+    /** An arrow before a rule's first block stands for the rule, so it opens the rule's row. */
     function pickEdge(edge: CanvasEdge) {
         const rule = rules.find(
             (candidate) => candidate.key === edge.data?.ruleKey,
@@ -307,43 +374,68 @@ export function AiFlowCanvas({
                 nodes={nodes}
                 edges={edges}
                 nodeTypes={nodeTypes}
-                edgeTypes={edgeTypes}
                 onInit={open}
                 nodesConnectable={!readOnly}
                 deleteKeyCode={readOnly ? null : undefined}
-                onConnect={(connection) =>
-                    connection.sourceHandle !== null &&
+                onConnect={(connection) => {
+                    if (connection.sourceHandle === null) {
+                        return;
+                    }
+
+                    const from = nodes.find(
+                        (node) => node.id === connection.source,
+                    );
+
                     onConnect?.(
-                        connection.source === 'always' ||
-                            connection.source === 'when'
-                            ? { trigger: connection.source }
-                            : {
-                                  blockId: Number(connection.source),
-                                  exit: connection.sourceHandle,
-                              },
+                        from?.type === 'trigger'
+                            ? { trigger: from.data.trigger }
+                            : from?.type === 'question'
+                              ? { ruleKey: from.data.ruleKey }
+                              : {
+                                    blockId: Number(connection.source),
+                                    exit: connection.sourceHandle,
+                                },
                         Number(connection.target),
-                    )
-                }
+                    );
+                }}
                 onEdgeClick={(_, edge) =>
                     edge.selectable !== false && pickEdge(edge)
                 }
-                // A raised arrow would cover its own question.
-                elevateEdgesOnSelect={false}
                 onBeforeDelete={({ nodes: picked, edges: pickedEdges }) => {
-                    onDelete?.(
-                        picked.map((node) => Number(node.id)),
-                        pickedEdges.map((edge) => Number(edge.id)),
+                    const question = picked.find(
+                        (node) => node.type === 'question',
                     );
+
+                    if (question) {
+                        onDeleteRule?.(question.data.ruleKey);
+                    } else {
+                        onDelete?.(
+                            picked.map((node) => Number(node.id)),
+                            pickedEdges.map((edge) => Number(edge.id)),
+                        );
+                    }
 
                     return Promise.resolve(false);
                 }}
                 forceColorMode={resolvedAppearance}
                 onNodesChange={(changes) =>
-                    setNodes((current) => changes.applyTo(current))
+                    setNodes((current) =>
+                        withQuestionsBeside(changes.applyTo(current)),
+                    )
                 }
                 onNodeClick={(_, node) => {
                     if (node.type === 'add') {
                         onAdd?.(node.data.trigger, node.data.ruleKey);
+
+                        return;
+                    }
+
+                    if (node.type === 'question') {
+                        onPick({
+                            type: 'trigger',
+                            trigger: 'when',
+                            ruleKey: node.data.ruleKey,
+                        });
 
                         return;
                     }

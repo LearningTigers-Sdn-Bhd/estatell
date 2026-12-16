@@ -60,9 +60,9 @@ Approved by the user on 2026-12-15. They replace the ALWAYS and WHEN blocks.
 ┌──────────┐        ╭──▶ [Step 🔒] Answer only about…
 │  ALWAYS  ●────────┼──▶ [Step] For a broad question…
 └──────────┘        ╰──▶ …
-┌──────────┐        ╭─ asks about a wedding ─▶ [IF] within 30 days ─Yes─▶ [Step] Hand over
-│   WHEN   ●────────┤                                └─Else─▶ [Step] Share the events page
-└──────────┘        ╰─ asks about parking ───▶ [TOOL] …
+┌──────────┐        ╭─▶ [asks about a wedding] ─▶ [IF] within 30 days ─Yes─▶ [Step] Hand over
+│   WHEN   ●────────┤                                  └─Else─▶ [Step] Share the events page
+└──────────┘        ╰─▶ [asks about parking] ───▶ [TOOL] …
 ```
 
 | Trigger | Arrows                     | Adds to the line                       |
@@ -72,8 +72,7 @@ Approved by the user on 2026-12-15. They replace the ALWAYS and WHEN blocks.
 
 - Every template and property canvas has one ALWAYS and one WHEN. They cannot be added, moved or deleted, so there is nothing to check.
 - A trigger is not stored as a block. It is drawn from the rules: each rule stores its `trigger` and, for WHEN, its `question`.
-- A trigger has one exit, shared by all its rules. An arrow from WHEN shows the rule's question ("New rule" before it has one). An arrow from ALWAYS has no label, because its first block shows the name. A locked rule shows a lock on its blocks.
-- Planned on 2026-12-16: the question moves from the arrow into its own block. See [Editor changes](08-ai-templates-admin.md#editor-changes).
+- A trigger has one exit, shared by all its rules. Each WHEN rule shows its question in a block of its own, before its first block (changed 2026-12-16, was on the arrow). It is drawn from the rule, never stored. An ALWAYS rule has none, because its first block shows the name. A locked rule shows a lock on its blocks.
 - **Rule order** is the order in the trigger's panel: the ALWAYS rules first, then the WHEN rules. The prompt follows it. A new rule goes last under its trigger. An admin cannot change the order, because each rule stands on its own.
 - A rule is still the unit of the lock, of Compare and of a property's copy, as in decision 4.
 
