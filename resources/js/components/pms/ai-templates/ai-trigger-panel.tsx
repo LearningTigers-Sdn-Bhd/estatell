@@ -242,7 +242,8 @@ export function AiTriggerPanel({
                                 ? 'Properties use a locked rule as it is and cannot change it.'
                                 : 'From template rules change only on the template.'}
                         </p>
-                        <ol className="flex flex-col divide-y overflow-hidden rounded-lg border">
+                        {/* `shrink-0`: a clipped list would shrink to fit, and the panel would not scroll. */}
+                        <ol className="flex shrink-0 flex-col divide-y overflow-hidden rounded-lg border">
                             {rows.map((rule) =>
                                 rule.key === pickedRuleKey &&
                                 !isFrozen(rule) ? (
