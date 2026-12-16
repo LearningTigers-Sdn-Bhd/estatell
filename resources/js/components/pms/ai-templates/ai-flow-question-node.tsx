@@ -1,8 +1,7 @@
 import { Handle, Position } from '@xyflow/react';
 import type { Node, NodeProps } from '@xyflow/react';
 import { Lock } from 'lucide-react';
-import { AiKindIcon } from '@/components/pms/ai-templates/ai-kind-icon';
-import { cn } from '@/lib/utils';
+import { AiBlockFrame } from '@/components/pms/ai-templates/ai-block-frame';
 
 export type AiFlowQuestionNode = Node<
     {
@@ -27,31 +26,35 @@ export function AiFlowQuestionNodeView({
     selected,
 }: NodeProps<AiFlowQuestionNode>) {
     return (
-        <div
-            className={cn(
-                'flex min-h-25 w-56 flex-col gap-1 rounded-lg border bg-card px-3 py-2 text-card-foreground shadow-xs',
-                frozen && 'bg-muted shadow-none',
-                selected && 'ring-2 ring-ring',
-            )}
-        >
-            <Handle
-                type="target"
-                position={Position.Left}
-                isConnectable={false}
-            />
-            <div className="flex items-center justify-between gap-2 text-xs font-medium tracking-wide text-muted-foreground uppercase">
-                <span className="flex items-center gap-1.5">
-                    <AiKindIcon kind="when" />
-                    When the guest…
-                </span>
-                {isLocked && (
+        <AiBlockFrame
+            kind="when"
+            label="When the guest…"
+            selected={selected}
+            frozen={frozen}
+            className="min-h-25 w-56"
+            badge={
+                isLocked && (
                     <Lock aria-label="Locked rule" className="size-3.5" />
-                )}
-            </div>
+                )
+            }
+            handles={
+                <>
+                    <Handle
+                        type="target"
+                        position={Position.Left}
+                        isConnectable={false}
+                    />
+                    <Handle
+                        id="start"
+                        type="source"
+                        position={Position.Right}
+                    />
+                </>
+            }
+        >
             <p className="line-clamp-3 text-sm font-medium break-words">
                 {label}
             </p>
-            <Handle id="start" type="source" position={Position.Right} />
-        </div>
+        </AiBlockFrame>
     );
 }

@@ -234,7 +234,10 @@ export function AiBlockPanel({
                     <>
                         <AiGuidanceNote />
                         <p className="flex items-center gap-2 text-sm text-muted-foreground">
-                            <MousePointerClick aria-hidden className="size-4" />
+                            <MousePointerClick
+                                aria-hidden
+                                className="size-4 shrink-0"
+                            />
                             Pick a block to edit it, or add one from the list on
                             the left. Pick Always or When to add a rule.
                         </p>
