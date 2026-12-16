@@ -6,21 +6,20 @@ use App\Models\AiRule;
 use App\Models\AiRuleVersion;
 use App\Models\AiTemplate;
 use App\Models\User;
-use App\Services\AiAssistant\AiRuleInput;
 use Illuminate\Support\Facades\DB;
 
 /**
  * Saves the canvas as the template's draft: replaces the draft's rules, blocks and arrows in one transaction and keeps
  * each rule's key. With no draft yet, the first save makes it. The live version is never touched. Returns null, writing
- * nothing, when the draft changed since the admin opened it (`$draftUpdatedAt` no longer matches). A NEED block's
- * details come from the canvas, without empty rows. See
+ * nothing, when the draft changed since the admin opened it (`$draftUpdatedAt` no longer matches). Each rule is made by
+ * `CreateAiRule`. See
  * docs/35-ai-assistant/08-ai-templates-admin.md#editing-and-saving.
  *
  * @phpstan-import-type SavedRuleInput from \App\Services\AiAssistant\AiRuleInput
  */
 class SaveAiTemplateDraft
 {
-    public function __construct(private readonly AiRuleInput $ruleInput) {}
+    public function __construct(private readonly CreateAiRule $createRule) {}
 
     /**
      * @param  list<SavedRuleInput>  $rules
@@ -43,7 +42,7 @@ class SaveAiTemplateDraft
             }
 
             foreach ($rules as $index => $rule) {
-                $this->createRule($draft, $rule, $index + 1);
+                ($this->createRule)($draft, $rule, $index + 1);
             }
 
             $draft->touch();
@@ -57,44 +56,5 @@ class SaveAiTemplateDraft
 
             return $draft;
         });
-    }
-
-    /**
-     * @param  SavedRuleInput  $input
-     */
-    private function createRule(AiRuleVersion $draft, array $input, int $position): void
-    {
-        $rule = $draft->rules()->create([
-            'key' => $input['key'],
-            'trigger' => $input['trigger'],
-            'question' => $input['question'] ?? null,
-            'position' => $position,
-            'is_locked' => $input['is_locked'],
-        ]);
-
-        /** @var array<string, int> $ids */
-        $ids = [];
-
-        foreach ($input['blocks'] as $block) {
-            $created = $rule->blocks()->create([
-                'kind' => $block['kind'],
-                'name' => $block['name'],
-                'wording' => $block['wording'] ?? null,
-                'tool' => $block['tool'] ?? null,
-                'x' => $block['x'],
-                'y' => $block['y'],
-            ]);
-
-            $created->needs()->createMany($this->ruleInput->needs($block));
-            $ids[(string) $block['ref']] = $created->id;
-        }
-
-        foreach ($input['arrows'] as $arrow) {
-            $rule->connections()->create([
-                'from_block_id' => ($arrow['from'] ?? null) === null ? null : $ids[(string) $arrow['from']],
-                'exit' => $arrow['exit'],
-                'to_block_id' => $ids[(string) $arrow['to']],
-            ]);
-        }
     }
 }

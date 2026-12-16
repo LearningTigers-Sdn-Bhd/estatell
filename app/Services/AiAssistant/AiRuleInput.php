@@ -10,6 +10,7 @@ use App\Models\AiRuleBlock;
 use App\Models\AiRuleBlockNeed;
 use App\Models\AiRuleConnection;
 use Illuminate\Database\Eloquent\Collection;
+use LogicException;
 
 /**
  * One rule as the canvas sends it: its trigger and question, blocks named by `ref` (an id, or a new name) and arrows
@@ -24,6 +25,27 @@ use Illuminate\Database\Eloquent\Collection;
  */
 class AiRuleInput
 {
+    public function __construct(private readonly AiRuleLineBuilder $lineBuilder) {}
+
+    /**
+     * "The AI will read" while typing: the line of a rule as it is on the canvas, or null when its shape is wrong or its
+     * flow cannot be built yet. Nothing is saved. Templates and properties share it.
+     *
+     * @param  RuleInput  $rule
+     */
+    public function previewLine(array $rule): ?string
+    {
+        if ($this->problems($rule) !== []) {
+            return null;
+        }
+
+        try {
+            return $this->lineBuilder->line($this->toRule($rule));
+        } catch (LogicException) {
+            return null;
+        }
+    }
+
     /**
      * What is wrong with the shape of a rule, as plain messages. Empty when the rule can be saved.
      *

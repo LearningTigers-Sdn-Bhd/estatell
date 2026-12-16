@@ -18,7 +18,6 @@ use App\Http\Requests\Admin\StoreAiTemplateRequest;
 use App\Models\AiRuleVersion;
 use App\Models\AiTemplate;
 use App\Services\AiAssistant\AiRuleInput;
-use App\Services\AiAssistant\AiRuleLineBuilder;
 use App\Services\AiAssistant\AiTemplateCanvas;
 use App\Services\AiAssistant\AiTemplateList;
 use App\Services\AiAssistant\AiTemplatePromptPreview;
@@ -28,7 +27,6 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
-use LogicException;
 
 /**
  * Admin › Content › AI templates. See docs/35-ai-assistant/08-ai-templates-admin.md#the-list.
@@ -113,19 +111,9 @@ class AiTemplateController extends Controller
     /**
      * The line the AI would read for one rule as it is on the canvas. Saves nothing.
      */
-    public function previewLine(PreviewAiRuleLineRequest $request, AiRuleInput $input, AiRuleLineBuilder $builder): JsonResponse
+    public function previewLine(PreviewAiRuleLineRequest $request, AiRuleInput $input): JsonResponse
     {
-        $rule = $request->canvasRule();
-
-        if ($input->problems($rule) !== []) {
-            return response()->json(['line' => null]);
-        }
-
-        try {
-            return response()->json(['line' => $builder->line($input->toRule($rule))]);
-        } catch (LogicException) {
-            return response()->json(['line' => null]);
-        }
+        return response()->json(['line' => $input->previewLine($request->canvasRule())]);
     }
 
     public function store(StoreAiTemplateRequest $request, CreateAiTemplate $createAiTemplate): RedirectResponse
