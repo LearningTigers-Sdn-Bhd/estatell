@@ -6,13 +6,8 @@ use App\Data\AiAssistant\AiPromptPartData;
 use App\Data\AiAssistant\AiPromptPlaceData;
 use App\Data\AiAssistant\AiTemplatePreviewData;
 use App\Enums\AiPlace;
-use App\Enums\AiRuleTrigger;
 use App\Enums\AiTool;
-use App\Models\AiRule;
-use App\Models\AiRuleBlock;
-use App\Models\AiRuleConnection;
 use App\Models\AiTemplate;
-use LogicException;
 
 /**
  * The Prompt preview tab: the whole prompt a template gives, per place, built from the same code texts and the
@@ -20,44 +15,23 @@ use LogicException;
  */
 class AiTemplatePromptPreview
 {
-    /**
-     * The picker's places. The rules are the same on every chat channel, so the app channels share Chat API. The
-     * booking website joins when it is no longer experimental.
-     */
-    private const array PLACES = [AiPlace::ConciergeLobby, AiPlace::ConciergeStay, AiPlace::Api];
-
     public function __construct(
         private readonly AssistantInstructions $instructions,
-        private readonly AiRuleLineBuilder $lineBuilder,
+        private readonly AiTemplateRules $templateRules,
     ) {}
 
     public function forTemplate(AiTemplate $template): AiTemplatePreviewData
     {
-        $live = $template->loadMissing('liveVersion')->liveVersion;
-        $draft = $template->versions()->draft()->first();
-        $version = $draft ?? $live;
-
-        $version?->load(['rules.blocks.needs', 'rules.connections']);
-
-        $built = [];
-        $leftOut = [];
-
-        foreach ($version === null ? [] : $this->lineBuilder->inPromptOrder($version->rules) as $rule) {
-            try {
-                $built[] = ['name' => $this->ruleName($rule), 'text' => $this->lineBuilder->line($rule), 'tools' => $this->lineBuilder->tools($rule)];
-            } catch (LogicException) {
-                $leftOut[] = $this->ruleName($rule);
-            }
-        }
+        $rules = $this->templateRules->forTemplate($template);
 
         return new AiTemplatePreviewData(
             id: $template->id,
             name: $template->name,
-            liveNumber: $live?->number,
-            showsDraft: $draft !== null,
-            ruleCount: count($built),
-            leftOutRules: $leftOut,
-            places: array_map(fn (AiPlace $place): AiPromptPlaceData => $this->place($place, $built), self::PLACES),
+            liveNumber: $rules->liveNumber,
+            showsDraft: $rules->isDraft,
+            ruleCount: count($rules->rules),
+            leftOutRules: $rules->leftOut,
+            places: array_map(fn (AiPlace $place): AiPromptPlaceData => $this->place($place, $rules->rules), AiPlace::templatePlaces()),
         );
     }
 
@@ -109,23 +83,5 @@ class AiTemplatePromptPreview
             new AiPromptPartData($this->instructions->handoverSection(__('{the property\'s handover message}')), true),
             new AiPromptPartData($this->instructions->todayHeading()."\n\n".__('{today\'s date at the property, with examples of dates given without a year}'), true),
         ];
-    }
-
-    /**
-     * The question of a When rule, else the name of the rule's first block.
-     */
-    private function ruleName(AiRule $rule): string
-    {
-        $question = trim((string) $rule->question);
-
-        if ($rule->trigger === AiRuleTrigger::When && $question !== '') {
-            return __('When the guest :question', ['question' => $question]);
-        }
-
-        $start = $rule->connections->first(fn (AiRuleConnection $connection): bool => $connection->from_block_id === null);
-        /** @var AiRuleBlock|null $first */
-        $first = $rule->blocks->firstWhere('id', $start?->to_block_id) ?? $rule->blocks->first();
-
-        return $first->name ?? __('Rule :position', ['position' => $rule->position]);
     }
 }

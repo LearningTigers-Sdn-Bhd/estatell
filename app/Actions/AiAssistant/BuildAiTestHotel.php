@@ -30,6 +30,7 @@ use App\Models\BookingSource;
 use App\Models\BusinessDate;
 use App\Models\Folio;
 use App\Models\Guest;
+use App\Models\GuestRequest;
 use App\Models\NearbyPlace;
 use App\Models\Property;
 use App\Models\PropertyAgeGroup;
@@ -74,6 +75,9 @@ class BuildAiTestHotel
 
     /** Issued codes never start with a zero (the counter starts at 1101), so this code is never taken. */
     public const string CODE = 'ZZ00001';
+
+    /** The time zone of the hotel, which a new property gets. Its today is this zone's today. */
+    public const string TIME_ZONE = 'Asia/Kuala_Lumpur';
 
     /** Nights a test case can book: 19 and 20 days out (the eval's 2 and 3 November). */
     private const array EARLY_NIGHTS = [19, 20];
@@ -254,7 +258,8 @@ class BuildAiTestHotel
     }
 
     /**
-     * Moves the stay to 2 days ago until today, keeps it checked in to room 101, and opens the business date on today.
+     * Moves the stay to 2 days ago until today, keeps it checked in to room 101, clears its guest requests, and opens the
+     * business date on today.
      */
     private function refreshStay(Property $property, CarbonImmutable $today): ReservationUnit
     {
@@ -268,6 +273,8 @@ class BuildAiTestHotel
             'checked_in_at' => $today->subDays(2)->setTime(15, 0),
         ])->save();
 
+        // A stay may have 5 open requests, so requests from earlier tests would refuse new ones.
+        GuestRequest::query()->where('property_id', $property->id)->delete();
         UnitNight::query()->where('reservation_unit_id', $unit->id)->delete();
         $roomId = Room::query()->where('property_id', $property->id)->where('number', '101')->value('id');
 

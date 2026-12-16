@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\AiTemplateController;
+use App\Http\Controllers\Admin\AiTemplateTestController;
 use App\Http\Controllers\Admin\AmenityCategoryController;
 use App\Http\Controllers\Admin\AmenityController;
 use App\Http\Controllers\Admin\BlogCategoryController;
@@ -189,6 +190,9 @@ Route::middleware(['auth', 'can:admin'])->prefix('admin')->name('admin.')->group
     Route::get('ai-templates', [AiTemplateController::class, 'index'])->name('ai-templates.index');
     Route::get('ai-templates/{aiTemplate}', [AiTemplateController::class, 'show'])->whereNumber('aiTemplate')->name('ai-templates.show');
     Route::get('ai-templates/{aiTemplate}/preview', [AiTemplateController::class, 'preview'])->whereNumber('aiTemplate')->name('ai-templates.preview');
+    Route::get('ai-templates/{aiTemplate}/tests', [AiTemplateTestController::class, 'index'])->whereNumber('aiTemplate')->name('ai-templates.tests.index');
+    Route::post('ai-templates/{aiTemplate}/test-chat', [AiTemplateTestController::class, 'send'])->whereNumber('aiTemplate')->middleware(['support.2fa', 'throttle:20,1'])->name('ai-templates.test-chat.send');
+    Route::delete('ai-templates/{aiTemplate}/test-chat/{chat}', [AiTemplateTestController::class, 'clear'])->whereNumber('aiTemplate')->whereUuid('chat')->middleware('support.2fa')->name('ai-templates.test-chat.clear');
     Route::get('ai-templates/{aiTemplate}/versions', [AiTemplateController::class, 'versions'])->whereNumber('aiTemplate')->name('ai-templates.versions');
     Route::post('ai-templates/{aiTemplate}/publish', [AiTemplateController::class, 'publish'])->whereNumber('aiTemplate')->middleware('support.2fa')->name('ai-templates.publish');
     Route::post('ai-templates/{aiTemplate}/versions/{version}/restore', [AiTemplateController::class, 'restore'])->whereNumber(['aiTemplate', 'version'])->middleware('support.2fa')->name('ai-templates.versions.restore');

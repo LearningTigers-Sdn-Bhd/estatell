@@ -214,6 +214,19 @@ ruleCount: number,
 leftOutRules: string[],
 places: App.Data.AiAssistant.AiPromptPlaceData[],
 };
+export type AiTemplateTestsData = {
+id: number,
+name: string,
+liveNumber: number | null,
+testsDraft: boolean,
+leftOutRules: string[],
+places: {
+value: string,
+label: string,
+}[],
+hasKey: boolean,
+example: string,
+};
 export type AiTemplateUpdateData = {
 templateName: string,
 fromNumber: number,

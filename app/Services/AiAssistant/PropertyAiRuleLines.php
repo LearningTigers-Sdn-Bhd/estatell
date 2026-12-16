@@ -4,6 +4,7 @@ namespace App\Services\AiAssistant;
 
 use App\Enums\AiTool;
 use App\Models\AiRuleLine;
+use App\Models\AiRuleLineTool;
 use App\Models\AiRuleVersion;
 use App\Models\AiTemplate;
 use App\Models\Property;
@@ -32,7 +33,7 @@ class PropertyAiRuleLines
             ->orderBy('position')
             ->orderBy('id')
             ->get()
-            ->map(fn (AiRuleLine $line): array => ['text' => $line->text, 'tools' => $line->tools->pluck('tool')->all()])
+            ->map(fn (AiRuleLine $line): array => ['text' => $line->text, 'tools' => array_values($line->tools->map(fn (AiRuleLineTool $row): AiTool => $row->tool)->all())])
             ->all();
 
         if ($lines === []) {
@@ -45,6 +46,18 @@ class PropertyAiRuleLines
             $lines = $this->builder->forVersion($default);
         }
 
+        return $this->fitting($lines, $chatTools);
+    }
+
+    /**
+     * The texts of the lines whose tools the chat has, in the same order.
+     *
+     * @param  array<int, array{text: string, tools: list<AiTool>, ...}>  $lines
+     * @param  list<AiTool>  $chatTools
+     * @return list<string>
+     */
+    public function fitting(array $lines, array $chatTools): array
+    {
         return array_values(array_map(
             fn (array $line): string => $line['text'],
             array_filter($lines, fn (array $line): bool => array_diff(

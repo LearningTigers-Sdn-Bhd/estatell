@@ -36,10 +36,15 @@ class PropertyAssistant implements Agent, Conversational, HasTools
 {
     use Promptable, RemembersConversations;
 
+    /**
+     * @param  list<array{text: string, tools: list<AiTool>}>|null  $testRules  A template's rules for a test chat, in
+     *                                                                          place of the property's own.
+     */
     public function __construct(
         public readonly AiThread $thread,
         private readonly AssistantInstructions $instructions,
         private readonly AiChatTools $chatTools,
+        private readonly ?array $testRules = null,
     ) {}
 
     /**
@@ -52,7 +57,7 @@ class PropertyAssistant implements Agent, Conversational, HasTools
 
     public function instructions(): Stringable|string
     {
-        return $this->instructions->for($this->thread);
+        return $this->instructions->for($this->thread, $this->testRules);
     }
 
     /**

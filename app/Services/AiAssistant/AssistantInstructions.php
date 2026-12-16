@@ -3,6 +3,7 @@
 namespace App\Services\AiAssistant;
 
 use App\Enums\AiPlace;
+use App\Enums\AiTool;
 use App\Models\AiThread;
 use App\Models\Amenity;
 use App\Models\Property;
@@ -30,12 +31,16 @@ class AssistantInstructions
         private readonly AiChatTools $chatTools,
     ) {}
 
-    public function for(AiThread $thread): string
+    /**
+     * @param  list<array{text: string, tools: list<AiTool>}>|null  $testRules  A template's rules for a test chat, in
+     *                                                                          place of the property's own.
+     */
+    public function for(AiThread $thread, ?array $testRules = null): string
     {
         $property = $thread->property;
 
         return implode("\n\n", [
-            $this->rules($thread),
+            $this->rules($thread, $testRules),
             $this->place($thread->place),
             $this->factsSection($this->json($this->knowledge($property))),
             $this->languageSection($property->settings->default_locale->label()),
@@ -142,10 +147,14 @@ class AssistantInstructions
     /**
      * The opening line, then the property's rule lines. See docs/35-ai-assistant/07-ai-templates.md#building-the-lines.
      */
-    private function rules(AiThread $thread): string
+    /**
+     * @param  list<array{text: string, tools: list<AiTool>}>|null  $testRules
+     */
+    private function rules(AiThread $thread, ?array $testRules): string
     {
         $property = $thread->property;
-        $lines = $this->ruleLines->forProperty($property, $this->chatTools->for($thread));
+        $tools = $this->chatTools->for($thread);
+        $lines = $testRules === null ? $this->ruleLines->forProperty($property, $tools) : $this->ruleLines->fitting($testRules, $tools);
         $rules = $lines === null ? $this->fixedRules() : $this->ruleList($lines);
 
         return $this->opening($property->name)."\n\n".$this->rulesSection($rules);

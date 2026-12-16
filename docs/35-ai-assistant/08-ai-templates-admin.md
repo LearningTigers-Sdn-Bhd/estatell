@@ -266,6 +266,18 @@ Default                                          Draft · v2 is live
 | Last result | Passed, Passed 2 of 3, Failed, Running, or "Before your last changes" (grey) when the draft was saved after the case last ran.                                                                                              |
 | Test chat   | A 28rem rail. The place picker: Lobby, Stay or WhatsApp. Each tool call shows as a grey line. **Clear** deletes the chat. **Save as test case** opens the case page with the guest messages and the tools called filled in. |
 
+### Test chat
+
+Approved by the user on 2026-12-16. The rail answers as the assistant of the [test hotel](#test-hotel), with the template's saved draft, or its live version when there is no draft. Unsaved edits are not tested.
+
+- **The first message** starts the chat (`StartAiTestChat`) and refreshes the test hotel. Each chat has its own thread, on the stay page too, so two admins never share one. That is why it does not use `OpenAiThread`.
+- **Each message** builds the rules in memory (`AiTemplateRules`, shared with the [Prompt preview](#prompt-preview)) and answers through the guest chat's own Actions (`AnswerAiTestMessage`): `AnswerApiMessage` with its reply check for WhatsApp, `ReplyInAiThread` for Lobby and Stay. A draft saved mid-chat counts from the next message.
+- **The reply comes whole**, not word by word, because the hidden hotel is visible only while the request runs. The tools it used show above it, or "No tool called".
+- **A new chat starts** when the place changes, after **Clear** and after a reload. Clear and a place change delete the chat, its messages and its log. A chat left for 24 hours is deleted when someone starts a new one.
+- **The placeholder** has dates the test hotel has rooms on. Its quote links do not open, because the hotel is hidden.
+- Sending needs two-factor and is limited to 20 messages a minute.
+- **Save as test case** comes with the case page.
+
 ### Case page
 
 A full page, because a case has repeating rows. Route: `/admin/ai-templates/{template}/tests/{case}`, and `/tests/create` for a new case.
@@ -317,13 +329,14 @@ A Sheet from a case row. It shows each run of the last result (Run 1, 2, 3): the
 ### Running
 
 - **A run** tests the draft, or the live version when there is no draft. It is one queued job per case. A failed case runs twice more and passes when both pass (2 of 3), as in the [eval](05-eval.md#scoring). One run at a time per template: while one runs, the buttons show "Running 12 of 72" and the table updates every few seconds.
-- **Each case** runs in a database transaction that is rolled back: set the case's hotel changes, play the messages through the AI Actions of its place (`OpenAiThread`, then `ReplyInAiThread`) inside `HideTestHotel::reveal`, check, roll back. See [To verify](07-ai-templates.md#to-verify).
+- **Each case** runs in a database transaction that is rolled back: set the case's hotel changes, play the messages through `StartAiTestChat` and `AnswerAiTestMessage`, as the [test chat](#test-chat) does, check, roll back. See [To verify](07-ai-templates.md#to-verify).
 - **The checks** are the shared eval checks (`AiTestChecks`), so a case gives the same result here and in the Pest eval.
 - **Publish warnings** follow [decision 9](07-ai-templates.md#decisions): failing cases or a run older than the draft add a line to the publish confirm ("2 test cases failed on the last run." or "Tests have not run since your last changes."). They never block it.
 
 ### Test hotel
 
 - **One hidden property**, Teluk Biru Resort (code `ZZ00001`), with the rooms, rates and guide of the [eval](05-eval.md#test-property). `BuildAiTestHotel` creates it on first use and refreshes it on every call. It writes the rows itself with fixed values, because Faker is not installed in production. This is the one place outside a module's own Actions that writes that module's rows, approved on 2026-12-16 for test data only. The Pest eval uses the same builder.
+- **A build clears its guest requests**, because a stay may have only 5 open ones.
 - **It alerts nobody**: no staff, no partner, no webhooks and no OTA links.
 - **How it hides.** `properties.is_test_hotel` is true for it, and a partial unique index allows only one. The `HideTestHotel` global scope on `Property` leaves it out of every property query: lists, reports, search, scheduled jobs, route bindings (`/p/ZZ00001` is a 404) and relations. So its night audit never runs and no commission is due. The test runner and the test chat work inside `HideTestHotel::reveal(fn () => …)`, which shows it until the callback ends, even when it throws. Because the guest routes cannot find it, the test chat and test runs call the AI Actions directly.
 - **Shared rows stay clean.** It links the amenity catalogue's own amenities by name and never adds one. A nearby place it adds stays Pending under the test hotel, so no other hotel's suggestions show it, and the admin Nearby places list leaves it out.
