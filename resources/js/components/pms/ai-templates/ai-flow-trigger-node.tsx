@@ -21,8 +21,9 @@ export function AiFlowTriggerNodeView({
         <AiBlockFrame
             kind={trigger}
             label={triggerLabels[trigger]}
+            name={triggerLabels[trigger]}
             selected={selected}
-            className="h-18 w-40"
+            className="h-20 w-40"
             handles={
                 // Only a question points at blocks, so WHEN's exit cannot be dragged.
                 <Handle
@@ -33,7 +34,7 @@ export function AiFlowTriggerNodeView({
                 />
             }
         >
-            <span className="text-sm text-muted-foreground tabular-nums">
+            <span className="text-base text-muted-foreground tabular-nums">
                 {ruleCount === 0
                     ? 'No rules yet'
                     : ruleCount === 1

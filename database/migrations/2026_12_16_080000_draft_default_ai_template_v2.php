@@ -98,11 +98,11 @@ return new class extends Migration
     ];
 
     /** The canvas's first column, and the space between columns and rows. */
-    private const int LEFT = 320;
+    private const int LEFT = 360;
 
-    private const int COLUMN = 320;
+    private const int COLUMN = 360;
 
-    private const int ROW = 120;
+    private const int ROW = 150;
 
     public function up(): void
     {

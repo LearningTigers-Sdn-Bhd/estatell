@@ -61,7 +61,7 @@ export type ArrowStart =
     | { trigger: Trigger };
 
 /** How far a new block sits to the right of the block it follows. */
-const STEP_X = 320;
+const STEP_X = 360;
 
 /**
  * A new id below every id on screen. Saved rows have positive ids; new ones are negative until the save, where the

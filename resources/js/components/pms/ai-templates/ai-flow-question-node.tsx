@@ -29,9 +29,10 @@ export function AiFlowQuestionNodeView({
         <AiBlockFrame
             kind="when"
             label="When the guest…"
+            name={label}
             selected={selected}
             frozen={frozen}
-            className="min-h-25 w-56"
+            className="h-30 w-64"
             badge={
                 isLocked && (
                     <Lock aria-label="Locked rule" className="size-3.5" />
@@ -52,7 +53,7 @@ export function AiFlowQuestionNodeView({
                 </>
             }
         >
-            <p className="line-clamp-3 text-sm font-medium break-words">
+            <p className="line-clamp-3 text-base leading-snug font-medium break-words">
                 {label}
             </p>
         </AiBlockFrame>

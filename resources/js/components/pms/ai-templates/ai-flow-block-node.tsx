@@ -6,6 +6,7 @@ import { exitLabels } from '@/components/pms/ai-templates/ai-flow-blocks';
 
 import { AiToolIcon } from '@/components/pms/ai-templates/ai-tool-icon';
 import { StatusBadge } from '@/components/pms/status-badge';
+import { useZoomedOutText } from '@/components/pms/ai-templates/use-zoomed-out-text';
 import { cn } from '@/lib/utils';
 
 export type AiFlowBlockNode = Node<
@@ -32,20 +33,21 @@ export function AiFlowBlockNodeView({
     selected,
 }: NodeProps<AiFlowBlockNode>) {
     const { block, isLocked, frozen, source, exits, details } = data;
+    const isZoomedOut = useZoomedOutText() !== null;
 
     return (
         <AiBlockFrame
             kind={block.kind}
             label={block.kindLabel}
+            name={block.name || block.kindLabel}
             selected={selected}
             frozen={frozen}
-            className="min-h-25 w-64"
+            className="h-30 w-72"
             badge={
                 source ? (
                     <StatusBadge
                         status={source}
                         icon={isLocked ? Lock : undefined}
-                        className="tracking-normal normal-case"
                     />
                 ) : (
                     isLocked && (
@@ -66,8 +68,8 @@ export function AiFlowBlockNodeView({
                                 top: `${((index + 1) / (exits.length + 1)) * 100}%`,
                             }}
                         >
-                            {exitLabels[exit] && (
-                                <span className="pointer-events-none absolute left-3 -translate-y-1/2 text-xs text-muted-foreground">
+                            {exitLabels[exit] && !isZoomedOut && (
+                                <span className="pointer-events-none absolute left-3 -translate-y-1/2 text-sm text-muted-foreground">
                                     {exitLabels[exit]}
                                 </span>
                             )}
@@ -76,23 +78,23 @@ export function AiFlowBlockNodeView({
                 </>
             }
         >
-            <div className="truncate text-sm font-medium">{block.name}</div>
+            <div className="truncate text-base font-medium">{block.name}</div>
             {block.kind === 'tool' ? (
-                <p className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+                <p className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
                     <AiToolIcon tool={block.tool} size="sm" />
                     <span className={cn('truncate', block.tool && 'font-mono')}>
                         {block.tool ?? 'Not set'}
                     </span>
                 </p>
             ) : block.kind === 'need' ? (
-                <p className="line-clamp-2 text-xs text-muted-foreground">
+                <p className="line-clamp-2 text-sm text-muted-foreground">
                     {details.length > 0
                         ? `Asks for ${details.join(', ')}`
                         : 'Nothing to ask yet'}
                 </p>
             ) : (
                 block.wording && (
-                    <p className="line-clamp-2 text-xs text-muted-foreground">
+                    <p className="line-clamp-2 text-sm text-muted-foreground">
                         {block.wording}
                     </p>
                 )

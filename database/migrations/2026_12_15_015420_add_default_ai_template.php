@@ -69,8 +69,8 @@ return new class extends Migration
                     'kind' => 'step',
                     'name' => $name,
                     'wording' => $wording,
-                    'x' => 320,
-                    'y' => 120 * $position,
+                    'x' => 360,
+                    'y' => 150 * $position,
                 ]);
 
                 DB::table('ai_rule_connections')->insert([

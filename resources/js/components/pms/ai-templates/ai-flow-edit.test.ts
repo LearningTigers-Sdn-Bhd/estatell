@@ -55,7 +55,7 @@ function rules(): Rule[] {
             line: null,
             source: null,
             sourceDescription: null,
-            blocks: [block(12, 'step', 'Short replies', 320, 120)],
+            blocks: [block(12, 'step', 'Short replies', 360, 150)],
             arrows: [
                 { id: 13, fromBlockId: null, exit: 'start', toBlockId: 12 },
             ],
@@ -71,8 +71,8 @@ function rules(): Rule[] {
             source: null,
             sourceDescription: null,
             blocks: [
-                block(2, 'if', '30 days', 320, 360),
-                block(3, 'step', 'Hand over', 640, 360),
+                block(2, 'if', '30 days', 360, 450),
+                block(3, 'step', 'Hand over', 720, 450),
             ],
             arrows: [
                 { id: 31, fromBlockId: null, exit: 'start', toBlockId: 2 },
@@ -110,7 +110,7 @@ test('a new When rule goes last, without a block, and its row is picked', () => 
     expect(rule.blocks).toEqual([]);
     expect(rule.arrows).toEqual([]);
     expect(addSpots(result.rules).steps).toEqual({
-        'new-key': { x: 320, y: 480 },
+        'new-key': { x: 360, y: 600 },
     });
     expect(result.picked).toEqual(pickRule('new-key'));
 });
@@ -122,7 +122,7 @@ test('any kind but a Merge can be the first block of a rule', () => {
     const result = changed(addAfter(asked.rules, asked.picked!, 'tool'));
     const [tool] = result.rules[2].blocks;
 
-    expect(tool).toMatchObject({ kind: 'tool', x: 320, y: 480 });
+    expect(tool).toMatchObject({ kind: 'tool', x: 360, y: 600 });
     expect(result.rules[2].arrows).toEqual([
         expect.objectContaining({
             fromBlockId: null,
@@ -138,13 +138,13 @@ test('a new Always rule starts with the picked kind, and the When rules move dow
     const [need] = result.rules[2].blocks;
 
     expect(result.picked).toEqual(pickBlock(need.id));
-    expect(need).toMatchObject({ kind: 'need', x: 320, y: 240 });
+    expect(need).toMatchObject({ kind: 'need', x: 360, y: 300 });
     expect(result.rules[1].blocks.map((candidate) => candidate.y)).toEqual([
-        480, 480,
+        600, 600,
     ]);
     expect(addSpots(result.rules)).toMatchObject({
-        always: { y: 360 },
-        when: { y: 600 },
+        always: { y: 450 },
+        when: { y: 750 },
     });
 });
 
@@ -153,7 +153,7 @@ test('a block added after an If takes its first free exit, Else', () => {
     const rule = result.rules[1];
     const added = rule.blocks.at(-1)!;
 
-    expect(added).toMatchObject({ kind: 'step', x: 640, y: 480 });
+    expect(added).toMatchObject({ kind: 'step', x: 720, y: 600 });
     expect(rule.arrows.at(-1)).toMatchObject({
         fromBlockId: 2,
         exit: 'else',
@@ -288,9 +288,9 @@ test('an arrow from a question stays inside its own rule and moves its first arr
 });
 
 test('a question is level with its first block, and never covers one moved left', () => {
-    expect(questionSpot({ x: 320, y: 360 })).toEqual({ x: 40, y: 360 });
-    expect(questionSpot({ x: 900, y: 360 })).toEqual({ x: 40, y: 360 });
-    expect(questionSpot({ x: 100, y: 360 })).toEqual({ x: -180, y: 360 });
+    expect(questionSpot({ x: 360, y: 450 })).toEqual({ x: 40, y: 450 });
+    expect(questionSpot({ x: 900, y: 450 })).toEqual({ x: 40, y: 450 });
+    expect(questionSpot({ x: 100, y: 450 })).toEqual({ x: -220, y: 450 });
     expect(addSpots(rules()).when.x).toBe(40);
 });
 
@@ -302,16 +302,16 @@ test('an arrow from a trigger to a first block changes nothing', () => {
 
 test('each trigger has an add box under its rules, and one of its own before it has a rule', () => {
     expect(addSpots(rules())).toMatchObject({
-        always: { y: 240 },
-        when: { y: 480 },
+        always: { y: 300 },
+        when: { y: 600 },
     });
     expect(addSpots(rules().slice(0, 1))).toMatchObject({
-        always: { y: 240 },
-        when: { y: 360 },
+        always: { y: 300 },
+        when: { y: 450 },
     });
     expect(addSpots([])).toMatchObject({
-        always: { y: 120 },
-        when: { y: 240 },
+        always: { y: 150 },
+        when: { y: 300 },
     });
 });
 
@@ -319,12 +319,12 @@ test('an add box goes under every block when its spot is taken', () => {
     const [always, when] = rules();
     const moved = {
         ...when,
-        blocks: when.blocks.map((candidate) => ({ ...candidate, y: 240 })),
+        blocks: when.blocks.map((candidate) => ({ ...candidate, y: 300 })),
     };
 
     expect(addSpots([always, moved])).toMatchObject({
-        always: { y: 360 },
-        when: { y: 480 },
+        always: { y: 450 },
+        when: { y: 600 },
     });
 });
 
@@ -332,12 +332,12 @@ test('a rule without a first block keeps its own row, above the add box', () => 
     const without = deleteBlock(rules(), 2);
     const spots = addSpots(without);
 
-    expect(spots.steps).toEqual({ 'wedding-key': { x: 320, y: 480 } });
-    expect(spots.when.y).toBe(600);
+    expect(spots.steps).toEqual({ 'wedding-key': { x: 360, y: 600 } });
+    expect(spots.when.y).toBe(750);
 
     const result = changed(addAfter(without, pickRule('wedding-key'), 'step'));
 
-    expect(result.rules[1].blocks.at(-1)).toMatchObject({ x: 320, y: 480 });
+    expect(result.rules[1].blocks.at(-1)).toMatchObject({ x: 360, y: 600 });
     expect(addSpots(result.rules).steps).toEqual({});
 });
 
@@ -349,12 +349,12 @@ test('an Always rule without a first block moves the When rules down to keep its
     const without = deleteBlock(longer, 12);
 
     expect(addSpots(without)).toMatchObject({
-        steps: { 'always-key': { y: 240 } },
-        always: { y: 360 },
-        when: { y: 600 },
+        steps: { 'always-key': { y: 300 } },
+        always: { y: 450 },
+        when: { y: 750 },
     });
     expect(without[1].blocks.map((candidate) => candidate.y)).toEqual([
-        480, 480,
+        600, 600,
     ]);
 });
 
@@ -374,8 +374,8 @@ test('a rule goes with its only block, unless it has a question to keep', () => 
 });
 
 test('each trigger box is level with the middle of its rules and its add box', () => {
-    expect(triggerMiddles(rules())).toEqual({ always: 230, when: 470 });
-    expect(triggerMiddles([])).toEqual({ always: 170, when: 290 });
+    expect(triggerMiddles(rules())).toEqual({ always: 285, when: 585 });
+    expect(triggerMiddles([])).toEqual({ always: 210, when: 360 });
 });
 
 test('deleting a block keeps its rule, and deleting a rule removes all of it', () => {

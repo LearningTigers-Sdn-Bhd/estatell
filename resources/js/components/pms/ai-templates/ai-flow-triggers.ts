@@ -11,29 +11,29 @@ export const triggerLabels: Record<Trigger, string> = {
 };
 
 /** Where the first block of a new rule sits. */
-const FIRST_BLOCK_X = 320;
+const FIRST_BLOCK_X = 360;
 
 /** Where the question blocks sit, between WHEN and the first blocks. */
 const QUESTION_X = 40;
 
 /** How far apart blocks sit from top to bottom. */
-export const ROW = 120;
+export const ROW = 150;
 
 /** Closer than this to a block, another one would cover it. */
-const BLOCK_WIDTH = 280;
-const BLOCK_HEIGHT = 110;
+const BLOCK_WIDTH = 312;
+const BLOCK_HEIGHT = 130;
 
 /** The left edge of the trigger boxes: far enough from the question blocks for the arrows to curve. */
 export const TRIGGER_X = -240;
 
-/** Matches the box's `h-18`. */
-export const TRIGGER_HEIGHT = 72;
+/** Matches the box's `h-20`. */
+export const TRIGGER_HEIGHT = 80;
 
-/** From the top of a block to its middle, where its arrow comes in: half of the block's `min-h-25`. */
-const BLOCK_MIDDLE = 50;
+/** From the top of a block to its middle, where its arrow comes in: half of the block's `h-30`. */
+const BLOCK_MIDDLE = 60;
 
 /** The least distance between the middles of the two boxes, so they never touch. */
-const BETWEEN_TRIGGERS = 112;
+const BETWEEN_TRIGGERS = 120;
 
 /** The rules of one trigger, in prompt order. */
 export function rulesOf(rules: Rule[], trigger: Trigger): Rule[] {

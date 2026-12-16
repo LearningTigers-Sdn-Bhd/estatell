@@ -5,6 +5,7 @@ import { createContext, useContext } from 'react';
 import { AiFirstBlockMenu } from '@/components/pms/ai-templates/ai-first-block-menu';
 import type { AddableKind } from '@/components/pms/ai-templates/ai-flow-edit';
 import type { Trigger } from '@/components/pms/ai-templates/ai-flow-triggers';
+import { useZoomedOutText } from '@/components/pms/ai-templates/use-zoomed-out-text';
 
 /** `ruleKey` is the rule that needs a first block, or null for the box that adds a rule. */
 export type AiFlowAddNode = Node<
@@ -25,7 +26,7 @@ export const AiFlowAddContext = createContext<AddFromCanvas | undefined>(
 );
 
 const boxClass =
-    'nopan flex min-h-25 items-center justify-center gap-2 rounded-lg border-2 border-dashed border-muted-foreground/70 bg-background text-sm font-medium text-foreground hover:border-foreground hover:bg-muted';
+    'nopan flex h-30 items-center justify-center gap-2 rounded-lg border-2 border-dashed border-muted-foreground/70 bg-background text-base font-medium text-foreground hover:border-foreground hover:bg-muted';
 
 /**
  * A dashed add box: after a trigger's last rule, or in the place of a rule's missing first block. It is only a hint on
@@ -35,6 +36,9 @@ export function AiFlowAddNodeView({
     data: { trigger, ruleKey },
 }: NodeProps<AiFlowAddNode>) {
     const onAdd = useContext(AiFlowAddContext);
+    const zoomedOutText = useZoomedOutText();
+    const textStyle = { fontSize: zoomedOutText ?? undefined };
+    const plusClass = zoomedOutText === null ? 'size-4' : 'size-6';
 
     return (
         <>
@@ -48,17 +52,22 @@ export function AiFlowAddNodeView({
                 // As wide as the question block that takes its place.
                 <button
                     type="button"
-                    className={`${boxClass} w-56`}
+                    className={`${boxClass} w-64`}
+                    style={textStyle}
                     onClick={() => onAdd?.(trigger, null, null)}
                 >
-                    <Plus aria-hidden className="size-4" />
+                    <Plus aria-hidden className={plusClass} />
                     Add question
                 </button>
             ) : (
                 <AiFirstBlockMenu
                     trigger={
-                        <button type="button" className={`${boxClass} w-64`}>
-                            <Plus aria-hidden className="size-4" />
+                        <button
+                            type="button"
+                            className={`${boxClass} w-72`}
+                            style={textStyle}
+                        >
+                            <Plus aria-hidden className={plusClass} />
                             {ruleKey === null ? 'Add rule' : 'Add first block'}
                         </button>
                     }

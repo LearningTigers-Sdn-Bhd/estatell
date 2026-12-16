@@ -447,9 +447,9 @@ Finish.
 - [x] `feat(admin): collapse the add list` — icons only, with tooltips, remembered by the browser. Docs: [Adding and deleting](35-ai-assistant/08-ai-templates-admin.md#adding-and-deleting).
 - [x] `refactor(ai): remove the fixed rules text` — the fixed text in `AssistantInstructions` goes; with no live Default, a reply fails instead of going out without rules. Also the final docs pass. Tests: `tests/Feature/AiAssistant/PropertyAiRuleLinesTest.php`, `tests/Feature/AiAssistant/DefaultAiTemplateTest.php`. Docs: [Instructions](35-ai-assistant/02-agent-and-tools.md#instructions).
 - [x] `feat(admin): show the AI rules editor full screen` — the Full screen button on a template and on a property's AI rules tab, kept through a save. Docs: [The canvas](35-ai-assistant/08-ai-templates-admin.md#the-canvas).
-- [x] `docs(ai): plan the coloured blocks` — approved 2026-12-16: colour by kind, larger text, and only the icon and name when zoomed out. Docs: [Block colours and text](35-ai-assistant/08-ai-templates-admin.md#block-colours-and-text).
+- [x] `docs(ai): plan the coloured blocks` — approved 2026-12-16: colour by kind, larger text, and only the icon and name when zoomed out. Docs: [The canvas](35-ai-assistant/08-ai-templates-admin.md#the-canvas).
 - [x] `feat(admin): colour the AI blocks by kind` — the tinted header and the border, the contrast check in light and dark, and the swatch rule in `DESIGN.md`. Also the squashed icon beside "Pick a block to edit it". Docs: [The canvas](35-ai-assistant/08-ai-templates-admin.md#the-canvas).
-- [ ] `feat(admin): make the AI blocks easier to read` — the larger text, the wider spacing (also in the Default v1 and v2 migrations) and the zoomed-out view. Docs: [Block colours and text](35-ai-assistant/08-ai-templates-admin.md#block-colours-and-text).
+- [x] `feat(admin): make the AI blocks easier to read` — the larger text, the wider spacing (also in the Default v1 and v2 migrations) and the zoomed-out view. Docs: [The canvas](35-ai-assistant/08-ai-templates-admin.md#the-canvas).
 
 ### Translations and accessibility
 

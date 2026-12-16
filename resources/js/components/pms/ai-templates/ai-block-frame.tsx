@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { AiKindIcon } from '@/components/pms/ai-templates/ai-kind-icon';
+import { useZoomedOutText } from '@/components/pms/ai-templates/use-zoomed-out-text';
 import { cn } from '@/lib/utils';
 
 /**
@@ -60,11 +61,13 @@ const kindTones = new Map<string, { border: string; header: string }>([
 
 /**
  * The card of a trigger, a question or a block on the AI template canvas: a header in its kind's colour, then its
- * content. See docs/35-ai-assistant/08-ai-templates-admin.md#the-canvas.
+ * content. Zoomed out, only its icon and name, in larger text and at the same size, so nothing moves. See
+ * docs/35-ai-assistant/08-ai-templates-admin.md#the-canvas.
  */
 export function AiBlockFrame({
     kind,
     label,
+    name,
     badge,
     selected,
     frozen = false,
@@ -74,6 +77,8 @@ export function AiBlockFrame({
 }: {
     kind: string;
     label: ReactNode;
+    /** What the card shows when the canvas is zoomed out. */
+    name: string;
     /** At the right end of the header, such as the lock. */
     badge?: ReactNode;
     selected: boolean;
@@ -85,6 +90,7 @@ export function AiBlockFrame({
     children: ReactNode;
 }) {
     const tone = kindTones.get(kind);
+    const zoomedOutText = useZoomedOutText();
 
     return (
         <div
@@ -96,26 +102,45 @@ export function AiBlockFrame({
                 className,
             )}
         >
-            <div
-                className={cn(
-                    'flex items-center justify-between gap-2 rounded-t-lg px-3 py-1.5 text-xs font-medium tracking-wide uppercase',
-                    tone?.header,
-                )}
-            >
-                <span className="flex items-center gap-1.5">
-                    <AiKindIcon kind={kind} />
-                    {label}
-                </span>
-                {badge}
-            </div>
-            <div
-                className={cn(
-                    'flex flex-1 flex-col gap-1 rounded-b-lg px-3 py-2',
-                    frozen && 'bg-muted',
-                )}
-            >
-                {children}
-            </div>
+            {zoomedOutText !== null ? (
+                <div
+                    className={cn(
+                        'flex flex-1 items-center gap-2 overflow-hidden rounded-lg px-3 leading-tight font-medium',
+                        tone?.header,
+                        frozen && 'bg-muted',
+                        'text-foreground',
+                    )}
+                    style={{ fontSize: zoomedOutText }}
+                >
+                    <AiKindIcon kind={kind} className="size-6" />
+                    <span className="line-clamp-3 min-w-0 break-words">
+                        {name}
+                    </span>
+                </div>
+            ) : (
+                <>
+                    <div
+                        className={cn(
+                            'flex items-center justify-between gap-2 rounded-t-lg px-3 py-1.5 text-sm font-medium',
+                            tone?.header,
+                        )}
+                    >
+                        <span className="flex items-center gap-1.5">
+                            <AiKindIcon kind={kind} />
+                            {label}
+                        </span>
+                        {badge}
+                    </div>
+                    <div
+                        className={cn(
+                            'flex flex-1 flex-col gap-1 rounded-b-lg px-3 py-2',
+                            frozen && 'bg-muted',
+                        )}
+                    >
+                        {children}
+                    </div>
+                </>
+            )}
             {handles}
         </div>
     );
