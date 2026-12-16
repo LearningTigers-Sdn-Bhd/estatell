@@ -1,7 +1,8 @@
 import { router } from '@inertiajs/react';
-import { Sparkles } from 'lucide-react';
+import { RotateCw, Sparkles } from 'lucide-react';
 import { useState } from 'react';
 import { AiRulesEditor } from '@/components/pms/ai-templates/ai-rules-editor';
+import { PropertyAiRulesVersions } from '@/components/pms/ai-templates/property-ai-rules-versions';
 import { EmptyState } from '@/components/pms/empty-state';
 import { EnumSelect } from '@/components/pms/enum-select';
 import {
@@ -15,7 +16,11 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
-import { linePreview } from '@/routes/admin/properties/ai-rules';
+import {
+    linePreview,
+    publish,
+    rebuild,
+} from '@/routes/admin/properties/ai-rules';
 import { update as saveDraft } from '@/routes/admin/properties/ai-rules/draft';
 import { update as pickTemplate } from '@/routes/admin/properties/ai-rules/template';
 
@@ -32,6 +37,10 @@ function versionState(
         return 'Unsaved changes.';
     }
 
+    if (aiRules.buildFailed) {
+        return `Rules not updated. Guests still get the old rules.${aiRules.showsDraft ? ' Draft saved.' : ''}`;
+    }
+
     const basedOn =
         aiRules.templateName === null
             ? ''
@@ -44,6 +53,37 @@ function versionState(
     return aiRules.liveNumber === null
         ? `${basedOn}Draft saved. Not published yet, so guests get the Default template's rules.`
         : `${basedOn}Draft saved. Guests still get ${propertyName} v${aiRules.liveNumber}.`;
+}
+
+/** "Rules not updated": builds the live rules' lines again. */
+function TryAgainButton({ code }: { code: string }) {
+    const [processing, setProcessing] = useState(false);
+
+    return (
+        <Button
+            variant="outline"
+            disabled={processing}
+            focusableWhenDisabled
+            onClick={() =>
+                router.post(
+                    rebuild.url(code),
+                    {},
+                    {
+                        preserveScroll: true,
+                        onStart: () => setProcessing(true),
+                        onFinish: () => setProcessing(false),
+                    },
+                )
+            }
+        >
+            {processing ? (
+                <Spinner data-icon="inline-start" />
+            ) : (
+                <RotateCw data-icon="inline-start" />
+            )}
+            Try again
+        </Button>
+    );
 }
 
 /** A From template rule on a property changes only on its template. */
@@ -197,14 +237,32 @@ export function PropertyAiRules({
             tools={aiRules.tools}
             describe={(dirty) => versionState(aiRules, propertyName, dirty)}
             toolbar={(dirty) => (
-                <TemplatePicker
-                    code={code}
-                    propertyName={propertyName}
-                    aiRules={aiRules}
-                    disabled={dirty}
-                />
+                <>
+                    {aiRules.buildFailed && !dirty && (
+                        <TryAgainButton code={code} />
+                    )}
+                    <PropertyAiRulesVersions
+                        code={code}
+                        propertyName={propertyName}
+                        versions={aiRules.versions}
+                        hasDraft={aiRules.showsDraft}
+                        disabled={dirty}
+                    />
+                    <TemplatePicker
+                        code={code}
+                        propertyName={propertyName}
+                        aiRules={aiRules}
+                        disabled={dirty}
+                    />
+                </>
             )}
-            canPublish={false}
+            canPublish={aiRules.showsDraft}
+            publish={{
+                url: publish.url(code),
+                title: `Publish ${propertyName} v${(aiRules.liveNumber ?? 0) + 1}?`,
+                description:
+                    "Guests get these rules on their next message, with the template's From template rules.",
+            }}
             saveUrl={saveDraft.url(code)}
             previewUrl={linePreview.url(code)}
             isFrozen={isFromTemplate}

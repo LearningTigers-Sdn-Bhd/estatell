@@ -269,7 +269,7 @@ The fixed text in `rules()` is removed last, after v1 has run and the eval passe
 | Bad wording cannot leak data or change a price | Tools, scopes, prices and permissions stay in code                                |
 | Every publish can be traced                    | Who and when are on the version, and it is written to the activity log            |
 
-The "Rules not updated" flag is stored from the property publish commit, the first screen that shows it. Until then `BuildPropertyAiRules` returns false and reports the error.
+When a build fails, `BuildPropertyAiRules` reports the error, keeps the old lines and sets `build_failed_at` on the property's live version. The property's AI rules tab then shows "Rules not updated" with **Try again**. A build that works clears it. The same happens whether the build came from a property publish, a template's rebuild job or Try again.
 
 After a deploy, restart Horizon, or the rebuild job runs old code.
 

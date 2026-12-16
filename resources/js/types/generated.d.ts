@@ -320,6 +320,8 @@ templateOptions: {
 value: string,
 label: string,
 }[],
+buildFailed: boolean,
+versions: App.Data.AiAssistant.AiTemplateVersionRowData[],
 };
 }
 namespace ApiAccess {

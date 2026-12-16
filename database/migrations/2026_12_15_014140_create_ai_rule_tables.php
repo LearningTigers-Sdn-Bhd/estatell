@@ -29,6 +29,7 @@ return new class extends Migration
             $table->foreignId('based_on_version_id')->nullable()->constrained('ai_rule_versions')->restrictOnDelete();
             $table->timestamp('published_at')->nullable();
             $table->foreignId('published_by_user_id')->nullable()->constrained('users')->nullOnDelete();
+            $table->timestamp('build_failed_at')->nullable();
             $table->timestamps();
 
             $table->unique(['ai_template_id', 'number']);

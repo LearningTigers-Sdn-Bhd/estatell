@@ -3,6 +3,7 @@
 namespace App\Services\AiAssistant;
 
 use App\Data\AiAssistant\AiRuleCanvasData;
+use App\Data\AiAssistant\AiTemplateVersionRowData;
 use App\Data\AiAssistant\AiToolOptionData;
 use App\Data\AiAssistant\PropertyAiRulesData;
 use App\Enums\AiRuleSource;
@@ -43,7 +44,29 @@ class PropertyAiRulesCanvas
             rules: $version === null ? [] : $this->rules($version, $basedOn),
             tools: array_map(AiToolOptionData::fromTool(...), AiTool::forTemplates()),
             templateOptions: $this->templateOptions($basedOn?->ai_template_id),
+            buildFailed: $live?->build_failed_at !== null,
+            versions: $this->versions($property),
         );
+    }
+
+    /**
+     * Each published version, newest first.
+     *
+     * @return list<AiTemplateVersionRowData>
+     */
+    private function versions(Property $property): array
+    {
+        $versions = AiRuleVersion::query()->where('property_id', $property->id)->published()
+            ->with('publishedBy')->orderByDesc('number')->get();
+        $liveNumber = $versions->first()?->number;
+
+        return array_values($versions->map(fn (AiRuleVersion $version): AiTemplateVersionRowData => new AiTemplateVersionRowData(
+            id: $version->id,
+            number: (int) $version->number,
+            publishedBy: $version->publishedBy?->name,
+            publishedAt: $version->published_at?->format('Y-m-d H:i'),
+            isLive: $version->number === $liveNumber,
+        ))->all());
     }
 
     /**

@@ -21,6 +21,8 @@ class PropertyAiRulesData extends Data
      * @param  list<AiToolOptionData>  $tools  The guest tools a TOOL block may call.
      * @param  list<array{value: string, label: string}>  $templateOptions  The Available templates with a live version,
      *                                                                      plus the current one.
+     * @param  bool  $buildFailed  The live rules were published, but their lines could not be built: "Rules not updated".
+     * @param  list<AiTemplateVersionRowData>  $versions  Each published version, newest first, for the Versions sheet.
      */
     public function __construct(
         public ?int $liveNumber,
@@ -32,5 +34,7 @@ class PropertyAiRulesData extends Data
         public array $rules,
         public array $tools,
         public array $templateOptions,
+        public bool $buildFailed,
+        public array $versions,
     ) {}
 }

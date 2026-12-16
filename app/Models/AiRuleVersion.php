@@ -23,6 +23,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int|null $based_on_version_id
  * @property CarbonImmutable|null $published_at
  * @property int|null $published_by_user_id
+ * @property CarbonImmutable|null $build_failed_at The last build of a property's live lines failed; cleared by a build that works.
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  * @property-read AiTemplate|null $template
@@ -31,7 +32,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property-read User|null $publishedBy
  * @property-read Collection<int, AiRule> $rules
  */
-#[Fillable(['ai_template_id', 'property_id', 'number', 'based_on_version_id', 'published_at', 'published_by_user_id'])]
+#[Fillable(['ai_template_id', 'property_id', 'number', 'based_on_version_id', 'published_at', 'published_by_user_id', 'build_failed_at'])]
 class AiRuleVersion extends Model
 {
     /** @use HasFactory<AiRuleVersionFactory> */
@@ -45,6 +46,7 @@ class AiRuleVersion extends Model
         return [
             'number' => 'integer',
             'published_at' => 'immutable_datetime',
+            'build_failed_at' => 'immutable_datetime',
         ];
     }
 

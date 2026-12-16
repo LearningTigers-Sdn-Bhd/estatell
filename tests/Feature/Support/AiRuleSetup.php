@@ -2,12 +2,17 @@
 
 use App\Enums\AiRuleBlockKind;
 use App\Enums\AiTool;
+use App\Features\AiAssistant;
 use App\Models\AiRule;
 use App\Models\AiRuleBlock;
 use App\Models\AiRuleBlockNeed;
 use App\Models\AiRuleConnection;
 use App\Models\AiRuleVersion;
 use App\Models\AiTemplate;
+use App\Models\Property;
+use App\Models\User;
+use Illuminate\Support\Str;
+use Laravel\Pennant\Feature;
 
 /**
  * Add a block to an AI rule.
@@ -108,4 +113,50 @@ function aiCanvasRules(AiRuleVersion $version): array
             'to' => (string) $arrow->to_block_id,
         ])->all(),
     ])->all();
+}
+
+/**
+ * A property on Resort v1 (a locked rule, then an editable one), with a live v1 holding its copy of the editable rule
+ * and a When rule of its own.
+ *
+ * @return array{property: Property, template: AiTemplate, locked: AiRule, editable: AiRule, live: AiRuleVersion}
+ */
+function propertyOnResortAiRules(): array
+{
+    $property = Property::factory()->create(['name' => 'Sand Bay']);
+    Feature::for($property)->activate(AiAssistant::class);
+
+    $template = AiTemplate::factory()->create(['name' => 'Resort']);
+    $templateVersion = AiRuleVersion::factory()->forTemplate($template)->published()->create();
+    $locked = addAlwaysAiRule($templateVersion, 'never promise a refund', 1, locked: true);
+    $editable = addAlwaysAiRule($templateVersion, 'keep replies short', 2);
+
+    $live = AiRuleVersion::factory()->forProperty($property, $templateVersion)->published()->create();
+    addAlwaysAiRule($live, 'keep replies short and kind', 2)->update(['key' => $editable->key]);
+    $wedding = AiRule::factory()->for($live, 'version')->forQuestion('asks about weddings')->create(['position' => 3]);
+    startAiRuleAt(addAiRuleBlock($wedding, AiRuleBlockKind::Step, 'hand over'));
+
+    return ['property' => $property, 'template' => $template, 'locked' => $locked, 'editable' => $editable, 'live' => $live];
+}
+
+function aiRulesAdmin(): User
+{
+    return User::factory()->admin()->withTwoFactor()->create();
+}
+
+/**
+ * A new Always rule as the canvas sends it: one Step.
+ *
+ * @return array<string, mixed>
+ */
+function newAlwaysAiCanvasRule(string $wording): array
+{
+    return [
+        'key' => (string) Str::uuid(),
+        'trigger' => 'always',
+        'question' => null,
+        'is_locked' => true,
+        'blocks' => [['ref' => 'new-step', 'kind' => 'step', 'name' => 'Step', 'wording' => $wording, 'tool' => null, 'needs' => null, 'x' => 0, 'y' => 0]],
+        'arrows' => [['from' => null, 'exit' => 'start', 'to' => 'new-step']],
+    ];
 }

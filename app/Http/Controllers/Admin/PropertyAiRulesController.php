@@ -2,18 +2,24 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Actions\AiAssistant\BuildPropertyAiRules;
 use App\Actions\AiAssistant\PickPropertyAiTemplate;
+use App\Actions\AiAssistant\PublishPropertyAiRules;
+use App\Actions\AiAssistant\RestorePropertyAiRulesVersion;
 use App\Actions\AiAssistant\SavePropertyAiRulesDraft;
 use App\Features\AiAssistant;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\PickPropertyAiTemplateRequest;
 use App\Http\Requests\Admin\PreviewAiRuleLineRequest;
+use App\Http\Requests\Admin\PublishAiTemplateRequest;
 use App\Http\Requests\Admin\SaveAiTemplateDraftRequest;
+use App\Models\AiRuleVersion;
 use App\Models\Property;
 use App\Services\AiAssistant\AiDraftSavedFirst;
 use App\Services\AiAssistant\AiRuleInput;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Laravel\Pennant\Feature;
 
@@ -26,7 +32,7 @@ class PropertyAiRulesController extends Controller
     /**
      * The activity events that change a property's draft, for "Someone else saved first".
      */
-    private const array DRAFT_EVENTS = ['ai-rules.draft-saved', 'ai-rules.template-picked'];
+    private const array DRAFT_EVENTS = ['ai-rules.draft-saved', 'ai-rules.template-picked', 'ai-rules.restored'];
 
     public function saveDraft(SaveAiTemplateDraftRequest $request, Property $property, SavePropertyAiRulesDraft $saveDraft, AiDraftSavedFirst $savedFirst): RedirectResponse
     {
@@ -56,6 +62,54 @@ class PropertyAiRulesController extends Controller
         }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('The draft now uses :name. Guests still get the live rules.', ['name' => $template->name])]);
+
+        return back();
+    }
+
+    /**
+     * Publishes the draft and builds the lines at once. A failed build keeps the old lines: "Rules not updated".
+     */
+    public function publish(PublishAiTemplateRequest $request, Property $property, PublishPropertyAiRules $publish, AiDraftSavedFirst $savedFirst): RedirectResponse
+    {
+        $this->ensureAiAssistant($property);
+
+        $version = $publish($request->user(), $property, $request->string('draft_updated_at')->toString());
+
+        if ($version === null) {
+            return back()->withErrors(['draft' => $savedFirst->message($property, self::DRAFT_EVENTS)]);
+        }
+
+        Inertia::flash('toast', $version->build_failed_at === null
+            ? ['type' => 'success', 'message' => __(':name v:number is live.', ['name' => $property->name, 'number' => $version->number])]
+            : ['type' => 'error', 'message' => __('v:number is published, but the rules were not updated. Guests still get the old rules.', ['number' => $version->number])]);
+
+        return back();
+    }
+
+    /**
+     * Try again after "Rules not updated": builds the live rules' lines again.
+     */
+    public function rebuild(Property $property, BuildPropertyAiRules $build): RedirectResponse
+    {
+        $this->ensureAiAssistant($property);
+
+        Inertia::flash('toast', $build($property)
+            ? ['type' => 'success', 'message' => __('Rules updated. Guests get the live rules.')]
+            : ['type' => 'error', 'message' => __('The rules were still not updated. Guests still get the old rules.')]);
+
+        return back();
+    }
+
+    /**
+     * Copies a published version into the draft.
+     */
+    public function restore(Request $request, Property $property, AiRuleVersion $version, RestorePropertyAiRulesVersion $restore): RedirectResponse
+    {
+        $this->ensureAiAssistant($property);
+
+        Inertia::flash('toast', $restore($request->user(), $property, $version) === null
+            ? ['type' => 'error', 'message' => __('That version cannot be restored. Reload the page and try again.')]
+            : ['type' => 'success', 'message' => __('v:number copied into the draft. Guests keep the live rules until you publish.', ['number' => $version->number])]);
 
         return back();
     }

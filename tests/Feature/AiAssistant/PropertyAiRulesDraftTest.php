@@ -1,64 +1,16 @@
 <?php
 
-use App\Enums\AiRuleBlockKind;
 use App\Features\AiAssistant;
 use App\Models\AiRule;
 use App\Models\AiRuleVersion;
 use App\Models\AiTemplate;
 use App\Models\Property;
 use App\Models\User;
-use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Pennant\Feature;
 use Spatie\Activitylog\Models\Activity;
 
 require_once __DIR__.'/../Support/AiRuleSetup.php';
-
-/**
- * A property on Resort v1 (a locked rule, then an editable one), with a live v1 holding its copy of the editable rule
- * and a When rule of its own.
- *
- * @return array{property: Property, template: AiTemplate, locked: AiRule, editable: AiRule, live: AiRuleVersion}
- */
-function propertyOnResortAiRules(): array
-{
-    $property = Property::factory()->create(['name' => 'Sand Bay']);
-    Feature::for($property)->activate(AiAssistant::class);
-
-    $template = AiTemplate::factory()->create(['name' => 'Resort']);
-    $templateVersion = AiRuleVersion::factory()->forTemplate($template)->published()->create();
-    $locked = addAlwaysAiRule($templateVersion, 'never promise a refund', 1, locked: true);
-    $editable = addAlwaysAiRule($templateVersion, 'keep replies short', 2);
-
-    $live = AiRuleVersion::factory()->forProperty($property, $templateVersion)->published()->create();
-    addAlwaysAiRule($live, 'keep replies short and kind', 2)->update(['key' => $editable->key]);
-    $wedding = AiRule::factory()->for($live, 'version')->forQuestion('asks about weddings')->create(['position' => 3]);
-    startAiRuleAt(addAiRuleBlock($wedding, AiRuleBlockKind::Step, 'hand over'));
-
-    return ['property' => $property, 'template' => $template, 'locked' => $locked, 'editable' => $editable, 'live' => $live];
-}
-
-/**
- * A new Always rule as the canvas sends it: one Step.
- *
- * @return array<string, mixed>
- */
-function newAlwaysAiCanvasRule(string $wording): array
-{
-    return [
-        'key' => (string) Str::uuid(),
-        'trigger' => 'always',
-        'question' => null,
-        'is_locked' => true,
-        'blocks' => [['ref' => 'new-step', 'kind' => 'step', 'name' => 'Step', 'wording' => $wording, 'tool' => null, 'needs' => null, 'x' => 0, 'y' => 0]],
-        'arrows' => [['from' => null, 'exit' => 'start', 'to' => 'new-step']],
-    ];
-}
-
-function aiRulesAdmin(): User
-{
-    return User::factory()->admin()->withTwoFactor()->create();
-}
 
 test('the first save makes a draft on the same template version, keeps each rule in place and puts a new rule last', function () {
     ['property' => $property, 'live' => $live] = propertyOnResortAiRules();
