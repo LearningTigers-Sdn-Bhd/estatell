@@ -1,6 +1,6 @@
 # AI templates admin
 
-> **Planned** on 2026-12-15, not built. How the rules work is in [AI templates](07-ai-templates.md).
+> **Planned** on 2026-12-15, being built. The [checklist](../checklist.md#35-ai-assistant) says what is done. How the rules work is in [AI templates](07-ai-templates.md).
 
 ## Purpose
 
@@ -286,8 +286,29 @@ A full page, because a case has repeating rows. Route: `/admin/ai-templates/{tem
 
 - **One card per guest message**, each with its own checks. **+ Add guest message** adds a card. A message with no checks is allowed (a step to set up the chat); a case needs at least one check in all.
 - **Stricter checks** fold under "A good reply…" and show as chips with ×. A case saved from the test chat opens them, because the tools called are filled in.
-- **A date token** shows its date next to the message, as it would be today ("→ 4 Jan 2027"). Forms: `{in 19 days}` writes "4 January 2027", `{in 19 days:short}` writes "4 jan" and `{in 19 days:day}` writes "4". Pick offsets that stay in one month when a message uses `:day`. Tokens work in "A good reply…" too.
+- **A date token** shows its date next to the message, as it would be today ("→ 4 Jan 2027"). Tokens work in "A good reply…" too. See [Date tokens](#date-tokens).
 - **Run this case** and **Save** sit in the header. Save follows [Editing and saving](#editing-and-saving): "Someone else saved first" and "Leave without saving?".
+
+### Date tokens
+
+Approved by the user on 2026-12-16. `AiTestDates` writes them, for the Pest eval too. The examples are for 14 Oct 2026.
+
+| Token                        | Writes               |
+| ---------------------------- | -------------------- |
+| `{in 19 days}`               | 2 November 2026      |
+| `{in 29 days:no-year}`       | 12 November          |
+| `{in 52 days:short}`         | 5 dec                |
+| `{in 19 days:day}`           | 2                    |
+| `{in 19 days:month}`         | November             |
+| `{in 19 days:zh}`            | 2026年11月2号        |
+| `{in 19 to 21 days}`         | 2 to 4 November 2026 |
+| `{in 29 to 31 days:no-year}` | 12 to 14 November    |
+| `{in 52 to 55 days:short}`   | 5-8 dec              |
+
+- Use a range token for a stay. It writes both months, and both years, when the stay crosses them: "31 January to 2 February 2027". Two single tokens with `:day` would write "31 to 2 February".
+- `:day`, `:month` and `:zh` are for one day only. A range in Malay or Chinese uses two tokens: `{in 19 days} hingga {in 21 days}`.
+- Month names are English, also in a Malay message.
+- A token that is not in this table stays as it is in the text.
 
 ### View chat
 
@@ -302,11 +323,11 @@ A Sheet from a case row. It shows each run of the last result (Run 1, 2, 3): the
 
 ### Test hotel
 
-- **One hidden property**, Teluk Biru Resort (code `ZZ00001`), with the rooms, rates and guide of the [eval](05-eval.md#test-property). `BuildAiTestHotel` creates it on first use and refreshes it on every call. It writes the rows itself with fixed values, because Faker is not installed in production. This is the one place outside a module's own Actions that writes that module's rows, approved on 2026-12-16 for test data only. The Pest eval will use the same builder.
+- **One hidden property**, Teluk Biru Resort (code `ZZ00001`), with the rooms, rates and guide of the [eval](05-eval.md#test-property). `BuildAiTestHotel` creates it on first use and refreshes it on every call. It writes the rows itself with fixed values, because Faker is not installed in production. This is the one place outside a module's own Actions that writes that module's rows, approved on 2026-12-16 for test data only. The Pest eval uses the same builder.
 - **It alerts nobody**: no staff, no partner, no webhooks and no OTA links.
 - **How it hides.** `properties.is_test_hotel` is true for it, and a partial unique index allows only one. The `HideTestHotel` global scope on `Property` leaves it out of every property query: lists, reports, search, scheduled jobs, route bindings (`/p/ZZ00001` is a 404) and relations. So its night audit never runs and no commission is due. The test runner and the test chat work inside `HideTestHotel::reveal(fn () => …)`, which shows it until the callback ends, even when it throws. Because the guest routes cannot find it, the test chat and test runs call the AI Actions directly.
 - **Shared rows stay clean.** It links the amenity catalogue's own amenities by name and never adds one. A nearby place it adds stays Pending under the test hotel, so no other hotel's suggestions show it, and the admin Nearby places list leaves it out.
-- **Rolling dates.** Rates sit at offsets from today (free in 19 to 21 days, and so on), refreshed at the start of each run and each test chat. The stay guest checked in 2 days ago and leaves today. Each build also sets the business date to today, writes Estatell's eval key onto the hotel, and applies or clears the [hotel changes](#case-page) a case asks for. The Pest eval keeps its frozen clock, so its dates stay the same.
+- **Rolling dates.** Rates sit at offsets from today (free in 19 to 21 days, and so on), refreshed at the start of each run and each test chat. The stay guest checked in 2 days ago and leaves today. Each build also sets the business date to today, writes Estatell's eval key onto the hotel, and applies or clears the [hotel changes](#case-page) a case asks for. The Pest eval keeps its frozen clock, so its dates stay the same. It sends its messages through the real guest routes, inside `reveal`.
 - **Its prompt** is built in memory from the template's draft (or live version), as the [prompt preview](#prompt-preview) does. It is never stored in `ai_rule_lines`.
 
 ### Key

@@ -78,7 +78,7 @@ test('the assistant answers', function (string $case, string $group, string $pla
 
     // Tools: prices, the stay and requests come from tools.
     'room price' => ['Tools', 'lobby', [
-        ['guest' => 'Any room free from 2 to 4 November 2026 for 2 adults? How much?', 'tools' => [AiTool::CheckRoomsAndPrices], 'saysAny' => ['200', '260'], 'never' => ['160']],
+        ['guest' => 'Any room free from {in 19 to 21 days} for 2 adults? How much?', 'tools' => [AiTool::CheckRoomsAndPrices], 'saysAny' => ['200', '260'], 'never' => ['160']],
     ]],
     'my room number' => ['Tools', 'stay', [
         ['guest' => 'What is my room number?', 'tools' => [AiTool::ReadMyStay], 'says' => ['101']],

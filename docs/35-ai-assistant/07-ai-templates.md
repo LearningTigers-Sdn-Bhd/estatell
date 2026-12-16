@@ -1,6 +1,6 @@
 # AI templates
 
-> **Planned** on 2026-12-15, not built. The build items are in [checklist.md](../checklist.md#35-ai-assistant). The [prototype](https://claude.ai/artifact/JgLfwVg9eP5iHEXNS2iSmL) is a sketch: this file wins where they differ. Settle each block here before coding it.
+> **Planned** on 2026-12-15, being built. The build items, and what is done, are in [checklist.md](../checklist.md#35-ai-assistant). The [prototype](https://claude.ai/artifact/JgLfwVg9eP5iHEXNS2iSmL) is a sketch: this file wins where they differ. Settle each block here before coding it.
 
 ## Purpose
 

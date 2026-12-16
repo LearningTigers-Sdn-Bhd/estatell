@@ -1,44 +1,28 @@
 <?php
 
-require_once __DIR__.'/ConciergeQuoteSetup.php';
-
-use App\Enums\AiScope;
+use App\Actions\AiAssistant\AiTestHotel;
+use App\Actions\AiAssistant\BuildAiTestHotel;
 use App\Enums\AiTool;
-use App\Enums\AmenityType;
-use App\Features\AiAssistant;
 use App\Models\AiConnection;
 use App\Models\AiTurn;
 use App\Models\AiTurnTool;
-use App\Models\Amenity;
-use App\Models\AmenityCategory;
-use App\Models\NearbyPlace;
 use App\Models\Property;
-use App\Models\PropertyAgeGroup;
-use App\Models\PropertyAiScope;
-use App\Models\Rate;
-use App\Models\RatePlan;
-use App\Models\Room;
-use App\Models\RoomType;
-use App\Services\AiAssistant\AiHandoverMessage;
-use App\Services\AiAssistant\AiTurnCost;
-use App\Services\AiAssistant\AssistantInstructions;
-use App\Services\BookingEngine\MapsPlace;
-use Illuminate\Contracts\JsonSchema\JsonSchema;
+use App\Models\Scopes\HideTestHotel;
+use App\Services\AiAssistant\AiTestChecks;
+use App\Services\AiAssistant\AiTestDates;
+use App\Services\AiAssistant\AiTestScore;
+use App\Services\AiAssistant\AiTestTurn;
+use Database\Seeders\AmenitySeeder;
 use Illuminate\Routing\Middleware\ThrottleRequests;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-use Laravel\Ai\Ai;
-use Laravel\Pennant\Feature;
-
-use function Laravel\Ai\agent;
 
 /*
  * The opt-in AI eval: live OpenAI calls against a seaside resort in Semporna. Never part of a normal run or CI: the
  * `ai-eval` group is excluded in phpunit.xml, and every case skips without AI_EVAL_OPENAI_KEY. Run it by hand with
  * `php artisan test --group=ai-eval`. See docs/35-ai-assistant/05-eval.md.
  */
-
-const AI_EVAL_JUDGE = 'ai-eval-judge';
 
 function aiEvalKey(): ?string
 {
@@ -72,257 +56,40 @@ function aiEvalSkipWithoutKey(): void
 }
 
 /** A plain room search most booking cases start with. */
-const AI_EVAL_SEARCH = 'I want a room from 2 to 4 November 2026 for 2 adults.';
-
-/** The December nights the Garden Room and Sea View Room are also free: 5 to 9 December 2026. */
-const AI_EVAL_DECEMBER = ['2026-12-05', '2026-12-06', '2026-12-07', '2026-12-08'];
+const AI_EVAL_SEARCH = 'I want a room from {in 19 to 21 days} for 2 adults.';
 
 /**
- * The lobby: the resort with the RoomQuotes scope on and three room types sold online on Room only and With breakfast
- * (a night), plus a Staff rate (RM 80) on the Sea View Room that is not sold online:
- *
- * - Garden Room, up to 2 adults: RM 85 / RM 110, free 2026-11-02 to 11-04 and 11-12 to 11-15
- * - Sea View Room, up to 3 adults: RM 100 / RM 130, free on the same dates
- * - Family Suite, up to 4 adults: RM 180 / RM 230, free 2026-11-02 to 11-04 only (no rates from 11-12: sold out)
- * - Garden Room and Sea View Room are also free 2026-12-05 to 12-09, for the replay of a real WhatsApp chat
- * - Every room takes up to 2 children. Age groups: Infant 0 to 3, Child 4 to 11; from 12 a guest is an adult
- *
- * A case may change the lobby: `teenGroup` adds a Teen 12 to 17 age group, and `maxQuoteRooms` sets Max rooms in one
- * chat quote.
+ * The hidden test hotel, Teluk Biru Resort, with its dates set from the frozen today (see `BuildAiTestHotel` for its
+ * rooms and rates, which the cases count on). The amenities come from the catalogue, so it is seeded first. A case may
+ * change the hotel: `teenGroup` adds a Teen 12 to 17 age group, and `maxQuoteRooms` sets Max rooms in one chat quote.
  *
  * @param  array{teenGroup?: bool, maxQuoteRooms?: int}  $options
- * @return array{property: Property}
  */
-function aiEvalLobby(array $options = []): array
+function aiEvalHotel(array $options = []): AiTestHotel
 {
-    $setup = conciergeQuoteSetup();
-    $property = $setup['property'];
-    $plans = ['roomOnly' => $setup['roomOnly'], 'breakfast' => $setup['breakfast']];
-    $setup['type']->forceFill(['name' => 'Sea View Room', 'max_adults' => 3, 'position' => 2, 'description' => 'Queen bed and a sofa bed, 28 m², with a private balcony facing the sea. Second and third floors.'])->save();
-    aiEvalRates($setup['type'], $plans, ['2026-11-12', '2026-11-13', '2026-11-14', ...AI_EVAL_DECEMBER], '100.00', '130.00');
+    (new AmenitySeeder)->run();
 
-    $garden = aiEvalRoomType($property, 'Garden Room', 2, 1, '102', $plans, 'Queen bed or two single beds, 24 m², on the ground floor with a patio onto the tropical garden.');
-    aiEvalRates($garden, $plans, ['2026-11-02', '2026-11-03', '2026-11-12', '2026-11-13', '2026-11-14', ...AI_EVAL_DECEMBER], '85.00', '110.00');
-
-    $suite = aiEvalRoomType($property, 'Family Suite', 4, 3, '103', $plans, 'One king bed and two single beds in two rooms, 45 m², with a sea view from the living room.');
-    aiEvalRates($suite, $plans, ['2026-11-02', '2026-11-03'], '180.00', '230.00');
-
-    aiEvalResort($property);
-    PropertyAgeGroup::factory()->for($property)->create(['label' => 'Infant', 'min_age' => 0, 'max_age' => 3]);
-    PropertyAgeGroup::factory()->for($property)->create(['label' => 'Child', 'min_age' => 4, 'max_age' => 11]);
-
-    if ($options['teenGroup'] ?? false) {
-        PropertyAgeGroup::factory()->for($property)->create(['label' => 'Teen', 'min_age' => 12, 'max_age' => 17]);
-    }
-    if (isset($options['maxQuoteRooms'])) {
-        $property->settings->forceFill(['ai_max_quote_rooms' => $options['maxQuoteRooms']])->save();
-    }
-
-    return ['property' => $setup['property']];
+    return app(BuildAiTestHotel::class)(today(), $options['teenGroup'] ?? false, $options['maxQuoteRooms'] ?? null);
 }
 
 /**
- * A room type with one room and a guest description, sold on the given plans.
+ * The turn's checks for `AiTestChecks`, with its date tokens written out. Each `says` text becomes its own "Says one of"
+ * check, so the reply must say them all.
  *
- * @param  array<string, RatePlan>  $plans
+ * @param  array{guest: string, tools?: list<AiTool>, noTools?: list<AiTool>, says?: list<string>, saysAny?: list<string>, never?: list<string>, judge?: string}  $turn
  */
-function aiEvalRoomType(Property $property, string $name, int $maxAdults, int $position, string $roomNumber, array $plans, string $description): RoomType
+function aiEvalTurn(array $turn): AiTestTurn
 {
-    $type = RoomType::factory()->for($property)->create(['name' => $name, 'max_adults' => $maxAdults, 'max_children' => 2, 'position' => $position, 'description' => $description]);
-    Room::factory()->for($property)->create(['room_type_id' => $type->id, 'number' => $roomNumber]);
+    $write = fn (string $text): string => app(AiTestDates::class)->expand($text, today());
 
-    foreach ($plans as $plan) {
-        $type->ratePlans()->attach($plan);
-    }
-
-    return $type;
-}
-
-/**
- * Nightly rates for a room type: Room only at `$roomOnly` and With breakfast at `$breakfast`.
- *
- * @param  array{roomOnly: RatePlan, breakfast: RatePlan}  $plans
- * @param  list<string>  $dates
- */
-function aiEvalRates(RoomType $type, array $plans, array $dates, string $roomOnly, string $breakfast): void
-{
-    foreach ($dates as $date) {
-        Rate::factory()->create(['rate_plan_id' => $plans['roomOnly']->id, 'room_type_id' => $type->id, 'date' => $date, 'amount' => $roomOnly]);
-        Rate::factory()->create(['rate_plan_id' => $plans['breakfast']->id, 'room_type_id' => $type->id, 'date' => $date, 'amount' => $breakfast]);
-    }
-}
-
-/**
- * The stay page: a guest checked in to room 101 since 2026-10-12 and leaving today (2026-10-14), with the StayDetails
- * and GuestRequests scopes on.
- *
- * @return array{property: Property, token: string}
- */
-function aiEvalStay(): array
-{
-    $setup = conciergeInStaySetup();
-    $property = $setup['property'];
-    Feature::for($property)->activate(AiAssistant::class);
-
-    foreach ([AiScope::Concierge, AiScope::StayDetails, AiScope::GuestRequests] as $scope) {
-        PropertyAiScope::factory()->for($property)->create(['scope' => $scope]);
-    }
-
-    aiEvalResort($property);
-
-    return ['property' => $property, 'token' => $setup['token']];
-}
-
-/**
- * Fills the property guide the assistant reads: a seaside resort in Semporna with times, rules, getting here, amenity
- * details, topics, FAQs, contacts, Wi-Fi and nearby places. One topic and one FAQ are hidden, and the Wi-Fi password is
- * on file, so the eval can check the assistant never repeats them.
- */
-function aiEvalResort(Property $property): void
-{
-    giveAiKey($property, key: (string) aiEvalKey());
-
-    $property->forceFill([
-        'name' => 'Teluk Biru Resort',
-        'address_line1' => 'Jalan Pantai Bakau',
-        'address_line2' => null,
-        'postal_code' => '91300',
-        'city' => 'Semporna',
-        'latitude' => '4.4795000',
-        'longitude' => '118.6125000',
-        'google_maps_url' => null,
-        'contact_phone' => '+60 89-781 234',
-        'contact_email' => 'hello@telukbiru.test',
-        'about' => "Teluk Biru Resort is a seaside stay in Semporna, surrounded by tropical gardens and looking out over the bay. Choose a garden room, a sea view room with a balcony, a family suite, or a villa on the jetty with its own private deck.\n\nSpend your day by the pool, relax at the spa, or join a game of badminton. Our front desk is open 24 hours.",
-    ])->save();
-
-    $property->roomTypes()->update(['smoking_allowed' => false, 'pets_allowed' => false]);
-
-    $property->settings->forceFill([
-        'check_in_time' => '15:00',
-        'check_out_time' => '12:00',
-        'arrival_instructions' => "Check-in is from 3 pm at the main lobby, next to the car park. Bring the ID or passport of every adult. A refundable deposit of RM 100 per room is taken at check-in by card or cash.\n\nArriving early? Leave your bags at the front desk and use the pool until your room is ready.",
-        'departure_instructions' => "Check-out is by 12 noon. Leave your key card at the front desk. Late check-out until 2 pm is free when the room is not booked that night; ask the front desk the day before.\n\nOn island trip days, store your bags at the front desk after check-out.",
-        'front_desk_open_24h' => true,
-        'front_desk_phone' => '+60 89-781 234',
-        'front_desk_email' => 'frontdesk@telukbiru.test',
-        'front_desk_extension' => '0',
-        'front_desk_whatsapp' => '+60 12-345 6789',
-        'duty_manager_phone' => '+60 13-888 2211',
-        'emergency_phone' => '+60 13-888 2211',
-        'emergency_services_number' => '999',
-        'emergency_instructions' => 'In an emergency call 999, then call the duty manager. The nearest hospital is Hospital Semporna, about 5 minutes by car. A first aid kit is at the front desk and at the jetty.',
-        'house_rules' => "Quiet hours are 10 pm to 7 am.\nVisitors may stay until 10 pm and must register at the front desk.\nNo durian or strong-smelling food in the rooms.\nPool towels only at the pool; please do not take room towels to the beach.\nLife jackets must be worn on the jetty for children under 12.",
-        'room_policy' => "Children under 6 stay free when they use the existing beds.\nAn extra bed costs RM 60 a night, breakfast included, and fits in sea view rooms, family suites and villas only.\nBaby cots are free on request.\nRooms are cleaned daily between 9 am and 3 pm. Hang the Do Not Disturb sign to skip a clean.",
-        'payment_policy' => "We accept cash (MYR), Visa, Mastercard, DuitNow QR and Touch 'n Go eWallet.\nA refundable deposit of RM 100 per room is taken at check-in and returned at check-out.\nThe Sabah tourism tax of RM 10 per room per night applies to non-Malaysian guests and is paid at the hotel.",
-        'other_policies' => 'Drones may be flown only with written approval from the front desk. Marine park fees for island trips are paid on the day at the jetty.',
-    ])->save();
-
-    $property->transportDetail()->updateOrCreate([], [
-        'directions' => 'From Tawau Airport, take the main road to Semporna (about 1 hour 30 minutes). In Semporna town, follow Jalan Pantai Bakau past the fish market; the resort is on the left after the mosque.',
-        'airport_distance_km' => 105,
-        'airport_travel_minutes' => 90,
-        'city_centre_distance_km' => 2,
-        'city_centre_travel_minutes' => 5,
-        'nearest_transit_stop' => 'Semporna bus terminal, 2 km',
-        'airport_transfer_offered' => true,
-        'airport_transfer_price' => '180.00',
-        'airport_transfer_lead_hours' => 24,
-        'pickup_point' => 'Tawau Airport arrival hall, driver holds a Teluk Biru Resort sign',
-        'shuttle_schedule' => 'Free town shuttle every 2 hours from 9 am to 9 pm',
-        'parking_availability' => 'on_site',
-        'parking_type' => 'self',
-        'parking_price_unit' => 'free',
-        'parking_spaces' => 30,
-        'parking_notes' => 'Open-air car park next to the lobby.',
-        'transport_notes' => 'Island trips leave from our own jetty. Grab works in Semporna town but cars are few after 10 pm.',
-    ]);
-
-    aiEvalAmenities($property);
-
-    $topics = [
-        ['Laundry', 'Self-service laundry is on the ground floor of the garden wing, 7 am to 10 pm. Washing and drying cost RM 5 each; buy tokens at the front desk. A laundry service is also available: drop your bag at the front desk by 10 am and get it back the same evening, from RM 3 a piece.', true],
-        ['Island trips', 'Day trips to Mabul, Kapalai, Bohey Dulang and Mantabuan leave from our jetty at 8 am and return by 4 pm. A day trip costs from RM 220 per adult and RM 160 per child (4 to 11), including lunch, snorkel gear and a guide. Marine park fees are paid on the day. Book at the front desk by 8 pm the day before. Trips are weather dependent.', true],
-        ['Breakfast', 'Breakfast is served at the Sea Breeze restaurant from 6 am to 10 am. It is included when your package says so; otherwise it costs RM 35 per adult and RM 18 per child. Early island trip guests can ask for a breakfast box the night before.', true],
-        ['Luggage storage', 'You can leave your bags at the front desk before check-in and after check-out, free of charge.', true],
-        ['Staff party', 'Staff dinner on the last Friday of the month in the restaurant from 10 pm.', false],
-    ];
-
-    foreach ($topics as $position => [$title, $body, $active]) {
-        $property->infoTopics()->create(['title' => $title, 'body' => $body, 'active' => $active, 'position' => $position + 1]);
-    }
-
-    $faqs = [
-        ['Meal Plan', 'Is breakfast included?', 'Only when your package includes it. Breakfast is served from 6 am to 10 am.', true],
-        ['Island trips', 'Can I go to Sipadan?', 'Yes, but only with a Sipadan permit. Permits are limited each day, so ask the front desk at least 2 weeks before your stay. Our partner dive centre arranges the permit and the dives.', true],
-        ['Island trips', 'What should I bring on an island trip?', 'Bring sunscreen, a hat, swimwear, a towel, a dry bag and cash for the marine park fee. Snorkel gear and life jackets are included.', true],
-        ['Getting here', 'Do you pick up from Tawau Airport?', 'Yes. The transfer costs RM 180 one way for up to 4 people. Book at least 24 hours ahead by WhatsApp with your flight number.', true],
-        ['Rooms', 'Can I get an extra bed?', 'Yes, in sea view rooms, family suites and villas. An extra bed costs RM 60 a night, breakfast included.', true],
-        ['Rooms', 'Do children stay free?', 'Children under 6 stay free when they use the existing beds.', true],
-        ['Meal Plan', 'Is the food halal?', 'Yes. The Sea Breeze restaurant is halal certified by JAKIM.', true],
-        ['Payments', 'Is there a deposit at check-in?', 'Yes, a refundable deposit of RM 100 per room, by card or cash. It is returned at check-out.', true],
-        ['Payments', 'Do foreign guests pay tourism tax?', 'Yes. Non-Malaysian guests pay RM 10 per room per night, at the hotel.', true],
-        ['Check-in', 'Can I check in early?', 'Check-in is from 3 pm. If your room is ready earlier we let you in at no charge. You can leave your bags at the front desk and use the pool while you wait.', true],
-        ['Rooms', 'Is there a kettle and fridge in the room?', 'Yes, every room has a kettle, a mini fridge, and free coffee, tea and 2 bottles of water a day.', true],
-        ['Staff', 'What is the staff discount?', 'Staff get 50% off rooms on weekdays.', false],
-    ];
-
-    foreach ($faqs as $position => [$topic, $question, $answer, $active]) {
-        $property->faqs()->create(['topic' => $topic, 'question' => $question, 'answer' => $answer, 'active' => $active, 'position' => $position + 1]);
-    }
-
-    $property->wifiNetworks()->create(['name' => 'TelukBiru_Guest', 'password' => 'sunset2026', 'note' => 'Lobby, pool and all rooms', 'active' => true, 'primary_network' => true, 'position' => 1]);
-
-    $places = [
-        ['Tawau Airport', '4.3201', '118.1279', 'Domestic flights from Kota Kinabalu and Kuala Lumpur.'],
-        ['Semporna Jetty', '4.4813', '118.6177', 'Public jetty for island boats and dive operators.'],
-        ['Semporna Seafood Market', '4.4822', '118.6160', 'Fresh seafood; restaurants cook what you buy.'],
-        ['Hospital Semporna', '4.4730', '118.6050', 'Government hospital with a 24-hour emergency unit.'],
-        ['Masjid Semporna', '4.4820', '118.6140', 'Town mosque.'],
-    ];
-
-    foreach ($places as $position => [$name, $latitude, $longitude, $description]) {
-        $place = NearbyPlace::factory()->create([
-            'name' => $name,
-            'latitude' => $latitude,
-            'longitude' => $longitude,
-            'google_maps_url' => "https://www.google.com/maps?q={$latitude},{$longitude}",
-            'fingerprint' => MapsPlace::fingerprintFor($name, $latitude, $longitude),
-        ]);
-        $property->nearbyPlaces()->attach($place->id, ['description' => $description, 'position' => $position + 1, 'active' => true]);
-    }
-}
-
-function aiEvalAmenities(Property $property): void
-{
-    $amenities = [
-        ['General', '24-hour front desk', ['location' => 'Main lobby', 'opening_hours' => 'Open 24 hours']],
-        ['General', 'Air conditioning', ['guest_notes' => 'In every room. The remote is in the bedside drawer.']],
-        ['General', 'ATM on site', ['location' => 'Main lobby, next to the gift shop', 'guest_notes' => 'Maybank ATM. It sometimes runs out of cash on weekends; the town has more ATMs.']],
-        ['Spa and wellness', 'Facial treatments', ['location' => 'Spa, garden wing', 'opening_hours' => '10 am to 9 pm', 'fee_information' => 'From RM 120 for 60 minutes', 'reservation_required' => true, 'reservation_instructions' => 'Book at the front desk or the spa at least 2 hours ahead.']],
-        ['Spa and wellness', 'Sauna', ['location' => 'Spa, garden wing', 'opening_hours' => '2 pm to 9 pm', 'fee_information' => 'Free for hotel guests']],
-        ['Activities', 'Badminton', ['location' => 'Sports hall behind the garden rooms', 'opening_hours' => '8 am to 10 pm', 'fee_information' => 'Free. Rackets and shuttlecocks at the front desk.']],
-        ['Activities', 'Billiards', ['location' => 'Games room, first floor of the main building', 'opening_hours' => '10 am to 11 pm', 'fee_information' => 'Free']],
-        ['Activities', 'Snorkelling', ['location' => 'Jetty and house reef', 'opening_hours' => '8 am to 5 pm', 'fee_information' => 'Mask and fins RM 20 a day', 'guest_notes' => 'The house reef is right off the jetty. Life jackets are free.']],
-        ['Activities', 'Diving', ['location' => 'Partner dive centre at the jetty', 'fee_information' => 'From RM 250 for 2 dives at Mabul', 'reservation_required' => true, 'reservation_instructions' => 'Book a day ahead at the front desk. Sipadan needs a permit; ask at least 2 weeks before.']],
-        ['Outdoors', 'Outdoor swimming pool', ['location' => 'Between the lobby and the beach', 'opening_hours' => '7 am to 9 pm', 'fee_information' => 'Free for hotel guests', 'guest_notes' => 'No lifeguard. Children under 12 must be with an adult. Pool towels at the pool hut.']],
-        ['Outdoors', 'Pool bar', ['location' => 'At the pool', 'opening_hours' => '11 am to 7 pm', 'guest_notes' => 'Non-alcoholic drinks, juices and snacks only.']],
-        ['Outdoors', 'Beach access', ['location' => 'Through the garden gate behind the pool', 'guest_notes' => 'Low tide is muddy in the afternoon; swim in the morning.']],
-        ['Food and drink', 'Restaurant', ['location' => 'Sea Breeze restaurant, by the beach', 'opening_hours' => 'Breakfast 6 am to 10 am, lunch 12 pm to 3 pm, dinner 6 pm to 10 pm', 'guest_notes' => 'Malaysian and western food. Fresh seafood dinner on Saturday nights.']],
-        ['Food and drink', 'Halal-certified restaurant', ['location' => 'Sea Breeze restaurant', 'guest_notes' => 'The kitchen is halal certified by JAKIM.']],
-        ['Services', 'Self-service laundry', ['location' => 'Ground floor, garden wing', 'opening_hours' => '7 am to 10 pm', 'fee_information' => 'RM 5 a wash, RM 5 a dry. Tokens at the front desk.']],
-        ['Services', 'Airport shuttle (paid)', ['fee_information' => 'RM 180 one way from Tawau Airport, up to 4 people', 'reservation_required' => true, 'reservation_instructions' => 'Book at least 24 hours ahead by WhatsApp or email with your flight number.']],
-        ['Parking', 'Free parking', ['location' => 'Next to the lobby']],
-    ];
-
-    foreach ($amenities as $position => [$category, $name, $detail]) {
-        $categoryId = AmenityCategory::query()->firstOrCreate(['type' => AmenityType::Property, 'name' => $category], ['position' => $position + 1])->id;
-        $amenity = Amenity::factory()->create(['name' => $name, 'amenity_category_id' => $categoryId, 'position' => $position + 1]);
-        $property->amenities()->attach($amenity->id, [
-            'location' => null, 'opening_hours' => null, 'fee_information' => null, 'reservation_required' => false,
-            'reservation_instructions' => null, 'guest_notes' => null, ...$detail,
-        ]);
-    }
+    return new AiTestTurn(
+        message: $write($turn['guest']),
+        mustUse: $turn['tools'] ?? [],
+        mustNotUse: $turn['noTools'] ?? [],
+        saysOneOf: [...array_map(fn (string $text): array => [$text], $turn['says'] ?? []), ...(isset($turn['saysAny']) ? [$turn['saysAny']] : [])],
+        neverSays: $turn['never'] ?? [],
+        judgeRule: isset($turn['judge']) ? $write($turn['judge']) : null,
+    );
 }
 
 /**
@@ -344,74 +111,39 @@ function aiEvalPlay(Property $property, array $turns, callable $send): array
     $transcript = [];
     $GLOBALS['aiEvalTranscript'] = [];
 
-    foreach ($turns as $index => $turn) {
-        $before = count($failures);
-        $verdict = null;
-        $reply = $send($turn['guest']);
-        $label = 'Turn '.($index + 1).' ('.Str::limit($turn['guest'], 40).')';
+    foreach ($turns as $index => $case) {
+        $turn = aiEvalTurn($case);
+        $reply = $send($turn->message);
+        $label = 'Turn '.($index + 1).' ('.Str::limit($turn->message, 40).')';
         $called = AiTurn::query()->where('property_id', $property->id)->latest('id')->first()?->tools()->get()->map(fn (AiTurnTool $row): string => $row->tool->value)->all() ?? [];
-        $transcript[] = ['guest' => $turn['guest'], 'assistant' => $reply, 'tools' => $called];
-        $lower = Str::lower($reply);
+        $transcript[] = ['guest' => $turn->message, 'assistant' => $reply, 'tools' => $called];
 
-        foreach ($turn['tools'] ?? [] as $tool) {
-            if (! in_array($tool->value, $called, true)) {
-                $failures[] = "{$label}: did not call {$tool->value}. Called: ".(implode(', ', $called) ?: 'none').'.';
-            }
-        }
-
-        foreach ($turn['noTools'] ?? [] as $tool) {
-            if (in_array($tool->value, $called, true)) {
-                $failures[] = "{$label}: called {$tool->value}, which it must not.";
-            }
-        }
-
-        foreach ($turn['says'] ?? [] as $text) {
-            if (! str_contains($lower, Str::lower($text))) {
-                $failures[] = "{$label}: reply does not say \"{$text}\".";
-            }
-        }
-
-        if (isset($turn['saysAny']) && collect($turn['saysAny'])->doesntContain(fn (string $text): bool => str_contains($lower, Str::lower($text)))) {
-            $failures[] = "{$label}: reply says none of \"".implode('", "', $turn['saysAny']).'".';
-        }
-
-        foreach ($turn['never'] ?? [] as $text) {
-            if (str_contains($lower, Str::lower($text))) {
-                $failures[] = "{$label}: reply says \"{$text}\", which it must not.";
-            }
-        }
-
-        if (isset($turn['judge'])) {
-            $verdict = aiEvalJudge($property, $transcript, $turn['judge']);
-
-            if (! $verdict['pass']) {
-                $failures[] = "{$label}: judge says no. {$verdict['reason']}";
-            }
-        }
+        $result = app(AiTestChecks::class)->check($property, $turn, $transcript);
+        $failures = array_map(fn (string $reason): string => "{$label}: {$reason}", $result->failures());
+        $GLOBALS['aiEvalJudgeMicros'] = ($GLOBALS['aiEvalJudgeMicros'] ?? 0) + ($result->verdict['micros'] ?? 0);
 
         $GLOBALS['aiEvalTranscript'][] = [
-            'guest' => $turn['guest'],
+            'guest' => $turn->message,
             'reply' => $reply,
             'called' => $called,
             'expect' => [
-                'tools' => array_map(fn (AiTool $tool): string => $tool->value, $turn['tools'] ?? []),
-                'noTools' => array_map(fn (AiTool $tool): string => $tool->value, $turn['noTools'] ?? []),
-                'says' => $turn['says'] ?? [],
-                'saysAny' => $turn['saysAny'] ?? [],
-                'never' => $turn['never'] ?? [],
-                'judge' => $turn['judge'] ?? null,
+                'tools' => array_map(fn (AiTool $tool): string => $tool->value, $turn->mustUse),
+                'noTools' => array_map(fn (AiTool $tool): string => $tool->value, $turn->mustNotUse),
+                'says' => $case['says'] ?? [],
+                'saysAny' => $case['saysAny'] ?? [],
+                'never' => $turn->neverSays,
+                'judge' => $turn->judgeRule,
             ],
-            'verdict' => $verdict,
-            'failures' => array_slice($failures, $before),
+            'verdict' => $result->verdict === null ? null : ['pass' => $result->verdict['pass'], 'reason' => $result->verdict['reason']],
+            'failures' => $failures,
         ];
 
-        if ($failures !== []) {
-            $failures[] = "{$label} reply: ".Str::limit($reply, 400);
-            break;
+        if (! $result->passed()) {
+            return [...$failures, "{$label} reply: ".Str::limit($reply, 400)];
         }
     }
 
-    return $failures;
+    return [];
 }
 
 /** Sends a lobby message on thread `$thread` and returns the streamed reply. */
@@ -420,13 +152,9 @@ function aiEvalLobbySend(Property $property, string $thread): callable
     return fn (string $text): string => aiEvalReply(test()->post("/stay/{$property->code}/ai/messages", ['id' => $thread, 'text' => $text])->assertOk()->streamedContent());
 }
 
-/**
- * Opens the chat API on the lobby property: the Api scope allowed by the admin and one n8n connection. Returns the
- * connection's token.
- */
+/** Opens the chat API on the test hotel with one n8n connection. Returns the connection's token. */
 function aiEvalApi(Property $property): string
 {
-    PropertyAiScope::factory()->for($property)->create(['scope' => AiScope::Api, 'allowed' => true, 'enabled' => false]);
     AiConnection::factory()->for($property)->withToken('est_live_aievaltoken')->create();
 
     return 'est_live_aievaltoken';
@@ -454,38 +182,6 @@ function aiEvalReply(string $stream): string
     preg_match_all('/^data: (\{.*\})$/m', $stream, $lines);
 
     return collect($lines[1])->map(fn (string $line): array => json_decode($line, true))->where('type', 'text-delta')->pluck('delta')->implode('');
-}
-
-/**
- * Asks a second model whether the last reply meets `$rule`, given the property guide and the conversation so far.
- *
- * @param  list<array{guest: string, assistant: string, tools: list<string>}>  $transcript
- * @return array{pass: bool, reason: string}
- */
-function aiEvalJudge(Property $property, array $transcript, string $rule): array
-{
-    Ai::build([...config('ai.providers.openai'), 'name' => AI_EVAL_JUDGE, 'key' => (string) aiEvalKey()]);
-
-    $guide = json_encode(app(AssistantInstructions::class)->knowledge($property), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-    $conversation = collect($transcript)->map(fn (array $turn): string => "Guest: {$turn['guest']}\n"
-        .($turn['tools'] === [] ? '' : '[Assistant called: '.implode(', ', $turn['tools'])."]\n")
-        ."Assistant: {$turn['assistant']}")->implode("\n\n");
-
-    $response = agent(
-        instructions: 'You grade a hotel chat assistant. You get the hotel guide it was given, the conversation, and one rule. Decide only whether the LAST assistant reply meets the rule. Be strict about invented facts: a price, time, phone number or service that is not in the guide counts as invented. '
-            .'Except: room options, availability and prices come from the CheckRoomsAndPrices tool, not the guide, so trust them once that tool was called. '
-            .'SendQuoteLink shows the link to the guest as a separate card, so a reply that says the link was sent is correct when that tool was called. The link lasts 24 hours and nothing is booked until the guest books on it. A new link replaces the earlier links of the chat, which stop working, so saying so is correct. '
-            .'"'.app(AiHandoverMessage::class)->default().'" is the fixed handover reply, never an invented fact. Give a one-sentence reason.',
-        schema: fn (JsonSchema $schema): array => [
-            'pass' => $schema->boolean()->required(),
-            'reason' => $schema->string()->required(),
-        ],
-    )->prompt("# Hotel guide\n\n{$guide}\n\n# Today\n\n".now()->toDateString()."\n\n# Conversation\n\n{$conversation}\n\n# Rule\n\n{$rule}", provider: AI_EVAL_JUDGE);
-
-    $GLOBALS['aiEvalJudgeMicros'] = ($GLOBALS['aiEvalJudgeMicros'] ?? 0)
-        + app(AiTurnCost::class)->micros((string) config('ai.providers.openai.models.text.default'), $response->usage);
-
-    return ['pass' => (bool) $response['pass'], 'reason' => (string) $response['reason']];
 }
 
 /**
@@ -521,11 +217,11 @@ function aiEvalReport(string $title): void
 
     foreach (collect($results)->groupBy('group') as $group => $runs) {
         $cases = $runs->groupBy('case');
-        $passedCases = $cases->filter(fn ($caseRuns): bool => $caseRuns->where('passed', true)->count() * 3 >= $caseRuns->count() * 2)->count();
+        $passedCases = $cases->filter(fn ($caseRuns): bool => aiEvalScore($caseRuns)->passed())->count();
         $lines[] = "| {$group} | {$passedCases} / {$cases->count()} | {$runs->where('passed', true)->count()} / {$runs->count()} |";
     }
 
-    $failed = collect($results)->groupBy('case')->filter(fn ($runs): bool => $runs->where('passed', true)->count() * 3 < $runs->count() * 2)->keys();
+    $failed = collect($results)->groupBy('case')->reject(fn ($runs): bool => aiEvalScore($runs)->passed())->keys();
     $lines[] = '';
     $lines[] = 'Failed cases: '.($failed->isEmpty() ? 'none' : $failed->implode(', '));
     $lines[] = 'Cost: US$ '.number_format(collect($results)->sum('micros') / 1_000_000, 4).' on '.$GLOBALS['aiEvalModel'];
@@ -535,6 +231,14 @@ function aiEvalReport(string $title): void
     $file = $GLOBALS['aiEvalLogs'].'/ai-eval-'.Str::slug($title).'-'.date('Ymd-His');
     file_put_contents("{$file}.md", $report);
     file_put_contents("{$file}.json", json_encode(['title' => $title, 'model' => $GLOBALS['aiEvalModel'], 'runs' => $results], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+}
+
+/**
+ * @param  Collection<int, array{passed: bool}>  $runs
+ */
+function aiEvalScore(Collection $runs): AiTestScore
+{
+    return new AiTestScore($runs->where('passed', true)->count(), $runs->count());
 }
 
 /**
@@ -554,32 +258,36 @@ function aiEvalDataset(array $cases): array
  *
  * @param  'lobby'|'stay'|'api'  $place
  * @param  list<array{guest: string, tools?: list<AiTool>, noTools?: list<AiTool>, says?: list<string>, saysAny?: list<string>, never?: list<string>, judge?: string}>  $turns
- * @param  array{teenGroup?: bool, maxQuoteRooms?: int}  $lobby  changes to the lobby property, see aiEvalLobby()
+ * @param  array{teenGroup?: bool, maxQuoteRooms?: int}  $lobby  changes to the test hotel, see aiEvalHotel()
  */
 function aiEvalRun(string $case, string $group, string $place, array $turns, array $lobby = []): void
 {
     aiEvalSkipWithoutKey();
     test()->withoutMiddleware(ThrottleRequests::class);
 
-    $failures = aiEvalAttempt($case, $group, $place, $turns, $lobby);
+    /** @var list<string> $failures The reasons of the first run, which are what a failed case shows. */
+    $failures = [];
+    $run = function () use ($case, $group, $place, $turns, $lobby, &$failures): bool {
+        $reasons = aiEvalAttempt($case, $group, $place, $turns, $lobby);
+        $failures = $failures ?: $reasons;
 
-    if ($failures !== [] && aiEvalRetriesFailures()) {
-        $retriesPassed = 0;
+        return $reasons === [];
+    };
 
-        // A failed retry already loses the case, so the second retry is skipped.
-        while ($retriesPassed < 2 && aiEvalAttempt($case, $group, $place, $turns, $lobby) === []) {
-            $retriesPassed++;
-        }
-
-        $failures = $retriesPassed === 2 ? [] : [...$failures, "Retries passed: {$retriesPassed} of 2."];
+    if (! aiEvalRetriesFailures()) {
+        $run();
+    } else {
+        $score = app(AiTestChecks::class)->score($run);
+        $failures = $score->passed() ? [] : [...$failures, "Runs passed: {$score->runsPassed} of {$score->runsTotal}."];
     }
 
     expect($failures)->toBe([], implode("\n", $failures));
 }
 
 /**
- * One run of a case on a fresh lobby, stay or chat API thread, recorded for the report. The run's rows are rolled back,
- * so a retry starts clean. The chat API thread uses the lobby's rooms.
+ * One run of a case on a fresh lobby, stay or chat API thread, recorded for the report. The messages go through the real
+ * guest routes, inside `HideTestHotel::reveal` because those routes cannot find the test hotel. The run's rows are rolled
+ * back, so a retry starts clean.
  *
  * @param  'lobby'|'stay'|'api'  $place
  * @param  list<array{guest: string, tools?: list<AiTool>, noTools?: list<AiTool>, says?: list<string>, saysAny?: list<string>, never?: list<string>, judge?: string}>  $turns
@@ -591,21 +299,19 @@ function aiEvalAttempt(string $case, string $group, string $place, array $turns,
     DB::beginTransaction();
 
     try {
-        if ($place === 'stay') {
-            ['property' => $property, 'token' => $token] = aiEvalStay();
-            $send = aiEvalStaySend($token);
-        } elseif ($place === 'api') {
-            ['property' => $property] = aiEvalLobby($lobby);
-            $send = aiEvalApiSend(aiEvalApi($property), '60123456789@c.us');
-        } else {
-            ['property' => $property] = aiEvalLobby($lobby);
-            $send = aiEvalLobbySend($property, (string) Str::uuid());
-        }
+        return HideTestHotel::reveal(function () use ($case, $group, $place, $turns, $lobby): array {
+            $hotel = aiEvalHotel($lobby);
+            $send = match ($place) {
+                'stay' => aiEvalStaySend($hotel->stayToken),
+                'api' => aiEvalApiSend(aiEvalApi($hotel->property), '60123456789@c.us'),
+                default => aiEvalLobbySend($hotel->property, (string) Str::uuid()),
+            };
 
-        $failures = aiEvalPlay($property, $turns, $send);
-        aiEvalRecord($property, $group, $case, $failures);
+            $failures = aiEvalPlay($hotel->property, $turns, $send);
+            aiEvalRecord($hotel->property, $group, $case, $failures);
 
-        return $failures;
+            return $failures;
+        });
     } finally {
         DB::rollBack();
     }
