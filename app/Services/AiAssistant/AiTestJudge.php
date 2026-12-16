@@ -4,6 +4,7 @@ namespace App\Services\AiAssistant;
 
 use App\Ai\Agents\TestReplyJudge;
 use App\Models\Property;
+use App\Services\Property\PropertyToday;
 use Laravel\Ai\Ai;
 
 /**
@@ -17,6 +18,7 @@ class AiTestJudge
     public function __construct(
         private readonly AssistantInstructions $instructions,
         private readonly AiTurnCost $cost,
+        private readonly PropertyToday $today,
     ) {}
 
     /**
@@ -33,7 +35,7 @@ class AiTestJudge
             ."Assistant: {$turn['assistant']}")->implode("\n\n");
 
         $response = TestReplyJudge::make()->prompt(
-            "# Hotel guide\n\n{$guide}\n\n# Today\n\n".now()->toDateString()."\n\n# Conversation\n\n{$conversation}\n\n# Rule\n\n{$rule}",
+            "# Hotel guide\n\n{$guide}\n\n# Today\n\n".$this->today->date($property)->toDateString()."\n\n# Conversation\n\n{$conversation}\n\n# Rule\n\n{$rule}",
             provider: self::PROVIDER,
         );
 

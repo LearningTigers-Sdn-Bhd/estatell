@@ -280,6 +280,11 @@ export function AiRulesEditor({
 
     /** Delete or Backspace on the canvas, or a Delete button. A rule goes with its last block, after a confirm. */
     function remove(blockIds: number[], arrowIds: number[]) {
+        // The canvas listens for Delete on the whole page, so `inert` does not stop it.
+        if (saving) {
+            return;
+        }
+
         const blockId = blockIds[0];
         const refusal = frozenRefusal(rules, isFrozen, { blockIds, arrowIds });
 
@@ -493,7 +498,11 @@ export function AiRulesEditor({
             )}
 
             {wrapBody(
-                <div className="flex min-h-96 flex-1 overflow-hidden rounded-lg border">
+                // A finished save starts the editor again, so an edit made while it runs would be lost.
+                <div
+                    inert={saving}
+                    className="flex min-h-96 flex-1 overflow-hidden rounded-lg border"
+                >
                     <AiAddList
                         addAfterRefusal={
                             pickedFrozenRefusal ??

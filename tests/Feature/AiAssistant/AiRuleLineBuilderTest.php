@@ -1,12 +1,14 @@
 <?php
 
 use App\Enums\AiRuleBlockKind;
+use App\Enums\AiRuleUpdateKind;
 use App\Enums\AiTool;
 use App\Models\AiRule;
 use App\Models\AiRuleVersion;
 use App\Models\AiTemplate;
 use App\Models\Property;
 use App\Services\AiAssistant\AiRuleLineBuilder;
+use App\Services\AiAssistant\AiTemplateUpdateComparison;
 use Illuminate\JsonSchema\JsonSchemaTypeFactory;
 use Illuminate\Support\Str;
 
@@ -60,6 +62,52 @@ test('the steps after a merge both branches reach come after the whole choice', 
     addAiRuleArrow($merge, $thank);
 
     expect(builtAiRuleLine($rule))->toBe('When the guest asks about a wedding: if the date is within 30 days, hand over; otherwise, share the events page; then thank them.');
+});
+
+test('steps after a second merge stay in the line', function () {
+    $rule = AiRule::factory()->create();
+    $one = startAiRuleAt(addAiRuleBlock($rule, AiRuleBlockKind::Step, 'one'));
+    $firstMerge = addAiRuleBlock($rule, AiRuleBlockKind::Merge);
+    $two = addAiRuleBlock($rule, AiRuleBlockKind::Step, 'two');
+    $secondMerge = addAiRuleBlock($rule, AiRuleBlockKind::Merge);
+    addAiRuleArrow($one, $firstMerge);
+    addAiRuleArrow($firstMerge, $two);
+    addAiRuleArrow($two, $secondMerge);
+    addAiRuleArrow($secondMerge, addAiRuleBlock($rule, AiRuleBlockKind::Step, 'three'));
+
+    expect(builtAiRuleLine($rule))->toBe('One, then two, then three.');
+});
+
+test('steps after a second merge inside one branch stay in that branch', function () {
+    $rule = AiRule::factory()->forQuestion('asks for a room')->create();
+    $call = startAiRuleAt(addAiToolBlock($rule, AiTool::CheckRoomsAndPrices));
+    $firstMerge = addAiRuleBlock($rule, AiRuleBlockKind::Merge);
+    $list = addAiRuleBlock($rule, AiRuleBlockKind::Step, 'list the rooms');
+    $secondMerge = addAiRuleBlock($rule, AiRuleBlockKind::Merge);
+    addAiRuleArrow($call, $firstMerge, 'found');
+    addAiRuleArrow($firstMerge, $list);
+    addAiRuleArrow($list, $secondMerge);
+    addAiRuleArrow($secondMerge, addAiRuleBlock($rule, AiRuleBlockKind::Step, 'share the map'));
+    addAiRuleArrow($call, addAiRuleBlock($rule, AiRuleBlockKind::Step, 'hand over'), 'none');
+
+    expect(builtAiRuleLine($rule))->toBe('When the guest asks for a room: call CheckRoomsAndPrices; when it finds something, list the rooms, then share the map; when it finds nothing, hand over.');
+});
+
+test('merges that follow each other directly count as one', function () {
+    $rule = AiRule::factory()->forQuestion('asks about a wedding')->create();
+    $if = startAiRuleAt(addAiRuleBlock($rule, AiRuleBlockKind::If, 'the date is soon'));
+    $handOver = addAiRuleBlock($rule, AiRuleBlockKind::Step, 'hand over');
+    $share = addAiRuleBlock($rule, AiRuleBlockKind::Step, 'share the events page');
+    $firstMerge = addAiRuleBlock($rule, AiRuleBlockKind::Merge);
+    $secondMerge = addAiRuleBlock($rule, AiRuleBlockKind::Merge);
+    addAiRuleArrow($if, $handOver, 'yes');
+    addAiRuleArrow($if, $share, 'else');
+    addAiRuleArrow($handOver, $firstMerge);
+    addAiRuleArrow($share, $secondMerge);
+    addAiRuleArrow($firstMerge, $secondMerge);
+    addAiRuleArrow($secondMerge, addAiRuleBlock($rule, AiRuleBlockKind::Step, 'thank them'));
+
+    expect(builtAiRuleLine($rule))->toBe('When the guest asks about a wedding: if the date is soon, hand over; otherwise, share the events page; then thank them.');
 });
 
 test('a choice with an empty else leaves out otherwise', function () {
@@ -188,6 +236,16 @@ test('a flow that cannot be built throws and names the block or rule', function 
         addAiRuleArrow($first, $second);
         addAiRuleArrow($second, $first);
     }, 'Block [Check rooms] leads back to itself.'],
+    'a loop through two merges' => [function (AiRule $rule): void {
+        $first = startAiRuleAt(addAiRuleBlock($rule, AiRuleBlockKind::Merge, null, 'Start again'));
+        $step = addAiRuleBlock($rule, AiRuleBlockKind::Step, 'ask for the dates');
+        $second = addAiRuleBlock($rule, AiRuleBlockKind::Merge);
+        $other = addAiRuleBlock($rule, AiRuleBlockKind::Step, 'check them');
+        addAiRuleArrow($first, $step);
+        addAiRuleArrow($step, $second);
+        addAiRuleArrow($second, $other);
+        addAiRuleArrow($other, $first);
+    }, 'Block [Start again] leads back to itself.'],
     'a rule with nothing after its trigger' => [function (AiRule $rule): void {
         addAiRuleBlock($rule, AiRuleBlockKind::Step, 'list the rooms');
     }, 'Rule [00000000-0000-0000-0000-000000000001] has no first block.'],
@@ -289,4 +347,23 @@ test('a rule that becomes unlocked stays From template until the property takes 
 
     expect(array_column(app(AiRuleLineBuilder::class)->forProperty($property->fresh()), 'text'))
         ->toBe(['Our own refund wording.', 'Keep replies short.']);
+});
+
+test('a rule added as locked after the property\'s version stays From template when it is unlocked', function () {
+    $key = (string) Str::uuid();
+    $property = Property::factory()->create();
+    $template = AiTemplate::factory()->create();
+    $takenVersion = AiRuleVersion::factory()->forTemplate($template)->published()->create();
+    $lockedVersion = AiRuleVersion::factory()->forTemplate($template)->published()->create();
+    addAlwaysAiRule($lockedVersion, 'Never promise a refund.', 1, locked: true)->update(['key' => $key]);
+    $liveTemplateVersion = AiRuleVersion::factory()->forTemplate($template)->published()->create();
+    addAlwaysAiRule($liveTemplateVersion, 'Hand over refund questions.', 1)->update(['key' => $key]);
+    addAlwaysAiRule($liveTemplateVersion, 'Never locked, so only in Compare.', 2);
+    $propertyVersion = AiRuleVersion::factory()->forProperty($property, $takenVersion)->published()->create();
+    addAlwaysAiRule($propertyVersion, 'Keep replies short.', 3);
+
+    expect(array_column(app(AiRuleLineBuilder::class)->forProperty($property), 'text'))
+        ->toBe(['Hand over refund questions.', 'Keep replies short.'])
+        ->and(collect(app(AiTemplateUpdateComparison::class)->changes($propertyVersion)['changes'])->pluck('kind')->all())
+        ->toBe([AiRuleUpdateKind::NowUnlocked, AiRuleUpdateKind::New]);
 });

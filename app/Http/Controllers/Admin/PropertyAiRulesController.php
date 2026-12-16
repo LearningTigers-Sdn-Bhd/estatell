@@ -32,9 +32,9 @@ use Laravel\Pennant\Feature;
 class PropertyAiRulesController extends Controller
 {
     /**
-     * The activity events that change a property's draft, for "Someone else saved first".
+     * The activity events that change or publish a property's draft, for "Someone else saved first".
      */
-    private const array DRAFT_EVENTS = ['ai-rules.draft-saved', 'ai-rules.template-picked', 'ai-rules.restored', 'ai-rules.update-applied'];
+    private const array DRAFT_EVENTS = ['ai-rules.draft-saved', 'ai-rules.template-picked', 'ai-rules.restored', 'ai-rules.update-applied', 'ai-rules.published'];
 
     public function saveDraft(SaveAiTemplateDraftRequest $request, Property $property, SavePropertyAiRulesDraft $saveDraft, AiDraftSavedFirst $savedFirst): RedirectResponse
     {

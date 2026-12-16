@@ -12,7 +12,8 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Puts a property's draft on another template: the Property copy rules are replaced by copies of the template's
- * editable rules, the Property only rules are kept, and the draft is based on the template's live version. Its locked
+ * editable rules, the Property only rules are kept, and the draft is based on the template's live version. A Property
+ * only rule whose `key` is in the new template counts as its Property copy, so it is replaced too. The template's locked
  * rules then come From template. Guests keep the live rules until Publish. With no draft yet, it starts one from the
  * live rules. Returns false, writing nothing, when the template is not Available or has no live version, or the draft
  * changed since the admin opened it. See docs/35-ai-assistant/07-ai-templates.md#template-to-property.
@@ -47,7 +48,7 @@ class PickPropertyAiTemplate
 
             AiRule::query()
                 ->where('ai_rule_version_id', $draft->id)
-                ->whereIn('key', $oldTemplateKeys)
+                ->whereIn('key', [...$oldTemplateKeys, ...$templateVersion->rules->pluck('key')->all()])
                 ->delete();
 
             foreach ($templateVersion->rules as $rule) {

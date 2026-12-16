@@ -18,6 +18,11 @@ use LogicException;
  */
 class AiTemplateCanvas
 {
+    /**
+     * The activity events that change or publish a template's draft, for "Someone else saved first".
+     */
+    private const array DRAFT_EVENTS = ['ai-template.draft-saved', 'ai-template.restored', 'ai-template.published'];
+
     public function __construct(
         private readonly AiRuleLineBuilder $lineBuilder,
         private readonly AiTemplatePublishImpact $impact,
@@ -69,10 +74,10 @@ class AiTemplateCanvas
     }
 
     /**
-     * Why a save was refused: who saved the draft last, and when, from the activity log.
+     * Why a save was refused: who changed or published the draft last, and when, from the activity log.
      */
     public function savedFirstMessage(AiTemplate $template): string
     {
-        return $this->savedFirst->message($template, ['ai-template.draft-saved']);
+        return $this->savedFirst->message($template, self::DRAFT_EVENTS);
     }
 }

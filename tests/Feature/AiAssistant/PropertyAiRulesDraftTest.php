@@ -61,6 +61,21 @@ test('a save on a changed draft is refused and names who saved first', function 
         ->and(AiRuleVersion::query()->where('property_id', $property->id)->draft()->sole()->rules()->count())->toBe(2);
 });
 
+test('a refused save names who published the draft since', function () {
+    ['property' => $property, 'live' => $live] = propertyOnResortAiRules();
+    $aina = User::factory()->admin()->withTwoFactor()->create(['name' => 'Aina']);
+    $badrul = User::factory()->admin()->withTwoFactor()->create(['name' => 'Badrul']);
+    $this->actingAs($aina)->put(route('admin.properties.ai-rules.draft.update', $property->code), ['draft_updated_at' => null, 'rules' => aiCanvasRules($live)]);
+    $updatedAt = AiRuleVersion::query()->where('property_id', $property->id)->draft()->sole()->updated_at->toIso8601String();
+    $this->actingAs($badrul)->post(route('admin.properties.ai-rules.publish', $property->code), ['draft_updated_at' => $updatedAt])->assertSessionHasNoErrors();
+
+    $this->actingAs($aina)
+        ->put(route('admin.properties.ai-rules.draft.update', $property->code), ['draft_updated_at' => $updatedAt, 'rules' => aiCanvasRules($live)])
+        ->assertSessionHasErrors('draft');
+
+    expect(session('errors')->first('draft'))->toStartWith('Badrul saved this draft at');
+});
+
 test('the tab shows the draft, with the templates it can be put on', function () {
     ['property' => $property, 'live' => $live, 'template' => $resort] = propertyOnResortAiRules();
     $admin = aiRulesAdmin();
@@ -103,6 +118,24 @@ test('picking a template replaces the Property copy rules and keeps the Property
         ->and($draft->rules->every(fn (AiRule $rule): bool => ! $rule->is_locked))->toBeTrue()
         ->and($live->rules()->count())->toBe(2)
         ->and(Activity::query()->where('event', 'ai-rules.template-picked')->sole()->causer_id)->toBe($admin->id);
+});
+
+test('picking a template replaces a kept rule whose key is in the new template', function () {
+    ['property' => $property, 'live' => $live] = propertyOnResortAiRules();
+    $key = (string) $live->rules()->where('question', 'asks about weddings')->value('key');
+    $city = AiTemplate::factory()->create(['name' => 'City hotel']);
+    $cityVersion = AiRuleVersion::factory()->forTemplate($city)->published()->create();
+    addAlwaysAiRule($cityVersion, 'share the events page', 1)->update(['key' => $key]);
+
+    $this->actingAs(aiRulesAdmin())
+        ->put(route('admin.properties.ai-rules.template.update', $property->code), ['ai_template_id' => $city->id, 'draft_updated_at' => null])
+        ->assertSessionHasNoErrors()
+        ->assertRedirect();
+
+    $draft = AiRuleVersion::query()->where('property_id', $property->id)->draft()->with('rules.blocks')->sole();
+
+    expect($draft->rules->pluck('key')->all())->toBe([$key])
+        ->and($draft->rules->flatMap->blocks->pluck('wording')->all())->toBe(['share the events page']);
 });
 
 test('a property with no rules starts a draft by picking a template', function () {

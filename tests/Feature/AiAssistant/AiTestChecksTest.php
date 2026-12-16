@@ -7,6 +7,7 @@ use App\Models\PropertySetting;
 use App\Services\AiAssistant\AiTestChecks;
 use App\Services\AiAssistant\AiTestTurn;
 use App\Services\AiAssistant\AiTestTurnResult;
+use Carbon\CarbonImmutable;
 use Laravel\Ai\Prompts\AgentPrompt;
 
 /**
@@ -52,6 +53,15 @@ it('asks the judge with the rule and the whole chat', function () {
         && $prompt->contains('Hello from the hotel.')
         && $prompt->contains('[Assistant called: '.AiTool::CheckRoomsAndPrices->value.']')
         && $prompt->contains('2026-10-14'));
+});
+
+it('gives the judge the day at the property, not the UTC day', function () {
+    $this->travelTo(CarbonImmutable::parse('2026-10-14 20:00', 'UTC'));
+    TestReplyJudge::fake([['pass' => true, 'reason' => 'Fine.']])->preventStrayPrompts();
+
+    checkTestReply(new AiTestTurn('When?', judgeRule: 'Gives a date.'));
+
+    TestReplyJudge::assertPrompted(fn (AgentPrompt $prompt): bool => $prompt->contains("# Today\n\n2026-10-15"));
 });
 
 it('passes when the judge says yes', function () {

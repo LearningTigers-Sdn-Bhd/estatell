@@ -84,3 +84,19 @@ it('leaves the test hotel nearby places out of shared suggestions and the admin 
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page->has('places', 0));
 });
+
+it('lists a nearby place of the test hotel once a real hotel uses it or an admin reviewed it', function () {
+    buildTestHotel();
+    $used = NearbyPlace::query()->where('name', 'Semporna Jetty')->sole();
+    Property::factory()->create()->nearbyPlaces()->attach($used->id, ['position' => 1]);
+    $rejected = NearbyPlace::query()->where('name', 'Tawau Airport')->sole();
+    $rejected->update(['status' => NearbyPlaceStatus::Rejected]);
+
+    $this->actingAs(User::factory()->admin()->create())->get('/admin/nearby-places')
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('places', 2)
+            ->where('places.0.id', $used->id)
+            ->where('places.0.propertiesCount', 1)
+            ->where('places.1.id', $rejected->id));
+});

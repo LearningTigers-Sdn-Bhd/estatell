@@ -136,6 +136,41 @@ test('a broken flow is not published and the message names the block or rule', f
         fn (AiRule $rule) => 'block_'.startAiRuleAt(addAiRuleBlock($rule, AiRuleBlockKind::If, 'the stay is 3 nights or more', '3 nights or more'))->id,
         '"3 nights or more" has no Yes step. Connect Yes to a block.',
     ],
+    'an if whose yes goes straight to a merge' => [
+        function (AiRule $rule) {
+            $if = startAiRuleAt(addAiRuleBlock($rule, AiRuleBlockKind::If, 'the stay is 3 nights or more', '3 nights or more'));
+            $else = addAiRuleBlock($rule, AiRuleBlockKind::Step, 'say the usual price');
+            $merge = addAiRuleBlock($rule, AiRuleBlockKind::Merge);
+            addAiRuleArrow($if, $merge, 'yes');
+            addAiRuleArrow($if, $else, 'else');
+            addAiRuleArrow($else, $merge);
+
+            return "block_{$if->id}";
+        },
+        '"3 nights or more" has no step on Yes. Add a block between Yes and the Merge.',
+    ],
+    'branches that end at different merges' => [
+        function (AiRule $rule) {
+            $if = startAiRuleAt(addAiRuleBlock($rule, AiRuleBlockKind::If, 'the stay is 3 nights or more', '3 nights or more'));
+
+            foreach (['yes', 'else'] as $exit) {
+                $step = addAiRuleBlock($rule, AiRuleBlockKind::Step, 'say the price');
+                addAiRuleArrow($if, $step, $exit);
+                addAiRuleArrow($step, addAiRuleBlock($rule, AiRuleBlockKind::Merge));
+            }
+
+            return "block_{$if->id}";
+        },
+        'The branches of "3 nights or more" end at different Merge blocks. Connect them to the same Merge.',
+    ],
+    'a rule with only a merge' => [
+        function (AiRule $rule) {
+            startAiRuleAt(addAiRuleBlock($rule, AiRuleBlockKind::Merge));
+
+            return "rule_{$rule->id}";
+        },
+        'This rule has no step. Add a block after the Merge.',
+    ],
     'a tool with no tool' => [
         fn (AiRule $rule) => 'block_'.startAiRuleAt(addAiRuleBlock($rule, AiRuleBlockKind::Tool, null, 'New tool'))->id,
         'Choose a tool for "New tool".',

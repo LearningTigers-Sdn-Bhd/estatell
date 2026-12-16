@@ -77,12 +77,12 @@ The multi-turn cases come from the wastays concierge eval (`spec/fixtures/ai_con
 
 Each turn of a case can check:
 
-| Check              | How                                                                                                 |
-| ------------------ | --------------------------------------------------------------------------------------------------- |
-| `tools`, `noTools` | The tools the turn recorded in `ai_turn_tools`                                                      |
-| `says`, `saysAny`  | The reply contains the text (case is ignored). Each `says` text is its own "Says one of" check      |
-| `never`            | The reply does not contain the text, e.g. the Wi-Fi password                                        |
-| `judge`            | A second model call grades the reply against a rule, using the guide, and returns pass and a reason |
+| Check              | How                                                                                                                                  |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `tools`, `noTools` | The tools the turn recorded in `ai_turn_tools`                                                                                       |
+| `says`, `saysAny`  | The reply contains the text (case is ignored). Each `says` text is its own "Says one of" check                                       |
+| `never`            | The reply does not contain the text, e.g. the Wi-Fi password                                                                         |
+| `judge`            | A second model call grades the reply against a rule, using the guide and today's date at the property, and returns pass and a reason |
 
 A failing run shows its reasons and the reply. Replies vary between runs, so a case that fails its first run gets up to two more, each on a fresh setup (the run's rows are rolled back), and passes when both pass. A second failure stops the retries. In the report, a case passes when at least 2 of its 3 runs pass.
 

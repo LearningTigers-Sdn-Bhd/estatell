@@ -8,6 +8,7 @@ use App\Models\AiRule;
 use App\Models\AiRuleBlock;
 use App\Models\AiRuleConnection;
 use App\Models\AiRuleVersion;
+use LogicException;
 
 /**
  * The checks a template version must pass before it is published. A draft may be saved with these problems; only
@@ -86,7 +87,27 @@ class AiRulePublishChecks
             }
         }
 
-        return $problems;
+        return $problems === [] ? $this->lineProblem($rule) : $problems;
+    }
+
+    /**
+     * Builds the rule's line, so a flow the builder cannot turn into one is never published.
+     *
+     * @return array<string, string>
+     */
+    private function lineProblem(AiRule $rule): array
+    {
+        try {
+            $this->lineBuilder->line($rule);
+        } catch (AiRuleFlowProblem $problem) {
+            return [$problem->block === null ? "rule_{$rule->id}" : "block_{$problem->block->id}" => $problem->problem];
+        } catch (LogicException $exception) {
+            report($exception);
+
+            return ["rule_{$rule->id}" => __('This rule cannot become a prompt line. Check its blocks and arrows.')];
+        }
+
+        return [];
     }
 
     /**

@@ -207,16 +207,16 @@ Publish ──▶ check the flow ──▶ build each rule ──▶ replace ai_
 ```
 
 1. `AiRuleLineBuilder` (a Service) takes the property's live version plus the From template rules of its template: the Always rules, then the When rules, each in `position` order (a tie goes to the template's rule).
-    - The From template rules are the locked rules of the template's live version, plus a rule that was locked in the version the property is based on, is unlocked now, and has no copy on the property. So an unlocked rule is never lost before Compare.
+    - The From template rules are the locked rules of the template's live version, plus a rule that was locked in any template version since the one the property is based on, is unlocked now, and has no copy on the property. So an unlocked rule is never lost before Compare.
     - A property's rule with the same `key` as a From template rule is skipped, so a rule that becomes locked never shows twice.
 2. Each rule is built once, into one row, for every place and channel.
 3. The tools the rule calls are saved in `ai_rule_line_tools`.
-4. `BuildPropertyAiRules` (an Action) replaces a property's rows in one transaction. On an error it changes nothing.
+4. `BuildPropertyAiRules` (an Action) replaces a property's rows in one transaction. It locks the property before it reads the rules, so two builds at once run one after the other. On an error it keeps the old rows.
 5. Per turn, `AssistantInstructions` reads the property's lines and drops a line whose tools are not all in this chat (the place or the [scope](01-overview.md#scopes) leaves one out). The chat's tools come from `AiChatTools` (a Service), which `PropertyAssistant::tools()` uses too. The Rules part stays first in the prompt, so the prompt cache still works.
 
 `AiRuleLineBuilder::forVersion()` builds the lines of one version alone, such as a template version. The Default v1 test and the prompt preview use it.
 
-Steps in a row are joined with ", then ", and with "; then " after an IF. Each line gets a capital first letter, and a full stop unless it already ends with ".", "!" or "?". Example: "When the guest asks about a wedding: if the date is within 30 days, hand over; otherwise, share the events page; then thank them."
+Steps in a row are joined with ", then ", and with "; then " after an IF. A path runs through every Merge on it until it ends, and Merges that follow each other directly count as one. Each line gets a capital first letter, and a full stop unless it already ends with ".", "!" or "?". Example: "When the guest asks about a wedding: if the date is within 30 days, hand over; otherwise, share the events page; then thank them."
 
 A property with no lines gets the Default template's live rules, so a chat is never without rules.
 
@@ -250,7 +250,7 @@ Approved by the user on 2026-12-16. How Compare works (`AiTemplateUpdateComparis
 - An unticked change keeps the property's rule. An unticked removal keeps the rule as Property only, because its `key` is no longer in the template. An unticked new rule is not added.
 - Apply works on the draft, or starts one from the live rules. A changed rule keeps the property's position; a new rule takes its template position. Then the draft is based on the template's live version, so the notice goes away.
 - The server works out the rows again on Apply, so only the ticks come from the browser.
-- Picking another template replaces the Property copy rules, keeps the Property only rules, and changes only the draft until Publish. Only an Available template with a live version can be picked. A Property only rule keeps its position; see [Property page](08-ai-templates-admin.md#property-page).
+- Picking another template replaces the Property copy rules, keeps the Property only rules, and changes only the draft until Publish. A Property only rule whose `key` is in the new template counts as a copy of that rule, so it is replaced too. Only an Available template with a live version can be picked. A Property only rule keeps its position; see [Property page](08-ai-templates-admin.md#property-page).
 - Default cannot be retired or deleted. A template in use cannot be deleted.
 
 ## Moving the old rules

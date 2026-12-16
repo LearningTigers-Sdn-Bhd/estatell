@@ -89,6 +89,26 @@ test('a save is refused when someone else saved the draft first, naming them', f
         ->and(AiRuleBlock::query()->where('wording', 'Late edit.')->exists())->toBeFalse();
 });
 
+test('a refused save names who restored or published since', function (string $change) {
+    ['template' => $template, 'live' => $live] = aiTemplateWithLiveRules();
+    $aina = User::factory()->admin()->withTwoFactor()->create(['name' => 'Aina']);
+    $badrul = User::factory()->admin()->withTwoFactor()->create(['name' => 'Badrul']);
+    $this->actingAs($aina)->put(route('admin.ai-templates.draft.update', $template), ['draft_updated_at' => null, 'rules' => aiCanvasRules($live)]);
+    $updatedAt = $template->versions()->draft()->sole()->updated_at->toIso8601String();
+    $this->travel(1)->minutes();
+
+    $this->actingAs($badrul)->post(
+        $change === 'restore' ? route('admin.ai-templates.versions.restore', [$template, $live]) : route('admin.ai-templates.publish', $template),
+        ['draft_updated_at' => $updatedAt],
+    )->assertSessionHasNoErrors();
+
+    $this->actingAs($aina)
+        ->put(route('admin.ai-templates.draft.update', $template), ['draft_updated_at' => $updatedAt, 'rules' => aiCanvasRules($live)])
+        ->assertSessionHasErrors('draft');
+
+    expect(session('errors')->first('draft'))->toStartWith('Badrul saved this draft at');
+})->with(['restore', 'publish']);
+
 test('a rule with a broken shape is refused and nothing is saved', function (Closure $break, string $message) {
     ['template' => $template, 'live' => $live] = aiTemplateWithLiveRules();
     $rules = aiCanvasRules($live);

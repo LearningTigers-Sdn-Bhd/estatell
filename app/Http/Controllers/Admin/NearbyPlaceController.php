@@ -27,14 +27,18 @@ use Inertia\Response;
 class NearbyPlaceController extends Controller
 {
     /**
-     * List every place, Pending first, except those the hidden AI test hotel added. The browser filters by status and search. The open status tab lives in the URL
-     * (`?status=pending`, or `all`) so it survives a refresh.
+     * List every place, Pending first, except the Pending ones only the hidden AI test hotel uses. The browser filters
+     * by status and search. The open status tab lives in the URL (`?status=pending`, or `all`) so it survives a refresh.
      */
     public function index(Request $request): Response
     {
         return Inertia::render('admin/nearby-places/index', [
             'places' => NearbyPlace::query()
-                ->where(fn (Builder $query) => $query->whereNull('created_by_property_id')->orWhereHas('createdByProperty'))
+                ->where(fn (Builder $query) => $query
+                    ->whereNull('created_by_property_id')
+                    ->orWhereHas('createdByProperty')
+                    ->orWhereHas('properties')
+                    ->orWhere('status', '!=', NearbyPlaceStatus::Pending))
                 ->with('createdByProperty:id,name')
                 ->withCount('properties')
                 ->orderByRaw("case status when 'pending' then 0 when 'approved' then 1 else 2 end")

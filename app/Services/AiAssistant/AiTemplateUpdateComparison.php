@@ -76,10 +76,11 @@ class AiTemplateUpdateComparison
             ->merge($this->lineBuilder->inPromptOrder($from->rules)->pluck('key'))
             ->unique();
 
+        $lockedSinceKeys = $this->lineBuilder->lockedKeysBetween($from, $to);
         $changes = [];
 
         foreach ($keys as $key) {
-            $change = $this->change($key, $fromRules->get($key), $toRules->get($key), $propertyRules->get($key));
+            $change = $this->change($key, $fromRules->get($key), $toRules->get($key), $propertyRules->get($key), in_array($key, $lockedSinceKeys, true));
 
             if ($change !== null) {
                 $changes[] = $change;
@@ -90,14 +91,15 @@ class AiTemplateUpdateComparison
     }
 
     /**
+     * @param  bool  $lockedSince  The rule was locked in some version from `$from` on, so it reached guests From template.
      * @return Change|null
      */
-    private function change(string $key, ?AiRule $from, ?AiRule $to, ?AiRule $property): ?array
+    private function change(string $key, ?AiRule $from, ?AiRule $to, ?AiRule $property, bool $lockedSince): ?array
     {
         $kind = match (true) {
+            $lockedSince && $to !== null && ! $to->is_locked && $property === null => AiRuleUpdateKind::NowUnlocked,
             $from === null && $to !== null && ! $to->is_locked && $property === null => AiRuleUpdateKind::New,
             $from !== null && $to === null && $property !== null && ! $from->is_locked => AiRuleUpdateKind::Removed,
-            $from !== null && $to !== null && $from->is_locked && ! $to->is_locked && $property === null => AiRuleUpdateKind::NowUnlocked,
             $from !== null && $to !== null && ! $from->is_locked && $to->is_locked && $property !== null => AiRuleUpdateKind::NowLocked,
             $from !== null && $to !== null && ! $from->is_locked && ! $to->is_locked && $property !== null
                 && $this->line($from) !== $this->line($to) && $this->line($property) !== $this->line($to) => $this->line($property) === $this->line($from)

@@ -154,11 +154,14 @@ class AiRuleLineBuilder
         [$steps, $merge] = $this->sequence($flow, $first, []);
 
         if ($merge !== null) {
-            [$steps] = $this->continueAfter($flow, $merge, $steps, self::STEP, []);
+            $steps = $this->continueToEnd($flow, $merge, $steps, []);
         }
 
         if ($steps === '') {
-            throw new LogicException("Rule [{$rule->key}] has no step.");
+            throw new AiRuleFlowProblem(
+                "Rule [{$rule->key}] has no step.",
+                __('This rule has no step. Add a block after the Merge.'),
+            );
         }
 
         if ($rule->trigger === AiRuleTrigger::Always) {
@@ -194,7 +197,7 @@ class AiRuleLineBuilder
         $path[] = $block->id;
 
         return match ($block->kind) {
-            AiRuleBlockKind::Merge => ['', $block],
+            AiRuleBlockKind::Merge => ['', $this->lastMerge($flow, $block, $path)],
             AiRuleBlockKind::Step => $this->step($flow, $block, $path),
             AiRuleBlockKind::If => $this->choice($flow, $block, $path),
             AiRuleBlockKind::Tool => $this->tool($flow, $block, $path),
@@ -228,21 +231,25 @@ class AiRuleLineBuilder
         [$else, $elseMerge] = $this->sequence($flow, $this->next($flow, $block, 'else'), $path);
 
         if ($yesMerge !== null && $elseMerge !== null && $yesMerge->id !== $elseMerge->id) {
-            throw new LogicException("Block [{$block->name}] has branches that end at different Merge blocks.");
+            throw $this->differentMerges($block);
         }
 
         $shared = $yesMerge !== null && $elseMerge !== null ? $yesMerge : null;
 
         if ($shared === null && $yesMerge !== null) {
-            [$yes] = $this->continueAfter($flow, $yesMerge, $yes, self::STEP, $path);
+            $yes = $this->continueToEnd($flow, $yesMerge, $yes, $path);
         }
 
         if ($shared === null && $elseMerge !== null) {
-            [$else] = $this->continueAfter($flow, $elseMerge, $else, self::STEP, $path);
+            $else = $this->continueToEnd($flow, $elseMerge, $else, $path);
         }
 
         if ($yes === '') {
-            throw new LogicException("Block [{$block->name}] has no Yes step.");
+            throw new AiRuleFlowProblem(
+                "Block [{$block->name}] has no Yes step.",
+                __('":name" has no step on Yes. Add a block between Yes and the Merge.', ['name' => $block->name]),
+                $block,
+            );
         }
 
         $text = 'if '.$this->wording($block).', '.$yes.($else === '' ? '' : '; otherwise, '.$else);
@@ -281,17 +288,17 @@ class AiRuleLineBuilder
         [$none, $noneMerge] = $this->sequence($flow, $this->next($flow, $block, 'none'), $path);
 
         if ($foundMerge !== null && $noneMerge !== null && $foundMerge->id !== $noneMerge->id) {
-            throw new LogicException("Block [{$block->name}] has branches that end at different Merge blocks.");
+            throw $this->differentMerges($block);
         }
 
         $shared = $foundMerge !== null && $noneMerge !== null ? $foundMerge : null;
 
         if ($shared === null && $foundMerge !== null) {
-            [$found] = $this->continueAfter($flow, $foundMerge, $found, self::STEP, $path);
+            $found = $this->continueToEnd($flow, $foundMerge, $found, $path);
         }
 
         if ($shared === null && $noneMerge !== null) {
-            [$none] = $this->continueAfter($flow, $noneMerge, $none, self::STEP, $path);
+            $none = $this->continueToEnd($flow, $noneMerge, $none, $path);
         }
 
         $text = $call
@@ -362,8 +369,57 @@ class AiRuleLineBuilder
         return $items === [] ? $last : implode(', ', $items).' and '.$last;
     }
 
+    private function differentMerges(AiRuleBlock $block): AiRuleFlowProblem
+    {
+        return new AiRuleFlowProblem(
+            "Block [{$block->name}] has branches that end at different Merge blocks.",
+            __('The branches of ":name" end at different Merge blocks. Connect them to the same Merge.', ['name' => $block->name]),
+            $block,
+        );
+    }
+
     /**
-     * Adds the steps after a Merge to the text before it.
+     * The last of the Merge blocks that follow each other directly: they join the same arrows, so they count as one.
+     *
+     * @param  array{blocks: array<int, AiRuleBlock>, exits: array<int, array<string, int>>}  $flow
+     * @param  list<int>  $path
+     */
+    private function lastMerge(array $flow, AiRuleBlock $merge, array $path): AiRuleBlock
+    {
+        $next = $this->next($flow, $merge, 'next');
+
+        while ($next?->kind === AiRuleBlockKind::Merge) {
+            if (in_array($next->id, $path, true)) {
+                throw new LogicException("Block [{$next->name}] leads back to itself.");
+            }
+
+            $path[] = $next->id;
+            $merge = $next;
+            $next = $this->next($flow, $merge, 'next');
+        }
+
+        return $merge;
+    }
+
+    /**
+     * Adds every step after a Merge to the text before it, through any later Merge, until the path ends.
+     *
+     * @param  array{blocks: array<int, AiRuleBlock>, exits: array<int, array<string, int>>}  $flow
+     * @param  list<int>  $path
+     */
+    private function continueToEnd(array $flow, AiRuleBlock $merge, string $text, array $path): string
+    {
+        while ($merge !== null) {
+            [$text, $nextMerge] = $this->continueAfter($flow, $merge, $text, self::STEP, $path);
+            $path[] = $merge->id;
+            $merge = $nextMerge;
+        }
+
+        return $text;
+    }
+
+    /**
+     * Adds the steps after a Merge to the text before it, up to the next Merge.
      *
      * @param  array{blocks: array<int, AiRuleBlock>, exits: array<int, array<string, int>>}  $flow
      * @param  list<int>  $path
@@ -438,7 +494,8 @@ class AiRuleLineBuilder
 
     /**
      * The template rules a property uses as they are: the locked rules of its template's live version, plus a rule that
-     * was locked in the version the property is based on and is unlocked now, until the property takes its own copy.
+     * was locked in any version since the one the property is based on and is unlocked now, until the property takes its
+     * own copy.
      *
      * @return Collection<int, AiRule>
      */
@@ -457,12 +514,29 @@ class AiRuleLineBuilder
             return collect();
         }
 
-        $wasLocked = $basedOn->rules()->where('is_locked', true)->pluck('key')->all();
+        $wasLocked = $this->lockedKeysBetween($basedOn, $templateVersion);
         $propertyKeys = $version->rules->pluck('key')->all();
 
         return $templateVersion->rules
             ->filter(fn (AiRule $rule): bool => $rule->is_locked
                 || (in_array($rule->key, $wasLocked, true) && ! in_array($rule->key, $propertyKeys, true)))
             ->values();
+    }
+
+    /**
+     * The keys of the rules that were locked in any published version of a template from one version to another.
+     *
+     * @return list<string>
+     */
+    public function lockedKeysBetween(AiRuleVersion $from, AiRuleVersion $to): array
+    {
+        return array_values(AiRule::query()
+            ->where('is_locked', true)
+            ->whereHas('version', fn (Builder $query) => $query
+                ->where('ai_template_id', $from->ai_template_id)
+                ->whereBetween('number', [$from->number, $to->number]))
+            ->distinct()
+            ->pluck('key')
+            ->all());
     }
 }
