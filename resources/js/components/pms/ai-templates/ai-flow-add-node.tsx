@@ -25,7 +25,7 @@ export const AiFlowAddContext = createContext<AddFromCanvas | undefined>(
 );
 
 const boxClass =
-    'nopan flex min-h-25 items-center justify-center gap-2 rounded-lg border border-dashed bg-background text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground';
+    'nopan flex min-h-25 items-center justify-center gap-2 rounded-lg border-2 border-dashed border-muted-foreground/70 bg-background text-sm font-medium text-foreground hover:border-foreground hover:bg-muted';
 
 /**
  * A dashed add box: after a trigger's last rule, or in the place of a rule's missing first block. It is only a hint on
