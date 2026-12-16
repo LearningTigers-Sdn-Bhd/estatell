@@ -59,10 +59,18 @@ export function AiTestGroupInput({
                 aria-invalid={invalid}
                 className="w-full"
                 onBlur={() => {
-                    if (typed !== value) {
-                        onChange(typed);
-                        setQuery(typed);
+                    // "facts" is the group "Facts", not a second one.
+                    const group =
+                        names.find(
+                            (name) =>
+                                name.toLowerCase() === typed.toLowerCase(),
+                        ) ?? typed;
+
+                    if (group !== value) {
+                        onChange(group);
                     }
+
+                    setQuery(group);
                 }}
             />
             <ComboboxContent>

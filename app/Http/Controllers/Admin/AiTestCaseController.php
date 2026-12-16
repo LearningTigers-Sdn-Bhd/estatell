@@ -3,8 +3,12 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Actions\AiAssistant\BuildAiTestHotel;
+use App\Actions\AiAssistant\DeleteAiTestCase;
+use App\Actions\AiAssistant\DuplicateAiTestCase;
+use App\Actions\AiAssistant\MoveAiTestCase;
 use App\Actions\AiAssistant\SaveAiTestCase;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\MoveAiTestCaseRequest;
 use App\Http\Requests\Admin\PreviewAiTestDatesRequest;
 use App\Http\Requests\Admin\SaveAiTestCaseRequest;
 use App\Models\AiTemplate;
@@ -21,7 +25,7 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * The case page of an AI template. See docs/35-ai-assistant/08-ai-templates-admin.md#case-page.
+ * The test cases of an AI template: the case page and the actions of the list. See docs/35-ai-assistant/08-ai-templates-admin.md#case-page.
  */
 class AiTestCaseController extends Controller
 {
@@ -61,6 +65,31 @@ class AiTestCaseController extends Controller
         }
 
         return $this->saved($aiTemplate);
+    }
+
+    public function duplicate(Request $request, AiTemplate $aiTemplate, AiTestCase $testCase, DuplicateAiTestCase $duplicate): RedirectResponse
+    {
+        $copy = $duplicate($request->user(), $testCase);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __(':name added.', ['name' => $copy->name])]);
+
+        return back();
+    }
+
+    public function move(MoveAiTestCaseRequest $request, AiTemplate $aiTemplate, AiTestCase $testCase, MoveAiTestCase $move): RedirectResponse
+    {
+        if (! $move($request->user(), $testCase, $request->isUp())) {
+            Inertia::flash('toast', ['type' => 'error', 'message' => __('That case cannot move further. Reload the page and try again.')]);
+        }
+
+        return back();
+    }
+
+    public function destroy(Request $request, AiTemplate $aiTemplate, AiTestCase $testCase, DeleteAiTestCase $delete): RedirectResponse
+    {
+        $delete($request->user(), $testCase);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __(':name deleted.', ['name' => $testCase->name])]);
+
+        return back();
     }
 
     /**

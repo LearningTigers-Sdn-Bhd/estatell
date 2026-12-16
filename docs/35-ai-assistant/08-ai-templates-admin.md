@@ -261,10 +261,16 @@ Default                                          Draft · v2 is live
 | Summary     | The last run: how many passed, when, and its cost. "Not run yet" before the first run.                                                                                                                                      |
 | Buttons     | **Run all** (the one primary button), **Run {n} failed** (only after a run with failures) and **+ New case** (the case page, empty).                                                                                        |
 | Table       | One table with a [group row](../design-system/08-data-loading-and-grids.md#grouped-table) per group: the group name, "{n} cases · {n} failed" (or "· {n} passed", or "Not run yet") and [▶] to run only that group.         |
-| Folding     | A group with a failed case starts open; the others start folded. Search filters the case rows and hides a group with no match.                                                                                              |
-| Case row    | Name, Where and the last result. The ⋯ menu has View chat, Edit, Duplicate and Delete (AlertDialog). Cases keep the order the admin set; there is no sort by result.                                                        |
+| Folding     | A group with a failed case starts open; the others start folded. Until cases have run, every group starts open. Search filters the case rows by name, opens the groups and hides a group with no match.                     |
+| Group order | A group sits where its first case is.                                                                                                                                                                                       |
+| Case row    | Name, Where and the last result. The ⋯ menu has View chat, Edit, Duplicate, Move up, Move down and Delete. There is no sort by result.                                                                                      |
+| Duplicate   | Saves "{name} (copy)" right below the original.                                                                                                                                                                             |
+| Move        | Swaps the case with its neighbour in the same group. To change the group, edit the case.                                                                                                                                    |
+| Delete      | Permanent, after an AlertDialog that names the case.                                                                                                                                                                        |
 | Last result | Passed, Passed 2 of 3, Failed, Running, or "Before your last changes" (grey) when the draft was saved after the case last ran.                                                                                              |
 | Test chat   | A 28rem rail. The place picker: Lobby, Stay or WhatsApp. Each tool call shows as a grey line. **Clear** deletes the chat. **Save as test case** opens the case page with the guest messages and the tools called filled in. |
+
+The summary, the run buttons, the last result and View chat come with the [test runs](#running).
 
 ### Test chat
 

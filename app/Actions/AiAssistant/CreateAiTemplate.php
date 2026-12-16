@@ -11,12 +11,15 @@ use Illuminate\Support\Str;
 
 /**
  * Adds a Draft template as a copy of another one's live version, locked rules included, so it starts with the safety
- * rules. The copy is an unpublished draft with the same rule keys. Returns null, writing nothing, when the source has no
+ * rules. The copy is an unpublished draft with the same rule keys. It gets the source's test cases too. Returns null, writing nothing, when the source has no
  * live version. See docs/35-ai-assistant/08-ai-templates-admin.md#the-list.
  */
 class CreateAiTemplate
 {
-    public function __construct(private readonly CopyAiRule $copyRule) {}
+    public function __construct(
+        private readonly CopyAiRule $copyRule,
+        private readonly CopyAiTestCase $copyCase,
+    ) {}
 
     public function __invoke(User $admin, string $name, AiTemplate $source): ?AiTemplate
     {
@@ -37,6 +40,10 @@ class CreateAiTemplate
 
             foreach ($sourceVersion->rules as $rule) {
                 ($this->copyRule)($rule, $draft, $rule->is_locked);
+            }
+
+            foreach ($source->testCases()->with('turns.checks.words')->get() as $case) {
+                ($this->copyCase)($case, $template, $case->position);
             }
 
             activity()

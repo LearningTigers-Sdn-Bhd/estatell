@@ -1,21 +1,13 @@
-import { Head, Link } from '@inertiajs/react';
-import { CircleAlert, MessageCircleQuestion } from 'lucide-react';
+import { Head } from '@inertiajs/react';
+import { CircleAlert } from 'lucide-react';
 import { AiTemplateTabs } from '@/components/pms/ai-templates/ai-template-tabs';
+import { AiTestCaseTable } from '@/components/pms/ai-templates/ai-test-case-table';
 import { AiTestChat } from '@/components/pms/ai-templates/ai-test-chat';
-import { EmptyState } from '@/components/pms/empty-state';
 import { PageHeader } from '@/components/pms/page-header';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import {
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from '@/components/ui/table';
 import { dashboard } from '@/routes/admin';
 import { index, show } from '@/routes/admin/ai-templates';
-import { edit, index as tests } from '@/routes/admin/ai-templates/tests';
+import { index as tests } from '@/routes/admin/ai-templates/tests';
 
 type Template = App.Data.AiAssistant.AiTemplateTestsData;
 
@@ -62,50 +54,10 @@ export default function AiTemplateTests({ template }: { template: Template }) {
                                 </AlertDescription>
                             </Alert>
                         )}
-                        {template.cases.length === 0 ? (
-                            <EmptyState
-                                icon={MessageCircleQuestion}
-                                title="No test cases yet"
-                                description="Chat with the AI as a guest, then choose Save as test case."
-                            />
-                        ) : (
-                            <div className="overflow-hidden rounded-lg border">
-                                <Table>
-                                    <TableHeader>
-                                        <TableRow>
-                                            <TableHead>Case</TableHead>
-                                            <TableHead>Group</TableHead>
-                                            <TableHead>Where</TableHead>
-                                        </TableRow>
-                                    </TableHeader>
-                                    <TableBody>
-                                        {template.cases.map((testCase) => (
-                                            <TableRow key={testCase.id}>
-                                                <TableCell className="whitespace-normal">
-                                                    <Link
-                                                        href={edit({
-                                                            aiTemplate:
-                                                                template.id,
-                                                            testCase:
-                                                                testCase.id,
-                                                        })}
-                                                        className="font-medium hover:underline"
-                                                    >
-                                                        {testCase.name}
-                                                    </Link>
-                                                </TableCell>
-                                                <TableCell>
-                                                    {testCase.group}
-                                                </TableCell>
-                                                <TableCell>
-                                                    {testCase.place}
-                                                </TableCell>
-                                            </TableRow>
-                                        ))}
-                                    </TableBody>
-                                </Table>
-                            </div>
-                        )}
+                        <AiTestCaseTable
+                            templateId={template.id}
+                            cases={template.cases}
+                        />
                     </div>
                 </div>
             </AiTemplateTabs>

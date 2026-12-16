@@ -1,14 +1,18 @@
 <?php
 
+use App\Actions\AiAssistant\CreateAiTemplate;
 use App\Actions\AiAssistant\DeleteAiTemplate;
 use App\Actions\AiAssistant\StartAiTestChat;
+use App\Data\AiAssistant\AiTestCaseTurnData;
 use App\Enums\AiPlace;
 use App\Enums\AiTestCheckKind;
 use App\Enums\AiTool;
+use App\Models\AiRuleVersion;
 use App\Models\AiTemplate;
 use App\Models\AiTestCase;
 use App\Models\AiTestCaseCheck;
 use App\Models\AiTestCaseTurn;
+use App\Models\AiTestCheckWord;
 use App\Models\AiThread;
 use App\Models\Property;
 use App\Models\User;
@@ -16,6 +20,8 @@ use App\Services\AiAssistant\AiTestDates;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Ai\Models\ConversationMessage;
+
+require_once __DIR__.'/../Support/AiRuleSetup.php';
 
 beforeEach(function () {
     $this->admin = User::factory()->admin()->create(['name' => 'Aina']);
@@ -198,6 +204,82 @@ test('deleting a template deletes its cases', function () {
         ->and(AiTestCase::query()->count())->toBe(0)
         ->and(AiTestCaseCheck::query()->count())->toBe(0);
 });
+
+test('duplicate adds a full copy right below the original', function () {
+    $first = AiTestCase::factory()->for($this->template, 'template')->create(['name' => 'First', 'max_quote_rooms' => 2]);
+    $turn = AiTestCaseTurn::factory()->for($first, 'testCase')->create(['message' => 'Hi', 'judge_rule' => 'Is kind']);
+    AiTestCaseCheck::factory()->for($turn, 'turn')->create(['tool' => AiTool::HandOver]);
+    AiTestCheckWord::factory()->for(AiTestCaseCheck::factory()->for($turn, 'turn')->state(['kind' => AiTestCheckKind::SaysOneOf, 'tool' => null]), 'check')->create(['word' => '3 pm']);
+    $last = AiTestCase::factory()->for($this->template, 'template')->create(['name' => 'Last']);
+    $this->travel(5)->minutes();
+
+    $this->post(route('admin.ai-templates.tests.duplicate', [$this->template, $first]))->assertRedirect();
+
+    $cases = $this->template->testCases()->get();
+    expect($cases->pluck('name')->all())->toBe(['First', 'First (copy)', 'Last'])
+        ->and($cases[1]->max_quote_rooms)->toBe(2)
+        ->and(AiTestCaseTurnData::fromModel($cases[1]->turns->sole())->toArray())->toBe(AiTestCaseTurnData::fromModel($turn->refresh())->toArray())
+        ->and($last->refresh()->updated_at->equalTo($last->created_at))->toBeTrue();
+});
+
+test('a case moves past its neighbour in the same group only', function () {
+    $case = fn (string $name, string $group): AiTestCase => AiTestCase::factory()->for($this->template, 'template')->create(['name' => $name, 'group_name' => $group]);
+    $a = $case('A', 'Facts');
+    $case('B', 'Children');
+    $c = $case('C', 'Facts');
+    $names = fn (): array => $this->template->testCases()->pluck('name')->all();
+    $move = fn (AiTestCase $moved, string $direction) => $this->put(route('admin.ai-templates.tests.move', [$this->template, $moved]), ['direction' => $direction]);
+
+    $move($c, 'up')->assertSessionHasNoErrors();
+    expect($names())->toBe(['C', 'B', 'A']);
+
+    $move($c, 'up')->assertInertiaFlash('toast.type', 'error');
+    $move($a, 'down')->assertInertiaFlash('toast.type', 'error');
+    $move($a, 'sideways')->assertSessionHasErrors('direction');
+    expect($names())->toBe(['C', 'B', 'A']);
+
+    $move($c, 'down')->assertSessionHasNoErrors();
+    expect($names())->toBe(['A', 'B', 'C']);
+});
+
+test('delete removes one case with its messages', function () {
+    $case = AiTestCase::factory()->for($this->template, 'template')->create();
+    AiTestCaseTurn::factory()->for($case, 'testCase')->create();
+    $other = AiTestCase::factory()->for($this->template, 'template')->create();
+
+    $this->delete(route('admin.ai-templates.tests.destroy', [$this->template, $case]))->assertRedirect();
+
+    expect(AiTestCase::query()->pluck('id')->all())->toBe([$other->id])
+        ->and(AiTestCaseTurn::query()->count())->toBe(0);
+});
+
+test('a new template copies the cases of its source', function () {
+    addAlwaysAiRule(AiRuleVersion::factory()->forTemplate($this->template)->published()->create(), 'Be kind.', 1);
+    foreach (['First', 'Second'] as $name) {
+        AiTestCaseTurn::factory()->for(AiTestCase::factory()->for($this->template, 'template')->create(['name' => $name]), 'testCase')->create(['message' => "{$name} message"]);
+    }
+
+    $copy = app(CreateAiTemplate::class)($this->admin, 'City', $this->template);
+
+    expect($copy->testCases()->get()->map(fn (AiTestCase $case): array => [$case->name, $case->turns->sole()->message])->all())
+        ->toBe([['First', 'First message'], ['Second', 'Second message']])
+        ->and($this->template->testCases()->count())->toBe(2);
+});
+
+test('the list actions need an admin and the case of that template', function (string $method, string $route) {
+    $case = AiTestCase::factory()->create();
+    $data = ['direction' => 'up'];
+
+    $this->{$method}(route($route, [$this->template, $case]), $data)->assertNotFound();
+    $this->actingAs(User::factory()->owner()->create());
+    $this->{$method}(route($route, [$case->template, $case]), $data)->assertNotFound();
+
+    expect(AiTestCase::query()->count())->toBe(1);
+})->with([
+    ['post', 'admin.ai-templates.tests.duplicate'],
+    ['put', 'admin.ai-templates.tests.move'],
+    ['delete', 'admin.ai-templates.tests.destroy'],
+]);
 
 test('the page shows what a date token says today', function () {
     $this->postJson(route('admin.ai-templates.test-dates', $this->template), ['text' => 'room {in 19 to 21 days:short}'])

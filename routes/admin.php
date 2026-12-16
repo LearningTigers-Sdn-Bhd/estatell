@@ -196,6 +196,9 @@ Route::middleware(['auth', 'can:admin'])->prefix('admin')->name('admin.')->group
     Route::post('ai-templates/{aiTemplate}/tests', [AiTestCaseController::class, 'store'])->whereNumber('aiTemplate')->middleware('support.2fa')->name('ai-templates.tests.store');
     Route::get('ai-templates/{aiTemplate}/tests/{testCase}', [AiTestCaseController::class, 'edit'])->whereNumber(['aiTemplate', 'testCase'])->scopeBindings()->name('ai-templates.tests.edit');
     Route::put('ai-templates/{aiTemplate}/tests/{testCase}', [AiTestCaseController::class, 'update'])->whereNumber(['aiTemplate', 'testCase'])->scopeBindings()->middleware('support.2fa')->name('ai-templates.tests.update');
+    Route::delete('ai-templates/{aiTemplate}/tests/{testCase}', [AiTestCaseController::class, 'destroy'])->whereNumber(['aiTemplate', 'testCase'])->scopeBindings()->middleware('support.2fa')->name('ai-templates.tests.destroy');
+    Route::post('ai-templates/{aiTemplate}/tests/{testCase}/duplicate', [AiTestCaseController::class, 'duplicate'])->whereNumber(['aiTemplate', 'testCase'])->scopeBindings()->middleware('support.2fa')->name('ai-templates.tests.duplicate');
+    Route::put('ai-templates/{aiTemplate}/tests/{testCase}/move', [AiTestCaseController::class, 'move'])->whereNumber(['aiTemplate', 'testCase'])->scopeBindings()->middleware('support.2fa')->name('ai-templates.tests.move');
     Route::post('ai-templates/{aiTemplate}/test-dates', [AiTestCaseController::class, 'previewDates'])->whereNumber('aiTemplate')->name('ai-templates.test-dates');
     Route::post('ai-templates/{aiTemplate}/test-chat', [AiTemplateTestController::class, 'send'])->whereNumber('aiTemplate')->middleware(['support.2fa', 'throttle:20,1'])->name('ai-templates.test-chat.send');
     Route::delete('ai-templates/{aiTemplate}/test-chat/{chat}', [AiTemplateTestController::class, 'clear'])->whereNumber('aiTemplate')->whereUuid('chat')->middleware('support.2fa')->name('ai-templates.test-chat.clear');
