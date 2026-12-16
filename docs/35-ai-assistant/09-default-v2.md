@@ -77,7 +77,7 @@ They come before the draft, so the test cases run on the final text. They also r
 
 | Where                                       | Today                                                      | Becomes                                                                              |
 | ------------------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| `HandOver`, a chat already handed over      | The front desk "has this question too and will reply soon" | The front desk "has this question too". Nobody knows how soon staff reply            |
+| `HandOver`, a chat already handed over      | The front desk "has this question too and will reply soon" | The front desk "has this question too", and never how soon they will reply           |
 | `AssistantInstructions::place()`, stay page | "You cannot see or change their booking yet; …"            | "Use your tools for questions about their booking. If no tool covers it, hand over." |
 
 ## Going live
