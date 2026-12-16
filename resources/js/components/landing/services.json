@@ -13,12 +13,13 @@
         "description": "Estatell is a hotel PMS for independent and boutique hotels in Malaysia. Run reservations, front desk, housekeeping, reports and invoicing in one system.",
         "keywords": [
             "hotel PMS Malaysia",
+            "cloud PMS Malaysia",
             "property management system Malaysia",
             "hotel management system",
             "homestay management system"
         ],
         "headline": ["Hotel PMS.", "Every booking in one list."],
-        "answer": "Estatell PMS is a property management system for independent and boutique hotels. It keeps reservations, front desk, housekeeping, reports and invoices in one place, so your team stops switching between tools. Direct and OTA bookings sit in the same list, with the guest name and stay details for each room.",
+        "answer": "Estatell PMS is a cloud property management system for independent and boutique hotels. It runs in the browser with nothing to install, and keeps reservations, front desk, housekeeping, reports and invoices in one place, so your team stops switching between tools. Direct and OTA bookings sit in the same list, with the guest name and stay details for each room.",
         "featuresTitle": "What your team gets",
         "features": [
             {
@@ -403,6 +404,7 @@
         "description": "Estatell AI Concierge answers hotel guests on WhatsApp at any hour, handles housekeeping requests and complaints, and runs guest messages around each stay.",
         "keywords": [
             "AI concierge for hotels",
+            "AI for hotels",
             "hotel WhatsApp chatbot",
             "hotel AI assistant"
         ],
@@ -475,10 +477,11 @@
         "keywords": [
             "hotel smart lock Malaysia",
             "hotel door lock system",
-            "smart lock PIN code"
+            "smart lock PIN code",
+            "hotel key card lock"
         ],
         "headline": ["Smart Locks.", "A PIN for each stay, gone at check-out."],
-        "answer": "Estatell connects to TTLock smart locks and issues a PIN for each stay. The PIN is created at check-in and removed at check-out, and it follows the guest if they change rooms. On remote check-in, the PIN goes straight to the guest’s phone.",
+        "answer": "Estatell connects to TTLock smart locks and eLock key card locks. A TTLock lock gets a PIN for each stay: it is created at check-in, removed at check-out, and follows the guest if they change rooms. On remote check-in, the PIN goes straight to the guest’s phone. An eLock lock gets a key card, written at the front desk when the guest checks in.",
         "featuresTitle": "What Estatell does with your locks",
         "features": [
             {
@@ -504,6 +507,10 @@
             {
                 "title": "One TTLock account per property",
                 "body": "Your locks stay in your own TTLock account, and Estatell connects to it."
+            },
+            {
+                "title": "eLock key cards",
+                "body": "At check-in, Estatell sends the card to a card encoder at the front desk, which writes it for that room and stay. Use TTLock and eLock locks in the same property."
             }
         ],
         "catalogue": {
@@ -577,7 +584,7 @@
         "faqs": [
             {
                 "q": "Which locks work with Estatell?",
-                "a": "Locks on the TTLock platform that have a keypad. Ask us to confirm your lock model before you buy, because not every Est model comes with TTLock Bluetooth."
+                "a": "TTLock locks with a keypad, for PINs, and eLock key card locks, for cards written at the front desk. More lock brands can be added. Ask us to confirm your lock model before you buy, because not every Est model comes with TTLock Bluetooth."
             },
             {
                 "q": "Do I need a gateway?",
