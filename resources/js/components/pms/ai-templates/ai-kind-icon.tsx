@@ -11,7 +11,7 @@ import type { LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 /** The icon and colour of each trigger and block kind. Swatch colours, as a status tone would read as a problem. */
-const kindIcons = new Map<string, { icon: LucideIcon; color: string }>([
+export const kindIcons = new Map<string, { icon: LucideIcon; color: string }>([
     ['always', { icon: InfinityIcon, color: 'text-swatch-green' }],
     ['when', { icon: MessageCircleQuestion, color: 'text-swatch-blue' }],
     ['step', { icon: MoveRight, color: 'text-swatch-teal' }],

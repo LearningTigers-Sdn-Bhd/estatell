@@ -7,10 +7,11 @@ import {
     rulesOf,
 } from '@/components/pms/ai-templates/ai-flow-triggers';
 import type { Trigger } from '@/components/pms/ai-templates/ai-flow-triggers';
-import { AiKindIcon } from '@/components/pms/ai-templates/ai-kind-icon';
 import {
     AiGuidanceNote,
+    AiLineNote,
     AiLinePreview,
+    AiPanelHeading,
 } from '@/components/pms/ai-templates/ai-panel-parts';
 import { StatusBadge } from '@/components/pms/status-badge';
 import { Button } from '@/components/ui/button';
@@ -221,17 +222,15 @@ export function AiTriggerPanel({
     return (
         <aside className="flex w-80 shrink-0 flex-col border-l">
             <div className="relative flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
-                <div className="flex flex-col gap-2">
-                    <h2 className="flex items-center gap-2 text-base font-medium">
-                        <AiKindIcon kind={trigger} />
-                        {trigger === 'always' ? 'Always' : 'When the guest…'}
-                    </h2>
-                    <p className="text-sm text-muted-foreground">
-                        {trigger === 'always'
+                <AiPanelHeading
+                    kind={trigger}
+                    title={trigger === 'always' ? 'Always' : 'When the guest…'}
+                    description={
+                        trigger === 'always'
                             ? 'Rules here apply to every reply.'
-                            : 'Write what the guest wants, not their exact words.'}
-                    </p>
-                </div>
+                            : 'Write what the guest wants, not their exact words.'
+                    }
+                />
 
                 <AiGuidanceNote />
 
@@ -280,7 +279,7 @@ export function AiTriggerPanel({
                 {trigger === 'always' ? (
                     <AiFirstBlockMenu
                         trigger={
-                            <Button variant="outline" className="self-start">
+                            <Button variant="outline" className="w-full">
                                 <Plus data-icon="inline-start" />
                                 Add rule
                             </Button>
@@ -290,7 +289,7 @@ export function AiTriggerPanel({
                 ) : (
                     <Button
                         variant="outline"
-                        className="self-start"
+                        className="w-full"
                         onClick={() => onAdd(null)}
                     >
                         <Plus data-icon="inline-start" />
@@ -300,19 +299,17 @@ export function AiTriggerPanel({
             </div>
 
             {pickedRule && isFrozen(pickedRule) && (
-                <div className="border-t p-4">
-                    <div className="flex flex-col gap-1 rounded-lg bg-muted p-3 text-sm">
-                        <span className="font-medium">The AI reads</span>
-                        <p className="whitespace-pre-wrap">
-                            {pickedRule.line ??
-                                'Nothing. This rule cannot be built.'}
-                        </p>
-                    </div>
+                <div className="border-t p-2">
+                    <AiLineNote
+                        title="The AI reads"
+                        line={pickedRule.line}
+                        empty="Nothing. This rule cannot be built, so guests do not get it."
+                    />
                 </div>
             )}
 
             {pickedRule && !isFrozen(pickedRule) && (
-                <div className="border-t p-4">
+                <div className="border-t p-2">
                     <AiLinePreview
                         key={pickedRule.key}
                         rule={pickedRule}

@@ -1,10 +1,11 @@
 import { Lock, MousePointerClick, Plus, Trash2, X } from 'lucide-react';
-import { AiKindIcon } from '@/components/pms/ai-templates/ai-kind-icon';
 import { AiToolIcon } from '@/components/pms/ai-templates/ai-tool-icon';
+import { EmptyState } from '@/components/pms/empty-state';
 import { EnumSelect } from '@/components/pms/enum-select';
 import {
     AiGuidanceNote,
     AiLinePreview,
+    AiPanelHeading,
 } from '@/components/pms/ai-templates/ai-panel-parts';
 import { exitLabels } from '@/components/pms/ai-templates/ai-flow-blocks';
 import { needToolDetails } from '@/components/pms/ai-templates/ai-flow-edit';
@@ -17,7 +18,12 @@ import {
     FieldLabel,
 } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
+import {
+    InputGroup,
+    InputGroupAddon,
+    InputGroupText,
+    InputGroupTextarea,
+} from '@/components/ui/input-group';
 import { cn } from '@/lib/utils';
 
 type Rule = App.Data.AiAssistant.AiRuleCanvasData;
@@ -100,20 +106,20 @@ export function AiBlockPanel({
             <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
                 {rule && block ? (
                     <>
-                        <div className="flex flex-col gap-2">
-                            <div className="flex items-center gap-2">
-                                <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
-                                    <AiKindIcon kind={block.kind} />
+                        <AiPanelHeading
+                            kind={block.kind}
+                            title={block.name || 'Untitled block'}
+                            description={
+                                <span className="flex items-center gap-2">
                                     {block.kindLabel}
+                                    {rule.isLocked && (
+                                        <Badge variant="secondary">
+                                            Locked
+                                        </Badge>
+                                    )}
                                 </span>
-                                {rule.isLocked && (
-                                    <Badge variant="secondary">Locked</Badge>
-                                )}
-                            </div>
-                            <h2 className="text-base font-medium break-words">
-                                {block.name || 'Untitled block'}
-                            </h2>
-                        </div>
+                            }
+                        />
 
                         <AiGuidanceNote />
 
@@ -146,8 +152,8 @@ export function AiBlockPanel({
                                         aria-invalid={!!errors.name}
                                     />
                                     <FieldDescription>
-                                        Only admins see this. The AI does not
-                                        read it.
+                                        A label to help you find this block. The
+                                        AI and guests never see it.
                                     </FieldDescription>
                                     <FieldError>{errors.name}</FieldError>
                                 </Field>
@@ -177,22 +183,36 @@ export function AiBlockPanel({
                                         <FieldLabel htmlFor="ai-block-wording">
                                             {wording.label}
                                         </FieldLabel>
-                                        <Textarea
-                                            id="ai-block-wording"
-                                            rows={4}
-                                            maxLength={1000}
-                                            placeholder={wording.placeholder}
-                                            value={block.wording ?? ''}
-                                            onChange={(event) =>
-                                                onBlockChange({
-                                                    wording: event.target.value,
-                                                })
-                                            }
-                                            aria-invalid={!!errors.wording}
-                                        />
-                                        <FieldDescription>
-                                            {wording.help}
-                                        </FieldDescription>
+                                        <InputGroup>
+                                            <InputGroupTextarea
+                                                id="ai-block-wording"
+                                                aria-describedby="ai-block-wording-help"
+                                                rows={4}
+                                                maxLength={1000}
+                                                placeholder={
+                                                    wording.placeholder
+                                                }
+                                                value={block.wording ?? ''}
+                                                onChange={(event) =>
+                                                    onBlockChange({
+                                                        wording:
+                                                            event.target.value,
+                                                    })
+                                                }
+                                                aria-invalid={!!errors.wording}
+                                            />
+                                            <InputGroupAddon
+                                                align="block-end"
+                                                className="border-t"
+                                            >
+                                                <InputGroupText
+                                                    id="ai-block-wording-help"
+                                                    className="font-normal"
+                                                >
+                                                    {wording.help}
+                                                </InputGroupText>
+                                            </InputGroupAddon>
+                                        </InputGroup>
                                         <FieldError>
                                             {errors.wording}
                                         </FieldError>
@@ -203,7 +223,7 @@ export function AiBlockPanel({
 
                         <Button
                             variant="outline"
-                            className="self-start text-destructive"
+                            className="w-full text-destructive"
                             onClick={onDelete}
                         >
                             <Trash2 data-icon="inline-start" />
@@ -223,7 +243,7 @@ export function AiBlockPanel({
                         </p>
                         <Button
                             variant="outline"
-                            className="self-start text-destructive"
+                            className="w-full text-destructive"
                             onClick={onDeleteArrow}
                         >
                             <Trash2 data-icon="inline-start" />
@@ -233,20 +253,17 @@ export function AiBlockPanel({
                 ) : (
                     <>
                         <AiGuidanceNote />
-                        <p className="flex items-center gap-2 text-sm text-muted-foreground">
-                            <MousePointerClick
-                                aria-hidden
-                                className="size-4 shrink-0"
-                            />
-                            Pick a block to edit it, or add one from the list on
-                            the left. Pick Always or When to add a rule.
-                        </p>
+                        <EmptyState
+                            icon={MousePointerClick}
+                            title="Pick a block to edit"
+                            description="Or add one from the list on the left. Pick Always or When to add a rule."
+                        />
                     </>
                 )}
             </div>
 
             {rule && block && (
-                <div className="border-t p-4">
+                <div className="border-t p-2">
                     <AiLinePreview
                         key={rule.key}
                         rule={rule}
@@ -334,7 +351,7 @@ function NeedField({
             <Button
                 variant="outline"
                 size="sm"
-                className="self-start"
+                className="w-full"
                 onClick={() => onChange([...needs, ''])}
             >
                 <Plus data-icon="inline-start" />

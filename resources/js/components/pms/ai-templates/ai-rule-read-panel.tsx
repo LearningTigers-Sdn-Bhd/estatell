@@ -6,7 +6,12 @@ import {
     triggerLabels,
 } from '@/components/pms/ai-templates/ai-flow-triggers';
 import { AiKindIcon } from '@/components/pms/ai-templates/ai-kind-icon';
-import { AiGuidanceNote } from '@/components/pms/ai-templates/ai-panel-parts';
+import {
+    AiGuidanceNote,
+    AiLineNote,
+    AiPanelHeading,
+} from '@/components/pms/ai-templates/ai-panel-parts';
+import { EmptyState } from '@/components/pms/empty-state';
 import { StatusBadge } from '@/components/pms/status-badge';
 import { Button } from '@/components/ui/button';
 
@@ -55,24 +60,23 @@ export function AiRuleReadPanel({
             <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
                 {rule ? (
                     <>
-                        <div className="flex flex-col gap-2">
-                            <div className="flex flex-wrap items-center gap-2">
-                                {rule.source && (
-                                    <StatusBadge
-                                        status={rule.source}
-                                        icon={rule.isLocked ? Lock : undefined}
-                                    />
-                                )}
-                            </div>
-                            <h2 className="text-base font-medium break-words">
-                                {ruleLabel(rule)}
-                            </h2>
-                            {rule.sourceDescription && (
-                                <p className="text-sm text-muted-foreground">
+                        <AiPanelHeading
+                            kind={rule.trigger}
+                            title={ruleLabel(rule)}
+                            description={
+                                <div className="flex flex-col items-start gap-2">
+                                    {rule.source && (
+                                        <StatusBadge
+                                            status={rule.source}
+                                            icon={
+                                                rule.isLocked ? Lock : undefined
+                                            }
+                                        />
+                                    )}
                                     {rule.sourceDescription}
-                                </p>
-                            )}
-                        </div>
+                                </div>
+                            }
+                        />
 
                         {rule.trigger === 'when' && (
                             <div className="flex flex-col gap-1 text-sm">
@@ -105,27 +109,20 @@ export function AiRuleReadPanel({
                             </div>
                         )}
 
-                        <div className="flex flex-col gap-1 rounded-lg bg-muted p-3 text-sm">
-                            <span className="font-medium">The AI reads</span>
-                            {rule.line ? (
-                                <p className="whitespace-pre-wrap">
-                                    {rule.line}
-                                </p>
-                            ) : (
-                                <p className="text-muted-foreground">
-                                    Nothing. This rule cannot be built, so
-                                    guests do not get it.
-                                </p>
-                            )}
-                        </div>
+                        <AiLineNote
+                            title="The AI reads"
+                            line={rule.line}
+                            empty="Nothing. This rule cannot be built, so guests do not get it."
+                        />
 
                         <AiGuidanceNote />
                     </>
                 ) : picked?.type === 'trigger' ? (
-                    <div className="flex flex-col gap-2">
-                        <h2 className="text-base font-medium">
-                            {triggerLabels[picked.trigger]}
-                        </h2>
+                    <div className="flex flex-col gap-4">
+                        <AiPanelHeading
+                            kind={picked.trigger}
+                            title={triggerLabels[picked.trigger]}
+                        />
                         {rulesOf(rules, picked.trigger).length === 0 ? (
                             <p className="text-sm text-muted-foreground">
                                 No rules here.
@@ -162,14 +159,11 @@ export function AiRuleReadPanel({
                         )}
                     </div>
                 ) : (
-                    <p className="flex gap-2 text-sm text-muted-foreground">
-                        <MousePointerClick
-                            aria-hidden
-                            className="mt-0.5 size-4 shrink-0"
-                        />
-                        Pick a block, an arrow or a trigger to see its rule.
-                        These rules are read only here.
-                    </p>
+                    <EmptyState
+                        icon={MousePointerClick}
+                        title="Pick a block, an arrow or a trigger"
+                        description="Its rule shows here. These rules are read only."
+                    />
                 )}
             </div>
         </aside>
