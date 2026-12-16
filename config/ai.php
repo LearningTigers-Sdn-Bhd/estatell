@@ -23,6 +23,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Estatell's Eval Key
+    |--------------------------------------------------------------------------
+    |
+    | The OpenAI key the AI test cases, the test chat and the Pest eval run on.
+    | Never a hotel's key, so nothing is billed to a hotel. Restart Horizon
+    | after it changes. See docs/35-ai-assistant/08-ai-templates-admin.md#key.
+    |
+    */
+
+    'eval_key' => env('AI_EVAL_OPENAI_KEY'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Caching
     |--------------------------------------------------------------------------
     |

@@ -296,15 +296,17 @@ A Sheet from a case row. It shows each run of the last result (Run 1, 2, 3): the
 ### Running
 
 - **A run** tests the draft, or the live version when there is no draft. It is one queued job per case. A failed case runs twice more and passes when both pass (2 of 3), as in the [eval](05-eval.md#scoring). One run at a time per template: while one runs, the buttons show "Running 12 of 72" and the table updates every few seconds.
-- **Each case** runs in a database transaction that is rolled back: set the case's hotel changes, play the messages through the real chat route of its place, check, roll back. See [To verify](07-ai-templates.md#to-verify).
+- **Each case** runs in a database transaction that is rolled back: set the case's hotel changes, play the messages through the AI Actions of its place (`OpenAiThread`, then `ReplyInAiThread`) inside `HideTestHotel::reveal`, check, roll back. See [To verify](07-ai-templates.md#to-verify).
 - **The checks** are the shared eval checks (`AiTestChecks`), so a case gives the same result here and in the Pest eval.
 - **Publish warnings** follow [decision 9](07-ai-templates.md#decisions): failing cases or a run older than the draft add a line to the publish confirm ("2 test cases failed on the last run." or "Tests have not run since your last changes."). They never block it.
 
 ### Test hotel
 
-- **One hidden property**, Teluk Biru Resort, with the rooms, rates and guide of the [eval](05-eval.md#test-property). `AiTestHotelBuilder` builds it without Faker, which is not installed in production. The Pest eval uses the same builder.
-- **It alerts nobody**: no staff, no webhooks and no OTA links. It is left out of every list, report and search. How it hides is in [To verify](07-ai-templates.md#to-verify).
-- **Rolling dates.** Rates sit at offsets from today (free in 19 to 21 days, and so on), refreshed at the start of each run and each test chat. The stay guest checked in 2 days ago and leaves today. The Pest eval keeps its frozen clock, so its dates stay the same.
+- **One hidden property**, Teluk Biru Resort (code `ZZ00001`), with the rooms, rates and guide of the [eval](05-eval.md#test-property). `BuildAiTestHotel` creates it on first use and refreshes it on every call. It writes the rows itself with fixed values, because Faker is not installed in production. This is the one place outside a module's own Actions that writes that module's rows, approved on 2026-12-16 for test data only. The Pest eval will use the same builder.
+- **It alerts nobody**: no staff, no partner, no webhooks and no OTA links.
+- **How it hides.** `properties.is_test_hotel` is true for it, and a partial unique index allows only one. The `HideTestHotel` global scope on `Property` leaves it out of every property query: lists, reports, search, scheduled jobs, route bindings (`/p/ZZ00001` is a 404) and relations. So its night audit never runs and no commission is due. The test runner and the test chat work inside `HideTestHotel::reveal(fn () => …)`, which shows it until the callback ends, even when it throws. Because the guest routes cannot find it, the test chat and test runs call the AI Actions directly.
+- **Shared rows stay clean.** It links the amenity catalogue's own amenities by name and never adds one. A nearby place it adds stays Pending under the test hotel, so no other hotel's suggestions show it, and the admin Nearby places list leaves it out.
+- **Rolling dates.** Rates sit at offsets from today (free in 19 to 21 days, and so on), refreshed at the start of each run and each test chat. The stay guest checked in 2 days ago and leaves today. Each build also sets the business date to today, writes Estatell's eval key onto the hotel, and applies or clears the [hotel changes](#case-page) a case asks for. The Pest eval keeps its frozen clock, so its dates stay the same.
 - **Its prompt** is built in memory from the template's draft (or live version), as the [prompt preview](#prompt-preview) does. It is never stored in `ai_rule_lines`.
 
 ### Key
@@ -314,6 +316,7 @@ Test runs and the test chat use `AI_EVAL_OPENAI_KEY` from the server's environme
 ### Data model
 
 ```
+properties            + is_test_hotel (bool, default false; partial unique index: only one true)
 ai_test_cases         id, ai_template_id, position, group_name, name, place (AiPlace),
                       teen_age_group (bool, default false), max_quote_rooms (smallint, nullable),
                       timestamps

@@ -283,12 +283,12 @@ After a deploy, restart Horizon, or the rebuild job runs old code.
 
 ## To verify
 
-1. **Test runs that leave nothing behind.** Each case would run in a database transaction that is rolled back after a live OpenAI call. Try it with one case before building the rest. If it locks too much, delete the test hotel's chats after the run instead.
+1. ~~**Test runs that leave nothing behind.**~~ Settled on 2026-12-16: each case runs in a database transaction that is rolled back after the live OpenAI call. One lobby turn held the transaction open for 4.5 seconds, left no thread or turn behind, and updated only the `agent_conversations` row it made itself, so it locks no row another hotel uses. The opt-in `TestHotelEvalTest` checks this.
 2. **Locked rules across templates.** A new template starts as a copy of another, so a fix to a locked rule in Default does not reach Resort. Recommendation: fix it in each template by hand while there are only a few.
 3. **A rule for one place.** Lobby or stay page is an IF. If the IFs get messy in the v2 work, ask the user about a Place block. See [Places and channels](#places-and-channels).
 4. ~~**The order of rules.**~~ Settled on 2026-12-15: a new rule goes last, and an admin cannot change the order. See [Triggers](#triggers).
 5. **Cases at the same time.** How many case jobs Horizon runs at once on the test hotel without lock waits. Measure it in the run commit.
-6. **Hiding the test hotel.** The flag on `properties` and every list, report, search and scheduled job that must skip it. Decide it in the test hotel commit.
+6. ~~**Hiding the test hotel.**~~ Settled on 2026-12-16: a global scope hides it from every property query. See [Test hotel](08-ai-templates-admin.md#test-hotel).
 
 ## Not in this plan
 

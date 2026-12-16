@@ -42,7 +42,7 @@ const AI_EVAL_JUDGE = 'ai-eval-judge';
 
 function aiEvalKey(): ?string
 {
-    $key = env('AI_EVAL_OPENAI_KEY');
+    $key = config('ai.eval_key');
 
     return is_string($key) && $key !== '' ? $key : null;
 }
