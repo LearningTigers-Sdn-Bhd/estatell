@@ -9,10 +9,7 @@ use App\Enums\AiTool;
 use App\Models\AiRule;
 use App\Models\AiRuleVersion;
 use App\Models\AiTemplate;
-use App\Models\BlogPost;
-use App\Models\User;
 use LogicException;
-use Spatie\Activitylog\Models\Activity;
 
 /**
  * The Flow tab of an AI template: its draft when it has one, else its live version, with the line each rule gives and
@@ -24,6 +21,7 @@ class AiTemplateCanvas
     public function __construct(
         private readonly AiRuleLineBuilder $lineBuilder,
         private readonly AiTemplatePublishImpact $impact,
+        private readonly AiDraftSavedFirst $savedFirst,
     ) {}
 
     public function forTemplate(AiTemplate $template): AiTemplateCanvasData
@@ -73,23 +71,6 @@ class AiTemplateCanvas
      */
     public function savedFirstMessage(AiTemplate $template): string
     {
-        $last = Activity::query()
-            ->where('event', 'ai-template.draft-saved')
-            ->where('subject_type', $template->getMorphClass())
-            ->where('subject_id', $template->id)
-            ->latest('id')
-            ->with('causer')
-            ->first();
-
-        if ($last === null) {
-            return __('Someone saved this draft first. Reload to see the changes. Your unsaved changes will be lost.');
-        }
-
-        $causer = $last->causer;
-
-        return __(':name saved this draft at :time. Reload to see the changes. Your unsaved changes will be lost.', [
-            'name' => $causer instanceof User ? $causer->name : __('Someone'),
-            'time' => $last->created_at->setTimezone(BlogPost::TIME_ZONE)->format('d M H:i'),
-        ]);
+        return $this->savedFirst->message($template, ['ai-template.draft-saved']);
     }
 }

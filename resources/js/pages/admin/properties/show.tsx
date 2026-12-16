@@ -399,6 +399,7 @@ export default function PropertyShow({
                         {tab === 'ai-rules' && aiRules && (
                             <PropertyAiRules
                                 aiRules={aiRules}
+                                code={property.code}
                                 propertyName={property.name}
                             />
                         )}

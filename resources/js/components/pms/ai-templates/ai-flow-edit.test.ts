@@ -8,6 +8,9 @@ import {
     deleteArrow,
     deleteBlock,
     deleteRule,
+    editableRules,
+    frozenRefusal,
+    frozenRefusalText,
     needToolDetails,
     ruleDeletedWith,
 } from './ai-flow-edit';
@@ -537,5 +540,32 @@ test("the payload sends a Need block's own details, and no details for other blo
     expect(toRulePayload(rule).blocks).toMatchObject([
         { ref: '6', needs: ['a pet'] },
         { ref: '7', needs: null },
+    ]);
+});
+
+test('an edit that touches a frozen rule is refused, and a save leaves the frozen rules out', () => {
+    const isFrozen = (rule: Rule) => rule.key === 'always-key';
+
+    expect(frozenRefusal(rules(), isFrozen, { blockIds: [12] })).toBe(
+        frozenRefusalText,
+    );
+    expect(frozenRefusal(rules(), isFrozen, { arrowIds: [13] })).toBe(
+        frozenRefusalText,
+    );
+    expect(frozenRefusal(rules(), isFrozen, { blockIds: [3, 12] })).toBe(
+        frozenRefusalText,
+    );
+    expect(frozenRefusal(rules(), isFrozen, { ruleKeys: ['always-key'] })).toBe(
+        frozenRefusalText,
+    );
+    expect(
+        frozenRefusal(rules(), isFrozen, {
+            blockIds: [2, 3],
+            arrowIds: [32],
+            ruleKeys: ['wedding-key', null],
+        }),
+    ).toBeNull();
+    expect(editableRules(rules(), isFrozen).map((rule) => rule.key)).toEqual([
+        'wedding-key',
     ]);
 });

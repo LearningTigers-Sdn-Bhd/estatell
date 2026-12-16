@@ -1,4 +1,4 @@
-import { Plus, Trash2 } from 'lucide-react';
+import { Lock, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import {
     ruleLabel,
@@ -10,6 +10,7 @@ import {
     AiGuidanceNote,
     AiLinePreview,
 } from '@/components/pms/ai-templates/ai-panel-parts';
+import { StatusBadge } from '@/components/pms/status-badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
@@ -23,15 +24,51 @@ type RowErrors = { rule?: string; question?: string };
 type RowProps = {
     rule: Rule;
     isPicked: boolean;
+    canLock: boolean;
     errors: RowErrors;
     onPick: () => void;
     onChange: (changes: { question?: string; isLocked?: boolean }) => void;
     onDelete: () => void;
 };
 
+/** A From template rule on a property: its text and source, with nothing to change. */
+function FrozenRuleRow({
+    rule,
+    isPicked,
+    onPick,
+}: {
+    rule: Rule;
+    isPicked: boolean;
+    onPick: () => void;
+}) {
+    return (
+        <li>
+            <button
+                type="button"
+                onClick={onPick}
+                className={cn(
+                    'flex w-full flex-col items-start gap-2 rounded-lg border bg-muted p-3 text-left',
+                    isPicked && 'ring-2 ring-ring',
+                )}
+            >
+                <span className="text-sm font-medium break-words">
+                    {ruleLabel(rule)}
+                </span>
+                {rule.source && (
+                    <StatusBadge
+                        status={rule.source}
+                        icon={rule.isLocked ? Lock : undefined}
+                    />
+                )}
+            </button>
+        </li>
+    );
+}
+
 function TriggerRuleRow({
     rule,
     isPicked,
+    canLock,
     errors,
     onPick,
     onChange,
@@ -88,17 +125,19 @@ function TriggerRuleRow({
                 <p className="text-sm text-destructive">{errors.rule}</p>
             )}
 
-            <div className="flex items-center gap-1">
-                <Field orientation="horizontal" className="w-auto flex-1">
-                    <Checkbox
-                        id={lockId}
-                        checked={rule.isLocked}
-                        onCheckedChange={(checked) =>
-                            onChange({ isLocked: checked === true })
-                        }
-                    />
-                    <FieldLabel htmlFor={lockId}>Lock</FieldLabel>
-                </Field>
+            <div className="flex items-center justify-end gap-1">
+                {canLock && (
+                    <Field orientation="horizontal" className="w-auto flex-1">
+                        <Checkbox
+                            id={lockId}
+                            checked={rule.isLocked}
+                            onCheckedChange={(checked) =>
+                                onChange({ isLocked: checked === true })
+                            }
+                        />
+                        <FieldLabel htmlFor={lockId}>Lock</FieldLabel>
+                    </Field>
+                )}
                 <Button
                     variant="ghost"
                     size="icon-sm"
@@ -123,6 +162,8 @@ export function AiTriggerPanel({
     savedRules,
     pickedRuleKey,
     previewUrl,
+    isFrozen = () => false,
+    canLock = true,
     errorsFor,
     onPickRule,
     onAdd,
@@ -134,6 +175,10 @@ export function AiTriggerPanel({
     savedRules: Rule[];
     pickedRuleKey: string | null;
     previewUrl: string;
+    /** A frozen rule (From template on a property) is listed but changes only on its template. */
+    isFrozen?: (rule: Rule) => boolean;
+    /** Whether a rule can be locked. A lock means something only on a template. */
+    canLock?: boolean;
     /** Errors of a refused save for one rule. */
     errorsFor: (rule: Rule) => RowErrors;
     onPickRule: (key: string) => void;
@@ -167,23 +212,34 @@ export function AiTriggerPanel({
                 {rows.length > 0 && (
                     <>
                         <p className="text-xs text-muted-foreground">
-                            Properties use a locked rule as it is and cannot
-                            change it.
+                            {canLock
+                                ? 'Properties use a locked rule as it is and cannot change it.'
+                                : 'From template rules change only on the template.'}
                         </p>
                         <ol className="flex flex-col gap-2">
-                            {rows.map((rule) => (
-                                <TriggerRuleRow
-                                    key={rule.key}
-                                    rule={rule}
-                                    isPicked={rule.key === pickedRuleKey}
-                                    errors={errorsFor(rule)}
-                                    onPick={() => onPickRule(rule.key)}
-                                    onChange={(changes) =>
-                                        onChange(rule.key, changes)
-                                    }
-                                    onDelete={() => onDelete(rule)}
-                                />
-                            ))}
+                            {rows.map((rule) =>
+                                isFrozen(rule) ? (
+                                    <FrozenRuleRow
+                                        key={rule.key}
+                                        rule={rule}
+                                        isPicked={rule.key === pickedRuleKey}
+                                        onPick={() => onPickRule(rule.key)}
+                                    />
+                                ) : (
+                                    <TriggerRuleRow
+                                        key={rule.key}
+                                        rule={rule}
+                                        isPicked={rule.key === pickedRuleKey}
+                                        canLock={canLock}
+                                        errors={errorsFor(rule)}
+                                        onPick={() => onPickRule(rule.key)}
+                                        onChange={(changes) =>
+                                            onChange(rule.key, changes)
+                                        }
+                                        onDelete={() => onDelete(rule)}
+                                    />
+                                ),
+                            )}
                         </ol>
                     </>
                 )}
@@ -198,7 +254,19 @@ export function AiTriggerPanel({
                 </Button>
             </div>
 
-            {pickedRule && (
+            {pickedRule && isFrozen(pickedRule) && (
+                <div className="border-t p-4">
+                    <div className="flex flex-col gap-1 rounded-lg bg-muted p-3 text-sm">
+                        <span className="font-medium">The AI reads</span>
+                        <p className="whitespace-pre-wrap">
+                            {pickedRule.line ??
+                                'Nothing. This rule cannot be built.'}
+                        </p>
+                    </div>
+                </div>
+            )}
+
+            {pickedRule && !isFrozen(pickedRule) && (
                 <div className="border-t p-4">
                     <AiLinePreview
                         key={pickedRule.key}

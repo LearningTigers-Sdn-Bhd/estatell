@@ -68,6 +68,7 @@ function toNodes(
     picked: Picked | null,
     tools: Tool[],
     readOnly: boolean,
+    isFrozen: (rule: Rule) => boolean,
 ): CanvasNode[] {
     const middles = triggerMiddles(rules);
     const spots = addSpots(rules);
@@ -88,17 +89,21 @@ function toNodes(
             },
         };
     });
-    const blockNodes = rules.flatMap((rule) =>
-        rule.blocks.map((block) => ({
+    const blockNodes = rules.flatMap((rule) => {
+        const frozen = isFrozen(rule);
+
+        return rule.blocks.map((block) => ({
             id: String(block.id),
             type: 'block' as const,
             position: { x: block.x, y: block.y },
             selected: picked?.type === 'block' && picked.blockId === block.id,
-            draggable: !readOnly,
-            deletable: !readOnly,
+            draggable: !readOnly && !frozen,
+            deletable: !readOnly && !frozen,
+            connectable: !frozen,
             data: {
                 block,
                 isLocked: rule.isLocked,
+                frozen,
                 source: block.id === firstBlock(rule)?.id ? rule.source : null,
                 exits: exitsFor(
                     block.exits,
@@ -116,8 +121,8 @@ function toNodes(
                           ]
                         : [],
             },
-        })),
-    );
+        }));
+    });
 
     const addBox = {
         type: 'add' as const,
@@ -158,6 +163,7 @@ export function AiFlowCanvas({
     picked,
     tools,
     readOnly = false,
+    isFrozen = () => false,
     onPick,
     onAdd,
     onMove,
@@ -169,6 +175,8 @@ export function AiFlowCanvas({
     /** The tools a TOOL block may call, for the details a NEED block shows. */
     tools: Tool[];
     readOnly?: boolean;
+    /** A frozen rule (From template on a property) cannot be moved, connected or deleted. */
+    isFrozen?: (rule: Rule) => boolean;
     onPick: (picked: Picked | null) => void;
     /** A click on a dashed box: a first Step for this rule, or a new rule when the key is null. */
     onAdd?: (trigger: Trigger, ruleKey: string | null) => void;
@@ -179,13 +187,13 @@ export function AiFlowCanvas({
 }) {
     const { resolvedAppearance } = useAppearance();
     const [nodes, setNodes] = useState(() =>
-        toNodes(rules, picked, tools, readOnly),
+        toNodes(rules, picked, tools, readOnly, isFrozen),
     );
 
     // The rules are the truth; the local nodes only carry a block while it is dragged.
     useEffect(() => {
-        setNodes(toNodes(rules, picked, tools, readOnly));
-    }, [rules, picked, tools, readOnly]);
+        setNodes(toNodes(rules, picked, tools, readOnly, isFrozen));
+    }, [rules, picked, tools, readOnly, isFrozen]);
 
     const edges = useMemo<CanvasEdge[]>(
         () => [

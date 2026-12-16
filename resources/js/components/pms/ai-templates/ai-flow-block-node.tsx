@@ -11,6 +11,8 @@ export type AiFlowBlockNode = Node<
     {
         block: App.Data.AiAssistant.AiRuleBlockCanvasData;
         isLocked: boolean;
+        /** A From template rule on a property: shown, not changed. */
+        frozen?: boolean;
         /** From template, Property copy or Property only, on a property rule's first block only. */
         source: App.Data.Shared.BadgeData | null;
         exits: string[];
@@ -28,12 +30,13 @@ export function AiFlowBlockNodeView({
     data,
     selected,
 }: NodeProps<AiFlowBlockNode>) {
-    const { block, isLocked, source, exits, details } = data;
+    const { block, isLocked, frozen, source, exits, details } = data;
 
     return (
         <div
             className={cn(
                 'flex min-h-25 w-64 flex-col gap-1 rounded-lg border bg-card p-3 text-card-foreground shadow-xs',
+                frozen && 'bg-muted shadow-none',
                 selected && 'ring-2 ring-ring',
             )}
         >

@@ -18,11 +18,14 @@ import {
     deleteArrow,
     deleteBlock,
     deleteRule,
+    editableRules,
+    frozenRefusal,
     ruleDeletedWith,
 } from '@/components/pms/ai-templates/ai-flow-edit';
 import { ruleLabel } from '@/components/pms/ai-templates/ai-flow-triggers';
 import type { Trigger } from '@/components/pms/ai-templates/ai-flow-triggers';
 import { toRulePayload } from '@/components/pms/ai-templates/ai-rule-payload';
+import { AiRuleReadPanel } from '@/components/pms/ai-templates/ai-rule-read-panel';
 import { AiTriggerPanel } from '@/components/pms/ai-templates/ai-trigger-panel';
 import { PageHeader } from '@/components/pms/page-header';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -39,6 +42,7 @@ import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { toast } from '@/components/ui/toast';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
+import { cn } from '@/lib/utils';
 
 type Rule = App.Data.AiAssistant.AiRuleCanvasData;
 type Block = App.Data.AiAssistant.AiRuleBlockCanvasData;
@@ -93,12 +97,15 @@ export function AiRulesEditor({
     tools,
     title,
     back,
+    layout = 'page',
+    toolbar,
     describe,
     canPublish,
-    publishConfirm,
+    publish,
     saveUrl,
-    publishUrl,
     previewUrl,
+    isFrozen = () => false,
+    canLock = true,
     wrapBody = (content) => content,
 }: {
     /** The rules as saved: the draft when there is one, else the live version. */
@@ -107,16 +114,25 @@ export function AiRulesEditor({
     draftUpdatedAt: string | null;
     /** The tools a TOOL block may call. */
     tools: Tool[];
-    title: string;
-    back: ComponentProps<typeof PageHeader>['back'];
+    /** The page header's title and back link; `layout="page"` only. */
+    title?: string;
+    back?: ComponentProps<typeof PageHeader>['back'];
+    /** `page`: a page of its own with a page header. `tab`: inside a tab, with a toolbar line and no padding. */
+    layout?: 'page' | 'tab';
+    /** More controls before Save draft and Publish, such as the property's template picker. */
+    toolbar?: (dirty: boolean) => ReactNode;
     /** The header line: which version is shown and what guests get. */
     describe: (dirty: boolean) => string;
     /** Whether there is a saved draft to publish. */
     canPublish: boolean;
-    publishConfirm: { title: string; description: string };
+    /** Where Publish goes and what its confirm says. Without it there is no Publish button. */
+    publish?: { url: string; title: string; description: string };
     saveUrl: string;
-    publishUrl: string;
     previewUrl: string;
+    /** A frozen rule (From template on a property) is shown but changes only on its template. It is not saved. */
+    isFrozen?: (rule: Rule) => boolean;
+    /** Whether a rule can be locked. A lock means something only on a template. */
+    canLock?: boolean;
     /** Wraps the canvas box, for example in the template's tabs. */
     wrapBody?: (content: ReactNode) => ReactNode;
 }) {
@@ -136,6 +152,9 @@ export function AiRulesEditor({
         [rules, savedRules],
     );
     const guard = useUnsavedChanges(dirty);
+    const sentRules = editableRules(rules, isFrozen);
+    /** A refused save names rules by their place in what was sent, which leaves out the frozen rules. */
+    const errorIndex = (rule: Rule) => sentRules.indexOf(rule);
 
     const pickedBlockId = picked?.type === 'block' ? picked.blockId : null;
     const ruleIndex = rules.findIndex((rule) =>
@@ -146,6 +165,7 @@ export function AiRulesEditor({
         pickedRule?.blocks.findIndex((block) => block.id === pickedBlockId) ??
         -1;
     const pickedBlock = pickedRule?.blocks[blockIndex] ?? null;
+    const sentIndex = pickedRule ? errorIndex(pickedRule) : -1;
 
     const pickedArrow =
         rules
@@ -163,6 +183,26 @@ export function AiRulesEditor({
                 ({ arrow }) =>
                     picked?.type === 'arrow' && arrow.id === picked.arrowId,
             ) ?? null;
+
+    /** The rule a pick is in: a block's or an arrow's rule, or a trigger's picked row. */
+    function ruleOfPick(pick: Picked | null): string | null {
+        if (pick?.type === 'trigger') {
+            return pick.ruleKey;
+        }
+
+        return (
+            rules.find((rule) =>
+                pick?.type === 'block'
+                    ? rule.blocks.some((block) => block.id === pick.blockId)
+                    : rule.arrows.some((arrow) => arrow.id === pick?.arrowId),
+            )?.key ?? null
+        );
+    }
+
+    const pickedFrozenRefusal = frozenRefusal(rules, isFrozen, {
+        ruleKeys: [ruleOfPick(picked)],
+    });
+    const pickedIsFrozen = pickedFrozenRefusal !== null;
 
     /** Applies an edit, or says why it was refused. */
     function apply(result: EditResult) {
@@ -204,6 +244,13 @@ export function AiRulesEditor({
     /** Delete or Backspace on the canvas, or a Delete button. A rule goes with its last block, after a confirm. */
     function remove(blockIds: number[], arrowIds: number[]) {
         const blockId = blockIds[0];
+        const refusal = frozenRefusal(rules, isFrozen, { blockIds, arrowIds });
+
+        if (refusal) {
+            apply({ refusal });
+
+            return;
+        }
 
         if (blockId === undefined && arrowIds.length === 0) {
             return;
@@ -233,7 +280,7 @@ export function AiRulesEditor({
             saveUrl,
             {
                 draft_updated_at: draftUpdatedAt,
-                rules: rules.map(toRulePayload),
+                rules: sentRules.map(toRulePayload),
             },
             {
                 preserveScroll: true,
@@ -252,9 +299,13 @@ export function AiRulesEditor({
         );
     }
 
-    function publish() {
+    function publishDraft() {
+        if (!publish) {
+            return;
+        }
+
         router.post(
-            publishUrl,
+            publish.url,
             { draft_updated_at: draftUpdatedAt },
             {
                 preserveScroll: true,
@@ -285,36 +336,56 @@ export function AiRulesEditor({
 
     const firstError = Object.values(errors)[0];
 
-    return (
-        <div className="flex min-h-0 flex-1 flex-col gap-4 p-4">
-            <PageHeader
-                back={back}
-                title={title}
-                description={describe(dirty)}
-                actions={
-                    dirty ? (
-                        <Button
-                            onClick={save}
-                            disabled={saving}
-                            focusableWhenDisabled
-                        >
-                            {saving ? (
-                                <Spinner data-icon="inline-start" />
-                            ) : (
-                                <Save data-icon="inline-start" />
-                            )}
-                            Save draft
-                        </Button>
+    const actions = (
+        <>
+            {toolbar?.(dirty)}
+            {dirty ? (
+                <Button onClick={save} disabled={saving} focusableWhenDisabled>
+                    {saving ? (
+                        <Spinner data-icon="inline-start" />
                     ) : (
-                        canPublish && (
-                            <Button onClick={() => setConfirmingPublish(true)}>
-                                <Rocket data-icon="inline-start" />
-                                Publish
-                            </Button>
-                        )
-                    )
-                }
-            />
+                        <Save data-icon="inline-start" />
+                    )}
+                    Save draft
+                </Button>
+            ) : (
+                canPublish &&
+                publish && (
+                    <Button onClick={() => setConfirmingPublish(true)}>
+                        <Rocket data-icon="inline-start" />
+                        Publish
+                    </Button>
+                )
+            )}
+        </>
+    );
+
+    return (
+        <div
+            className={cn(
+                'flex min-h-0 flex-1 flex-col gap-4',
+                layout === 'page' && 'p-4',
+                // A Workspace panel is not a flex box, so fill its height instead.
+                layout === 'tab' && 'h-full',
+            )}
+        >
+            {layout === 'page' ? (
+                <PageHeader
+                    back={back}
+                    title={title ?? ''}
+                    description={describe(dirty)}
+                    actions={actions}
+                />
+            ) : (
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-sm text-muted-foreground">
+                        {describe(dirty)}
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2">
+                        {actions}
+                    </div>
+                </div>
+            )}
 
             {firstError && (
                 <Alert variant="destructive">
@@ -358,14 +429,24 @@ export function AiRulesEditor({
             {wrapBody(
                 <div className="flex min-h-96 flex-1 overflow-hidden rounded-lg border">
                     <AiAddList
-                        addAfterRefusal={addAfterRefusal(rules, picked)}
-                        onAdd={(kind) => apply(addAfter(rules, picked, kind))}
+                        addAfterRefusal={
+                            pickedFrozenRefusal ??
+                            addAfterRefusal(rules, picked)
+                        }
+                        onAdd={(kind) =>
+                            apply(
+                                pickedFrozenRefusal
+                                    ? { refusal: pickedFrozenRefusal }
+                                    : addAfter(rules, picked, kind),
+                            )
+                        }
                     />
                     <div className="min-w-0 flex-1">
                         <AiFlowCanvas
                             rules={rules}
                             picked={picked}
                             tools={tools}
+                            isFrozen={isFrozen}
                             onPick={setPicked}
                             onAdd={(trigger, ruleKey) =>
                                 ruleKey === null
@@ -382,9 +463,20 @@ export function AiRulesEditor({
                                           ),
                                       )
                             }
-                            onConnect={(start, to) =>
-                                apply(connect(rules, start, to))
-                            }
+                            onConnect={(start, to) => {
+                                const refusal = frozenRefusal(rules, isFrozen, {
+                                    blockIds:
+                                        'blockId' in start
+                                            ? [start.blockId, to]
+                                            : [to],
+                                });
+
+                                apply(
+                                    refusal
+                                        ? { refusal }
+                                        : connect(rules, start, to),
+                                );
+                            }}
                             onDelete={remove}
                             onMove={(blockId, x, y) =>
                                 setRules((current) =>
@@ -405,11 +497,13 @@ export function AiRulesEditor({
                             savedRules={savedRules}
                             pickedRuleKey={picked.ruleKey}
                             previewUrl={previewUrl}
+                            isFrozen={isFrozen}
+                            canLock={canLock}
                             errorsFor={(rule) => ({
-                                rule: errors[`rules.${rules.indexOf(rule)}`],
+                                rule: errors[`rules.${errorIndex(rule)}`],
                                 question:
                                     errors[
-                                        `rules.${rules.indexOf(rule)}.question`
+                                        `rules.${errorIndex(rule)}.question`
                                     ],
                             })}
                             onPickRule={(ruleKey) =>
@@ -419,6 +513,12 @@ export function AiRulesEditor({
                             onAdd={() => addRuleTo(picked.trigger)}
                             onChange={changeRule}
                             onDelete={setRuleToDelete}
+                        />
+                    ) : pickedIsFrozen ? (
+                        <AiRuleReadPanel
+                            rules={rules}
+                            picked={picked}
+                            onPick={setPicked}
                         />
                     ) : (
                         <AiBlockPanel
@@ -431,20 +531,20 @@ export function AiRulesEditor({
                             }
                             previewUrl={previewUrl}
                             errors={{
-                                rule: errors[`rules.${ruleIndex}`],
+                                rule: errors[`rules.${sentIndex}`],
                                 name: errors[
-                                    `rules.${ruleIndex}.blocks.${blockIndex}.name`
+                                    `rules.${sentIndex}.blocks.${blockIndex}.name`
                                 ],
                                 wording:
                                     errors[
-                                        `rules.${ruleIndex}.blocks.${blockIndex}.wording`
+                                        `rules.${sentIndex}.blocks.${blockIndex}.wording`
                                     ],
                                 tool: errors[
-                                    `rules.${ruleIndex}.blocks.${blockIndex}.tool`
+                                    `rules.${sentIndex}.blocks.${blockIndex}.tool`
                                 ],
                                 needs: Object.entries(errors).find(([key]) =>
                                     key.startsWith(
-                                        `rules.${ruleIndex}.blocks.${blockIndex}.needs.`,
+                                        `rules.${sentIndex}.blocks.${blockIndex}.needs.`,
                                     ),
                                 )?.[1],
                             }}
@@ -549,11 +649,9 @@ export function AiRulesEditor({
             >
                 <AlertDialogContent>
                     <AlertDialogHeader>
-                        <AlertDialogTitle>
-                            {publishConfirm.title}
-                        </AlertDialogTitle>
+                        <AlertDialogTitle>{publish?.title}</AlertDialogTitle>
                         <AlertDialogDescription>
-                            {publishConfirm.description}
+                            {publish?.description}
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
@@ -561,7 +659,7 @@ export function AiRulesEditor({
                             Cancel
                         </AlertDialogCancel>
                         <Button
-                            onClick={publish}
+                            onClick={publishDraft}
                             disabled={publishing}
                             focusableWhenDisabled
                         >

@@ -242,7 +242,7 @@ TEMPLATE  Resort v4                        PROPERTY  Sand Bay
 
 - **A rule that becomes locked** replaces the property's copy with the same `key`.
 - **A rule that is unlocked** stays From template until the property takes the update. It then becomes a Property copy. It is never lost in between.
-- Picking another template replaces the Property copy rules, keeps the Property only rules, and changes only the draft until Publish.
+- Picking another template replaces the Property copy rules, keeps the Property only rules, and changes only the draft until Publish. Only an Available template with a live version can be picked. A Property only rule keeps its position; see [Property page](08-ai-templates-admin.md#property-page).
 - Default cannot be retired or deleted. A template in use cannot be deleted.
 
 ## Moving today's rules

@@ -29,36 +29,6 @@ function aiTemplateWithLiveRules(): array
     return ['template' => $template, 'live' => $live, 'always' => $always, 'when' => $when];
 }
 
-/**
- * The rules of a version as the canvas sends them.
- *
- * @return list<array<string, mixed>>
- */
-function aiCanvasRules(AiRuleVersion $version): array
-{
-    return $version->rules()->with(['blocks.needs', 'connections'])->get()->map(fn (AiRule $rule): array => [
-        'key' => $rule->key,
-        'trigger' => $rule->trigger->value,
-        'question' => $rule->question,
-        'is_locked' => $rule->is_locked,
-        'blocks' => $rule->blocks->map(fn (AiRuleBlock $block): array => [
-            'ref' => (string) $block->id,
-            'kind' => $block->kind->value,
-            'name' => $block->name,
-            'wording' => $block->wording,
-            'tool' => $block->tool?->value,
-            'needs' => $block->needs->pluck('wording')->all(),
-            'x' => $block->x,
-            'y' => $block->y,
-        ])->all(),
-        'arrows' => $rule->connections->map(fn ($arrow): array => [
-            'from' => $arrow->from_block_id === null ? null : (string) $arrow->from_block_id,
-            'exit' => $arrow->exit,
-            'to' => (string) $arrow->to_block_id,
-        ])->all(),
-    ])->all();
-}
-
 test('the first save makes a draft from the live rules with the edits, and leaves the live version alone', function () {
     ['template' => $template, 'live' => $live, 'when' => $when] = aiTemplateWithLiveRules();
     $rules = aiCanvasRules($live);

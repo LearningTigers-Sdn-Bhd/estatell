@@ -309,10 +309,17 @@ keyBlocksReplies: boolean,
 };
 export type PropertyAiRulesData = {
 liveNumber: number | null,
+showsDraft: boolean,
+draftUpdatedAt: string | null,
+templateId: number | null,
 templateName: string | null,
 templateNumber: number | null,
 rules: App.Data.AiAssistant.AiRuleCanvasData[],
 tools: App.Data.AiAssistant.AiToolOptionData[],
+templateOptions: {
+value: string,
+label: string,
+}[],
 };
 }
 namespace ApiAccess {

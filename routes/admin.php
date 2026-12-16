@@ -26,6 +26,7 @@ use App\Http\Controllers\Admin\PayoutVoucherController;
 use App\Http\Controllers\Admin\PlatformSettingsController;
 use App\Http\Controllers\Admin\PropertyAiAssistantController;
 use App\Http\Controllers\Admin\PropertyAiConnectionController;
+use App\Http\Controllers\Admin\PropertyAiRulesController;
 use App\Http\Controllers\Admin\PropertyBookingEngineModeController;
 use App\Http\Controllers\Admin\PropertyChannelConnectionController;
 use App\Http\Controllers\Admin\PropertyChannelController;
@@ -89,6 +90,9 @@ Route::middleware(['auth', 'can:admin'])->prefix('admin')->name('admin.')->group
     Route::post('properties/{property:code}/chat-api/connections', [PropertyAiConnectionController::class, 'store'])->where(['property' => '[A-Za-z]{2}[0-9]{4,}'])->middleware('support.2fa')->name('properties.chat-api.connections.store');
     Route::delete('properties/{property:code}/chat-api/connections/{aiConnection}', [PropertyAiConnectionController::class, 'destroy'])->where(['property' => '[A-Za-z]{2}[0-9]{4,}', 'aiConnection' => '[0-9]+'])->middleware('support.2fa')->scopeBindings()->name('properties.chat-api.connections.destroy');
     Route::get('properties/{property:code}/ai-rules', [PropertyController::class, 'aiRules'])->where(['property' => '[A-Za-z]{2}[0-9]{4,}'])->name('properties.ai-rules');
+    Route::put('properties/{property:code}/ai-rules/draft', [PropertyAiRulesController::class, 'saveDraft'])->where(['property' => '[A-Za-z]{2}[0-9]{4,}'])->middleware('support.2fa')->name('properties.ai-rules.draft.update');
+    Route::put('properties/{property:code}/ai-rules/template', [PropertyAiRulesController::class, 'pickTemplate'])->where(['property' => '[A-Za-z]{2}[0-9]{4,}'])->middleware('support.2fa')->name('properties.ai-rules.template.update');
+    Route::post('properties/{property:code}/ai-rules/line-preview', [PropertyAiRulesController::class, 'previewLine'])->where(['property' => '[A-Za-z]{2}[0-9]{4,}'])->name('properties.ai-rules.line-preview');
     Route::get('properties/{property:code}/go-live', [PropertyGoLiveController::class, 'show'])->where(['property' => '[A-Za-z]{2}[0-9]{4,}'])->name('properties.go-live.show');
     Route::post('properties/{property:code}/go-live/approve', [PropertyGoLiveController::class, 'approve'])->where(['property' => '[A-Za-z]{2}[0-9]{4,}'])->middleware('support.2fa')->name('properties.go-live.approve');
     Route::post('properties/{property:code}/go-live/reject', [PropertyGoLiveController::class, 'reject'])->where(['property' => '[A-Za-z]{2}[0-9]{4,}'])->middleware('support.2fa')->name('properties.go-live.reject');

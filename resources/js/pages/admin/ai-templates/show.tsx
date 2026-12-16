@@ -68,12 +68,12 @@ export default function AiTemplateShow({ template }: { template: Template }) {
                 back={{ href: index(), label: 'AI templates' }}
                 describe={(dirty) => versionState(template, dirty)}
                 canPublish={template.showsDraft}
-                publishConfirm={{
+                publish={{
+                    url: publishRoute.url(template.id),
                     title: `Publish ${template.name} v${(template.liveNumber ?? 0) + 1}?`,
                     description: publishImpact(template),
                 }}
                 saveUrl={saveDraft.url(template.id)}
-                publishUrl={publishRoute.url(template.id)}
                 previewUrl={linePreview.url(template.id)}
                 wrapBody={(content) => (
                     <AiTemplateTabs templateId={template.id} activeTab="flow">

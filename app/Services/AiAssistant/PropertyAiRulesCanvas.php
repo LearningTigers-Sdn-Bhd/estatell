@@ -6,14 +6,17 @@ use App\Data\AiAssistant\AiRuleCanvasData;
 use App\Data\AiAssistant\AiToolOptionData;
 use App\Data\AiAssistant\PropertyAiRulesData;
 use App\Enums\AiRuleSource;
+use App\Enums\AiTemplateStatus;
 use App\Enums\AiTool;
 use App\Models\AiRule;
 use App\Models\AiRuleVersion;
+use App\Models\AiTemplate;
 use App\Models\Property;
+use Illuminate\Database\Eloquent\Builder;
 use LogicException;
 
 /**
- * The AI rules tab of the admin property page: the property's live rules in prompt order, from the same
+ * The AI rules tab of the admin property page: the property's draft when it has one, else its live rules, in prompt order, from the same
  * `AiRuleLineBuilder` as a guest's chat, each marked From template, Property copy or Property only.
  * See docs/35-ai-assistant/08-ai-templates-admin.md#property-page.
  */
@@ -23,16 +26,43 @@ class PropertyAiRulesCanvas
 
     public function forProperty(Property $property): PropertyAiRulesData
     {
-        $version = $this->lineBuilder->livePropertyVersion($property);
+        $live = $this->lineBuilder->livePropertyVersion($property);
+        $draft = AiRuleVersion::query()->where('property_id', $property->id)->draft()
+            ->with(['rules.blocks.needs', 'rules.connections'])
+            ->first();
+        $version = $draft ?? $live;
         $basedOn = $version?->basedOn()->with('template')->first();
 
         return new PropertyAiRulesData(
-            liveNumber: $version?->number,
+            liveNumber: $live?->number,
+            showsDraft: $draft !== null,
+            draftUpdatedAt: $draft?->updated_at?->toIso8601String(),
+            templateId: $basedOn?->ai_template_id,
             templateName: $basedOn?->template?->name,
             templateNumber: $basedOn?->number,
             rules: $version === null ? [] : $this->rules($version, $basedOn),
             tools: array_map(AiToolOptionData::fromTool(...), AiTool::forTemplates()),
+            templateOptions: $this->templateOptions($basedOn?->ai_template_id),
         );
+    }
+
+    /**
+     * The templates a property can be put on: Available ones with a live version, and the one it is on, so the picker
+     * always shows it.
+     *
+     * @return list<array{value: string, label: string}>
+     */
+    private function templateOptions(?int $currentId): array
+    {
+        return array_values(AiTemplate::query()
+            ->where(fn (Builder $query) => $query
+                ->where('status', AiTemplateStatus::Available)
+                ->when($currentId !== null, fn (Builder $query) => $query->orWhere('id', $currentId)))
+            ->whereHas('versions', fn (Builder $query) => $query->whereNotNull('number'))
+            ->orderBy('name')
+            ->get()
+            ->map(fn (AiTemplate $template): array => ['value' => (string) $template->id, 'label' => $template->name])
+            ->all());
     }
 
     /**

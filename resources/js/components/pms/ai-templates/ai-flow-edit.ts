@@ -499,3 +499,42 @@ export function changeTool(
                 : `Removed the ${removed.join(' and ')} arrow, because ${tool.label} has ${tool.exits.length === 1 ? 'one exit' : `no ${removed.join(' or ')} exit`}.`,
     };
 }
+
+/** What a refused edit of a frozen rule says. */
+export const frozenRefusalText =
+    'From template rules can only be changed on the template.';
+
+/**
+ * Why an edit may not touch these blocks, arrows or rules: one of them is in a frozen rule (a From template rule on a
+ * property), which changes only on its template. Null when the edit may go ahead.
+ */
+export function frozenRefusal(
+    rules: Rule[],
+    isFrozen: (rule: Rule) => boolean,
+    touches: {
+        blockIds?: number[];
+        arrowIds?: number[];
+        ruleKeys?: (string | null)[];
+    },
+): string | null {
+    const touched = rules.filter(
+        (rule) =>
+            (touches.ruleKeys ?? []).includes(rule.key) ||
+            rule.blocks.some((block) =>
+                (touches.blockIds ?? []).includes(block.id),
+            ) ||
+            rule.arrows.some((arrow) =>
+                (touches.arrowIds ?? []).includes(arrow.id),
+            ),
+    );
+
+    return touched.some(isFrozen) ? frozenRefusalText : null;
+}
+
+/** The rules a save sends: every rule that is not frozen. */
+export function editableRules(
+    rules: Rule[],
+    isFrozen: (rule: Rule) => boolean,
+): Rule[] {
+    return rules.filter((rule) => !isFrozen(rule));
+}
