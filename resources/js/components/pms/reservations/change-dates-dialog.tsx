@@ -1,4 +1,5 @@
 import { useForm } from '@inertiajs/react';
+import { StayEffectsList } from '@/components/pms/stay-effects-list';
 import { Lock } from 'lucide-react';
 import { useEffect } from 'react';
 import { DatePicker } from '@/components/pms/date-picker';
@@ -411,6 +412,9 @@ function ChangeDatesForm({
                         </p>
                     )}
                 </dl>
+            )}
+            {shown !== null && !unchanged && (
+                <StayEffectsList lines={shown.stayEffects} />
             )}
             {preview?.isEarlyDeparture && !unchanged && (
                 <div className="flex flex-col gap-1 text-sm">

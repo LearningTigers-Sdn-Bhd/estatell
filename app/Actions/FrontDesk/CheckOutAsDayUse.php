@@ -3,6 +3,7 @@
 namespace App\Actions\FrontDesk;
 
 use App\Actions\Boats\SyncBoatTripsToStay;
+use App\Actions\Facilities\MoveFacilityBookingsWithStay;
 use App\Actions\Folio\PostDayUseBlock;
 use App\Actions\Transfers\SyncTransfersToStay;
 use App\Data\Reservations\CheckOutCollectData;
@@ -13,6 +14,7 @@ use App\Models\ReservationUnit;
 use App\Models\User;
 use App\Services\FrontDesk\CheckOutAsDayUseQuote;
 use App\Services\FrontDesk\UnpostedAddOnsAfter;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Throwable;
@@ -26,6 +28,7 @@ class CheckOutAsDayUse
         private UnpostedAddOnsAfter $unpostedAddOnsAfter,
         private SyncBoatTripsToStay $syncBoatTripsToStay,
         private SyncTransfersToStay $syncTransfersToStay,
+        private MoveFacilityBookingsWithStay $moveFacilityBookings,
     ) {}
 
     public function __invoke(User $actor, ReservationUnit $unit, ?string $start = null, ?string $end = null, ?string $amount = null, ?string $reason = null, ?string $refundAmount = null, ?CheckOutCollectData $collect = null, ?string $idempotencyKey = null, ?CheckOutDamageData $damage = null, ?int $ratePlanId = null, bool $noPlan = false): UnitStayResult
@@ -72,6 +75,8 @@ class CheckOutAsDayUse
         ])->save();
         ($this->syncBoatTripsToStay)($locked, $oldDates['arrival_date'], $oldDates['departure_date']);
         ($this->syncTransfersToStay)($locked);
+        // Activities booked for the nights the guest no longer stays are cancelled, as after any shorter stay.
+        $facilityBookings = ($this->moveFacilityBookings)($actor, $locked, $oldDates['arrival_date'], $oldDates['departure_date'], CarbonImmutable::parse($quote->date), followArrival: false);
         $locked->forceFill(['arrival_time' => $quote->start, 'departure_time' => $quote->blockEnd])->save();
         event(ReservationChanged::forUnit($locked, $oldDates['arrival_date'], $oldDates['departure_date']));
         $locked->dayUse()->create([
@@ -112,6 +117,6 @@ class CheckOutAsDayUse
                 'reason' => filled($reason) ? trim($reason) : null,
             ])->log('Unit checked out as day use');
 
-        return $result;
+        return $result->withStayEffects(new StayChangeEffects($facilityBookings));
     }
 }

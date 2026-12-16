@@ -154,7 +154,24 @@ An item with **Add to every new booking** (`charge_items.auto_add`) is added to 
 - Add-ons on a Cancelled or NoShow unit stay as history and never post.
 - A [boat trip](../24-transportation/06-legs.md#charge) adds its fare as an undated add-on and links the rows in `unit_transport_leg_add_ons`.
 - Add-ons are not split out of the rate. Package inclusions are (see [Inclusions](../09-packages/01-inclusions.md)).
-- Stay changes in [module 18](../18-front-desk/01-check-in-and-check-out.md) drop unposted dated rows outside the new dates and copy nightly rows (PerNight, PerGuestNight) for new nights (`AddNightlyAddOnRows`). Undated rows do not change.
+- Stay changes in [module 18](../18-front-desk/01-check-in-and-check-out.md) drop the unposted nightly rows (PerNight, PerGuestNight) of removed nights and copy them for new nights (`AddNightlyAddOnRows`). Undated rows do not change. Dated one-off rows follow [Stay date changes](#stay-date-changes).
+
+### Stay date changes
+
+Changed 2026-12-16. Before, a stay change dropped every unposted dated row outside the new dates without a word, so a birthday cake on day 2 disappeared when the stay moved later.
+
+`AddOnStayPlan` (Service) and `ShiftAddOnsWithStay` (Action) handle the unposted dated rows that are not nightly, dated on or after the business date. A transfer or boat fare is left out: it follows its leg.
+
+| Case                                                                    | What happens                          |
+| ----------------------------------------------------------------------- | ------------------------------------- |
+| The arrival moved and the moved date is inside the new stay             | Moves by the same number of days      |
+| The arrival moved, the moved date is outside but the old date is inside | Stays on its date, named in the toast |
+| The date is outside the new stay (after the new departure day)          | Removed, named in the toast           |
+
+- "Inside" is from the new arrival (or the business date, when later) to the departure day, as when the add-on is added.
+- A guest who came before the booked arrival keeps their add-ons on their dates.
+- `ChangeUnitDates` moves a Confirmed unit's rows before it removes those outside the new dates. For an in-house unit it reads the plan first and applies it only after the early departure fee went through, so a refused check-out removes nothing.
+- The Change dates dialog lists each row that moves, stays or is removed, and `reservation.unit_dates_changed` logs `add_ons_moved`, `add_ons_kept` and `add_ons_removed`.
 
 ## Build status
 

@@ -114,6 +114,7 @@ class UnitActionPreview
         private ReservationFacilityBookings $facilityBookings,
         private CancelledUnitRefund $cancelledUnitRefund,
         private PackageStayDates $packageStayDates,
+        private StayChangePreview $stayChangePreview,
     ) {}
 
     /**
@@ -909,9 +910,10 @@ class UnitActionPreview
      * is refused here too, unless the guest came one or two days earlier (`ArrivedEarlier`): those nights copy the
      * booked first night's price, are not checked for restrictions, and `arrivedEarlier` tells the form to go on to
      * Check in. A stay that ended before the business date is refused (`ended_before_today`), and so is a new departure
-     * of a CheckedIn unit before the business date (`departure_in_past`).
+     * of a CheckedIn unit before the business date (`departure_in_past`). `stayEffects` lists what the change does to
+     * facility bookings and dated add-ons; the group preview leaves it out per unit (`$withStayEffects`) and lists it once.
      */
-    public function dates(ReservationUnit $unit, CarbonInterface $arrival, CarbonInterface $departure, bool $allowArrivedEarlier = false): UnitDatesPreviewData
+    public function dates(ReservationUnit $unit, CarbonInterface $arrival, CarbonInterface $departure, bool $allowArrivedEarlier = false, bool $withStayEffects = true): UnitDatesPreviewData
     {
         $newArrival = CarbonImmutable::instance($arrival)->startOfDay();
         $newDeparture = CarbonImmutable::instance($departure)->startOfDay();
@@ -1023,6 +1025,7 @@ class UnitActionPreview
             restricted: $restricted ?? $added !== [] && $this->restrictionCheck->violations($ratePlan->id, $roomType->id, $arrivedEarlier ? $oldArrival : $newArrival, $newDeparture) !== [],
             error: null,
             arrivedEarlier: $arrivedEarlier,
+            stayEffects: $businessDate === null || ! $withStayEffects ? [] : $this->stayChangePreview->lines($unit->reservation_id, [[$unit, $newArrival, $newDeparture]], $businessDate, ! $arrivedEarlier),
         );
     }
 

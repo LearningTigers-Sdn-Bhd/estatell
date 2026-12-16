@@ -6,6 +6,7 @@ use App\Actions\Catalogues\UpdateDayUseTaxes;
 use App\Actions\FrontDesk\CheckOutAsDayUse;
 use App\Data\Reservations\CheckOutCollectData;
 use App\Enums\ChargingUnit;
+use App\Enums\FacilityBookingStatus;
 use App\Enums\FolioStatus;
 use App\Enums\HousekeepingStatus;
 use App\Enums\InclusionEnd;
@@ -18,6 +19,8 @@ use App\Enums\UnitStatus;
 use App\Events\ReservationChanged;
 use App\Models\BusinessDate;
 use App\Models\ChargeItem;
+use App\Models\Facility;
+use App\Models\FacilityBooking;
 use App\Models\Folio;
 use App\Models\FolioLine;
 use App\Models\Payment;
@@ -533,4 +536,23 @@ test('an overnight checkout as day use takes the Boat out trip off its sailing a
         ->and($trip->ticked_at)->toBeNull()
         ->and($unit->departure_time)->not->toBe('08:00:00')
         ->and($unit->departure_time)->toBe($unit->dayUse->ends_at);
+});
+
+test('checking out as day use cancels the activities booked for the nights the guest no longer stays', function () {
+    $s = overnightDayUseCheckout();
+    $master = Folio::factory()->master()->create(['property_id' => $s['property']->id, 'reservation_id' => $s['reservation']->id]);
+    $tour = FacilityBooking::factory()->create([
+        'event_id' => null,
+        'property_id' => $s['property']->id,
+        'reservation_id' => $s['reservation']->id,
+        'folio_id' => $master->id,
+        'facility_id' => Facility::factory()->create(['property_id' => $s['property']->id, 'name' => 'River cruise'])->id,
+        'booking_date' => $s['date']->addDay()->toDateString(),
+    ]);
+
+    $result = app(CheckOutAsDayUse::class)($s['user'], $s['unit'], collect: dayUseCheckoutCollect($s, '120.00'));
+
+    expect($result->refusal)->toBeNull()
+        ->and($tour->fresh()->status)->toBe(FacilityBookingStatus::Cancelled)
+        ->and($result->stayEffects?->facilityBookings->cancelled)->toBe(['River cruise · '.$s['date']->addDay()->format('j M')]);
 });

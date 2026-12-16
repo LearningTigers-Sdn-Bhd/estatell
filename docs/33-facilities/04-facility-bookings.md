@@ -121,25 +121,36 @@ A reservation's facility bookings are cancelled when the reservation has no live
 
 ## Stay date changes
 
-Built 2026-12-16. Before, a booking kept its date when the stay moved, so a tour booked for day 2 stayed on the old day.
+Built 2026-12-16. Before, a booking kept its date whatever happened to the stay: a tour booked for day 2 stayed on the old day when the stay moved, and a tour after an early check-out stayed booked, held its places and was charged by the night audit.
 
-When a unit's arrival moves, `ChangeUnitDates` calls `MoveFacilityBookingsWithStay` in its transaction, after it saves the new dates. Every way to change dates goes through `ChangeUnitDates`: Change dates, the group Change dates, a move on Stay View (`MoveUnitStay`) and a channel modification. A departure-only change (Extend stay, a shorter stay) moves nothing.
+`FacilityBookingStayPlan` (Service) works out what new stay dates do to a reservation's live bookings. `MoveFacilityBookingsWithStay` applies it inside the date change, after the new dates are saved. `ChangeUnitDates` calls it, so every date change runs it: Change dates, the group Change dates, a move on Stay View (`MoveUnitStay`), Extend stay, a shorter stay, Early check-out and a channel modification. `CheckOutAsDayUse` calls it too.
 
-| Booking charged to                                              | Moves by                                          |
-| --------------------------------------------------------------- | ------------------------------------------------- |
-| This unit's Unit folio                                          | The days this unit's arrival moved                |
-| A folio of the whole reservation (Master, company, third party) | The days the reservation's earliest arrival moved |
-| Another unit's Unit folio                                       | Does not move                                     |
+| Booking charged to                                              | Follows                                                                        |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| This unit's Unit folio                                          | The unit's stay                                                                |
+| A folio of the whole reservation (Master, company, third party) | The reservation's stay: earliest arrival to latest departure of its live units |
+| Another unit's Unit folio                                       | That unit's stay, so this change does not touch it                             |
 
-In a group change each unit runs in turn. A whole-reservation booking moves once, when the earliest arrival changes.
+For each live booking dated on or after the business date:
 
-A booking stays on its date, and the toast names it ("Check these, they stayed on their date: Night walk · 15 Oct."), when:
+| Case                                                                                         | What happens                                                         |
+| -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| The arrival moved                                                                            | The booking moves by the same number of days                         |
+| It was inside the old stay (arrival to departure day) and would land after the new departure | Cancelled (`facility_bookings.cancelled`): the guest is gone by then |
+| Already on the folio (a `facility:{id}` line exists)                                         | Stays on its date. Staff [cancel or reverse](#posting) it            |
+| The facility is full at the new date (the [clash check](#clash-check))                       | Stays on its date                                                    |
+| The new date is before the business date                                                     | Stays on its date                                                    |
 
-- it is already on the folio (a `facility:{id}` line exists). Staff cancel it and book again, as for any [change after posting](#posting).
-- the facility is full at the new date (the [clash check](#clash-check), leaving this booking out).
-- the new date is before the business date.
+- The plan checks room as if the moves ran one by one, so two bookings of the stay can swap into each other's slot.
+- A booking made outside the stay on purpose (a dinner the night before arrival) moves with the arrival, but is never cancelled.
+- A [guest who came before the booked arrival](../18-front-desk/01-check-in-and-check-out.md#guest-came-before-the-booked-arrival) keeps their bookings on their dates: they came early for what they booked.
+- In a group change each unit runs in turn, so a whole-reservation booking moves or is cancelled once, when the reservation's stay changes.
+- The time, price and folio never change. A cancelled booking does not come back when the stay is made longer again; staff book again.
+- **Before saving:** the Change dates dialog (reservation page and Stay View) lists each booking that moves, is cancelled or stays (`stayEffects`, from `StayChangePreview`).
+- **After saving:** the toast counts what moved and names what was cancelled or stayed. With anything cancelled or kept, it is a warning. The Early check-out and Check out as day use toasts say the same.
+- **Log:** `facility_bookings.moved` on the reservation (moved bookings from and to, and the kept ones) and `facility_bookings.cancelled` (`reason` `after_departure`), so a change from a channel, which shows no toast, still leaves a trace.
 
-A booking dated before the business date has passed and stays without a word. A [guest who came before the booked arrival](../18-front-desk/01-check-in-and-check-out.md#guest-came-before-the-booked-arrival) keeps their bookings: they came early for the activities they booked. The time, price, folio and status never change. One `facility_bookings.moved` is logged on the reservation, with the moved bookings (from and to) and the kept ones, so a channel change, which shows no toast, still leaves a trace.
+[Dated add-ons](../12-reservations/04-add-ons.md) follow the same rules.
 
 ## Book activity or facility (Sheet)
 

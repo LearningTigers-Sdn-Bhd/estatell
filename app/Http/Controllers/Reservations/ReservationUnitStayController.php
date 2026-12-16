@@ -220,14 +220,14 @@ class ReservationUnitStayController extends Controller
     {
         $result = $earlyCheckOut($request->user(), $unit, $request->doNotCharge(), $request->reason(), $request->expectedFee(), $request->refundAmount(), $request->collectBalance(), $request->string('idempotency_key')->toString(), $request->leftYesterday(), $request->damage());
 
-        return $this->respond($property, $reservation, $result->refusal, $refusals, __('Unit checked out early.'), rooms: $result->rooms);
+        return $this->respond($property, $reservation, $result->refusal, $refusals, __('Unit checked out early.'), $result->stayEffects?->note(), rooms: $result->rooms, warn: (bool) $result->stayEffects?->needsCheck());
     }
 
     public function checkOutAsDayUse(CheckOutAsDayUseRequest $request, Property $property, Reservation $reservation, ReservationUnit $unit, CheckOutAsDayUse $checkOut, ReservationRefusals $refusals): RedirectResponse
     {
         $result = $checkOut($request->user(), $unit, $request->start(), $request->end(), $request->amount(), $request->reason(), $request->refundAmount(), $request->collectBalance(), $request->string('idempotency_key')->toString(), $request->damage(), $request->ratePlanId(), $request->noPlan());
 
-        return $this->respond($property, $reservation, $result->refusal, $refusals, __('Unit checked out as day use.'), rooms: $result->rooms);
+        return $this->respond($property, $reservation, $result->refusal, $refusals, __('Unit checked out as day use.'), $result->stayEffects?->note(), rooms: $result->rooms, warn: (bool) $result->stayEffects?->needsCheck());
     }
 
     public function checkOutAsDayUsePreview(CheckOutAsDayUseRequest $request, Property $property, Reservation $reservation, ReservationUnit $unit, CheckOutAsDayUseQuote $quote): JsonResponse
@@ -345,10 +345,10 @@ class ReservationUnitStayController extends Controller
 
         $note = $this->notes([
             $result->unassignedNights > 0 ? trans_choice(':count added night needs a room.|:count added nights need a room.', $result->unassignedNights) : null,
-            $result->facilityBookings->note(),
+            $result->stayEffects->note(),
         ]);
 
-        return $this->respond($property, $reservation, $result->refusal, $refusals, __('Dates changed.'), $note, warn: $result->facilityBookings->kept !== []);
+        return $this->respond($property, $reservation, $result->refusal, $refusals, __('Dates changed.'), $note, warn: $result->stayEffects->needsCheck());
     }
 
     /**
@@ -373,10 +373,10 @@ class ReservationUnitStayController extends Controller
 
         $note = $this->notes([
             $result->unassignedUnits > 0 ? trans_choice(':count unit needs a room.|:count units need a room.', $result->unassignedUnits) : null,
-            $result->facilityBookings->note(),
+            $result->stayEffects->note(),
         ]);
         $message = trans_choice('Dates changed on :count unit.|Dates changed on :count units.', $result->changed);
-        Inertia::flash('toast', ['type' => $result->facilityBookings->kept === [] ? 'success' : 'warning', 'message' => $note === null ? $message : $message.' '.$note]);
+        Inertia::flash('toast', ['type' => $result->stayEffects->needsCheck() ? 'warning' : 'success', 'message' => $note === null ? $message : $message.' '.$note]);
 
         return back(fallback: $page);
     }
@@ -424,8 +424,8 @@ class ReservationUnitStayController extends Controller
             return back(fallback: $page)->withErrors($refusals->unitErrors((string) $result->refusal, $result->date, canOverrideRestrictions: $request->user()->can(PermissionEnum::RatesOverrideRestrictions->value)));
         }
 
-        $note = $result->facilityBookings?->note();
-        Inertia::flash('toast', ['type' => ($result->facilityBookings->kept ?? []) === [] ? 'success' : 'warning', 'message' => $note === null ? __('Stay moved.') : __('Stay moved.').' '.$note]);
+        $note = $result->stayEffects?->note();
+        Inertia::flash('toast', ['type' => $result->stayEffects?->needsCheck() ? 'warning' : 'success', 'message' => $note === null ? __('Stay moved.') : __('Stay moved.').' '.$note]);
 
         return back(fallback: $page);
     }

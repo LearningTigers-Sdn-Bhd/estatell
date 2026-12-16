@@ -12,6 +12,7 @@ use App\Models\Reservation;
 use App\Models\ReservationUnit;
 use App\Services\Availability\AvailabilityService;
 use App\Services\FrontDesk\CarriedRooms;
+use App\Services\NightAudit\CurrentBusinessDate;
 use Brick\Math\BigDecimal;
 use Carbon\CarbonImmutable;
 
@@ -29,6 +30,8 @@ class GroupDatesPreview
         private CarriedRooms $carriedRooms,
         private ReservationRoomBox $roomBox,
         private ReservationRefusals $refusals,
+        private StayChangePreview $stayChangePreview,
+        private CurrentBusinessDate $currentBusinessDate,
     ) {}
 
     /**
@@ -54,6 +57,7 @@ class GroupDatesPreview
         }
 
         $claimed = [];
+        $changing = [];
         $previousTotal = BigDecimal::zero();
         $newTotal = BigDecimal::zero();
         $lines = [];
@@ -74,7 +78,7 @@ class GroupDatesPreview
             $needsRoom = false;
 
             if ($error === null && ! $unchanged) {
-                $dates = $this->unitActionPreview->dates($unit, $arrival, $departure);
+                $dates = $this->unitActionPreview->dates($unit, $arrival, $departure, withStayEffects: false);
                 $runs = $this->unitActionPreview->addedRuns($arrival, $departure, $unit->arrival_date->toImmutable()->startOfDay(), $unit->departure_date->toImmutable()->startOfDay());
                 $error = $dates->error;
                 $restricted = $dates->restricted;
@@ -87,6 +91,7 @@ class GroupDatesPreview
                     $needsRoom = $this->losesRoom($unit, $runs, $arrival, $departure, $claimed);
                     $previousTotal = $previousTotal->plus((string) $dates->previousTotal);
                     $newTotal = $newTotal->plus((string) $dates->newTotal);
+                    $changing[] = [$unit, $arrival, $departure];
                 }
             }
 
@@ -103,6 +108,8 @@ class GroupDatesPreview
         $complete = array_all($lines, fn (GroupDatesPreviewLineData $line): bool => $line->error === null)
             && array_any($lines, fn (GroupDatesPreviewLineData $line): bool => ! $line->unchanged);
 
+        $businessDate = $this->currentBusinessDate->date($reservation->property);
+
         return new GroupDatesPreviewData(
             lines: $lines,
             nights: $arrivals->count() === 1 && $departure->gt($firstArrival) ? (int) $firstArrival->diffInDays($departure) : null,
@@ -111,6 +118,7 @@ class GroupDatesPreview
             difference: $complete ? (string) $newTotal->minus($previousTotal)->toScale(2) : null,
             restricted: array_any($lines, fn (GroupDatesPreviewLineData $line): bool => $line->restricted),
             error: null,
+            stayEffects: $complete && $businessDate !== null ? $this->stayChangePreview->lines($reservation->id, $changing, $businessDate) : [],
         );
     }
 

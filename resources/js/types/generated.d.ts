@@ -6735,6 +6735,7 @@ newTotal: string | null,
 difference: string | null,
 restricted: boolean,
 error: string | null,
+stayEffects: string[],
 };
 export type GroupDatesPreviewLineData = {
 unitId: number,
@@ -7279,6 +7280,7 @@ fee: string | null,
 restricted: boolean,
 error: string | null,
 arrivedEarlier: boolean,
+stayEffects: string[],
 };
 export type UnitEarlyDepartureData = {
 departure: string,

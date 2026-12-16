@@ -2,13 +2,12 @@
 
 namespace App\Actions\FrontDesk;
 
-use App\Actions\Facilities\FacilityBookingsMoved;
 use Brick\Money\Money;
 
 /**
  * What `ChangeGroupDates` returns: how many units changed dates, how many of them have added nights that could not
  * keep their room or bed, and the sums of the changed units' night amounts before and after, or a refusal code with
- * the unit that caused it, and the facility bookings that moved with the new dates. A refusal means nothing was written.
+ * the unit that caused it, and what the change did to facility bookings and dated add-ons (`stayEffects`). A refusal means nothing was written.
  */
 class ChangeGroupDatesResult
 {
@@ -24,12 +23,12 @@ class ChangeGroupDatesResult
         public readonly ?Money $newTotal = null,
         public readonly ?int $failedUnitId = null,
         public readonly ?string $failedUnit = null,
-        public readonly FacilityBookingsMoved $facilityBookings = new FacilityBookingsMoved,
+        public readonly StayChangeEffects $stayEffects = new StayChangeEffects,
     ) {}
 
-    public static function done(int $changed, int $unassignedUnits, Money $previousTotal, Money $newTotal, ?FacilityBookingsMoved $facilityBookings = null): self
+    public static function done(int $changed, int $unassignedUnits, Money $previousTotal, Money $newTotal, ?StayChangeEffects $stayEffects = null): self
     {
-        return new self(null, $changed, $unassignedUnits, $previousTotal, $newTotal, facilityBookings: $facilityBookings ?? FacilityBookingsMoved::none());
+        return new self(null, $changed, $unassignedUnits, $previousTotal, $newTotal, stayEffects: $stayEffects ?? StayChangeEffects::none());
     }
 
     /**

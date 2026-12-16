@@ -1,4 +1,5 @@
 import { router, useForm, useHttp } from '@inertiajs/react';
+import { StayEffectsList } from '@/components/pms/stay-effects-list';
 import { useEffect, useState } from 'react';
 import { DateText } from '@/components/pms/date-text';
 import { FormOverlay } from '@/components/pms/form-overlay';
@@ -200,6 +201,7 @@ function DatesForm({
                     </dd>
                 </div>
             </dl>
+            <StayEffectsList lines={preview.stayEffects} />
             {preview.isEarlyDeparture && (
                 <div className="flex flex-col gap-1 text-sm">
                     <span className="font-medium">
