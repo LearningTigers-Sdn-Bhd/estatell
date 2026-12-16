@@ -438,7 +438,7 @@ Finish.
 
 - [x] `docs(ai): plan Default v2` — approved 2026-12-16: 10 ALWAYS rules as in v1, 7 WHEN flows, no Place block, and the fixed text goes in the same PR. Docs: [Default v2](35-ai-assistant/09-default-v2.md).
 - [x] `fix(ai): stop promising a quick staff reply` — the `HandOver` text for a chat already handed over drops "and will reply soon" and says never to name a time. The language eval passed 12 of 12 runs on 2026-12-16. Tests: `tests/Feature/AiAssistant/ConciergeChatTest.php`. Docs: [Text changes in code](35-ai-assistant/09-default-v2.md#text-changes-in-code).
-- [ ] `fix(ai): let the stay page answer about the booking` — the stay page text in `AssistantInstructions::place()` sends booking questions to the tools. Docs: [Text changes in code](35-ai-assistant/09-default-v2.md#text-changes-in-code).
+- [x] `fix(ai): let the stay page answer about the booking` — the stay page text in `AssistantInstructions::place()` sends booking questions to the tools, and hands over when no tool covers them. The knowledge eval passed 31 of 31 on 2026-12-16. Tests: `tests/Feature/AiAssistant/AiStayToolsTest.php`. Docs: [Text changes in code](35-ai-assistant/09-default-v2.md#text-changes-in-code).
 - [ ] `feat(ai): draft Default v2 as flows` — the data migration that saves the draft, and a test of each line it builds. An admin publishes it after all 72 test cases have run on the draft. Docs: [Default v2](35-ai-assistant/09-default-v2.md).
 - [ ] `refactor(ai): remove the fixed rules text` — delete the fixed text in `AssistantInstructions`, update [Instructions](35-ai-assistant/02-agent-and-tools.md#instructions), and the final docs pass.
 

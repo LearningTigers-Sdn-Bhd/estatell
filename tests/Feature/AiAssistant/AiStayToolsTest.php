@@ -16,6 +16,7 @@ use App\Models\GuestRequest;
 use App\Models\Property;
 use App\Models\PropertyAiScope;
 use App\Models\ReservationUnit;
+use App\Services\AiAssistant\AssistantInstructions;
 use Illuminate\Validation\ValidationException;
 use Laravel\Ai\Tools\Request as ToolRequest;
 use Laravel\Pennant\Feature;
@@ -58,6 +59,14 @@ test('a stay thread gets each stay tool only while its scope is on, and a lobby 
 
     $lobby = AiThread::factory()->for($property)->create(['place' => AiPlace::ConciergeLobby]);
     expect(stayToolClasses($lobby))->toBe([PropertyFacts::class, HandOver::class]);
+});
+
+test('the stay page text sends booking questions to the tools, and to the front desk when no tool covers them', function () {
+    ['property' => $property, 'unit' => $unit] = conciergeInStaySetup();
+
+    expect(app(AssistantInstructions::class)->for(stayToolsThread($property, $unit)))
+        ->toContain('Use your tools for questions about their booking. If no tool covers it, hand over.')
+        ->not->toContain('You cannot see');
 });
 
 test('ReadMyStay reads the thread\'s own stay with its room once checked in', function () {
