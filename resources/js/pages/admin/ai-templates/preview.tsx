@@ -1,10 +1,10 @@
 import { Head } from '@inertiajs/react';
-import { CircleAlert, Info } from 'lucide-react';
+import { CircleAlert } from 'lucide-react';
 import { useState } from 'react';
+import { AiPromptTable } from '@/components/pms/ai-templates/ai-prompt-table';
 import { AiTemplateTabs } from '@/components/pms/ai-templates/ai-template-tabs';
 import { PageHeader } from '@/components/pms/page-header';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
 import { Field, FieldLabel } from '@/components/ui/field';
 import {
     Select,
@@ -18,7 +18,6 @@ import { dashboard } from '@/routes/admin';
 import { index, preview, show } from '@/routes/admin/ai-templates';
 
 type Template = App.Data.AiAssistant.AiTemplatePreviewData;
-type Part = App.Data.AiAssistant.AiPromptPartData;
 
 /** The header line: which version the preview shows and what guests get. */
 function versionState(template: Template): string {
@@ -31,41 +30,6 @@ function versionState(template: Template): string {
     }
 
     return `Shows v${template.liveNumber}, the live version.`;
-}
-
-/** The text word for word, with each {placeholder} for a property's own value greyed out. */
-function PartText({ text }: { text: string }) {
-    return (
-        <pre className="font-mono text-sm break-words whitespace-pre-wrap">
-            {text.split(/(\{[^}]+\})/).map((piece, i) =>
-                /^\{[^}]+\}$/.test(piece) ? (
-                    <span
-                        key={i}
-                        className="rounded-sm bg-muted px-1 text-muted-foreground"
-                    >
-                        {piece}
-                    </span>
-                ) : (
-                    piece
-                ),
-            )}
-        </pre>
-    );
-}
-
-function PromptPart({ part }: { part: Part }) {
-    return (
-        <section className="flex flex-col gap-2 rounded-lg border p-4">
-            <div>
-                {part.fromCode ? (
-                    <Badge variant="outline">From code</Badge>
-                ) : (
-                    <Badge>From this template</Badge>
-                )}
-            </div>
-            <PartText text={part.text} />
-        </section>
-    );
 }
 
 export default function AiTemplatePreview({
@@ -144,32 +108,7 @@ export default function AiTemplatePreview({
                         </Alert>
                     )}
 
-                    {place && place.missingToolRules.length > 0 && (
-                        <Alert>
-                            <Info />
-                            <AlertTitle>
-                                {place.missingToolRules.length === 1
-                                    ? '1 rule is left out in this place'
-                                    : `${place.missingToolRules.length} rules are left out in this place`}
-                            </AlertTitle>
-                            <AlertDescription>
-                                <ul className="list-disc pl-4">
-                                    {place.missingToolRules.map((note) => (
-                                        <li key={note}>{note}</li>
-                                    ))}
-                                </ul>
-                                Guests here never get these rules.
-                            </AlertDescription>
-                        </Alert>
-                    )}
-
-                    {place && (
-                        <div className="flex flex-col gap-3">
-                            {place.parts.map((part, i) => (
-                                <PromptPart key={i} part={part} />
-                            ))}
-                        </div>
-                    )}
+                    {place && <AiPromptTable place={place} />}
                 </div>
             </AiTemplateTabs>
         </div>

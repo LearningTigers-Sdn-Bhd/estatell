@@ -131,14 +131,12 @@ export type AiPromptPartData = {
 title: string,
 source: string | null,
 text: string,
-fromCode: boolean,
 };
 export type AiPromptPlaceData = {
 value: string,
 label: string,
 parts: App.Data.AiAssistant.AiPromptPartData[],
 rules: App.Data.AiAssistant.AiPromptRuleData[],
-missingToolRules: string[],
 };
 export type AiPromptRuleData = {
 trigger: string,

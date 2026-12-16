@@ -34,9 +34,7 @@ test('the preview shows the live rules between the parts from code, per place', 
             ->where('template.places.1.label', 'Concierge stay')
             ->where('template.places.2.label', 'Chat API')
             ->where('template.places.0.parts.0.text', "You are the assistant of {the property's name}, a place to stay. You help guests with questions about this property only.")
-            ->where('template.places.0.parts.0.fromCode', true)
             ->where('template.places.0.parts.1.text', "# Rules\n\n- Keep replies short.\n- Mention the sunset deck.")
-            ->where('template.places.0.parts.1.fromCode', false)
             ->where('template.places.0.parts.2.text', $instructions->place(AiPlace::ConciergeLobby))
             ->where('template.places.1.parts.2.text', $instructions->place(AiPlace::ConciergeStay))
             ->where('template.places.2.parts.2.text', $instructions->place(AiPlace::Api))
@@ -78,10 +76,10 @@ test('the preview leaves out a rule in a place that lacks its tool, with a note'
         ->get(route('admin.ai-templates.preview', $template))
         ->assertInertia(fn (Assert $page) => $page
             ->where('template.places.0.parts.1.text', "# Rules\n\n- Keep replies short.")
-            ->where('template.places.0.missingToolRules', ['When the guest asks about their bill: Concierge lobby has no Read my stay.'])
             ->where('template.places.1.parts.1.text', "# Rules\n\n- Keep replies short.\n- When the guest asks about their bill: call ReadMyStay.")
-            ->where('template.places.1.missingToolRules', [])
-            ->where('template.places.2.missingToolRules', ['When the guest asks about their bill: Chat API has no Read my stay.']));
+            ->where('template.places.0.rules.1.leftOut', 'Concierge lobby has no Read my stay.')
+            ->where('template.places.1.rules.1.leftOut', null)
+            ->where('template.places.2.rules.1.leftOut', 'Chat API has no Read my stay.'));
 });
 
 test('the preview lists each rule with its lock, its tools and why a place leaves it out', function () {
