@@ -1,4 +1,5 @@
 import { Head } from '@inertiajs/react';
+import { useState } from 'react';
 import { AiRulesEditor } from '@/components/pms/ai-templates/ai-rules-editor';
 import { AiTemplateTabs } from '@/components/pms/ai-templates/ai-template-tabs';
 import { dashboard } from '@/routes/admin';
@@ -55,6 +56,8 @@ function publishImpact(template: Template): string {
 }
 
 export default function AiTemplateShow({ template }: { template: Template }) {
+    const [fullScreen, setFullScreen] = useState(false);
+
     return (
         <>
             <Head title={template.name} />
@@ -76,6 +79,8 @@ export default function AiTemplateShow({ template }: { template: Template }) {
                 }}
                 saveUrl={saveDraft.url(template.id)}
                 previewUrl={linePreview.url(template.id)}
+                fullScreen={fullScreen}
+                onFullScreenChange={setFullScreen}
                 wrapBody={(content) => (
                     <AiTemplateTabs templateId={template.id} activeTab="flow">
                         {content}

@@ -211,6 +211,8 @@ export function PropertyAiRules({
     code: string;
     propertyName: string;
 }) {
+    const [fullScreen, setFullScreen] = useState(false);
+
     if (aiRules.liveNumber === null && !aiRules.showsDraft) {
         return (
             <EmptyState
@@ -279,6 +281,8 @@ export function PropertyAiRules({
             previewUrl={linePreview.url(code)}
             isFrozen={isFromTemplate}
             canLock={false}
+            fullScreen={fullScreen}
+            onFullScreenChange={setFullScreen}
         />
     );
 }

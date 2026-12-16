@@ -446,6 +446,7 @@ Finish.
 - [x] `feat(admin): list the rules in view and edit states` — one bordered list with dividers, one row in edit at a time. Docs: [Editing and saving](35-ai-assistant/08-ai-templates-admin.md#editing-and-saving).
 - [x] `feat(admin): collapse the add list` — icons only, with tooltips, remembered by the browser. Docs: [Adding and deleting](35-ai-assistant/08-ai-templates-admin.md#adding-and-deleting).
 - [x] `refactor(ai): remove the fixed rules text` — the fixed text in `AssistantInstructions` goes; with no live Default, a reply fails instead of going out without rules. Also the final docs pass. Tests: `tests/Feature/AiAssistant/PropertyAiRuleLinesTest.php`, `tests/Feature/AiAssistant/DefaultAiTemplateTest.php`. Docs: [Instructions](35-ai-assistant/02-agent-and-tools.md#instructions).
+- [x] `feat(admin): show the AI rules editor full screen` — the Full screen button on a template and on a property's AI rules tab, kept through a save. Docs: [The canvas](35-ai-assistant/08-ai-templates-admin.md#the-canvas).
 
 ### Translations and accessibility
 

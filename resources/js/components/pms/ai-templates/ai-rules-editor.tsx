@@ -1,6 +1,6 @@
 import { router } from '@inertiajs/react';
 import { CircleAlert, Rocket, Save, TriangleAlert } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { ComponentProps, ReactNode } from 'react';
 import { AiAddList } from '@/components/pms/ai-templates/ai-add-list';
 import { AiBlockPanel } from '@/components/pms/ai-templates/ai-block-panel';
@@ -28,6 +28,7 @@ import type { Trigger } from '@/components/pms/ai-templates/ai-flow-triggers';
 import { toRulePayload } from '@/components/pms/ai-templates/ai-rule-payload';
 import { AiRuleReadPanel } from '@/components/pms/ai-templates/ai-rule-read-panel';
 import { AiTriggerPanel } from '@/components/pms/ai-templates/ai-trigger-panel';
+import { FullScreenButton } from '@/components/pms/grid/full-screen-button';
 import { PageHeader } from '@/components/pms/page-header';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import {
@@ -90,7 +91,8 @@ function problemTarget(rules: Rule[], key: string): Picked | null {
  * The AI rules editor: the canvas with the ADD list and the side panels, Save draft, Publish with its problems, and the
  * confirms for deleting a rule, publishing, someone else's save and leaving with unsaved changes. The page says what is
  * edited, through the URLs and texts it passes. Give it the draft's `updatedAt` as its `key`, so a new save starts it again
- * from the server's rules. See docs/35-ai-assistant/08-ai-templates-admin.md#editing-and-saving.
+ * from the server's rules. Full screen is a layer over the window (z-40), so dialogs, menus and toasts still show above
+ * it, as in the blog editor. See docs/35-ai-assistant/08-ai-templates-admin.md#editing-and-saving.
  */
 export function AiRulesEditor({
     savedRules,
@@ -108,6 +110,8 @@ export function AiRulesEditor({
     previewUrl,
     isFrozen = () => false,
     canLock = true,
+    fullScreen,
+    onFullScreenChange,
     wrapBody = (content) => content,
 }: {
     /** The rules as saved: the draft when there is one, else the live version. */
@@ -143,6 +147,9 @@ export function AiRulesEditor({
     isFrozen?: (rule: Rule) => boolean;
     /** Whether a rule can be locked. A lock means something only on a template. */
     canLock?: boolean;
+    /** Held by the page, because a save starts the editor again and must not leave full screen. */
+    fullScreen: boolean;
+    onFullScreenChange: (fullScreen: boolean) => void;
     /** Wraps the canvas box, for example in the template's tabs. */
     wrapBody?: (content: ReactNode) => ReactNode;
 }) {
@@ -162,6 +169,24 @@ export function AiRulesEditor({
         [rules, savedRules],
     );
     const guard = useUnsavedChanges(dirty);
+
+    useEffect(() => {
+        if (!fullScreen) {
+            return;
+        }
+
+        // On window, so it runs after Base UI's document listener, which prevents the Esc that closes a menu or dialog.
+        const leave = (event: KeyboardEvent) => {
+            if (event.key === 'Escape' && !event.defaultPrevented) {
+                onFullScreenChange(false);
+            }
+        };
+
+        window.addEventListener('keydown', leave);
+
+        return () => window.removeEventListener('keydown', leave);
+    }, [fullScreen, onFullScreenChange]);
+
     const sentRules = editableRules(rules, isFrozen);
     /** A refused save names rules by their place in what was sent, which leaves out the frozen rules. */
     const errorIndex = (rule: Rule) => sentRules.indexOf(rule);
@@ -367,6 +392,10 @@ export function AiRulesEditor({
                     </Button>
                 )
             )}
+            <FullScreenButton
+                fullScreen={fullScreen}
+                onChange={onFullScreenChange}
+            />
         </>
     );
 
@@ -377,6 +406,9 @@ export function AiRulesEditor({
                 layout === 'page' && 'p-4',
                 // A Workspace panel is not a flex box, so fill its height instead.
                 layout === 'tab' && 'h-full',
+                // The row of the template's tabs goes, for a taller canvas.
+                fullScreen &&
+                    'fixed inset-0 z-40 bg-background p-4 [&_div:has(>div>[role=tablist])]:hidden',
             )}
         >
             {layout === 'page' ? (

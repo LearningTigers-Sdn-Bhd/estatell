@@ -7,8 +7,9 @@ import {
 } from '@/components/ui/tooltip';
 
 /**
- * Gives a Grid calendar page the whole browser window, without the navbar, breadcrumbs and rail, or brings them back. It is not
- * the browser's own full screen, because there Esc would leave it while Esc also drops a drag and closes a menu here. See `useFullScreen`.
+ * Gives a Grid calendar page or the AI rules editor the whole browser window, or brings the shell back. It is not the
+ * browser's own full screen, because there Esc would leave it while Esc also drops a drag and closes a menu here. The
+ * calendars hide the staff shell with `useFullScreen`; the AI rules editor is an admin page and covers it.
  */
 export function FullScreenButton({
     fullScreen,
