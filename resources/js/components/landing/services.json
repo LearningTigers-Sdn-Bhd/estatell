@@ -764,10 +764,10 @@
     {
         "visual": {
             "type": "photo",
-            "src": "/images/landing/hotel-host.webp",
-            "alt": "A receptionist works on a laptop at the front desk of a hotel lobby.",
-            "width": 1100,
-            "height": 1375
+            "src": "/images/landing/e-invoice-receipt.webp",
+            "alt": "Staff tap a touch screen at the counter while holding a printed receipt.",
+            "width": 1374,
+            "height": 917
         },
         "slug": "e-invoice",
         "name": "E-invoice",
@@ -779,8 +779,8 @@
             "MyInvois for hotels",
             "e-invoice system for hotels"
         ],
-        "headline": ["E-invoice.", "LHDN e-invoices, straight from the folio."],
-        "answer": "Estatell sends hotel e-invoices to LHDN MyInvois from the PMS. A guest with their own tax number gets an e-invoice when they check out. Guests who do not ask for one go into one monthly summary e-invoice. A stay billed to a company is sent from its City ledger invoice, and credit and refund notes correct an e-invoice after LHDN accepts it.",
+        "headline": ["E-invoice.", "Sent to LHDN at check-out."],
+        "answer": "Estatell sends your e-invoices to LHDN MyInvois from the PMS. Guests with a tax number get theirs at check-out, and every other stay goes into one monthly summary.",
         "featuresTitle": "What Estatell sends to LHDN",
         "features": [
             {
@@ -840,10 +840,10 @@
     {
         "visual": {
             "type": "photo",
-            "src": "/images/landing/boutique-hotel-lobby.webp",
-            "alt": "A resort lobby at night with sofas and a reception desk open to the garden.",
-            "width": 1672,
-            "height": 941
+            "src": "/images/landing/travel-agent-call.webp",
+            "alt": "A man in a blazer talks on the phone at a counter with his laptop open.",
+            "width": 1374,
+            "height": 917
         },
         "slug": "travel-agent-portal",
         "name": "Travel Agent Portal",
@@ -855,11 +855,8 @@
             "travel agent booking system",
             "corporate booking portal for hotels"
         ],
-        "headline": [
-            "Travel Agent Portal.",
-            "Agents book online. No more booking emails."
-        ],
-        "answer": "Estatell Travel Agent Portal gives each travel agent and corporate client a login to book your rooms. They see only the rate plans you open to them, and each booking is confirmed at once in your PMS. The stay is billed to them on your City ledger, and they can see what to pay and upload a payment proof.",
+        "headline": ["Travel Agent Portal.", "Agents book themselves."],
+        "answer": "Estatell Travel Agent Portal lets agents and companies book your rooms online at their own rates. Each booking is confirmed at once in your PMS and billed to them on your City ledger.",
         "featuresTitle": "What agents can do in the portal",
         "features": [
             {
