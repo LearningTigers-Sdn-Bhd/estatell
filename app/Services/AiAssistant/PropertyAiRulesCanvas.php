@@ -97,7 +97,7 @@ class PropertyAiRulesCanvas
      */
     private function rules(AiRuleVersion $version, ?AiRuleVersion $basedOn): array
     {
-        $templateKeys = $basedOn?->rules()->pluck('key')->all() ?? [];
+        $templateKeys = array_values($basedOn?->rules()->get()->map(fn (AiRule $rule): string => $rule->key)->all() ?? []);
 
         return array_values($this->lineBuilder->propertyRules($version)
             ->map(fn (AiRule $rule): AiRuleCanvasData => AiRuleCanvasData::fromModel(
