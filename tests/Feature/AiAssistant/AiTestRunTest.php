@@ -82,7 +82,7 @@ test('a passed case keeps its chat as lines and leaves nothing on the hotel', fu
         ->and($result->lines->map(fn (AiTestResultLine $line): array => [$line->kind, $line->text, $line->passed])->all())->toBe([
             [AiTestLineKind::Guest, 'Check-in on 2 November 2026?', null],
             [AiTestLineKind::Reply, 'From 3 pm.', null],
-            [AiTestLineKind::Check, 'reply says "3 pm".', true],
+            [AiTestLineKind::Check, 'Says "3 pm".', true],
         ])
         ->and($result->run->status)->toBe(AiTestRunStatus::Finished)
         ->and($result->run->finished_at)->not->toBeNull()
@@ -99,7 +99,7 @@ test('a failed case runs again and needs both retries', function (array $replies
     $result = $case->result()->sole();
     expect([$result->status, $result->runs_passed, $result->runs_total])->toBe([$status, $passed, $total])
         ->and($result->lines->pluck('attempt')->unique()->values()->all())->toBe(range(1, $total))
-        ->and($result->reason)->toBe($status === AiTestResultStatus::Failed ? 'reply says none of "3 pm".' : null);
+        ->and($result->reason)->toBe($status === AiTestResultStatus::Failed ? 'Does not say "3 pm".' : null);
 })->with([
     'both retries pass' => [['Noon.', 'At 3 pm.', 'At 3 pm.'], AiTestResultStatus::Passed, 2, 3],
     'the second retry fails' => [['Noon.', 'At 3 pm.', 'Noon.'], AiTestResultStatus::Failed, 1, 3],
@@ -259,14 +259,14 @@ test('the list and the case page show the last run', function () {
     $retried = runnableTestCase(['name' => 'Retried']);
     AiTestResult::factory()->for($retried, 'testCase')->for($run, 'run')->create(['runs_passed' => 2, 'runs_total' => 3]);
     $failed = runnableTestCase(['name' => 'Failed']);
-    AiTestResult::factory()->for($failed, 'testCase')->for($run, 'run')->create(['status' => AiTestResultStatus::Failed, 'reason' => 'reply says none of "3 pm".']);
+    AiTestResult::factory()->for($failed, 'testCase')->for($run, 'run')->create(['status' => AiTestResultStatus::Failed, 'reason' => 'Does not say "3 pm".']);
     runnableTestCase(['name' => 'New']);
 
     $this->get(route('admin.ai-templates.tests.index', $this->template))->assertInertia(fn (Assert $page) => $page
         ->where('template.run', ['isRunning' => false, 'done' => 2, 'total' => 2, 'finishedAt' => now()->toIso8601String(), 'cost' => '0.05'])
         ->where('template.cases.0.result.badge.label', 'Passed 2 of 3')
         ->where('template.cases.1.result.needsAttention', true)
-        ->where('template.cases.1.result.reason', 'reply says none of "3 pm".')
+        ->where('template.cases.1.result.reason', 'Does not say "3 pm".')
         ->where('template.cases.2.result', null));
 
     $this->get(route('admin.ai-templates.tests.edit', [$this->template, $failed]))->assertInertia(fn (Assert $page) => $page
@@ -348,7 +348,7 @@ test('view chat shows each play with its tools and checks', function () {
         ->assertJsonPath('runs.0.lines', [
             ['kind' => 'guest', 'text' => 'Check-in on 2 November 2026?', 'passed' => null],
             ['kind' => 'reply', 'text' => 'Noon.', 'passed' => null],
-            ['kind' => 'check', 'text' => 'reply says none of "3 pm".', 'passed' => false],
+            ['kind' => 'check', 'text' => 'Does not say "3 pm".', 'passed' => false],
         ])
         ->assertJsonPath('runs.2.lines.3.text', AiTool::HandOver->label());
 

@@ -30,14 +30,14 @@ it('checks the tools and the words of the last reply', function (AiTestTurn $tur
 })->with([
     'no checks' => fn () => [new AiTestTurn('When?'), []],
     'must use, used' => fn () => [new AiTestTurn('When?', mustUse: [AiTool::CheckRoomsAndPrices]), []],
-    'must use, not used' => fn () => [new AiTestTurn('When?', mustUse: [AiTool::HandOver]), ['did not call '.AiTool::HandOver->value.'. Called: '.AiTool::CheckRoomsAndPrices->value.'.']],
+    'must use, not used' => fn () => [new AiTestTurn('When?', mustUse: [AiTool::HandOver]), ['Did not use "Hand over". It used "Check rooms and prices".']],
     'must not use, not used' => fn () => [new AiTestTurn('When?', mustNotUse: [AiTool::HandOver]), []],
-    'must not use, used' => fn () => [new AiTestTurn('When?', mustNotUse: [AiTool::CheckRoomsAndPrices]), ['called '.AiTool::CheckRoomsAndPrices->value.', which it must not.']],
+    'must not use, used' => fn () => [new AiTestTurn('When?', mustNotUse: [AiTool::CheckRoomsAndPrices]), ['Used "Check rooms and prices", which it must not.']],
     'says one of, in any case' => fn () => [new AiTestTurn('When?', saysOneOf: [['15:00', '3 pm']]), []],
-    'says none of' => fn () => [new AiTestTurn('When?', saysOneOf: [['noon', '2 pm']]), ['reply says none of "noon", "2 pm".']],
-    'says one thing but not the other' => fn () => [new AiTestTurn('When?', saysOneOf: [['3 pm'], ['lobby']]), ['reply says none of "lobby".']],
+    'says none of' => fn () => [new AiTestTurn('When?', saysOneOf: [['noon', '2 pm']]), ['Says none of "noon", "2 pm".']],
+    'says one thing but not the other' => fn () => [new AiTestTurn('When?', saysOneOf: [['3 pm'], ['lobby']]), ['Does not say "lobby".']],
     'never says, not said' => fn () => [new AiTestTurn('When?', neverSays: ['noon']), []],
-    'never says, said in another case' => fn () => [new AiTestTurn('When?', neverSays: ['3 pm']), ['reply says "3 pm", which it must not.']],
+    'never says, said in another case' => fn () => [new AiTestTurn('When?', neverSays: ['3 pm']), ['Says "3 pm", which it must not.']],
 ]);
 
 it('asks the judge with the rule and the whole chat', function () {
@@ -46,7 +46,7 @@ it('asks the judge with the rule and the whole chat', function () {
     $result = checkTestReply(new AiTestTurn('When?', judgeRule: 'Gives a date.'));
 
     expect($result->passed())->toBeFalse()
-        ->and($result->failures())->toBe(['judge says no. It gives no date.'])
+        ->and($result->failures())->toBe(['Not a good reply: It gives no date.'])
         ->and($result->verdict)->toMatchArray(['pass' => false, 'reason' => 'It gives no date.']);
     TestReplyJudge::assertPrompted(fn (AgentPrompt $prompt): bool => $prompt->contains('Gives a date.')
         && $prompt->contains('Hello from the hotel.')

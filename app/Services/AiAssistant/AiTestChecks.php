@@ -34,7 +34,7 @@ class AiTestChecks
 
         if ($turn->judgeRule !== null) {
             $verdict = $this->judge->verdict($property, $transcript, $turn->judgeRule);
-            $checks[] = ['passed' => $verdict['pass'], 'reason' => 'judge says '.($verdict['pass'] ? 'yes' : 'no').". {$verdict['reason']}"];
+            $checks[] = ['passed' => $verdict['pass'], 'reason' => ($verdict['pass'] ? 'Good reply: ' : 'Not a good reply: ').$verdict['reason']];
         }
 
         return new AiTestTurnResult($checks, $verdict);
@@ -65,7 +65,7 @@ class AiTestChecks
     {
         $passed = in_array($tool->value, $called, true);
 
-        return ['passed' => $passed, 'reason' => $passed ? "called {$tool->value}." : "did not call {$tool->value}. Called: ".(implode(', ', $called) ?: 'none').'.'];
+        return ['passed' => $passed, 'reason' => $passed ? "Used \"{$tool->label()}\"." : "Did not use \"{$tool->label()}\". ".$this->used($called)];
     }
 
     /**
@@ -76,7 +76,7 @@ class AiTestChecks
     {
         $passed = ! in_array($tool->value, $called, true);
 
-        return ['passed' => $passed, 'reason' => $passed ? "did not call {$tool->value}." : "called {$tool->value}, which it must not."];
+        return ['passed' => $passed, 'reason' => $passed ? "Did not use \"{$tool->label()}\"." : "Used \"{$tool->label()}\", which it must not."];
     }
 
     /**
@@ -88,8 +88,8 @@ class AiTestChecks
         $said = array_values(array_filter($words, fn (string $word): bool => $this->says($word, $reply)));
 
         return $said !== []
-            ? ['passed' => true, 'reason' => "reply says \"{$said[0]}\"."]
-            : ['passed' => false, 'reason' => 'reply says none of "'.implode('", "', $words).'".'];
+            ? ['passed' => true, 'reason' => "Says \"{$said[0]}\"."]
+            : ['passed' => false, 'reason' => (count($words) === 1 ? 'Does not say "' : 'Says none of "').implode('", "', $words).'".'];
     }
 
     /**
@@ -99,7 +99,17 @@ class AiTestChecks
     {
         $passed = ! $this->says($word, $reply);
 
-        return ['passed' => $passed, 'reason' => $passed ? "reply does not say \"{$word}\"." : "reply says \"{$word}\", which it must not."];
+        return ['passed' => $passed, 'reason' => $passed ? "Does not say \"{$word}\"." : "Says \"{$word}\", which it must not."];
+    }
+
+    /**
+     * @param  list<string>  $called
+     */
+    private function used(array $called): string
+    {
+        $labels = array_map(fn (string $tool): string => '"'.(AiTool::tryFrom($tool)?->label() ?? $tool).'"', array_values(array_unique($called)));
+
+        return $labels === [] ? 'It used no tool.' : 'It used '.implode(', ', $labels).'.';
     }
 
     private function says(string $word, string $reply): bool

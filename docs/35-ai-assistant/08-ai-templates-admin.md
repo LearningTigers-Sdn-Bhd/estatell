@@ -338,7 +338,9 @@ Approved by the user on 2026-12-16. `AiTestDates` writes them, for the Pest eval
 
 A Sheet from the ⋯ menu of a case row, or from **View chat** beside the last result on the case page. It loads when it opens (`AiTestRuns::chat`).
 
-- **A tab per run** when the case ran more than once: "Run 1: failed". Each shows the guest messages, the grey tool lines, each reply and under it every check with ✓ or ✗ and its reason.
+- **A tab per run** when the case ran more than once: "Run 1: failed".
+- **Each guest message** is one block: the message on the right, then the reply in its own bubble. The line above the reply names the tools it used: "AI · Check rooms and prices".
+- **The checks** sit under the reply as one line, "3 checks passed". A click opens them. With a failed check they start open, failed ones first: "1 of 3 checks failed". They use the tools' names, not their code names, and the judge's reason starts with "Good reply:" or "Not a good reply:".
 - **An old result** still opens. The line under the name says it ran before your last changes.
 - **Edit case** opens the case page. There is no "Open in test chat": **Run this case** already replays the messages and checks them (decided 2026-12-16).
 

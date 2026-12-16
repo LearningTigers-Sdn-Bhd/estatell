@@ -1,14 +1,11 @@
 import { Link, useHttp } from '@inertiajs/react';
 import { formatDistanceToNow } from 'date-fns';
-import { Check, Pencil, X } from 'lucide-react';
+import { Pencil } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { AiTestChatTurn } from '@/components/pms/ai-templates/ai-test-chat-turn';
+import { groupTurns } from '@/components/pms/ai-templates/ai-test-chat-turns';
 import { StatusBadge } from '@/components/pms/status-badge';
 import { Button, buttonVariants } from '@/components/ui/button';
-import {
-    Message,
-    MessageContent,
-    MessageResponse,
-} from '@/components/ui/message';
 import {
     Sheet,
     SheetContent,
@@ -22,7 +19,6 @@ import { chat as chatRoute, edit } from '@/routes/admin/ai-templates/tests';
 
 type Chat = App.Data.AiAssistant.AiTestChatData;
 type Run = App.Data.AiAssistant.AiTestChatRunData;
-type Line = App.Data.AiAssistant.AiTestChatLineData;
 
 type State =
     | { status: 'loading' }
@@ -35,56 +31,6 @@ function outcome(run: Run): string {
     }
 
     return run.passed ? 'passed' : 'failed';
-}
-
-function ChatLine({ line, isPlainText }: { line: Line; isPlainText: boolean }) {
-    switch (line.kind) {
-        case 'guest':
-            return (
-                <Message from="user">
-                    <MessageContent>
-                        <p className="whitespace-pre-wrap">{line.text}</p>
-                    </MessageContent>
-                </Message>
-            );
-        case 'tool':
-            return (
-                <p className="text-xs text-muted-foreground">
-                    Used: {line.text}
-                </p>
-            );
-        case 'reply':
-            return (
-                <Message from="assistant">
-                    <MessageContent>
-                        {isPlainText ? (
-                            <p className="break-words whitespace-pre-wrap">
-                                {line.text}
-                            </p>
-                        ) : (
-                            <MessageResponse>{line.text}</MessageResponse>
-                        )}
-                    </MessageContent>
-                </Message>
-            );
-        case 'check':
-            return (
-                <p className="flex gap-2 text-sm">
-                    {line.passed ? (
-                        <Check
-                            aria-label="Passed"
-                            className="mt-0.5 size-4 shrink-0 text-success"
-                        />
-                    ) : (
-                        <X
-                            aria-label="Failed"
-                            className="mt-0.5 size-4 shrink-0 text-destructive"
-                        />
-                    )}
-                    <span className="min-w-0 break-words">{line.text}</span>
-                </p>
-            );
-    }
 }
 
 /**
@@ -216,15 +162,17 @@ export function AiTestChatSheet({
                                 <TabsContent
                                     key={run.number}
                                     value={run.number}
-                                    className="flex flex-col gap-3 pt-2"
+                                    className="flex flex-col gap-6 pt-2"
                                 >
-                                    {run.lines.map((line, index) => (
-                                        <ChatLine
-                                            key={index}
-                                            line={line}
-                                            isPlainText={chat.isPlainText}
-                                        />
-                                    ))}
+                                    {groupTurns(run.lines).map(
+                                        (turn, index) => (
+                                            <AiTestChatTurn
+                                                key={index}
+                                                turn={turn}
+                                                isPlainText={chat.isPlainText}
+                                            />
+                                        ),
+                                    )}
                                 </TabsContent>
                             ))}
                         </Tabs>
