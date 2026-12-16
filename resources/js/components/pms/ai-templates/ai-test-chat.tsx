@@ -1,5 +1,5 @@
 import { HttpResponseError } from '@inertiajs/core';
-import { useHttp } from '@inertiajs/react';
+import { router, useHttp } from '@inertiajs/react';
 import { MessageCircle, SendHorizontal } from 'lucide-react';
 import { useState } from 'react';
 import type { FormEvent, KeyboardEvent } from 'react';
@@ -31,6 +31,7 @@ import {
 } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
 import { clear, send } from '@/routes/admin/ai-templates/test-chat';
+import { create } from '@/routes/admin/ai-templates/tests';
 
 type Template = App.Data.AiAssistant.AiTemplateTestsData;
 
@@ -136,6 +137,13 @@ export function AiTestChat({ template }: { template: Template }) {
         setChat(null);
         setEntries([]);
         setError(null);
+    }
+
+    /** Opens the case page, which reads the chat back from the server. The chat itself is not changed. */
+    function saveAsTestCase() {
+        if (chat !== null) {
+            router.visit(create.url(template.id, { query: { chat } }));
+        }
     }
 
     function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
@@ -264,6 +272,18 @@ export function AiTestChat({ template }: { template: Template }) {
                             onClick={startAgain}
                         >
                             Clear
+                        </Button>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={
+                                busy ||
+                                !entries.some((entry) => entry.from === 'ai')
+                            }
+                            onClick={saveAsTestCase}
+                        >
+                            Save as test case
                         </Button>
                         <InputGroupButton
                             type="submit"

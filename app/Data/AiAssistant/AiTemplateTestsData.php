@@ -18,6 +18,7 @@ class AiTemplateTestsData extends Data
      * @param  list<string>  $leftOutRules  The names of the rules that cannot be built yet.
      * @param  list<array{value: string, label: string}>  $places
      * @param  bool  $hasKey  Whether the server has Estatell's eval key.
+     * @param  list<AiTestCaseRowData>  $cases
      * @param  string  $example  A guest message with dates the test hotel has rooms on.
      */
     public function __construct(
@@ -29,10 +30,14 @@ class AiTemplateTestsData extends Data
         public array $places,
         public bool $hasKey,
         public string $example,
+        public array $cases,
     ) {}
 
-    public static function forTemplate(AiTemplate $template, AiTemplateRuleSet $rules, string $example): self
+    /**
+     * @param  list<AiTestCaseRowData>  $cases
+     */
+    public static function forTemplate(AiTemplate $template, AiTemplateRuleSet $rules, string $example, array $cases): self
     {
-        return new self($template->id, $template->name, $rules->liveNumber, $rules->isDraft, $rules->leftOut, AiPlace::testOptions(), filled(config('ai.eval_key')), $example);
+        return new self($template->id, $template->name, $rules->liveNumber, $rules->isDraft, $rules->leftOut, AiPlace::testOptions(), filled(config('ai.eval_key')), $example, $cases);
     }
 }

@@ -12,6 +12,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\SendAiTestMessageRequest;
 use App\Models\AiTemplate;
 use App\Services\AiAssistant\AiTemplateRules;
+use App\Services\AiAssistant\AiTestCases;
 use App\Services\AiAssistant\AiTestChats;
 use App\Services\AiAssistant\AiTestDates;
 use Illuminate\Http\JsonResponse;
@@ -23,12 +24,12 @@ use Inertia\Response;
  */
 class AiTemplateTestController extends Controller
 {
-    public function index(AiTemplate $aiTemplate, AiTemplateRules $rules, AiTestDates $dates): Response
+    public function index(AiTemplate $aiTemplate, AiTemplateRules $rules, AiTestDates $dates, AiTestCases $cases): Response
     {
         $example = $dates->expand(__('Any room from {in 19 to 21 days} for 2 adults?'), now(BuildAiTestHotel::TIME_ZONE));
 
         return Inertia::render('admin/ai-templates/tests', [
-            'template' => AiTemplateTestsData::forTemplate($aiTemplate, $rules->forTemplate($aiTemplate), $example),
+            'template' => AiTemplateTestsData::forTemplate($aiTemplate, $rules->forTemplate($aiTemplate), $example, $cases->rows($aiTemplate)),
         ]);
     }
 

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\AiTemplateController;
 use App\Http\Controllers\Admin\AiTemplateTestController;
+use App\Http\Controllers\Admin\AiTestCaseController;
 use App\Http\Controllers\Admin\AmenityCategoryController;
 use App\Http\Controllers\Admin\AmenityController;
 use App\Http\Controllers\Admin\BlogCategoryController;
@@ -191,6 +192,11 @@ Route::middleware(['auth', 'can:admin'])->prefix('admin')->name('admin.')->group
     Route::get('ai-templates/{aiTemplate}', [AiTemplateController::class, 'show'])->whereNumber('aiTemplate')->name('ai-templates.show');
     Route::get('ai-templates/{aiTemplate}/preview', [AiTemplateController::class, 'preview'])->whereNumber('aiTemplate')->name('ai-templates.preview');
     Route::get('ai-templates/{aiTemplate}/tests', [AiTemplateTestController::class, 'index'])->whereNumber('aiTemplate')->name('ai-templates.tests.index');
+    Route::get('ai-templates/{aiTemplate}/tests/create', [AiTestCaseController::class, 'create'])->whereNumber('aiTemplate')->name('ai-templates.tests.create');
+    Route::post('ai-templates/{aiTemplate}/tests', [AiTestCaseController::class, 'store'])->whereNumber('aiTemplate')->middleware('support.2fa')->name('ai-templates.tests.store');
+    Route::get('ai-templates/{aiTemplate}/tests/{testCase}', [AiTestCaseController::class, 'edit'])->whereNumber(['aiTemplate', 'testCase'])->scopeBindings()->name('ai-templates.tests.edit');
+    Route::put('ai-templates/{aiTemplate}/tests/{testCase}', [AiTestCaseController::class, 'update'])->whereNumber(['aiTemplate', 'testCase'])->scopeBindings()->middleware('support.2fa')->name('ai-templates.tests.update');
+    Route::post('ai-templates/{aiTemplate}/test-dates', [AiTestCaseController::class, 'previewDates'])->whereNumber('aiTemplate')->name('ai-templates.test-dates');
     Route::post('ai-templates/{aiTemplate}/test-chat', [AiTemplateTestController::class, 'send'])->whereNumber('aiTemplate')->middleware(['support.2fa', 'throttle:20,1'])->name('ai-templates.test-chat.send');
     Route::delete('ai-templates/{aiTemplate}/test-chat/{chat}', [AiTemplateTestController::class, 'clear'])->whereNumber('aiTemplate')->whereUuid('chat')->middleware('support.2fa')->name('ai-templates.test-chat.clear');
     Route::get('ai-templates/{aiTemplate}/versions', [AiTemplateController::class, 'versions'])->whereNumber('aiTemplate')->name('ai-templates.versions');

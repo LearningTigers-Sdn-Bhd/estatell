@@ -276,7 +276,7 @@ Approved by the user on 2026-12-16. The rail answers as the assistant of the [te
 - **A new chat starts** when the place changes, after **Clear** and after a reload. Clear and a place change delete the chat, its messages and its log. A chat left for 24 hours is deleted when someone starts a new one.
 - **The placeholder** has dates the test hotel has rooms on. Its quote links do not open, because the hotel is hidden.
 - Sending needs two-factor and is limited to 20 messages a minute.
-- **Save as test case** comes with the case page.
+- **Save as test case** works once the AI has answered. It opens the [case page](#case-page) with each guest message that got a reply, and the tools that reply used as **Must use tool**. The server reads the chat back (`?chat=`), so a deleted chat sends the admin back to the tab. The AI's replies are not saved.
 
 ### Case page
 
@@ -299,7 +299,10 @@ A full page, because a case has repeating rows. Route: `/admin/ai-templates/{tem
 - **One card per guest message**, each with its own checks. **+ Add guest message** adds a card. A message with no checks is allowed (a step to set up the chat); a case needs at least one check in all.
 - **Stricter checks** fold under "A good reply…" and show as chips with ×. A case saved from the test chat opens them, because the tools called are filled in.
 - **A date token** shows its date next to the message, as it would be today ("→ 4 Jan 2027"). Tokens work in "A good reply…" too. See [Date tokens](#date-tokens).
-- **Run this case** and **Save** sit in the header. Save follows [Editing and saving](#editing-and-saving): "Someone else saved first" and "Leave without saving?".
+- **A date that is not a token** ("2-4 nov") shows a warning: it will pass, and then the case fails. The text is not changed, because a guess could be wrong. The server finds the date and writes the tokens (`AiTestDates`), so the page and a run agree.
+- **The tool pickers** offer only the tools of the chosen place. Another place drops the tool checks it does not have.
+- **+ Add another** under "Says one of" adds a row for a reply that must say two things. Each row must pass.
+- **Save** sits in the header and goes back to the Test cases tab. **Run this case** joins it with the [test runs](#running). Save follows [Editing and saving](#editing-and-saving): "Someone else saved first" and "Leave without saving?".
 
 ### Date tokens
 
@@ -365,6 +368,7 @@ ai_test_result_lines  id, ai_test_result_id, attempt (smallint), position,
                       kind (AiTestLineKind), text, passed (bool, nullable)
 ```
 
+- The four case tables exist. The run tables come with the [test runs](#running).
 - `AiTestCheckKind`: MustUseTool, MustNotUseTool, SaysOneOf, NeverSays. The tool kinds set `tool`; the word kinds have rows in `ai_test_check_words`. SaysOneOf passes when the reply has any of its words; NeverSays fails when it has any.
 - `AiTestLineKind`: Guest, Tool, Reply, Check. A Check line has `passed`; the others leave it null.
 - Place: Lobby is `ConciergeLobby`, Stay is `ConciergeStay`, WhatsApp is `Api`.

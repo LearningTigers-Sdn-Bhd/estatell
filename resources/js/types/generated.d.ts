@@ -226,6 +226,7 @@ label: string,
 }[],
 hasKey: boolean,
 example: string,
+cases: App.Data.AiAssistant.AiTestCaseRowData[],
 };
 export type AiTemplateUpdateData = {
 templateName: string,
@@ -256,6 +257,46 @@ name: string,
 liveNumber: number | null,
 hasDraft: boolean,
 versions: App.Data.AiAssistant.AiTemplateVersionRowData[],
+};
+export type AiTestCaseData = {
+id: number | null,
+name: string,
+group: string,
+place: string,
+teenAgeGroup: boolean,
+maxQuoteRooms: number | null,
+updatedAt: string | null,
+turns: App.Data.AiAssistant.AiTestCaseTurnData[],
+};
+export type AiTestCasePageData = {
+templateId: number,
+templateName: string,
+case: App.Data.AiAssistant.AiTestCaseData,
+fromChat: boolean,
+groups: string[],
+places: App.Data.AiAssistant.AiTestPlaceData[],
+};
+export type AiTestCaseRowData = {
+id: number,
+name: string,
+group: string,
+place: string,
+};
+export type AiTestCaseTurnData = {
+message: string,
+judgeRule: string | null,
+mustUse: string[],
+mustNotUse: string[],
+saysOneOf: string[][],
+neverSays: string[],
+};
+export type AiTestPlaceData = {
+value: string,
+label: string,
+tools: {
+value: string,
+label: string,
+}[],
 };
 export type AiThreadData = {
 row: App.Data.AiAssistant.AiThreadRowData,
@@ -8255,6 +8296,7 @@ export type AiRuleUpdateKind = 'new' | 'changed' | 'changed_here_too' | 'removed
 export type AiScope = 'concierge' | 'booking-engine' | 'staff' | 'api' | 'room-quotes' | 'stay-details' | 'guest-requests' | 'daily-numbers' | 'how-to';
 export type AiScopeKind = 'place' | 'capability';
 export type AiTemplateStatus = 'draft' | 'available' | 'retired';
+export type AiTestCheckKind = 'must-use-tool' | 'must-not-use-tool' | 'says-one-of' | 'never-says';
 export type AiThreadStatus = 'open' | 'escalated' | 'closed';
 export type AiTool = 'PropertyFacts' | 'CheckRoomsAndPrices' | 'SendQuoteLink' | 'ReadMyStay' | 'MakeGuestRequest' | 'HandOver' | 'DailyNumbers' | 'HowTo';
 export type AmenityType = 'property' | 'room';

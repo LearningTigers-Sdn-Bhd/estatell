@@ -24,6 +24,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  * @property-read Collection<int, AiRuleVersion> $versions
+ * @property-read Collection<int, AiTestCase> $testCases
  */
 #[Fillable(['key', 'name', 'status'])]
 class AiTemplate extends Model
@@ -52,6 +53,14 @@ class AiTemplate extends Model
     public function versions(): HasMany
     {
         return $this->hasMany(AiRuleVersion::class);
+    }
+
+    /**
+     * @return HasMany<AiTestCase, $this>
+     */
+    public function testCases(): HasMany
+    {
+        return $this->hasMany(AiTestCase::class)->orderBy('position');
     }
 
     /**

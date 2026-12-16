@@ -48,18 +48,26 @@ enum AiPlace: string
     }
 
     /**
-     * The template places by the names the Test cases tab uses. Chat API is tested as a WhatsApp chat.
+     * The name of a template place on the Test cases tab. Chat API is tested as a WhatsApp chat.
+     */
+    public function testLabel(): string
+    {
+        return match ($this) {
+            self::ConciergeLobby => __('Lobby'),
+            self::ConciergeStay => __('Stay'),
+            self::Api => __('WhatsApp'),
+            default => $this->label(),
+        };
+    }
+
+    /**
+     * The template places for the test chat's picker.
      *
      * @return list<array{value: string, label: string}>
      */
     public static function testOptions(): array
     {
-        return array_map(fn (self $place): array => ['value' => $place->value, 'label' => match ($place) {
-            self::ConciergeLobby => __('Lobby'),
-            self::ConciergeStay => __('Stay'),
-            self::Api => __('WhatsApp'),
-            default => $place->label(),
-        }], self::templatePlaces());
+        return array_map(fn (self $place): array => ['value' => $place->value, 'label' => $place->testLabel()], self::templatePlaces());
     }
 
     /**

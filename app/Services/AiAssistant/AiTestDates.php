@@ -24,6 +24,21 @@ class AiTestDates
     /** The forms a range can have. */
     private const array RANGE_FORMS = ['', 'no-year', 'short'];
 
+    /** Month names a guest may write, in English and Malay, short or in full. */
+    private const string MONTHS = 'jan(?:uary|uari)?|feb(?:ruary|ruari)?|mar(?:ch)?|mac|apr(?:il)?|may|mei|june?|julai|july?|jul|aug(?:ust)?|ogos|sept?(?:ember)?|oct(?:ober)?|okt(?:ober)?|nov(?:ember)?|dec(?:ember)?|dis(?:ember)?';
+
+    /**
+     * Whether the text has a date that is not a token, such as "2-4 nov" or 11月2号. Such a date passes one day, and the
+     * test case then fails. It only warns the admin, so a rare wrong guess does no harm.
+     */
+    public function hasFixedDate(string $text): bool
+    {
+        $text = (string) preg_replace('/\{in [^}]*\}/', '', $text);
+        $months = self::MONTHS;
+
+        return preg_match("/\\b\\d{1,2}(?:st|nd|rd|th)?(?: of)?[ -]?(?:{$months})\\b|\\b(?:{$months}) \\d{1,2}\\b|\\b\\d{4}-\\d{2}-\\d{2}\\b|\\b\\d{1,2}\\/\\d{1,2}\\/\\d{2,4}\\b|\\d{1,2}月/iu", $text) === 1;
+    }
+
     public function expand(string $text, CarbonImmutable $today): string
     {
         return (string) preg_replace_callback(
