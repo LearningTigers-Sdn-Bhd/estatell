@@ -6,7 +6,6 @@ import { CreditOverrideField } from '@/components/pms/city-ledger/credit-overrid
 import { CompanySelect } from '@/components/pms/company-select';
 import { CountrySelect } from '@/components/pms/country-select';
 import { DatePicker } from '@/components/pms/date-picker';
-import { DateText } from '@/components/pms/date-text';
 import { EnumSelect } from '@/components/pms/enum-select';
 import type { EnumOption } from '@/components/pms/enum-select';
 import { FormActions } from '@/components/pms/form-actions';
@@ -22,11 +21,25 @@ import {
 } from '@/components/pms/reservations/package-activities';
 import type { ActivityChoice } from '@/components/pms/reservations/package-activities';
 import {
-    legDates,
-    legRows,
+    dateNotes,
+    hasChangedPrice,
+    packageTripRows,
+    nightsBetween,
+    sortByArrival,
+    stayPlans,
+    stayRoomTypes,
+    stayRow,
+    tripDates,
+    withChainedDates,
 } from '@/components/pms/reservations/package-booking';
 import type { PackageLegRow } from '@/components/pms/reservations/package-booking';
+import { StayRow } from '@/components/pms/reservations/trip-stay-row';
 import {
+    useNightAvailability,
+    useStayQuotes,
+} from '@/components/pms/reservations/use-trip-stays';
+import {
+    addDays,
     planOpenToCompany,
     resizeAges,
 } from '@/components/pms/reservations/booking-lines';
@@ -39,7 +52,6 @@ import { RecordSelectField } from '@/components/pms/reservations/record-select-f
 import { PackageSummaryRail } from '@/components/pms/reservations/package-summary-rail';
 import { RemarksFields } from '@/components/pms/reservations/remarks-fields';
 import type { RemarksValue } from '@/components/pms/reservations/remarks-fields';
-import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import {
     Field,
@@ -53,7 +65,6 @@ import { Switch } from '@/components/ui/switch';
 import {
     Table,
     TableBody,
-    TableCell,
     TableHead,
     TableHeader,
     TableRow,
@@ -65,8 +76,12 @@ import { create, quote, store } from '@/routes/reservations/package';
 type PackageOption = App.Data.Packages.PackageBookingOptionData;
 type Guest = App.Data.Guests.GuestOptionData;
 
+type Lodge = App.Data.Packages.TripLodgeOptionData;
+
 type Props = {
     packages: PackageOption[];
+    /** This lodge first, then the group lodges the user can book. */
+    lodges: Lodge[];
     activities: App.Data.Reservations.PackageActivityOptionData[];
     sources: App.Data.Reservations.BookingSourceOptionData[];
     today: string;
@@ -100,6 +115,13 @@ type QuoteBody = {
     rooms: QuoteRoom[];
 };
 /** A stay at an estatell lodge, for the room type pickers of each room. */
+/** Whether a lodge's room type is sold by the bed. */
+function isBedType(lodge: Lodge, roomTypeId: string): boolean {
+    return lodge.roomTypes.some(
+        (roomType) => String(roomType.id) === roomTypeId && roomType.isBed,
+    );
+}
+
 type RoomLodge = { position: number; name: string; options: EnumOption[] };
 
 const newRoom = (): RoomParty => ({
@@ -289,12 +311,15 @@ function RoomPartyField({
 }
 
 /**
- * New package booking: one package across this lodge, partner lodges of the group and third-party hotels. It starts
- * from the package's itinerary; staff change the start date, nights, rooms and activities, then confirm. This lodge
- * holds the fixed package price; partner lodges book at 0.00. The server checks every rule on save.
+ * New trip: stays at this lodge, other lodges of the group and third-party hotels, booked in one save. Each paid stay
+ * picks its lodge, rate plan (a room rate or a package) and room type, and is priced at its own lodge. A trip can start
+ * from a package's itinerary, where the package's lodge holds the package price and partner lodges book at 0.00. Dates
+ * either chain from the first day, or, with Custom dates, each stay picks its own in one calendar that strikes through
+ * sold-out nights. The server checks every rule on save.
  */
 export default function PackageBooking({
     packages,
+    lodges,
     activities: activityOptions,
     sources,
     today,
@@ -310,18 +335,27 @@ export default function PackageBooking({
     salesPeople,
     marketSegments,
 }: Props) {
-    const first = packages.find((option) =>
-        planOpenToCompany(option.access, ''),
+    const thisLodge = lodges.find((lodge) => lodge.isThis) ?? lodges[0];
+    // Only this lodge's own package is picked to start with: another lodge's package needs a stay here added first.
+    const first = packages.find(
+        (option) =>
+            option.lodgeId === thisLodge?.id &&
+            planOpenToCompany(option.access, ''),
     );
     const [guest, setGuest] = useState<Guest | null>(null);
     const [changePrice, setChangePrice] = useState(false);
     const [choices, setChoices] = useState<Record<string, ActivityChoice>>({});
+    const [customDates, setCustomDates] = useState(false);
     const form = useForm({
         rate_plan_id: first ? String(first.id) : '',
         booking_source_id: sources[0] ? String(sources[0].id) : '',
         external_reference: '',
         start_date: today,
-        legs: first ? legRows(first) : ([] as PackageLegRow[]),
+        legs: first
+            ? packageTripRows(first, thisLodge, today)
+            : thisLodge
+              ? [stayRow(thisLodge, today)]
+              : ([] as PackageLegRow[]),
         rooms: [newRoom()] as RoomParty[],
         booker: {
             full_name: '',
@@ -342,7 +376,57 @@ export default function PackageBooking({
     });
     const { data, errors } = form;
     const allErrors = errors as Record<string, string | undefined>;
-    const dates = legDates(data.legs, data.start_date);
+    const dates = tripDates(data.legs, data.start_date, customDates);
+    const notes = customDates ? dateNotes(dates) : [];
+    const lodgeOf = (leg: PackageLegRow) =>
+        lodges.find((lodge) => String(lodge.id) === leg.property_id);
+    const availability = useNightAvailability();
+    const roomsNeeded = data.rooms.length;
+    const stayQuotes = useStayQuotes(
+        data.legs.flatMap((leg, position) =>
+            leg.kind === 'stay' && lodgeOf(leg)
+                ? [
+                      {
+                          key: String(position),
+                          code: (lodgeOf(leg) as Lodge).code,
+                          ratePlanId: leg.rate_plan_id,
+                          roomTypeId: leg.room_type_id,
+                          arrival: dates[position].arrival,
+                          departure: dates[position].departure,
+                          rooms: data.rooms.map((room) => ({
+                              adults: Number.parseInt(room.adults, 10) || 1,
+                              childAges: room.child_ages
+                                  .filter((age) => /^\d+$/.test(age))
+                                  .map(Number),
+                              roomTypeId:
+                                  room.room_types[String(position)] ?? '',
+                              isBed: isBedType(
+                                  lodgeOf(leg) as Lodge,
+                                  room.room_types[String(position)] ||
+                                      leg.room_type_id,
+                              ),
+                          })),
+                      },
+                  ]
+                : [],
+        ),
+    );
+
+    useEffect(() => {
+        data.legs.forEach((leg, position) => {
+            const lodge = lodgeOf(leg);
+
+            if (lodge && dates[position].arrival) {
+                availability.ensure(lodge.code, dates[position].arrival);
+                availability.ensure(lodge.code, dates[position].departure);
+            }
+        });
+        // Load the months each stay shows once its lodge or dates change.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [
+        JSON.stringify(dates),
+        JSON.stringify(data.legs.map((leg) => leg.property_id)),
+    ]);
     const sellerIndex = data.legs.findIndex((leg) => leg.is_seller);
     const seller = sellerIndex === -1 ? null : data.legs[sellerIndex];
     const sellerDates = sellerIndex === -1 ? null : dates[sellerIndex];
@@ -363,13 +447,22 @@ export default function PackageBooking({
     const packageOption = packages.find(
         (option) => String(option.id) === data.rate_plan_id,
     );
+    // A package's stays keep their order among the rows; paid stays sit between them.
+    const packageRoomTypes = (position: number) =>
+        packageOption?.legs[
+            data.legs.slice(0, position).filter((leg) => leg.kind !== 'stay')
+                .length
+        ]?.roomTypes ?? [];
     const roomLodges: RoomLodge[] = data.legs.flatMap((leg, position) =>
         leg.property_id
             ? [
                   {
                       position,
                       name: leg.name,
-                      options: packageOption?.legs[position]?.roomTypes ?? [],
+                      options:
+                          leg.kind === 'stay'
+                              ? stayRoomTypes(lodgeOf(leg), leg.rate_plan_id)
+                              : packageRoomTypes(position),
                   },
               ]
             : [],
@@ -399,6 +492,7 @@ export default function PackageBooking({
     const [answer, setAnswer] = useState<QuoteAnswer | null>(null);
     const quoteKey = JSON.stringify([
         data.rate_plan_id,
+        packageOption?.lodgeCode,
         data.start_date,
         seller?.room_type_id,
         roomsBody(data.rooms, sellerIndex),
@@ -415,7 +509,10 @@ export default function PackageBooking({
             room_type_id: seller.room_type_id,
             rooms: roomsBody(data.rooms, sellerIndex),
         }));
-        http.post(quote.url())
+        // The package is priced by the lodge that sells it, which may be another lodge of the trip.
+        http.post(
+            packageOption ? quote.url(packageOption.lodgeCode) : quote.url(),
+        )
             .then((value) => setAnswer(value))
             .catch(() => setAnswer(null));
         // The quote follows the package, its first day and this lodge's rooms only.
@@ -427,7 +524,11 @@ export default function PackageBooking({
         form.setData((current) => ({
             ...current,
             rate_plan_id: value,
-            legs: option ? legRows(option) : [],
+            legs: option
+                ? packageTripRows(option, thisLodge, current.start_date)
+                : thisLodge
+                  ? [stayRow(thisLodge, current.start_date)]
+                  : [],
             rooms: current.rooms.map((room) => ({ ...room, room_types: {} })),
         }));
         setChoices({});
@@ -441,10 +542,112 @@ export default function PackageBooking({
             ),
         );
 
+    /** A paid stay's lodge or plan changed: keep its room type and nights valid for the new plan. */
+    const setStay = (position: number, values: Partial<PackageLegRow>) => {
+        const leg = { ...data.legs[position], ...values };
+        const lodge = lodgeOf(leg);
+        const plans = stayPlans(lodge);
+        const plan =
+            plans.find((item) => String(item.id) === leg.rate_plan_id) ??
+            plans[0];
+        const roomTypes = stayRoomTypes(lodge, plan ? String(plan.id) : '');
+        const nights = plan?.fixedNights ?? null;
+        const arrival = dates[position].arrival;
+
+        setLeg(position, {
+            ...values,
+            name: lodge?.name ?? leg.name,
+            rate_plan_id: plan ? String(plan.id) : '',
+            room_type_id: roomTypes.some(
+                (roomType) => roomType.value === leg.room_type_id,
+            )
+                ? leg.room_type_id
+                : (roomTypes[0]?.value ?? ''),
+            ...(nights !== null
+                ? {
+                      nights: String(nights),
+                      departure: arrival ? addDays(arrival, nights) : '',
+                  }
+                : {}),
+        });
+    };
+
+    const addStay = () => {
+        const last = dates.at(-1);
+        const arrival = last?.departure || data.start_date;
+
+        if (!thisLodge) {
+            return;
+        }
+
+        form.setData('legs', [...data.legs, stayRow(thisLodge, arrival)]);
+    };
+
+    /** Custom dates: set a stay's dates, then keep the rows (and each room's room type per stay) in arrival order. */
+    const setStayDates = (
+        position: number,
+        arrival: string,
+        departure: string,
+    ) => {
+        const rows = data.legs.map((leg, index) => ({
+            leg: index === position ? { ...leg, arrival, departure } : leg,
+            from: index,
+        }));
+        const sorted = [...rows].sort((a, b) =>
+            (a.leg.arrival || '9999').localeCompare(b.leg.arrival || '9999'),
+        );
+
+        form.setData((current) => ({
+            ...current,
+            legs: sorted.map((row) => row.leg),
+            rooms: current.rooms.map((room) => ({
+                ...room,
+                room_types: Object.fromEntries(
+                    sorted.flatMap((row, index) =>
+                        room.room_types[String(row.from)] !== undefined
+                            ? [
+                                  [
+                                      String(index),
+                                      room.room_types[String(row.from)],
+                                  ],
+                              ]
+                            : [],
+                    ),
+                ),
+            })),
+        }));
+    };
+
+    const removeStay = (position: number) =>
+        form.setData(
+            'legs',
+            data.legs.filter((_, index) => index !== position),
+        );
+
+    const switchCustomDates = (on: boolean) => {
+        if (on) {
+            form.setData('legs', withChainedDates(data.legs, data.start_date));
+        } else {
+            const first = sortByArrival(data.legs);
+            form.setData((current) => ({
+                ...current,
+                start_date: first[0]?.arrival || current.start_date,
+                legs: first.map((leg) => ({
+                    ...leg,
+                    nights: String(
+                        Math.max(1, nightsBetween(leg.arrival, leg.departure)),
+                    ),
+                })),
+            }));
+        }
+
+        setCustomDates(on);
+    };
+
     const submit = (event: React.FormEvent) => {
         event.preventDefault();
         form.transform((values) => ({
-            rate_plan_id: values.rate_plan_id,
+            rate_plan_id: values.rate_plan_id || null,
             booking_source_id: values.booking_source_id,
             external_reference: values.external_reference,
             guest_id: guest?.id ?? null,
@@ -463,8 +666,15 @@ export default function PackageBooking({
                 arrival_date: dates[position].arrival,
                 departure_date: dates[position].departure,
                 room_type_id: leg.property_id ? leg.room_type_id : null,
+                rate_plan_id: leg.kind === 'stay' ? leg.rate_plan_id : null,
                 hotel_name: leg.property_id ? null : leg.hotel_name,
                 confirmation_number: leg.confirmation_number || null,
+                override_total: hasChangedPrice(leg)
+                    ? leg.override_total
+                    : null,
+                override_reason: hasChangedPrice(leg)
+                    ? leg.override_reason
+                    : null,
             })),
             activities: activitiesPayload(activities),
             override_total: changePrice ? values.override_total : null,
@@ -510,34 +720,21 @@ export default function PackageBooking({
             ) : (
                 <PackagePlus data-icon="inline-start" />
             )}
-            Book package
+            Book trip
         </Button>
     );
 
-    if (packages.length === 0) {
-        return (
-            <div className="p-4">
-                <Head title="New package booking" />
-                <PageHeader
-                    title="New package booking"
-                    description="No package has an itinerary yet. Add stays on a package's Itinerary tab in Settings › Rate plans."
-                    back={{ href: index(), label: 'Reservations' }}
-                />
-            </div>
-        );
-    }
-
     return (
         <>
-            <Head title="New package booking" />
+            <Head title="New trip" />
             <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
                 <div
                     scroll-region=""
                     className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto p-4 pb-12"
                 >
                     <PageHeader
-                        title="New package booking"
-                        description="One package across lodges. This lodge holds the package price; partner lodges book their nights at 0.00."
+                        title="New trip"
+                        description="Stays at one or more lodges in one booking. Each stay is priced on its own lodge's rate plan, or start from a package."
                         back={{ href: index(), label: 'Reservations' }}
                     />
                     <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
@@ -545,23 +742,35 @@ export default function PackageBooking({
                             <FormError errors={allErrors} />
 
                             <FormSection
-                                title="Package"
-                                description="The package, its first day and where the booking came from."
+                                title="Trip"
+                                description="Start from a package, or build the stays below. Where the booking came from."
                             >
                                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                                     <Field data-invalid={!!errors.rate_plan_id}>
                                         <FieldLabel htmlFor="package-plan">
-                                            Package
+                                            Start from
                                         </FieldLabel>
                                         <EnumSelect
                                             id="package-plan"
                                             name="rate_plan_id"
-                                            options={openPackages.map(
-                                                (option) => ({
-                                                    value: String(option.id),
-                                                    label: option.name,
-                                                }),
-                                            )}
+                                            options={[
+                                                {
+                                                    value: '',
+                                                    label: 'No package',
+                                                },
+                                                ...openPackages.map(
+                                                    (option) => ({
+                                                        value: String(
+                                                            option.id,
+                                                        ),
+                                                        label:
+                                                            option.lodgeId ===
+                                                            thisLodge?.id
+                                                                ? option.name
+                                                                : `${option.name} (${option.lodgeName})`,
+                                                    }),
+                                                ),
+                                            ]}
                                             value={data.rate_plan_id}
                                             onValueChange={pickPackage}
                                         />
@@ -579,7 +788,7 @@ export default function PackageBooking({
                                             {errors.rate_plan_id}
                                         </FieldError>
                                     </Field>
-                                    <Field>
+                                    <Field hidden={customDates}>
                                         <FieldLabel htmlFor="package-start">
                                             First day
                                         </FieldLabel>
@@ -646,7 +855,7 @@ export default function PackageBooking({
                                 marketSegments.length > 0) && (
                                 <FormSection
                                     title="Agent and billing"
-                                    description="For a travel agent's booking. The agent pays the package; partner lodges stay at 0.00."
+                                    description="For a travel agent's booking. The agent pays the whole trip on one invoice."
                                 >
                                     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                                         {companies.length > 0 && (
@@ -834,187 +1043,121 @@ export default function PackageBooking({
 
                             <FormSection
                                 title="Itinerary"
-                                description="Each stay starts the day the one before it ends. Partner lodges book at 0.00; a third-party hotel is an itinerary row only."
+                                description={
+                                    customDates
+                                        ? 'Each stay has its own dates. Sold-out nights are struck through. A gap between stays is allowed; overlapping stays are not.'
+                                        : 'Each stay starts the day the one before it ends. Partner lodges of a package book at 0.00; a third-party hotel is an itinerary row only.'
+                                }
                             >
+                                <div className="flex flex-wrap items-center justify-between gap-3">
+                                    <Field
+                                        orientation="horizontal"
+                                        className="w-auto"
+                                    >
+                                        <Switch
+                                            id="trip-custom-dates"
+                                            checked={customDates}
+                                            onCheckedChange={switchCustomDates}
+                                        />
+                                        <FieldLabel htmlFor="trip-custom-dates">
+                                            Custom dates
+                                        </FieldLabel>
+                                    </Field>
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={addStay}
+                                    >
+                                        <Plus data-icon="inline-start" />
+                                        Add stay
+                                    </Button>
+                                </div>
                                 <div className="overflow-auto rounded-lg border">
                                     <Table>
                                         <TableHeader>
                                             <TableRow>
                                                 <TableHead>Stay</TableHead>
                                                 <TableHead>Dates</TableHead>
-                                                <TableHead>Nights</TableHead>
+                                                <TableHead>Rate plan</TableHead>
                                                 <TableHead>
                                                     Room type or hotel
+                                                </TableHead>
+                                                <TableHead>
+                                                    <span className="sr-only">
+                                                        Actions
+                                                    </span>
                                                 </TableHead>
                                             </TableRow>
                                         </TableHeader>
                                         <TableBody>
-                                            {data.legs.map((leg, position) => {
-                                                const option =
-                                                    packageOption?.legs[
-                                                        position
-                                                    ];
-
-                                                return (
-                                                    <TableRow key={position}>
-                                                        <TableCell className="align-top">
-                                                            <div className="flex flex-col gap-1 pt-1.5">
-                                                                <span className="font-medium">
-                                                                    {leg.name}
-                                                                </span>
-                                                                <span>
-                                                                    {leg.is_seller ? (
-                                                                        <Badge>
-                                                                            Package
-                                                                            price
-                                                                        </Badge>
-                                                                    ) : leg.property_id ? (
-                                                                        <Badge variant="secondary">
-                                                                            Partner
-                                                                            ·
-                                                                            0.00
-                                                                        </Badge>
-                                                                    ) : (
-                                                                        <Badge variant="outline">
-                                                                            Itinerary
-                                                                            only
-                                                                        </Badge>
-                                                                    )}
-                                                                </span>
-                                                            </div>
-                                                            <FieldError>
-                                                                {
-                                                                    allErrors[
-                                                                        `legs.${position}`
-                                                                    ]
-                                                                }
-                                                            </FieldError>
-                                                        </TableCell>
-                                                        <TableCell className="pt-4 align-top">
-                                                            <span className="flex items-center gap-1">
-                                                                <DateText
-                                                                    date={
-                                                                        dates[
-                                                                            position
-                                                                        ]
-                                                                            .arrival
-                                                                    }
-                                                                />
-                                                                →
-                                                                <DateText
-                                                                    date={
-                                                                        dates[
-                                                                            position
-                                                                        ]
-                                                                            .departure
-                                                                    }
-                                                                />
-                                                            </span>
-                                                        </TableCell>
-                                                        <TableCell className="align-top">
-                                                            <Input
-                                                                type="number"
-                                                                min="1"
-                                                                max="30"
-                                                                inputMode="numeric"
-                                                                aria-label={`${leg.name} nights`}
-                                                                className="w-20"
-                                                                value={
-                                                                    leg.nights
-                                                                }
-                                                                onChange={(
-                                                                    event,
-                                                                ) =>
-                                                                    setLeg(
-                                                                        position,
-                                                                        {
-                                                                            nights: event
-                                                                                .target
-                                                                                .value,
-                                                                        },
-                                                                    )
-                                                                }
-                                                            />
-                                                        </TableCell>
-                                                        <TableCell className="align-top">
-                                                            {leg.property_id ? (
-                                                                <EnumSelect
-                                                                    aria-label={`${leg.name} room type`}
-                                                                    className="w-56"
-                                                                    options={
-                                                                        option?.roomTypes ??
-                                                                        []
-                                                                    }
-                                                                    value={
-                                                                        leg.room_type_id
-                                                                    }
-                                                                    onValueChange={(
-                                                                        value,
-                                                                    ) =>
-                                                                        setLeg(
-                                                                            position,
-                                                                            {
-                                                                                room_type_id:
-                                                                                    value,
-                                                                            },
-                                                                        )
-                                                                    }
-                                                                />
-                                                            ) : (
-                                                                <div className="flex flex-wrap gap-2">
-                                                                    <Input
-                                                                        aria-label="Hotel name"
-                                                                        className="w-56"
-                                                                        maxLength={
-                                                                            150
-                                                                        }
-                                                                        value={
-                                                                            leg.hotel_name
-                                                                        }
-                                                                        onChange={(
-                                                                            event,
-                                                                        ) =>
-                                                                            setLeg(
-                                                                                position,
-                                                                                {
-                                                                                    hotel_name:
-                                                                                        event
-                                                                                            .target
-                                                                                            .value,
-                                                                                },
-                                                                            )
-                                                                        }
-                                                                    />
-                                                                    <Input
-                                                                        aria-label="Confirmation number"
-                                                                        placeholder="Confirmation no."
-                                                                        className="w-40"
-                                                                        maxLength={
-                                                                            60
-                                                                        }
-                                                                        value={
-                                                                            leg.confirmation_number
-                                                                        }
-                                                                        onChange={(
-                                                                            event,
-                                                                        ) =>
-                                                                            setLeg(
-                                                                                position,
-                                                                                {
-                                                                                    confirmation_number:
-                                                                                        event
-                                                                                            .target
-                                                                                            .value,
-                                                                                },
-                                                                            )
-                                                                        }
-                                                                    />
-                                                                </div>
-                                                            )}
-                                                        </TableCell>
-                                                    </TableRow>
-                                                );
-                                            })}
+                                            {data.legs.map((leg, position) => (
+                                                <StayRow
+                                                    key={position}
+                                                    leg={leg}
+                                                    position={position}
+                                                    dates={dates[position]}
+                                                    note={notes[position]}
+                                                    otherName={(index) =>
+                                                        data.legs[index]
+                                                            ?.name ?? ''
+                                                    }
+                                                    customDates={customDates}
+                                                    today={today}
+                                                    lodges={lodges}
+                                                    companyId={data.company_id}
+                                                    packageRoomTypes={packageRoomTypes(
+                                                        position,
+                                                    )}
+                                                    error={
+                                                        allErrors[
+                                                            `legs.${position}`
+                                                        ]
+                                                    }
+                                                    priceErrors={{
+                                                        total: allErrors[
+                                                            `legs.${position}.override_total`
+                                                        ],
+                                                        reason: allErrors[
+                                                            `legs.${position}.override_reason`
+                                                        ],
+                                                    }}
+                                                    quote={
+                                                        stayQuotes[
+                                                            String(position)
+                                                        ]
+                                                    }
+                                                    currency={currency}
+                                                    roomsNeeded={roomsNeeded}
+                                                    availability={availability}
+                                                    canRemove={
+                                                        leg.kind === 'stay' &&
+                                                        data.legs.length > 1
+                                                    }
+                                                    onChange={(values) =>
+                                                        setLeg(position, values)
+                                                    }
+                                                    onStayChange={(values) =>
+                                                        setStay(
+                                                            position,
+                                                            values,
+                                                        )
+                                                    }
+                                                    onDates={(
+                                                        arrival,
+                                                        departure,
+                                                    ) =>
+                                                        setStayDates(
+                                                            position,
+                                                            arrival,
+                                                            departure,
+                                                        )
+                                                    }
+                                                    onRemove={() =>
+                                                        removeStay(position)
+                                                    }
+                                                />
+                                            ))}
                                         </TableBody>
                                     </Table>
                                 </div>
@@ -1350,13 +1493,19 @@ export default function PackageBooking({
                                         : leg.hotel_name || leg.name,
                                     arrival: dates[position].arrival,
                                     departure: dates[position].departure,
-                                    nights:
-                                        Number.parseInt(leg.nights, 10) || 0,
-                                    kind: leg.is_seller
-                                        ? 'seller'
-                                        : leg.property_id
-                                          ? 'partner'
-                                          : 'hotel',
+                                    nights: nightsBetween(
+                                        dates[position].arrival,
+                                        dates[position].departure,
+                                    ),
+                                    kind: leg.kind,
+                                    amount: hasChangedPrice(leg)
+                                        ? (leg.override_total as string)
+                                        : (stayQuotes[String(position)]
+                                              ?.total ?? null),
+                                    quotedAmount: hasChangedPrice(leg)
+                                        ? (stayQuotes[String(position)]
+                                              ?.total ?? null)
+                                        : null,
                                 }))}
                                 quote={answer}
                                 loading={http.processing}
@@ -1394,6 +1543,6 @@ PackageBooking.layout = (props: {
 }) => ({
     breadcrumbs: [
         { title: 'Reservations', href: index(props.property.code) },
-        { title: 'New package booking', href: create(props.property.code) },
+        { title: 'New trip', href: create(props.property.code) },
     ],
 });

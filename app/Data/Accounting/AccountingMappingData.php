@@ -35,6 +35,10 @@ class AccountingMappingData extends Data
             return __('Also where company invoices post. Use a city ledger clearing account.');
         }
 
+        if ($code->system_key === SystemTransactionCode::TripSettlement->value) {
+            return __('Moves a trip stay\'s balance between lodges when the trip is billed to an agent. Use an inter-lodge account, such as "Due from" or "Due to" the other lodge.');
+        }
+
         return $code->kind === TransactionKind::Payment
             ? __('Also the bank account for company payments made this way.')
             : null;

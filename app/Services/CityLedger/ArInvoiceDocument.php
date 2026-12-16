@@ -4,6 +4,7 @@ namespace App\Services\CityLedger;
 
 use App\Services\Folio\DocumentLineGroups;
 use App\Services\Folio\DocumentPayment;
+use App\Services\Packages\TripInvoicePart;
 use Brick\Money\Currency;
 
 /**
@@ -11,7 +12,7 @@ use Brick\Money\Currency;
  * strings with two places. A credit note uses `billToLines`, the dates, `creditFor`, `reason` and `total`, and keeps
  * its own layout. An invoice uses `strip` (the info strip cells that have a value), `rooms` (the Rooms block, empty when
  * Room and guest on lines is on), `lines` (null without a folio), `payments` (the guest payments at the hotel, the city
- * ledger line left out), `paid`, `amountDue`, `amountInWords`, `paymentDetails` (the Payment notes) and `bankAccounts` (from `BankAccountLines`).
+ * ledger line left out), `tripParts` (an agent trip's invoice: each lodge's folio, printed in place of `lines`), `paid`, `amountDue`, `amountInWords`, `paymentDetails` (the Payment notes) and `bankAccounts` (from `BankAccountLines`).
  */
 final readonly class ArInvoiceDocument
 {
@@ -44,6 +45,8 @@ final readonly class ArInvoiceDocument
         public ?string $paymentDetails = null,
         /** @var list<string> */
         public array $bankAccounts = [],
+        /** @var list<TripInvoicePart> */
+        public array $tripParts = [],
     ) {}
 
     public function currencyCode(): string

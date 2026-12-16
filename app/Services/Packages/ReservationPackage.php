@@ -15,7 +15,7 @@ use App\Services\Staff\StaffProperties;
 use Spatie\Activitylog\Models\Activity;
 
 /**
- * The package a reservation belongs to, or null: its role and every stay of the package in order, the linked lodges'
+ * The package a reservation belongs to, or null: its role and every stay of the package by date, the linked lodges'
  * reservations and the third-party hotels. A stay at a lodge the user cannot open is listed with no link. A live stay
  * whose dates overlap another live stay is flagged, so staff see when one lodge's stay was moved and the others were not.
  * Four queries.
@@ -83,7 +83,7 @@ class ReservationPackage
             isSeller: $own->role === PackageStayRole::Seller,
             sellerReference: $seller?->reservation->reference ?? '',
             sellerPropertyName: $seller?->property->name ?? '',
-            stays: $this->flagOverlaps(array_values($stays->concat($hotels)->sortBy('legOrder')->values()->all())),
+            stays: $this->flagOverlaps(array_values($stays->concat($hotels)->sortBy([['arrival', 'asc'], ['legOrder', 'asc']])->values()->all())),
         );
     }
 
@@ -112,7 +112,8 @@ class ReservationPackage
     /**
      * Whether the package set this reservation's room price when it was booked, so the units tab leaves out that
      * booking-time price override: a partner stay (0.00), or the seller unless staff changed the package price (then
-     * `package.booked` holds their reason and the note stays). A later price change always shows.
+     * `package.booked` holds their reason and the note stays). A paid stay of a trip is priced on its own plan, with no
+     * such override. A later price change always shows.
      */
     public function pricedAtBooking(Reservation $reservation): bool
     {
@@ -133,6 +134,10 @@ class ReservationPackage
 
     private function pricedBy(PackageStay $own): bool
     {
+        if ($own->role === PackageStayRole::Stay) {
+            return false;
+        }
+
         return $own->role === PackageStayRole::Partner || ! Activity::query()
             ->where('subject_type', (new Reservation)->getMorphClass())
             ->where('subject_id', $own->selling_reservation_id)

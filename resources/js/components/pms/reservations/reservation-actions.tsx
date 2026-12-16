@@ -7,6 +7,7 @@ import {
     Plus,
     Printer,
     ReceiptText,
+    Route,
     Ship,
     UserRound,
     ChartPie,
@@ -68,6 +69,7 @@ export function ReservationActions({
     remarkKinds,
     currency,
     linkedStays = [],
+    onAddTripStay,
     hasBoats,
     boatSetup,
     boatDepartures,
@@ -103,6 +105,8 @@ export function ReservationActions({
     currency: App.Data.Property.CurrencyData | null;
     /** The other live stays of this reservation's package; the Cancel reservation dialog warns about them. */
     linkedStays?: App.Data.Packages.ReservationPackageStayData[];
+    /** Opens Add stay to trip; set when the reservation page offers it. */
+    onAddTripStay?: () => void;
     hasBoats: boolean;
     boatSetup?: App.Data.Boats.BoatSetupUnitData[];
     boatDepartures?: App.Data.Boats.BoatDepartureOptionData[];
@@ -191,6 +195,12 @@ export function ReservationActions({
                         <DropdownMenuItem onClick={() => setEditingGroup(true)}>
                             <Pencil />
                             Edit group
+                        </DropdownMenuItem>
+                    )}
+                    {onAddTripStay && (
+                        <DropdownMenuItem onClick={onAddTripStay}>
+                            <Route />
+                            Add stay to trip
                         </DropdownMenuItem>
                     )}
                     {canCheckInAll && (

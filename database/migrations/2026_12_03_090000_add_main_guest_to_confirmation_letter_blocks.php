@@ -11,7 +11,7 @@ return new class extends Migration
      */
     public function up(): void
     {
-        $this->check("'recipient', 'stay_dates', 'check_in_out_times', 'rooms', 'main_guest', 'rate_plan', 'inclusions', 'external_reference', 'total_price', 'deposit_paid', 'balance_due', 'cancellation_policy', 'payment_details'");
+        $this->check("'recipient', 'stay_dates', 'check_in_out_times', 'rooms', 'main_guest', 'rate_plan', 'inclusions', 'external_reference', 'total_price', 'deposit_paid', 'balance_due', 'cancellation_policy', 'payment_details', 'itinerary'");
 
         $properties = DB::table('confirmation_letter_blocks')->where('block', 'main_guest')->select('property_id');
 
@@ -43,7 +43,7 @@ return new class extends Migration
     {
         DB::table('confirmation_letter_blocks')->where('block', 'main_guest')->delete();
 
-        $this->check("'recipient', 'stay_dates', 'check_in_out_times', 'rooms', 'rate_plan', 'inclusions', 'external_reference', 'total_price', 'deposit_paid', 'balance_due', 'cancellation_policy', 'payment_details'");
+        $this->check("'recipient', 'stay_dates', 'check_in_out_times', 'rooms', 'rate_plan', 'inclusions', 'external_reference', 'total_price', 'deposit_paid', 'balance_due', 'cancellation_policy', 'payment_details', 'itinerary'");
     }
 
     private function check(string $blocks): void

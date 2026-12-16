@@ -52,7 +52,7 @@ test('seeding the layout again keeps the saved rows and adds a missing block at 
 
     $rows = $property->confirmationLetterBlocks()->orderBy('position')->get();
 
-    expect($rows)->toHaveCount(13)
+    expect($rows)->toHaveCount(14)
         ->and($rows->last()->block)->toBe(ConfirmationLetterBlock::PaymentDetails)
         ->and($rows->firstWhere('block', ConfirmationLetterBlock::Rooms)->visible)->toBeFalse()
         ->and($property->confirmationLetterSetting()->count())->toBe(1);
@@ -70,7 +70,7 @@ test('the migrations give an existing property its letter settings, blocks and d
     $settings->up();
 
     expect($property->confirmationLetterSetting()->count())->toBe(1)
-        ->and($property->confirmationLetterBlocks()->count())->toBe(13)
+        ->and($property->confirmationLetterBlocks()->count())->toBe(14)
         ->and($letters()->where('is_default', true)->count())->toBe(1)
         ->and($letters()->sole()->versions()->count())->toBeGreaterThan(0);
 });
@@ -104,11 +104,11 @@ test('the layout tab sends the title, the blocks in order and the sidebar item',
             ->component('settings/confirmation-letter/layout')
             ->where('title', 'confirmation_letter')
             ->has('titles', 3)
-            ->has('blocks', 13)
+            ->has('blocks', 14)
             ->where('blocks.1.block', 'stay_dates')
             ->where('blocks.1.locked', true)
             ->where('blocks.2.parent', 'stay_dates')
-            ->where('blocks.8.price', true)
+            ->where('blocks.9.price', true)
             ->where('print.font', 'office')
             ->where('sampleDocument.profile.name', $property->name)
             ->where('sampleDocument.currency', 'MYR')
@@ -118,7 +118,7 @@ test('the layout tab sends the title, the blocks in order and the sidebar item',
 
 test('saving stores the title, the visibilities and the order, and logs only a real change', function () {
     [$owner, $property] = printingProperty();
-    $order = ['recipient', 'rooms', 'main_guest', 'rate_plan', 'inclusions', 'stay_dates', 'check_in_out_times', 'external_reference', 'total_price', 'deposit_paid', 'balance_due', 'payment_details', 'cancellation_policy'];
+    $order = ['recipient', 'rooms', 'main_guest', 'rate_plan', 'inclusions', 'stay_dates', 'check_in_out_times', 'external_reference', 'itinerary', 'total_price', 'deposit_paid', 'balance_due', 'payment_details', 'cancellation_policy'];
 
     $this->actingAs($owner)
         ->put(printSettingsUrl($property, 'confirmation-letter'), letterLayoutPayload($property, ['balance_due' => true, 'recipient' => false], $order, 'reservation_confirmation'))
@@ -151,8 +151,8 @@ test('saving refuses a hidden Stay dates, a block out of its section and a block
         ->and(Activity::query()->where('event', 'confirmation_letter_layout.updated')->count())->toBe(0);
 })->with([
     'stay dates hidden' => [['stay_dates' => false], null],
-    'footer block in the box' => [[], ['recipient', 'cancellation_policy', 'stay_dates', 'check_in_out_times', 'rooms', 'main_guest', 'rate_plan', 'inclusions', 'external_reference', 'total_price', 'deposit_paid', 'balance_due', 'payment_details']],
-    'times away from the dates' => [[], ['recipient', 'stay_dates', 'rooms', 'check_in_out_times', 'main_guest', 'rate_plan', 'inclusions', 'external_reference', 'total_price', 'deposit_paid', 'balance_due', 'cancellation_policy', 'payment_details']],
+    'footer block in the box' => [[], ['recipient', 'cancellation_policy', 'stay_dates', 'check_in_out_times', 'rooms', 'main_guest', 'rate_plan', 'inclusions', 'external_reference', 'itinerary', 'total_price', 'deposit_paid', 'balance_due', 'payment_details']],
+    'times away from the dates' => [[], ['recipient', 'stay_dates', 'rooms', 'check_in_out_times', 'main_guest', 'rate_plan', 'inclusions', 'external_reference', 'itinerary', 'total_price', 'deposit_paid', 'balance_due', 'cancellation_policy', 'payment_details']],
 ]);
 
 test('saving needs every block once', function () {

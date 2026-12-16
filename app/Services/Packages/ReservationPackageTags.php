@@ -15,8 +15,9 @@ use Illuminate\Support\Collection;
 /**
  * The package line of each reservation in the reservations list. The name is the package plan of the selling
  * reservation (a partner stay is booked on its lodge's complimentary plan, so its own plan is not the package). A
- * partner stay says where its room is billed: the selling lodge and its reference. The seller lists the package's other
- * stays that are not cancelled, in itinerary order, third-party hotels included. Four queries for a page. Reads only.
+ * partner stay says where its room is billed: the selling lodge and its reference. The seller and a paid stay of a trip
+ * list the trip's other stays that are not cancelled (the seller left out), in order, third-party hotels included. A
+ * trip without a package is named "Trip". Four queries for a page. Reads only.
  */
 class ReservationPackageTags
 {
@@ -58,8 +59,12 @@ class ReservationPackageTags
                 continue;
             }
 
+            if ($link->role === PackageStayRole::Stay) {
+                $name = $group->contains('role', PackageStayRole::Seller) ? $name : __('Trip');
+            }
+
             $places = $group
-                ->filter(fn (PackageStay $stay): bool => $stay->role === PackageStayRole::Partner && $stay->reservation->status !== ReservationStatus::Cancelled)
+                ->filter(fn (PackageStay $stay): bool => $stay->reservation_id !== $link->reservation_id && $stay->role !== PackageStayRole::Seller && $stay->reservation->status !== ReservationStatus::Cancelled)
                 ->map(fn (PackageStay $stay): array => [$stay->leg_order, $stay->property->name])
                 ->concat($hotels->get($link->selling_reservation_id, collect())->map(fn (PackageExternalLeg $leg): array => [$leg->leg_order, $leg->hotel_name]))
                 ->sortBy(0)

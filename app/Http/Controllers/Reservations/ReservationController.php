@@ -8,6 +8,8 @@ use App\Data\DoorLocks\UnitDoorPinsData;
 use App\Data\Folio\RoutingRulesData;
 use App\Data\Keyport\UnitKeyCardsData;
 use App\Data\Notifications\GuestEmailCopyData;
+use App\Data\Packages\AddTripStayOptionsData;
+use App\Data\Packages\TripMoneyData;
 use App\Data\Payments\PaymentProofData;
 use App\Data\Property\CurrencyData;
 use App\Data\Registration\RegistrationCardSheetData;
@@ -23,8 +25,10 @@ use App\Data\Reservations\ReservationUnitOptionData;
 use App\Data\Reservations\ReservationViewData;
 use App\Data\Reservations\UnitTaxWaiverFormData;
 use App\Data\Shared\BadgeData;
+use App\Enums\ArInvoiceStatus;
 use App\Enums\BillingMode;
 use App\Enums\CollectedTaxesPayer;
+use App\Enums\FolioStatus;
 use App\Enums\Gender;
 use App\Enums\IdentityDocumentType;
 use App\Enums\Locale;
@@ -53,6 +57,7 @@ use App\Features\Pos;
 use App\Features\Transportation;
 use App\Http\Controllers\Controller;
 use App\Models\ArInvoice;
+use App\Models\Folio;
 use App\Models\FolioLine;
 use App\Models\PaymentProof;
 use App\Models\PosQrSession;
@@ -85,8 +90,11 @@ use App\Services\FrontDesk\GroupCheckOutPreview;
 use App\Services\Guests\CountryOptions;
 use App\Services\Keyport\UnitKeyCards;
 use App\Services\Notifications\SentGuestEmails;
+use App\Services\Packages\AddTripStayOptions;
 use App\Services\Packages\ReservationPackage;
 use App\Services\Packages\ReservationPackageTags;
+use App\Services\Packages\TripInvoicing;
+use App\Services\Packages\TripSummary;
 use App\Services\Payments\PaymentReceipt;
 use App\Services\Payments\ProofPaymentMethods;
 use App\Services\Platform\Impersonation;
@@ -204,7 +212,7 @@ class ReservationController extends Controller
             'hasReservations' => $property->reservations()->exists(),
             'canManage' => $request->user()->can(PermissionEnum::ReservationsManage->value),
             'canImport' => $request->user()->can(PermissionEnum::ReservationsManage->value) && $request->user()->can(PermissionEnum::FolioManual->value),
-            'hasPackageItineraries' => RatePlanPackageLeg::query()->where('property_id', $property->id)->exists(),
+            'offersTrips' => $property->property_group_id !== null || RatePlanPackageLeg::query()->where('property_id', $property->id)->exists(),
             'layout' => $viewFields->layout($property, $open),
             'canEditLayout' => $request->user()->can(PermissionEnum::SettingsManage->value),
             'canViewReports' => $request->user()->can(PermissionEnum::ReportsView->value),
@@ -647,6 +655,12 @@ class ReservationController extends Controller
 
         $money = ReservationMoneyData::fromSummary(app(BookingSummary::class)->for($property, $reservation));
 
+        $tripSummary = app(TripSummary::class);
+        $tripMoney = $tripSummary->hasOtherStays($reservation) ? $tripSummary->for($property, $reservation) : null;
+        $tripInvoicing = app(TripInvoicing::class);
+        $invoicedTrip = $tripMoney === null ? null : $tripInvoicing->tripOf($reservation);
+        $tripFolios = $invoicedTrip === null ? new EloquentCollection : $tripInvoicing->folios($invoicedTrip);
+
         return Inertia::render('reservations/show', [
             'reservation' => $overview['reservation'],
             'money' => $money,
@@ -664,6 +678,21 @@ class ReservationController extends Controller
             'paymentSchedule' => PaymentScheduleData::forReservation($reservation),
             'agentBill' => $reservation->deposit_due_at === null ? null : app(AgentBill::class)->for($reservation),
             'package' => app(ReservationPackage::class)->for($user, $reservation),
+            'tripMoney' => $tripMoney === null ? null : TripMoneyData::fromSummary(
+                $tripMoney,
+                $invoicedTrip,
+                $tripFolios->where('status', FolioStatus::Open)->count(),
+                $tripFolios->contains(fn (Folio $folio): bool => $folio->reservation_id === $invoicedTrip?->lead_reservation_id && $folio->status === FolioStatus::Open && $folio->payer_company_id !== null),
+                $invoicedTrip?->ar_invoice_id === null ? null : ArInvoice::query()->whereKey($invoicedTrip->ar_invoice_id)->where('status', '<>', ArInvoiceStatus::Void)->first(),
+            ),
+            'canSettleTrip' => $tripMoney !== null && $user->can(PermissionEnum::CityLedgerInvoice->value),
+            'canInvoiceTrip' => $tripMoney !== null && $user->can(PermissionEnum::FolioClose->value),
+            'canReopenTripInvoice' => $tripMoney !== null && $user->can(PermissionEnum::FolioReopen->value),
+            'canPayTrip' => $tripMoney !== null && $user->can(PermissionEnum::PaymentRecord->value),
+            'canAddTripStay' => $canManage && app(AddTripStayOptions::class)->isOffered($property, $reservation),
+            'addTripStayOptions' => Inertia::optional(fn (): ?AddTripStayOptionsData => $canManage && app(AddTripStayOptions::class)->isOffered($property, $reservation)
+                ? app(AddTripStayOptions::class)->for($user, $property, $reservation)
+                : null),
             ...$this->paymentProofProps($user, $property, $reservation, $tab),
             'units' => $overview['units'],
             'tab' => $tab,

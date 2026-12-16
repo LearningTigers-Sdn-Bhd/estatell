@@ -11,15 +11,15 @@ import { importMethod, newMethod, walkIn } from '@/routes/reservations';
 import { create as newPackage } from '@/routes/reservations/package';
 
 /**
- * The New menu of the Reservations list: a booking taken ahead, a package across lodges (when a package has an
- * itinerary), a walk-in at the desk, or (with `folio.manual`) an import of the arrival list from the old PMS.
+ * The New menu of the Reservations list: a booking taken ahead, a trip across lodges (when the lodge is in a group
+ * or a package has an itinerary), a walk-in at the desk, or (with `folio.manual`) an import of the arrival list from the old PMS.
  */
 export function NewBookingMenu({
     canImport = false,
-    hasPackageItineraries = false,
+    offersTrips = false,
 }: {
     canImport?: boolean;
-    hasPackageItineraries?: boolean;
+    offersTrips?: boolean;
 }) {
     return (
         <DropdownMenu>
@@ -32,9 +32,9 @@ export function NewBookingMenu({
                 <DropdownMenuItem render={<Link href={newMethod.url()} />}>
                     New booking
                 </DropdownMenuItem>
-                {hasPackageItineraries && (
+                {offersTrips && (
                     <DropdownMenuItem render={<Link href={newPackage.url()} />}>
-                        Package booking
+                        Trip
                     </DropdownMenuItem>
                 )}
                 <DropdownMenuItem render={<Link href={walkIn.url()} />}>

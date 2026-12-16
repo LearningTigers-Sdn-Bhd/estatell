@@ -73,6 +73,16 @@
             @include('pdf.partials.document-lines', ['groups' => $document->lines, 'currency' => $document->currency])
         @endif
 
+        @foreach ($document->tripParts as $part)
+            <div class="heading gap-16">{{ strtoupper($part->heading) }}</div>
+            @include('pdf.partials.rooms-block', ['rooms' => $part->invoice->rooms])
+            @if ($part->invoice->lines->groups !== [] || $part->invoice->lines->taxes !== [])
+                @include('pdf.partials.document-lines', ['groups' => $part->invoice->lines, 'currency' => $document->currency, 'totalLabel' => __('Subtotal :currency', ['currency' => $code])])
+            @else
+                <div class="small muted">{{ __('No charges') }}</div>
+            @endif
+        @endforeach
+
         @if ($document->payments !== [])
             <div class="heading gap-16">{{ __('Paid at the hotel') }}</div>
             <table>

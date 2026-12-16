@@ -10,14 +10,15 @@ use App\Models\Folio;
 use App\Models\User;
 use App\Services\EInvoice\FolioEInvoiceLock;
 use App\Services\Folio\FolioOwner;
+use App\Services\Packages\TripInvoicing;
 use Illuminate\Support\Facades\DB;
 
 class ReopenFolio
 {
-    public function __construct(private FolioEInvoiceLock $eInvoiceLock) {}
+    public function __construct(private FolioEInvoiceLock $eInvoiceLock, private TripInvoicing $tripInvoicing) {}
 
     /**
-     * Reopen a Closed folio. A Voided folio cannot reopen, and neither can one with an AR invoice that is not Void (`folio_has_ar_invoice`) or on an e-invoice LHDN holds (`folio_has_e_invoice`, see `FolioEInvoiceLock`). The invoice number stays on the folio, so closing it again
+     * Reopen a Closed folio. A Voided folio cannot reopen, and neither can one with an AR invoice that is not Void (`folio_has_ar_invoice`) or on an e-invoice LHDN holds (`folio_has_e_invoice`, see `FolioEInvoiceLock`), or one an issued trip invoice covers (`trip_invoice_issued`). The invoice number stays on the folio, so closing it again
      * issues no new number. Reopening an event folio puts its Completed event back to Confirmed. The folio row is locked first and a refusal writes and logs nothing. Permissions are
      * checked by the route. See docs/13-folio/01-folios-and-lines.md.
      */
@@ -36,6 +37,10 @@ class ReopenFolio
 
             if ($this->eInvoiceLock->for($current) !== null) {
                 return FolioStatusResult::refused(FolioStatusResult::REFUSAL_HAS_E_INVOICE);
+            }
+
+            if ($this->tripInvoicing->invoicedTripOf($current) !== null) {
+                return FolioStatusResult::refused(FolioStatusResult::REFUSAL_TRIP_INVOICE_ISSUED);
             }
 
             $current->forceFill([
