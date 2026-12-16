@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Reservations;
 
+use App\Actions\FrontDesk\StayChoices;
 use App\Enums\PermissionEnum;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -32,6 +33,12 @@ class ChangeUnitDatesRequest extends FormRequest
             'reason' => ['nullable', 'string', 'max:500'],
             'expected_fee' => ['nullable', 'regex:/^\d+(\.\d{1,2})?$/'],
             'restriction_override_reason' => ['nullable', 'string', 'max:500'],
+            'stay_choices' => ['array', 'max:200'],
+            'stay_choices.*.kind' => ['required', 'in:activity,add_on'],
+            'stay_choices.*.id' => ['required', 'integer'],
+            'stay_choices.*.outcome' => ['required', 'in:move,keep,cancel,remove'],
+            'stay_choices.*.date' => ['nullable', 'required_if:stay_choices.*.outcome,move', 'date_format:Y-m-d'],
+            'stay_choices.*.overbook' => ['boolean'],
         ];
     }
 
@@ -71,5 +78,17 @@ class ChangeUnitDatesRequest extends FormRequest
         return filled($this->input('restriction_override_reason')) && $this->user()->can(PermissionEnum::RatesOverrideRestrictions->value)
             ? $this->string('restriction_override_reason')->toString()
             : null;
+    }
+
+    /**
+     * What staff picked for the activities and add-ons the change touches, or null for none. Activity rows count only
+     * for a user with `facilities.book`.
+     */
+    public function stayChoices(): ?StayChoices
+    {
+        /** @var array<int, array{kind?: string, id?: int|string, outcome?: string, date?: ?string, overbook?: bool|string|int}> $rows */
+        $rows = (array) $this->input('stay_choices', []);
+
+        return StayChoices::fromInput($rows, (bool) $this->user()?->can(PermissionEnum::FacilitiesBook->value));
     }
 }

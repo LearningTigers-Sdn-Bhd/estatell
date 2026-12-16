@@ -20,13 +20,15 @@ class FacilityAvailability
 {
     /**
      * `facility_full` when the booking does not fit, otherwise null. `$ignoreBookingId` leaves out
-     * the booking being changed or confirmed.
+     * the booking being changed or confirmed. `$alsoIgnore` leaves out more saved bookings: those a stay date change is
+     * moving away (`FacilityBookingStayPlan`), whose new dates come in `$pending`.
      *
      * @param  iterable<FacilityBooking>  $pending
+     * @param  list<int>  $alsoIgnore
      */
-    public function refusalFor(Facility $facility, string $date, string $startsAt, string $endsAt, int $quantity, ?int $ignoreBookingId = null, iterable $pending = [], bool $private = false): ?string
+    public function refusalFor(Facility $facility, string $date, string $startsAt, string $endsAt, int $quantity, ?int $ignoreBookingId = null, iterable $pending = [], bool $private = false, array $alsoIgnore = []): ?string
     {
-        $confirmed = $this->overlapping($facility, $date, $startsAt, $endsAt, $ignoreBookingId, $pending)
+        $confirmed = $this->overlapping($facility, $date, $startsAt, $endsAt, $ignoreBookingId, $pending, $alsoIgnore)
             ->where('status', FacilityBookingStatus::Confirmed);
 
         return $this->peak($facility, $confirmed, $startsAt, $endsAt) + ($private ? max($quantity, $facility->capacity) : $quantity) > $facility->capacity
@@ -65,9 +67,10 @@ class FacilityAvailability
      * Live bookings of the facility on the date whose time overlaps the range, saved and pending.
      *
      * @param  iterable<FacilityBooking>  $pending
+     * @param  list<int>  $alsoIgnore
      * @return Collection<int, FacilityBooking>
      */
-    private function overlapping(Facility $facility, string $date, string $startsAt, string $endsAt, ?int $ignoreBookingId, iterable $pending = []): Collection
+    private function overlapping(Facility $facility, string $date, string $startsAt, string $endsAt, ?int $ignoreBookingId, iterable $pending = [], array $alsoIgnore = []): Collection
     {
         $from = self::time($startsAt);
         $to = self::time($endsAt);
@@ -85,6 +88,7 @@ class FacilityAvailability
             ->where('starts_at', '<', self::time($endsAt))
             ->where('ends_at', '>', self::time($startsAt))
             ->when($ignoreBookingId !== null, fn ($query) => $query->whereKeyNot($ignoreBookingId))
+            ->when($alsoIgnore !== [], fn ($query) => $query->whereKeyNot($alsoIgnore))
             ->with('event:id,name')
             ->ordered()
             ->get()

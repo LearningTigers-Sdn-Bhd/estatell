@@ -22,6 +22,8 @@ class UnitDatesPreviewData extends Data
         public bool $restricted,
         public ?string $error,
         public bool $arrivedEarlier = false,
+        /** @var list<StayEffectData> What the change does to facility bookings and dated add-ons (`StayChangePreview`), as rows staff can change. */
+        public array $stayEffects = [],
     ) {}
 
     public static function refused(string $error): self

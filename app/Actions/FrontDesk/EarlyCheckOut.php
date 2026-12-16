@@ -92,6 +92,8 @@ class EarlyCheckOut
             return UnitStayResult::refused((string) $dates->refusal);
         }
 
-        return ($this->checkOutAndRefund)($actor, $locked->refresh(), $refundAmount, $collect, $idempotencyKey, $damage);
+        $checkedOut = ($this->checkOutAndRefund)($actor, $locked->refresh(), $refundAmount, $collect, $idempotencyKey, $damage);
+
+        return $checkedOut->isRefused() ? $checkedOut : $checkedOut->withStayEffects($dates->stayEffects);
     }
 }

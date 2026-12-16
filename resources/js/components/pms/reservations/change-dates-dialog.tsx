@@ -1,6 +1,6 @@
 import { useForm } from '@inertiajs/react';
 import { Lock } from 'lucide-react';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { DatePicker } from '@/components/pms/date-picker';
 import { formatDate } from '@/components/pms/date-text';
 import { FormOverlay } from '@/components/pms/form-overlay';
@@ -15,6 +15,11 @@ import {
 } from '@/components/pms/reservations/change-dates-units';
 import type { PickedUnit } from '@/components/pms/reservations/change-dates-units';
 import { useUnitPreview } from '@/components/pms/reservations/use-unit-preview';
+import {
+    StayEffectsList,
+    stayChoicesPayload,
+} from '@/components/pms/stay-effects-list';
+import type { StayChoice } from '@/components/pms/stay-effects-list';
 import { KEEP_OPTIONS } from '@/components/pms/use-form-options';
 import { useFreshOnOpen } from '@/components/pms/use-fresh-on-open';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -158,6 +163,14 @@ function ChangeDatesForm({
         refused.length === lines.length &&
         refused.every((line) => line.error === refused[0].error);
     const needRoom = lines.filter((line) => line.needsRoom);
+    // Staff choices for the activities and add-ons belong to the dates they were made for: new dates start again from
+    // the suggestions.
+    const datesKey = JSON.stringify([unitIds, arrival, data.departure_date]);
+    const [choiceState, setChoiceState] = useState<{
+        key: string;
+        choices: Record<string, StayChoice>;
+    }>({ key: '', choices: {} });
+    const stayChoices = choiceState.key === datesKey ? choiceState.choices : {};
 
     useEffect(() => {
         if (errors.expected_fee) {
@@ -202,6 +215,10 @@ function ChangeDatesForm({
                 ? values.restriction_override_reason
                 : '',
             expected_fee: preview?.isEarlyDeparture ? (preview.fee ?? '') : '',
+            stay_choices: stayChoicesPayload(
+                shown?.stayEffects ?? [],
+                stayChoices,
+            ),
         }));
         const url = together
             ? groupDates.url({ reservation: reservationId })
@@ -411,6 +428,19 @@ function ChangeDatesForm({
                         </p>
                     )}
                 </dl>
+            )}
+            {shown !== null && !unchanged && (
+                <StayEffectsList
+                    effects={shown.stayEffects}
+                    choices={stayChoices}
+                    onChoiceChange={(key, choice) =>
+                        setChoiceState({
+                            key: datesKey,
+                            choices: { ...stayChoices, [key]: choice },
+                        })
+                    }
+                    errors={errors as Record<string, string | undefined>}
+                />
             )}
             {preview?.isEarlyDeparture && !unchanged && (
                 <div className="flex flex-col gap-1 text-sm">

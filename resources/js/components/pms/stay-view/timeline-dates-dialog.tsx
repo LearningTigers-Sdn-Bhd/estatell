@@ -1,4 +1,9 @@
 import { router, useForm, useHttp } from '@inertiajs/react';
+import {
+    StayEffectsList,
+    stayChoicesPayload,
+} from '@/components/pms/stay-effects-list';
+import type { StayChoice } from '@/components/pms/stay-effects-list';
 import { useEffect, useState } from 'react';
 import { DateText } from '@/components/pms/date-text';
 import { FormOverlay } from '@/components/pms/form-overlay';
@@ -67,6 +72,7 @@ function DatesForm({
     const { data, errors } = form;
     const http = useHttp<Record<string, string>, Preview>('post', '', {});
     const [preview, setPreview] = useState<Preview>(change.preview);
+    const [choices, setChoices] = useState<Record<string, StayChoice>>({});
 
     useEffect(() => {
         if (!errors.expected_fee) {
@@ -99,6 +105,7 @@ function DatesForm({
                 ? values.restriction_override_reason
                 : '',
             expected_fee: preview.isEarlyDeparture ? (preview.fee ?? '') : '',
+            stay_choices: stayChoicesPayload(preview.stayEffects, choices),
         }));
         form.put(datesRoute.url(route), {
             preserveScroll: true,
@@ -200,6 +207,14 @@ function DatesForm({
                     </dd>
                 </div>
             </dl>
+            <StayEffectsList
+                effects={preview.stayEffects}
+                choices={choices}
+                onChoiceChange={(key, choice) =>
+                    setChoices((current) => ({ ...current, [key]: choice }))
+                }
+                errors={errors as Record<string, string | undefined>}
+            />
             {preview.isEarlyDeparture && (
                 <div className="flex flex-col gap-1 text-sm">
                     <span className="font-medium">
