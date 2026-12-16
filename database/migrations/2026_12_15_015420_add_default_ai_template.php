@@ -7,7 +7,7 @@ use Illuminate\Support\Str;
 /**
  * Default v1: one Always rule per line of today's AssistantInstructions rules, each with one Step, word for word and in
  * the same order. The text is a fixed copy, so this migration never changes when the code does.
- * See docs/35-ai-assistant/07-ai-templates.md#moving-todays-rules.
+ * See docs/35-ai-assistant/07-ai-templates.md#moving-the-old-rules.
  */
 return new class extends Migration
 {

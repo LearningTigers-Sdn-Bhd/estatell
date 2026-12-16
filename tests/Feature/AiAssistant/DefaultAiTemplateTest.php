@@ -44,16 +44,15 @@ function defaultAiTemplateDraft(): AiRuleVersion
         ->sole();
 }
 
-test('Default v1 gives the same rules text as today\'s instructions, character for character', function () {
+test('a property with no lines is told Default v1 word for word, in order', function () {
     $thread = AiThread::factory()->for(conciergeQuoteSetup()['property'])->create();
-    $rulesSection = fn (): string => Str::before(Str::after(app(AssistantInstructions::class)->for($thread), "# Rules\n\n"), "\n\n");
+    $wordings = defaultAiTemplateVersion()->rules()->with('blocks')->orderBy('position')->get()
+        ->map(fn (AiRule $rule): string => '- '.$rule->blocks->sole()->wording);
 
-    $fromDefault = $rulesSection();
-    removeDefaultAiTemplate();
-    $fixedText = $rulesSection();
+    $rules = Str::before(Str::after(app(AssistantInstructions::class)->for($thread), "# Rules\n\n"), "\n\n");
 
-    expect(substr_count($fixedText, "\n- ") + 1)->toBe(13)
-        ->and($fromDefault)->toBe($fixedText);
+    expect($wordings)->toHaveCount(13)
+        ->and($rules)->toBe($wordings->implode("\n"));
 });
 
 test('Default v1 locks the safety rules and leaves the rest editable', function () {

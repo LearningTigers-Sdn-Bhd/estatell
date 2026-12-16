@@ -9,6 +9,7 @@ use App\Models\AiRuleVersion;
 use App\Models\AiTemplate;
 use App\Models\Property;
 use Illuminate\Database\Eloquent\Builder;
+use LogicException;
 
 /**
  * The rule lines a property's AI assistant follows: its own published lines, or the Default template's live rules when
@@ -19,13 +20,16 @@ class PropertyAiRuleLines
     public function __construct(private readonly AiRuleLineBuilder $builder) {}
 
     /**
-     * The lines in prompt order, without a line that calls a tool the chat does not have. Null only when the property
-     * has no lines and there is no published Default. See docs/35-ai-assistant/07-ai-templates.md#tool-block.
+     * The lines in prompt order, without a line that calls a tool the chat does not have. See
+     * docs/35-ai-assistant/07-ai-templates.md#tool-block.
      *
      * @param  list<AiTool>  $chatTools
-     * @return list<string>|null
+     * @return list<string>
+     *
+     * @throws LogicException When the property has no lines and Default has no live version. Default cannot be deleted, so
+     *                        this is a broken database, and a chat must not go on without its safety rules.
      */
-    public function forProperty(Property $property, array $chatTools): ?array
+    public function forProperty(Property $property, array $chatTools): array
     {
         $lines = AiRuleLine::query()
             ->where('property_id', $property->id)
@@ -40,7 +44,7 @@ class PropertyAiRuleLines
             $default = $this->defaultVersion();
 
             if ($default === null) {
-                return null;
+                throw new LogicException('The Default AI template has no published version.');
             }
 
             $lines = $this->builder->forVersion($default);

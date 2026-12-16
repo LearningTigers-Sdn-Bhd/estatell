@@ -10,6 +10,7 @@ use App\Services\AiAssistant\AssistantInstructions;
 use App\Services\AiAssistant\PropertyAiRuleLines;
 
 require_once __DIR__.'/../Support/ConciergeQuoteSetup.php';
+require_once __DIR__.'/../Support/AiRuleSetup.php';
 
 test('a property gets its own lines in order', function () {
     $property = conciergeQuoteSetup()['property'];
@@ -27,6 +28,13 @@ test('a property with no lines gets the Default template\'s live rules', functio
     expect($lines)->toHaveCount(13)
         ->and($lines[0])->toBe('Answer only about this property and the guest\'s stay. Politely decline anything else.');
 });
+
+test('a chat never starts without rules', function () {
+    $property = conciergeQuoteSetup()['property'];
+    removeDefaultAiTemplate();
+
+    app(PropertyAiRuleLines::class)->forProperty($property, AiTool::cases());
+})->throws(LogicException::class, 'The Default AI template has no published version.');
 
 test('the instructions open with the property\'s own rule lines', function () {
     $property = conciergeQuoteSetup()['property'];

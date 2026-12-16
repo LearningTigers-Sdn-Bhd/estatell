@@ -1,6 +1,6 @@
 # AI templates admin
 
-> **Planned** on 2026-12-15, being built. The [checklist](../checklist.md#35-ai-assistant) says what is done. How the rules work is in [AI templates](07-ai-templates.md).
+> **Built** on 2026-12-15 and 2026-12-16. The build items are in [checklist.md](../checklist.md#35-ai-assistant). How the rules work is in [AI templates](07-ai-templates.md).
 
 ## Purpose
 

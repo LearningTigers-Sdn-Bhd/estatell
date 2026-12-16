@@ -27,7 +27,7 @@ The cases are split into one file per group, so `--parallel` runs the files side
 | The language rule                                  | `LanguageEvalTest.php`  |
 | The rules or instructions as a whole, or the model | The sign-off            |
 
-Planned: admins run their own [test cases](08-ai-templates-admin.md#test-cases) from the AI template editor. This eval stays the developer check before a merge. Its checks (`AiTestChecks`), judge (`AiTestJudge`) and hotel (`BuildAiTestHotel`) are shared with the admin runner. Its dates are [tokens](08-ai-templates-admin.md#date-tokens) such as `{in 19 to 21 days}`. The clock is frozen, so every case keeps its dates and the WhatsApp replay stays word for word.
+Admins run their own [test cases](08-ai-templates-admin.md#test-cases) from the AI template editor. This eval stays the developer check before a merge. Its checks (`AiTestChecks`), judge (`AiTestJudge`) and hotel (`BuildAiTestHotel`) are shared with the admin runner. Its dates are [tokens](08-ai-templates-admin.md#date-tokens) such as `{in 19 to 21 days}`. The clock is frozen, so every case keeps its dates and the WhatsApp replay stays word for word.
 
 ## Never in CI
 

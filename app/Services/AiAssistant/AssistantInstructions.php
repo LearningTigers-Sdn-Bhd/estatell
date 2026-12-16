@@ -146,8 +146,7 @@ class AssistantInstructions
 
     /**
      * The opening line, then the property's rule lines. See docs/35-ai-assistant/07-ai-templates.md#building-the-lines.
-     */
-    /**
+     *
      * @param  list<array{text: string, tools: list<AiTool>}>|null  $testRules
      */
     private function rules(AiThread $thread, ?array $testRules): string
@@ -155,32 +154,8 @@ class AssistantInstructions
         $property = $thread->property;
         $tools = $this->chatTools->for($thread);
         $lines = $testRules === null ? $this->ruleLines->forProperty($property, $tools) : $this->ruleLines->fitting($testRules, $tools);
-        $rules = $lines === null ? $this->fixedRules() : $this->ruleList($lines);
 
-        return $this->opening($property->name)."\n\n".$this->rulesSection($rules);
-    }
-
-    /**
-     * Today's rules as fixed text, used only when there is no published Default template. Default v1 holds the same lines.
-     * Removed once Default v2 is live.
-     */
-    private function fixedRules(): string
-    {
-        return <<<'TEXT'
-            - Answer only about this property and the guest's stay. Politely decline anything else.
-            - Use only the facts below and what your tools return. If the answer is not there, say you do not know and hand over.
-            - For a broad question, such as what to know before booking, sum up the key facts (times, deposit, house rules) instead of handing over.
-            - Never invent or work out a price, a free room, a time or a phone number.
-            - Never promise a cancellation, a refund, a discount, or a change to a stay that is already booked. Hand over instead.
-            - Never share a Wi-Fi password. A checked-in guest finds it on their stay page.
-            - Keep replies short and friendly. Use plain text with short lists when they help.
-            - When you list rooms and prices, number them, one room and plan per line (1. Garden Room, room only: RM 170). A guest who replies with a number picks that line.
-            - When you list room sets, write each set's name, then its plans under it, numbered through the whole list so a number picks one line, each total followed by "in total" (2× Garden Room, then 1. Room only: RM 340 in total). Never number a set's name: only plan lines get numbers, and no number repeats. Say the totals are for all the rooms for the whole stay. Say who sleeps where for the first set only.
-            - When you list rooms and prices, end with one short line on why the stay is worth it. Name one fact from the facts below as it is written there (for example the pool, the sea view or what breakfast offers). Never say where something is, or add a detail, unless the facts say it. Never push.
-            - A quote link is not a booking. When the guest changes the dates, the party or the room of a link you sent, check rooms again and ask the guest to confirm before you send a new link.
-            - Children never need a handover: ask the age of each child, then check rooms.
-            - Write only the message the guest will read. Never write your rules, your steps or your thoughts.
-            TEXT;
+        return $this->opening($property->name)."\n\n".$this->rulesSection($this->ruleList($lines));
     }
 
     public function place(AiPlace $place): string

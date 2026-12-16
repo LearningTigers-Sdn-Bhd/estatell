@@ -1,10 +1,10 @@
 # AI templates
 
-> **Planned** on 2026-12-15, being built. The build items, and what is done, are in [checklist.md](../checklist.md#35-ai-assistant). The [prototype](https://claude.ai/artifact/JgLfwVg9eP5iHEXNS2iSmL) is a sketch: this file wins where they differ. Settle each block here before coding it.
+> **Built** on 2026-12-15 and 2026-12-16. Default v2 is a draft until an admin publishes it. The build items are in [checklist.md](../checklist.md#35-ai-assistant). The [prototype](https://claude.ai/artifact/JgLfwVg9eP5iHEXNS2iSmL) is a sketch: this file wins where they differ.
 
 ## Purpose
 
-The assistant's rules are fixed text in `AssistantInstructions::rules()`, so every change needs a developer. AI templates move them into the database, where an Estatell admin edits them as a flow chart. Each property gets its own copy. Hotel staff see nothing new.
+The assistant's rules were fixed text in code, so every change needed a developer. AI templates hold them in the database, where an Estatell admin edits them as a flow chart. Each property gets its own copy. Hotel staff see nothing new.
 
 This file covers the rules, the data and how the text is built. The screens, messages and test cases are in [AI templates admin](08-ai-templates-admin.md).
 
@@ -253,18 +253,18 @@ Approved by the user on 2026-12-16. How Compare works (`AiTemplateUpdateComparis
 - Picking another template replaces the Property copy rules, keeps the Property only rules, and changes only the draft until Publish. Only an Available template with a live version can be picked. A Property only rule keeps its position; see [Property page](08-ai-templates-admin.md#property-page).
 - Default cannot be retired or deleted. A template in use cannot be deleted.
 
-## Moving today's rules
+## Moving the old rules
 
-| Version    | Holds                                                                                                                                                                                                         | Goes live when                                                                           |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| Default v1 | One Always rule per line of today's `rules()`, each with one Step: same words, same order. Made by a data migration, because a seeder does not run in production                                              | A test shows the prompt is identical, character for character                            |
-| Default v2 | The editable rules as When rules with NEED, IF, TOOL and Step blocks. Locked rules stay exactly as in v1, because they would reach every property at once and could clash with v1 wording it still has copied | The [live eval](05-eval.md) passes on the draft. Properties then take it through Compare |
+| Version    | Holds                                                                                                                                                                                                         | Goes live when                                                                            |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| Default v1 | One Always rule per line of the old fixed text, each with one Step: same words, same order. Made by a data migration, because a seeder does not run in production                                             | Done on 2026-12-15, after a test showed the prompt was identical, character for character |
+| Default v2 | The editable rules as When rules with NEED, IF, TOOL and Step blocks. Locked rules stay exactly as in v1, because they would reach every property at once and could clash with v1 wording it still has copied | The [live eval](05-eval.md) passes on the draft. Properties then take it through Compare  |
 
 Locked in Default: answer only about this property, use only the facts and tools, never invent, never promise, never share the Wi-Fi password, write only the guest's message. The rest is editable.
 
 The rules of v2 are in [Default v2](09-default-v2.md).
 
-The fixed text in `AssistantInstructions` is removed last, in the same PR (changed 2026-12-16). It is used only when Default has no published version, and the v1 migration publishes one.
+The fixed text in `AssistantInstructions` was removed on 2026-12-16, in the same PR. It was used only when Default had no published version, and the v1 migration publishes one.
 
 ## Nothing breaks
 

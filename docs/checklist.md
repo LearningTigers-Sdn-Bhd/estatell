@@ -390,7 +390,7 @@ Core. Nothing visible changes.
 
 - [x] `feat(ai): add the AI rule tables` — `ai_templates`, `ai_rule_versions`, `ai_rules`, `ai_rule_blocks`, `ai_rule_block_needs`, `ai_rule_connections`, `ai_rule_lines`, `ai_rule_line_tools`, their models and factories, `AiTemplateStatus` and `AiRuleBlockKind`. Tests: `tests/Feature/AiAssistant/AiRuleTablesTest.php`. Docs: [Data model](35-ai-assistant/07-ai-templates.md#data-model).
 - [x] `feat(ai): build prompt lines from rules` — `AiRuleLineBuilder` for ALWAYS, WHEN, IF, THEN and Merge, and `BuildPropertyAiRules`, which keeps the old lines on an error. Tests: `tests/Feature/AiAssistant/AiRuleLineBuilderTest.php`, `tests/Feature/AiAssistant/BuildPropertyAiRulesTest.php`. Docs: [Building the lines](35-ai-assistant/07-ai-templates.md#building-the-lines).
-- [x] `feat(ai): add the Default template from today's rules` — the data migration for Default v1, and the test that the prompt is identical to `rules()`. Tests: `tests/Feature/AiAssistant/DefaultAiTemplateTest.php`. Docs: [Moving today's rules](35-ai-assistant/07-ai-templates.md#moving-todays-rules).
+- [x] `feat(ai): add the Default template from today's rules` — the data migration for Default v1, and the test that the prompt is identical to `rules()`. Tests: `tests/Feature/AiAssistant/DefaultAiTemplateTest.php`. Docs: [Moving today's rules](35-ai-assistant/07-ai-templates.md#moving-the-old-rules).
 - [x] `feat(ai): answer with the property's own rules` — `AssistantInstructions` reads `ai_rule_lines`, AI-on properties move to Default v1 (data migration), turning the feature on applies Default, and no lines falls back to Default. Tests: `tests/Feature/AiAssistant/StartPropertyAiRulesTest.php`, `tests/Feature/AiAssistant/PropertyAiRuleLinesTest.php`, `tests/Feature/AiAssistant/DefaultAiTemplateTest.php`. Sign-off 72/72 on 2026-12-15.
 
 Editor.
@@ -445,7 +445,7 @@ Finish.
 - [x] `feat(admin): choose the first block of a rule` — a new question starts with no block, and the dashed boxes open a menu of Step, Need, If and Tool. Tests: `resources/js/components/pms/ai-templates/ai-flow-edit.test.ts`. Docs: [Adding and deleting](35-ai-assistant/08-ai-templates-admin.md#adding-and-deleting).
 - [x] `feat(admin): list the rules in view and edit states` — one bordered list with dividers, one row in edit at a time. Docs: [Editing and saving](35-ai-assistant/08-ai-templates-admin.md#editing-and-saving).
 - [x] `feat(admin): collapse the add list` — icons only, with tooltips, remembered by the browser. Docs: [Adding and deleting](35-ai-assistant/08-ai-templates-admin.md#adding-and-deleting).
-- [ ] `refactor(ai): remove the fixed rules text` — delete the fixed text in `AssistantInstructions`, update [Instructions](35-ai-assistant/02-agent-and-tools.md#instructions), and the final docs pass.
+- [x] `refactor(ai): remove the fixed rules text` — the fixed text in `AssistantInstructions` goes; with no live Default, a reply fails instead of going out without rules. Also the final docs pass. Tests: `tests/Feature/AiAssistant/PropertyAiRuleLinesTest.php`, `tests/Feature/AiAssistant/DefaultAiTemplateTest.php`. Docs: [Instructions](35-ai-assistant/02-agent-and-tools.md#instructions).
 
 ### Translations and accessibility
 

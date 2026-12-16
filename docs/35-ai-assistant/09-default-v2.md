@@ -1,6 +1,6 @@
 # Default v2
 
-> **Planned**, approved by the user on 2026-12-16. The build items are in [checklist.md](../checklist.md#35-ai-assistant). How rules, blocks and lines work is in [AI templates](07-ai-templates.md).
+> **Draft**, approved by the user on 2026-12-16. Guests get v1 until an admin [publishes v2](#going-live). The build items are in [checklist.md](../checklist.md#35-ai-assistant). How rules, blocks and lines work is in [AI templates](07-ai-templates.md).
 
 ## Purpose
 
@@ -71,7 +71,7 @@ Live runs on 2026-12-16: all 75 cases passed on the draft (US$ 0.06). The link r
 | Flow 4 repeats the locked "Never promise" rule                   | It names the `HandOver` call and holds the Malay wording hint. If other handovers read badly, the hint moves to the Handover part in code     |
 | No Place block, and no IF for a place                            | No flow needs its own wording by place. Flows 5 and 6 are left out where the chat lacks the tool ([decision 8](07-ai-templates.md#decisions)) |
 | An admin publishes v2, not a migration                           | All the test cases must be run on the draft first                                                                                             |
-| The fixed text is removed in the same PR                         | It is used only when Default has no published version, and the v1 migration publishes one                                                     |
+| The fixed text is removed in the same PR (done 2026-12-16)       | It was used only when Default had no published version, and the v1 migration publishes one                                                    |
 | A fix to a locked rule is made in each template by hand, for now | Revisit when there are several templates                                                                                                      |
 
 ## Text changes in code
