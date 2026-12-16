@@ -145,15 +145,23 @@ export function Navbar() {
                             >
                                 Services
                                 <ChevronDown
-                                    className="size-4"
+                                    className={cn(
+                                        'size-4 transition-transform duration-200 motion-reduce:transition-none',
+                                        servicesOpen && 'rotate-180',
+                                    )}
                                     aria-hidden="true"
                                 />
                             </button>
                             {/* Centred in the header, not under the button, so the wide panel never runs off a laptop screen. */}
                             <div
                                 id="services-menu"
-                                hidden={!servicesOpen}
-                                className="absolute inset-x-4 top-full mx-auto mt-2 max-w-4xl rounded-3xl border border-border bg-background p-4 shadow-lg shadow-foreground/10"
+                                inert={!servicesOpen}
+                                className={cn(
+                                    'absolute inset-x-4 top-full mx-auto mt-2 max-w-4xl rounded-3xl border border-border bg-background p-4 shadow-lg shadow-foreground/10 transition-[opacity,translate,visibility] duration-200 ease-out motion-reduce:transition-none',
+                                    servicesOpen
+                                        ? 'visible translate-y-0 opacity-100'
+                                        : 'invisible -translate-y-2 opacity-0',
+                                )}
                             >
                                 <div className="grid grid-cols-3 gap-4">
                                     {menuGroups.map((group, index) => (
@@ -217,13 +225,32 @@ export function Navbar() {
                                                     <li>
                                                         <a
                                                             href="/contact"
-                                                            className="flex min-h-15 items-center gap-2 rounded-xl px-3 text-sm font-medium text-primary transition-colors hover:bg-muted focus-visible:outline-ring motion-reduce:transition-none"
+                                                            className="mt-1 flex items-center gap-3 rounded-xl bg-primary/10 p-3 text-foreground transition-colors hover:bg-primary/15 focus-visible:outline-ring motion-reduce:transition-none"
                                                         >
-                                                            Talk to us
-                                                            <ArrowRight
-                                                                className="size-4"
-                                                                aria-hidden="true"
-                                                            />
+                                                            <span className="size-10 shrink-0 overflow-hidden rounded-full bg-background">
+                                                                <img
+                                                                    src="/images/landing/contact-concierge.webp"
+                                                                    alt=""
+                                                                    width={900}
+                                                                    height={900}
+                                                                    loading="lazy"
+                                                                    className="size-full origin-top scale-250 object-cover"
+                                                                />
+                                                            </span>
+                                                            <span className="flex flex-col gap-0.5">
+                                                                <span className="text-sm font-medium">
+                                                                    Not sure
+                                                                    where to
+                                                                    start?
+                                                                </span>
+                                                                <span className="flex items-center gap-1 text-sm">
+                                                                    Talk to us
+                                                                    <ArrowRight
+                                                                        className="size-3.5"
+                                                                        aria-hidden="true"
+                                                                    />
+                                                                </span>
+                                                            </span>
                                                         </a>
                                                     </li>
                                                 )}
