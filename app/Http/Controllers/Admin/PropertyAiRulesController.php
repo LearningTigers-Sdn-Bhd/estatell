@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Actions\AiAssistant\ApplyAiTemplateUpdate;
 use App\Actions\AiAssistant\BuildPropertyAiRules;
 use App\Actions\AiAssistant\PickPropertyAiTemplate;
 use App\Actions\AiAssistant\PublishPropertyAiRules;
@@ -9,6 +10,7 @@ use App\Actions\AiAssistant\RestorePropertyAiRulesVersion;
 use App\Actions\AiAssistant\SavePropertyAiRulesDraft;
 use App\Features\AiAssistant;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\ApplyAiTemplateUpdateRequest;
 use App\Http\Requests\Admin\PickPropertyAiTemplateRequest;
 use App\Http\Requests\Admin\PreviewAiRuleLineRequest;
 use App\Http\Requests\Admin\PublishAiTemplateRequest;
@@ -32,7 +34,7 @@ class PropertyAiRulesController extends Controller
     /**
      * The activity events that change a property's draft, for "Someone else saved first".
      */
-    private const array DRAFT_EVENTS = ['ai-rules.draft-saved', 'ai-rules.template-picked', 'ai-rules.restored'];
+    private const array DRAFT_EVENTS = ['ai-rules.draft-saved', 'ai-rules.template-picked', 'ai-rules.restored', 'ai-rules.update-applied'];
 
     public function saveDraft(SaveAiTemplateDraftRequest $request, Property $property, SavePropertyAiRulesDraft $saveDraft, AiDraftSavedFirst $savedFirst): RedirectResponse
     {
@@ -62,6 +64,20 @@ class PropertyAiRulesController extends Controller
         }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('The draft now uses :name. Guests still get the live rules.', ['name' => $template->name])]);
+
+        return back();
+    }
+
+    /**
+     * Takes the ticked rules of a template update into the draft.
+     */
+    public function applyUpdate(ApplyAiTemplateUpdateRequest $request, Property $property, ApplyAiTemplateUpdate $apply): RedirectResponse
+    {
+        $this->ensureAiAssistant($property);
+
+        Inertia::flash('toast', $apply($request->user(), $property, $request->input('draft_updated_at'), $request->tickedKeys())
+            ? ['type' => 'success', 'message' => __('The update is in the draft. Guests still get the live rules until you publish.')]
+            : ['type' => 'error', 'message' => __('The update was not applied. Reload and try again.')]);
 
         return back();
     }

@@ -19,7 +19,10 @@ use Illuminate\Support\Facades\DB;
  */
 class PickPropertyAiTemplate
 {
-    public function __construct(private readonly CopyAiRule $copyRule) {}
+    public function __construct(
+        private readonly CopyAiRule $copyRule,
+        private readonly StartPropertyAiRulesDraft $startDraft,
+    ) {}
 
     public function __invoke(User $admin, Property $property, AiTemplate $template, ?string $draftUpdatedAt): bool
     {
@@ -39,7 +42,7 @@ class PickPropertyAiTemplate
                 return false;
             }
 
-            $draft ??= $this->draftFromLive($property, (clone $versions)->published()->orderByDesc('number')->first());
+            $draft ??= ($this->startDraft)($property);
             $oldTemplateKeys = $draft->basedOn?->rules()->pluck('key')->all() ?? [];
 
             AiRule::query()
@@ -65,24 +68,5 @@ class PickPropertyAiTemplate
 
             return true;
         });
-    }
-
-    /**
-     * A new draft holding a copy of the live rules, or an empty one when the property has none yet.
-     */
-    private function draftFromLive(Property $property, ?AiRuleVersion $live): AiRuleVersion
-    {
-        $draft = AiRuleVersion::query()->create([
-            'property_id' => $property->id,
-            'based_on_version_id' => $live?->based_on_version_id,
-        ]);
-
-        $live?->load(['rules.blocks.needs', 'rules.connections']);
-
-        foreach ($live->rules ?? [] as $rule) {
-            ($this->copyRule)($rule, $draft, isLocked: false);
-        }
-
-        return $draft;
     }
 }

@@ -23,7 +23,10 @@ use LogicException;
  */
 class PropertyAiRulesCanvas
 {
-    public function __construct(private readonly AiRuleLineBuilder $lineBuilder) {}
+    public function __construct(
+        private readonly AiRuleLineBuilder $lineBuilder,
+        private readonly AiTemplateUpdateComparison $updateComparison,
+    ) {}
 
     public function forProperty(Property $property): PropertyAiRulesData
     {
@@ -46,6 +49,7 @@ class PropertyAiRulesCanvas
             templateOptions: $this->templateOptions($basedOn?->ai_template_id),
             buildFailed: $live?->build_failed_at !== null,
             versions: $this->versions($property),
+            update: $this->updateComparison->forProperty($property),
         );
     }
 

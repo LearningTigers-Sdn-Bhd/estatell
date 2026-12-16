@@ -3,6 +3,7 @@ import { RotateCw, Sparkles } from 'lucide-react';
 import { useState } from 'react';
 import { AiRulesEditor } from '@/components/pms/ai-templates/ai-rules-editor';
 import { PropertyAiRulesVersions } from '@/components/pms/ai-templates/property-ai-rules-versions';
+import { PropertyAiTemplateUpdate } from '@/components/pms/ai-templates/property-ai-template-update';
 import { EmptyState } from '@/components/pms/empty-state';
 import { EnumSelect } from '@/components/pms/enum-select';
 import {
@@ -256,6 +257,17 @@ export function PropertyAiRules({
                     />
                 </>
             )}
+            notice={(dirty) =>
+                aiRules.update && (
+                    <PropertyAiTemplateUpdate
+                        code={code}
+                        propertyName={propertyName}
+                        update={aiRules.update}
+                        draftUpdatedAt={aiRules.draftUpdatedAt}
+                        disabled={dirty}
+                    />
+                )
+            }
             canPublish={aiRules.showsDraft}
             publish={{
                 url: publish.url(code),

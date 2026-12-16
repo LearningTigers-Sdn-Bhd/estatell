@@ -214,6 +214,22 @@ ruleCount: number,
 leftOutRules: string[],
 places: App.Data.AiAssistant.AiPromptPlaceData[],
 };
+export type AiTemplateUpdateData = {
+templateName: string,
+fromNumber: number,
+toNumber: number,
+rows: App.Data.AiAssistant.AiTemplateUpdateRowData[],
+};
+export type AiTemplateUpdateRowData = {
+key: string,
+kind: App.Data.Shared.BadgeData,
+description: string,
+label: string,
+templateLine: string | null,
+propertyLine: string | null,
+isChoice: boolean,
+ticked: boolean,
+};
 export type AiTemplateVersionRowData = {
 id: number,
 number: number,
@@ -322,6 +338,7 @@ label: string,
 }[],
 buildFailed: boolean,
 versions: App.Data.AiAssistant.AiTemplateVersionRowData[],
+update: App.Data.AiAssistant.AiTemplateUpdateData | null,
 };
 }
 namespace ApiAccess {
@@ -8221,6 +8238,7 @@ export type AiPlace = 'concierge-lobby' | 'concierge-stay' | 'booking-engine' | 
 export type AiRuleBlockKind = 'step' | 'need' | 'if' | 'tool' | 'merge';
 export type AiRuleSource = 'from_template' | 'property_copy' | 'property_only';
 export type AiRuleTrigger = 'always' | 'when';
+export type AiRuleUpdateKind = 'new' | 'changed' | 'changed_here_too' | 'removed' | 'now_unlocked' | 'now_locked';
 export type AiScope = 'concierge' | 'booking-engine' | 'staff' | 'api' | 'room-quotes' | 'stay-details' | 'guest-requests' | 'daily-numbers' | 'how-to';
 export type AiScopeKind = 'place' | 'capability';
 export type AiTemplateStatus = 'draft' | 'available' | 'retired';

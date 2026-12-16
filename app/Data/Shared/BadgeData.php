@@ -8,6 +8,7 @@ use App\Enums\AccountingSyncStatus;
 use App\Enums\AiKeyStatus;
 use App\Enums\AiOutcome;
 use App\Enums\AiRuleSource;
+use App\Enums\AiRuleUpdateKind;
 use App\Enums\AiThreadStatus;
 use App\Enums\ArInvoiceStatus;
 use App\Enums\ArrivalImportOutcome;
@@ -329,5 +330,10 @@ class BadgeData extends Data
     public static function fromAiRuleSource(AiRuleSource $source): self
     {
         return new self($source->value, $source->label(), $source->tone());
+    }
+
+    public static function fromAiRuleUpdateKind(AiRuleUpdateKind $kind): self
+    {
+        return new self($kind->value, $kind->label(), $kind->tone());
     }
 }

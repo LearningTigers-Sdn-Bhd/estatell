@@ -23,6 +23,7 @@ class PropertyAiRulesData extends Data
      *                                                                      plus the current one.
      * @param  bool  $buildFailed  The live rules were published, but their lines could not be built: "Rules not updated".
      * @param  list<AiTemplateVersionRowData>  $versions  Each published version, newest first, for the Versions sheet.
+     * @param  AiTemplateUpdateData|null  $update  A newer live version of the template, for the notice and Compare.
      */
     public function __construct(
         public ?int $liveNumber,
@@ -36,5 +37,6 @@ class PropertyAiRulesData extends Data
         public array $templateOptions,
         public bool $buildFailed,
         public array $versions,
+        public ?AiTemplateUpdateData $update,
     ) {}
 }

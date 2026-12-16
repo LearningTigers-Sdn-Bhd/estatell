@@ -99,6 +99,7 @@ export function AiRulesEditor({
     back,
     layout = 'page',
     toolbar,
+    notice,
     describe,
     canPublish,
     publish,
@@ -121,6 +122,8 @@ export function AiRulesEditor({
     layout?: 'page' | 'tab';
     /** More controls before Save draft and Publish, such as the property's template picker. */
     toolbar?: (dirty: boolean) => ReactNode;
+    /** A notice under the header, such as the property's template update. */
+    notice?: (dirty: boolean) => ReactNode;
     /** The header line: which version is shown and what guests get. */
     describe: (dirty: boolean) => string;
     /** Whether there is a saved draft to publish. */
@@ -386,6 +389,8 @@ export function AiRulesEditor({
                     </div>
                 </div>
             )}
+
+            {notice?.(dirty)}
 
             {firstError && (
                 <Alert variant="destructive">

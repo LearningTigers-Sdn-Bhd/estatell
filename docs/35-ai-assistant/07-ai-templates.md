@@ -240,8 +240,16 @@ TEMPLATE  Resort v4                        PROPERTY  Sand Bay
 | Changed in the template, and edited here too | No. The property's wording is kept |
 | Removed from the template                    | Yes, unless it was edited here     |
 
-- **A rule that becomes locked** replaces the property's copy with the same `key`.
-- **A rule that is unlocked** stays From template until the property takes the update. It then becomes a Property copy. It is never lost in between.
+- **A rule that becomes locked** replaces the property's copy with the same `key`. Compare shows it as **Now locked**, with no tick box; Apply removes the copy.
+- **A rule that is unlocked** stays From template until the property takes the update. It then becomes a Property copy. It is never lost in between. Compare shows it as **Now unlocked**, always taken.
+
+Approved by the user on 2026-12-16. How Compare works (`AiTemplateUpdateComparison`, `ApplyAiTemplateUpdate`):
+
+- Compare matches rules by `key` across three versions: the template version the property is based on, the template's live version, and the property's rules (its draft, else its live version).
+- "Changed" and "edited here" compare the line the AI reads, so moving a block on the canvas is not a change.
+- An unticked change keeps the property's rule. An unticked removal keeps the rule as Property only, because its `key` is no longer in the template. An unticked new rule is not added.
+- Apply works on the draft, or starts one from the live rules. A changed rule keeps the property's position; a new rule takes its template position. Then the draft is based on the template's live version, so the notice goes away.
+- The server works out the rows again on Apply, so only the ticks come from the browser.
 - Picking another template replaces the Property copy rules, keeps the Property only rules, and changes only the draft until Publish. Only an Available template with a live version can be picked. A Property only rule keeps its position; see [Property page](08-ai-templates-admin.md#property-page).
 - Default cannot be retired or deleted. A template in use cannot be deleted.
 
