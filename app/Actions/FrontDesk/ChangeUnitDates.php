@@ -3,6 +3,8 @@
 namespace App\Actions\FrontDesk;
 
 use App\Actions\Boats\SyncBoatTripsToStay;
+use App\Actions\Facilities\FacilityBookingsMoved;
+use App\Actions\Facilities\MoveFacilityBookingsWithStay;
 use App\Actions\Reservations\SyncReservationStatus;
 use App\Actions\Transfers\SyncTransfersToStay;
 use App\Actions\Webhooks\TriggerWebhook;
@@ -47,6 +49,7 @@ class ChangeUnitDates
         private SyncTransfersToStay $syncTransfersToStay,
         private ArrivedEarlier $arrivedEarlier,
         private PackageStayDates $packageStayDates,
+        private MoveFacilityBookingsWithStay $moveFacilityBookings,
     ) {}
 
     /**
@@ -63,7 +66,8 @@ class ChangeUnitDates
      * stretch only (so a long-stay discount does not reach the old nights), and they try to keep the room or bed of
      * the neighbouring night when it is free (`unassignedNights` counts those that could not). When no old night stays,
      * the neighbour is the nearest night of the old stay, so a stay moved to other dates keeps its room. Each nightly add-on
-     * gets rows for the new nights (`AddNightlyAddOnRows`).
+     * gets rows for the new nights (`AddNightlyAddOnRows`). When the arrival moves, the reservation's facility bookings move
+     * with it (`MoveFacilityBookingsWithStay`), except for a guest who came earlier.
      *
      * A shorter departure runs `ProcessEarlyDeparture`: the removal of the unused nights, and the early departure policy
      * fee (`$doNotCharge`, `$reason` and `$expectedFee` work as in `CancelUnit`) only for a CheckedIn unit. A Confirmed
@@ -222,6 +226,7 @@ class ChangeUnitDates
             $previousNights = $locked->nights()->orderBy('date')->get();
             $fee = '0.00';
             $feeCharged = false;
+            $earliestArrival = $this->moveFacilityBookings->earliestArrival($locked->reservation_id);
 
             if ($newDeparture->lt($oldDeparture)) {
                 $early = ($this->processEarlyDeparture)($actor, $locked, $newDeparture, $doNotCharge, $reason, $expectedFee, $locked->status === UnitStatus::CheckedIn, $newArrival);
@@ -242,6 +247,10 @@ class ChangeUnitDates
             ($this->syncBoatTripsToStay)($locked, $oldArrival->toDateString(), $oldDeparture->toDateString());
             ($this->syncTransfersToStay)($locked);
             event(ReservationChanged::forUnit($locked, $previousArrival, $previousDeparture));
+            // A guest who came earlier keeps the activities they booked: only a stay moved to other dates takes them along.
+            $facilityBookings = $template === null
+                ? ($this->moveFacilityBookings)($actor, $locked, $oldArrival->toDateString(), $earliestArrival, $businessDate)
+                : FacilityBookingsMoved::none();
 
             $unassigned = $this->addNights($locked, $roomType, $addedNights, $prices, $previousNights, $template);
 
@@ -283,7 +292,7 @@ class ChangeUnitDates
 
             app(TriggerWebhook::class)(WebhookEvent::BookingUpdated, $locked->property_id, Reservation::class, $locked->reservation_id);
 
-            return StayDatesResult::done($locked, $fee, $feeCharged, $previousTotal, $newTotal, $unassigned);
+            return StayDatesResult::done($locked, $fee, $feeCharged, $previousTotal, $newTotal, $unassigned, $facilityBookings);
         });
     }
 

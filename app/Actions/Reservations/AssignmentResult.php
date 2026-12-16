@@ -2,10 +2,11 @@
 
 namespace App\Actions\Reservations;
 
+use App\Actions\Facilities\FacilityBookingsMoved;
 use Carbon\CarbonInterface;
 
 /**
- * What `AssignRoom`, `AssignBed`, `MoveUnit`, `SwapUnitRooms` and `AutoAssignRooms` return: done, or a refusal code and the first night that is not free (a swap also names the room in `place`). The codes name the room or the bed.
+ * What `AssignRoom`, `AssignBed`, `MoveUnit`, `SwapUnitRooms` and `AutoAssignRooms` return: done, or a refusal code and the first night that is not free (a swap also names the room in `place`). `MoveUnitStay` adds the facility bookings that moved with the new dates. The codes name the room or the bed.
  */
 class AssignmentResult
 {
@@ -47,11 +48,12 @@ class AssignmentResult
         public readonly ?string $refusal,
         public readonly ?CarbonInterface $date,
         public readonly ?string $place = null,
+        public readonly ?FacilityBookingsMoved $facilityBookings = null,
     ) {}
 
-    public static function assigned(): self
+    public static function assigned(?FacilityBookingsMoved $facilityBookings = null): self
     {
-        return new self(null, null);
+        return new self(null, null, facilityBookings: $facilityBookings);
     }
 
     public static function refused(string $refusal, ?CarbonInterface $date = null, ?string $place = null): self

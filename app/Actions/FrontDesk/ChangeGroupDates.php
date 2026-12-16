@@ -2,6 +2,7 @@
 
 namespace App\Actions\FrontDesk;
 
+use App\Actions\Facilities\FacilityBookingsMoved;
 use App\Enums\UnitStatus;
 use App\Models\Reservation;
 use App\Models\ReservationUnit;
@@ -54,6 +55,7 @@ class ChangeGroupDates
             $unassignedUnits = 0;
             $previousTotal = null;
             $newTotal = null;
+            $facilityBookings = FacilityBookingsMoved::none();
 
             foreach ($units as $unit) {
                 /** @var ReservationUnit $unit */
@@ -75,6 +77,7 @@ class ChangeGroupDates
                 $unassignedUnits += $result->unassignedNights > 0 ? 1 : 0;
                 $previousTotal = $this->add($previousTotal, $result->previousTotal);
                 $newTotal = $this->add($newTotal, $result->newTotal);
+                $facilityBookings = $facilityBookings->plus($result->facilityBookings);
             }
 
             if ($previousTotal === null || $newTotal === null) {
@@ -85,7 +88,7 @@ class ChangeGroupDates
 
             DB::commit();
 
-            return ChangeGroupDatesResult::done($changed, $unassignedUnits, $previousTotal, $newTotal);
+            return ChangeGroupDatesResult::done($changed, $unassignedUnits, $previousTotal, $newTotal, $facilityBookings);
         } catch (Throwable $exception) {
             DB::rollBack();
 

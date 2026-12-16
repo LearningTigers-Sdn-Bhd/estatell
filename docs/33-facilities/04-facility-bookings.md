@@ -119,6 +119,28 @@ A reservation's facility bookings are cancelled when the reservation has no live
 - `ReinstateUnit` does not bring them back. Staff book again.
 - The reservations and front desk modules call the Action only. They never touch `facility_bookings`.
 
+## Stay date changes
+
+Built 2026-12-16. Before, a booking kept its date when the stay moved, so a tour booked for day 2 stayed on the old day.
+
+When a unit's arrival moves, `ChangeUnitDates` calls `MoveFacilityBookingsWithStay` in its transaction, after it saves the new dates. Every way to change dates goes through `ChangeUnitDates`: Change dates, the group Change dates, a move on Stay View (`MoveUnitStay`) and a channel modification. A departure-only change (Extend stay, a shorter stay) moves nothing.
+
+| Booking charged to                                              | Moves by                                          |
+| --------------------------------------------------------------- | ------------------------------------------------- |
+| This unit's Unit folio                                          | The days this unit's arrival moved                |
+| A folio of the whole reservation (Master, company, third party) | The days the reservation's earliest arrival moved |
+| Another unit's Unit folio                                       | Does not move                                     |
+
+In a group change each unit runs in turn. A whole-reservation booking moves once, when the earliest arrival changes.
+
+A booking stays on its date, and the toast names it ("Check these, they stayed on their date: Night walk · 15 Oct."), when:
+
+- it is already on the folio (a `facility:{id}` line exists). Staff cancel it and book again, as for any [change after posting](#posting).
+- the facility is full at the new date (the [clash check](#clash-check), leaving this booking out).
+- the new date is before the business date.
+
+A booking dated before the business date has passed and stays without a word. A [guest who came before the booked arrival](../18-front-desk/01-check-in-and-check-out.md#guest-came-before-the-booked-arrival) keeps their bookings: they came early for the activities they booked. The time, price, folio and status never change. One `facility_bookings.moved` is logged on the reservation, with the moved bookings (from and to) and the kept ones, so a channel change, which shows no toast, still leaves a trace.
+
 ## Book activity or facility (Sheet)
 
 The same Sheet on the event page, the reservation page and the Timeline View peek. Six fields, so a Sheet (DESIGN.md §5). The **Activity or facility** select lists Activities first, then Facilities, under a heading each. A group with no options is left out. See [Book Sheet](07-activities.md#book-sheet).
@@ -194,14 +216,15 @@ The same table on the event page, without the Charge to column (always the event
 
 ## Actions
 
-| Action                   | Does                                                                                                                                                                                                                                                                                                                                                  |
-| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `BookFacility`           | Locks the event or reservation and the facility, runs the clash check, creates the booking with its price. Refuses `event_not_open` (a Completed or Cancelled event), `facility_inactive`, `booking_outside_event`, `facility_session_not_found`, `folio_not_open`, `facility_full`. Reservations add `reservation_not_live` and `folio_not_of_owner` |
-| `UpdateFacilityBooking`  | Date, time, quantity, children, price, Charge to, notes. The facility stays. Runs the same checks, leaving this booking out. Refuses `facility_booking_cancelled`, and `facility_booking_posted` for any change but notes and children once posted                                                                                                    |
-| `CancelFacilityBooking`  | → Cancelled. Reverses a posted line first; refuses `folio_not_open` when that folio is closed                                                                                                                                                                                                                                                         |
-| `CancelFacilityBookings` | Cancels all bookings of an event (`CancelEvent`) or of a reservation with no live unit left (`CancelUnit` and `MarkNoShow`)                                                                                                                                                                                                                           |
-| `PostFacilityBooking`    | Posts one booking (Post now and the night audit). Idempotent by key. Refuses `facility_booking_cancelled`, `facility_booking_tentative`, `facility_charged_by_hand`, a folio that takes no charges and a tax it cannot work out. Resolves the booking's open `Facility` audit exceptions once it is posted                                            |
-| `PostFacilityCharges`    | The night audit step body for one business date                                                                                                                                                                                                                                                                                                       |
+| Action                         | Does                                                                                                                                                                                                                                                                                                                                                  |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BookFacility`                 | Locks the event or reservation and the facility, runs the clash check, creates the booking with its price. Refuses `event_not_open` (a Completed or Cancelled event), `facility_inactive`, `booking_outside_event`, `facility_session_not_found`, `folio_not_open`, `facility_full`. Reservations add `reservation_not_live` and `folio_not_of_owner` |
+| `UpdateFacilityBooking`        | Date, time, quantity, children, price, Charge to, notes. The facility stays. Runs the same checks, leaving this booking out. Refuses `facility_booking_cancelled`, and `facility_booking_posted` for any change but notes and children once posted                                                                                                    |
+| `CancelFacilityBooking`        | → Cancelled. Reverses a posted line first; refuses `folio_not_open` when that folio is closed                                                                                                                                                                                                                                                         |
+| `CancelFacilityBookings`       | Cancels all bookings of an event (`CancelEvent`) or of a reservation with no live unit left (`CancelUnit` and `MarkNoShow`)                                                                                                                                                                                                                           |
+| `PostFacilityBooking`          | Posts one booking (Post now and the night audit). Idempotent by key. Refuses `facility_booking_cancelled`, `facility_booking_tentative`, `facility_charged_by_hand`, a folio that takes no charges and a tax it cannot work out. Resolves the booking's open `Facility` audit exceptions once it is posted                                            |
+| `MoveFacilityBookingsWithStay` | Moves a reservation's live bookings with a unit whose arrival moved ([Stay date changes](#stay-date-changes)). Returns `FacilityBookingsMoved` (how many moved, which stayed)                                                                                                                                                                         |
+| `PostFacilityCharges`          | The night audit step body for one business date                                                                                                                                                                                                                                                                                                       |
 
 ## Routes
 

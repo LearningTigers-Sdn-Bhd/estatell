@@ -343,9 +343,12 @@ class ReservationUnitStayController extends Controller
             allowArrivedEarlier: true,
         );
 
-        return $this->respond($property, $reservation, $result->refusal, $refusals, __('Dates changed.'), $result->unassignedNights > 0
-            ? trans_choice(':count added night needs a room.|:count added nights need a room.', $result->unassignedNights)
-            : null);
+        $note = $this->notes([
+            $result->unassignedNights > 0 ? trans_choice(':count added night needs a room.|:count added nights need a room.', $result->unassignedNights) : null,
+            $result->facilityBookings->note(),
+        ]);
+
+        return $this->respond($property, $reservation, $result->refusal, $refusals, __('Dates changed.'), $note, warn: $result->facilityBookings->kept !== []);
     }
 
     /**
@@ -368,10 +371,12 @@ class ReservationUnitStayController extends Controller
             return back(fallback: $page)->withErrors($refusals->groupDatesErrors((string) $result->refusal, $result->failedUnit, $request->user()->can(PermissionEnum::RatesOverrideRestrictions->value)));
         }
 
+        $note = $this->notes([
+            $result->unassignedUnits > 0 ? trans_choice(':count unit needs a room.|:count units need a room.', $result->unassignedUnits) : null,
+            $result->facilityBookings->note(),
+        ]);
         $message = trans_choice('Dates changed on :count unit.|Dates changed on :count units.', $result->changed);
-        Inertia::flash('toast', ['type' => 'success', 'message' => $result->unassignedUnits > 0
-            ? $message.' '.trans_choice(':count unit needs a room.|:count units need a room.', $result->unassignedUnits)
-            : $message]);
+        Inertia::flash('toast', ['type' => $result->facilityBookings->kept === [] ? 'success' : 'warning', 'message' => $note === null ? $message : $message.' '.$note]);
 
         return back(fallback: $page);
     }
@@ -419,7 +424,8 @@ class ReservationUnitStayController extends Controller
             return back(fallback: $page)->withErrors($refusals->unitErrors((string) $result->refusal, $result->date, canOverrideRestrictions: $request->user()->can(PermissionEnum::RatesOverrideRestrictions->value)));
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Stay moved.')]);
+        $note = $result->facilityBookings?->note();
+        Inertia::flash('toast', ['type' => ($result->facilityBookings->kept ?? []) === [] ? 'success' : 'warning', 'message' => $note === null ? __('Stay moved.') : __('Stay moved.').' '.$note]);
 
         return back(fallback: $page);
     }
@@ -427,7 +433,7 @@ class ReservationUnitStayController extends Controller
     /**
      * @param  list<string>  $rooms  The rooms a refusal names (`UnitStayResult::$rooms`).
      */
-    private function respond(Property $property, Reservation $reservation, ?string $refusal, ReservationRefusals $refusals, string $message, ?string $note = null, array $rooms = []): RedirectResponse
+    private function respond(Property $property, Reservation $reservation, ?string $refusal, ReservationRefusals $refusals, string $message, ?string $note = null, array $rooms = [], bool $warn = false): RedirectResponse
     {
         $page = route('reservations.show', ['property' => $property, 'reservation' => $reservation]);
 
@@ -435,8 +441,20 @@ class ReservationUnitStayController extends Controller
             return back(fallback: $page)->withErrors($refusals->unitErrors($refusal, canOverrideRestrictions: request()->user()->can(PermissionEnum::RatesOverrideRestrictions->value), rooms: $rooms));
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => $note === null ? $message : $message.' '.$note]);
+        Inertia::flash('toast', ['type' => $warn ? 'warning' : 'success', 'message' => $note === null ? $message : $message.' '.$note]);
 
         return back(fallback: $page);
+    }
+
+    /**
+     * The notes after a change, in one sentence run, or null when there are none.
+     *
+     * @param  list<string|null>  $notes
+     */
+    private function notes(array $notes): ?string
+    {
+        $notes = array_values(array_filter($notes, fn (?string $note): bool => $note !== null));
+
+        return $notes === [] ? null : implode(' ', $notes);
     }
 }
