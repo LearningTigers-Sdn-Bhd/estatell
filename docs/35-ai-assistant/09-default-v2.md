@@ -36,7 +36,8 @@ The room list rules stay ALWAYS, because flows 1 and 3 both list rooms. Inside a
       └ None  ▶ Follow its note: suggest other dates, or hand over
 
 2  NEED the tool's details + the room and plan
-   └▶ TOOL SendQuoteLink ▶ Say nothing is booked until they book on the link
+   └▶ TOOL SendQuoteLink ▶ Say the link is ready, with its room, plan and dates,
+                            and that nothing is booked until they book on it
 
 3  Treat it as a new search, because a quote link is not a booking
    └▶ TOOL CheckRoomsAndPrices
@@ -58,7 +59,9 @@ The room list rules stay ALWAYS, because flows 1 and 3 both list rooms. Inside a
 7  Sum up the key facts (times, deposit, house rules) instead of handing over
 ```
 
-The wording may change while the test cases are run. Record the final wording here.
+`2026_12_16_080000_draft_default_ai_template_v2` holds the exact wording, and `DefaultAiTemplateTest` the line each flow gives. An admin may change the draft before publishing it.
+
+Live runs on 2026-12-16: all 75 cases passed on the draft (US$ 0.06). The link reply once left out the room, so flow 2 now names the room, plan and dates. The cases were played again with that wording, and the doubtful ones 8 times each on v1 and v2: v2 did as well as v1. "A family of five" and "WhatsApp chat replayed" fail now and then on both.
 
 ## Decisions
 
@@ -67,7 +70,7 @@ The wording may change while the test cases are run. Record the final wording he
 | The Children rule goes                                           | Flow 1 asks the ages, and the `CheckRoomsAndPrices` description says so too. If a Children case fails, the rule comes back as ALWAYS          |
 | Flow 4 repeats the locked "Never promise" rule                   | It names the `HandOver` call and holds the Malay wording hint. If other handovers read badly, the hint moves to the Handover part in code     |
 | No Place block, and no IF for a place                            | No flow needs its own wording by place. Flows 5 and 6 are left out where the chat lacks the tool ([decision 8](07-ai-templates.md#decisions)) |
-| An admin publishes v2, not a migration                           | All 72 test cases must be run on the draft first                                                                                              |
+| An admin publishes v2, not a migration                           | All the test cases must be run on the draft first                                                                                             |
 | The fixed text is removed in the same PR                         | It is used only when Default has no published version, and the v1 migration publishes one                                                     |
 | A fix to a locked rule is made in each template by hand, for now | Revisit when there are several templates                                                                                                      |
 

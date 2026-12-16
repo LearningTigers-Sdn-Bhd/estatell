@@ -42,6 +42,7 @@ test('a version has a number exactly when it is published', function () {
 test('a template and a property each have at most one draft', function () {
     $template = AiTemplate::factory()->create();
     $property = Property::factory()->create();
+    $before = AiRuleVersion::query()->draft()->count();
     AiRuleVersion::factory()->forTemplate($template)->draft()->create();
     AiRuleVersion::factory()->forProperty($property)->draft()->create();
 
@@ -53,7 +54,7 @@ test('a template and a property each have at most one draft', function () {
     AiRuleVersion::factory()->forTemplate()->draft()->create();
     AiRuleVersion::factory()->forProperty()->draft()->create();
 
-    expect(AiRuleVersion::query()->draft()->count())->toBe(4);
+    expect(AiRuleVersion::query()->draft()->count() - $before)->toBe(4);
 });
 
 test('published versions number up per template and per property', function () {

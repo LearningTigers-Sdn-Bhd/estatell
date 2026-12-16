@@ -310,7 +310,7 @@ A full page, because a case has repeating rows. Route: `/admin/ai-templates/{tem
 
 ### Default cases
 
-The migration `2026_12_16_070000_add_eval_cases_to_default_ai_template` gives Default the 72 cases of the [eval](05-eval.md), in their 15 groups. It runs once, so a deploy never undoes an admin's change. It is a fixed copy: a change on this page does not reach the Pest eval, and a change there does not reach this page. A template copied from Default gets the cases too.
+The migration `2026_12_16_070000_add_eval_cases_to_default_ai_template` gives Default the 72 cases of the [eval](05-eval.md), in their 15 groups. It runs once, so a deploy never undoes an admin's change. It is a fixed copy: a change on this page does not reach the Pest eval, and a change there does not reach this page. A template copied from Default gets the cases too. `2026_12_16_080100_add_own_stay_cases_to_default_ai_template` adds 3 more in the group Own stay (the check-out date, the balance, extending the stay), so Default has 75. They are not in the Pest eval.
 
 ### Date tokens
 

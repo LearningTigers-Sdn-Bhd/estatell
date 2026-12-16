@@ -219,7 +219,7 @@ test('a tool block saves without a tool yet, and only with a guest tool', functi
         ->put(route('admin.ai-templates.draft.update', $template), ['draft_updated_at' => null, 'rules' => $rules])
         ->assertSessionHasNoErrors();
 
-    $draftTool = AiRuleBlock::query()->where('kind', AiRuleBlockKind::Tool)->sole();
+    $draftTool = AiRuleBlock::query()->where('kind', AiRuleBlockKind::Tool)->whereRelation('rule.version', 'ai_template_id', $template->id)->sole();
 
     expect($draftTool->tool)->toBeNull()
         ->and($draftTool->rule->version->number)->toBeNull();
@@ -248,7 +248,7 @@ test('a need block saves its own details from the canvas, without empty rows, an
         ->put(route('admin.ai-templates.draft.update', $template), ['draft_updated_at' => null, 'rules' => [$rules[0], $wedding]])
         ->assertSessionHasNoErrors();
 
-    $need = AiRuleBlock::query()->where('kind', AiRuleBlockKind::Need)->with('needs', 'rule.blocks.needs', 'rule.connections')->sole();
+    $need = AiRuleBlock::query()->where('kind', AiRuleBlockKind::Need)->whereRelation('rule.version', 'ai_template_id', $template->id)->with('needs', 'rule.blocks.needs', 'rule.connections')->sole();
 
     expect($need->needs->map->only(['position', 'wording'])->all())->toBe([
         ['position' => 1, 'wording' => 'the wedding date'],
