@@ -29,6 +29,18 @@ export const kindLabels = new Map<AddableKind, string>([
     ['merge', 'Merge'],
 ]);
 
+/** What each kind does, in one line. */
+export const kindHelp = new Map<AddableKind, string>([
+    ['step', 'What the AI should do'],
+    ['need', 'Details to ask the guest for first'],
+    ['if', 'A choice, with Yes and Else'],
+    ['tool', 'Calls a tool, with Found and None'],
+    ['merge', 'Joins arrows into one'],
+]);
+
+/** The kinds a rule can start with. A Merge has nothing to join there yet. */
+export const firstBlockKinds = addableKinds.filter((kind) => kind !== 'merge');
+
 /**
  * What the side panel shows: a block, an arrow, or a trigger with one of its rules picked or none.
  */
@@ -184,13 +196,14 @@ function withFirstBlock(
 }
 
 /**
- * A new rule with one empty Step, last under its trigger. An Always rule picks the Step, to type in; a When rule picks
- * its row in the trigger panel, to type the question first.
+ * A new rule, last under its trigger. With a kind it starts with that block, which is picked, to fill in. Without one
+ * (a new question) its row in the trigger panel is picked, to type the question first.
  */
 export function addRule(
     rules: Rule[],
     trigger: Trigger,
     key: string,
+    kind: AddableKind | null,
 ): EditResult {
     const rule: Rule = {
         id: nextId(rules),
@@ -205,14 +218,19 @@ export function addRule(
         source: null,
         sourceDescription: null,
     };
-    const added = withFirstBlock([...rules, rule], rule, 'step');
+
+    if (kind === null) {
+        return {
+            rules: withRoomForAlways([...rules, rule]),
+            picked: { type: 'trigger', trigger, ruleKey: key },
+        };
+    }
+
+    const added = withFirstBlock([...rules, rule], rule, kind);
 
     return {
         rules: withRoomForAlways(added.rules),
-        picked:
-            trigger === 'always'
-                ? { type: 'block', blockId: added.blockId }
-                : { type: 'trigger', trigger, ruleKey: key },
+        picked: { type: 'block', blockId: added.blockId },
     };
 }
 

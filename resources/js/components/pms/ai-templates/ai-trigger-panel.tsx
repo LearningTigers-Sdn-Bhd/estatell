@@ -1,5 +1,7 @@
 import { Lock, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useRef } from 'react';
+import { AiFirstBlockMenu } from '@/components/pms/ai-templates/ai-first-block-menu';
+import type { AddableKind } from '@/components/pms/ai-templates/ai-flow-edit';
 import {
     ruleLabel,
     rulesOf,
@@ -182,7 +184,8 @@ export function AiTriggerPanel({
     /** Errors of a refused save for one rule. */
     errorsFor: (rule: Rule) => RowErrors;
     onPickRule: (key: string) => void;
-    onAdd: () => void;
+    /** A new rule with this first block, or a new question, which starts without one. */
+    onAdd: (kind: AddableKind | null) => void;
     onChange: (
         key: string,
         changes: { question?: string; isLocked?: boolean },
@@ -244,14 +247,26 @@ export function AiTriggerPanel({
                     </>
                 )}
 
-                <Button
-                    variant="outline"
-                    className="self-start"
-                    onClick={onAdd}
-                >
-                    <Plus data-icon="inline-start" />
-                    {trigger === 'always' ? 'Add rule' : 'Add question'}
-                </Button>
+                {trigger === 'always' ? (
+                    <AiFirstBlockMenu
+                        trigger={
+                            <Button variant="outline" className="self-start">
+                                <Plus data-icon="inline-start" />
+                                Add rule
+                            </Button>
+                        }
+                        onPick={onAdd}
+                    />
+                ) : (
+                    <Button
+                        variant="outline"
+                        className="self-start"
+                        onClick={() => onAdd(null)}
+                    >
+                        <Plus data-icon="inline-start" />
+                        Add question
+                    </Button>
+                )}
             </div>
 
             {pickedRule && isFrozen(pickedRule) && (

@@ -9,6 +9,7 @@ import {
     deleteBlock,
     deleteRule,
     editableRules,
+    firstBlockKinds,
     frozenRefusal,
     frozenRefusalText,
     needToolDetails,
@@ -97,8 +98,8 @@ function changed(result: EditResult) {
     return result;
 }
 
-test('a new When rule goes last, with an empty Step under the last When block, and its row is picked', () => {
-    const result = changed(addRule(rules(), 'when', 'new-key'));
+test('a new When rule goes last, without a block, and its row is picked', () => {
+    const result = changed(addRule(rules(), 'when', 'new-key', null));
     const rule = result.rules[2];
 
     expect(rule).toMatchObject({
@@ -106,29 +107,38 @@ test('a new When rule goes last, with an empty Step under the last When block, a
         trigger: 'when',
         question: null,
     });
-    expect(rule.blocks).toEqual([
-        expect.objectContaining({
-            kind: 'step',
-            x: 320,
-            y: 480,
-        }),
-    ]);
-    expect(rule.arrows).toEqual([
-        expect.objectContaining({
-            fromBlockId: null,
-            exit: 'start',
-            toBlockId: rule.blocks[0].id,
-        }),
-    ]);
+    expect(rule.blocks).toEqual([]);
+    expect(rule.arrows).toEqual([]);
+    expect(addSpots(result.rules).steps).toEqual({
+        'new-key': { x: 320, y: 480 },
+    });
     expect(result.picked).toEqual(pickRule('new-key'));
 });
 
-test('a new Always rule picks its Step, and the When rules move down to keep the groups apart', () => {
-    const result = changed(addRule(rules(), 'always', 'new-key'));
-    const [step] = result.rules[2].blocks;
+test('any kind but a Merge can be the first block of a rule', () => {
+    expect(firstBlockKinds).toEqual(['step', 'need', 'if', 'tool']);
 
-    expect(result.picked).toEqual(pickBlock(step.id));
-    expect(step).toMatchObject({ x: 320, y: 240 });
+    const asked = changed(addRule(rules(), 'when', 'new-key', null));
+    const result = changed(addAfter(asked.rules, asked.picked!, 'tool'));
+    const [tool] = result.rules[2].blocks;
+
+    expect(tool).toMatchObject({ kind: 'tool', x: 320, y: 480 });
+    expect(result.rules[2].arrows).toEqual([
+        expect.objectContaining({
+            fromBlockId: null,
+            exit: 'start',
+            toBlockId: tool.id,
+        }),
+    ]);
+    expect(result.picked).toEqual(pickBlock(tool.id));
+});
+
+test('a new Always rule starts with the picked kind, and the When rules move down to keep the groups apart', () => {
+    const result = changed(addRule(rules(), 'always', 'new-key', 'need'));
+    const [need] = result.rules[2].blocks;
+
+    expect(result.picked).toEqual(pickBlock(need.id));
+    expect(need).toMatchObject({ kind: 'need', x: 320, y: 240 });
     expect(result.rules[1].blocks.map((candidate) => candidate.y)).toEqual([
         480, 480,
     ]);
@@ -349,7 +359,7 @@ test('an Always rule without a first block moves the When rules down to keep its
 });
 
 test('a rule goes with its only block, unless it has a question to keep', () => {
-    const asking = changed(addRule(rules(), 'when', 'new-key')).rules;
+    const asking = changed(addRule(rules(), 'when', 'new-key', 'step')).rules;
     const step = asking[2].blocks[0].id;
     const typed = asking.map((rule) =>
         rule.key === 'new-key'

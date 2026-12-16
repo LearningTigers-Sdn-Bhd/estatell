@@ -6,6 +6,7 @@ import { AiAddList } from '@/components/pms/ai-templates/ai-add-list';
 import { AiBlockPanel } from '@/components/pms/ai-templates/ai-block-panel';
 import { AiFlowCanvas } from '@/components/pms/ai-templates/ai-flow-canvas';
 import type {
+    AddableKind,
     EditResult,
     Picked,
 } from '@/components/pms/ai-templates/ai-flow-edit';
@@ -238,8 +239,8 @@ export function AiRulesEditor({
         setErrors({});
     }
 
-    function addRuleTo(trigger: Trigger) {
-        apply(addRule(rules, trigger, crypto.randomUUID()));
+    function addRuleTo(trigger: Trigger, kind: AddableKind | null) {
+        apply(addRule(rules, trigger, crypto.randomUUID(), kind));
     }
 
     function changeRule(key: string, changes: Partial<Rule>) {
@@ -459,9 +460,9 @@ export function AiRulesEditor({
                             tools={tools}
                             isFrozen={isFrozen}
                             onPick={setPicked}
-                            onAdd={(trigger, ruleKey) =>
-                                ruleKey === null
-                                    ? addRuleTo(trigger)
+                            onAdd={(trigger, ruleKey, kind) =>
+                                ruleKey === null || kind === null
+                                    ? addRuleTo(trigger, kind)
                                     : apply(
                                           addAfter(
                                               rules,
@@ -470,7 +471,7 @@ export function AiRulesEditor({
                                                   trigger,
                                                   ruleKey,
                                               },
-                                              'step',
+                                              kind,
                                           ),
                                       )
                             }
@@ -528,7 +529,7 @@ export function AiRulesEditor({
                                 picked.ruleKey !== ruleKey &&
                                 setPicked({ ...picked, ruleKey })
                             }
-                            onAdd={() => addRuleTo(picked.trigger)}
+                            onAdd={(kind) => addRuleTo(picked.trigger, kind)}
                             onChange={changeRule}
                             onDelete={setRuleToDelete}
                         />

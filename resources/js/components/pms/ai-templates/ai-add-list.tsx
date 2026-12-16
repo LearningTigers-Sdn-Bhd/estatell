@@ -1,17 +1,10 @@
 import type { AddableKind } from '@/components/pms/ai-templates/ai-flow-edit';
 import {
     addableKinds,
+    kindHelp,
     kindLabels,
 } from '@/components/pms/ai-templates/ai-flow-edit';
 import { AiKindIcon } from '@/components/pms/ai-templates/ai-kind-icon';
-
-const kindHelp = new Map<AddableKind, string>([
-    ['step', 'What the AI should do'],
-    ['need', 'Details to ask the guest for first'],
-    ['if', 'A choice, with Yes and Else'],
-    ['tool', 'Calls a tool, with Found and None'],
-    ['merge', 'Joins arrows into one'],
-]);
 
 /**
  * The ADD column of the AI template canvas. Each block goes after the picked block, or first in a picked rule that has

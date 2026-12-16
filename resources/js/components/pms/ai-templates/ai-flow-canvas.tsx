@@ -2,8 +2,14 @@ import { Background, Controls, MarkerType, ReactFlow } from '@xyflow/react';
 import type { Edge, ReactFlowInstance } from '@xyflow/react';
 import '@xyflow/react/style.css';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { AiFlowAddNode } from '@/components/pms/ai-templates/ai-flow-add-node';
-import { AiFlowAddNodeView } from '@/components/pms/ai-templates/ai-flow-add-node';
+import type {
+    AddFromCanvas,
+    AiFlowAddNode,
+} from '@/components/pms/ai-templates/ai-flow-add-node';
+import {
+    AiFlowAddContext,
+    AiFlowAddNodeView,
+} from '@/components/pms/ai-templates/ai-flow-add-node';
 import type { AiFlowBlockNode } from '@/components/pms/ai-templates/ai-flow-block-node';
 import { AiFlowBlockNodeView } from '@/components/pms/ai-templates/ai-flow-block-node';
 import type {
@@ -233,8 +239,8 @@ export function AiFlowCanvas({
     /** A frozen rule (From template on a property) cannot be moved, connected or deleted. */
     isFrozen?: (rule: Rule) => boolean;
     onPick: (picked: Picked | null) => void;
-    /** A click on a dashed box: a first Step for this rule, or a new rule when the key is null. */
-    onAdd?: (trigger: Trigger, ruleKey: string | null) => void;
+    /** A dashed box was used: a first block for a rule, or a new rule. */
+    onAdd?: AddFromCanvas;
     onMove?: (blockId: number, x: number, y: number) => void;
     onConnect?: (start: ArrowStart, toBlockId: number) => void;
     /** Delete or Backspace on the picked block or arrow. The page decides; the canvas deletes nothing itself. */
@@ -327,7 +333,10 @@ export function AiFlowCanvas({
     // A new rule goes under the others, often out of view, so the canvas moves to it.
     useEffect(() => {
         const added = rules.find((rule) => !ruleKeys.current.has(rule.key));
-        const block = added && firstBlock(added);
+        const block =
+            added &&
+            (firstBlock(added) ??
+                questionSpot(addSpots(rules).steps[added.key]));
 
         ruleKeys.current = new Set(rules.map((rule) => rule.key));
 
@@ -370,99 +379,100 @@ export function AiFlowCanvas({
 
     return (
         <div ref={frame} className="size-full">
-            <ReactFlow
-                nodes={nodes}
-                edges={edges}
-                nodeTypes={nodeTypes}
-                onInit={open}
-                nodesConnectable={!readOnly}
-                deleteKeyCode={readOnly ? null : undefined}
-                onConnect={(connection) => {
-                    if (connection.sourceHandle === null) {
-                        return;
-                    }
+            <AiFlowAddContext value={onAdd}>
+                <ReactFlow
+                    nodes={nodes}
+                    edges={edges}
+                    nodeTypes={nodeTypes}
+                    onInit={open}
+                    nodesConnectable={!readOnly}
+                    deleteKeyCode={readOnly ? null : undefined}
+                    onConnect={(connection) => {
+                        if (connection.sourceHandle === null) {
+                            return;
+                        }
 
-                    const from = nodes.find(
-                        (node) => node.id === connection.source,
-                    );
-
-                    onConnect?.(
-                        from?.type === 'trigger'
-                            ? { trigger: from.data.trigger }
-                            : from?.type === 'question'
-                              ? { ruleKey: from.data.ruleKey }
-                              : {
-                                    blockId: Number(connection.source),
-                                    exit: connection.sourceHandle,
-                                },
-                        Number(connection.target),
-                    );
-                }}
-                onEdgeClick={(_, edge) =>
-                    edge.selectable !== false && pickEdge(edge)
-                }
-                onBeforeDelete={({ nodes: picked, edges: pickedEdges }) => {
-                    const question = picked.find(
-                        (node) => node.type === 'question',
-                    );
-
-                    if (question) {
-                        onDeleteRule?.(question.data.ruleKey);
-                    } else {
-                        onDelete?.(
-                            picked.map((node) => Number(node.id)),
-                            pickedEdges.map((edge) => Number(edge.id)),
+                        const from = nodes.find(
+                            (node) => node.id === connection.source,
                         );
+
+                        onConnect?.(
+                            from?.type === 'trigger'
+                                ? { trigger: from.data.trigger }
+                                : from?.type === 'question'
+                                  ? { ruleKey: from.data.ruleKey }
+                                  : {
+                                        blockId: Number(connection.source),
+                                        exit: connection.sourceHandle,
+                                    },
+                            Number(connection.target),
+                        );
+                    }}
+                    onEdgeClick={(_, edge) =>
+                        edge.selectable !== false && pickEdge(edge)
                     }
+                    onBeforeDelete={({ nodes: picked, edges: pickedEdges }) => {
+                        const question = picked.find(
+                            (node) => node.type === 'question',
+                        );
 
-                    return Promise.resolve(false);
-                }}
-                forceColorMode={resolvedAppearance}
-                onNodesChange={(changes) =>
-                    setNodes((current) =>
-                        withQuestionsBeside(changes.applyTo(current)),
-                    )
-                }
-                onNodeClick={(_, node) => {
-                    if (node.type === 'add') {
-                        onAdd?.(node.data.trigger, node.data.ruleKey);
+                        if (question) {
+                            onDeleteRule?.(question.data.ruleKey);
+                        } else {
+                            onDelete?.(
+                                picked.map((node) => Number(node.id)),
+                                pickedEdges.map((edge) => Number(edge.id)),
+                            );
+                        }
 
-                        return;
+                        return Promise.resolve(false);
+                    }}
+                    forceColorMode={resolvedAppearance}
+                    onNodesChange={(changes) =>
+                        setNodes((current) =>
+                            withQuestionsBeside(changes.applyTo(current)),
+                        )
                     }
+                    onNodeClick={(_, node) => {
+                        // An add box has its own button.
+                        if (node.type === 'add') {
+                            return;
+                        }
 
-                    if (node.type === 'question') {
-                        onPick({
-                            type: 'trigger',
-                            trigger: 'when',
-                            ruleKey: node.data.ruleKey,
-                        });
+                        if (node.type === 'question') {
+                            onPick({
+                                type: 'trigger',
+                                trigger: 'when',
+                                ruleKey: node.data.ruleKey,
+                            });
 
-                        return;
+                            return;
+                        }
+
+                        onPick(
+                            node.type === 'trigger'
+                                ? {
+                                      type: 'trigger',
+                                      trigger: node.data.trigger,
+                                      ruleKey: null,
+                                  }
+                                : { type: 'block', blockId: Number(node.id) },
+                        );
+                    }}
+                    onNodeDragStop={(_, node) =>
+                        onMove?.(
+                            Number(node.id),
+                            Math.round(node.position.x),
+                            Math.round(node.position.y),
+                        )
                     }
-
-                    onPick(
-                        node.type === 'trigger'
-                            ? {
-                                  type: 'trigger',
-                                  trigger: node.data.trigger,
-                                  ruleKey: null,
-                              }
-                            : { type: 'block', blockId: Number(node.id) },
-                    );
-                }}
-                onNodeDragStop={(_, node) =>
-                    onMove?.(
-                        Number(node.id),
-                        Math.round(node.position.x),
-                        Math.round(node.position.y),
-                    )
-                }
-                onPaneClick={() => onPick(null)}
-                minZoom={0.2}
-            >
-                <Background />
-                <Controls showInteractive={false} />
-            </ReactFlow>
+                    onPaneClick={() => onPick(null)}
+                    minZoom={0.2}
+                >
+                    <Background />
+                    <Controls showInteractive={false} />
+                </ReactFlow>
+            </AiFlowAddContext>
         </div>
     );
 }
