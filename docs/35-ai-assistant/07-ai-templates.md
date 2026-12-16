@@ -98,12 +98,12 @@ Approved by the user on 2026-12-16. It replaces the Chat channel block.
 
 The AI's text differs only by **place** (`AiPlace`: the "Where you are" part and the tools). It never differs by **chat channel** (web chat, WhatsApp, Instagram and the other `AiChannel` cases): a channel is only labels in the inbox and contact data. So the flow has no Chat channel block, and every rule gives one line for every chat.
 
-| A difference by place | Goes to                                                                      |
-| --------------------- | ---------------------------------------------------------------------------- |
-| Formatting            | Code, as today                                                               |
-| A tool it lacks       | Left out of that chat on its own ([decision 8](#decisions))                  |
-| Different wording     | An IF in the rule, such as "if the guest is on the stay page"                |
-| Many such IFs         | A Place block with 3 exits, only if the IFs get messy in Default v2 (to ask) |
+| A difference by place | Goes to                                                                               |
+| --------------------- | ------------------------------------------------------------------------------------- |
+| Formatting            | Code, as today                                                                        |
+| A tool it lacks       | Left out of that chat on its own ([decision 8](#decisions))                           |
+| Different wording     | An IF in the rule, such as "if the guest is on the stay page"                         |
+| Many such IFs         | A Place block with 3 exits. Not needed: Default v2 has no IF for a place (2026-12-16) |
 
 ## Tool block
 
@@ -262,7 +262,9 @@ Approved by the user on 2026-12-16. How Compare works (`AiTemplateUpdateComparis
 
 Locked in Default: answer only about this property, use only the facts and tools, never invent, never promise, never share the Wi-Fi password, write only the guest's message. The rest is editable.
 
-The fixed text in `rules()` is removed last, after v1 has run and the eval passes.
+The rules of v2 are in [Default v2](09-default-v2.md).
+
+The fixed text in `AssistantInstructions` is removed last, in the same PR (changed 2026-12-16). It is used only when Default has no published version, and the v1 migration publishes one.
 
 ## Nothing breaks
 
@@ -284,8 +286,8 @@ After a deploy, restart Horizon, or the rebuild job runs old code.
 ## To verify
 
 1. ~~**Test runs that leave nothing behind.**~~ Settled on 2026-12-16: each case runs in a database transaction that is rolled back after the live OpenAI call. One lobby turn held the transaction open for 4.5 seconds, left no thread or turn behind, and updated only the `agent_conversations` row it made itself, so it locks no row another hotel uses. The opt-in `TestHotelEvalTest` checks this.
-2. **Locked rules across templates.** A new template starts as a copy of another, so a fix to a locked rule in Default does not reach Resort. Recommendation: fix it in each template by hand while there are only a few.
-3. **A rule for one place.** Lobby or stay page is an IF. If the IFs get messy in the v2 work, ask the user about a Place block. See [Places and channels](#places-and-channels).
+2. ~~**Locked rules across templates.**~~ Settled on 2026-12-16: a new template starts as a copy of another, so a fix to a locked rule in Default does not reach Resort. It is fixed in each template by hand. Revisit when there are several templates.
+3. ~~**A rule for one place.**~~ Settled on 2026-12-16: no Place block. [Default v2](09-default-v2.md#decisions) needs no wording by place.
 4. ~~**The order of rules.**~~ Settled on 2026-12-15: a new rule goes last, and an admin cannot change the order. See [Triggers](#triggers).
 5. ~~**Cases at the same time.**~~ Settled on 2026-12-16: 4 workers on their own queue, with almost no lock waits. See [Running](08-ai-templates-admin.md#running).
 6. ~~**Hiding the test hotel.**~~ Settled on 2026-12-16: a global scope hides it from every property query. See [Test hotel](08-ai-templates-admin.md#test-hotel).

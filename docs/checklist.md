@@ -436,8 +436,11 @@ Test cases. Replanned on 2026-12-16: cases are made from the test chat, checks s
 
 Finish.
 
-- [ ] `feat(ai): draft Default v2 as flows` — the editable rules as WHEN, NEED, IF, TOOL and Step flows, an IF where a place needs its own wording, locked rules unchanged. Published only after the live eval passes on the draft.
-- [ ] `refactor(ai): remove the fixed rules text` — delete `AssistantInstructions::rules()`, update [Instructions](35-ai-assistant/02-agent-and-tools.md#instructions), and the final docs pass.
+- [x] `docs(ai): plan Default v2` — approved 2026-12-16: 10 ALWAYS rules as in v1, 7 WHEN flows, no Place block, and the fixed text goes in the same PR. Docs: [Default v2](35-ai-assistant/09-default-v2.md).
+- [ ] `fix(ai): stop promising a quick staff reply` — the `HandOver` text for a chat already handed over drops "and will reply soon". Docs: [Text changes in code](35-ai-assistant/09-default-v2.md#text-changes-in-code).
+- [ ] `fix(ai): let the stay page answer about the booking` — the stay page text in `AssistantInstructions::place()` sends booking questions to the tools. Docs: [Text changes in code](35-ai-assistant/09-default-v2.md#text-changes-in-code).
+- [ ] `feat(ai): draft Default v2 as flows` — the data migration that saves the draft, and a test of each line it builds. An admin publishes it after all 72 test cases have run on the draft. Docs: [Default v2](35-ai-assistant/09-default-v2.md).
+- [ ] `refactor(ai): remove the fixed rules text` — delete the fixed text in `AssistantInstructions`, update [Instructions](35-ai-assistant/02-agent-and-tools.md#instructions), and the final docs pass.
 
 ### Translations and accessibility
 
