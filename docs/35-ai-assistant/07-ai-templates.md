@@ -287,7 +287,7 @@ After a deploy, restart Horizon, or the rebuild job runs old code.
 2. **Locked rules across templates.** A new template starts as a copy of another, so a fix to a locked rule in Default does not reach Resort. Recommendation: fix it in each template by hand while there are only a few.
 3. **A rule for one place.** Lobby or stay page is an IF. If the IFs get messy in the v2 work, ask the user about a Place block. See [Places and channels](#places-and-channels).
 4. ~~**The order of rules.**~~ Settled on 2026-12-15: a new rule goes last, and an admin cannot change the order. See [Triggers](#triggers).
-5. **Cases at the same time.** How many case jobs Horizon runs at once on the test hotel without lock waits. Measure it in the run commit.
+5. ~~**Cases at the same time.**~~ Settled on 2026-12-16: 4 workers on their own queue, with almost no lock waits. See [Running](08-ai-templates-admin.md#running).
 6. ~~**Hiding the test hotel.**~~ Settled on 2026-12-16: a global scope hides it from every property query. See [Test hotel](08-ai-templates-admin.md#test-hotel).
 
 ## Not in this plan

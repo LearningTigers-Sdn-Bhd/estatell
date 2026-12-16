@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * A short guest chat with checks on the replies, to test a template's rules on the hidden test hotel. See
@@ -28,6 +29,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property CarbonImmutable|null $updated_at
  * @property-read AiTemplate $template
  * @property-read Collection<int, AiTestCaseTurn> $turns
+ * @property-read AiTestResult|null $result
  */
 #[Fillable(['ai_template_id', 'position', 'group_name', 'name', 'place', 'teen_age_group', 'max_quote_rooms'])]
 class AiTestCase extends Model
@@ -54,6 +56,16 @@ class AiTestCase extends Model
     public function template(): BelongsTo
     {
         return $this->belongsTo(AiTemplate::class, 'ai_template_id');
+    }
+
+    /**
+     * The result of the last run. Only the latest is kept.
+     *
+     * @return HasOne<AiTestResult, $this>
+     */
+    public function result(): HasOne
+    {
+        return $this->hasOne(AiTestResult::class);
     }
 
     /**

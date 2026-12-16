@@ -3,9 +3,11 @@
 namespace App\Services\AiAssistant;
 
 use App\Enums\AiRuleTrigger;
+use App\Enums\AiTool;
 use App\Models\AiRule;
 use App\Models\AiRuleBlock;
 use App\Models\AiRuleConnection;
+use App\Models\AiRuleVersion;
 use App\Models\AiTemplate;
 use LogicException;
 
@@ -19,16 +21,40 @@ class AiTemplateRules
 
     public function forTemplate(AiTemplate $template): AiTemplateRuleSet
     {
-        $live = $template->loadMissing('liveVersion')->liveVersion;
-        $draft = $template->versions()->draft()->first();
-        $version = $draft ?? $live;
+        $version = $this->testedVersion($template);
+        [$built, $leftOut] = $version === null ? [[], []] : $this->build($version);
 
-        $version?->load(['rules.blocks.needs', 'rules.connections']);
+        return new AiTemplateRuleSet($template->liveVersion?->number, $version !== null && $version->number === null, $built, $leftOut);
+    }
 
+    /**
+     * The version an admin previews and tests: the draft, or the live version when there is no draft.
+     */
+    public function testedVersion(AiTemplate $template): ?AiRuleVersion
+    {
+        return $template->versions()->draft()->first() ?? $template->loadMissing('liveVersion')->liveVersion;
+    }
+
+    /**
+     * The rules of one version, in prompt order, without those that cannot be built yet.
+     *
+     * @return list<array{name: string, text: string, tools: list<AiTool>}>
+     */
+    public function forVersion(AiRuleVersion $version): array
+    {
+        return $this->build($version)[0];
+    }
+
+    /**
+     * @return array{list<array{name: string, text: string, tools: list<AiTool>}>, list<string>}
+     */
+    private function build(AiRuleVersion $version): array
+    {
+        $version->load(['rules.blocks.needs', 'rules.connections']);
         $built = [];
         $leftOut = [];
 
-        foreach ($version === null ? [] : $this->lineBuilder->inPromptOrder($version->rules) as $rule) {
+        foreach ($this->lineBuilder->inPromptOrder($version->rules) as $rule) {
             try {
                 $built[] = ['name' => $this->ruleName($rule), 'text' => $this->lineBuilder->line($rule), 'tools' => $this->lineBuilder->tools($rule)];
             } catch (LogicException) {
@@ -36,7 +62,7 @@ class AiTemplateRules
             }
         }
 
-        return new AiTemplateRuleSet($live?->number, $draft !== null, $built, $leftOut);
+        return [$built, $leftOut];
     }
 
     /**

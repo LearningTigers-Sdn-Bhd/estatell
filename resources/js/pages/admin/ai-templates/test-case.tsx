@@ -1,5 +1,5 @@
 import { Head, router, useForm } from '@inertiajs/react';
-import { Plus, Save } from 'lucide-react';
+import { Play, Plus, Save } from 'lucide-react';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import {
@@ -11,8 +11,10 @@ import {
 import type { TestTurn } from '@/components/pms/ai-templates/ai-test-case-payload';
 import { AiTestGroupInput } from '@/components/pms/ai-templates/ai-test-group-input';
 import { AiTestTurnCard } from '@/components/pms/ai-templates/ai-test-turn-card';
+import { useStartTestRun } from '@/components/pms/ai-templates/use-start-test-run';
 import { announceFormError, FormError } from '@/components/pms/form-error';
 import { PageHeader } from '@/components/pms/page-header';
+import { StatusBadge } from '@/components/pms/status-badge';
 import { UnsavedChangesDialog } from '@/components/pms/unsaved-changes-dialog';
 import {
     AlertDialog,
@@ -42,6 +44,7 @@ import {
 } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
 import { Switch } from '@/components/ui/switch';
+import { usePollWhile } from '@/hooks/use-poll-while';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { dashboard } from '@/routes/admin';
 import { index, show, testDates } from '@/routes/admin/ai-templates';
@@ -78,6 +81,12 @@ export default function AiTestCasePage({ page }: { page: Page }) {
     const place =
         page.places.find((option) => option.value === data.place) ??
         page.places[0];
+    const { start, starting } = useStartTestRun(page.templateId);
+    usePollWhile(page.isRunning, {
+        only: ['page'],
+        every: 3000,
+        giveUpAfter: 30 * 60 * 1000,
+    });
     const title = opened.id === null ? 'New test case' : opened.name;
 
     function submit(event?: FormEvent) {
@@ -138,21 +147,77 @@ export default function AiTestCasePage({ page }: { page: Page }) {
                         : 'What the guest writes, and what a good reply must do.'
                 }
                 actions={
-                    <Button
-                        type="submit"
-                        disabled={processing}
-                        focusableWhenDisabled
-                    >
-                        {processing ? (
-                            <Spinner data-icon="inline-start" />
-                        ) : (
-                            <Save data-icon="inline-start" />
+                    <>
+                        {opened.id !== null && (
+                            <Button
+                                type="button"
+                                variant="outline"
+                                disabled={
+                                    form.isDirty ||
+                                    page.isRunning ||
+                                    starting ||
+                                    !page.hasKey
+                                }
+                                focusableWhenDisabled
+                                onClick={() =>
+                                    start({ case: opened.id ?? undefined })
+                                }
+                            >
+                                {starting || page.result?.isOpen ? (
+                                    <Spinner data-icon="inline-start" />
+                                ) : (
+                                    <Play data-icon="inline-start" />
+                                )}
+                                Run this case
+                            </Button>
                         )}
-                        Save
-                    </Button>
+                        <Button
+                            type="submit"
+                            disabled={processing}
+                            focusableWhenDisabled
+                        >
+                            {processing ? (
+                                <Spinner data-icon="inline-start" />
+                            ) : (
+                                <Save data-icon="inline-start" />
+                            )}
+                            Save
+                        </Button>
+                    </>
                 }
             />
             <FormError errors={errors} />
+
+            {opened.id !== null && (
+                <div
+                    aria-live="polite"
+                    className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground"
+                >
+                    <span>Last result:</span>
+                    {page.result ? (
+                        <StatusBadge status={page.result.badge} />
+                    ) : (
+                        <span>Not run yet.</span>
+                    )}
+                    {page.result?.reason && (
+                        <span className="min-w-0 break-words">
+                            {page.result.reason}
+                        </span>
+                    )}
+                    {!page.hasKey ? (
+                        <span>
+                            Set AI_EVAL_OPENAI_KEY on the server to run tests.
+                        </span>
+                    ) : form.isDirty ? (
+                        <span>Save your changes to run this case.</span>
+                    ) : (
+                        page.isRunning &&
+                        !page.result?.isOpen && (
+                            <span>Another run is going.</span>
+                        )
+                    )}
+                </div>
+            )}
 
             <section
                 aria-label="Test case"

@@ -227,6 +227,7 @@ label: string,
 hasKey: boolean,
 example: string,
 cases: App.Data.AiAssistant.AiTestCaseRowData[],
+run: App.Data.AiAssistant.AiTestRunData | null,
 };
 export type AiTemplateUpdateData = {
 templateName: string,
@@ -275,12 +276,16 @@ case: App.Data.AiAssistant.AiTestCaseData,
 fromChat: boolean,
 groups: string[],
 places: App.Data.AiAssistant.AiTestPlaceData[],
+hasKey: boolean,
+isRunning: boolean,
+result: App.Data.AiAssistant.AiTestResultData | null,
 };
 export type AiTestCaseRowData = {
 id: number,
 name: string,
 group: string,
 place: string,
+result: App.Data.AiAssistant.AiTestResultData | null,
 };
 export type AiTestCaseTurnData = {
 message: string,
@@ -297,6 +302,19 @@ tools: {
 value: string,
 label: string,
 }[],
+};
+export type AiTestResultData = {
+badge: App.Data.Shared.BadgeData,
+isOpen: boolean,
+needsAttention: boolean,
+reason: string | null,
+};
+export type AiTestRunData = {
+isRunning: boolean,
+done: number,
+total: number,
+finishedAt: string | null,
+cost: string,
 };
 export type AiThreadData = {
 row: App.Data.AiAssistant.AiThreadRowData,
@@ -8297,6 +8315,9 @@ export type AiScope = 'concierge' | 'booking-engine' | 'staff' | 'api' | 'room-q
 export type AiScopeKind = 'place' | 'capability';
 export type AiTemplateStatus = 'draft' | 'available' | 'retired';
 export type AiTestCheckKind = 'must-use-tool' | 'must-not-use-tool' | 'says-one-of' | 'never-says';
+export type AiTestLineKind = 'guest' | 'tool' | 'reply' | 'check';
+export type AiTestResultStatus = 'queued' | 'running' | 'passed' | 'failed' | 'could-not-run';
+export type AiTestRunStatus = 'running' | 'finished';
 export type AiThreadStatus = 'open' | 'escalated' | 'closed';
 export type AiTool = 'PropertyFacts' | 'CheckRoomsAndPrices' | 'SendQuoteLink' | 'ReadMyStay' | 'MakeGuestRequest' | 'HandOver' | 'DailyNumbers' | 'HowTo';
 export type AmenityType = 'property' | 'room';

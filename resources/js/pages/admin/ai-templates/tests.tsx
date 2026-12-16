@@ -5,6 +5,7 @@ import { AiTestCaseTable } from '@/components/pms/ai-templates/ai-test-case-tabl
 import { AiTestChat } from '@/components/pms/ai-templates/ai-test-chat';
 import { PageHeader } from '@/components/pms/page-header';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { usePollWhile } from '@/hooks/use-poll-while';
 import { dashboard } from '@/routes/admin';
 import { index, show } from '@/routes/admin/ai-templates';
 import { index as tests } from '@/routes/admin/ai-templates/tests';
@@ -25,6 +26,12 @@ function versionState(template: Template): string {
 }
 
 export default function AiTemplateTests({ template }: { template: Template }) {
+    usePollWhile(template.run?.isRunning ?? false, {
+        only: ['template'],
+        every: 3000,
+        giveUpAfter: 30 * 60 * 1000,
+    });
+
     return (
         <div className="flex min-h-0 flex-1 flex-col gap-4 p-4">
             <Head title={`${template.name} test cases`} />
@@ -54,10 +61,7 @@ export default function AiTemplateTests({ template }: { template: Template }) {
                                 </AlertDescription>
                             </Alert>
                         )}
-                        <AiTestCaseTable
-                            templateId={template.id}
-                            cases={template.cases}
-                        />
+                        <AiTestCaseTable template={template} />
                     </div>
                 </div>
             </AiTemplateTabs>

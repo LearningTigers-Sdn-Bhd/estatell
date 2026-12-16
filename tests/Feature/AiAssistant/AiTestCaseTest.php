@@ -136,7 +136,7 @@ test('a saved case opens with everything that was saved', function () {
     $this->get(route('admin.ai-templates.tests.index', $this->template))
         ->assertInertia(fn (Assert $page) => $page
             ->has('template.cases', 2)
-            ->where('template.cases.1', ['id' => $case->id, 'name' => 'Asks for a discount', 'group' => 'Handover', 'place' => 'WhatsApp']));
+            ->where('template.cases.1', ['id' => $case->id, 'name' => 'Asks for a discount', 'group' => 'Handover', 'place' => 'WhatsApp', 'result' => null]));
 });
 
 test('an edit replaces the messages and checks and keeps the position', function () {

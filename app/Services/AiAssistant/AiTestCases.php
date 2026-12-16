@@ -7,10 +7,12 @@ use App\Data\AiAssistant\AiTestCasePageData;
 use App\Data\AiAssistant\AiTestCaseRowData;
 use App\Data\AiAssistant\AiTestCaseTurnData;
 use App\Data\AiAssistant\AiTestPlaceData;
+use App\Data\AiAssistant\AiTestResultData;
 use App\Enums\AiPlace;
 use App\Enums\AiTool;
 use App\Models\AiTemplate;
 use App\Models\AiTestCase;
+use App\Models\AiTestRun;
 use App\Models\AiThread;
 
 /**
@@ -26,12 +28,12 @@ class AiTestCases
      */
     public function rows(AiTemplate $template): array
     {
-        return array_values($template->testCases()->get()->map(fn (AiTestCase $case): AiTestCaseRowData => AiTestCaseRowData::fromModel($case))->all());
+        return array_values($template->testCases()->with('result.run')->get()->map(fn (AiTestCase $case): AiTestCaseRowData => AiTestCaseRowData::fromModel($case))->all());
     }
 
     public function editPage(AiTemplate $template, AiTestCase $case): AiTestCasePageData
     {
-        return $this->page($template, AiTestCaseData::fromModel($case->load('turns.checks.words')));
+        return $this->page($template, AiTestCaseData::fromModel($case->load(['turns.checks.words', 'result.run'])), result: $case->result === null ? null : AiTestResultData::fromModel($case->result));
     }
 
     /**
@@ -45,7 +47,7 @@ class AiTestCases
         ), $chat !== null);
     }
 
-    private function page(AiTemplate $template, AiTestCaseData $case, bool $fromChat = false): AiTestCasePageData
+    private function page(AiTemplate $template, AiTestCaseData $case, bool $fromChat = false, ?AiTestResultData $result = null): AiTestCasePageData
     {
         return new AiTestCasePageData(
             templateId: $template->id,
@@ -54,6 +56,9 @@ class AiTestCases
             fromChat: $fromChat,
             groups: array_values($template->testCases()->reorder('group_name')->distinct()->pluck('group_name')->all()),
             places: array_map(AiTestPlaceData::fromEnum(...), AiPlace::templatePlaces()),
+            hasKey: filled(config('ai.eval_key')),
+            isRunning: AiTestRun::query()->ofTemplate($template)->active()->exists(),
+            result: $result,
         );
     }
 

@@ -256,21 +256,19 @@ Default                                          Draft · v2 is live
 └───────────────────────────────────────────────┴──────────────────────────────┘
 ```
 
-| Part        | Rule                                                                                                                                                                                                                        |
-| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Summary     | The last run: how many passed, when, and its cost. "Not run yet" before the first run.                                                                                                                                      |
-| Buttons     | **Run all** (the one primary button), **Run {n} failed** (only after a run with failures) and **+ New case** (the case page, empty).                                                                                        |
-| Table       | One table with a [group row](../design-system/08-data-loading-and-grids.md#grouped-table) per group: the group name, "{n} cases · {n} failed" (or "· {n} passed", or "Not run yet") and [▶] to run only that group.         |
-| Folding     | A group with a failed case starts open; the others start folded. Until cases have run, every group starts open. Search filters the case rows by name, opens the groups and hides a group with no match.                     |
-| Group order | A group sits where its first case is.                                                                                                                                                                                       |
-| Case row    | Name, Where and the last result. The ⋯ menu has View chat, Edit, Duplicate, Move up, Move down and Delete. There is no sort by result.                                                                                      |
-| Duplicate   | Saves "{name} (copy)" right below the original.                                                                                                                                                                             |
-| Move        | Swaps the case with its neighbour in the same group. To change the group, edit the case.                                                                                                                                    |
-| Delete      | Permanent, after an AlertDialog that names the case.                                                                                                                                                                        |
-| Last result | Passed, Passed 2 of 3, Failed, Running, or "Before your last changes" (grey) when the draft was saved after the case last ran.                                                                                              |
-| Test chat   | A 28rem rail. The place picker: Lobby, Stay or WhatsApp. Each tool call shows as a grey line. **Clear** deletes the chat. **Save as test case** opens the case page with the guest messages and the tools called filled in. |
-
-The summary, the run buttons, the last result and View chat come with the [test runs](#running).
+| Part        | Rule                                                                                                                                                                                                                                                                         |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Summary     | The latest result of every case: "70 of 72 passed · 3 not run yet", or "Not run yet". Under it, when the last run ended and what it cost. While a run goes: "Running 12 of 72", over the cases of that run.                                                                  |
+| Buttons     | **Run all** (the one primary button), **Run {n} failed** (only with failures; it counts Could not run too) and **+ New case** (the case page, empty). The run buttons are off while a run of this template goes or when the [key](#key) is missing.                          |
+| Table       | One table with a [group row](../design-system/08-data-loading-and-grids.md#grouped-table) per group: the group name, "{n} cases · {n} failed" (or "· {n} passed", or "Not run yet") and [▶] to run only that group.                                                          |
+| Folding     | A group where every case passed starts folded. Every other group starts open, so a failed or new case is never hidden. Search filters the case rows by name, opens the groups and hides a group with no match.                                                               |
+| Group order | A group sits where its first case is.                                                                                                                                                                                                                                        |
+| Case row    | Name, Where and the last result. The ⋯ menu has View chat, Edit, Duplicate, Move up, Move down and Delete. There is no sort by result.                                                                                                                                       |
+| Duplicate   | Saves "{name} (copy)" right below the original.                                                                                                                                                                                                                              |
+| Move        | Swaps the case with its neighbour in the same group. To change the group, edit the case.                                                                                                                                                                                     |
+| Delete      | Permanent, after an AlertDialog that names the case.                                                                                                                                                                                                                         |
+| Last result | Not run yet, Waiting, Running, Passed, Passed 2 of 3, Failed, or Could not run (the AI did not answer, or the test stopped). The reason sits under the case name. "Before your last changes" (grey), when the draft was saved after the case last ran, comes with View chat. |
+| Test chat   | A 28rem rail. The place picker: Lobby, Stay or WhatsApp. Each tool call shows as a grey line. **Clear** deletes the chat. **Save as test case** opens the case page with the guest messages and the tools called filled in.                                                  |
 
 ### Test chat
 
@@ -333,12 +331,20 @@ Approved by the user on 2026-12-16. `AiTestDates` writes them, for the Pest eval
 
 ### View chat
 
+Not built yet. It comes in the next commit, with the publish warnings.
+
 A Sheet from a case row. It shows each run of the last result (Run 1, 2, 3): the guest messages, the grey tool lines, each reply and under it every check with ✓ or ✗ and the judge's reason. **Open in test chat** replays the guest messages in the rail. **Edit case** opens the case page.
 
 ### Running
 
-- **A run** tests the draft, or the live version when there is no draft. It is one queued job per case. A failed case runs twice more and passes when both pass (2 of 3), as in the [eval](05-eval.md#scoring). One run at a time per template: while one runs, the buttons show "Running 12 of 72" and the table updates every few seconds.
-- **Each case** runs in a database transaction that is rolled back: set the case's hotel changes, play the messages through `StartAiTestChat` and `AnswerAiTestMessage`, as the [test chat](#test-chat) does, check, roll back. See [To verify](07-ai-templates.md#to-verify).
+- **A run** tests the draft, or the live version when there is no draft. `StartAiTestRun` makes one queued job per case (`RunAiTestCaseJob`). A failed case runs twice more and passes when both pass (2 of 3), as in the [eval](05-eval.md#scoring). One run at a time per template. The page updates every 3 seconds while it goes.
+- **What can run**: all cases, one group, one case (**Run this case** on the case page, off while there are unsaved changes), or those that failed or could not run.
+- **The hotel is refreshed once**, at the start of the run. A refresh locks the hotel's row, so a refresh per case would make the cases wait for each other. While any run goes, `ReadyAiTestHotel` uses the hotel as it is, also for the [test chat](#test-chat).
+- **Each case** (`PlayAiTestCase`) runs in a database transaction that is rolled back: set the case's hotel changes, open a chat, send the messages through `AnswerAiTestMessage`, check, roll back. It stops at the first message that fails. Its chat is then saved as result lines.
+- **Could not run** is not Failed: the AI or the judge did not answer, or the job broke or took over 10 minutes. The rules are not at fault.
+- **Only the latest result** of a case is kept. A run without results left is deleted. Deleting the draft deletes its runs.
+- **A run that lost its worker** (nothing moved for 15 minutes) no longer blocks a new one. Its open cases show Could not run.
+- **Its own queue.** Horizon runs the `ai-tests` queue with 4 workers, so tests never delay a hotel's jobs. Measured on 2026-12-16 with 24 eval cases: 36 seconds with 4 workers and 18 with 8, almost no lock waits, about US$ 0.02. So 72 cases take about 2 minutes. After a deploy, restart Horizon.
 - **The checks** are the shared eval checks (`AiTestChecks`), so a case gives the same result here and in the Pest eval.
 - **Publish warnings** follow [decision 9](07-ai-templates.md#decisions): failing cases or a run older than the draft add a line to the publish confirm ("2 test cases failed on the last run." or "Tests have not run since your last changes."). They never block it.
 
@@ -374,7 +380,7 @@ ai_test_result_lines  id, ai_test_result_id, attempt (smallint), position,
                       kind (AiTestLineKind), text, passed (bool, nullable)
 ```
 
-- The four case tables exist. The run tables come with the [test runs](#running).
+- `AiTestResultStatus`: Queued, Running, Passed, Failed, CouldNotRun. A case has at most one result.
 - `AiTestCheckKind`: MustUseTool, MustNotUseTool, SaysOneOf, NeverSays. The tool kinds set `tool`; the word kinds have rows in `ai_test_check_words`. SaysOneOf passes when the reply has any of its words; NeverSays fails when it has any.
 - `AiTestLineKind`: Guest, Tool, Reply, Check. A Check line has `passed`; the others leave it null.
 - Place: Lobby is `ConciergeLobby`, Stay is `ConciergeStay`, WhatsApp is `Api`.

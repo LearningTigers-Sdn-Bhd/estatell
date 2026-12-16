@@ -20,6 +20,7 @@ class AiTemplateTestsData extends Data
      * @param  bool  $hasKey  Whether the server has Estatell's eval key.
      * @param  list<AiTestCaseRowData>  $cases
      * @param  string  $example  A guest message with dates the test hotel has rooms on.
+     * @param  AiTestRunData|null  $run  The last run, or null before the first one.
      */
     public function __construct(
         public int $id,
@@ -31,13 +32,14 @@ class AiTemplateTestsData extends Data
         public bool $hasKey,
         public string $example,
         public array $cases,
+        public ?AiTestRunData $run,
     ) {}
 
     /**
      * @param  list<AiTestCaseRowData>  $cases
      */
-    public static function forTemplate(AiTemplate $template, AiTemplateRuleSet $rules, string $example, array $cases): self
+    public static function forTemplate(AiTemplate $template, AiTemplateRuleSet $rules, string $example, array $cases, ?AiTestRunData $run): self
     {
-        return new self($template->id, $template->name, $rules->liveNumber, $rules->isDraft, $rules->leftOut, AiPlace::testOptions(), filled(config('ai.eval_key')), $example, $cases);
+        return new self($template->id, $template->name, $rules->liveNumber, $rules->isDraft, $rules->leftOut, AiPlace::testOptions(), filled(config('ai.eval_key')), $example, $cases, $run);
     }
 }

@@ -7,13 +7,21 @@ import {
     Ellipsis,
     MessageCircleQuestion,
     Pencil,
+    Play,
     Plus,
     Trash2,
 } from 'lucide-react';
 import { Fragment, useMemo, useState } from 'react';
-import { groupCases } from '@/components/pms/ai-templates/ai-test-case-groups';
+import {
+    countResults,
+    foldedAtFirst,
+    groupCases,
+} from '@/components/pms/ai-templates/ai-test-case-groups';
+import { AiTestRunBar } from '@/components/pms/ai-templates/ai-test-run-bar';
+import { useStartTestRun } from '@/components/pms/ai-templates/use-start-test-run';
 import { EmptyState } from '@/components/pms/empty-state';
 import { FilterBar } from '@/components/pms/filter-bar';
+import { StatusBadge } from '@/components/pms/status-badge';
 import {
     AlertDialog,
     AlertDialogCancel,
@@ -50,19 +58,46 @@ import {
 
 type Row = App.Data.AiAssistant.AiTestCaseRowData;
 
+/** "· 1 failed", "· 4 passed", "· running" or "· not run yet", after the number of cases. */
+function GroupResult({ rows }: { rows: Row[] }) {
+    const counts = countResults(rows);
+
+    if (counts.open > 0) {
+        return <>{' · running'}</>;
+    }
+
+    if (counts.failed > 0) {
+        return (
+            <>
+                {' · '}
+                <span className="text-destructive">{counts.failed} failed</span>
+            </>
+        );
+    }
+
+    return (
+        <>
+            {counts.passed > 0
+                ? ` · ${counts.passed} passed`
+                : ' · not run yet'}
+        </>
+    );
+}
+
 /**
- * The saved test cases under a row per group, with search and the ⋯ menu. Every group starts open and a search opens
- * them all. See docs/design-system/08-data-loading-and-grids.md#grouped-table.
+ * The saved test cases under a row per group, with their last result, the run buttons, search and the ⋯ menu. A group
+ * where every case passed starts folded, and a search opens them all. See docs/design-system/08-data-loading-and-grids.md#grouped-table.
  */
 export function AiTestCaseTable({
-    templateId,
-    cases,
+    template,
 }: {
-    templateId: number;
-    cases: Row[];
+    template: App.Data.AiAssistant.AiTemplateTestsData;
 }) {
+    const { id: templateId, cases, run, hasKey } = template;
     const [search, setSearch] = useState('');
-    const [folded, setFolded] = useState<string[]>([]);
+    const [folded, setFolded] = useState(() => foldedAtFirst(cases));
+    const { start, starting } = useStartTestRun(templateId);
+    const cannotRun = starting || !hasKey || (run?.isRunning ?? false);
     const [deleting, setDeleting] = useState<Row | null>(null);
     const [busy, setBusy] = useState(false);
     const groups = useMemo(() => groupCases(cases, search), [cases, search]);
@@ -98,14 +133,19 @@ export function AiTestCaseTable({
 
     return (
         <>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-                <FilterBar
-                    search={search}
-                    onSearchChange={setSearch}
-                    searchPlaceholder="Search cases"
-                />
-                {newCase}
-            </div>
+            <AiTestRunBar
+                run={run}
+                counts={countResults(cases)}
+                hasKey={hasKey}
+                starting={starting}
+                onRun={start}
+                action={newCase}
+            />
+            <FilterBar
+                search={search}
+                onSearchChange={setSearch}
+                searchPlaceholder="Search cases"
+            />
 
             <div className="shrink-0 overflow-hidden rounded-lg border">
                 <Table>
@@ -113,6 +153,7 @@ export function AiTestCaseTable({
                         <TableRow>
                             <TableHead>Case</TableHead>
                             <TableHead>Where</TableHead>
+                            <TableHead>Last result</TableHead>
                             <TableHead className="w-px">
                                 <span className="sr-only">Actions</span>
                             </TableHead>
@@ -126,43 +167,64 @@ export function AiTestCaseTable({
                             return (
                                 <Fragment key={group.name}>
                                     <TableRow className="bg-muted hover:bg-muted">
-                                        <TableCell colSpan={3} className="p-0">
-                                            <button
-                                                type="button"
-                                                aria-expanded={open}
-                                                disabled={searching}
-                                                onClick={() =>
-                                                    setFolded((current) =>
-                                                        open
-                                                            ? [
-                                                                  ...current,
-                                                                  group.name,
-                                                              ]
-                                                            : current.filter(
-                                                                  (name) =>
-                                                                      name !==
+                                        <TableCell colSpan={4} className="p-0">
+                                            <div className="flex items-center pr-2">
+                                                <button
+                                                    type="button"
+                                                    aria-expanded={open}
+                                                    disabled={searching}
+                                                    onClick={() =>
+                                                        setFolded((current) =>
+                                                            open
+                                                                ? [
+                                                                      ...current,
                                                                       group.name,
-                                                              ),
-                                                    )
-                                                }
-                                                className="flex w-full items-center gap-2 p-2 text-left font-medium"
-                                            >
-                                                <ChevronRight
-                                                    aria-hidden
-                                                    className={cn(
-                                                        'size-4 shrink-0 text-muted-foreground transition-transform',
-                                                        open && 'rotate-90',
-                                                    )}
-                                                />
-                                                <span className="min-w-0 truncate">
-                                                    {group.name}
-                                                </span>
-                                                <span className="shrink-0 font-normal text-muted-foreground tabular-nums">
-                                                    {group.shown.length === 1
-                                                        ? '1 case'
-                                                        : `${group.shown.length} cases`}
-                                                </span>
-                                            </button>
+                                                                  ]
+                                                                : current.filter(
+                                                                      (name) =>
+                                                                          name !==
+                                                                          group.name,
+                                                                  ),
+                                                        )
+                                                    }
+                                                    className="flex min-w-0 flex-1 items-center gap-2 p-2 text-left font-medium"
+                                                >
+                                                    <ChevronRight
+                                                        aria-hidden
+                                                        className={cn(
+                                                            'size-4 shrink-0 text-muted-foreground transition-transform',
+                                                            open && 'rotate-90',
+                                                        )}
+                                                    />
+                                                    <span className="min-w-0 truncate">
+                                                        {group.name}
+                                                    </span>
+                                                    <span className="shrink-0 font-normal text-muted-foreground tabular-nums">
+                                                        {group.shown.length ===
+                                                        1
+                                                            ? '1 case'
+                                                            : `${group.shown.length} cases`}
+                                                        <GroupResult
+                                                            rows={group.shown}
+                                                        />
+                                                    </span>
+                                                </button>
+                                                <Button
+                                                    variant="ghost"
+                                                    size="icon-sm"
+                                                    aria-label={`Run the group ${group.name}`}
+                                                    title="Run this group"
+                                                    disabled={cannotRun}
+                                                    focusableWhenDisabled
+                                                    onClick={() =>
+                                                        start({
+                                                            group: group.name,
+                                                        })
+                                                    }
+                                                >
+                                                    <Play />
+                                                </Button>
+                                            </div>
                                         </TableCell>
                                     </TableRow>
                                     {open &&
@@ -180,9 +242,31 @@ export function AiTestCaseTable({
                                                         >
                                                             {row.name}
                                                         </Link>
+                                                        {row.result?.reason && (
+                                                            <p className="text-sm break-words text-muted-foreground">
+                                                                {
+                                                                    row.result
+                                                                        .reason
+                                                                }
+                                                            </p>
+                                                        )}
                                                     </TableCell>
                                                     <TableCell>
                                                         {row.place}
+                                                    </TableCell>
+                                                    <TableCell>
+                                                        {row.result ? (
+                                                            <StatusBadge
+                                                                status={
+                                                                    row.result
+                                                                        .badge
+                                                                }
+                                                            />
+                                                        ) : (
+                                                            <span className="text-muted-foreground">
+                                                                Not run yet
+                                                            </span>
+                                                        )}
                                                     </TableCell>
                                                     <TableCell>
                                                         <DropdownMenu>
@@ -303,7 +387,7 @@ export function AiTestCaseTable({
                         })}
                         {groups.length === 0 && (
                             <TableRow className="hover:bg-transparent">
-                                <TableCell colSpan={3}>
+                                <TableCell colSpan={4}>
                                     <EmptyState
                                         icon={MessageCircleQuestion}
                                         title="No cases match your search"

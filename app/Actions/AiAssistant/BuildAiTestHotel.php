@@ -92,6 +92,7 @@ class BuildAiTestHotel
         private readonly IssueBookingPreCheckInToken $issueToken,
         private readonly GuestName $guestName,
         private readonly ReservationShortCode $shortCode,
+        private readonly SetAiTestHotelChanges $setChanges,
     ) {}
 
     public function __invoke(CarbonImmutable $today, bool $teenAgeGroup = false, ?int $maxQuoteRooms = null): AiTestHotel
@@ -215,16 +216,9 @@ class BuildAiTestHotel
             'ai_openai_key' => (string) config('ai.eval_key'),
             'ai_key_status' => AiKeyStatus::Working,
             'ai_key_checked_at' => now(),
-            'ai_max_quote_rooms' => $maxQuoteRooms ?? 4,
         ])->save();
 
-        $teen = PropertyAgeGroup::query()->where('property_id', $property->id)->where('label', 'Teen');
-
-        if (! $teenAgeGroup) {
-            $teen->delete();
-        } elseif (! $teen->exists()) {
-            PropertyAgeGroup::query()->forceCreate(['property_id' => $property->id, 'label' => 'Teen', 'min_age' => 12, 'max_age' => 17]);
-        }
+        ($this->setChanges)($property, $teenAgeGroup, $maxQuoteRooms);
     }
 
     private function refreshRates(Property $property, CarbonImmutable $today): void

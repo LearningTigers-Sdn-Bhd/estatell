@@ -1,11 +1,25 @@
 import { expect, test } from 'vite-plus/test';
-import { groupCases } from './ai-test-case-groups';
+import { countResults, foldedAtFirst, groupCases } from './ai-test-case-groups';
 
-const row = (id: number, name: string, group: string) => ({
+type Result = App.Data.AiAssistant.AiTestResultData;
+
+const result = (value: string): Result => ({
+    badge: { value, label: value, tone: 'neutral' },
+    isOpen: value === 'queued' || value === 'running',
+    needsAttention: value === 'failed' || value === 'could-not-run',
+    reason: null,
+});
+const row = (
+    id: number,
+    name: string,
+    group: string,
+    last: string | null = null,
+) => ({
     id,
     name,
     group,
     place: 'Lobby',
+    result: last === null ? null : result(last),
 });
 const cases = [
     row(1, 'Breakfast', 'Facts'),
@@ -31,4 +45,28 @@ test('a search hides groups with no match and keeps the whole group for moves', 
     expect(others).toEqual([]);
     expect(facts.shown.map((shown) => shown.id)).toEqual([3]);
     expect(facts.all).toHaveLength(2);
+});
+
+test('results are counted, and a case that could not run counts as failed', () => {
+    expect(
+        countResults([
+            row(1, 'A', 'Facts', 'passed'),
+            row(2, 'B', 'Facts', 'failed'),
+            row(3, 'C', 'Facts', 'could-not-run'),
+            row(4, 'D', 'Facts', 'running'),
+            row(5, 'E', 'Facts'),
+        ]),
+    ).toEqual({ passed: 1, failed: 2, open: 1, notRun: 1 });
+});
+
+test('only a group where every case passed starts folded', () => {
+    expect(
+        foldedAtFirst([
+            row(1, 'A', 'All passed', 'passed'),
+            row(2, 'B', 'One failed', 'passed'),
+            row(3, 'C', 'One failed', 'failed'),
+            row(4, 'D', 'One new', 'passed'),
+            row(5, 'E', 'One new'),
+        ]),
+    ).toEqual(['All passed']);
 });
