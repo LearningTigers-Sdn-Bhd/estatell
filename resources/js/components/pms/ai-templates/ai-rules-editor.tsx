@@ -28,6 +28,7 @@ import type { Trigger } from '@/components/pms/ai-templates/ai-flow-triggers';
 import { toRulePayload } from '@/components/pms/ai-templates/ai-rule-payload';
 import { AiRuleReadPanel } from '@/components/pms/ai-templates/ai-rule-read-panel';
 import { AiTriggerPanel } from '@/components/pms/ai-templates/ai-trigger-panel';
+import { DiscardChangesDialog } from '@/components/pms/discard-changes-dialog';
 import { FullScreenButton } from '@/components/pms/grid/full-screen-button';
 import { PageHeader } from '@/components/pms/page-header';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -89,7 +90,7 @@ function problemTarget(rules: Rule[], key: string): Picked | null {
 
 /**
  * The AI rules editor: the canvas with the ADD list and the side panels, Save draft, Publish with its problems, and the
- * confirms for deleting a rule, publishing, someone else's save and leaving with unsaved changes. The page says what is
+ * confirms for deleting a rule, discarding edits, publishing, someone else's save and leaving with unsaved changes. The page says what is
  * edited, through the URLs and texts it passes. Give it the draft's `updatedAt` as its `key`, so a new save starts it again
  * from the server's rules. Full screen is a layer over the window (z-40), so dialogs, menus and toasts still show above
  * it, as in the blog editor. See docs/35-ai-assistant/08-ai-templates-admin.md#editing-and-saving.
@@ -159,6 +160,7 @@ export function AiRulesEditor({
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [savedFirst, setSavedFirst] = useState<string | null>(null);
     const [ruleToDelete, setRuleToDelete] = useState<Rule | null>(null);
+    const [confirmingDiscard, setConfirmingDiscard] = useState(false);
     const [confirmingPublish, setConfirmingPublish] = useState(false);
     const [publishing, setPublishing] = useState(false);
     const [publishProblems, setPublishProblems] = useState<
@@ -334,6 +336,13 @@ export function AiRulesEditor({
         );
     }
 
+    /** Back to the rules as last saved. Nothing is sent. */
+    function discard() {
+        changeOrder(savedRules);
+        setPicked(null);
+        setConfirmingDiscard(false);
+    }
+
     function publishDraft() {
         if (!publish) {
             return;
@@ -375,14 +384,27 @@ export function AiRulesEditor({
         <>
             {toolbar?.(dirty)}
             {dirty ? (
-                <Button onClick={save} disabled={saving} focusableWhenDisabled>
-                    {saving ? (
-                        <Spinner data-icon="inline-start" />
-                    ) : (
-                        <Save data-icon="inline-start" />
-                    )}
-                    Save draft
-                </Button>
+                <>
+                    <Button
+                        variant="outline"
+                        onClick={() => setConfirmingDiscard(true)}
+                        disabled={saving}
+                    >
+                        Cancel
+                    </Button>
+                    <Button
+                        onClick={save}
+                        disabled={saving}
+                        focusableWhenDisabled
+                    >
+                        {saving ? (
+                            <Spinner data-icon="inline-start" />
+                        ) : (
+                            <Save data-icon="inline-start" />
+                        )}
+                        Save draft
+                    </Button>
+                </>
             ) : (
                 canPublish &&
                 publish && (
@@ -693,6 +715,13 @@ export function AiRulesEditor({
                     </AlertDialogContent>
                 )}
             </AlertDialog>
+
+            <DiscardChangesDialog
+                open={confirmingDiscard}
+                onOpenChange={setConfirmingDiscard}
+                title="Discard your unsaved changes?"
+                onDiscard={discard}
+            />
 
             <AlertDialog
                 open={confirmingPublish}
