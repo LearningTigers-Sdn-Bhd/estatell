@@ -1,5 +1,5 @@
-import { Lock, Plus, Trash2 } from 'lucide-react';
-import { useEffect, useRef } from 'react';
+import { Lock, Pencil, Plus, Trash2 } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { AiFirstBlockMenu } from '@/components/pms/ai-templates/ai-first-block-menu';
 import type { AddableKind } from '@/components/pms/ai-templates/ai-flow-edit';
 import {
@@ -23,82 +23,100 @@ type Rule = App.Data.AiAssistant.AiRuleCanvasData;
 
 type RowErrors = { rule?: string; question?: string };
 
-type RowProps = {
-    rule: Rule;
-    isPicked: boolean;
-    canLock: boolean;
-    errors: RowErrors;
-    onPick: () => void;
-    onChange: (changes: { question?: string; isLocked?: boolean }) => void;
-    onDelete: () => void;
-};
-
-/** A From template rule on a property: its text and source, with nothing to change. */
-function FrozenRuleRow({
+/**
+ * A rule to read: its question or first block, and its lock or source. A click picks it, which opens it for editing. A
+ * From template rule on a property stays like this, as it changes only on its template.
+ */
+function ViewRuleRow({
     rule,
     isPicked,
+    frozen,
+    takesFocus,
+    errors,
     onPick,
 }: {
     rule: Rule;
     isPicked: boolean;
+    frozen: boolean;
+    /** It was just closed with Done, so the keyboard stays on it. */
+    takesFocus: boolean;
+    errors: RowErrors;
     onPick: () => void;
 }) {
+    const error = errors.question ?? errors.rule;
+
     return (
         <li>
             <button
                 type="button"
+                autoFocus={takesFocus}
                 onClick={onPick}
                 className={cn(
-                    'flex w-full flex-col items-start gap-2 rounded-lg border bg-muted p-3 text-left',
-                    isPicked && 'ring-2 ring-ring',
+                    'flex w-full flex-col items-start gap-2 p-3 text-left text-sm outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset',
+                    isPicked && 'bg-muted',
                 )}
             >
-                <span className="text-sm font-medium break-words">
-                    {ruleLabel(rule)}
+                <span className="flex w-full items-start justify-between gap-2">
+                    <span className="min-w-0 font-medium break-words">
+                        {ruleLabel(rule)}
+                    </span>
+                    {!frozen && (
+                        <span className="flex shrink-0 items-center gap-1.5 pt-0.5 text-muted-foreground">
+                            {rule.isLocked && (
+                                <Lock
+                                    aria-label="Locked rule"
+                                    className="size-3.5"
+                                />
+                            )}
+                            <Pencil aria-hidden className="size-3.5" />
+                        </span>
+                    )}
                 </span>
-                {rule.source && (
+                {frozen && rule.source && (
                     <StatusBadge
                         status={rule.source}
                         icon={rule.isLocked ? Lock : undefined}
                     />
                 )}
+                {error && <span className="text-destructive">{error}</span>}
             </button>
         </li>
     );
 }
 
-function TriggerRuleRow({
+/** The picked rule, open for editing until Done or until another rule is picked. */
+function EditRuleRow({
     rule,
-    isPicked,
     canLock,
     errors,
-    onPick,
     onChange,
     onDelete,
-}: RowProps) {
+    onDone,
+}: {
+    rule: Rule;
+    canLock: boolean;
+    errors: RowErrors;
+    onChange: (changes: { question?: string; isLocked?: boolean }) => void;
+    onDelete: () => void;
+    onDone: () => void;
+}) {
     const row = useRef<HTMLLIElement>(null);
     const question = useRef<HTMLTextAreaElement>(null);
     const label = ruleLabel(rule);
     const questionId = `ai-rule-question-${rule.key}`;
     const lockId = `ai-rule-lock-${rule.key}`;
 
-    // Picked from the canvas, a publish problem or "Add question": show the row and put the cursor in its question.
+    // Opened from the list, the canvas, a publish problem or "Add question": show it, with the cursor in its question.
     useEffect(() => {
-        if (isPicked && !row.current?.contains(document.activeElement)) {
-            row.current?.scrollIntoView({ block: 'nearest' });
-            question.current?.focus();
-        }
-    }, [isPicked]);
+        row.current?.scrollIntoView({ block: 'nearest' });
+        (question.current ?? row.current)?.focus();
+    }, []);
 
     return (
         <li
             ref={row}
-            onFocus={onPick}
-            onClick={onPick}
-            className={cn(
-                'flex flex-col gap-2 rounded-lg border p-3',
-                isPicked && 'ring-2 ring-ring',
-            )}
+            tabIndex={-1}
+            className="flex flex-col gap-2 p-3 outline-none"
         >
             {rule.trigger === 'when' ? (
                 <Field data-invalid={!!errors.question}>
@@ -149,13 +167,16 @@ function TriggerRuleRow({
                 >
                     <Trash2 />
                 </Button>
+                <Button variant="outline" size="sm" onClick={onDone}>
+                    Done
+                </Button>
             </div>
         </li>
     );
 }
 
 /**
- * The side panel of a trigger: its rules in prompt order, each with its question (on WHEN), lock and delete, and
+ * The side panel of a trigger: its rules in prompt order as one list, with the picked one open for editing, and
  * the line of the picked rule. See docs/35-ai-assistant/08-ai-templates-admin.md#editing-and-saving.
  */
 export function AiTriggerPanel({
@@ -183,7 +204,8 @@ export function AiTriggerPanel({
     canLock?: boolean;
     /** Errors of a refused save for one rule. */
     errorsFor: (rule: Rule) => RowErrors;
-    onPickRule: (key: string) => void;
+    /** Opens a rule, or closes the open one with null. */
+    onPickRule: (key: string | null) => void;
     /** A new rule with this first block, or a new question, which starts without one. */
     onAdd: (kind: AddableKind | null) => void;
     onChange: (
@@ -194,6 +216,7 @@ export function AiTriggerPanel({
 }) {
     const rows = rulesOf(rules, trigger);
     const pickedRule = rows.find((rule) => rule.key === pickedRuleKey);
+    const [doneKey, setDoneKey] = useState<string | null>(null);
 
     return (
         <aside className="flex w-80 shrink-0 flex-col border-l">
@@ -219,27 +242,33 @@ export function AiTriggerPanel({
                                 ? 'Properties use a locked rule as it is and cannot change it.'
                                 : 'From template rules change only on the template.'}
                         </p>
-                        <ol className="flex flex-col gap-2">
+                        <ol className="flex flex-col divide-y overflow-hidden rounded-lg border">
                             {rows.map((rule) =>
-                                isFrozen(rule) ? (
-                                    <FrozenRuleRow
+                                rule.key === pickedRuleKey &&
+                                !isFrozen(rule) ? (
+                                    <EditRuleRow
                                         key={rule.key}
                                         rule={rule}
-                                        isPicked={rule.key === pickedRuleKey}
-                                        onPick={() => onPickRule(rule.key)}
-                                    />
-                                ) : (
-                                    <TriggerRuleRow
-                                        key={rule.key}
-                                        rule={rule}
-                                        isPicked={rule.key === pickedRuleKey}
                                         canLock={canLock}
                                         errors={errorsFor(rule)}
-                                        onPick={() => onPickRule(rule.key)}
                                         onChange={(changes) =>
                                             onChange(rule.key, changes)
                                         }
                                         onDelete={() => onDelete(rule)}
+                                        onDone={() => {
+                                            setDoneKey(rule.key);
+                                            onPickRule(null);
+                                        }}
+                                    />
+                                ) : (
+                                    <ViewRuleRow
+                                        key={rule.key}
+                                        rule={rule}
+                                        isPicked={rule.key === pickedRuleKey}
+                                        frozen={isFrozen(rule)}
+                                        takesFocus={rule.key === doneKey}
+                                        errors={errorsFor(rule)}
+                                        onPick={() => onPickRule(rule.key)}
                                     />
                                 ),
                             )}
