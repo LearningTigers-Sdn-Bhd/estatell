@@ -45,6 +45,7 @@ class MoveUnitStay
                 $newArrival = CarbonImmutable::instance($arrival)->startOfDay();
                 $newDeparture = CarbonImmutable::instance($departure)->startOfDay();
                 $keepsRoom = $this->keepsRoom($locked, $target);
+                $stayEffects = null;
 
                 if (! $newArrival->equalTo($locked->arrival_date->startOfDay()) || ! $newDeparture->equalTo($locked->departure_date->startOfDay())) {
                     $dates = ($this->changeUnitDates)($actor, $locked, $newArrival, $newDeparture, restrictionOverrideReason: $restrictionOverrideReason);
@@ -52,6 +53,8 @@ class MoveUnitStay
                     if ($dates->isRefused()) {
                         throw new MoveUnitStayRefused(AssignmentResult::refused((string) $dates->refusal));
                     }
+
+                    $stayEffects = $dates->stayEffects;
                 }
 
                 $moveReason = trim((string) $reason);
@@ -66,7 +69,7 @@ class MoveUnitStay
                     throw new MoveUnitStayRefused($moved);
                 }
 
-                return AssignmentResult::assigned();
+                return AssignmentResult::assigned($stayEffects);
             });
         } catch (MoveUnitStayRefused $refused) {
             return $refused->result;

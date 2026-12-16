@@ -112,6 +112,7 @@ class UnitStayResult
         /** @var list<string> */
         public readonly array $rooms = [],
         public readonly ?string $fee = null,
+        public readonly ?StayChangeEffects $stayEffects = null,
     ) {}
 
     /**
@@ -131,6 +132,15 @@ class UnitStayResult
     public static function refused(string $refusal, array $rooms = []): self
     {
         return new self(null, $refusal, $rooms);
+    }
+
+    /**
+     * The same result with what a shorter stay did to facility bookings and dated add-ons, for the check-out toast
+     * (`EarlyCheckOut`, `CheckOutAsDayUse`).
+     */
+    public function withStayEffects(StayChangeEffects $stayEffects): self
+    {
+        return new self($this->unit, $this->refusal, $this->rooms, $this->fee, $stayEffects);
     }
 
     public function isRefused(): bool

@@ -3,6 +3,7 @@
 namespace App\Actions\FrontDesk;
 
 use App\Actions\Boats\SyncBoatTripsToStay;
+use App\Actions\Facilities\MoveFacilityBookingsWithStay;
 use App\Actions\Reservations\SyncReservationStatus;
 use App\Actions\Transfers\SyncTransfersToStay;
 use App\Actions\Webhooks\TriggerWebhook;
@@ -26,6 +27,7 @@ use App\Services\Packages\PackageStayDates;
 use App\Services\Rates\RateQuoteRequest;
 use App\Services\Rates\RateQuoteService;
 use App\Services\Rates\RestrictionCheck;
+use App\Services\Reservations\StayChoiceCheck;
 use Brick\Money\Money;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
@@ -47,6 +49,9 @@ class ChangeUnitDates
         private SyncTransfersToStay $syncTransfersToStay,
         private ArrivedEarlier $arrivedEarlier,
         private PackageStayDates $packageStayDates,
+        private MoveFacilityBookingsWithStay $moveFacilityBookings,
+        private ShiftAddOnsWithStay $shiftAddOnsWithStay,
+        private StayChoiceCheck $stayChoiceCheck,
     ) {}
 
     /**
@@ -63,7 +68,13 @@ class ChangeUnitDates
      * stretch only (so a long-stay discount does not reach the old nights), and they try to keep the room or bed of
      * the neighbouring night when it is free (`unassignedNights` counts those that could not). When no old night stays,
      * the neighbour is the nearest night of the old stay, so a stay moved to other dates keeps its room. Each nightly add-on
-     * gets rows for the new nights (`AddNightlyAddOnRows`).
+     * gets rows for the new nights (`AddNightlyAddOnRows`). When the arrival moves, the reservation's facility bookings and the
+     * unit's dated add-ons move with it, and those after a shorter stay are cancelled or removed
+     * (`MoveFacilityBookingsWithStay`, `ShiftAddOnsWithStay`). A guest who came earlier keeps them on their dates.
+     * `$choices` are what staff picked in the form in place of that (`StayChoices`). They are checked
+     * (`StayChoiceCheck`) with the reservation's bookings and facilities locked, before the first write, and a refusal
+     * (`stay_choice_refused`) comes with `choiceRefusal`, which names the booking or add-on. `ChangeGroupDates` checks
+     * them for all its units first.
      *
      * A shorter departure runs `ProcessEarlyDeparture`: the removal of the unused nights, and the early departure policy
      * fee (`$doNotCharge`, `$reason` and `$expectedFee` work as in `CancelUnit`) only for a CheckedIn unit. A Confirmed
@@ -83,8 +94,28 @@ class ChangeUnitDates
         ?string $expectedFee = null,
         ?string $restrictionOverrideReason = null,
         bool $allowArrivedEarlier = false,
+        ?StayChoices $choices = null,
     ): StayDatesResult {
-        return DB::transaction(function () use ($actor, $unit, $arrival, $departure, $doNotCharge, $reason, $expectedFee, $restrictionOverrideReason, $allowArrivedEarlier): StayDatesResult {
+        try {
+            return $this->change($actor, $unit, $arrival, $departure, $doNotCharge, $reason, $expectedFee, $restrictionOverrideReason, $allowArrivedEarlier, $choices);
+        } catch (StayDatesRefused $refused) {
+            return $refused->result;
+        }
+    }
+
+    private function change(
+        ?User $actor,
+        ReservationUnit $unit,
+        CarbonInterface $arrival,
+        CarbonInterface $departure,
+        bool $doNotCharge,
+        ?string $reason,
+        ?string $expectedFee,
+        ?string $restrictionOverrideReason,
+        bool $allowArrivedEarlier,
+        ?StayChoices $choices,
+    ): StayDatesResult {
+        return DB::transaction(function () use ($actor, $unit, $arrival, $departure, $doNotCharge, $reason, $expectedFee, $restrictionOverrideReason, $allowArrivedEarlier, $choices): StayDatesResult {
             $locked = ReservationUnit::query()->lockForUpdate()->findOrFail($unit->id);
 
             if (! in_array($locked->status, [UnitStatus::Confirmed, UnitStatus::CheckedIn], true)) {
@@ -222,12 +253,27 @@ class ChangeUnitDates
             $previousNights = $locked->nights()->orderBy('date')->get();
             $fee = '0.00';
             $feeCharged = false;
+            // A guest who came earlier keeps what they booked: only a stay moved to other dates takes it along.
+            $followArrival = $template === null;
+
+            if ($choices !== null && ! $choices->isChecked()) {
+                $this->moveFacilityBookings->lock($locked->reservation_id);
+                $refusal = $this->stayChoiceCheck->refusal($locked->reservation_id, [[$locked, $newArrival, $newDeparture]], $businessDate, $followArrival, $choices);
+
+                if ($refusal !== null) {
+                    return StayDatesResult::refusedChoice($refusal);
+                }
+            }
+
+            // The add-ons move before the rows outside the new dates are removed. An in-house unit's early departure can
+            // still be refused: the refusal is thrown, so the moves roll back.
+            $addOns = ($this->shiftAddOnsWithStay)($locked, $newArrival, $newDeparture, $businessDate, $followArrival, $choices);
 
             if ($newDeparture->lt($oldDeparture)) {
                 $early = ($this->processEarlyDeparture)($actor, $locked, $newDeparture, $doNotCharge, $reason, $expectedFee, $locked->status === UnitStatus::CheckedIn, $newArrival);
 
                 if ($early->isRefused()) {
-                    return $early;
+                    throw new StayDatesRefused($early);
                 }
 
                 $fee = $early->fee;
@@ -242,6 +288,10 @@ class ChangeUnitDates
             ($this->syncBoatTripsToStay)($locked, $oldArrival->toDateString(), $oldDeparture->toDateString());
             ($this->syncTransfersToStay)($locked);
             event(ReservationChanged::forUnit($locked, $previousArrival, $previousDeparture));
+            $stayEffects = new StayChangeEffects(
+                ($this->moveFacilityBookings)($actor, $locked, $oldArrival->toDateString(), $oldDeparture->toDateString(), $businessDate, $followArrival, $choices),
+                $addOns,
+            );
 
             $unassigned = $this->addNights($locked, $roomType, $addedNights, $prices, $previousNights, $template);
 
@@ -273,6 +323,9 @@ class ChangeUnitDates
                     'restriction_override_reason' => ($quotedNights !== [] || ($package->extraDates ?? []) !== []) && filled($restrictionOverrideReason) ? trim((string) $restrictionOverrideReason) : null,
                     'extra_night_rate_plan_id' => $package?->extraPlan?->id,
                     'unassigned_nights' => $unassigned,
+                    'add_ons_moved' => $addOns->moved,
+                    'add_ons_kept' => $addOns->kept,
+                    'add_ons_removed' => $addOns->removed,
                     'business_date' => $businessDate->toDateString(),
                 ])
                 ->log('Unit dates changed');
@@ -283,7 +336,7 @@ class ChangeUnitDates
 
             app(TriggerWebhook::class)(WebhookEvent::BookingUpdated, $locked->property_id, Reservation::class, $locked->reservation_id);
 
-            return StayDatesResult::done($locked, $fee, $feeCharged, $previousTotal, $newTotal, $unassigned);
+            return StayDatesResult::done($locked, $fee, $feeCharged, $previousTotal, $newTotal, $unassigned, $stayEffects);
         });
     }
 
