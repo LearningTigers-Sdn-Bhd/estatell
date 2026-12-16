@@ -11,6 +11,7 @@ it('writes each date token', function (string $today, string $text, string $expe
     'short' => ['2026-10-14', '{in 52 days:short}', '5 dec'],
     'the day only' => ['2026-10-14', '{in 19 days:day}', '2'],
     'the month only' => ['2026-10-14', 'Early {in 19 days:month}', 'Early November'],
+    'the year only' => ['2026-12-16', '{in 52 days:year}', '2027'],
     'chinese' => ['2026-10-14', '{in 19 days:zh}入住', '2026年11月2号入住'],
     'a range' => ['2026-10-14', 'from {in 19 to 21 days} for 2', 'from 2 to 4 November 2026 for 2'],
     'a range with no year' => ['2026-10-14', '{in 29 to 31 days:no-year}', '12 to 14 November'],

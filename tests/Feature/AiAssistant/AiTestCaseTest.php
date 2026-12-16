@@ -27,6 +27,8 @@ beforeEach(function () {
     $this->admin = User::factory()->admin()->create(['name' => 'Aina']);
     $this->actingAs($this->admin);
     $this->template = AiTemplate::factory()->create(['name' => 'Resort']);
+    // A migration gives Default its own cases.
+    AiTestCase::query()->delete();
 });
 
 /**

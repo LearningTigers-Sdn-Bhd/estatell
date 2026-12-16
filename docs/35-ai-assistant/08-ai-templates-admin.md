@@ -308,6 +308,10 @@ A full page, because a case has repeating rows. Route: `/admin/ai-templates/{tem
 - **+ Add another** under "Says one of" adds a row for a reply that must say two things. Each row must pass.
 - **Save** sits in the header and goes back to the Test cases tab. **Run this case** joins it with the [test runs](#running). Save follows [Editing and saving](#editing-and-saving): "Someone else saved first" and "Leave without saving?".
 
+### Default cases
+
+The migration `2026_12_16_070000_add_eval_cases_to_default_ai_template` gives Default the 72 cases of the [eval](05-eval.md), in their 15 groups. It runs once, so a deploy never undoes an admin's change. It is a fixed copy: a change on this page does not reach the Pest eval, and a change there does not reach this page. A template copied from Default gets the cases too.
+
 ### Date tokens
 
 Approved by the user on 2026-12-16. `AiTestDates` writes them, for the Pest eval too. The examples are for 14 Oct 2026.
@@ -319,13 +323,14 @@ Approved by the user on 2026-12-16. `AiTestDates` writes them, for the Pest eval
 | `{in 52 days:short}`         | 5 dec                |
 | `{in 19 days:day}`           | 2                    |
 | `{in 19 days:month}`         | November             |
+| `{in 19 days:year}`          | 2026                 |
 | `{in 19 days:zh}`            | 2026年11月2号        |
 | `{in 19 to 21 days}`         | 2 to 4 November 2026 |
 | `{in 29 to 31 days:no-year}` | 12 to 14 November    |
 | `{in 52 to 55 days:short}`   | 5-8 dec              |
 
 - Use a range token for a stay. It writes both months, and both years, when the stay crosses them: "31 January to 2 February 2027". Two single tokens with `:day` would write "31 to 2 February".
-- `:day`, `:month` and `:zh` are for one day only. A range in Malay or Chinese uses two tokens: `{in 19 days} hingga {in 21 days}`.
+- `:day`, `:month`, `:year` and `:zh` are for one day only. A range in Malay or Chinese uses two tokens: `{in 19 days} hingga {in 21 days}`.
 - Month names are English, also in a Malay message.
 - A token that is not in this table stays as it is in the text.
 

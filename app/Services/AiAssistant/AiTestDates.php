@@ -18,6 +18,7 @@ class AiTestDates
         'short' => 'j M',
         'day' => 'j',
         'month' => 'F',
+        'year' => 'Y',
         'zh' => 'Y年n月j号',
     ];
 
