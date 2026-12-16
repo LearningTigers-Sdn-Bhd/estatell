@@ -42,6 +42,7 @@ class PackageBookingRefusals
             PackageBookingResult::REFUSAL_TRIP_SUPPLIERS_DIFFER => __('These lodges are different companies, so they cannot share one invoice. Book them separately.'),
             PackageBookingResult::REFUSAL_TRIP_INVOICE_ISSUED => __('The trip invoice is issued. Reopen it on the Trip card before you add a stay.'),
             PackageBookingResult::REFUSAL_RESERVATION_NOT_LIVE => __('This booking has no live rooms to copy. Book the stay as a new trip.'),
+            PackageBookingResult::REFUSAL_ROOM_TOO_SMALL => __('The guests do not fit in one room of this type. Pick a bigger room type, or book the stay as a new trip.'),
             BookingResult::REFUSAL_REASON_REQUIRED => $result->legIndex === null ? __('Say why the package price changed.') : __('Say why the price changed.'),
             default => (string) (current($this->reservationRefusals->errors((string) $result->refusal, $booking?->date, false)) ?: __('The package could not be booked.')),
         };

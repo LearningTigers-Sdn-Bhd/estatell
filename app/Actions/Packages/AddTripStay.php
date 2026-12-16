@@ -12,6 +12,7 @@ use App\Enums\BookingSourceType;
 use App\Enums\PackageStayRole;
 use App\Enums\PricingBasis;
 use App\Enums\ReservationStatus;
+use App\Enums\SellUnit;
 use App\Enums\UnitStatus;
 use App\Models\BookingSource;
 use App\Models\PackageExternalLeg;
@@ -24,6 +25,7 @@ use App\Models\ReservationUnit;
 use App\Models\RoomType;
 use App\Models\Trip;
 use App\Models\User;
+use App\Services\Packages\AddTripStayOptions;
 use App\Services\Packages\TripGuests;
 use App\Services\Packages\TripLodges;
 use Carbon\CarbonImmutable;
@@ -50,13 +52,13 @@ class AddTripStay
      * Refuses, writing nothing: a reservation with no live room (`reservation_not_live`); a lodge outside the group or
      * one where the actor has no `reservations.manage` (`partner_access_denied`); a plan that is archived, complimentary,
      * day use or of another lodge (`stay_plan_invalid`); dates that overlap another live stay of the trip (`legs_overlap`);
-     * a lodge of another company than the trip's paid stays (`trip_suppliers_differ`); another lodge with no Direct source
+     * a lodge of another company than the trip's paid stays (`trip_suppliers_differ`); a party (`AddTripStayOptions::parties`) with more adults or children than one room of the picked room type takes (`trip_room_too_small`); another lodge with no Direct source
      * (`partner_source_missing`); and any refusal of `CreateBooking`. Logs `trip.stay_added` on the lead.
      * See docs/09-packages/04-cross-property-packages.md#add-stay-to-trip.
      */
     public function __invoke(User $actor, Property $property, Reservation $reservation, AddTripStayData $data): PackageBookingResult
     {
-        $reservation->loadMissing(['packageStay', 'units.childAges', 'remarks']);
+        $reservation->loadMissing(['packageStay', 'units.childAges', 'units.roomType', 'remarks']);
         $rooms = $reservation->units->filter(fn (ReservationUnit $unit): bool => $unit->status->holdsInventory())->sortBy('id')->values();
 
         if ($reservation->status === ReservationStatus::Cancelled || $rooms->isEmpty()) {
@@ -117,6 +119,10 @@ class AddTripStay
             return PackageBookingResult::refused(PackageBookingResult::REFUSAL_PARTNER_SOURCE_MISSING);
         }
 
+        if ($this->tooSmall($lodge, $rooms, $data)) {
+            return PackageBookingResult::refused(PackageBookingResult::REFUSAL_ROOM_TOO_SMALL);
+        }
+
         $units = $this->units($lodge, $plan, $rooms, $data);
 
         try {
@@ -173,8 +179,25 @@ class AddTripStay
     }
 
     /**
-     * The new stay's units: each live room of the reservation, with its adults and children, on the picked room type.
-     * A room type sold by the bed books a bed for each guest.
+     * Whether a party does not fit one room of the picked room type: more adults or children than it takes. A room type
+     * sold by the bed books a bed for each guest, so it always fits.
+     *
+     * @param  Collection<int, ReservationUnit>  $rooms
+     */
+    private function tooSmall(Property $lodge, Collection $rooms, AddTripStayData $data): bool
+    {
+        $roomType = RoomType::query()->where('property_id', $lodge->id)->find($data->roomTypeId);
+
+        return $roomType !== null && $roomType->sell_unit !== SellUnit::Bed && array_any(
+            AddTripStayOptions::parties($rooms),
+            fn (array $party): bool => $party['adults'] > $roomType->max_adults || count($party['childAges']) > $roomType->max_children,
+        );
+    }
+
+    /**
+     * The new stay's units: each party of the reservation's live units (`AddTripStayOptions::parties`: each room, and
+     * its dorm beds as one party), with its adults and children, on the picked room type. A room type sold by the bed
+     * books a bed for each guest.
      *
      * @param  Collection<int, ReservationUnit>  $rooms
      * @return list<NewUnitData>
@@ -184,10 +207,8 @@ class AddTripStay
         $roomType = RoomType::query()->where('property_id', $lodge->id)->find($data->roomTypeId);
         $units = [];
 
-        foreach ($rooms as $room) {
-            $ages = array_values(array_map(intval(...), $room->childAges->pluck('age')->all()));
-
-            foreach (PackageLineInputData::forRoom($roomType, $data->roomTypeId, $room->adults, $ages) as $line) {
+        foreach (AddTripStayOptions::parties($rooms) as $party) {
+            foreach (PackageLineInputData::forRoom($roomType, $data->roomTypeId, $party['adults'], $party['childAges']) as $line) {
                 for ($bed = 0; $bed < max(1, $line->beds); $bed++) {
                     $units[] = new NewUnitData(
                         roomTypeId: $line->roomTypeId,

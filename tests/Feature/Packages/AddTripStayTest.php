@@ -8,9 +8,15 @@ use App\Data\Reservations\NewBookingData;
 use App\Data\Reservations\NewBookingGuestData;
 use App\Data\Reservations\NewUnitData;
 use App\Enums\PackageStayRole;
+use App\Enums\SellUnit;
+use App\Models\Bed;
 use App\Models\PackageStay;
+use App\Models\Rate;
 use App\Models\Reservation;
+use App\Models\Room;
+use App\Models\RoomType;
 use App\Models\Trip;
+use App\Services\Packages\AddTripStayOptions;
 use App\Services\Packages\ReservationPackage;
 use Carbon\CarbonImmutable;
 use Database\Factories\BookingSourceFactory;
@@ -125,4 +131,53 @@ test('the reservation page adds a stay and shows a refusal on the dialog', funct
         ->assertRedirect();
 
     expect(PackageStay::query()->count())->toBe(3);
+});
+
+test('a family booked in dorm beds is one party: a room type sold by the room gets one room for all of them', function () {
+    $setup = tripSetup();
+    $sepilok = $setup['sepilok'];
+    $dorm = RoomType::factory()->for($sepilok)->create(['sell_unit' => SellUnit::Bed, 'max_children' => 1]);
+    Bed::factory()->count(4)->create(['room_id' => Room::factory()->for($sepilok)->create(['room_type_id' => $dorm->id])->id]);
+    $setup['roomRate']->roomTypes()->attach($dorm);
+    foreach (['2026-10-21', '2026-10-23'] as $date) {
+        Rate::factory()->create(['rate_plan_id' => $setup['roomRate']->id, 'room_type_id' => $dorm->id, 'date' => $date, 'amount' => '80.00']);
+    }
+
+    $setup['roomTypes']['sepilok']->forceFill(['max_children' => 2])->save();
+    $bed = fn (int $adults, array $childAges = []): NewUnitData => new NewUnitData(roomTypeId: $dorm->id, ratePlanId: $setup['roomRate']->id, arrivalDate: CarbonImmutable::parse('2026-10-21'), departureDate: CarbonImmutable::parse('2026-10-22'), adults: $adults, childAges: $childAges);
+    $beds = app(CreateBooking::class)($setup['manager'], $sepilok, new NewBookingData(
+        bookingSource: BookingSourceFactory::directFor($sepilok->id),
+        units: [$bed(1), $bed(1), $bed(0, [8])],
+        guests: [new NewBookingGuestData(profile: ['full_name' => 'Anna Weber', 'nationality_code' => 'DE'], unitIndex: 0)],
+    ))->reservation;
+
+    $options = app(AddTripStayOptions::class)->for($setup['manager'], $sepilok, $beds);
+    $result = addStay($setup, $beds, 'sepilok', $setup['roomRate']->id, '2026-10-22', '2026-10-23');
+
+    expect($options->rooms)->toBe([['adults' => 2, 'childAges' => [8]]])
+        ->and($result->isRefused())->toBeFalse()
+        ->and($result->stays[0]->units()->get()->map(fn ($unit) => [$unit->adults, $unit->children])->all())->toBe([[2, 1]]);
+
+    $dormAgain = app(AddTripStay::class)($setup['manager'], $sepilok, $beds->fresh(), new AddTripStayData(
+        propertyId: $sepilok->id,
+        ratePlanId: $setup['roomRate']->id,
+        roomTypeId: $dorm->id,
+        arrivalDate: CarbonImmutable::parse('2026-10-23'),
+        departureDate: CarbonImmutable::parse('2026-10-24'),
+    ));
+
+    expect($dormAgain->isRefused())->toBeFalse()
+        ->and($dormAgain->stays[0]->units()->orderBy('id')->get()->map(fn ($unit) => [$unit->adults, $unit->children])->all())->toBe([[1, 0], [1, 0], [0, 1]]);
+});
+
+test('adding a stay is refused, writing nothing, when the party does not fit one room of the picked room type', function () {
+    $setup = tripSetup();
+    $lead = bookTrip($setup, tripData($setup))->lead;
+    $setup['roomTypes']['kinabatangan']->forceFill(['max_adults' => 1])->save();
+    $before = Reservation::query()->count();
+
+    $result = addStay($setup, $lead, 'kinabatangan', $setup['tk02']->id, '2026-10-24', '2026-10-26');
+
+    expect($result->refusal)->toBe(PackageBookingResult::REFUSAL_ROOM_TOO_SMALL)
+        ->and(Reservation::query()->count())->toBe($before);
 });

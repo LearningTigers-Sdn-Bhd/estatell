@@ -40,6 +40,8 @@ class PackageBookingResult
 
     public const string REFUSAL_TRIP_INVOICE_ISSUED = 'trip_invoice_issued';
 
+    public const string REFUSAL_ROOM_TOO_SMALL = 'trip_room_too_small';
+
     /**
      * @param  list<Reservation>  $partners
      * @param  list<Reservation>  $stays
