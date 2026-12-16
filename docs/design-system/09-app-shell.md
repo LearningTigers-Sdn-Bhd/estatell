@@ -178,13 +178,13 @@ Front desk staff must always know which business date they are posting to. After
 - Labels are plain words. Section names match the table above.
 - Admin pages use `layouts/admin-layout.tsx` with `AdminSidebar`. Its groups come from `App\Navigation\AdminNavigation`, shared as `adminNavigation` (a list of `NavGroupData`) with admins only (null for staff). Group labels are plain, never collapsible:
 
-    | Group        | Items                                        |
-    | ------------ | -------------------------------------------- |
-    | Overview     | Dashboard                                    |
-    | Business     | Properties, Partners, Commissions, Enquiries |
-    | Content      | Amenities, Nearby places, Website templates  |
-    | Integrations | Channels, Webhooks                           |
-    | System       | Settings, Mail log, Sign-in log, Horizon     |
+    | Group        | Items                                                           |
+    | ------------ | --------------------------------------------------------------- |
+    | Overview     | Dashboard                                                       |
+    | Business     | Properties, Partners, Commissions, Enquiries                    |
+    | Content      | Amenities, Nearby places, Blog, Website templates, AI templates |
+    | Integrations | Channels, Webhooks                                              |
+    | System       | Settings, Mail log, Sign-in log, Horizon                        |
 
 - Items marked `external` (Horizon) show in the sidebar footer and open in a new tab. The ⌘K palette lists admin pages as `Admin › {group}`. The admin two-factor banner lives in this layout and remains available in the account shell.
 

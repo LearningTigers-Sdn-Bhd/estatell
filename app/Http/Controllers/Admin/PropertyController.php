@@ -16,12 +16,14 @@ use App\Enums\AiScope;
 use App\Enums\OwnerSetupMethod;
 use App\Enums\PropertyStatus;
 use App\Enums\PropertyType;
+use App\Features\AiAssistant;
 use App\Features\ChannelManager;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\CreatePropertyForOwnerRequest;
 use App\Models\Property;
 use App\Models\User;
 use App\Services\AiAssistant\AiScopes;
+use App\Services\AiAssistant\PropertyAiRulesCanvas;
 use App\Services\Channels\ChannelOtaOverview;
 use App\Services\Channels\ChannelStructurePreview;
 use App\Services\Channels\ChannelSyncProgress;
@@ -165,6 +167,19 @@ class PropertyController extends Controller
     }
 
     /**
+     * Property page, AI rules tab: the rules the property's guests get, read only. Shown only while the AI assistant is
+     * on. See docs/35-ai-assistant/08-ai-templates-admin.md#property-page.
+     */
+    public function aiRules(Property $property, PropertyAiRulesCanvas $aiRulesCanvas): Response
+    {
+        abort_unless(Feature::for($property)->active(AiAssistant::class), 404);
+
+        return $this->renderTab($property, 'ai-rules', [
+            'aiRules' => $aiRulesCanvas->forProperty($property),
+        ]);
+    }
+
+    /**
      * Property page, Commissions tab: each service's charging period and the history.
      * See docs/30-commission-fees/05-platform-pages.md#property-commissions-tab.
      */
@@ -189,7 +204,7 @@ class PropertyController extends Controller
     /**
      * Each tab has its own URL, so the open tab survives a refresh. Only the open tab's data is sent.
      *
-     * @param  'overview'|'staff'|'features'|'ota-lists'|'channels'|'commissions'|'chat-api'|'emails'  $tab
+     * @param  'overview'|'staff'|'features'|'ota-lists'|'channels'|'commissions'|'chat-api'|'ai-rules'|'emails'  $tab
      * @param  array<string, mixed>  $tabProps
      */
     private function renderTab(Property $property, string $tab, array $tabProps = []): Response
@@ -201,6 +216,7 @@ class PropertyController extends Controller
             'tab' => $tab,
             'channelManagerOn' => Feature::for($property)->active(ChannelManager::class),
             'chatApiOn' => app(AiScopes::class)->isAllowed($property, AiScope::Api),
+            'aiRulesOn' => Feature::for($property)->active(AiAssistant::class),
             'partnerOptions' => $property->partner_id === null ? app(PartnerDirectory::class)->moveOptions() : [],
             ...$tabProps,
         ]);

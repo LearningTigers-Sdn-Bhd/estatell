@@ -37,6 +37,40 @@ enum AiPlace: string
     }
 
     /**
+     * The places an AI template is previewed and tested in. The rules are the same on every chat channel, so the app
+     * channels share Chat API. The booking website joins when it is no longer experimental.
+     *
+     * @return list<self>
+     */
+    public static function templatePlaces(): array
+    {
+        return [self::ConciergeLobby, self::ConciergeStay, self::Api];
+    }
+
+    /**
+     * The name of a template place on the Test cases tab. Chat API is tested as a WhatsApp chat.
+     */
+    public function testLabel(): string
+    {
+        return match ($this) {
+            self::ConciergeLobby => __('Lobby'),
+            self::ConciergeStay => __('Stay'),
+            self::Api => __('WhatsApp'),
+            default => $this->label(),
+        };
+    }
+
+    /**
+     * The template places for the test chat's picker.
+     *
+     * @return list<array{value: string, label: string}>
+     */
+    public static function testOptions(): array
+    {
+        return array_map(fn (self $place): array => ['value' => $place->value, 'label' => $place->testLabel()], self::templatePlaces());
+    }
+
+    /**
      * The guest places, for the AI chats inbox filter.
      *
      * @return list<array{value: string, label: string}>

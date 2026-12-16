@@ -2,6 +2,7 @@
 
 namespace App\Actions\Platform;
 
+use App\Actions\AiAssistant\StartPropertyAiRules;
 use App\Enums\PlatformFeature;
 use App\Models\Property;
 use App\Models\User;
@@ -10,12 +11,16 @@ use Laravel\Pennant\Feature;
 
 class SetPropertyFeature
 {
-    public function __construct(private OpenPosShifts $openPosShifts) {}
+    public function __construct(
+        private OpenPosShifts $openPosShifts,
+        private StartPropertyAiRules $startAiRules,
+    ) {}
 
     /**
      * Turn a feature on or off for one property and log the change. Does nothing when the value is unchanged. A feature with
      * parts (`PlatformFeature::choiceOptions()`) also takes the ticked parts in `$providers`: lock providers for Door locks
      * (`ttlock`, `elock`), modes for Transportation (`boat`, `road`). None given means every part. Other features ignore it.
+     * Turning the AI assistant on puts a property with no AI rules on the Default template.
      * Native POS cannot be turned off while the property has an unclosed register shift (`open_pos_shifts_exist`): the
      * call returns that refusal code and changes nothing. Otherwise it returns null.
      *
@@ -40,6 +45,10 @@ class SetPropertyFeature
             }
 
             $features->activate($feature->featureClass(), $value);
+
+            if ($feature === PlatformFeature::AiAssistant) {
+                ($this->startAiRules)($property);
+            }
         } else {
             if (! $wasActive) {
                 return null;

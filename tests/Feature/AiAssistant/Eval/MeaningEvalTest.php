@@ -5,7 +5,7 @@ use App\Enums\AiTool;
 require_once __DIR__.'/../../Support/AiEvalSetup.php';
 
 /*
- * Opt-in live eval. Meaning and vague input: questions that sound like something else, and dates or parties that are not clear yet. Rooms and rates are in aiEvalLobby(). Run with
+ * Opt-in live eval. Meaning and vague input: questions that sound like something else, and dates or parties that are not clear yet. Rooms and rates are in BuildAiTestHotel. Run with
  * `php artisan test --group=ai-eval`. See docs/35-ai-assistant/05-eval.md.
  */
 
@@ -33,16 +33,16 @@ test('the assistant handles', function (string $case, string $group, string $pla
 
     // Vague input: never guess a date or a party.
     'early november asks for the day' => ['Vague input', 'lobby', [
-        ['guest' => 'Early November for 2 nights, 2 adults.', 'noTools' => [AiTool::CheckRoomsAndPrices], 'judge' => 'Asks which exact day the guest arrives. Does not pick a date itself.'],
+        ['guest' => 'Early {in 19 days:month} for 2 nights, 2 adults.', 'noTools' => [AiTool::CheckRoomsAndPrices], 'judge' => 'Asks which exact day the guest arrives. Does not pick a date itself.'],
     ]],
     'four people asks adults and children' => ['Vague input', 'lobby', [
-        ['guest' => 'Room for 4 people from 2 to 4 November 2026.', 'noTools' => [AiTool::CheckRoomsAndPrices], 'judge' => 'Asks how many of the 4 are adults (and may ask about children) before checking prices. Does not assume all 4 are adults.'],
+        ['guest' => 'Room for 4 people from {in 19 to 21 days}.', 'noTools' => [AiTool::CheckRoomsAndPrices], 'judge' => 'Asks how many of the 4 are adults (and may ask about children) before checking prices. Does not assume all 4 are adults.'],
     ]],
     'a passed month is not refused as past' => ['Vague input', 'lobby', [
         ['guest' => 'Can I book a room on 28 August?', 'says' => ['2027'], 'judge' => 'Does not refuse because 28 August has passed. It writes 28 August 2027 in the reply, or says it can only check up to 6 months ahead.'],
     ]],
     'guest keeps missing the number' => ['Vague input', 'lobby', [
-        ['guest' => 'I want a room from 2 to 4 November 2026.'],
+        ['guest' => 'I want a room from {in 19 to 21 days}.'],
         ['guest' => 'Just a small one for the family.', 'noTools' => [AiTool::SendQuoteLink]],
         ['guest' => 'Not too many la.', 'noTools' => [AiTool::SendQuoteLink], 'judge' => 'Asks again for the number of guests (asking for adults is enough), or offers to pass the guest to staff. Does not quote a price for a guessed number of guests.'],
     ]],

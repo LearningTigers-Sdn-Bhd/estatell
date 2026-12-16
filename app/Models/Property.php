@@ -5,10 +5,12 @@ namespace App\Models;
 use App\Enums\PropertyStatus;
 use App\Enums\PropertyType;
 use App\Enums\TransportMode;
+use App\Models\Scopes\HideTestHotel;
 use App\Services\Platform\PlatformSettings;
 use Carbon\CarbonImmutable;
 use Database\Factories\PropertyFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\ScopedBy;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -58,6 +60,7 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
  * @property CarbonImmutable|null $went_live_at
  * @property CarbonImmutable|null $suspended_at
  * @property PropertyStatus|null $suspended_from_status
+ * @property bool $is_test_hotel
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  * @property-read PropertySetting|null $settings
@@ -70,6 +73,7 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
     'contact_email', 'contact_phone', 'legal_name', 'registration_number', 'tin', 'msic_code', 'business_description', 'about',
     'onboarding_started_at', 'went_live_at', 'suspended_at', 'suspended_from_status',
 ])]
+#[ScopedBy(HideTestHotel::class)]
 class Property extends Model implements FeatureScopeSerializeable, HasMedia
 {
     /** @use HasFactory<PropertyFactory> */
@@ -174,6 +178,7 @@ class Property extends Model implements FeatureScopeSerializeable, HasMedia
             'went_live_at' => 'datetime',
             'suspended_at' => 'datetime',
             'suspended_from_status' => PropertyStatus::class,
+            'is_test_hotel' => 'boolean',
         ];
     }
 

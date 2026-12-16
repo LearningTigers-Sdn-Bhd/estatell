@@ -156,18 +156,19 @@ Composer:
 
 npm:
 
-| Package                             | Version    | Note                                                                        |
-| ----------------------------------- | ---------- | --------------------------------------------------------------------------- |
-| `@tanstack/react-table`             | 9.2        | v9 API: `useTable` + `tableFeatures`. shadcn examples use v8.               |
-| `@tanstack/react-virtual`           | 3.14       | `pms/grid` engine                                                           |
-| `date-fns`, `@date-fns/tz`          | 4.4 / 1.5  | Property time zone                                                          |
-| `signature_pad`                     | 5.1        | Registration signing                                                        |
-| `canvas-confetti`                   | 1.9        | Go-live                                                                     |
-| `@base-ui/react`                    | 1.8        | Base UI primitives for shadcn                                               |
-| `cn`, `shadcn`                      | 0.4 / 4.21 | `cn` is used by shadcn components. `shadcn` provides `shadcn/tailwind.css`. |
-| `react-day-picker`, `cmdk`          | 10.0 / 1.1 | Added by shadcn `calendar` and `command`                                    |
-| `ai`, `@ai-sdk/react`               | 7.0 / 4.0  | `useChat` for the AI assistant chat                                         |
-| `streamdown`, `use-stick-to-bottom` | 2.7 / 1.1  | Added by AI Elements `message` and `conversation`                           |
+| Package                             | Version    | Note                                                                                                                 |
+| ----------------------------------- | ---------- | -------------------------------------------------------------------------------------------------------------------- |
+| `@tanstack/react-table`             | 9.2        | v9 API: `useTable` + `tableFeatures`. shadcn examples use v8.                                                        |
+| `@tanstack/react-virtual`           | 3.14       | `pms/grid` engine                                                                                                    |
+| `date-fns`, `@date-fns/tz`          | 4.4 / 1.5  | Property time zone                                                                                                   |
+| `signature_pad`                     | 5.1        | Registration signing                                                                                                 |
+| `canvas-confetti`                   | 1.9        | Go-live                                                                                                              |
+| `@base-ui/react`                    | 1.8        | Base UI primitives for shadcn                                                                                        |
+| `cn`, `shadcn`                      | 0.4 / 4.21 | `cn` is used by shadcn components. `shadcn` provides `shadcn/tailwind.css`.                                          |
+| `react-day-picker`, `cmdk`          | 10.0 / 1.1 | Added by shadcn `calendar` and `command`                                                                             |
+| `ai`, `@ai-sdk/react`               | 7.0 / 4.0  | `useChat` for the AI assistant chat                                                                                  |
+| `streamdown`, `use-stick-to-bottom` | 2.7 / 1.1  | Added by AI Elements `message` and `conversation`                                                                    |
+| `@xyflow/react`                     | 13.0       | The AI template canvas, admin pages only. See [AI templates admin](35-ai-assistant/08-ai-templates-admin.md#editor). |
 
 TypeScript types are generated with `php artisan typescript:transform`. The generated file is committed. `composer run dev` has no watcher for it: a long-running watcher keeps the classes it loaded at start and writes stale types after a pull or branch switch. Instead the git hooks in `.githooks/` run a fresh transform: `post-merge` and `post-checkout` after a pull or branch switch, and `pre-commit` when a commit stages `app/Data`, `app/Enums` or the generated file, which stops the commit until the new types are staged. Run it yourself after editing a Data class or enum.
 

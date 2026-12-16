@@ -127,6 +127,60 @@ handoverMessage: string | null,
 defaultHandoverMessage: string,
 maxQuoteRooms: number,
 };
+export type AiPromptPartData = {
+title: string,
+source: string | null,
+text: string,
+};
+export type AiPromptPlaceData = {
+value: string,
+label: string,
+parts: App.Data.AiAssistant.AiPromptPartData[],
+rules: App.Data.AiAssistant.AiPromptRuleData[],
+};
+export type AiPromptRuleData = {
+trigger: string,
+name: string,
+isLocked: boolean,
+text: string,
+tools: App.Data.AiAssistant.AiPromptToolData[],
+leftOut: string | null,
+};
+export type AiPromptToolData = {
+value: string,
+label: string,
+};
+export type AiRuleArrowData = {
+id: number,
+fromBlockId: number | null,
+exit: string,
+toBlockId: number,
+};
+export type AiRuleBlockCanvasData = {
+id: number,
+kind: string,
+kindLabel: string,
+name: string,
+wording: string | null,
+tool: string | null,
+exits: string[],
+needs: string[],
+x: number,
+y: number,
+};
+export type AiRuleCanvasData = {
+id: number,
+key: string,
+trigger: string,
+question: string | null,
+position: number,
+isLocked: boolean,
+line: string | null,
+blocks: App.Data.AiAssistant.AiRuleBlockCanvasData[],
+arrows: App.Data.AiAssistant.AiRuleArrowData[],
+source: App.Data.Shared.BadgeData | null,
+sourceDescription: string | null,
+};
 export type AiScopeData = {
 scope: App.Enums.AiScope,
 kind: App.Enums.AiScopeKind,
@@ -136,6 +190,164 @@ allowed: boolean,
 enabled: boolean,
 available: boolean,
 note: string | null,
+};
+export type AiTemplateCanvasData = {
+id: number,
+key: string,
+name: string,
+liveNumber: number | null,
+showsDraft: boolean,
+draftUpdatedAt: string | null,
+rules: App.Data.AiAssistant.AiRuleCanvasData[],
+propertyCount: number,
+lockedChanges: number,
+testWarnings: string[],
+tools: App.Data.AiAssistant.AiToolOptionData[],
+};
+export type AiTemplateData = {
+id: number,
+key: string,
+name: string,
+isDefault: boolean,
+status: App.Data.Shared.BadgeData,
+liveNumber: number | null,
+lastPublishedOn: string | null,
+propertiesCount: number,
+transitions: {
+value: string,
+label: string,
+}[],
+deleteBlockedReason: string | null,
+};
+export type AiTemplatePreviewData = {
+id: number,
+name: string,
+liveNumber: number | null,
+showsDraft: boolean,
+ruleCount: number,
+leftOutRules: string[],
+places: App.Data.AiAssistant.AiPromptPlaceData[],
+};
+export type AiTemplateTestsData = {
+id: number,
+name: string,
+liveNumber: number | null,
+testsDraft: boolean,
+leftOutRules: string[],
+places: {
+value: string,
+label: string,
+}[],
+hasKey: boolean,
+example: string,
+cases: App.Data.AiAssistant.AiTestCaseRowData[],
+run: App.Data.AiAssistant.AiTestRunData | null,
+};
+export type AiTemplateUpdateData = {
+templateName: string,
+fromNumber: number,
+toNumber: number,
+rows: App.Data.AiAssistant.AiTemplateUpdateRowData[],
+};
+export type AiTemplateUpdateRowData = {
+key: string,
+kind: App.Data.Shared.BadgeData,
+description: string,
+label: string,
+templateLine: string | null,
+propertyLine: string | null,
+isChoice: boolean,
+ticked: boolean,
+};
+export type AiTemplateVersionRowData = {
+id: number,
+number: number,
+publishedBy: string | null,
+publishedAt: string | null,
+isLive: boolean,
+};
+export type AiTemplateVersionsData = {
+id: number,
+name: string,
+liveNumber: number | null,
+hasDraft: boolean,
+versions: App.Data.AiAssistant.AiTemplateVersionRowData[],
+};
+export type AiTestCaseData = {
+id: number | null,
+name: string,
+group: string,
+place: string,
+teenAgeGroup: boolean,
+maxQuoteRooms: number | null,
+updatedAt: string | null,
+turns: App.Data.AiAssistant.AiTestCaseTurnData[],
+};
+export type AiTestCasePageData = {
+templateId: number,
+templateName: string,
+case: App.Data.AiAssistant.AiTestCaseData,
+fromChat: boolean,
+groups: string[],
+places: App.Data.AiAssistant.AiTestPlaceData[],
+hasKey: boolean,
+isRunning: boolean,
+result: App.Data.AiAssistant.AiTestResultData | null,
+};
+export type AiTestCaseRowData = {
+id: number,
+name: string,
+group: string,
+place: string,
+result: App.Data.AiAssistant.AiTestResultData | null,
+};
+export type AiTestCaseTurnData = {
+message: string,
+judgeRule: string | null,
+mustUse: string[],
+mustNotUse: string[],
+saysOneOf: string[][],
+neverSays: string[],
+};
+export type AiTestChatData = {
+name: string,
+place: string,
+isPlainText: boolean,
+ranAt: string,
+result: App.Data.AiAssistant.AiTestResultData,
+runs: App.Data.AiAssistant.AiTestChatRunData[],
+};
+export type AiTestChatLineData = {
+kind: App.Enums.AiTestLineKind,
+text: string,
+passed: boolean | null,
+};
+export type AiTestChatRunData = {
+number: number,
+passed: boolean | null,
+lines: App.Data.AiAssistant.AiTestChatLineData[],
+};
+export type AiTestPlaceData = {
+value: string,
+label: string,
+tools: {
+value: string,
+label: string,
+}[],
+};
+export type AiTestResultData = {
+badge: App.Data.Shared.BadgeData,
+isOpen: boolean,
+needsAttention: boolean,
+isOutdated: boolean,
+reason: string | null,
+};
+export type AiTestRunData = {
+isRunning: boolean,
+done: number,
+total: number,
+finishedAt: string | null,
+cost: string,
 };
 export type AiThreadData = {
 row: App.Data.AiAssistant.AiThreadRowData,
@@ -160,6 +372,14 @@ turns: number,
 startedAt: string,
 lastMessageAt: string,
 escalatedAt: string | null,
+};
+export type AiToolOptionData = {
+value: string,
+label: string,
+summary: string,
+places: string[],
+exits: string[],
+guestNeeds: string[],
 };
 export type AiUsageBookingData = {
 id: number,
@@ -207,6 +427,23 @@ connections: App.Data.AiAssistant.AiConnectionRowData[],
 endpoint: string,
 keyStatus: App.Data.Shared.BadgeData,
 keyBlocksReplies: boolean,
+};
+export type PropertyAiRulesData = {
+liveNumber: number | null,
+showsDraft: boolean,
+draftUpdatedAt: string | null,
+templateId: number | null,
+templateName: string | null,
+templateNumber: number | null,
+rules: App.Data.AiAssistant.AiRuleCanvasData[],
+tools: App.Data.AiAssistant.AiToolOptionData[],
+templateOptions: {
+value: string,
+label: string,
+}[],
+buildFailed: boolean,
+versions: App.Data.AiAssistant.AiTemplateVersionRowData[],
+update: App.Data.AiAssistant.AiTemplateUpdateData | null,
 };
 }
 namespace ApiAccess {
@@ -8103,8 +8340,17 @@ export type AiChannel = 'whatsapp' | 'instagram' | 'messenger' | 'telegram' | 'o
 export type AiKeyStatus = 'working' | 'failing';
 export type AiOutcome = 'answered' | 'quote-sent' | 'booked' | 'escalated' | 'refused' | 'failed' | 'cap-reached';
 export type AiPlace = 'concierge-lobby' | 'concierge-stay' | 'booking-engine' | 'staff' | 'api';
+export type AiRuleBlockKind = 'step' | 'need' | 'if' | 'tool' | 'merge';
+export type AiRuleSource = 'from_template' | 'property_copy' | 'property_only';
+export type AiRuleTrigger = 'always' | 'when';
+export type AiRuleUpdateKind = 'new' | 'changed' | 'changed_here_too' | 'removed' | 'now_unlocked' | 'now_locked';
 export type AiScope = 'concierge' | 'booking-engine' | 'staff' | 'api' | 'room-quotes' | 'stay-details' | 'guest-requests' | 'daily-numbers' | 'how-to';
 export type AiScopeKind = 'place' | 'capability';
+export type AiTemplateStatus = 'draft' | 'available' | 'retired';
+export type AiTestCheckKind = 'must-use-tool' | 'must-not-use-tool' | 'says-one-of' | 'never-says';
+export type AiTestLineKind = 'guest' | 'tool' | 'reply' | 'check';
+export type AiTestResultStatus = 'queued' | 'running' | 'passed' | 'failed' | 'could-not-run';
+export type AiTestRunStatus = 'running' | 'finished';
 export type AiThreadStatus = 'open' | 'escalated' | 'closed';
 export type AiTool = 'PropertyFacts' | 'CheckRoomsAndPrices' | 'SendQuoteLink' | 'ReadMyStay' | 'MakeGuestRequest' | 'HandOver' | 'DailyNumbers' | 'HowTo';
 export type AmenityType = 'property' | 'room';

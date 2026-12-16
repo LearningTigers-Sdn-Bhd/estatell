@@ -39,7 +39,7 @@ class HandOver implements Tool
         if ($this->thread->status === AiThreadStatus::Escalated) {
             ($this->addToHandover)($this->thread, $summary);
 
-            return 'This chat is already with the front desk, and this question is now in the note for them. Do not send the handover message again. Tell the guest in one short sentence, in the language they write in, that the front desk has this question too and will reply soon.';
+            return 'This chat is already with the front desk, and this question is now in the note for them. Do not send the handover message again. Tell the guest in one short sentence, in the language they write in, that the front desk has this question too. Never say how soon they will reply.';
         }
 
         ($this->escalate)($this->thread, $summary);

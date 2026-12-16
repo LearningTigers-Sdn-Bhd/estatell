@@ -11,8 +11,8 @@ use App\Ai\Tools\SendQuoteLink;
 use App\Enums\AiPlace;
 use App\Enums\AiTool;
 use App\Models\AiThread;
+use App\Services\AiAssistant\AiChatTools;
 use App\Services\AiAssistant\AiKeyProvider;
-use App\Services\AiAssistant\AiScopes;
 use App\Services\AiAssistant\AssistantInstructions;
 use Laravel\Ai\Attributes\MaxSteps;
 use Laravel\Ai\Attributes\Timeout;
@@ -36,10 +36,15 @@ class PropertyAssistant implements Agent, Conversational, HasTools
 {
     use Promptable, RemembersConversations;
 
+    /**
+     * @param  list<array{text: string, tools: list<AiTool>}>|null  $testRules  A template's rules for a test chat, in
+     *                                                                          place of the property's own.
+     */
     public function __construct(
         public readonly AiThread $thread,
         private readonly AssistantInstructions $instructions,
-        private readonly AiScopes $scopes,
+        private readonly AiChatTools $chatTools,
+        private readonly ?array $testRules = null,
     ) {}
 
     /**
@@ -52,7 +57,7 @@ class PropertyAssistant implements Agent, Conversational, HasTools
 
     public function instructions(): Stringable|string
     {
-        return $this->instructions->for($this->thread);
+        return $this->instructions->for($this->thread, $this->testRules);
     }
 
     /**
@@ -63,13 +68,7 @@ class PropertyAssistant implements Agent, Conversational, HasTools
         $property = $this->thread->property;
         $tools = [];
 
-        foreach ($this->thread->place->tools() as $tool) {
-            $scope = $tool->scope();
-
-            if ($scope !== null && ! $this->scopes->isOn($property, $scope)) {
-                continue;
-            }
-
+        foreach ($this->chatTools->for($this->thread) as $tool) {
             $instance = match ($tool) {
                 AiTool::PropertyFacts => app(PropertyFacts::class, ['property' => $property]),
                 AiTool::CheckRoomsAndPrices => app(CheckRoomsAndPrices::class, ['property' => $property, 'thread' => $this->thread]),

@@ -6,6 +6,7 @@ import {
     Mail,
     MessagesSquare,
     Percent,
+    Sparkles,
     Store,
     ToggleRight,
     Users,
@@ -14,6 +15,7 @@ import { useState } from 'react';
 import { PropertyCommissions } from '@/components/pms/commissions/property-commissions';
 import type { EnumOption } from '@/components/pms/enum-select';
 import { PageHeader } from '@/components/pms/page-header';
+import { PropertyAiRules } from '@/components/pms/ai-templates/property-ai-rules';
 import { PropertyChatApi } from '@/components/pms/properties/property-chat-api';
 import { PropertyEmails } from '@/components/pms/properties/property-emails';
 import { MovePropertyPartner } from '@/components/pms/properties/move-property-partner';
@@ -48,6 +50,7 @@ import { dashboard } from '@/routes/admin';
 import { show as goLive } from '@/routes/admin/properties/go-live';
 import { show as viewAs } from '@/routes/view-as';
 import {
+    aiRules as aiRulesTab,
     channels as channelsTab,
     chatApi as chatApiTab,
     commissions as commissionsTab,
@@ -75,16 +78,18 @@ type Tab =
     | 'channels'
     | 'commissions'
     | 'chat-api'
+    | 'ai-rules'
     | 'emails';
 
 /**
  * The tabs of the property page. Channels shows only when the channel manager is on, and Chat API only while the AI
- * assistant and its Chat API switch are on.
+ * assistant and its Chat API switch are on, and AI rules only while the AI assistant is on.
  */
 function propertyTabs(
     property: Property,
     channelManagerOn: boolean,
     chatApiOn: boolean,
+    aiRulesOn: boolean,
 ): TabLink[] {
     return [
         {
@@ -144,6 +149,16 @@ function propertyTabs(
                   },
               ]
             : []),
+        ...(aiRulesOn
+            ? [
+                  {
+                      value: 'ai-rules' as const,
+                      label: 'AI rules',
+                      icon: Sparkles,
+                      href: aiRulesTab(property.code),
+                  },
+              ]
+            : []),
     ];
 }
 
@@ -160,6 +175,8 @@ export default function PropertyShow({
     channelManagerOn,
     chatApi,
     chatApiOn,
+    aiRules,
+    aiRulesOn,
     partnerOptions,
     commissionServices = [],
     commissionHistory = [],
@@ -178,6 +195,8 @@ export default function PropertyShow({
     channelManagerOn: boolean;
     chatApi?: ChatApi;
     chatApiOn: boolean;
+    aiRules?: App.Data.AiAssistant.PropertyAiRulesData;
+    aiRulesOn: boolean;
     partnerOptions: EnumOption[];
     commissionServices?: App.Data.Commissions.PropertyCommissionServiceData[];
     commissionHistory?: App.Data.Commissions.PropertyCommissionPeriodData[];
@@ -314,7 +333,12 @@ export default function PropertyShow({
                     panelWidth="full"
                     className="flex flex-col gap-4 lg:min-h-0 lg:flex-1"
                     panelClassName="flex flex-col lg:min-h-0 lg:flex-1"
-                    tabs={propertyTabs(property, channelManagerOn, chatApiOn)}
+                    tabs={propertyTabs(
+                        property,
+                        channelManagerOn,
+                        chatApiOn,
+                        aiRulesOn,
+                    )}
                 >
                     <Workspace
                         list={
@@ -326,6 +350,7 @@ export default function PropertyShow({
                                 />
                             ) : undefined
                         }
+                        hideAside={tab === 'ai-rules'}
                         asideLabel="Property summary"
                         aside={
                             <PropertySummary property={property} showPartner />
@@ -371,6 +396,13 @@ export default function PropertyShow({
                                 chatApi={chatApi}
                             />
                         )}
+                        {tab === 'ai-rules' && aiRules && (
+                            <PropertyAiRules
+                                aiRules={aiRules}
+                                code={property.code}
+                                propertyName={property.name}
+                            />
+                        )}
                         {tab === 'channels' && channel && (
                             <PropertyChannels
                                 code={property.code}
@@ -391,6 +423,7 @@ PropertyShow.layout = (props: {
     tab: Tab;
     channelManagerOn: boolean;
     chatApiOn: boolean;
+    aiRulesOn: boolean;
 }) => ({
     variant: 'fixed' as const,
     breadcrumbs: withTabCrumb(
@@ -399,7 +432,12 @@ PropertyShow.layout = (props: {
             { title: 'Properties', href: index() },
             { title: props.property.name, href: show(props.property.code) },
         ],
-        propertyTabs(props.property, props.channelManagerOn, props.chatApiOn),
+        propertyTabs(
+            props.property,
+            props.channelManagerOn,
+            props.chatApiOn,
+            props.aiRulesOn,
+        ),
         props.tab,
     ),
 });
