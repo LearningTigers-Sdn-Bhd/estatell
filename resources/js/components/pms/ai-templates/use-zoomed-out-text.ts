@@ -1,7 +1,7 @@
 import { useViewportStore } from '@xyflow/react';
 
 /** Below this zoom the normal text is too small to read. */
-const ZOOMED_OUT = 0.7;
+const ZOOMED_OUT = 0.6;
 
 /** How large a name stays on screen while the canvas zooms out, in px. */
 const SIZE_ON_SCREEN = 12;
