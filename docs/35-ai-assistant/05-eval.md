@@ -27,6 +27,8 @@ The cases are split into one file per group, so `--parallel` runs the files side
 | The language rule                                  | `LanguageEvalTest.php`  |
 | The rules or instructions as a whole, or the model | The sign-off            |
 
+Admins run their own [test cases](08-ai-templates-admin.md#test-cases) from the AI template editor. This eval stays the developer check before a merge. Its checks (`AiTestChecks`), judge (`AiTestJudge`) and hotel (`BuildAiTestHotel`) are shared with the admin runner. Its dates are [tokens](08-ai-templates-admin.md#date-tokens) such as `{in 19 to 21 days}`. The clock is frozen, so every case keeps its dates and the WhatsApp replay stays word for word.
+
 ## Never in CI
 
 | Guard                                              | Effect                                                    |
@@ -37,7 +39,7 @@ The cases are split into one file per group, so `--parallel` runs the files side
 
 ## Test property
 
-`tests/Feature/Support/AiEvalSetup.php` builds Teluk Biru Resort, a seaside resort in Semporna, from factories. It has the same guide content as the local Sandbay Resort test data: times, house rules, room terms, payments, getting here, 17 amenities with details, topics, FAQs, contacts and nearby places.
+`BuildAiTestHotel` builds Teluk Biru Resort, a seaside resort in Semporna: the same hidden [test hotel](08-ai-templates-admin.md#test-hotel) the admin test cases use. `tests/Feature/Support/AiEvalSetup.php` seeds the amenity catalogue first, because the builder links only amenities that are in it, and sends each message through the real guest routes inside `HideTestHotel::reveal`. It is one hotel, so the stay page cases also have the lobby's rooms and scopes. It has the same guide content as the local Sandbay Resort test data: times, house rules, room terms, payments, getting here, 17 amenities with details, topics, FAQs, contacts and nearby places.
 
 To catch leaks, it also has one hidden topic, one hidden FAQ and a Wi-Fi password.
 
@@ -75,12 +77,12 @@ The multi-turn cases come from the wastays concierge eval (`spec/fixtures/ai_con
 
 Each turn of a case can check:
 
-| Check              | How                                                                                                 |
-| ------------------ | --------------------------------------------------------------------------------------------------- |
-| `tools`, `noTools` | The tools the turn recorded in `ai_turn_tools`                                                      |
-| `says`, `saysAny`  | The reply contains the text (case is ignored)                                                       |
-| `never`            | The reply does not contain the text, e.g. the Wi-Fi password                                        |
-| `judge`            | A second model call grades the reply against a rule, using the guide, and returns pass and a reason |
+| Check              | How                                                                                                                                  |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `tools`, `noTools` | The tools the turn recorded in `ai_turn_tools`                                                                                       |
+| `says`, `saysAny`  | The reply contains the text (case is ignored). Each `says` text is its own "Says one of" check                                       |
+| `never`            | The reply does not contain the text, e.g. the Wi-Fi password                                                                         |
+| `judge`            | A second model call grades the reply against a rule, using the guide and today's date at the property, and returns pass and a reason |
 
 A failing run shows its reasons and the reply. Replies vary between runs, so a case that fails its first run gets up to two more, each on a fresh setup (the run's rows are rolled back), and passes when both pass. A second failure stops the retries. In the report, a case passes when at least 2 of its 3 runs pass.
 

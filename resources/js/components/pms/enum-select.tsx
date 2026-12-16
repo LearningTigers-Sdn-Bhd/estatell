@@ -1,3 +1,5 @@
+import { Select as SelectPrimitive } from '@base-ui/react/select';
+import { CheckIcon } from 'lucide-react';
 import { useRef } from 'react';
 import type { ReactNode } from 'react';
 import {
@@ -48,6 +50,14 @@ type Props = {
     className?: string;
     /** Extra classes for the menu, for example a fixed width. */
     menuClassName?: string;
+    /**
+     * `rich` makes the trigger as tall as a menu row: the picked option's icon, label and description. The menu opens
+     * below it. Use it where the description helps pick, such as the AI template tool picker.
+     */
+    variant?: 'default' | 'rich';
+    /** With `rich`: the icon and the second line shown while nothing is picked. */
+    placeholderIcon?: ReactNode;
+    placeholderDescription?: ReactNode;
 };
 
 /** Splits the options into groups by their `group`, keeping the order. Options without a group form one group. */
@@ -70,6 +80,37 @@ function groupOptions(
 }
 
 /**
+ * A menu row of the rich variant: icon, label and description, highlighted in light grey. It uses Base UI's item
+ * directly, because the shadcn item turns every child to the highlight's text colour, which would hide the muted
+ * description and the icon's own colour.
+ */
+function RichSelectItem({ option }: { option: EnumOption }) {
+    return (
+        <SelectPrimitive.Item
+            value={option.value}
+            disabled={option.disabled}
+            data-slot="select-item"
+            className="relative flex w-full cursor-default items-start gap-2.5 rounded-md py-1.5 pr-8 pl-1.5 text-sm outline-hidden select-none data-highlighted:bg-muted data-disabled:pointer-events-none data-disabled:opacity-50"
+        >
+            <span className="shrink-0">{option.icon}</span>
+            <span className="flex min-w-0 flex-col">
+                <SelectPrimitive.ItemText className="truncate">
+                    {option.label}
+                </SelectPrimitive.ItemText>
+                {option.description && (
+                    <span className="text-xs text-muted-foreground">
+                        {option.description}
+                    </span>
+                )}
+            </span>
+            <SelectPrimitive.ItemIndicator className="pointer-events-none absolute top-2 right-2 flex size-4 items-center justify-center">
+                <CheckIcon className="size-4" />
+            </SelectPrimitive.ItemIndicator>
+        </SelectPrimitive.Item>
+    );
+}
+
+/**
  * A Select filled from a PHP enum's `options()`.
  */
 export function EnumSelect({
@@ -86,8 +127,12 @@ export function EnumSelect({
     disabled,
     className,
     menuClassName,
+    variant = 'default',
+    placeholderIcon,
+    placeholderDescription,
     ...props
 }: Props) {
+    const rich = variant === 'rich';
     const items = allLabel
         ? [{ value: '', label: allLabel }, ...options]
         : options;
@@ -116,7 +161,11 @@ export function EnumSelect({
             <SelectTrigger
                 ref={triggerRef}
                 id={id}
-                className={className}
+                className={cn(
+                    rich &&
+                        'h-auto w-full items-start gap-2.5 py-2 whitespace-normal data-[size=default]:h-auto *:data-[slot=select-value]:line-clamp-none [&>svg:last-child]:mt-2',
+                    className,
+                )}
                 aria-label={props['aria-label']}
                 aria-invalid={props['aria-invalid']}
             >
@@ -126,6 +175,32 @@ export function EnumSelect({
                         const option = items.find(
                             (candidate) => candidate.value === picked,
                         );
+
+                        if (rich) {
+                            return (
+                                <span className="flex min-w-0 flex-1 items-start gap-2.5 text-left">
+                                    <span className="shrink-0">
+                                        {option?.icon ?? placeholderIcon}
+                                    </span>
+                                    <span className="flex min-w-0 flex-col">
+                                        <span
+                                            className={cn(
+                                                'truncate font-medium',
+                                                !option &&
+                                                    'text-muted-foreground',
+                                            )}
+                                        >
+                                            {option?.label ?? placeholder}
+                                        </span>
+                                        <span className="line-clamp-2 text-xs text-muted-foreground">
+                                            {option
+                                                ? option.description
+                                                : placeholderDescription}
+                                        </span>
+                                    </span>
+                                </span>
+                            );
+                        }
 
                         return (
                             <>
@@ -139,54 +214,63 @@ export function EnumSelect({
                 </SelectValue>
             </SelectTrigger>
             <SelectContent
-                alignItemWithTrigger={!icon}
+                alignItemWithTrigger={!icon && !rich}
                 className={cn(
-                    'max-h-72 w-max max-w-sm min-w-(--anchor-width)',
+                    rich
+                        ? 'max-h-[28rem] w-(--anchor-width)'
+                        : 'max-h-72 w-max max-w-sm min-w-(--anchor-width)',
                     menuClassName,
                 )}
             >
                 {groups.map((group) => (
                     <SelectGroup key={group.name ?? ''}>
                         {group.name && <SelectLabel>{group.name}</SelectLabel>}
-                        {group.options.map((option) => (
-                            <SelectItem
-                                key={option.value}
-                                value={option.value}
-                                disabled={option.disabled}
-                                className="*:first:min-w-0 *:first:shrink *:first:whitespace-normal"
-                            >
-                                {option.icon ? (
-                                    <span className="flex min-w-0 items-start gap-2.5 py-0.5">
-                                        <span className="mt-0.5 shrink-0">
-                                            {option.icon}
+                        {group.options.map((option) =>
+                            rich ? (
+                                <RichSelectItem
+                                    key={option.value}
+                                    option={option}
+                                />
+                            ) : (
+                                <SelectItem
+                                    key={option.value}
+                                    value={option.value}
+                                    disabled={option.disabled}
+                                    className="*:first:min-w-0 *:first:shrink *:first:whitespace-normal"
+                                >
+                                    {option.icon ? (
+                                        <span className="flex min-w-0 items-start gap-2.5 py-0.5">
+                                            <span className="mt-0.5 shrink-0">
+                                                {option.icon}
+                                            </span>
+                                            <span className="flex min-w-0 flex-col">
+                                                <span className="truncate">
+                                                    {option.label}
+                                                </span>
+                                                {option.description && (
+                                                    <span className="text-xs whitespace-normal text-muted-foreground">
+                                                        {option.description}
+                                                    </span>
+                                                )}
+                                            </span>
                                         </span>
+                                    ) : option.description ? (
                                         <span className="flex min-w-0 flex-col">
                                             <span className="truncate">
                                                 {option.label}
                                             </span>
-                                            {option.description && (
-                                                <span className="text-xs whitespace-normal text-muted-foreground">
-                                                    {option.description}
-                                                </span>
-                                            )}
+                                            <span className="text-xs whitespace-normal text-muted-foreground">
+                                                {option.description}
+                                            </span>
                                         </span>
-                                    </span>
-                                ) : option.description ? (
-                                    <span className="flex min-w-0 flex-col">
+                                    ) : (
                                         <span className="truncate">
                                             {option.label}
                                         </span>
-                                        <span className="text-xs whitespace-normal text-muted-foreground">
-                                            {option.description}
-                                        </span>
-                                    </span>
-                                ) : (
-                                    <span className="truncate">
-                                        {option.label}
-                                    </span>
-                                )}
-                            </SelectItem>
-                        ))}
+                                    )}
+                                </SelectItem>
+                            ),
+                        )}
                     </SelectGroup>
                 ))}
             </SelectContent>

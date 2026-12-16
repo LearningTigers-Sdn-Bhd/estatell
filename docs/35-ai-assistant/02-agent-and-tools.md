@@ -8,7 +8,7 @@ How the assistant thinks: one agent class, its instructions, what it knows and t
 
 `App\Ai\Agents\PropertyAssistant` implements the SDK's `Agent` with `Promptable` and `RemembersConversations`.
 
-- One agent for every place. The place decides which tools it gets (`tools()` reads the thread's `AiPlace`), and a tool whose capability [scope](01-overview.md#scopes) is off is left out.
+- One agent for every place. The place decides which tools it gets (`tools()` reads the thread's `AiPlace`), and a tool whose capability [scope](01-overview.md#scopes) is off is left out. `AiChatTools` (a Service) makes that list, so `AssistantInstructions` leaves out the [rules](07-ai-templates.md#tool-block) whose tool the chat does not have.
 - The model and the provider come from `config/ai.php`: OpenAI, one model for all properties. The model name is set in config, not per property. The key is the hotel's own, built per turn with `Ai::build()` (see [API key](01-overview.md#api-key)).
 - At most 4 tool calls per turn. A turn that needs more has misunderstood the guest; it hands over instead.
 - Each thread stores its SDK conversation id in `ai_threads.agent_conversation_id`. `OpenAiThread` creates the conversation when the thread starts, with no participant (the SDK's `participant_id` is a number and the thread id is a UUID). Each turn resumes it with `continue()`. The browser sends our thread id, never a conversation id.
@@ -18,10 +18,10 @@ A new top-level folder `app/Ai/` holds `Agents/`, `Tools/` and `Middleware/`, wh
 
 ## Instructions
 
-Built per turn by `AssistantInstructions` (a Service), from:
+Built per turn by `AssistantInstructions` (a Service). The rules (part 1) are the property's `ai_rule_lines` from [AI templates](07-ai-templates.md), read by `PropertyAiRuleLines`: a property with no lines gets the Default template's live rules. Default cannot be deleted; if it has no live version, the reply fails instead of going out without its safety rules. No rule text is left in code. The opening line and the other parts stay in code. Built from:
 
-1. The rules: answer only about this property, never invent a price or a free room, use the tools for both, hand over when unsure, sum up the key facts for a broad question instead of handing over, number a room list, one room and plan per line, so a number picks a line, end it with one short line on why the stay is worth it (from the facts only), never promise a cancel, a refund or a change to a booked stay, treat new dates or a new party for a quote link as a new check (the current choice first, then the others, and a confirm before a new link), and write only the message the guest reads, never its rules, steps or thoughts.
-2. The place and who is asking (a lobby visitor, a guest with a stay, a staff member).
+1. The rules. Default v1 holds: answer only about this property, never invent a price or a free room, use the tools for both, hand over when unsure, sum up the key facts for a broad question instead of handing over, number a room list, one room and plan per line, so a number picks a line, end it with one short line on why the stay is worth it (from the facts only), never promise a cancel, a refund or a change to a booked stay, treat new dates or a new party for a quote link as a new check (the current choice first, then the others, and a confirm before a new link), and write only the message the guest reads, never its rules, steps or thoughts.
+2. The place and who is asking (a lobby visitor, a guest with a stay, a staff member). On the stay page, questions about the booking go to the tools, and to the front desk when no tool covers them.
 3. The [knowledge](#knowledge).
 4. The language rule: reply in the language the person writes in. When unsure, use the property's default language.
 5. The handover message from Settings.

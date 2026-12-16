@@ -4,6 +4,7 @@ namespace App\Actions\AiAssistant;
 
 use App\Ai\Agents\PropertyAssistant;
 use App\Enums\AiOutcome;
+use App\Enums\AiTool;
 use App\Models\AiThread;
 use App\Services\AiAssistant\AiFixedReply;
 use App\Services\AiAssistant\AiHandoverMessage;
@@ -35,7 +36,10 @@ class ReplyInAiThread
         private readonly MarkAiKeyFailing $markKeyFailing,
     ) {}
 
-    public function __invoke(AiThread $thread, Chat $chat): StreamableAgentResponse
+    /**
+     * @param  list<array{text: string, tools: list<AiTool>}>|null  $testRules  see `AnswerAiTestMessage`
+     */
+    public function __invoke(AiThread $thread, Chat $chat, ?array $testRules = null): StreamableAgentResponse
     {
         $property = $thread->property;
 
@@ -50,7 +54,7 @@ class ReplyInAiThread
         $startedAt = hrtime(true);
         $model = (string) config('ai.providers.openai.models.text.default');
 
-        return PropertyAssistant::make(thread: $thread)
+        return PropertyAssistant::make(thread: $thread, testRules: $testRules)
             ->continue($thread->agent_conversation_id)
             ->stream($chat)
             ->then(fn (StreamedAgentResponse $response) => ($this->recordTurn)(

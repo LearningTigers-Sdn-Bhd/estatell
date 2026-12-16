@@ -4,6 +4,7 @@ namespace App\Actions\AiAssistant;
 
 use App\Ai\Agents\PropertyAssistant;
 use App\Enums\AiOutcome;
+use App\Enums\AiTool;
 use App\Models\AiThread;
 use App\Services\AiAssistant\AiHandoverMessage;
 use App\Services\AiAssistant\AiKeyProvider;
@@ -35,9 +36,10 @@ class AnswerApiMessage
     ) {}
 
     /**
+     * @param  list<array{text: string, tools: list<AiTool>}>|null  $testRules  see `AnswerAiTestMessage`
      * @return array{reply: string, escalated: bool}|null
      */
-    public function __invoke(AiThread $thread, string $message): ?array
+    public function __invoke(AiThread $thread, string $message, ?array $testRules = null): ?array
     {
         $property = $thread->property;
         $blocked = $this->gate->blockedOutcome($property);
@@ -52,7 +54,7 @@ class AnswerApiMessage
         $model = (string) config('ai.providers.openai.models.text.default');
 
         try {
-            $response = PropertyAssistant::make(thread: $thread)->continue($thread->agent_conversation_id)->prompt($message);
+            $response = PropertyAssistant::make(thread: $thread, testRules: $testRules)->continue($thread->agent_conversation_id)->prompt($message);
         } catch (Throwable $exception) {
             ($this->recordTurn)($thread, $model, new TextUsage, $this->elapsedMs($startedAt), outcome: AiOutcome::Failed);
 

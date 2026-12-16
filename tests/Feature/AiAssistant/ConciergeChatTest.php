@@ -280,7 +280,7 @@ test('the HandOver tool hands its own thread over once, then adds later question
     $again = (string) $tool->handle(new ToolRequest(['reason' => 'Price', 'summary' => 'Asks the price of the transfer.']));
     $tool->handle(new ToolRequest(['reason' => 'Price', 'summary' => 'Asks the price of the transfer.']));
 
-    expect($again)->toContain('already with the front desk')->not->toContain("I've passed this to our front desk")
+    expect($again)->toContain('already with the front desk')->toContain('Never say how soon they will reply')->not->toContain("I've passed this to our front desk")
         ->and($thread->fresh())->status->toBe(AiThreadStatus::Escalated)
         ->escalated_at->toEqual($firstAt)
         ->handover_summary->toBe("Asks about airport transfer.\nAsks the price of the transfer.");

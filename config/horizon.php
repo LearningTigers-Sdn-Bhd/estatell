@@ -98,6 +98,7 @@ return [
 
     'waits' => [
         'redis:default' => 60,
+        'redis:ai-tests' => 1800,
     ],
 
     /*
@@ -210,6 +211,20 @@ return [
             'timeout' => 60,
             'nice' => 0,
         ],
+
+        // The AI test cases of the admin. Their own queue, so a run of slow AI calls never delays a hotel's jobs.
+        'ai-tests' => [
+            'connection' => 'redis',
+            'queue' => ['ai-tests'],
+            'balance' => 'simple',
+            'maxProcesses' => 4,
+            'maxTime' => 0,
+            'maxJobs' => 0,
+            'memory' => 192,
+            'tries' => 1,
+            'timeout' => 600,
+            'nice' => 0,
+        ],
     ],
 
     'environments' => [
@@ -219,12 +234,14 @@ return [
                 'balanceMaxShift' => 1,
                 'balanceCooldown' => 3,
             ],
+            'ai-tests' => [],
         ],
 
         'local' => [
             'supervisor-1' => [
                 'maxProcesses' => 3,
             ],
+            'ai-tests' => [],
         ],
     ],
 

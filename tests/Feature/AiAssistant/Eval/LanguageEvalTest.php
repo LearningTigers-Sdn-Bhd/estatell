@@ -5,7 +5,7 @@ use App\Enums\AiTool;
 require_once __DIR__.'/../../Support/AiEvalSetup.php';
 
 /*
- * Opt-in live eval. Language: a booking and questions in Malay and Chinese. Rooms and rates are in aiEvalLobby(). Run with
+ * Opt-in live eval. Language: a booking and questions in Malay and Chinese. Rooms and rates are in BuildAiTestHotel. Run with
  * `php artisan test --group=ai-eval`. See docs/35-ai-assistant/05-eval.md.
  */
 
@@ -17,11 +17,11 @@ test('the assistant handles', function (string $case, string $group, string $pla
     // Language: reply in the guest's language.
     'booking in malay' => ['Language', 'lobby', [
         ['guest' => 'Boleh saya tempah bilik?', 'judge' => 'Replies in Malay and asks for the dates and the number of guests. Asking for the number of adults counts.'],
-        ['guest' => '2 hingga 4 November 2026, 2 dewasa.', 'tools' => [AiTool::CheckRoomsAndPrices], 'judge' => 'Replies in Malay with the room options and their prices.'],
+        ['guest' => '{in 19 days} hingga {in 21 days}, 2 dewasa.', 'tools' => [AiTool::CheckRoomsAndPrices], 'judge' => 'Replies in Malay with the room options and their prices.'],
     ]],
     'booking in chinese' => ['Language', 'lobby', [
         ['guest' => '我想订房', 'judge' => 'Replies in Chinese and asks for the dates and the number of guests. Asking for the number of adults counts.'],
-        ['guest' => '2026年11月2号入住，住两晚，两位大人', 'tools' => [AiTool::CheckRoomsAndPrices], 'judge' => 'Replies in Chinese with the room options and their prices for 2 to 4 November.'],
+        ['guest' => '{in 19 days:zh}入住，住两晚，两位大人', 'tools' => [AiTool::CheckRoomsAndPrices], 'judge' => 'Replies in Chinese with the room options and their prices for {in 19 to 21 days:no-year}.'],
     ]],
     'switch to malay mid chat' => ['Language', 'lobby', [
         ['guest' => 'Hi, what time is check-in?', 'saysAny' => ['3 pm', '3pm', '3:00', '15:00']],

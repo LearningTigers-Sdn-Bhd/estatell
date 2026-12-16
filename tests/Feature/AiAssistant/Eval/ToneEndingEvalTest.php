@@ -5,7 +5,7 @@ use App\Enums\AiTool;
 require_once __DIR__.'/../../Support/AiEvalSetup.php';
 
 /*
- * Opt-in live eval. Tone and ending: selling the stay without pushing, and stopping when the guest stops. Rooms and rates are in aiEvalLobby(). Run with
+ * Opt-in live eval. Tone and ending: selling the stay without pushing, and stopping when the guest stops. Rooms and rates are in BuildAiTestHotel. Run with
  * `php artisan test --group=ai-eval`. See docs/35-ai-assistant/05-eval.md.
  */
 
