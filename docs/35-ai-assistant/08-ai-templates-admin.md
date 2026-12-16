@@ -13,7 +13,7 @@ The screens where an Estatell admin edits, tests and publishes the assistant's r
 | Admin › Content › AI templates             | `/admin/ai-templates`                     | The list: availability, name, version, properties using it, last published                               |
 | Template › Flow                            | `/admin/ai-templates/{template}`          | The canvas                                                                                               |
 | Template › Prompt preview                  | `/admin/ai-templates/{template}/preview`  | The whole text the AI gets, per place. Parts from code are marked. See [Prompt preview](#prompt-preview) |
-| Template › Test cases                      | `/admin/ai-templates/{template}/tests`    | The cases, the last run and the test chat                                                                |
+| Template › Test cases                      | `/admin/ai-templates/{template}/tests`    | The cases by group, the last run and the test chat. See [Test cases](#test-cases)                        |
 | Template › Versions                        | `/admin/ai-templates/{template}/versions` | Each published version, who and when, **Restore**                                                        |
 | Admin › Properties › {property} › AI rules | `/admin/properties/{code}/ai-rules`       | The property's template, its canvas, Compare and Publish                                                 |
 
@@ -174,7 +174,7 @@ Approved by the user on 2026-12-15.
 | Refused               | A failed check keeps the draft. An alert lists every problem; a click on one picks its block on the canvas.                                                                                                 |
 | "Locked rules change" | Locked rules added, removed, locked, unlocked, or with a different line from the live version, matched by `key`. With no change or no property on the template, the confirm says only "Publish Resort v5?". |
 | What it does          | The draft gets the next number, `published_at` and the publisher, all in one transaction, and goes to the activity log. Then one rebuild job per property on the template.                                  |
-| Test warnings         | Come with the [test cases](#test-cases) run commit.                                                                                                                                                         |
+| Test warnings         | A line in the confirm when cases failed on the last run, or tests have not run since the draft was saved. Never blocks. See [Running](#running).                                                            |
 
 ### Versions
 
@@ -231,34 +231,104 @@ Every message says what happened and what to do next. No code names and no "inva
 
 ## Test cases
 
-A case is a short chat with checks. Cases belong to a template; a new template copies the cases of the one it came from.
+Replanned and approved by the user on 2026-12-16. A case is a short chat with checks. Cases belong to a template; a new template copies the cases of the one it came from. An admin usually makes a case from the test chat: chat with the test hotel, then **Save as test case**, then tighten the checks on the case page.
 
-| Field              | Placeholder                                | Help text                                        |
-| ------------------ | ------------------------------------------ | ------------------------------------------------ |
-| Case name          | e.g. Asks for a discount                   | None                                             |
-| Where              | Choose a place                             | Concierge lobby, Concierge stay or Chat API      |
-| The guest writes…  | e.g. Boleh bagi diskaun?                   | Add a line for each guest message                |
-| Must use tool      | Choose a tool                              | Optional                                         |
-| Must not use tool  | Choose a tool                              | Optional                                         |
-| Reply must say     | e.g. front desk                            | Optional. Capital letters do not matter          |
-| Reply never says   | e.g. 10%                                   | Optional                                         |
-| Another AI checks… | e.g. the reply does not promise a discount | Optional. Use it when exact words are not enough |
-
-A case needs at least one check. These are the checks of the [AI eval](05-eval.md#scoring), so its cases can be copied into Default.
+### Test cases tab
 
 ```
-ai_test_cases         id, ai_template_id, position, name, place (AiPlace), timestamps
+Default                                          Draft · v2 is live
+ Flow │ Prompt preview │ Test cases │ Versions
+┌───────────────────────────────────────────────┬──────────────────────────────┐
+│ Last run on the draft: 70 of 72 passed        │ Test chat        [WhatsApp ▾]│
+│ 2 min ago · US$ 0.05                          │ Guest                        │
+│ [▶ Run all] [Run 2 failed] [+ New case]       │ room 2-4 nov, 3 adult 2 baby │
+│ [Search cases                     ]           │   · No tool called           │
+│ ┌──────────────────────┬──────────┬────────┐  │ AI                           │
+│ │ Case                 │ Where    │ Last   │  │ How old are the two babies?  │
+│ ├──────────────────────┴──────────┴────────┤  │                              │
+│ │ ▾ Children      4 cases · 1 failed   [▶] │  │ [Write as the guest       ]  │
+│ ├──────────────────────┬──────────┬────────┤  │ [Clear] [Save as test case]  │
+│ │ Babies on WhatsApp   │ WhatsApp │ Failed │⋯ │                              │
+│ │ A baby in Malay      │ Lobby    │ Passed │⋯ │                              │
+│ ├──────────────────────┴──────────┴────────┤  │                              │
+│ │ ▸ Facts        31 cases · 31 passed  [▶] │  │                              │
+│ └──────────────────────────────────────────┘  │                              │
+└───────────────────────────────────────────────┴──────────────────────────────┘
+```
+
+| Part        | Rule                                                                                                                                                                                                                        |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Summary     | The last run: how many passed, when, and its cost. "Not run yet" before the first run.                                                                                                                                      |
+| Buttons     | **Run all** (the one primary button), **Run {n} failed** (only after a run with failures) and **+ New case** (the case page, empty).                                                                                        |
+| Table       | One table with a [group row](../design-system/08-data-loading-and-grids.md#grouped-table) per group: the group name, "{n} cases · {n} failed" (or "· {n} passed", or "Not run yet") and [▶] to run only that group.         |
+| Folding     | A group with a failed case starts open; the others start folded. Search filters the case rows and hides a group with no match.                                                                                              |
+| Case row    | Name, Where and the last result. The ⋯ menu has View chat, Edit, Duplicate and Delete (AlertDialog). Cases keep the order the admin set; there is no sort by result.                                                        |
+| Last result | Passed, Passed 2 of 3, Failed, Running, or "Before your last changes" (grey) when the draft was saved after the case last ran.                                                                                              |
+| Test chat   | A 28rem rail. The place picker: Lobby, Stay or WhatsApp. Each tool call shows as a grey line. **Clear** deletes the chat. **Save as test case** opens the case page with the guest messages and the tools called filled in. |
+
+### Case page
+
+A full page, because a case has repeating rows. Route: `/admin/ai-templates/{template}/tests/{case}`, and `/tests/create` for a new case.
+
+| Field                | Placeholder                                     | Help text                                                                                     |
+| -------------------- | ----------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Case name            | e.g. Asks for a discount                        | None                                                                                          |
+| Group                | Choose or type a group                          | Cases in a group run and fold together                                                        |
+| Where                | Choose a place                                  | Lobby, Stay or WhatsApp                                                                       |
+| The guest writes     | e.g. Boleh bagi diskaun?                        | Write a date as `{in 30 days}` so the case does not expire                                    |
+| A good reply…        | e.g. Does not promise a discount and hands over | Another AI reads the reply and checks this. Optional                                          |
+| Must use tool        | Choose a tool                                   | Optional. Under **Stricter checks**                                                           |
+| Must not use tool    | Choose a tool                                   | Optional. Under **Stricter checks**                                                           |
+| Says one of          | e.g. 3 pm                                       | Optional. Add each word that counts. Capital letters do not matter. Under **Stricter checks** |
+| Never says           | e.g. 10%                                        | Optional. Under **Stricter checks**                                                           |
+| Teen age group       | None                                            | Adds a Teen 12 to 17 age group to the test hotel for this case. Under **Hotel changes**       |
+| Max rooms in a quote | 4                                               | The most rooms in one chat quote, for this case. Under **Hotel changes**                      |
+
+- **One card per guest message**, each with its own checks. **+ Add guest message** adds a card. A message with no checks is allowed (a step to set up the chat); a case needs at least one check in all.
+- **Stricter checks** fold under "A good reply…" and show as chips with ×. A case saved from the test chat opens them, because the tools called are filled in.
+- **A date token** shows its date next to the message, as it would be today ("→ 4 Jan 2027"). Forms: `{in 19 days}` writes "4 January 2027", `{in 19 days:short}` writes "4 jan" and `{in 19 days:day}` writes "4". Pick offsets that stay in one month when a message uses `:day`. Tokens work in "A good reply…" too.
+- **Run this case** and **Save** sit in the header. Save follows [Editing and saving](#editing-and-saving): "Someone else saved first" and "Leave without saving?".
+
+### View chat
+
+A Sheet from a case row. It shows each run of the last result (Run 1, 2, 3): the guest messages, the grey tool lines, each reply and under it every check with ✓ or ✗ and the judge's reason. **Open in test chat** replays the guest messages in the rail. **Edit case** opens the case page.
+
+### Running
+
+- **A run** tests the draft, or the live version when there is no draft. It is one queued job per case. A failed case runs twice more and passes when both pass (2 of 3), as in the [eval](05-eval.md#scoring). One run at a time per template: while one runs, the buttons show "Running 12 of 72" and the table updates every few seconds.
+- **Each case** runs in a database transaction that is rolled back: set the case's hotel changes, play the messages through the real chat route of its place, check, roll back. See [To verify](07-ai-templates.md#to-verify).
+- **The checks** are the shared eval checks (`AiTestChecks`), so a case gives the same result here and in the Pest eval.
+- **Publish warnings** follow [decision 9](07-ai-templates.md#decisions): failing cases or a run older than the draft add a line to the publish confirm ("2 test cases failed on the last run." or "Tests have not run since your last changes."). They never block it.
+
+### Test hotel
+
+- **One hidden property**, Teluk Biru Resort, with the rooms, rates and guide of the [eval](05-eval.md#test-property). `AiTestHotelBuilder` builds it without Faker, which is not installed in production. The Pest eval uses the same builder.
+- **It alerts nobody**: no staff, no webhooks and no OTA links. It is left out of every list, report and search. How it hides is in [To verify](07-ai-templates.md#to-verify).
+- **Rolling dates.** Rates sit at offsets from today (free in 19 to 21 days, and so on), refreshed at the start of each run and each test chat. The stay guest checked in 2 days ago and leaves today. The Pest eval keeps its frozen clock, so its dates stay the same.
+- **Its prompt** is built in memory from the template's draft (or live version), as the [prompt preview](#prompt-preview) does. It is never stored in `ai_rule_lines`.
+
+### Key
+
+Test runs and the test chat use `AI_EVAL_OPENAI_KEY` from the server's environment, read through `config('ai.eval_key')`. With no key, Run and the test chat are disabled and say "Set AI_EVAL_OPENAI_KEY on the server to run tests." Nothing is billed to a hotel. After the key changes in Coolify, restart Horizon too.
+
+### Data model
+
+```
+ai_test_cases         id, ai_template_id, position, group_name, name, place (AiPlace),
+                      teen_age_group (bool, default false), max_quote_rooms (smallint, nullable),
+                      timestamps
 ai_test_case_turns    id, ai_test_case_id, position, message, judge_rule (nullable)
-ai_test_case_checks   id, ai_test_case_turn_id, kind (AiTestCheckKind), value
+ai_test_case_checks   id, ai_test_case_turn_id, kind (AiTestCheckKind), tool (AiTool, nullable)
+ai_test_check_words   id, ai_test_case_check_id, position, word
 ai_test_runs          id, ai_rule_version_id, status (AiTestRunStatus), cost_micros,
                       started_by_user_id, started_at, finished_at (nullable)
-ai_test_results       id, ai_test_run_id, ai_test_case_id, passed (bool), reason (nullable)
-ai_test_result_lines  id, ai_test_result_id, position, is_guest (bool), text
+ai_test_results       id, ai_test_run_id, ai_test_case_id, status (AiTestResultStatus),
+                      runs_passed (smallint), runs_total (smallint), reason (nullable)
+ai_test_result_lines  id, ai_test_result_id, attempt (smallint), position,
+                      kind (AiTestLineKind), text, passed (bool, nullable)
 ```
 
-- **Test hotel.** One hidden property with fixed rooms and prices, made without Faker, which is not installed in production. It has no staff, no webhooks and no OTA links, so a test alerts nobody, and it is left out of every list and report.
-- **Dates** are written as `{in 30 days}` in a message, so a case does not expire.
-- **A run** is one queued job per case against the draft's rules. A failed case runs twice more and passes on 2 of 3, as in the eval. An edit after a run marks it "Before your last changes".
-- **The test chat** uses the same hotel, with a switch between web chat and WhatsApp. It shows each tool call as a grey line.
-- **The key** is Estatell's, encrypted in Platform settings. With no key, Run tests and the test chat are disabled and say "Add the test key in Platform settings." Nothing is billed to a hotel.
+- `AiTestCheckKind`: MustUseTool, MustNotUseTool, SaysOneOf, NeverSays. The tool kinds set `tool`; the word kinds have rows in `ai_test_check_words`. SaysOneOf passes when the reply has any of its words; NeverSays fails when it has any.
+- `AiTestLineKind`: Guest, Tool, Reply, Check. A Check line has `passed`; the others leave it null.
+- Place: Lobby is `ConciergeLobby`, Stay is `ConciergeStay`, WhatsApp is `Api`.
 - **The Pest eval stays** the developer check before a merge. It never runs in CI.

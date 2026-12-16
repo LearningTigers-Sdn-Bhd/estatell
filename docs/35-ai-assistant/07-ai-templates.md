@@ -23,20 +23,20 @@ This file covers the rules, the data and how the text is built. The screens, mes
 
 Approved by the user on 2026-12-15.
 
-| #   | Decision                                                                                                                                           |
-| --- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | Estatell admins only. Hotels cannot see or edit their rules; they ask Estatell.                                                                    |
-| 2   | The editor is a canvas built with `@xyflow/react` (MIT), on admin pages only.                                                                      |
-| 3   | A property copies the template's editable rules. Locked rules stay **From template**: the property uses them as they are.                          |
-| 4   | The lock is on a **whole rule**, not on one block, so a property's block can never hang from a template block that is gone.                        |
-| 5   | **Default v1** is today's text word for word. The flow blocks come in **Default v2**, which is published only after the live eval passes.          |
-| 6   | No Chat channel block (changed 2026-12-16). The rules differ by place, never by channel. See [Places and channels](#places-and-channels).          |
-| 7   | What a tool needs from the guest is in code (`AiTool::guestNeeds()`) and read only. An admin can only ask for more. See [Need block](#need-block). |
-| 8   | A rule that uses a tool the chat does not have is left out of that chat.                                                                           |
-| 9   | Failing test cases warn on publish. They never block it. A broken flow does block it.                                                              |
-| 10  | Versions are table rows, not jsonb.                                                                                                                |
-| 11  | Test runs and the test chat use an Estatell OpenAI key. Guest chats still use only the hotel's own [key](01-overview.md#api-key).                  |
-| 12  | ALWAYS and WHEN are the canvas's two **triggers**, one of each, always there. Each arrow from a trigger is one rule. See [Triggers](#triggers).    |
+| #   | Decision                                                                                                                                                                                                                      |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Estatell admins only. Hotels cannot see or edit their rules; they ask Estatell.                                                                                                                                               |
+| 2   | The editor is a canvas built with `@xyflow/react` (MIT), on admin pages only.                                                                                                                                                 |
+| 3   | A property copies the template's editable rules. Locked rules stay **From template**: the property uses them as they are.                                                                                                     |
+| 4   | The lock is on a **whole rule**, not on one block, so a property's block can never hang from a template block that is gone.                                                                                                   |
+| 5   | **Default v1** is today's text word for word. The flow blocks come in **Default v2**, which is published only after the live eval passes.                                                                                     |
+| 6   | No Chat channel block (changed 2026-12-16). The rules differ by place, never by channel. See [Places and channels](#places-and-channels).                                                                                     |
+| 7   | What a tool needs from the guest is in code (`AiTool::guestNeeds()`) and read only. An admin can only ask for more. See [Need block](#need-block).                                                                            |
+| 8   | A rule that uses a tool the chat does not have is left out of that chat.                                                                                                                                                      |
+| 9   | Failing test cases warn on publish. They never block it. A broken flow does block it.                                                                                                                                         |
+| 10  | Versions are table rows, not jsonb.                                                                                                                                                                                           |
+| 11  | Test runs and the test chat use Estatell's `AI_EVAL_OPENAI_KEY` from the server's environment (changed 2026-12-16, was a key in Platform settings). Guest chats still use only the hotel's own [key](01-overview.md#api-key). |
+| 12  | ALWAYS and WHEN are the canvas's two **triggers**, one of each, always there. Each arrow from a trigger is one rule. See [Triggers](#triggers).                                                                               |
 
 ## Terms
 
@@ -287,6 +287,8 @@ After a deploy, restart Horizon, or the rebuild job runs old code.
 2. **Locked rules across templates.** A new template starts as a copy of another, so a fix to a locked rule in Default does not reach Resort. Recommendation: fix it in each template by hand while there are only a few.
 3. **A rule for one place.** Lobby or stay page is an IF. If the IFs get messy in the v2 work, ask the user about a Place block. See [Places and channels](#places-and-channels).
 4. ~~**The order of rules.**~~ Settled on 2026-12-15: a new rule goes last, and an admin cannot change the order. See [Triggers](#triggers).
+5. **Cases at the same time.** How many case jobs Horizon runs at once on the test hotel without lock waits. Measure it in the run commit.
+6. **Hiding the test hotel.** The flag on `properties` and every list, report, search and scheduled job that must skip it. Decide it in the test hotel commit.
 
 ## Not in this plan
 

@@ -27,7 +27,7 @@ The cases are split into one file per group, so `--parallel` runs the files side
 | The language rule                                  | `LanguageEvalTest.php`  |
 | The rules or instructions as a whole, or the model | The sign-off            |
 
-Planned: admins run their own [test cases](08-ai-templates-admin.md#test-cases) from the AI template editor. This eval stays the developer check before a merge.
+Planned: admins run their own [test cases](08-ai-templates-admin.md#test-cases) from the AI template editor. This eval stays the developer check before a merge. The `refactor(ai): share the eval checks` commit moves its checks into `AiTestChecks` and its resort into `AiTestHotelBuilder`, both shared with the admin runner, and writes its dates as tokens such as `{in 19 days}`. The frozen clock stays, so every case keeps its dates and the WhatsApp replay stays word for word.
 
 ## Never in CI
 
@@ -39,7 +39,7 @@ Planned: admins run their own [test cases](08-ai-templates-admin.md#test-cases) 
 
 ## Test property
 
-`tests/Feature/Support/AiEvalSetup.php` builds Teluk Biru Resort, a seaside resort in Semporna, from factories. It has the same guide content as the local Sandbay Resort test data: times, house rules, room terms, payments, getting here, 17 amenities with details, topics, FAQs, contacts and nearby places.
+`tests/Feature/Support/AiEvalSetup.php` builds Teluk Biru Resort, a seaside resort in Semporna, from factories (planned: from `AiTestHotelBuilder`, which the admin test hotel uses too). It has the same guide content as the local Sandbay Resort test data: times, house rules, room terms, payments, getting here, 17 amenities with details, topics, FAQs, contacts and nearby places.
 
 To catch leaks, it also has one hidden topic, one hidden FAQ and a Wi-Fi password.
 

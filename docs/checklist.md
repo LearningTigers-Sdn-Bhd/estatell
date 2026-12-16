@@ -422,13 +422,16 @@ Property.
 - [x] `feat(admin): publish and restore a property's AI rules` — Publish with the checks and an immediate build, `build_failed_at` on `ai_rule_versions` ("Rules not updated" with Try again, also set by the template's rebuild job), and the Versions Sheet with Restore. Docs: [Nothing breaks](35-ai-assistant/07-ai-templates.md#nothing-breaks), [Property page](35-ai-assistant/08-ai-templates-admin.md#property-page).
 - [x] `feat(admin): compare and apply a template update` — the Compare list with its default ticks, a rule that becomes locked or unlocked, and the "template update" notice on the AI rules tab (moved here on 2026-12-16, because its button opens Compare).
 
-Test cases.
+Test cases. Replanned on 2026-12-16: cases are made from the test chat, checks sit on each guest message, the test hotel and the checks are shared with the Pest eval, and the key is `AI_EVAL_OPENAI_KEY` from the environment. Docs: [Test cases](35-ai-assistant/08-ai-templates-admin.md#test-cases).
 
-- [ ] `feat(ai): add the hidden test hotel` — made without Faker, left out of every list and report, and the Estatell test key in Platform settings (update [Platform settings](01-platform/02-platform-settings.md)). First try one rolled-back run ([To verify](35-ai-assistant/07-ai-templates.md#to-verify)).
-- [ ] `feat(admin): add the test chat` — web chat or WhatsApp on the test hotel, with the tool calls as grey lines.
-- [ ] `feat(admin): add AI test cases` — the tables, the case form and dates such as `{in 30 days}`. Docs: [Test cases](35-ai-assistant/08-ai-templates-admin.md#test-cases).
-- [ ] `feat(admin): run the AI test cases` — one queued job per case, the judge, the retries, the results with View chat, and the warnings on Publish.
-- [ ] `feat(ai): copy the eval cases into Default` — with dates that do not expire.
+- [x] `docs(ai): replan the AI test cases` — approved 2026-12-16.
+- [ ] `feat(ai): add the hidden test hotel` — `AiTestHotelBuilder` (Teluk Biru, no Faker), rolling dates, the 2 hotel changes, hidden from every list, report and search, and `config('ai.eval_key')`. First try one rolled-back run ([To verify](35-ai-assistant/07-ai-templates.md#to-verify) 1 and 6). Docs: [Test hotel](35-ai-assistant/08-ai-templates-admin.md#test-hotel), [Key](35-ai-assistant/08-ai-templates-admin.md#key).
+- [ ] `refactor(ai): share the eval checks` — `AiTestChecks` (tools, words, judge, 2 of 3) and date tokens. The Pest eval moves to them and to the builder, keeps its frozen clock, and all 72 cases still pass. Docs: [AI eval](35-ai-assistant/05-eval.md).
+- [ ] `feat(admin): add the test chat` — the Test cases tab with the rail: the draft's rules built in memory, the place picker, grey tool lines and Clear. Docs: [Test cases tab](35-ai-assistant/08-ai-templates-admin.md#test-cases-tab).
+- [ ] `feat(admin): save a test chat as a test case` — the tables and enums, Save as test case, and the case page with checks per guest message, Stricter checks, date tokens and Hotel changes. Docs: [Case page](35-ai-assistant/08-ai-templates-admin.md#case-page), [Data model](35-ai-assistant/08-ai-templates-admin.md#data-model).
+- [ ] `feat(admin): list and edit AI test cases` — the grouped table with group rows, folding and search, and Duplicate, Delete and reorder. A new template copies its source's cases. Docs: [Test cases tab](35-ai-assistant/08-ai-templates-admin.md#test-cases-tab), [Grouped table](design-system/08-data-loading-and-grids.md#grouped-table).
+- [ ] `feat(admin): run the AI test cases` — one queued job per case, Run all, Run failed, run a group and Run this case, the live progress, View chat, "Before your last changes" and the publish warnings ([To verify](35-ai-assistant/07-ai-templates.md#to-verify) 5). Docs: [Running](35-ai-assistant/08-ai-templates-admin.md#running), [View chat](35-ai-assistant/08-ai-templates-admin.md#view-chat).
+- [ ] `feat(ai): copy the eval cases into Default` — the 72 cases with their groups, date tokens and hotel changes.
 
 Finish.
 
