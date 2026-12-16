@@ -170,8 +170,9 @@ Changed 2026-12-16. Before, a stay change dropped every unposted dated row outsi
 
 - "Inside" is from the new arrival (or the business date, when later) to the departure day, as when the add-on is added.
 - A guest who came before the booked arrival keeps their add-ons on their dates.
-- `ChangeUnitDates` moves a Confirmed unit's rows before it removes those outside the new dates. For an in-house unit it reads the plan first and applies it only after the early departure fee went through, so a refused check-out removes nothing.
+- `ChangeUnitDates` moves the rows before it removes those outside the new dates. When an in-house unit's early departure fee is then refused, the whole change rolls back, so a refused check-out moves and removes nothing.
 - The Change dates dialog lists each row that moves, stays or is removed, and `reservation.unit_dates_changed` logs `add_ons_moved`, `add_ons_kept` and `add_ons_removed`.
+- Staff can change each listed row in the dialog: **Move to** a date inside the new stay, **Keep on** its date, or **Remove**. A date outside the new stay is refused by name and nothing is saved. The toast counts the rows set as chosen. See [Staff choices](../33-facilities/04-facility-bookings.md#staff-choices).
 
 ## Build status
 

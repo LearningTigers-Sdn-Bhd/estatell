@@ -38,7 +38,7 @@ class GroupDatesPreview
      * @param  list<int>  $unitIds
      * @param  CarbonImmutable|null  $newArrival  Null when each unit keeps its own arrival.
      */
-    public function preview(Reservation $reservation, array $unitIds, ?CarbonImmutable $newArrival, CarbonImmutable $departure): GroupDatesPreviewData
+    public function preview(Reservation $reservation, array $unitIds, ?CarbonImmutable $newArrival, CarbonImmutable $departure, bool $canChooseActivities = false): GroupDatesPreviewData
     {
         if ($newArrival !== null && $departure->lte($newArrival)) {
             return GroupDatesPreviewData::refused($this->refusals->message(UnitStayResult::REFUSAL_INVALID_STAY));
@@ -118,7 +118,7 @@ class GroupDatesPreview
             difference: $complete ? (string) $newTotal->minus($previousTotal)->toScale(2) : null,
             restricted: array_any($lines, fn (GroupDatesPreviewLineData $line): bool => $line->restricted),
             error: null,
-            stayEffects: $complete && $businessDate !== null ? $this->stayChangePreview->lines($reservation->id, $changing, $businessDate) : [],
+            stayEffects: $complete && $businessDate !== null ? $this->stayChangePreview->effects($reservation->id, $changing, $businessDate, canChooseActivities: $canChooseActivities) : [],
         );
     }
 

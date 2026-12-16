@@ -23,7 +23,7 @@ class GroupDatesPreviewData extends Data
         public ?string $difference,
         public bool $restricted,
         public ?string $error,
-        /** @var list<string> What the change does to facility bookings and dated add-ons (`StayChangePreview`). */
+        /** @var list<StayEffectData> What the change does to facility bookings and dated add-ons (`StayChangePreview`), as rows staff can change. */
         public array $stayEffects = [],
     ) {}
 

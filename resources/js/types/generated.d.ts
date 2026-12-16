@@ -6735,7 +6735,7 @@ newTotal: string | null,
 difference: string | null,
 restricted: boolean,
 error: string | null,
-stayEffects: string[],
+stayEffects: App.Data.Reservations.StayEffectData[],
 };
 export type GroupDatesPreviewLineData = {
 unitId: number,
@@ -7212,6 +7212,18 @@ export type SalesPersonOptionData = {
 id: number,
 name: string,
 };
+export type StayEffectData = {
+kind: string,
+id: number,
+label: string,
+date: string,
+outcome: string,
+to: string | null,
+line: string,
+editable: boolean,
+earliest: string | null,
+latest: string | null,
+};
 export type UnitActionData = {
 key: App.Enums.UnitAction,
 label: string,
@@ -7280,7 +7292,7 @@ fee: string | null,
 restricted: boolean,
 error: string | null,
 arrivedEarlier: boolean,
-stayEffects: string[],
+stayEffects: App.Data.Reservations.StayEffectData[],
 };
 export type UnitEarlyDepartureData = {
 departure: string,

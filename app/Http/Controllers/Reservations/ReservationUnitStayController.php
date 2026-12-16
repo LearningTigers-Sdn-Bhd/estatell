@@ -117,7 +117,7 @@ class ReservationUnitStayController extends Controller
 
     public function datesPreview(ChangeUnitDatesRequest $request, Property $property, Reservation $reservation, ReservationUnit $unit, UnitActionPreview $preview): JsonResponse
     {
-        return response()->json($preview->dates($unit, $request->arrival(), $request->departure(), allowArrivedEarlier: true));
+        return response()->json($preview->dates($unit, $request->arrival(), $request->departure(), allowArrivedEarlier: true, canChooseActivities: $request->user()->can(PermissionEnum::FacilitiesBook->value)));
     }
 
     public function movePreview(MoveUnitPreviewRequest $request, Property $property, Reservation $reservation, ReservationUnit $unit, UnitActionPreview $preview): JsonResponse
@@ -341,7 +341,12 @@ class ReservationUnitStayController extends Controller
             $request->expectedFee(),
             $request->restrictionOverrideReason(),
             allowArrivedEarlier: true,
+            choices: $request->stayChoices(),
         );
+
+        if ($result->choiceRefusal !== null) {
+            return back(fallback: route('reservations.show', ['property' => $property, 'reservation' => $reservation]))->withErrors($result->choiceRefusal->errors());
+        }
 
         $note = $this->notes([
             $result->unassignedNights > 0 ? trans_choice(':count added night needs a room.|:count added nights need a room.', $result->unassignedNights) : null,
@@ -356,7 +361,7 @@ class ReservationUnitStayController extends Controller
      */
     public function groupDatesPreview(ChangeGroupDatesRequest $request, Property $property, Reservation $reservation, GroupDatesPreview $preview): JsonResponse
     {
-        return response()->json($preview->preview($reservation, $request->unitIds(), $request->arrival(), $request->departure()));
+        return response()->json($preview->preview($reservation, $request->unitIds(), $request->arrival(), $request->departure(), $request->user()->can(PermissionEnum::FacilitiesBook->value)));
     }
 
     /**
@@ -364,8 +369,12 @@ class ReservationUnitStayController extends Controller
      */
     public function changeGroupDates(ChangeGroupDatesRequest $request, Property $property, Reservation $reservation, ChangeGroupDates $changeGroupDates, ReservationRefusals $refusals): RedirectResponse
     {
-        $result = $changeGroupDates($request->user(), $reservation, $request->unitIds(), $request->arrival(), $request->departure(), $request->restrictionOverrideReason());
+        $result = $changeGroupDates($request->user(), $reservation, $request->unitIds(), $request->arrival(), $request->departure(), $request->restrictionOverrideReason(), $request->stayChoices());
         $page = route('reservations.show', ['property' => $property, 'reservation' => $reservation]);
+
+        if ($result->choiceRefusal !== null) {
+            return back(fallback: $page)->withErrors($result->choiceRefusal->errors());
+        }
 
         if ($result->isRefused()) {
             return back(fallback: $page)->withErrors($refusals->groupDatesErrors((string) $result->refusal, $result->failedUnit, $request->user()->can(PermissionEnum::RatesOverrideRestrictions->value)));

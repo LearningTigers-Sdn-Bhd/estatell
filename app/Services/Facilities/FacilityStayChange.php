@@ -7,7 +7,9 @@ use Carbon\CarbonImmutable;
 
 /**
  * What a stay date change does to one facility booking (`FacilityBookingStayPlan`): it moves to `to`, it is
- * cancelled because it falls after the new departure, or it stays on its date for `reason`.
+ * cancelled because it falls after the new departure, or it stays on its date for `reason`. `chosen` marks what staff
+ * picked in the form (`StayChoices`) in place of the suggestion. `problem` says why a choice cannot apply:
+ * `StayChoiceCheck` refuses the change for it.
  */
 class FacilityStayChange
 {
@@ -26,11 +28,19 @@ class FacilityStayChange
     /** The new date is before the business date. */
     public const string REASON_PAST = 'past';
 
+    /** The chosen date is full and the choice does not overbook. */
+    public const string PROBLEM_FULL = 'full';
+
+    /** The chosen date is before the business date. */
+    public const string PROBLEM_PAST = 'past';
+
     public function __construct(
         public readonly FacilityBooking $booking,
         public readonly string $outcome,
         public readonly ?string $to = null,
         public readonly ?string $reason = null,
+        public readonly bool $chosen = false,
+        public readonly ?string $problem = null,
     ) {}
 
     /** "{facility} · {date}", the booking as staff know it. */

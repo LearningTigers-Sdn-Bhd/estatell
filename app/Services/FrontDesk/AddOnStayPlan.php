@@ -2,6 +2,7 @@
 
 namespace App\Services\FrontDesk;
 
+use App\Actions\FrontDesk\StayChoices;
 use App\Enums\ChargingUnit;
 use App\Models\ReservationUnit;
 use App\Models\UnitAddOn;
@@ -18,14 +19,15 @@ use Carbon\CarbonInterface;
  * of days when that date is inside the new stay (arrival, or the business date when later, to departure day). Otherwise
  * it stays on its date when that date is inside the new stay, and is removed when it is not. With the arrival unchanged
  * (or `$followArrival` false, for a guest who came before the booked arrival) only rows outside the new stay change:
- * they are removed. See docs/12-reservations/04-add-ons.md.
+ * they are removed. A staff choice (`StayChoices`) takes the place of all this for its row: move to the chosen date,
+ * keep, or remove. A chosen date outside the new stay is marked as a problem. See docs/12-reservations/04-add-ons.md.
  */
 class AddOnStayPlan
 {
     /**
      * @return list<AddOnStayChange>
      */
-    public function plan(ReservationUnit $unit, CarbonInterface $newArrival, CarbonInterface $newDeparture, CarbonInterface $businessDate, bool $followArrival = true): array
+    public function plan(ReservationUnit $unit, CarbonInterface $newArrival, CarbonInterface $newDeparture, CarbonInterface $businessDate, bool $followArrival = true, ?StayChoices $choices = null): array
     {
         $today = CarbonImmutable::instance($businessDate)->toDateString();
         $from = max(CarbonImmutable::instance($newArrival)->toDateString(), $today);
@@ -49,6 +51,25 @@ class AddOnStayPlan
         foreach ($rows as $row) {
             /** @var UnitAddOn $row */
             $date = (string) $row->service_date?->toDateString();
+
+            if ($choices?->isAddOnSettled($row->id)) {
+                continue;
+            }
+
+            $choice = $choices?->addOn($row->id);
+
+            if ($choice !== null) {
+                $chosenDate = $choice['outcome'] === StayChoices::MOVE ? (string) $choice['date'] : $date;
+                $problem = $fits($chosenDate) ? null : AddOnStayChange::PROBLEM_OUTSIDE;
+                $changes[] = match (true) {
+                    $choice['outcome'] === StayChoices::DROP => new AddOnStayChange($row, AddOnStayChange::REMOVE, chosen: true),
+                    $chosenDate === $date => new AddOnStayChange($row, AddOnStayChange::KEEP, chosen: true, problem: $problem),
+                    default => new AddOnStayChange($row, AddOnStayChange::MOVE, $chosenDate, chosen: true, problem: $problem),
+                };
+
+                continue;
+            }
+
             $to = CarbonImmutable::parse($date)->addDays($shift)->toDateString();
 
             $change = match (true) {

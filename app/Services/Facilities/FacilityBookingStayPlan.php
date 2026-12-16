@@ -2,6 +2,7 @@
 
 namespace App\Services\Facilities;
 
+use App\Actions\FrontDesk\StayChoices;
 use App\Enums\UnitStatus;
 use App\Models\FacilityBooking;
 use App\Models\FolioLine;
@@ -24,6 +25,10 @@ use Carbon\CarbonInterface;
  * - A booking stays on its date when it is already on the folio, when the new date is before the business date, or
  *   when the facility is full at the new date. A posted booking after the new departure stays too, for staff to reverse.
  * - A booking dated before the business date has passed and is left out.
+ *
+ * A staff choice (`StayChoices`) takes the place of all this for an unposted booking: move to the chosen date, keep,
+ * or cancel. Chosen moves get their room first, so the suggested moves fit around them. A chosen date before the
+ * business date, or one that is full without `overbook`, is marked as a problem.
  */
 class FacilityBookingStayPlan
 {
@@ -38,7 +43,7 @@ class FacilityBookingStayPlan
      * @param  array<int, array{0: string, 1: string}>  $after
      * @return list<FacilityStayChange>
      */
-    public function plan(int $reservationId, array $before, array $after, CarbonInterface $businessDate, bool $followArrival = true): array
+    public function plan(int $reservationId, array $before, array $after, CarbonInterface $businessDate, bool $followArrival = true, ?StayChoices $choices = null): array
     {
         $units = ReservationUnit::query()
             ->where('reservation_id', $reservationId)
@@ -79,12 +84,13 @@ class FacilityBookingStayPlan
         $reservationNew = $this->stay($new);
         $changes = [];
         $moves = [];
+        $chosenMoves = [];
 
         foreach ($bookings as $booking) {
             /** @var FacilityBooking $booking */
             $unitId = $booking->folio?->reservation_unit_id;
 
-            if ($unitId !== null && ! isset($old[$unitId])) {
+            if (($unitId !== null && ! isset($old[$unitId])) || $choices?->isActivitySettled($booking->id)) {
                 continue;
             }
 
@@ -94,6 +100,23 @@ class FacilityBookingStayPlan
             $date = $booking->booking_date->toDateString();
             $to = CarbonImmutable::parse($date)->addDays($shift)->toDateString();
             $isPosted = isset($posted['facility:'.$booking->id]);
+            $choice = $isPosted ? null : $choices?->activity($booking->id);
+
+            if ($choice !== null) {
+                $chosenDate = (string) $choice['date'];
+                $changes[$booking->id] = match (true) {
+                    $choice['outcome'] === StayChoices::DROP => new FacilityStayChange($booking, FacilityStayChange::CANCEL, chosen: true),
+                    $choice['outcome'] === StayChoices::KEEP || $chosenDate === $date => new FacilityStayChange($booking, FacilityStayChange::KEEP, $date, chosen: true),
+                    $chosenDate < $today => new FacilityStayChange($booking, FacilityStayChange::MOVE, $chosenDate, chosen: true, problem: FacilityStayChange::PROBLEM_PAST),
+                    default => null,
+                };
+
+                if ($changes[$booking->id] === null) {
+                    $chosenMoves[] = [$booking, $chosenDate, $choice['overbook']];
+                }
+
+                continue;
+            }
 
             if ($date >= $oldArrival && $date <= $oldDeparture && $to > $newDeparture) {
                 $changes[$booking->id] = $isPosted
@@ -126,6 +149,15 @@ class FacilityBookingStayPlan
         });
         $leaving = array_keys(array_filter($changes, fn (?FacilityStayChange $change): bool => $change?->outcome === FacilityStayChange::CANCEL));
         $pending = [];
+
+        foreach ($chosenMoves as [$booking, $to, $overbook]) {
+            $full = $this->availability->refusalFor($booking->facility, $to, $booking->starts_at, $booking->ends_at, $booking->quantity, $booking->id, $pending, $booking->private, $leaving) !== null;
+            $changes[$booking->id] = new FacilityStayChange($booking, FacilityStayChange::MOVE, $to, chosen: true, problem: $full && ! $overbook ? FacilityStayChange::PROBLEM_FULL : null);
+            $leaving[] = $booking->id;
+            $moved = $booking->replicate();
+            $moved->booking_date = CarbonImmutable::parse($to);
+            $pending[] = $moved;
+        }
 
         foreach ($moves as [$booking, $to]) {
             $full = $this->availability->refusalFor($booking->facility, $to, $booking->starts_at, $booking->ends_at, $booking->quantity, $booking->id, $pending, $booking->private, $leaving) !== null;

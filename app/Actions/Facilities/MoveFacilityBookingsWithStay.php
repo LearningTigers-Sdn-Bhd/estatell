@@ -2,6 +2,7 @@
 
 namespace App\Actions\Facilities;
 
+use App\Actions\FrontDesk\StayChoices;
 use App\Enums\FacilityBookingStatus;
 use App\Models\Facility;
 use App\Models\FacilityBooking;
@@ -23,46 +24,44 @@ class MoveFacilityBookingsWithStay
      * changes. The reservation's bookings and their facilities are locked first. The time, price and folio never change.
      * Logs `facility_bookings.moved` on the reservation (the moved bookings, from and to, and those kept) and
      * `facility_bookings.cancelled`, each when there were any, so a change from a channel, which shows no message, still
-     * leaves a trace. See docs/33-facilities/04-facility-bookings.md#stay-date-changes.
+     * leaves a trace.
+     *
+     * `$choices` (`StayChoices`) set the bookings staff picked, already checked by `ChangeUnitDates`: a chosen move may
+     * overbook. Each entry of the logs says whether staff chose it (`chosen`), and bookings cancelled by choice are
+     * logged with the reason `staff_choice`. See docs/33-facilities/04-facility-bookings.md#stay-date-changes.
      */
-    public function __invoke(?User $actor, ReservationUnit $unit, string $previousArrival, string $previousDeparture, CarbonInterface $businessDate, bool $followArrival = true): FacilityBookingsMoved
+    public function __invoke(?User $actor, ReservationUnit $unit, string $previousArrival, string $previousDeparture, CarbonInterface $businessDate, bool $followArrival = true, ?StayChoices $choices = null): FacilityBookingsMoved
     {
-        $facilityIds = FacilityBooking::query()
-            ->where('reservation_id', $unit->reservation_id)
-            ->live()
-            ->lockForUpdate()
-            ->pluck('facility_id')
-            ->unique()
-            ->sort()
-            ->values()
-            ->all();
-
-        if ($facilityIds === []) {
+        if (! $this->lock($unit->reservation_id)) {
             return FacilityBookingsMoved::none();
         }
 
-        Facility::query()->whereKey($facilityIds)->orderBy('id')->lockForUpdate()->get();
-
-        $changes = $this->plan->plan($unit->reservation_id, [$unit->id => [$previousArrival, $previousDeparture]], [], $businessDate, $followArrival);
+        $changes = $this->plan->plan($unit->reservation_id, [$unit->id => [$previousArrival, $previousDeparture]], [], $businessDate, $followArrival, $choices);
         $moved = [];
         $cancelled = [];
         $kept = [];
+        $chosen = 0;
 
         foreach ($changes as $change) {
             $booking = $change->booking;
 
+            if ($change->chosen) {
+                $choices?->settleActivity($booking->id);
+                $chosen++;
+            }
+
             if ($change->outcome === FacilityStayChange::MOVE) {
-                $moved[] = ['facility_booking_id' => $booking->id, 'from' => $booking->booking_date->toDateString(), 'to' => $change->to];
+                $moved[] = ['facility_booking_id' => $booking->id, 'from' => $booking->booking_date->toDateString(), 'to' => $change->to, 'chosen' => $change->chosen];
                 FacilityBooking::query()->whereKey($booking->id)->update(['booking_date' => $change->to, 'updated_at' => now()]);
             } elseif ($change->outcome === FacilityStayChange::CANCEL) {
-                $cancelled[$booking->id] = $change->label();
+                $cancelled[$change->chosen ? 'staff_choice' : 'after_departure'][$booking->id] = $change->label();
             } else {
-                $kept[] = $change->label();
+                $kept[] = ['label' => $change->label(), 'chosen' => $change->chosen];
             }
         }
 
-        if ($cancelled !== []) {
-            FacilityBooking::query()->whereKey(array_keys($cancelled))->update([
+        foreach ($cancelled as $reason => $bookings) {
+            FacilityBooking::query()->whereKey(array_keys($bookings))->update([
                 'status' => FacilityBookingStatus::Cancelled,
                 'cancelled_at' => now(),
                 'cancelled_by' => $actor?->id,
@@ -73,7 +72,7 @@ class MoveFacilityBookingsWithStay
                 ->performedOn($unit->reservation)
                 ->causedBy($actor)
                 ->event('facility_bookings.cancelled')
-                ->withProperties(['property_id' => $unit->property_id, 'facility_booking_ids' => array_keys($cancelled), 'reason' => 'after_departure'])
+                ->withProperties(['property_id' => $unit->property_id, 'facility_booking_ids' => array_keys($bookings), 'reason' => $reason])
                 ->log('Facility bookings cancelled');
         }
 
@@ -82,10 +81,40 @@ class MoveFacilityBookingsWithStay
                 ->performedOn($unit->reservation)
                 ->causedBy($actor)
                 ->event('facility_bookings.moved')
-                ->withProperties(['property_id' => $unit->property_id, 'reservation_unit_id' => $unit->id, 'bookings' => $moved, 'kept' => $kept])
+                ->withProperties(['property_id' => $unit->property_id, 'reservation_unit_id' => $unit->id, 'bookings' => $moved, 'kept' => array_column($kept, 'label'), 'kept_chosen' => array_column(array_filter($kept, fn (array $one): bool => $one['chosen']), 'label')])
                 ->log('Facility bookings moved with the stay');
         }
 
-        return new FacilityBookingsMoved(count($moved), array_values($cancelled), $kept);
+        return new FacilityBookingsMoved(
+            count(array_filter($moved, fn (array $one): bool => ! $one['chosen'])),
+            array_values($cancelled['after_departure'] ?? []),
+            array_column(array_filter($kept, fn (array $one): bool => ! $one['chosen']), 'label'),
+            $chosen,
+        );
+    }
+
+    /**
+     * Lock the reservation's live facility bookings, then their facilities in id order. False when it has none.
+     * `ChangeUnitDates` locks them before it checks the staff choices, so the check and the moves see the same room.
+     */
+    public function lock(int $reservationId): bool
+    {
+        $facilityIds = FacilityBooking::query()
+            ->where('reservation_id', $reservationId)
+            ->live()
+            ->lockForUpdate()
+            ->pluck('facility_id')
+            ->unique()
+            ->sort()
+            ->values()
+            ->all();
+
+        if ($facilityIds === []) {
+            return false;
+        }
+
+        Facility::query()->whereKey($facilityIds)->orderBy('id')->lockForUpdate()->get();
+
+        return true;
     }
 }

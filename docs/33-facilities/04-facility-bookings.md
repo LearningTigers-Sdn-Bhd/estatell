@@ -150,6 +150,24 @@ For each live booking dated on or after the business date:
 - **After saving:** the toast counts what moved and names what was cancelled or stayed. With anything cancelled or kept, it is a warning. The Early check-out and Check out as day use toasts say the same.
 - **Log:** `facility_bookings.moved` on the reservation (moved bookings from and to, and the kept ones) and `facility_bookings.cancelled` (`reason` `after_departure`), so a change from a channel, which shows no toast, still leaves a trace.
 
+### Staff choices
+
+Built 2026-12-16. The plan is a suggestion. In the Change dates dialog each listed booking is a row staff can change, for a guest with their own arrangement: **Move to** a date they pick, **Keep on** its date, or **Cancel**. A row left alone follows the suggestion. The rows go to the server as `stay_choices` (`StayChoices`), and only the rows staff changed are sent.
+
+| Rule                                     | What happens                                                                                                                                |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Who can change a row                     | A user with `facilities.book`. For others the rows are text only, and activity choices sent anyway are ignored                              |
+| Booking already on the folio             | Text only, stays on its date                                                                                                                |
+| Moved to a full date                     | Refused by name ("Night walk · 16 Oct is full on 20 Oct"), nothing saved. The row then shows **Overbook**: ticked, the booking moves anyway |
+| Moved before the business date           | Refused. The date picker does not offer those dates                                                                                         |
+| The list changed since the dialog opened | Refused: close the dialog and try again                                                                                                     |
+
+- `StayChoiceCheck` checks the choices with the reservation's bookings and facilities locked, before anything is saved. A group change checks them once for all its units.
+- Chosen moves get their room first, so the suggested moves fit around them.
+- New dates in the dialog start the rows again from the suggestions.
+- The toast counts the rows set as chosen, apart from what moved with the stay. Chosen rows never make it a warning.
+- **Log:** each moved booking in `facility_bookings.moved` has `chosen`, kept ones chosen by staff are in `kept_chosen`, and a booking cancelled by choice is logged with `reason` `staff_choice`.
+
 [Dated add-ons](../12-reservations/04-add-ons.md) follow the same rules.
 
 ## Book activity or facility (Sheet)

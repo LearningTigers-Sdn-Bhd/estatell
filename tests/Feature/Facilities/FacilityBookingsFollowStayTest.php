@@ -179,7 +179,9 @@ test('the Change dates previews list what happens to the bookings and add-ons, a
     $unit = app(UnitActionPreview::class)->dates($setup['units'][0], CarbonImmutable::parse('2026-10-18'), CarbonImmutable::parse('2026-10-20'));
     $group = app(GroupDatesPreview::class)->preview($setup['reservation'], [$setup['units'][0]->id, $setup['units'][1]->id], CarbonImmutable::parse('2026-10-16'), CarbonImmutable::parse('2026-10-19'));
 
-    expect($unit->stayEffects)->toBe(['River cruise · 16 Oct moves to 19 Oct', 'Birthday cake · 17 Oct moves to 20 Oct'])
-        ->and($group->stayEffects)->toBe(['River cruise · 16 Oct moves to 17 Oct', 'Birthday cake · 17 Oct moves to 18 Oct'])
+    expect(array_column($unit->stayEffects, 'line'))->toBe(['River cruise · 16 Oct moves to 19 Oct', 'Birthday cake · 17 Oct moves to 20 Oct'])
+        ->and(array_column($group->stayEffects, 'line'))->toBe(['River cruise · 16 Oct moves to 17 Oct', 'Birthday cake · 17 Oct moves to 18 Oct'])
+        ->and($unit->stayEffects[0]->editable)->toBeFalse()
+        ->and($unit->stayEffects[1]->only('kind', 'to', 'earliest', 'latest')->toArray())->toBe(['kind' => 'add_on', 'to' => '2026-10-20', 'earliest' => '2026-10-18', 'latest' => '2026-10-20'])
         ->and($booking->fresh()->booking_date->toDateString())->toBe('2026-10-16');
 });

@@ -55,6 +55,12 @@ class StayChangeEffects
             $parts[] = __('Removed, outside the new dates: :items.', ['items' => implode(', ', $this->addOns->removed)]);
         }
 
+        $chosen = $this->facilityBookings->chosen + $this->addOns->chosen;
+
+        if ($chosen > 0) {
+            $parts[] = trans_choice(':count activity or add-on set as you chose.|:count activities and add-ons set as you chose.', $chosen);
+        }
+
         $kept = [...$this->facilityBookings->kept, ...$this->addOns->kept];
 
         if ($kept !== []) {
