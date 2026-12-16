@@ -1,7 +1,24 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, usePage } from '@inertiajs/react';
-import { ChevronDown, Menu, X, ArrowRight } from 'lucide-react';
-import { services } from './services';
+import {
+    ArrowRight,
+    BotMessageSquare,
+    BriefcaseBusiness,
+    ChevronDown,
+    Globe,
+    HeartHandshake,
+    LayoutDashboard,
+    LockKeyhole,
+    Menu,
+    MonitorSmartphone,
+    ReceiptText,
+    RefreshCw,
+    Smartphone,
+    TrendingUp,
+    X,
+} from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
+import { menuGroups, servicesInGroup } from './services';
 import { NavUser } from '@/components/nav-user';
 import { buttonVariants } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -14,6 +31,21 @@ const links = [
     { href: '/blog', label: 'Blog' },
     { href: '/contact', label: 'Contact Us' },
 ];
+
+/** The icons that `menu.icon` in services.json can name. */
+const serviceIcons: Record<string, LucideIcon> = {
+    BotMessageSquare,
+    BriefcaseBusiness,
+    Globe,
+    HeartHandshake,
+    LayoutDashboard,
+    LockKeyhole,
+    MonitorSmartphone,
+    ReceiptText,
+    RefreshCw,
+    Smartphone,
+    TrendingUp,
+};
 
 export function Navbar() {
     const { auth } = usePage().props;
@@ -101,7 +133,7 @@ export function Navbar() {
                         className="hidden items-center gap-0.5 lg:flex"
                         aria-label="Primary"
                     >
-                        <div ref={servicesRef} className="relative">
+                        <div ref={servicesRef}>
                             <button
                                 type="button"
                                 onClick={() =>
@@ -117,22 +149,89 @@ export function Navbar() {
                                     aria-hidden="true"
                                 />
                             </button>
-                            <ul
+                            {/* Centred in the header, not under the button, so the wide panel never runs off a laptop screen. */}
+                            <div
                                 id="services-menu"
                                 hidden={!servicesOpen}
-                                className="absolute top-full left-0 mt-2 w-64 rounded-2xl border border-border bg-background p-2 shadow-lg shadow-foreground/10"
+                                className="absolute inset-x-4 top-full mx-auto mt-2 max-w-4xl rounded-3xl border border-border bg-background p-4 shadow-lg shadow-foreground/10"
                             >
-                                {services.map((service) => (
-                                    <li key={service.slug}>
-                                        <a
-                                            href={`/services/${service.slug}`}
-                                            className="flex min-h-11 items-center rounded-xl px-3 text-sm font-medium text-foreground/70 transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-ring"
-                                        >
-                                            {service.name}
-                                        </a>
-                                    </li>
-                                ))}
-                            </ul>
+                                <div className="grid grid-cols-3 gap-4">
+                                    {menuGroups.map((group, index) => (
+                                        <div key={group.key}>
+                                            <p
+                                                id={`services-menu-${group.key}`}
+                                                className="px-3 pb-2 text-xs font-medium text-muted-foreground"
+                                            >
+                                                {group.label}
+                                            </p>
+                                            <ul
+                                                aria-labelledby={`services-menu-${group.key}`}
+                                            >
+                                                {servicesInGroup(group.key).map(
+                                                    (service) => {
+                                                        const Icon =
+                                                            serviceIcons[
+                                                                service.menu
+                                                                    .icon
+                                                            ];
+
+                                                        return (
+                                                            <li
+                                                                key={
+                                                                    service.slug
+                                                                }
+                                                            >
+                                                                <a
+                                                                    href={`/services/${service.slug}`}
+                                                                    className="flex items-start gap-3 rounded-xl p-3 transition-colors hover:bg-muted focus-visible:outline-ring motion-reduce:transition-none"
+                                                                >
+                                                                    <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                                                                        {Icon && (
+                                                                            <Icon
+                                                                                className="size-4.5"
+                                                                                aria-hidden="true"
+                                                                            />
+                                                                        )}
+                                                                    </span>
+                                                                    <span className="flex flex-col gap-0.5">
+                                                                        <span className="text-sm font-medium text-foreground">
+                                                                            {
+                                                                                service.name
+                                                                            }
+                                                                        </span>
+                                                                        <span className="text-sm text-muted-foreground">
+                                                                            {
+                                                                                service
+                                                                                    .menu
+                                                                                    .line
+                                                                            }
+                                                                        </span>
+                                                                    </span>
+                                                                </a>
+                                                            </li>
+                                                        );
+                                                    },
+                                                )}
+                                                {index ===
+                                                    menuGroups.length - 1 && (
+                                                    <li>
+                                                        <a
+                                                            href="/contact"
+                                                            className="flex min-h-15 items-center gap-2 rounded-xl px-3 text-sm font-medium text-primary transition-colors hover:bg-muted focus-visible:outline-ring motion-reduce:transition-none"
+                                                        >
+                                                            Talk to us
+                                                            <ArrowRight
+                                                                className="size-4"
+                                                                aria-hidden="true"
+                                                            />
+                                                        </a>
+                                                    </li>
+                                                )}
+                                            </ul>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
                         </div>
                         {links.map((link) => (
                             <a
@@ -183,19 +282,26 @@ export function Navbar() {
                     hidden={!open}
                     className="absolute top-full right-[max(0.75rem,env(safe-area-inset-right))] left-[max(0.75rem,env(safe-area-inset-left))] mx-auto mt-3 max-h-[calc(100dvh-7rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] max-w-7xl overflow-y-auto overscroll-contain rounded-2xl border border-border bg-background p-3 shadow-lg shadow-foreground/10 lg:hidden"
                 >
-                    {services.map((service) => (
-                        <a
-                            key={service.slug}
-                            href={`/services/${service.slug}`}
-                            onClick={() => setOpen(false)}
-                            className="flex min-h-12 items-center justify-between rounded-xl px-4 text-base font-medium text-foreground/70 transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-ring motion-reduce:transition-none"
-                        >
-                            {service.name}
-                            <ArrowRight
-                                className="size-4 text-foreground"
-                                aria-hidden="true"
-                            />
-                        </a>
+                    {menuGroups.map((group) => (
+                        <div key={group.key}>
+                            <p className="px-4 pt-3 pb-1 text-xs font-medium text-muted-foreground">
+                                {group.label}
+                            </p>
+                            {servicesInGroup(group.key).map((service) => (
+                                <a
+                                    key={service.slug}
+                                    href={`/services/${service.slug}`}
+                                    onClick={() => setOpen(false)}
+                                    className="flex min-h-12 items-center justify-between rounded-xl px-4 text-base font-medium text-foreground/70 transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-ring motion-reduce:transition-none"
+                                >
+                                    {service.name}
+                                    <ArrowRight
+                                        className="size-4 text-foreground"
+                                        aria-hidden="true"
+                                    />
+                                </a>
+                            ))}
+                        </div>
                     ))}
                     <hr className="my-2 border-border" />
                     {links.map((link) => (

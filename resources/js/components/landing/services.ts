@@ -13,9 +13,20 @@ export type Visual =
     | { type: 'sync' }
     | { type: 'phone' };
 
+/** The columns of the navbar's Services menu, in order. */
+export const menuGroups = [
+    { key: 'sell', label: 'Sell rooms' },
+    { key: 'run', label: 'Run your hotel' },
+    { key: 'guests', label: 'Guests' },
+] as const;
+
+export type MenuGroup = (typeof menuGroups)[number]['key'];
+
 export type Service = {
     visual: Visual;
     slug: string;
+    /** Where the service sits in the navbar's Services menu. `icon` names an icon in navbar.tsx. */
+    menu: { group: MenuGroup; icon: string; line: string };
     name: string;
     metaTitle: string;
     description: string;
@@ -45,6 +56,10 @@ export type Service = {
 };
 
 export const services = data as Service[];
+
+/** The services of one menu column, in the file's order. */
+export const servicesInGroup = (group: MenuGroup) =>
+    services.filter((service) => service.menu.group === group);
 
 export const findService = (slug: string) =>
     services.find((service) => service.slug === slug);

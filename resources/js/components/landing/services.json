@@ -8,6 +8,11 @@
             "height": 1145
         },
         "slug": "hotel-pms",
+        "menu": {
+            "group": "run",
+            "icon": "LayoutDashboard",
+            "line": "Every booking in one list"
+        },
         "name": "Hotel PMS",
         "metaTitle": "Hotel PMS Malaysia for Independent and Boutique Hotels",
         "description": "Estatell is a hotel PMS for independent and boutique hotels in Malaysia. Run reservations, front desk, housekeeping, reports and invoicing in one system.",
@@ -76,6 +81,11 @@
             "type": "sync"
         },
         "slug": "channel-manager",
+        "menu": {
+            "group": "sell",
+            "icon": "RefreshCw",
+            "line": "Sync rooms on 9+ OTAs"
+        },
         "name": "Channel Manager",
         "metaTitle": "Hotel Channel Manager Malaysia: Sync 9+ OTAs",
         "description": "Estatell Channel Manager syncs rates, rooms and availability across 9+ OTAs for hotels in Malaysia. A room sold on one channel closes on the others.",
@@ -150,6 +160,11 @@
             "height": 1145
         },
         "slug": "booking-engine",
+        "menu": {
+            "group": "sell",
+            "icon": "Globe",
+            "line": "Guests book on your site"
+        },
         "name": "Booking Engine",
         "metaTitle": "Hotel Booking Engine Malaysia: FPX and Card Payments",
         "description": "Take direct bookings on your own hotel website in Malaysia with FPX and card payments. No OTA commission on bookings made there. A Booking Engine fee applies.",
@@ -224,6 +239,11 @@
             "height": 1145
         },
         "slug": "direct-booking",
+        "menu": {
+            "group": "sell",
+            "icon": "TrendingUp",
+            "line": "More direct bookings"
+        },
         "name": "Direct Booking",
         "metaTitle": "Hotel Direct Booking: Get More Bookings on Your Own Website",
         "description": "How hotels in Malaysia get more direct bookings: a website that takes payment, WhatsApp enquiries that turn into stays, and a guest list you own.",
@@ -315,6 +335,11 @@
             "height": 800
         },
         "slug": "guest-experience",
+        "menu": {
+            "group": "guests",
+            "icon": "HeartHandshake",
+            "line": "Messages around each stay"
+        },
         "name": "Guest Experience",
         "metaTitle": "Hotel Guest Experience and Automation Software",
         "description": "Automate the guest journey at your hotel in Malaysia: pre-check-in, WhatsApp messages, self check-in, smart-lock PINs and guest requests, all in one system.",
@@ -398,6 +423,11 @@
             "type": "chat"
         },
         "slug": "ai-concierge",
+        "menu": {
+            "group": "guests",
+            "icon": "BotMessageSquare",
+            "line": "WhatsApp answers, any hour"
+        },
         "name": "AI Concierge",
         "metaTitle": "Hotel AI Concierge on WhatsApp, Malaysia",
         "description": "Estatell AI Concierge answers hotel guests on WhatsApp at any hour, handles housekeeping requests and complaints, and runs guest messages around each stay.",
@@ -470,6 +500,11 @@
             "type": "pin"
         },
         "slug": "smart-locks",
+        "menu": {
+            "group": "run",
+            "icon": "LockKeyhole",
+            "line": "A PIN for each stay"
+        },
         "name": "Smart Locks",
         "metaTitle": "Hotel Smart Locks Malaysia with PIN Codes",
         "description": "Hotel smart locks in Malaysia, connected to your PMS. Estatell issues a PIN for each stay at check-in and removes it at check-out. See Est door lock models.",
@@ -610,6 +645,11 @@
             "type": "phone"
         },
         "slug": "self-check-in",
+        "menu": {
+            "group": "guests",
+            "icon": "Smartphone",
+            "line": "Guests check in on their phone"
+        },
         "name": "Self Check-in",
         "metaTitle": "Hotel Self Check-in System Malaysia: No Kiosk Needed",
         "description": "A hotel self check-in system for Malaysia. Guests scan a lobby QR, upload their ID, pay online and get a smart-lock PIN on their own phone. No kiosk needed.",
@@ -690,6 +730,11 @@
             "height": 1200
         },
         "slug": "check-in-kiosk",
+        "menu": {
+            "group": "run",
+            "icon": "MonitorSmartphone",
+            "line": "Scan, verify, collect a key"
+        },
         "name": "Check-in Kiosk",
         "metaTitle": "Hotel Self Check-in Kiosk Malaysia",
         "description": "Self check-in kiosk for hotels in Malaysia. Guests scan their booking QR, verify their ID and collect a room key or smart-lock PIN, connected to your PMS.",
@@ -770,6 +815,11 @@
             "height": 917
         },
         "slug": "e-invoice",
+        "menu": {
+            "group": "run",
+            "icon": "ReceiptText",
+            "line": "LHDN e-invoices at check-out"
+        },
         "name": "E-invoice",
         "metaTitle": "Hotel E-invoice Malaysia: LHDN MyInvois in Your PMS",
         "description": "Send LHDN e-invoices from your hotel PMS in Malaysia. Estatell sends each stay, company invoices and a monthly summary for walk-in guests to MyInvois.",
@@ -846,6 +896,11 @@
             "height": 917
         },
         "slug": "travel-agent-portal",
+        "menu": {
+            "group": "sell",
+            "icon": "BriefcaseBusiness",
+            "line": "Agents book at their own rates"
+        },
         "name": "Travel Agent Portal",
         "metaTitle": "Travel Agent Portal for Hotels in Malaysia",
         "description": "Let travel agents and corporate clients book your rooms online at their own rates. Bookings land in your PMS and are billed to them on your City ledger.",
