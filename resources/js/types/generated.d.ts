@@ -4514,6 +4514,7 @@ propertyCode: string,
 minutes: number,
 stopUrl: string,
 canCorrectMoney: boolean,
+canAddStaff: boolean,
 };
 export type MailTeamPauseData = {
 team: App.Enums.MailTeam,

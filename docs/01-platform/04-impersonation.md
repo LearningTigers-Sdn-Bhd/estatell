@@ -120,23 +120,38 @@ While impersonating, every page shows a banner that cannot be dismissed:
 
 The `BlockDuringImpersonation` middleware (alias `block.impersonation`) denies these routes, and the UI hides them. The middleware runs in the web group, not on the routes, so the Fortify routes the vendor registers are covered too. The list lives in `Impersonation::isBlockedRoute()`:
 
-| Blocked                        | Route or place                                                                                                                                                                                                      |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Password, two-factor, sessions | `account.password.update`, `account.security.*`, `account.sessions.destroy`, `account.set-password.*`                                                                                                               |
-| Fortify two-factor             | `two-factor.enable`, `two-factor.confirm`, `two-factor.disable`, `two-factor.qr-code`, `two-factor.secret-key`, `two-factor.recovery-codes`, `two-factor.regenerate-recovery-codes`                                 |
-| Confirm password               | `password.confirm`, `password.confirm.store`                                                                                                                                                                        |
-| Delete account                 | `account.profile.destroy`                                                                                                                                                                                           |
-| Notification preferences       | `account.notifications.update`                                                                                                                                                                                      |
-| Identity document scans        | `guests.documents.scan`, `guests.documents.reveal`                                                                                                                                                                  |
-| Go live                        | `onboarding.go-live.store`                                                                                                                                                                                          |
-| Support access switches        | The `support` section of `UpdatePropertySettingsRequest` (`allow_support_access` and `allow_support_money_corrections`) refuses with `403`. Other settings sections stay allowed.                                   |
-| Manage staff and roles         | Every non-GET `settings.staff.*` route: add, bulk add, import, invite, cancel and resend invites, temporary passwords (reset, export, message), deactivate, reactivate, change role. The staff lists stay readable. |
-| Booking API token              | Every non-GET `settings.booking-website.api.*` route: create, replace and revoke the token, add and remove return addresses. The API tab stays readable.                                                            |
-| In-app notifications           | Every non-GET `account.inbox.*` route: mark read or unread, mark all read, archive, restore and the feature filter. The list and the bell count stay readable.                                                      |
-| Permissions                    | No routes yet. Add `block.impersonation` when the roles module builds them.                                                                                                                                         |
-| Force close the night audit    | No route yet. Add `block.impersonation` when it is built.                                                                                                                                                           |
+| Blocked                        | Route or place                                                                                                                                                                                                                                                                                                   |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Password, two-factor, sessions | `account.password.update`, `account.security.*`, `account.sessions.destroy`, `account.set-password.*`                                                                                                                                                                                                            |
+| Fortify two-factor             | `two-factor.enable`, `two-factor.confirm`, `two-factor.disable`, `two-factor.qr-code`, `two-factor.secret-key`, `two-factor.recovery-codes`, `two-factor.regenerate-recovery-codes`                                                                                                                              |
+| Confirm password               | `password.confirm`, `password.confirm.store`                                                                                                                                                                                                                                                                     |
+| Delete account                 | `account.profile.destroy`                                                                                                                                                                                                                                                                                        |
+| Notification preferences       | `account.notifications.update`                                                                                                                                                                                                                                                                                   |
+| Identity document scans        | `guests.documents.scan`, `guests.documents.reveal`                                                                                                                                                                                                                                                               |
+| Go live                        | `onboarding.go-live.store`                                                                                                                                                                                                                                                                                       |
+| Support access switches        | The `support` section of `UpdatePropertySettingsRequest` (`allow_support_access` and `allow_support_money_corrections`) refuses with `403`. Other settings sections stay allowed.                                                                                                                                |
+| Manage staff and roles         | Every non-GET `settings.staff.*` route: add, bulk add, import, invite, cancel and resend invites, temporary passwords (reset, export, message), add from another property, deactivate, reactivate, change role. The staff lists stay readable. Platform admins can add staff: see [Adding staff](#adding-staff). |
+| Booking API token              | Every non-GET `settings.booking-website.api.*` route: create, replace and revoke the token, add and remove return addresses. The API tab stays readable.                                                                                                                                                         |
+| In-app notifications           | Every non-GET `account.inbox.*` route: mark read or unread, mark all read, archive, restore and the feature filter. The list and the bell count stay readable.                                                                                                                                                   |
+| Permissions                    | No routes yet. Add `block.impersonation` when the roles module builds them.                                                                                                                                                                                                                                      |
+| Force close the night audit    | No route yet. Add `block.impersonation` when it is built.                                                                                                                                                                                                                                                        |
 
 Denied requests show a toast: "Not available during support access".
+
+### Adding staff
+
+A platform admin can add staff for the hotel during a session. A partner cannot. The routes are in `Impersonation::ADD_STAFF_ROUTES`, and `canAddStaff()` decides.
+
+| Action                                                    | Platform admin                                                                                          | Partner |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | ------- |
+| Add with temp password, bulk add, import, invite by email | Yes                                                                                                     | No      |
+| Copy message                                              | Only for staff whose latest temp password was made by an admin in a session (`Staff\SupportAddedStaff`) | No      |
+| Everything else in the row "Manage staff and roles"       | No                                                                                                      | No      |
+
+- Support never gives the Owner role. `AssignableRoles` leaves it out during a session.
+- The viewed staff user still needs `staff.manage`.
+- An invitation names "estatell Support" as the inviter, in the email and on the Invited tab.
+- Send the copy message privately to the staff member or the owner. Anyone who reads it first can sign in and set the password.
 
 ### Money corrections
 
@@ -259,8 +274,8 @@ Then set, from the resolved property:
 ## UI
 
 - View-as page: a small full-screen page with the form above, in the admin layout for admins and the partner layout for partners. It is a page (not a Dialog) because it must work from a pasted URL.
-- Banner: shared Inertia prop `impersonation` (`ImpersonationData`: support user name, partner name or null, user name and role, property name and code, minutes used, stop URL, `canCorrectMoney`). A partner session reads "… · Pulau Inn (AS1101) · via Andaman Stays · 28 min left". Uses the `warning` status token. `minutes` is the time used.
-- Blocked actions are hidden using the same prop, read through `useIsImpersonating()` (`resources/js/hooks/use-is-impersonating.ts`). Money corrections are hidden only when the prop's `canCorrectMoney` is false (from `allow_support_money_corrections`), read through the same hook. Where a whole page is a write form (bulk add staff, notification preferences, the support tab), the page shows one line, "Not available during support access", instead of the form.
+- Banner: shared Inertia prop `impersonation` (`ImpersonationData`: support user name, partner name or null, user name and role, property name and code, minutes used, stop URL, `canCorrectMoney`, `canAddStaff`). A partner session reads "… · Pulau Inn (AS1101) · via Andaman Stays · 28 min left". Uses the `warning` status token. `minutes` is the time used.
+- Blocked actions are hidden using the same prop, read through `useIsImpersonating()` (`resources/js/hooks/use-is-impersonating.ts`). Money corrections are hidden only when the prop's `canCorrectMoney` is false (from `allow_support_money_corrections`), read through the same hook. Where a whole page is a write form (bulk add staff for a partner, notification preferences, the support tab), the page shows one line, "Not available during support access", instead of the form.
 
 ## Build choice
 

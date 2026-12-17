@@ -66,6 +66,7 @@ Floating bottom bar:
 - On mobile, the count and Clear occupy the first row. Actions wrap below them. Export opens upwards. Esc clears the selection unless a menu or dialog is open.
 - The Status column shows **Temp password · Nd** (days left) or **Temp password expired**.
 - Copy and export use only selected rows with an unexpired temp password. Other rows are skipped and the toast names the count, for example "1 skipped: no temp password".
+- During support access, only a platform admin can add staff and copy the message, and only for staff that support added. See [Adding staff](../01-platform/04-impersonation.md#adding-staff).
 - The page never receives temp passwords as props. Copy fetches the text from the message route; exports are downloads.
 - Each row has an actions menu (⋯). On the Active tab it holds **Copy message** (when its temp password is unexpired) and **Reset password** (not for Owners or yourself). After a reset, the copy message opens for that person.
 

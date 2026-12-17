@@ -6,14 +6,18 @@ use App\Enums\DefaultRoleEnum;
 use App\Models\Property;
 use App\Models\Role;
 use App\Models\User;
+use App\Services\Platform\Impersonation;
 use Illuminate\Database\Eloquent\Collection;
 
 /**
- * Which roles a staff user may give to others. Only Owners may give the Owner role.
+ * Which roles a staff user may give to others. Only Owners may give the Owner role, and support never
+ * gives it while viewing the property as an Owner.
  * Reads the user's roles for the current permission team, which EnsurePropertyAccess sets.
  */
 class AssignableRoles
 {
+    public function __construct(private Impersonation $impersonation) {}
+
     /**
      * @return Collection<int, Role>
      */
@@ -21,7 +25,7 @@ class AssignableRoles
     {
         return Role::query()
             ->where('property_id', $property->id)
-            ->when(! $this->isOwner($user), fn ($query) => $query->where(
+            ->when(! $this->isOwner($user) || $this->impersonation->isActive(), fn ($query) => $query->where(
                 fn ($query) => $query->whereNull('default_role')->orWhere('default_role', '!=', DefaultRoleEnum::Owner),
             ))
             ->orderByRaw('default_role IS NULL')

@@ -73,7 +73,10 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
-import { useIsImpersonating } from '@/hooks/use-is-impersonating';
+import {
+    useCanAddStaff,
+    useIsImpersonating,
+} from '@/hooks/use-is-impersonating';
 import {
     deactivate,
     deactivated,
@@ -971,8 +974,9 @@ export default function StaffIndex({
 }) {
     const [messageUserIds, setMessageUserIds] = useState<number[] | null>(null);
     const impersonating = useIsImpersonating();
-    // Support access cannot add, change or message staff, so the write controls are not rendered.
+    // Support access never changes existing staff, so those controls are not rendered. Platform admins can add staff.
     const canManageStaff = canManage && !impersonating;
+    const canAddStaff = useCanAddStaff() && canManage;
 
     return (
         <>
@@ -983,10 +987,10 @@ export default function StaffIndex({
                     title="Staff"
                     description="People who can sign in to this property."
                     actions={
-                        canManageStaff && (
+                        canAddStaff && (
                             <AddStaffMenu
                                 roles={roles}
-                                colleagues={colleagues}
+                                colleagues={impersonating ? [] : colleagues}
                                 onShowMessage={setMessageUserIds}
                             />
                         )
@@ -1024,7 +1028,7 @@ export default function StaffIndex({
                 </TabLinks>
             </div>
 
-            {canManageStaff && (
+            {canAddStaff && (
                 <TemporaryPasswordMessageDialog
                     route={message()}
                     userIds={messageUserIds ?? []}
