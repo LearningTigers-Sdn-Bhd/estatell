@@ -165,6 +165,7 @@ One sheet, named after the reference. Amounts are number cells with two decimals
 - Always with prices. A reservation with no charges gets the header and info strip only.
 - It holds this reservation only, also when the reservation is in a [trip](#rules), where the PDF prints the whole trip.
 - Text never becomes a formula: hotel or guest text that starts with "=" stays text.
+- An [event](../33-facilities/03-events-and-event-folios.md#booking-summary) downloads the same Excel, with the event number as the reference.
 
 ## Rules
 

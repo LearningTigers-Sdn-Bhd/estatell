@@ -45,6 +45,7 @@ use App\Services\Packages\TourOptions;
 use App\Services\Platform\Impersonation;
 use App\Services\Property\PrintedPdf;
 use App\Services\Property\PropertyToday;
+use App\Services\Reservations\BookingSummarySpreadsheet;
 use App\Services\Reservations\ReservationFormOptions;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -53,6 +54,7 @@ use Illuminate\Http\Response as PdfResponse;
 use Inertia\Inertia;
 use Inertia\Response;
 use Spatie\LaravelData\PaginatedDataCollection;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /**
  * The Events list, New event, the event page and its status actions. See
@@ -192,6 +194,17 @@ class EventController extends Controller
         return $printedPdf->make($property, 'pdf.booking-summary', [
             'summary' => $summary->for($property, $event, $request->boolean('prices', true)),
         ])->stream($property->bookingSummarySetting->title->fileName($event->number));
+    }
+
+    /**
+     * The event's booking summary as an Excel download, always with prices. It writes the same document as the PDF.
+     * See docs/12-reservations/08-booking-summary.md#excel-layout.
+     */
+    public function bookingSummaryExcel(Property $property, Event $event, EventBookingSummary $summary, BookingSummarySpreadsheet $spreadsheet): BinaryFileResponse
+    {
+        return response()
+            ->download($spreadsheet->write($property->name, $summary->for($property, $event)), $property->bookingSummarySetting->title->fileName($event->number, 'xlsx'))
+            ->deleteFileAfterSend();
     }
 
     /**
