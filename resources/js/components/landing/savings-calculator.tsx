@@ -27,7 +27,7 @@ export function SavingsCalculator() {
                         </span>
                     </h2>
                     <p className="mt-6 max-w-2xl text-base leading-relaxed text-foreground/75">
-                        Bring more bookings to your hotel through WAStays and
+                        Bring more direct bookings to your hotel through
                         WhatsApp, connected to Estatell. Keep more of every
                         stay.
                     </p>
@@ -40,13 +40,12 @@ export function SavingsCalculator() {
                                 More ways to find you
                             </span>
                             <h3 className="mt-3 text-2xl font-medium tracking-tight">
-                                A booking platform.
+                                More direct bookings.
                                 <br />A conversation that converts.
                             </h3>
                             <p className="mt-4 max-w-md text-sm leading-relaxed text-foreground/75">
-                                WAStays helps guests discover and book your
-                                hotel. On WhatsApp, AI answers enquiries and
-                                guides them through booking, any time of day.
+                                On WhatsApp, AI answers enquiries and guides
+                                guests through booking, any time of day.
                             </p>
                         </div>
                         <div className="border-t border-border pt-6">
@@ -54,60 +53,22 @@ export function SavingsCalculator() {
                                 Small shifts. More value per stay.
                             </p>
                             <p className="mt-3 max-w-md text-sm leading-relaxed text-foreground/75">
-                                Move a share of your OTA bookings to WAStays and
-                                WhatsApp to save 8–15% of that booking value.
-                                Try your numbers to see the monthly difference.
+                                Move a share of your OTA bookings to direct and
+                                keep the commission you'd pay. Try your numbers
+                                to see the monthly difference.
                             </p>
                         </div>
                     </div>
 
                     <SavingsEstimate />
                 </div>
-                <dl className="mt-12 grid gap-6 border-t border-border pt-8 sm:grid-cols-3 sm:gap-8">
-                    <div>
-                        <dt className="text-sm text-foreground/75">
-                            WAStays &amp; WhatsApp
-                        </dt>
-                        <dd className="mt-3 text-4xl font-medium tracking-tight text-chart-1">
-                            10%
-                        </dd>
-                        <p className="mt-2 text-xs leading-relaxed text-foreground/75">
-                            Example commission, including payment gateway fee
-                        </p>
-                    </div>
-                    <div>
-                        <dt className="text-sm text-foreground/75">
-                            OTA commission
-                        </dt>
-                        <dd className="mt-3 text-4xl font-medium tracking-tight">
-                            18–25%
-                        </dd>
-                        <p className="mt-2 text-xs leading-relaxed text-foreground/75">
-                            Comparison range used in this estimate
-                        </p>
-                    </div>
-                    <div>
-                        <dt className="text-sm text-foreground/75">
-                            Your own website
-                        </dt>
-                        <dd className="mt-3 text-4xl font-medium tracking-tight">
-                            0%{' '}
-                            <span className="text-base tracking-normal">
-                                OTA commission
-                            </span>
-                        </dd>
-                        <p className="mt-2 text-xs leading-relaxed text-foreground/75">
-                            A Booking Engine fee applies
-                        </p>
-                    </div>
-                </dl>
             </Container>
         </section>
     );
 }
 
 /**
- * The calculator card: monthly OTA revenue and the share moved to direct give a saving range at the example WAStays fee.
+ * The calculator card: monthly OTA revenue and the share moved to direct give the OTA commission kept (18–25%), before direct channel fees.
  * The home page shows it in SavingsCalculator; the /for/* pages show it with their own starting revenue. `idPrefix` keeps
  * the slider ids unique when a page has its own copy.
  */
@@ -125,8 +86,8 @@ export function SavingsEstimate({
     const shareId = `${idPrefix}share`;
 
     const moved = revenue * (share / 100);
-    const saveLow = moved * (0.18 - 0.1);
-    const saveHigh = moved * (0.25 - 0.1);
+    const saveLow = moved * 0.18;
+    const saveHigh = moved * 0.25;
 
     return (
         <div
@@ -142,7 +103,7 @@ export function SavingsEstimate({
                 aria-live="off"
             >
                 <span className="block text-sm text-foreground/75">
-                    Estimated monthly savings
+                    OTA commission you keep each month
                 </span>
                 <span className="mt-3 block text-[clamp(2rem,4.5vw,3.75rem)] leading-none font-medium tracking-tighter text-chart-1 tabular-nums">
                     RM {Math.round(saveLow).toLocaleString('en-MY')}
@@ -211,9 +172,9 @@ export function SavingsEstimate({
                 </div>
             </div>
             <p className="mt-7 border-t border-border pt-5 text-xs leading-relaxed text-foreground/75">
-                Example based on moving {share}% of OTA revenue to WAStays at a
-                10% fee, compared with 18–25% OTA commission. Final pricing may
-                differ.
+                Example based on moving {share}% of OTA revenue to direct
+                bookings, compared with 18–25% OTA commission. Direct channel
+                fees apply. Final pricing may differ.
             </p>
         </div>
     );
