@@ -10,14 +10,16 @@ It is not a tax invoice. The tax invoice of a stay is the [folio invoice](../13-
 
 ## Decisions
 
-| Decision    | Rule                                                                                                                                                                                                                                                                                                                                                         |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Number      | None. The reservation `reference` identifies it, with "As at {date}, {time}" in the property time zone. Each print shows the current state, so a number of its own would either change on every print or stay the same while the content changes. A binding quote is a later feature.                                                                        |
-| Stored      | Nothing. No table, no snapshot, no activity log. The route is a read-only GET, like the [voucher](../13-folio/05-folio-page.md#print-voucher).                                                                                                                                                                                                               |
-| Title       | Chosen per property on [Settings › Booking summary](#settings): "Proforma invoice" (default for new properties; properties from before 2026-12-03 keep "Booking summary"), "Booking summary" or "Reservation summary". "Not a tax invoice" always prints under it. Free text is not offered, so the document can never be titled "Invoice" or "Tax invoice". |
-| Permission  | `reservations.view`. It shows nothing the reservation page does not. No new permission.                                                                                                                                                                                                                                                                      |
-| Scope       | The whole reservation: every unit, every folio that is not Voided. A group prints as one document.                                                                                                                                                                                                                                                           |
-| Server-made | `BookingSummary` (service, `app/Services/Reservations/`) returns one readonly `BookingSummaryDocument` with every figure. The view only prints. See [How the rows are built](#how-the-rows-are-built).                                                                                                                                                       |
+| Decision    | Rule                                                                                                                                                                                                                                                                                                                                                                                      |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Number      | None. The reservation `reference` identifies it, with "As at {date}, {time}" in the property time zone. Each print shows the current state, so a number of its own would either change on every print or stay the same while the content changes. A binding quote is a later feature.                                                                                                     |
+| Stored      | Nothing. No table, no snapshot, no activity log. The route is a read-only GET, like the [voucher](../13-folio/05-folio-page.md#print-voucher).                                                                                                                                                                                                                                            |
+| Title       | Chosen per property on [Settings › Booking summary](#settings): "Proforma invoice" (default for new properties; properties from before 2026-12-03 keep "Booking summary"), "Booking summary" or "Reservation summary". "Not a tax invoice" always prints under it. Free text is not offered, so the document can never be titled "Invoice" or "Tax invoice".                              |
+| Permission  | `reservations.view`. It shows nothing the reservation page does not. No new permission.                                                                                                                                                                                                                                                                                                   |
+| Scope       | The whole reservation: every unit, every folio that is not Voided. A group prints as one document.                                                                                                                                                                                                                                                                                        |
+| Server-made | `BookingSummary` (service, `app/Services/Reservations/`) returns one readonly `BookingSummaryDocument` with every figure. The view only prints. See [How the rows are built](#how-the-rows-are-built).                                                                                                                                                                                    |
+| Excel       | **Download Excel** gives the same document as one sheet, for finance to reuse the figures (asked by a hotel's finance team, decided 2026-12-17). `BookingSummarySpreadsheet` (service, `app/Services/Reservations/`) writes the same `BookingSummaryDocument`, so it always matches the PDF. Excel only, no CSV: a proforma is a document, not a list. See [Excel layout](#excel-layout). |
+| Editable    | The Excel file can be edited, so "Not a tax invoice" is its own row under the title. Estatell cannot stop someone deleting it.                                                                                                                                                                                                                                                            |
 
 ## Content
 
@@ -144,6 +146,26 @@ The rows below go through the shared [line grouper](../02-property/05-printing-s
 - **Amount in words** under Balance due, when the switch is on.
 - The property `footer_text` on every page, as on every PDF.
 
+### Excel layout
+
+One sheet, named after the reference. Amounts are number cells with two decimals, so finance can add them up.
+
+| Rows       | Content                                                                                                                                           |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Header     | Property name, "{title} · {reference}" (bold), "As at {date}, {time}", "Not a tax invoice", then the stamp (CANCELLED, NO-SHOW) when there is one |
+| Info strip | One row per cell: the label, then the value. The Bill to lines go one per row under the value                                                     |
+| Charges    | Date · Group · Room · Description · Nights · Rate · Amount (bold headings). Group shows only with group headings, Room only when the PDF shows it |
+| Totals     | One row per tax (with its registration numbers when Tax breakdown is on), then **Total {currency}** in bold, then the waived-tax notes            |
+| Payments   | Date · Receipt · Payment · Amount. A payment is negative and a refund positive, as in the ledger, where the PDF prints brackets                   |
+| Balance    | **Balance due {currency}**, or **Credit {currency}** below zero, in bold                                                                          |
+
+- **Formatted like the Lined PDF** (decided 2026-12-17): the Charges and Payments tables are outlined with a thin grey border (darker than Excel's grid lines), their headings are bold on light grey, and Total and Balance due have a strong black rule on top. Each column is as wide as its longest table text, from 10 to 50 characters.
+- Dates carry the year ("10–12 Oct 2026"), because a sheet can be read long after.
+- Left out: the logo, Rooms (the Group column names them), the cancellation policy, the payment details and the amount in words. They are for the guest, not for finance.
+- Always with prices. A reservation with no charges gets the header and info strip only.
+- It holds this reservation only, also when the reservation is in a [trip](#rules), where the PDF prints the whole trip.
+- Text never becomes a formula: hotel or guest text that starts with "=" stays text.
+
 ## Rules
 
 - **Empty values never print.** No "-", no "0.00" payment line, no country-only address, no empty cell.
@@ -235,11 +257,12 @@ The grouper reads a `DocumentLineOptions` (unit on lines, nightly breakdown, tax
 
 ## Route and entry
 
-| Item  | Value                                                                                                                                                                                                                                                                                   |
-| ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Route | `GET /p/{code}/reservations/{reservation}/booking-summary` (`reservations.booking-summary`, `BookingSummaryController`), `?prices=0` for the print without prices (only for a reservation with a company; otherwise ignored)                                                            |
-| PDF   | Streams inline as `{title}-{reference}.pdf` (for example `proforma-invoice-WA1-0142.pdf`) through `PrintedPdf`, view `resources/views/pdf/booking-summary.blade.php`                                                                                                                    |
-| Menu  | **⋯ More** on the reservation page: **Print {title}** ("Print proforma invoice" by default), plus **Print without prices** when the reservation has a company. Both open the PDF in a new tab. Shown on closed reservations too, and to a user who can view but not manage reservations |
+| Item  | Value                                                                                                                                                                                                                                                                                                                                                               |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Route | `GET /p/{code}/reservations/{reservation}/booking-summary` (`reservations.booking-summary`, `BookingSummaryController::pdf`), `?prices=0` for the print without prices (only for a reservation with a company; otherwise ignored). `GET .../booking-summary/excel` (`reservations.booking-summary.excel`, `BookingSummaryController::excel`) for the Excel download |
+| PDF   | Streams inline as `{title}-{reference}.pdf` (for example `proforma-invoice-WA1-0142.pdf`) through `PrintedPdf`, view `resources/views/pdf/booking-summary.blade.php`                                                                                                                                                                                                |
+| Excel | Downloads as `{title}-{reference}.xlsx` (for example `proforma-invoice-WA1-0142.xlsx`), written by `BookingSummarySpreadsheet`                                                                                                                                                                                                                                      |
+| Menu  | **⋯ More** on the reservation page: a **{title} ›** submenu ("Proforma invoice ›" by default) with **Print**, **Print without prices** when the reservation has a company, and **Download Excel**. The prints open the PDF in a new tab. Shown on closed reservations too, and to a user who can view but not manage reservations                                   |
 
 ## Tests
 
@@ -250,7 +273,8 @@ The grouper reads a `DocumentLineOptions` (unit on lines, nightly breakdown, tax
 - A reversed line and its reversal are both left out. A Cancelled unit with a fee shows the fee.
 - Every unit a no-show with no fee: NO-SHOW stamp, both units in Rooms with "No-show", "No charges", no Total and no Balance due. The same with a payment held: Balance due as a Credit.
 - Without prices prints no amounts.
-- A reservation of another property is a 404. A user without `reservations.view` is a 403.
+- A reservation of another property is a 404. A user without `reservations.view` is a 403. The same for the Excel download.
+- The Excel holds the title, "Not a tax invoice", the charges, the Total, the payments and the Balance due of the summary. A description that starts with "=" is written as text, never a formula.
 
 ## Later
 

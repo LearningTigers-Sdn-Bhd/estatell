@@ -100,7 +100,8 @@ Route::prefix('reservations')->name('reservations.')->scopeBindings()->group(fun
             Route::get('folio', [ReservationController::class, 'folio'])->name('folio');
             Route::get('emails', [ReservationController::class, 'emails'])->name('emails');
             Route::get('activity', [ReservationController::class, 'activity'])->name('activity');
-            Route::get('booking-summary', BookingSummaryController::class)->name('booking-summary');
+            Route::get('booking-summary', [BookingSummaryController::class, 'pdf'])->name('booking-summary');
+            Route::get('booking-summary/excel', [BookingSummaryController::class, 'excel'])->name('booking-summary.excel');
             Route::get('confirmation-letter', [ConfirmationLetterController::class, 'show'])->name('confirmation-letter');
 
             Route::middleware('can:'.PermissionEnum::FolioManual->value)->prefix('old-folio')->name('old-folio')->group(function () {

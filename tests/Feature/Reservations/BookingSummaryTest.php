@@ -49,7 +49,9 @@ use App\Services\Reservations\ReservationOverview;
 use Brick\Math\BigDecimal;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
+use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
+use Spatie\SimpleExcel\SimpleExcelReader;
 
 beforeEach(function () {
     $this->travelTo(now()->setDate(2026, 10, 10)->setTime(12, 0));
@@ -692,4 +694,71 @@ test('the printed summary notes each waived tax once, and the page summary reads
         'Service tax 8% paid by the guest (receipt TTX-88231).',
     ])
         ->and(bsSummary($setup)->taxNotes)->toBe([]);
+});
+
+/**
+ * The rows of the downloaded booking summary Excel, each a list of cell values.
+ *
+ * @return list<list<mixed>>
+ */
+function bsExcelRows(TestResponse $response): array
+{
+    $copy = sys_get_temp_dir().'/'.uniqid('booking-summary-').'.xlsx';
+    copy($response->baseResponse->getFile()->getPathname(), $copy);
+
+    return SimpleExcelReader::create($copy)->noHeaderRow()->getRows()->map(fn (array $row): array => array_values($row))->all();
+}
+
+test('the Excel download holds the header, the charges, the total, the payments and the balance of the PDF', function () {
+    $setup = bsSetup();
+    $unit = bsUnit($setup['reservation'], 2, '100.00', '103', true);
+    bsGuest($unit, 'Tan Wei Ming');
+    $folio = app(CreateFolio::class)($setup['reservation'], $unit);
+    bsCharge($setup, $unit, '12.00', 'Laundry');
+    bsPay($folio, '50.00');
+    $summary = bsSummary($setup);
+    $currency = $summary->currency->getCurrencyCode();
+    $url = route('reservations.booking-summary.excel', ['property' => $setup['property']->code, 'reservation' => $setup['reservation']->id]);
+
+    $response = $this->actingAs($setup['user'])->get($url)->assertOk();
+    $rows = bsExcelRows($response);
+    $byLabel = fn (string $label): array => collect($rows)->first(fn (array $row): bool => in_array($label, $row, true));
+    $amount = fn (string $label): mixed => collect($byLabel($label))->last();
+
+    expect($response->headers->get('content-disposition'))->toContain('attachment')->toContain('proforma-invoice-'.$setup['reservation']->reference.'.xlsx')
+        ->and($rows[0][0])->toBe($setup['property']->name)
+        ->and($rows[1][0])->toBe('Proforma invoice · '.$setup['reservation']->reference)
+        ->and($rows[3][0])->toBe('Not a tax invoice')
+        ->and($amount('Laundry'))->toEqual(12)
+        ->and($amount('Total '.$currency))->toEqual((float) $summary->lines->total)
+        ->and($byLabel('Bank transfer'))->toContain('R-1002')
+        ->and($amount('Bank transfer'))->toEqual(-50)
+        ->and($amount('Balance due '.$currency))->toEqual((float) $summary->balanceDue);
+});
+
+test('the Excel keeps hotel text that starts with "=" as text, never a formula', function () {
+    $setup = bsSetup();
+    $unit = bsUnit($setup['reservation'], 1, '100.00', null, true);
+    bsCharge($setup, $unit, '12.00', '=1+1');
+    $url = route('reservations.booking-summary.excel', ['property' => $setup['property']->code, 'reservation' => $setup['reservation']->id]);
+
+    $response = $this->actingAs($setup['user'])->get($url)->assertOk();
+    $zip = new ZipArchive;
+    $zip->open($response->baseResponse->getFile()->getPathname());
+    $sheet = $zip->getFromName('xl/worksheets/sheet1.xml');
+    $zip->close();
+
+    expect($sheet)->toContain('t="inlineStr"><is><t>=1+1</t>')
+        ->and($sheet)->not->toContain('<f>');
+});
+
+test('the Excel download needs reservations.view and stays inside the property', function () {
+    $setup = bsSetup();
+    $url = route('reservations.booking-summary.excel', ['property' => $setup['property']->code, 'reservation' => $setup['reservation']->id]);
+    $stranger = User::factory()->withRole(DefaultRoleEnum::Owner)->create();
+    $other = Reservation::factory()->create(['property_id' => $stranger->property_id]);
+    $housekeeper = User::factory()->withRole(DefaultRoleEnum::Housekeeping)->create(['property_id' => $setup['property']->id]);
+
+    $this->actingAs($housekeeper)->get($url)->assertForbidden();
+    $this->actingAs($setup['user'])->get(route('reservations.booking-summary.excel', ['property' => $setup['property']->code, 'reservation' => $other->id]))->assertNotFound();
 });
