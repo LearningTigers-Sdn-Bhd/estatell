@@ -14,8 +14,8 @@ test('seeds three categories with their published posts', function () {
     $this->seed(BlogPostSeeder::class);
 
     expect(BlogCategory::query()->pluck('slug')->sort()->values()->all())->toBe(['direct-bookings', 'guest-experience', 'operations'])
-        ->and(BlogCategory::query()->withCount('posts')->pluck('posts_count', 'slug')->all())->toEqual(['operations' => 6, 'direct-bookings' => 3, 'guest-experience' => 5])
-        ->and(BlogPost::query()->published()->count())->toBe(14)
+        ->and(BlogCategory::query()->withCount('posts')->pluck('posts_count', 'slug')->all())->toEqual(['operations' => 7, 'direct-bookings' => 3, 'guest-experience' => 5])
+        ->and(BlogPost::query()->published()->count())->toBe(15)
         ->and(BlogPost::query()->where('status', BlogPostStatus::Draft)->count())->toBe(0)
         ->and(BlogPost::query()->latest('published_at')->limit(3)->pluck('blog_category_id')->unique())->toHaveCount(3);
 });
@@ -25,7 +25,7 @@ test('running it again adds nothing', function () {
     $this->seed(BlogPostSeeder::class);
 
     expect(BlogCategory::query()->count())->toBe(3)
-        ->and(BlogPost::query()->count())->toBe(14);
+        ->and(BlogPost::query()->count())->toBe(15);
 });
 
 test('every post file passes the editor rules and links only to public pages', function (string $path) {
