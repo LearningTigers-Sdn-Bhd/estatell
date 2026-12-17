@@ -145,6 +145,9 @@ Date         Time          Facility     Guest / event          Room / no.      Q
 | `date`     | Date            | ✓               |
 | `time`     | Time            | ✓               |
 | `facility` | Facility        | ✓               |
+| `guide`    | Guide           | ✓               |
+| `boatman`  | Boatman         | ✓               |
+| `boat`     | Boat            | ✓               |
 | `owner`    | Guest / event   | ✓               |
 | `party`    | Guests          | ✓               |
 | `ref`      | Room / no.      | ✓               |
@@ -157,6 +160,7 @@ Date         Time          Facility     Guest / event          Room / no.      Q
 | `notes`    | Notes           |                 |
 
 - **Date** is a column too, because the spreadsheet is flat (sections do not export).
+- **Guide**, **Boatman** and **Boat** (added 2026-12-17, asked by Tanini): the crew picked for the booking's session on the [Activity Calendar](07-activities.md#session-sheet), blank when none is picked. The section heading still names them too, but the spreadsheet has no headings, so the columns carry them. Shown only when the property has an activity that needs a guide or a boat (`ReportColumn::activityCrew`). A saved layout gets them too.
 - **Guests** (added 2026-11-26, for the guides): everyone named in the reservation's live rooms, primary guests first, with the nationality code and the age on the booking date, and the people not named yet: "Hannah Müller (DE, 34) · Mia Müller (DE, 7) · +1 not named" (`GuestParty`, shared with the Transfer manifest). An event has none. **Phone** is now shown by default too, so the guide can call the booker.
 - **Dietary remarks** (added 2026-11-25) is the reservation's [dietary remark](../12-reservations/16-remarks.md), shown by default so the guide sees it on the list. An event has none.
 - **Guest / event**: the event name, or the reservation's booker. **Room / no.**: the event number, or the first-night rooms of the reservation's live units ("12, 14"), or its reference when no room is set. **Phone**: the event payer's (guest, else company contact), or the booker's. **Amount**: the price before tax (unit price × rate basis quantity), blank when charged by hand.
@@ -164,6 +168,7 @@ Date         Time          Facility     Guest / event          Room / no.      Q
 - **Order**: date, facility (settings order), start time. The rows keep this order, so the headers do not sort.
 - **Sections**: one for each facility, date and time (this covers sessions and facilities without sessions). The subtotal is the quantity of the Tentative and Confirmed bookings against the capacity ("17 / 20 people", "1 / 1 item"), in warning colour when over. A picked Cancelled booking shows but does not count.
 - **Tabs** (added 2026-12-01): **All**, **Activities** and **Facilities** tab links, shown only when the property has both kinds. See [Activities and facilities](07-activities.md#facility-bookings-report).
+- **Booked on** (added 2026-12-17): All, Room bookings or Non-room, on the filter row (`?owner=`). See [Booked on switch](07-activities.md#booked-on-switch).
 - `ReportKey::FacilityBookings` (`facility-bookings`, Landscape, icon `tent`), `FacilityBookingsReport`, `FacilityBookingRow`, `reports.facility-bookings`. The PDF and the spreadsheet use the standard export routes.
 
 ## Report changes

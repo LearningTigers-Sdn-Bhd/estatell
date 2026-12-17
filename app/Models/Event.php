@@ -3,9 +3,11 @@
 namespace App\Models;
 
 use App\Enums\EventStatus;
+use App\Enums\FacilityKind;
 use Carbon\CarbonImmutable;
 use Database\Factories\EventFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -75,5 +77,16 @@ class Event extends Model
     public function facilityBookings(): HasMany
     {
         return $this->hasMany(FacilityBooking::class);
+    }
+
+    /**
+     * Events with at least one booking of this kind. Cancelled bookings count, so cancelling the only tour does not
+     * move the event out of its tab while its folio still needs a refund.
+     *
+     * @param  Builder<Event>  $query
+     */
+    public function scopeWithBookingKind(Builder $query, FacilityKind $kind): void
+    {
+        $query->whereHas('facilityBookings', fn (Builder $booking) => $booking->whereHas('facility', fn (Builder $facility) => $facility->where('kind', $kind)));
     }
 }

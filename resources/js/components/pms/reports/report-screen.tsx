@@ -132,6 +132,9 @@ type Props<TRow extends { key: number | string }> = {
     /** The picked booking statuses of Facility bookings, with their options. */
     statuses?: string[] | null;
     statusOptions?: MultiComboboxOption[];
+    /** Whose bookings Facility bookings keeps: `room`, `event` (non-room) or `''` for both, with its options. */
+    bookingOwner?: string | null;
+    bookingOwnerOptions?: EnumOption[];
     /** The sections of a report that has them. Such a report keeps its row order, so its headers do not sort. */
     sections?: App.Data.Reports.ReportSection[] | null;
     /** An action under the empty state, such as a link to the settings. */
@@ -222,6 +225,8 @@ export function ReportScreen<TRow extends { key: number | string }>({
     facilityGrouped = false,
     statuses = null,
     statusOptions = [],
+    bookingOwner = null,
+    bookingOwnerOptions = [],
     sections = null,
     emptyAction = null,
     query,
@@ -253,6 +258,7 @@ export function ReportScreen<TRow extends { key: number | string }>({
             ...(search ? { search } : {}),
             ...(facilities?.length ? { facilities: facilities.join(',') } : {}),
             ...(statuses?.length ? { statuses: statuses.join(',') } : {}),
+            ...(bookingOwner ? { owner: bookingOwner } : {}),
             // The tab of a tabbed page, so Export and the layout preview show what the tab shows.
             ...query,
         }),
@@ -272,6 +278,7 @@ export function ReportScreen<TRow extends { key: number | string }>({
             search,
             facilities,
             statuses,
+            bookingOwner,
             query,
         ],
     );
@@ -458,6 +465,7 @@ export function ReportScreen<TRow extends { key: number | string }>({
             search?: string;
             facilities?: string;
             statuses?: string;
+            bookingOwner?: string;
         }) => {
             const next = {
                 from,
@@ -475,6 +483,7 @@ export function ReportScreen<TRow extends { key: number | string }>({
                 search: search ?? '',
                 facilities: facilities?.join(',') ?? '',
                 statuses: statuses?.join(',') ?? '',
+                bookingOwner: bookingOwner ?? '',
                 ...changes,
             };
 
@@ -492,7 +501,8 @@ export function ReportScreen<TRow extends { key: number | string }>({
                 next.bucket !== (bucket ?? '') ||
                 next.search !== (search ?? '') ||
                 next.facilities !== (facilities?.join(',') ?? '') ||
-                next.statuses !== (statuses?.join(',') ?? '')
+                next.statuses !== (statuses?.join(',') ?? '') ||
+                next.bookingOwner !== (bookingOwner ?? '')
             ) {
                 setSelected(new Set());
             }
@@ -517,6 +527,7 @@ export function ReportScreen<TRow extends { key: number | string }>({
                     ...(next.search ? { search: next.search } : {}),
                     ...(next.facilities ? { facilities: next.facilities } : {}),
                     ...(next.statuses ? { statuses: next.statuses } : {}),
+                    ...(next.bookingOwner ? { owner: next.bookingOwner } : {}),
                     ...(next.sort ? { sort: next.sort } : {}),
                     ...query,
                 },
@@ -541,6 +552,7 @@ export function ReportScreen<TRow extends { key: number | string }>({
             search,
             facilities,
             statuses,
+            bookingOwner,
             query,
         ],
     );
@@ -710,6 +722,31 @@ export function ReportScreen<TRow extends { key: number | string }>({
                                 maxChips={2}
                             />
                         </div>
+                    )}
+                    {bookingOwnerOptions.length > 0 && (
+                        <ToggleGroup
+                            variant="outline"
+                            spacing={0}
+                            value={[bookingOwner || 'all']}
+                            onValueChange={(next) =>
+                                next[0] &&
+                                visit({
+                                    bookingOwner:
+                                        next[0] === 'all' ? '' : next[0],
+                                })
+                            }
+                            aria-label="Booked on"
+                        >
+                            <ToggleGroupItem value="all">All</ToggleGroupItem>
+                            {bookingOwnerOptions.map((option) => (
+                                <ToggleGroupItem
+                                    key={option.value}
+                                    value={option.value}
+                                >
+                                    {option.label}
+                                </ToggleGroupItem>
+                            ))}
+                        </ToggleGroup>
                     )}
                     {search !== undefined && (
                         <div className="min-w-56 flex-1 sm:max-w-sm">

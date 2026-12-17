@@ -11,6 +11,7 @@ use App\Data\Reports\ReportTotals;
 use App\Features\AiAssistant;
 use App\Features\Facilities;
 use App\Features\Transportation;
+use App\Models\Facility;
 use App\Models\Property;
 use App\Models\RoomType;
 use App\Models\Tax;
@@ -50,6 +51,7 @@ use App\Services\Reports\RevenueReport;
 use App\Services\Reports\RoomsOnBooksReport;
 use App\Services\Reports\TaxReport;
 use App\Services\Reports\TransferManifestReport;
+use Illuminate\Database\Eloquent\Builder;
 use Laravel\Pennant\Feature;
 use LogicException;
 
@@ -454,6 +456,10 @@ enum ReportKey: string
             $columns = array_values(array_filter($columns, fn (ReportColumn $column): bool => ! $column->splitsSellUnits));
         }
 
+        if (array_filter($columns, fn (ReportColumn $column): bool => $column->activityCrew) !== [] && ! $this->hasCrewedActivity($property)) {
+            $columns = array_values(array_filter($columns, fn (ReportColumn $column): bool => ! $column->activityCrew));
+        }
+
         $anchor = $this->taxColumnAnchor();
 
         if ($anchor === null) {
@@ -476,6 +482,16 @@ enum ReportKey: string
     private function hasBothSellUnits(Property $property): bool
     {
         return RoomType::query()->where('property_id', $property->id)->distinct()->count('sell_unit') > 1;
+    }
+
+    /**
+     * Whether the property has an activity that needs a guide or a boat. Unavailable ones count: past dates have crews.
+     */
+    private function hasCrewedActivity(Property $property): bool
+    {
+        return Facility::query()->where('property_id', $property->id)->activities()
+            ->where(fn (Builder $query) => $query->where('needs_guide', true)->orWhere('needs_boat', true))
+            ->exists();
     }
 
     /**
@@ -768,6 +784,9 @@ enum ReportKey: string
                 new ReportColumn('date', __('Date'), ColumnAlign::Left, true),
                 new ReportColumn('time', __('Time'), ColumnAlign::Left, true),
                 new ReportColumn('facility', __('Facility'), ColumnAlign::Left, true),
+                new ReportColumn('guide', __('Guide'), ColumnAlign::Left, true, activityCrew: true),
+                new ReportColumn('boatman', __('Boatman'), ColumnAlign::Left, true, activityCrew: true),
+                new ReportColumn('boat', __('Boat'), ColumnAlign::Left, true, activityCrew: true),
                 new ReportColumn('owner', __('Guest / event'), ColumnAlign::Left, true),
                 new ReportColumn('party', __('Guests'), ColumnAlign::Left, true),
                 new ReportColumn('ref', __('Room / no.'), ColumnAlign::Left, true),

@@ -88,8 +88,9 @@ export function NewEventSummary({
                             </Row>
                         </dl>
                         <p className="text-sm text-muted-foreground">
-                            Each booking is charged to the event folio on its
-                            day. Facilities charged by hand are not counted.
+                            Each booking is charged to the activity & event
+                            folio on its day. Activities and facilities charged
+                            by hand are not counted.
                         </p>
                     </>
                 )}

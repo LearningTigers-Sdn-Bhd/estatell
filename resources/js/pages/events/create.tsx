@@ -528,7 +528,7 @@ export default function EventCreate({
                                             )}
                                         >
                                             <Tent data-icon="inline-start" />
-                                            Facilities
+                                            Activities &amp; facilities
                                             {data.bookings.length > 0 && (
                                                 <Badge variant="secondary">
                                                     {data.bookings.length}
@@ -552,10 +552,10 @@ export default function EventCreate({
                                         className="pt-4"
                                     >
                                         <Section
-                                            title="Facility bookings"
+                                            title="Activities & facilities"
                                             description={
                                                 facilities.length === 0
-                                                    ? 'No facilities are available. Add them in Settings, Facilities.'
+                                                    ? 'No activities or facilities are available. Add them in Settings, Activities or Facilities.'
                                                     : "Halls, equipment and activities for this event. They take the event's status and are charged to its folio."
                                             }
                                         >

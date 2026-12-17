@@ -81,7 +81,7 @@ export function eventTabs(eventId: number): TabLink[] {
     return [
         {
             value: 'folio',
-            label: 'Folio',
+            label: 'Activity & event folio',
             icon: CreditCard,
             href: show.url({ event: eventId }),
         },

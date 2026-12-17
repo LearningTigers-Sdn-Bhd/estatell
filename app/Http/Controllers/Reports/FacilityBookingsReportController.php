@@ -6,6 +6,7 @@ use App\Data\Facilities\FacilityFilterOptionData;
 use App\Data\Property\CurrencyData;
 use App\Data\Reports\FacilityBookingRow;
 use App\Data\Reports\ReportFilters;
+use App\Enums\FacilityBookingOwner;
 use App\Enums\FacilityBookingsTab;
 use App\Enums\FacilityBookingStatus;
 use App\Enums\FacilityKind;
@@ -27,7 +28,7 @@ class FacilityBookingsReportController extends Controller
 {
     /**
      * The Facility bookings page: the bookings from `?from` to `?to`, unpaged, in sections of one facility, date and
-     * time. `facilities` and `statuses` are the picked filters; empty statuses mean Tentative and Confirmed. `?tab`
+     * time. `facilities`, `statuses` and `owner` (room or non-room reservations) are the picked filters; empty statuses mean Tentative and Confirmed. `?tab`
      * (All, Activities, Facilities) keeps one kind; the tab links show only when the property has both kinds. See
      * docs/33-facilities/05-timeline-and-report.md#facility-bookings-report and
      * docs/33-facilities/07-activities.md#facility-bookings-report.
@@ -59,11 +60,13 @@ class FacilityBookingsReportController extends Controller
             'facilityOptions' => $this->facilityOptions($facilities, $filters->facilityKind),
             'statuses' => $filters->facilityStatuses === [] ? [FacilityBookingStatus::Tentative->value, FacilityBookingStatus::Confirmed->value] : $filters->facilityStatuses,
             'statusOptions' => FacilityBookingStatus::options(),
+            'bookingOwner' => $filters->facilityBookingOwner->value ?? '',
+            'bookingOwnerOptions' => FacilityBookingOwner::options(),
         ]);
     }
 
     /**
-     * The All, Activities and Facilities tab links, keeping the dates and statuses. The facility picks are dropped, as
+     * The All, Activities and Facilities tab links, keeping the dates, statuses and owner. The facility picks are dropped, as
      * they may be of the other kind. Empty when the property has only one kind.
      *
      * @param  Collection<int, Facility>  $facilities
@@ -84,6 +87,7 @@ class FacilityBookingsReportController extends Controller
                 'from' => $filters->from,
                 'to' => $filters->to,
                 'statuses' => implode(',', $filters->facilityStatuses),
+                'owner' => $filters->facilityBookingOwner?->value,
             ]), absolute: false),
         ], FacilityBookingsTab::cases());
     }

@@ -12,7 +12,8 @@ use Spatie\LaravelData\Data;
  * with a `transportMode` while Transportation does not include that mode. A
  * `money` column shows plain amounts; its heading carries the property currency (`ADR (MYR)`). A column with
  * `joinsSavedLayouts` false stays hidden in a layout saved before the column existed, whatever its default. One with
- * `splitsSellUnits` is left out unless the property has both private room types and dorm room types.
+ * `splitsSellUnits` is left out unless the property has both private room types and dorm room types. One with
+ * `activityCrew` is left out unless the property has an activity that needs a guide or a boat.
  */
 class ReportColumn extends Data
 {
@@ -26,5 +27,6 @@ class ReportColumn extends Data
         public ?TransportMode $transportMode = null,
         public bool $joinsSavedLayouts = true,
         public bool $splitsSellUnits = false,
+        public bool $activityCrew = false,
     ) {}
 }
