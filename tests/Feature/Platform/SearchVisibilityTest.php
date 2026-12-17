@@ -2,6 +2,7 @@
 
 use App\Models\BlogCategory;
 use App\Models\BlogPost;
+use App\Services\Landing\AudiencePages;
 use App\Services\Landing\ServicePages;
 use Illuminate\Support\Facades\Http;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -21,6 +22,45 @@ test('every service page is public, indexable and renders its slug', function ()
             ->assertDontSee('noindex', false)
             ->assertInertia(fn (Assert $page) => $page->component('services/show')->where('slug', $slug));
     }
+});
+
+test('every audience page is public, indexable and renders its slug', function () {
+    $this->withoutVite();
+
+    expect(AudiencePages::slugs())->not->toBeEmpty();
+
+    foreach (AudiencePages::slugs() as $slug) {
+        $this->get(route('for.show', $slug))
+            ->assertOk()
+            ->assertDontSee('noindex', false)
+            ->assertInertia(fn (Assert $page) => $page->component('for/show')->where('slug', $slug));
+    }
+});
+
+test('audience pages have their own title, description and keywords, and link only to services that exist', function () {
+    $audiences = collect(AudiencePages::all());
+    $services = collect(ServicePages::all());
+
+    expect($audiences->pluck('metaTitle')->merge($services->pluck('metaTitle'))->duplicates())->toBeEmpty()
+        ->and($audiences->pluck('description')->merge($services->pluck('description'))->duplicates())->toBeEmpty()
+        ->and($audiences->filter(fn (array $audience): bool => blank($audience['keywords'] ?? null))->pluck('slug'))->toBeEmpty();
+
+    $audiences->each(function (array $audience) {
+        $links = [
+            ...$audience['related'],
+            ...collect($audience['day']['steps'])->pluck('link.slug')->filter(),
+            ...collect($audience['special']['points'])->pluck('link.slug')->filter(),
+        ];
+
+        expect($audience['related'])->not->toBeEmpty()
+            ->and(array_diff($links, ServicePages::slugs()))->toBeEmpty();
+    });
+});
+
+test('an unknown audience slug is a 404', function () {
+    $this->withoutVite();
+
+    $this->get('/for/does-not-exist')->assertNotFound();
 });
 
 test('the contact page is indexable', function () {
@@ -59,12 +99,20 @@ test('an unknown service slug is a 404', function () {
     $this->get('/services/does-not-exist')->assertNotFound();
 });
 
-test('sitemap.xml lists the home page, every service page and the legal pages', function () {
+test('sitemap.xml lists the home page, every service and audience page and the legal pages', function () {
     $response = $this->get('/sitemap.xml')->assertOk();
 
     expect($response->headers->get('Content-Type'))->toContain('application/xml');
 
-    foreach (['/', ...array_map(fn (string $slug) => "/services/{$slug}", ServicePages::slugs()), '/terms-and-conditions', '/privacy-policy'] as $path) {
+    $paths = [
+        '/',
+        ...array_map(fn (string $slug) => "/services/{$slug}", ServicePages::slugs()),
+        ...array_map(fn (string $slug) => "/for/{$slug}", AudiencePages::slugs()),
+        '/terms-and-conditions',
+        '/privacy-policy',
+    ];
+
+    foreach ($paths as $path) {
         $response->assertSee("<loc>https://estatell.example{$path}</loc>", false);
     }
 });
@@ -110,6 +158,14 @@ test('llms.txt names every service with its page URL', function () {
     }
 });
 
+test('llms.txt names every audience page with its URL', function () {
+    $response = $this->get('/llms.txt')->assertOk()->assertSee("## Who it's for", false);
+
+    foreach (AudiencePages::all() as $audience) {
+        $response->assertSee("[{$audience['name']}](https://estatell.example/for/{$audience['slug']})", false);
+    }
+});
+
 test('absolute URLs come from APP_URL, never from the request host', function () {
     $this->withoutVite();
 
@@ -123,6 +179,7 @@ test('in production robots.txt lets crawlers reach the public pages and points a
     $this->get('/robots.txt')
         ->assertOk()
         ->assertSee('Allow: /services/')
+        ->assertSee('Allow: /for/')
         ->assertSee('Allow: /blog')
         ->assertSee('Allow: /sitemap.xml')
         ->assertSee('Allow: /llms.txt')
@@ -150,14 +207,14 @@ test('the public pages, the blog included, are rendered on the server and the st
     $category = BlogCategory::factory()->create(['slug' => 'pricing']);
     $post = BlogPost::factory()->published()->for($category, 'category')->create();
 
-    foreach (['/', '/blog', '/blog/category/pricing', "/blog/{$post->slug}"] as $path) {
+    foreach (['/', '/for/hostels', '/blog', '/blog/category/pricing', "/blog/{$post->slug}"] as $path) {
         $this->get($path)->assertOk()->assertSee('Rendered on the server');
     }
 
-    Http::assertSentCount(4);
+    Http::assertSentCount(5);
 
     $this->get(route('login'))->assertOk()->assertDontSee('Rendered on the server');
-    Http::assertSentCount(4);
+    Http::assertSentCount(5);
 });
 
 test('Google Tag Manager loads on the public pages only, and only when a container is set', function () {
