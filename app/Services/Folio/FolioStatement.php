@@ -284,7 +284,7 @@ class FolioStatement
             FolioType::Master => __('Master'),
             FolioType::Unit => __('Unit :unit', ['unit' => $labels[$folio->reservation_unit_id] ?? '—']),
             FolioType::ThirdParty => __('Third party'),
-            FolioType::Event => __('Event folio'),
+            FolioType::Event => __('Activity & event folio'),
         };
     }
 

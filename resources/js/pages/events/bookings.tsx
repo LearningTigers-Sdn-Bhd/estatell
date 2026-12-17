@@ -87,7 +87,7 @@ export default function EventBookings(props: Props) {
                         id: event.id,
                         startsOn: event.startsOn,
                         endsOn: event.endsOn,
-                        chargeTo: `Event folio · ${event.payerName}`,
+                        chargeTo: `Activity & event folio · ${event.payerName}`,
                     }}
                     facilities={facilities}
                     booking={editing ?? undefined}
@@ -103,7 +103,7 @@ export default function EventBookings(props: Props) {
                         type: 'event',
                         id: event.id,
                         defaultDate: event.startsOn,
-                        chargeTo: `Event folio · ${event.payerName}`,
+                        chargeTo: `Activity & event folio · ${event.payerName}`,
                     }}
                     tours={tours}
                     currency={currency}

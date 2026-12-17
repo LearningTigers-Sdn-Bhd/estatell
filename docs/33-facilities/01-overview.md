@@ -21,7 +21,7 @@ Lodges and resorts sell more than rooms: an event hall, a BBQ pit, kayaks, a Riv
 | Session          | A fixed time of a facility that staff pick when booking, such as Night Walk 20:00–22:00                   |
 | Facility booking | One booking of one facility, for a time, a quantity and a folio                                           |
 | Event            | A bill for people who are not staying: a wedding, a meeting, a walk-in. One or more days, one event folio |
-| Event folio      | A folio that belongs to an event, not a reservation                                                       |
+| Event folio      | A folio that belongs to an event, not a reservation. Staff see it as **Activity & event folio**           |
 | Amenity          | What the property offers, shown to guests (`property_amenities`, the concierge and booking engine pages)  |
 
 A facility is not an amenity. An amenity is a fact shown to guests ("Swimming pool, 07:00–19:00"). A facility is booked by staff. One place can be both. They are not linked in this plan.

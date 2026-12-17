@@ -292,7 +292,7 @@ The Book Sheet keeps one flow. Its title is **Book activity or facility**, and t
  └────────────────────────────────┘
 ```
 
-A group with no options is left out. The same grouping and label apply to the lines on the New event page.
+A group with no options is left out. The same grouping and label apply to the lines on the New event page, whose tab and heading are **Activities & facilities**, like the reservation tab and the report (since 2026-12-17).
 
 ## Reservation and event tabs
 

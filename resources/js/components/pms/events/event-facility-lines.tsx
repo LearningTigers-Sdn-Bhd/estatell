@@ -188,7 +188,7 @@ function LineAmount({
 }
 
 /**
- * The Facility bookings table of the New event page, in the style of the booking form's lines: a header row, one row
+ * The Activities & facilities table of the New event page, in the style of the booking form's lines: a header row, one row
  * per line with its server quote (price, refusal, Tentative warning, places left) and a footer that adds a line. The
  * browser calculates nothing. Errors arrive as `bookings.{index}.{field}`.
  * See docs/33-facilities/03-events-and-event-folios.md#new-event-page.
@@ -281,7 +281,7 @@ export function EventFacilityLines({
                                                 )?.listPrice ?? '',
                                         })
                                     }
-                                    placeholder="Choose a facility"
+                                    placeholder="Choose an activity or facility"
                                     aria-invalid={!!error('facility_id')}
                                 />
                                 <FieldError>{error('facility_id')}</FieldError>
