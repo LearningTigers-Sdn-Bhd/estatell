@@ -66,7 +66,7 @@
 
         @if ($trip->showPrices)
             <table class="gap-16">
-                <tr class="total">
+                <tr class="total sum">
                     <td class="num">{{ __('Trip total :currency', ['currency' => $summary->currency->getCurrencyCode()]) }}</td>
                     <td class="num" style="width: 22%;">{{ $money($trip->total) }}</td>
                 </tr>
@@ -80,14 +80,14 @@
                             <td class="muted nowrap" style="width: 14%;">{{ $payment->date->format('j M') }}</td>
                             <td class="nowrap" style="width: 16%;">{{ $payment->receiptNumber }}</td>
                             <td>{{ $payment->text }}</td>
-                            <td class="num">{{ \Brick\Math\BigDecimal::of($payment->amount)->isNegative() ? '('.$money(ltrim($payment->amount, '-')).')' : $money($payment->amount) }}</td>
+                            <td class="num" style="width: 22%;">{{ \Brick\Math\BigDecimal::of($payment->amount)->isNegative() ? '('.$money(ltrim($payment->amount, '-')).')' : $money($payment->amount) }}</td>
                         </tr>
                     @endforeach
                 </table>
             @endif
 
             <table class="gap-8">
-                <tr class="total">
+                <tr class="total sum">
                     <td class="num">{{ $credit ? __('Credit :currency', ['currency' => $summary->currency->getCurrencyCode()]) : __('Balance due :currency', ['currency' => $summary->currency->getCurrencyCode()]) }}</td>
                     <td class="num" style="width: 22%;">{{ $money(ltrim($trip->balanceDue, '-')) }}</td>
                 </tr>
@@ -126,7 +126,7 @@
                             <td class="muted nowrap" style="width: 14%;">{{ $payment->date->format('j M') }}</td>
                             <td class="nowrap" style="width: 16%;">{{ $payment->receiptNumber }}</td>
                             <td>{{ $payment->text }}</td>
-                            <td class="num">{{ \Brick\Math\BigDecimal::of($payment->amount)->isNegative() ? '('.$money(ltrim($payment->amount, '-')).')' : $money($payment->amount) }}</td>
+                            <td class="num" style="width: 22%;">{{ \Brick\Math\BigDecimal::of($payment->amount)->isNegative() ? '('.$money(ltrim($payment->amount, '-')).')' : $money($payment->amount) }}</td>
                         </tr>
                     @endforeach
                 </table>
@@ -134,7 +134,7 @@
 
             @if ($summary->balanceDue !== null)
             <table class="gap-8">
-                <tr class="total">
+                <tr class="total sum">
                     <td class="num">{{ $credit ? __('Credit :currency', ['currency' => $summary->currency->getCurrencyCode()]) : __('Balance due :currency', ['currency' => $summary->currency->getCurrencyCode()]) }}</td>
                     <td class="num" style="width: 22%;">{{ $money(ltrim($summary->balanceDue, '-')) }}</td>
                 </tr>

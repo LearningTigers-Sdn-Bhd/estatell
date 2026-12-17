@@ -91,14 +91,14 @@
                         <td class="muted nowrap" style="width: 14%;">{{ $payment->date->format('j M') }}</td>
                         <td class="nowrap" style="width: 16%;">{{ $payment->receiptNumber }}</td>
                         <td>{{ $payment->text }}</td>
-                        <td class="num">{{ \Brick\Math\BigDecimal::of($payment->amount)->isNegative() ? '('.$plain(ltrim($payment->amount, '-')).')' : $plain($payment->amount) }}</td>
+                        <td class="num" style="width: 22%;">{{ \Brick\Math\BigDecimal::of($payment->amount)->isNegative() ? '('.$plain(ltrim($payment->amount, '-')).')' : $plain($payment->amount) }}</td>
                     </tr>
                 @endforeach
             </table>
         @endif
 
         <table class="gap-8">
-            <tr class="total">
+            <tr class="total sum">
                 <td class="num">{{ __('Amount due :currency', ['currency' => $code]) }}</td>
                 <td class="num" style="width: 22%;">{{ $plain($document->amountDue) }}</td>
             </tr>
