@@ -3,6 +3,8 @@
 use App\Actions\Folio\CreateFolio;
 use App\Actions\Payments\RecordPayment;
 use App\Actions\Platform\StopImpersonation;
+use App\Actions\Staff\CreateStaffWithTemporaryPassword;
+use App\Actions\Staff\ResetTemporaryPassword;
 use App\Data\Payments\NewPaymentData;
 use App\Enums\DefaultRoleEnum;
 use App\Enums\PartnerStatus;
@@ -19,9 +21,11 @@ use App\Models\Property;
 use App\Models\PropertySetting;
 use App\Models\Reservation;
 use App\Models\ReservationUnit;
+use App\Models\Role;
 use App\Models\Tax;
 use App\Models\TransactionCode;
 use App\Models\User;
+use App\Notifications\StaffInvitationNotification;
 use App\Notifications\SupportAccessUsed;
 use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -520,18 +524,123 @@ test('a Fortify two-factor route is refused during a session', function () {
     expect($this->owner->fresh()->two_factor_secret)->toBeNull();
 });
 
-test('staff writes are refused during a session while the staff list still opens', function () {
-    $this->actingAs($this->admin)->post(route('view-as.store', 'ES10142'), viewAsInput($this->owner))->assertRedirect();
-    $usersBefore = User::query()->count();
+test('a partner cannot add staff during a session while the staff list still opens', function (string $route) {
+    $partnerUser = User::factory()->partner()->create();
+    $this->property->forceFill(['partner_id' => $partnerUser->partner_id])->save();
+    $this->actingAs($partnerUser)->post(route('view-as.store', 'ES10142'), viewAsInput($this->owner))->assertRedirect();
 
-    $this->post(route('settings.staff.store', 'ES10142'), [])
+    $this->post(route($route, 'ES10142'), [])
         ->assertRedirect()
         ->assertInertiaFlash('toast', ['type' => 'error', 'message' => 'Not available during support access']);
 
-    expect(User::query()->count())->toBe($usersBefore);
+    $this->get(route('settings.staff.index', 'ES10142'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->where('impersonation.canAddStaff', false));
+})->with([
+    'settings.staff.store',
+    'settings.staff.bulk.store',
+    'settings.staff.import',
+    'settings.staff.invitations.store',
+    'settings.staff.temp-passwords.message',
+]);
 
-    $this->get(route('settings.staff.index', 'ES10142'))->assertOk();
+test('an admin adds staff during a session and copies their sign-in message', function () {
+    $role = Role::query()->where('property_id', $this->property->id)->where('default_role', DefaultRoleEnum::FrontDesk)->sole();
+    $this->actingAs($this->admin)->post(route('view-as.store', 'ES10142'), viewAsInput($this->owner))->assertRedirect();
+
+    $this->get(route('settings.staff.index', 'ES10142'))
+        ->assertInertia(fn (Assert $page) => $page->where('impersonation.canAddStaff', true));
+
+    $this->post(route('settings.staff.store', 'ES10142'), ['name' => 'Ali', 'email' => 'ali@hotel.com', 'role_id' => $role->id])
+        ->assertRedirect(route('settings.staff.index', 'ES10142'))
+        ->assertSessionHasNoErrors();
+
+    $ali = User::query()->where('email', 'ali@hotel.com')->sole();
+    $activity = Activity::query()->where('event', 'staff.created-with-temp-password')->sole();
+
+    expect($activity->causer_id)->toBe($this->admin->id)
+        ->and($activity->properties['impersonated_user_id'])->toBe($this->owner->id);
+
+    $this->postJson(route('settings.staff.temp-passwords.message', 'ES10142'), ['user_ids' => [$ali->id]])
+        ->assertOk()
+        ->assertJsonPath('count', 1)
+        ->assertSee($ali->temporary_password);
 });
+
+test('an admin bulk adds staff during a session', function () {
+    $role = Role::query()->where('property_id', $this->property->id)->where('default_role', DefaultRoleEnum::FrontDesk)->sole();
+    $this->actingAs($this->admin)->post(route('view-as.store', 'ES10142'), viewAsInput($this->owner))->assertRedirect();
+
+    $this->post(route('settings.staff.bulk.store', 'ES10142'), ['rows' => [
+        ['name' => 'Ali', 'email' => 'ali@hotel.com', 'role_id' => $role->id],
+        ['name' => 'Siti', 'email' => 'siti@hotel.com', 'role_id' => $role->id],
+    ]])->assertRedirect()->assertSessionHasNoErrors();
+
+    expect(User::query()->whereIn('email', ['ali@hotel.com', 'siti@hotel.com'])->count())->toBe(2);
+});
+
+test('an invitation sent during a session names estatell Support, not the owner', function () {
+    Notification::fake();
+    $role = Role::query()->where('property_id', $this->property->id)->where('default_role', DefaultRoleEnum::FrontDesk)->sole();
+    $this->actingAs($this->admin)->post(route('view-as.store', 'ES10142'), viewAsInput($this->owner))->assertRedirect();
+
+    $this->post(route('settings.staff.invitations.store', 'ES10142'), ['email' => 'ali@hotel.com', 'role_id' => $role->id])
+        ->assertRedirect()
+        ->assertSessionHasNoErrors();
+
+    $this->get(route('settings.staff.invited', 'ES10142'))
+        ->assertInertia(fn (Assert $page) => $page->where('invitations.0.invitedBy', 'estatell Support'));
+
+    Notification::assertSentOnDemand(
+        StaffInvitationNotification::class,
+        fn (StaffInvitationNotification $notification): bool => str_contains(implode(' ', $notification->toMail(new stdClass)->introLines), 'estatell Support invited you'),
+    );
+});
+
+test('an admin cannot give the Owner role during a session', function () {
+    $ownerRole = Role::query()->where('property_id', $this->property->id)->where('default_role', DefaultRoleEnum::Owner)->sole();
+    $this->actingAs($this->admin)->post(route('view-as.store', 'ES10142'), viewAsInput($this->owner))->assertRedirect();
+
+    $this->post(route('settings.staff.store', 'ES10142'), ['name' => 'Ali', 'email' => 'ali@hotel.com', 'role_id' => $ownerRole->id])
+        ->assertSessionHasErrors('role_id');
+
+    expect(User::query()->where('email', 'ali@hotel.com')->exists())->toBeFalse();
+});
+
+test('an admin cannot read a temp password that the hotel made', function () {
+    $role = Role::query()->where('property_id', $this->property->id)->where('default_role', DefaultRoleEnum::FrontDesk)->sole();
+    $hotelMade = app(CreateStaffWithTemporaryPassword::class)($this->property, $this->owner, 'Ali', 'ali@hotel.com', $role);
+    $this->actingAs($this->admin)->post(route('view-as.store', 'ES10142'), viewAsInput($this->owner))->assertRedirect();
+    $this->post(route('settings.staff.store', 'ES10142'), ['name' => 'Siti', 'email' => 'siti@hotel.com', 'role_id' => $role->id])->assertSessionHasNoErrors();
+    $siti = User::query()->where('email', 'siti@hotel.com')->sole();
+
+    app(StopImpersonation::class)();
+    app(ResetTemporaryPassword::class)($this->owner, $siti);
+    $this->actingAs($this->admin)->post(route('view-as.store', 'ES10142'), viewAsInput($this->owner))->assertRedirect();
+
+    $this->postJson(route('settings.staff.temp-passwords.message', 'ES10142'), ['user_ids' => [$hotelMade->id, $siti->id]])
+        ->assertOk()
+        ->assertJsonPath('count', 0)
+        ->assertJsonPath('skipped', 2)
+        ->assertDontSee($hotelMade->temporary_password)
+        ->assertDontSee($siti->fresh()->temporary_password);
+});
+
+test('an admin cannot change existing staff during a session', function (string $method, string $route, bool $forUser) {
+    $staff = User::factory()->for($this->property)->withRole(DefaultRoleEnum::FrontDesk)->create();
+    $this->actingAs($this->admin)->post(route('view-as.store', 'ES10142'), viewAsInput($this->owner))->assertRedirect();
+
+    $this->call($method, route($route, ['ES10142', ...($forUser ? [$staff->id] : [])]), ['user_ids' => [$staff->id]])
+        ->assertRedirect()
+        ->assertInertiaFlash('toast', ['type' => 'error', 'message' => 'Not available during support access']);
+})->with([
+    'reset password' => ['POST', 'settings.staff.temp-passwords.reset', false],
+    'export passwords' => ['POST', 'settings.staff.temp-passwords.export', false],
+    'add from another property' => ['POST', 'settings.staff.access.store', false],
+    'deactivate' => ['POST', 'settings.staff.deactivate', true],
+    'reactivate' => ['POST', 'settings.staff.reactivate', true],
+    'change role' => ['PUT', 'settings.staff.role.update', true],
+]);
 
 test('the support access section is refused during a session and other sections still save', function () {
     PropertySetting::factory()->for($this->property)->create();

@@ -19,5 +19,6 @@ class ImpersonationData extends Data
         public int $minutes,
         public string $stopUrl,
         public bool $canCorrectMoney,
+        public bool $canAddStaff,
     ) {}
 }

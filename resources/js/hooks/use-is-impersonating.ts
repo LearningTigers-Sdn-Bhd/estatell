@@ -9,6 +9,16 @@ export function useIsImpersonating(): boolean {
 }
 
 /**
+ * Whether support access lets the signed-in user add staff. True outside a support session. During one it is true only
+ * for a platform admin.
+ */
+export function useCanAddStaff(): boolean {
+    const impersonation = usePage().props.impersonation;
+
+    return impersonation === null || impersonation.canAddStaff;
+}
+
+/**
  * Whether the signed-in user may refund, void and issue credit notes now. True outside a support session. During one
  * it follows the owner's `allow_support_money_corrections` switch.
  */

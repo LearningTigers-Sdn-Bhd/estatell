@@ -3,6 +3,7 @@
 namespace App\Data\Staff;
 
 use App\Models\StaffInvitation;
+use App\Services\Platform\HotelFacingCauser;
 use Spatie\LaravelData\Data;
 
 class StaffInvitationData extends Data
@@ -26,7 +27,7 @@ class StaffInvitationData extends Data
             id: $invitation->id,
             email: $invitation->email,
             role: $invitation->role->name,
-            invitedBy: $invitation->inviter?->name,
+            invitedBy: app(HotelFacingCauser::class)->name($invitation->inviter),
             lastSentAt: $invitation->last_sent_at->toDateString(),
             expiresAt: $invitation->expires_at->toDateString(),
             expired: $invitation->expires_at->isPast(),

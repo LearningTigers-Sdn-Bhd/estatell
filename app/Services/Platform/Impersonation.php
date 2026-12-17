@@ -88,6 +88,21 @@ class Impersonation
     ];
 
     /**
+     * The staff writes a platform admin may still make during support access: add or invite staff, and read the
+     * message with the temp passwords of staff that support added. Everything else in `settings.staff.*` changes
+     * existing accounts, so it stays denied. Partners get none of these.
+     *
+     * @var list<string>
+     */
+    private const array ADD_STAFF_ROUTES = [
+        'settings.staff.store',
+        'settings.staff.bulk.store',
+        'settings.staff.import',
+        'settings.staff.invitations.store',
+        'settings.staff.temp-passwords.message',
+    ];
+
+    /**
      * Whether the signed-in user is a staff user being viewed by a support user.
      */
     public function isActive(): bool
@@ -193,7 +208,7 @@ class Impersonation
 
     /**
      * Whether a route is denied during support access. `$method` matters only for the routes in
-     * `BLOCKED_NON_GET_ROUTES`, where GET and HEAD stay open.
+     * `BLOCKED_NON_GET_ROUTES`, where GET and HEAD stay open. Platform admins may use `ADD_STAFF_ROUTES`.
      */
     public function isBlockedRoute(string $routeName, string $method = 'GET'): bool
     {
@@ -201,7 +216,20 @@ class Impersonation
             return true;
         }
 
-        return ! in_array(Str::upper($method), ['GET', 'HEAD'], true) && Str::is(self::BLOCKED_NON_GET_ROUTES, $routeName);
+        if (in_array(Str::upper($method), ['GET', 'HEAD'], true) || ! Str::is(self::BLOCKED_NON_GET_ROUTES, $routeName)) {
+            return false;
+        }
+
+        return ! (in_array($routeName, self::ADD_STAFF_ROUTES, true) && $this->canAddStaff());
+    }
+
+    /**
+     * Whether support access lets the signed-in user add staff now: true outside a session, and during one only for
+     * a platform admin. The staff permission is checked separately.
+     */
+    public function canAddStaff(): bool
+    {
+        return ! $this->isActive() || $this->supportUser()?->is_admin === true;
     }
 
     /**
