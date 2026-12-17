@@ -5,6 +5,7 @@ import {
     CalendarRange,
     ChevronLeft,
     ChevronRight,
+    Plus,
     Tent,
 } from 'lucide-react';
 import { useState } from 'react';
@@ -16,6 +17,7 @@ import { ActivityDayTable } from '@/components/pms/facilities/activity-day-table
 import { useHiddenActivities } from '@/components/pms/facilities/activity-filter';
 import { ActivitySessionSheet } from '@/components/pms/facilities/activity-session-sheet';
 import {
+    bookedSlots,
     sessionSummary,
     shiftDay,
 } from '@/components/pms/facilities/activity-week';
@@ -62,8 +64,9 @@ function weekLabel(from: string, to: string): string {
 }
 
 /**
- * Front desk › Overview › Activity Calendar: the activity sessions of one week, as a Week board of cards (the default)
- * or the Day table of one date. The server sends the whole week, so switching views, or days inside the week, is a
+ * Front desk › Overview › Activity Calendar: the booked activity sessions of one week, as a Week board of cards (the
+ * default) or the Day table of one date. A session with no Tentative or Confirmed booking does not show, so a day with
+ * none stays blank; **+ Book** in the header books any activity. The server sends the whole week, so switching views, or days inside the week, is a
  * client-side visit; moving to another week asks the server. A card or the Day view's list button opens the Session
  * Sheet, kept in the URL as `?session=`. The activity filter hides activities in both views, remembered in this
  * browser. See docs/33-facilities/07-activities.md#activity-calendar.
@@ -82,6 +85,7 @@ export default function ActivityCalendar({
     canViewReservations,
     canViewEvents,
     canManageEvents,
+    canBookWalkIn,
     canViewSessionGuests,
     currency,
     guides,
@@ -102,6 +106,7 @@ export default function ActivityCalendar({
     canViewReservations: boolean;
     canViewEvents: boolean;
     canManageEvents: boolean;
+    canBookWalkIn: boolean;
     /** `reservations.view` or `events.view`: who is on a session. Without it no Session Sheet opens. */
     canViewSessionGuests: boolean;
     currency: App.Data.Property.CurrencyData | null;
@@ -120,7 +125,8 @@ export default function ActivityCalendar({
     const [bookingCell, setBookingCell] = useState<TimelineBookingCell | null>(
         null,
     );
-    const canBook = canAssign && (canViewReservations || canViewEvents);
+    const canBook =
+        canAssign && (canViewReservations || canViewEvents || canBookWalkIn);
     const openSession = canViewSessionGuests
         ? (slot: Slot) => showSession(sessionKeyOf(slot))
         : undefined;
@@ -143,7 +149,9 @@ export default function ActivityCalendar({
         .map((activity) => activity.id);
     // Only available activities can be hidden: an unavailable one shows only its live bookings, which always show.
     const hidden = knownHidden(availableIds, storedHidden);
-    const visible = slots.filter((slot) => !hidden.includes(slot.facilityId));
+    const visible = bookedSlots(slots).filter(
+        (slot) => !hidden.includes(slot.facilityId),
+    );
     const daySlots = visible.filter((slot) => slot.date === date);
     const shown = view === 'day' ? daySlots : visible;
     const summary = sessionSummary(shown);
@@ -245,8 +253,8 @@ export default function ActivityCalendar({
                     description={
                         summary ||
                         (isDay
-                            ? 'Activity sessions of the day, with their guide and boat.'
-                            : 'Activity sessions of the week. Click a session to see who is going.')
+                            ? 'Booked activity sessions of the day, with their guide and boat.'
+                            : 'Booked activity sessions of the week. Click a session to see who is going.')
                     }
                     actions={
                         <div className="flex flex-wrap items-center gap-2">
@@ -310,6 +318,21 @@ export default function ActivityCalendar({
                                     Today
                                 </Button>
                             )}
+                            {canBook && (
+                                <Button
+                                    type="button"
+                                    onClick={() =>
+                                        setBookingCell({
+                                            facilityId: null,
+                                            facilityName: null,
+                                            date,
+                                        })
+                                    }
+                                >
+                                    <Plus data-icon="inline-start" />
+                                    Book
+                                </Button>
+                            )}
                         </div>
                     }
                 />
@@ -335,10 +358,14 @@ export default function ActivityCalendar({
                         icon={Tent}
                         title={
                             isDay
-                                ? 'No activity sessions on this day.'
-                                : 'No activity sessions this week.'
+                                ? 'No activities booked on this day.'
+                                : 'No activities booked this week.'
                         }
-                        description="Add sessions in Settings › Activities, or book one for a guest."
+                        description={
+                            canBook
+                                ? 'Use + Book to book an activity for a guest or a walk-in.'
+                                : 'Booked activity sessions show here.'
+                        }
                     />
                 ) : isDay ? (
                     // The page has a fixed height: the Day view scrolls in this box, with its own default table look.
@@ -395,6 +422,7 @@ export default function ActivityCalendar({
                 canViewReservations={canViewReservations}
                 canViewEvents={canViewEvents}
                 canManageEvents={canManageEvents}
+                canBookWalkIn={canBookWalkIn}
                 currency={currency}
             />
         </>

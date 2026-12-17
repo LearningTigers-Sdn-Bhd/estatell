@@ -46,4 +46,15 @@ class FacilityOwnerController extends Controller
             'facilities' => array_values($bookings->facilities($property)->map(fn (Facility $facility): FacilityOptionData => FacilityOptionData::fromModel($facility))->all()),
         ]);
     }
+
+    /**
+     * The facilities a walk-in can book. The route also needs `events.manage` and `guests.manage`, as the walk-in
+     * booking does.
+     */
+    public function walkIn(Property $property, ReservationFacilityBookings $bookings): JsonResponse
+    {
+        return response()->json([
+            'facilities' => array_values($bookings->facilities($property)->map(fn (Facility $facility): FacilityOptionData => FacilityOptionData::fromModel($facility))->all()),
+        ]);
+    }
 }

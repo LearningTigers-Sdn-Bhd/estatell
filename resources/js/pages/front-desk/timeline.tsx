@@ -71,6 +71,7 @@ export default function Timeline({
     canViewEvents,
     canBookFacility,
     canManageEvents,
+    canBookWalkIn,
     canManageReservations,
     canOverrideRestrictions,
     canWaiveFees,
@@ -105,6 +106,7 @@ export default function Timeline({
     /** `facilities.book` with the feature on: the day peek offers + Book. */
     canBookFacility: boolean;
     canManageEvents: boolean;
+    canBookWalkIn: boolean;
     canManageReservations: boolean;
     canOverrideRestrictions: boolean;
     canWaiveFees: boolean;
@@ -176,7 +178,8 @@ export default function Timeline({
                 only: ['timelineSettings'],
             });
     const bookFacility =
-        canBookFacility && (canViewReservations || canViewEvents)
+        canBookFacility &&
+        (canViewReservations || canViewEvents || canBookWalkIn)
             ? (
                   facility: App.Data.Facilities.FacilityTimelineRowData,
                   date: string,
@@ -493,6 +496,7 @@ export default function Timeline({
                         canViewReservations={canViewReservations}
                         canViewEvents={canViewEvents}
                         canManageEvents={canManageEvents}
+                        canBookWalkIn={canBookWalkIn}
                         currency={currency}
                     />
                     <RateRangeSheet

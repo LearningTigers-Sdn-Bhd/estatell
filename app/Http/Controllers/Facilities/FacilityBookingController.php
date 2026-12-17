@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Facilities;
 
 use App\Actions\Facilities\BookFacility;
+use App\Actions\Facilities\BookWalkIn;
 use App\Actions\Facilities\CancelFacilityBooking;
 use App\Actions\Facilities\PostFacilityBooking;
 use App\Actions\Facilities\UpdateFacilityBooking;
@@ -10,6 +11,7 @@ use App\Actions\Folio\CreateFolio;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Facilities\FacilityBookingRequest;
 use App\Http\Requests\Facilities\QuoteFacilityBookingRequest;
+use App\Http\Requests\Facilities\WalkInBookingRequest;
 use App\Http\Requests\Folio\StoreThirdPartyFolioRequest;
 use App\Models\Event;
 use App\Models\Facility;
@@ -24,8 +26,8 @@ use Illuminate\Http\Request;
 use Inertia\Inertia;
 
 /**
- * Book, change and cancel facility bookings of events and reservations, quote one for the Book facility Sheet, and
- * create the third-party folio of the Sheet's **+ New third-party folio…** step. See
+ * Book, change and cancel facility bookings of events and reservations, book for a walk-in, quote one for the Book
+ * facility Sheet, and create the third-party folio of the Sheet's **+ New third-party folio…** step. See
  * docs/33-facilities/04-facility-bookings.md.
  */
 class FacilityBookingController extends Controller
@@ -41,6 +43,30 @@ class FacilityBookingController extends Controller
         }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __(':facility booked.', ['facility' => $result->booking?->facility->name])]);
+
+        return back();
+    }
+
+    /**
+     * Book for a walk-in: a new guest, a non-room reservation and its folio, and the booking, in one save. Staff stay on
+     * the page they booked from. See docs/33-facilities/04-facility-bookings.md#walk-in.
+     */
+    public function storeWalkIn(WalkInBookingRequest $request, Property $property, BookWalkIn $bookWalkIn, FacilityBookingRefusals $refusals): RedirectResponse
+    {
+        $result = $bookWalkIn($property, $request->user(), $request->guestProfile(), $request->toInputData());
+
+        if ($result->guestRefusal !== null) {
+            return back()->withErrors(['guest.full_name' => __('Enter the guest\'s name.')]);
+        }
+
+        if ($result->refusal !== null) {
+            return back()->withErrors($refusals->errors($result->refusal));
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Booked for :guest. Non-room reservation :number.', [
+            'guest' => $result->event?->name,
+            'number' => $result->event?->number,
+        ])]);
 
         return back();
     }
@@ -88,6 +114,10 @@ class FacilityBookingController extends Controller
     public function quote(QuoteFacilityBookingRequest $request, Property $property, FacilityBookingQuote $quote): JsonResponse
     {
         $facility = Facility::query()->where('property_id', $property->id)->findOrFail($request->integer('facility_id'));
+
+        if ($request->boolean('walk_in')) {
+            return response()->json($quote->forEvent($request->walkInEvent($property), $facility, $request->toInputData()));
+        }
 
         if ($request->filled('reservation_id')) {
             $reservation = Reservation::query()->where('property_id', $property->id)->findOrFail($request->integer('reservation_id'));

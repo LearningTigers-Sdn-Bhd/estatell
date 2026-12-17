@@ -81,6 +81,8 @@ class ActivityRunSheetController extends Controller
             'canViewReservations' => $request->user()->can(PermissionEnum::ReservationsView->value),
             'canViewEvents' => $request->user()->can(PermissionEnum::EventsView->value),
             'canManageEvents' => $request->user()->can(PermissionEnum::EventsManage->value),
+            // A walk-in booking makes a non-room reservation and a guest.
+            'canBookWalkIn' => $request->user()->can(PermissionEnum::EventsManage->value) && $request->user()->can(PermissionEnum::GuestsManage->value),
             'canViewSessionGuests' => $canViewSessionGuests,
             'currency' => CurrencyData::forProperty($property),
             'sessionKey' => $validated['session'] ?? null,
