@@ -196,6 +196,16 @@ Both live in the editor header's ⋯ menu, above Delete post: **Import .md file*
 - Links: Blog in the landing navbar (desktop and mobile) and in the landing footer.
 - Covers and inline images are on the public media disk under `blog/` (`BlogMediaPathGenerator`, set in `media-library.custom_path_generators`). Production uses the `public` disk, so they are served from `/storage/blog/`. robots.txt allows only that folder, so Google can show blog images, while booking site photos stay out of image search.
 
+## Keep reading
+
+Under the text, a post shows up to three other published posts (`RelatedBlogPosts`, the `related` prop), above the closing banner:
+
+1. Posts that share a keyword with this one, the most shared keywords first (case ignored).
+2. Then posts in the same category.
+3. Then the newest.
+
+To make two posts recommend each other, give them the same [keyword](#keywords). With no other published post, the section is hidden. The cards are the blog list's (`BlogPostCard`, `compact`: smaller title, no excerpt).
+
 ## Starter posts
 
 `BlogPostSeeder` seeds the blog's first posts. Run it by hand (`php artisan db:seed --class=BlogPostSeeder`); `DatabaseSeeder` does not call it.

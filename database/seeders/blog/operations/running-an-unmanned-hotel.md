@@ -10,6 +10,7 @@ keywords:
     - 'unmanned hotel Malaysia'
     - 'hotel without front desk'
     - 'staffless hotel'
+    - '24-hour self check-in'
 ---
 
 On a quiet Tuesday, a guest arrives at 4 pm. The lobby is empty. She scans a code on the wall, photographs her passport, and a few minutes later her phone shows a room number and a door PIN. Nobody said hello. The hotel is working exactly as planned.

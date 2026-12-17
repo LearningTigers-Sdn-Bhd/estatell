@@ -199,6 +199,7 @@ Planned on 2026-12-14. Branch `feat/blog`, one branch for all items, not pushed 
 - [x] `feat(blog): add the self check-in and unmanned hotel guides` — "24-hour self check-in" (Guest experience) and "unmanned hotel" (Operations), as `.md` files for `BlogPostSeeder` or an import. Tests: `BlogPostSeederTest`. Docs: [Writing guide](01-platform/11-blog.md#writing-guide).
 - [x] `feat(blog): add the door lock guides` — "door lock PMS integration" (how it connects), "smart lock for hotels" (what to buy) and "mobile key vs PIN" (a PIN suits most small hotels). Tests: `BlogPostSeederTest`. Docs: [Writing guide](01-platform/11-blog.md#writing-guide).
 - [x] `feat(blog): add the LHDN e-invoice guide` — "hotel e-invoice", checked in December 2026 against LHDN's e-Invoice Guideline 4.8, Specific Guideline 4.10 and General FAQ, which the post links. Tests: `BlogPostSeederTest`. Docs: [Writing guide](01-platform/11-blog.md#writing-guide).
+- [x] `feat(blog): recommend related posts under a post` — Keep reading: up to three posts by shared keywords, then category, then newest (`RelatedBlogPosts`), with the blog list's card moved to `BlogPostCard`. The door lock guides share a keyword, and so do the two self check-in ones. Tests: `BlogPublicPageTest`. Docs: [Keep reading](01-platform/11-blog.md#keep-reading).
 
 ## Next
 

@@ -125,3 +125,41 @@ test('a post carries its category for the label and the BlogPosting section', fu
     $this->get(route('blog.show', $post->slug))
         ->assertInertia(fn (Assert $page) => $page->where('post.category', ['name' => 'Pricing', 'slug' => 'pricing']));
 });
+
+test('a post recommends shared keywords first, then its category, then the newest', function () {
+    $category = BlogCategory::factory()->create();
+    $post = BlogPost::factory()->published()->for($category, 'category')->create();
+    $post->keywords()->createMany([['keyword' => 'Smart lock', 'position' => 1], ['keyword' => 'door PIN', 'position' => 2]]);
+    $oneShared = BlogPost::factory()->published()->create(['published_at' => now()->subDays(20)]);
+    $oneShared->keywords()->create(['keyword' => 'smart LOCK', 'position' => 1]);
+    $twoShared = BlogPost::factory()->published()->create(['published_at' => now()->subDays(30)]);
+    $twoShared->keywords()->createMany([['keyword' => 'door PIN', 'position' => 1], ['keyword' => 'smart lock', 'position' => 2]]);
+    $sameCategory = BlogPost::factory()->published()->for($category, 'category')->create(['published_at' => now()->subDays(10)]);
+    BlogPost::factory()->published()->create(['published_at' => now()->subDay()]);
+
+    $this->get(route('blog.show', $post->slug))
+        ->assertInertia(fn (Assert $page) => $page->has('related', 3)
+            ->where('related.0.slug', $twoShared->slug)
+            ->where('related.1.slug', $oneShared->slug)
+            ->where('related.2.slug', $sameCategory->slug));
+});
+
+test('a post with no keywords or category recommends the newest published posts', function () {
+    $post = BlogPost::factory()->published()->create();
+    $older = BlogPost::factory()->published()->create(['published_at' => now()->subDays(5)]);
+    $newer = BlogPost::factory()->published()->create(['published_at' => now()->subDays(2)]);
+
+    $this->get(route('blog.show', $post->slug))
+        ->assertInertia(fn (Assert $page) => $page->has('related', 2)
+            ->where('related.0.slug', $newer->slug)
+            ->where('related.1.slug', $older->slug));
+});
+
+test('a post never recommends itself, a draft or a scheduled post', function () {
+    $post = BlogPost::factory()->published()->create();
+    BlogPost::factory()->create();
+    BlogPost::factory()->published()->create(['published_at' => now()->addDay()]);
+
+    $this->get(route('blog.show', $post->slug))
+        ->assertInertia(fn (Assert $page) => $page->where('related', []));
+});

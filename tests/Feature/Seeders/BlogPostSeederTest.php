@@ -26,7 +26,7 @@ test('saves the keywords of a post file in order', function () {
     $post = BlogPost::query()->where('slug', 'mobile-key-vs-pin-for-hotels')->sole();
 
     expect($post->keywords()->pluck('keyword')->all())
-        ->toBe(['mobile key vs PIN', 'hotel mobile key', 'hotel door PIN code', 'keyless entry hotel']);
+        ->toBe(['mobile key vs PIN', 'hotel mobile key', 'hotel door PIN code', 'keyless entry hotel', 'smart lock for hotels']);
 });
 
 test('running it again adds nothing', function () {

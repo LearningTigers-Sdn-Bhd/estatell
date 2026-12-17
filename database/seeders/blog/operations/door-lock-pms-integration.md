@@ -10,6 +10,7 @@ keywords:
     - 'hotel door lock system'
     - 'PIN door lock hotel'
     - 'key card lock hotel'
+    - 'smart lock for hotels'
 ---
 
 On Tuesday, Mr Tan asks to move from room 204 to 208, because the air-conditioner in 204 rattles. You say yes and give him the new key. On Thursday, a new guest checks into 204. A week later, someone mentions that Mr Tan's old card still opened that door.

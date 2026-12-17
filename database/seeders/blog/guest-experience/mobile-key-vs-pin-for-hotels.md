@@ -10,6 +10,7 @@ keywords:
     - 'hotel mobile key'
     - 'hotel door PIN code'
     - 'keyless entry hotel'
+    - 'smart lock for hotels'
 ---
 
 It is past ten at night. The guest has been awake since four, the flight was delayed, and the child on their hip is asleep. At the door you ask them to install an app, create an account and switch on Bluetooth. The hotel Wi-Fi is not reaching the car park.
