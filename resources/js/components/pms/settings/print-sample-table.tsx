@@ -20,7 +20,8 @@ export type PrintSampleGroup = {
  * A browser drawing of a PDF table in the property's table style, like `pdf/layout.blade.php` draws its `.rule` rows:
  * Minimal puts a thin line under each row, Lined a border around every cell, and Shaded a grey header with every
  * other row tinted. The total row, like the PDF's `.total` row, has a strong line on top in every style, the cell borders
- * when Lined and the header grey when Shaded. Summary rows (the taxes) stay plain.
+ * when Lined and the header grey when Shaded. Summary rows (the taxes) stay plain, except Lined document lines
+ * (`summaryAlign` right, the PDF's `.sum` rows): they are boxed like the lines, so the whole table is outlined.
  */
 export function PrintSampleTable({
     tableStyle,
@@ -63,14 +64,17 @@ export function PrintSampleTable({
     };
     const heading = cn('font-bold', tableStyle === 'shaded' && 'bg-muted');
     const amountColumn = columns[columns.length - 1];
+    const lined = tableStyle === 'lined';
+    const documentLines = summaryAlign === 'right';
     const summaryCell = (strong: boolean) =>
         cn(
             'py-1 align-top',
             minimal ? 'pr-1 last:pr-0' : 'px-1',
+            lined && documentLines && 'border',
             strong &&
                 cn(
                     'border-t border-t-foreground pt-2 font-bold',
-                    tableStyle === 'lined' && 'border-x border-b',
+                    lined && 'border-x border-b',
                     tableStyle === 'shaded' && 'bg-muted',
                 ),
         );

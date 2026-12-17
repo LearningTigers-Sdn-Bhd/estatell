@@ -46,7 +46,7 @@
         @endforeach
     @endforeach
     @foreach ($groups->taxes as $tax)
-        <tr>
+        <tr class="sum">
             <td colspan="{{ $span }}" class="num">{{ $tax->label }}@if ($groups->taxBreakdown && $tax->numbers !== []) · {{ implode(', ', $tax->numbers) }}@endif</td>
             <td class="num">{{ $money($tax->amount) }}</td>
         </tr>
@@ -56,7 +56,7 @@
             </tr>
         @endif
     @endforeach
-    <tr class="total">
+    <tr class="total sum">
         <td colspan="{{ $span }}" class="num">{{ $totalLabel }}</td>
         <td class="num" style="width: 22%;">{{ $money($groups->total) }}</td>
     </tr>

@@ -71,6 +71,9 @@
         @if ($tableStyle === \App\Enums\PdfTableStyle::Lined)
             .rule td, .rule th { border: 0.5pt solid #c8c8c8; }
             .total td { border: 0.5pt solid #c8c8c8; border-top: 1pt solid #1a1a1a; }
+            {{-- A tax row of a customer document (`.sum`) is boxed like the lines, so the whole table is outlined. --}}
+            .sum td { border: 0.5pt solid #c8c8c8; }
+            .total.sum td { border-top: 1pt solid #1a1a1a; }
         @elseif ($tableStyle === \App\Enums\PdfTableStyle::Shaded)
             .rule th, .total td { background-color: #ececec; }
             tr.rule:nth-child(even) td { background-color: #f6f6f6; }

@@ -78,7 +78,8 @@ The General tab picks how PDF tables look, under Font size. Each card draws a sm
 | Lined   | Cell borders like the rows, the 1 pt rule on top |
 | Shaded  | The header grey, the 1 pt rule on top            |
 
-- Rows above the total (tax lines, subtotals) stay plain in every style.
+- Rows above the total (tax lines, subtotals) stay plain in every style, except in Lined: a tax line of a customer document (`.sum`, in `pdf.partials.document-lines`) is boxed like the lines, so the whole table is outlined (decided 2026-12-17: an unboxed tax row between boxed rows looked broken).
+- Payment amounts on the booking summary, the folio, trip and AR invoices are 22% wide, like the line amounts, so every amount sits in one column.
 - Every style prints well in black and white: the tints are light grey.
 - The preview draws the same look with `PrintSampleTable` (`components/pms/settings/`): the Sample report on the General and Header tabs, and the charge lines on the Documents tab.
 
