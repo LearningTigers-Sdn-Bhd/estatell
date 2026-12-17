@@ -23,7 +23,6 @@ function useReveal<T extends HTMLElement>(
     stepMs: number,
     delayMs: number,
     hidden: string,
-    replay = false,
 ) {
     const ref = useRef<T>(null);
 
@@ -50,28 +49,15 @@ function useReveal<T extends HTMLElement>(
 
         const observer = new IntersectionObserver(
             ([entry]) => {
-                if (entry.isIntersecting) {
-                    targets.forEach((target, index) => {
-                        target.style.transitionDelay = `${delayMs + index * stepMs}ms`;
-                        target.classList.remove(...hide);
-                    });
-
-                    if (!replay) {
-                        observer.disconnect();
-                    }
-
+                if (!entry.isIntersecting) {
                     return;
                 }
 
-                // Out of view: snap back to hidden with no transition so the next scroll-in plays again.
-                targets.forEach((target) => {
-                    target.style.transitionDuration = '0ms';
-                    target.style.transitionDelay = '0ms';
-                    target.classList.add(...hide);
-                    // Force a reflow so the hidden state applies before the transition comes back.
-                    target.getBoundingClientRect();
-                    target.style.transitionDuration = '';
+                targets.forEach((target, index) => {
+                    target.style.transitionDelay = `${delayMs + index * stepMs}ms`;
+                    target.classList.remove(...hide);
                 });
+                observer.disconnect();
             },
             { rootMargin: '0px 0px -12% 0px' },
         );
@@ -107,15 +93,60 @@ export function useStaggerReveal(
     stagger = 0.06,
     selector = '[data-stagger]',
     hidden = 'opacity-0 translate-y-3',
-    replay = false,
 ) {
     return useReveal<HTMLDivElement>(
         (root) => Array.from(root.querySelectorAll<HTMLElement>(selector)),
         stagger * 1000,
         0,
         hidden,
-        replay,
     );
+}
+
+/**
+ * Tie a `[data-rise]` child to the scroll: it rises into place as the box scrolls into view and sinks back as the box
+ * scrolls out. Put `overflow-hidden` on the box, and use it for the last thing on a page.
+ */
+export function useScrollRise() {
+    const ref = useRef<HTMLDivElement>(null);
+
+    useLayoutEffect(() => {
+        const box = ref.current;
+        const target = box?.querySelector<HTMLElement>('[data-rise]');
+
+        if (!box || !target || prefersReducedMotion()) {
+            return;
+        }
+
+        const motion = ['transition-[translate]', 'duration-500', 'ease-out'];
+        let frame = 0;
+
+        const update = () => {
+            frame = 0;
+            const { top, height } = box.getBoundingClientRect();
+            // Done just before the page ends, so a phone's moving address bar cannot leave it half way.
+            const shown = (window.innerHeight - top) / (height * 0.9);
+            const left = 1 - Math.min(Math.max(shown, 0), 1);
+            target.style.translate = `0 ${left * 100}%`;
+        };
+        const schedule = () => {
+            frame ||= requestAnimationFrame(update);
+        };
+
+        update();
+        target.classList.add(...motion);
+        window.addEventListener('scroll', schedule, { passive: true });
+        window.addEventListener('resize', schedule);
+
+        return () => {
+            cancelAnimationFrame(frame);
+            window.removeEventListener('scroll', schedule);
+            window.removeEventListener('resize', schedule);
+            target.classList.remove(...motion);
+            target.style.translate = '';
+        };
+    }, []);
+
+    return ref;
 }
 
 /** Staged entrance of the hero copy, stats and illustration. Waits for the welcome curtain when it plays. */
