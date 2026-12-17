@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Transfers;
 
+use App\Actions\Transfers\AssignActivityTrip;
 use App\Actions\Transfers\AssignTransfer;
 use App\Actions\Transfers\AssignTransferRun;
 use App\Actions\Transfers\SetTransferNote;
@@ -15,6 +16,7 @@ use App\Enums\ReportKey;
 use App\Enums\RunJobType;
 use App\Enums\TransportMode;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Transfers\AssignActivityTripRequest;
 use App\Models\Property;
 use App\Models\TransportCrewMember;
 use App\Models\TransportRoute;
@@ -23,6 +25,7 @@ use App\Models\UnitTransportLeg;
 use App\Services\NightAudit\CurrentBusinessDate;
 use App\Services\Property\PropertyToday;
 use App\Services\Reports\ReportLayoutResolver;
+use App\Services\Transfers\ActivityTrips;
 use App\Services\Transfers\TransferRefusals;
 use App\Services\Transfers\TransferRunSheet;
 use Carbon\CarbonImmutable;
@@ -40,7 +43,7 @@ use Propaganistas\LaravelPhone\Rules\Phone;
  */
 class TransferRunSheetController extends Controller
 {
-    public function index(Request $request, Property $property, TransferRunSheet $runSheet, CurrentBusinessDate $businessDate, PropertyToday $today, ReportLayoutResolver $layoutResolver): Response
+    public function index(Request $request, Property $property, TransferRunSheet $runSheet, ActivityTrips $activityTrips, CurrentBusinessDate $businessDate, PropertyToday $today, ReportLayoutResolver $layoutResolver): Response
     {
         $validated = $request->validate([
             'date' => ['nullable', 'date_format:Y-m-d'],
@@ -69,6 +72,7 @@ class TransferRunSheetController extends Controller
             'hasRoutes' => TransportRoute::query()->ofMode(TransportMode::Road)->where('property_id', $property->id)->exists(),
             'rows' => $runSheet->rows($property, $date, $user->can(PermissionEnum::GuestsView->value), $to),
             'jobs' => $runSheet->jobs($property, $date, $to),
+            'activityTrips' => $activityTrips->trips($property, $date, $to, $user->can(PermissionEnum::GuestsView->value)),
             'jobTypes' => RunJobType::options(),
             'canAssign' => $user->can(PermissionEnum::ReservationsManage->value),
             'canEditColumns' => $user->can(PermissionEnum::SettingsManage->value),
@@ -141,6 +145,28 @@ class TransferRunSheetController extends Controller
             : ['type' => 'success', 'message' => $removed
                 ? trans_choice(':count transfer removed from the van.|:count transfers removed from the van.', count($validated['transfer_ids']))
                 : trans_choice(':count transfer put on the run.|:count transfers put on the run.', count($validated['transfer_ids']))]);
+
+        return back();
+    }
+
+    /**
+     * Puts an activity trip on a van, changes it, or takes it off. See docs/24-transportation/12-activity-trips.md.
+     */
+    public function assignActivityTrip(AssignActivityTripRequest $request, Property $property, AssignActivityTrip $assignTrip, TransferRefusals $refusals): RedirectResponse
+    {
+        $result = $assignTrip(
+            $request->user(),
+            $property,
+            (int) $request->validated('facility_id'),
+            $request->tripDate(),
+            (string) $request->validated('starts_at'),
+            (string) $request->validated('ends_at'),
+            $request->picks(),
+        );
+
+        Inertia::flash('toast', $result->isRefused()
+            ? ['type' => 'error', 'message' => (string) current($refusals->errors((string) $result->refusal))]
+            : ['type' => 'success', 'message' => $request->removes() ? __('Activity trip removed from the van.') : __('Activity trip put on the van.')]);
 
         return back();
     }

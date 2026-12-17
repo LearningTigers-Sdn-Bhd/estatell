@@ -2,6 +2,7 @@ import { Info, Plus, Trash2, TriangleAlert } from 'lucide-react';
 import { DatePicker } from '@/components/pms/date-picker';
 import { EnumSelect } from '@/components/pms/enum-select';
 import type { EnumOption } from '@/components/pms/enum-select';
+import { FacilitySelect } from '@/components/pms/facility-select';
 import { facilityPickerOptions } from '@/components/pms/facility-picker-options';
 import { MoneyInput } from '@/components/pms/money-input';
 import { MoneyText } from '@/components/pms/money-text';
@@ -264,7 +265,7 @@ export function EventFacilityLines({
                                 >
                                     Activity or facility
                                 </FieldLabel>
-                                <EnumSelect
+                                <FacilitySelect
                                     id={id('facility')}
                                     options={facilityOptions}
                                     value={line.facility_id}
@@ -281,8 +282,7 @@ export function EventFacilityLines({
                                                 )?.listPrice ?? '',
                                         })
                                     }
-                                    placeholder="Choose an activity or facility"
-                                    aria-invalid={!!error('facility_id')}
+                                    invalid={!!error('facility_id')}
                                 />
                                 <FieldError>{error('facility_id')}</FieldError>
                             </Field>

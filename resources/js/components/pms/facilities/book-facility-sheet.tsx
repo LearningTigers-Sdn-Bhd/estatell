@@ -7,6 +7,7 @@ import { DatePicker } from '@/components/pms/date-picker';
 import { EnumSelect } from '@/components/pms/enum-select';
 import type { EnumOption } from '@/components/pms/enum-select';
 import { facilityPickerOptions } from '@/components/pms/facility-picker-options';
+import { FacilitySelect } from '@/components/pms/facility-select';
 import { FormOverlay } from '@/components/pms/form-overlay';
 import { GuestPicker } from '@/components/pms/guest-picker';
 import { MoneyInput } from '@/components/pms/money-input';
@@ -588,15 +589,14 @@ function BookFacilityForm({
                     <FieldLabel htmlFor="booking-facility">
                         Activity or facility
                     </FieldLabel>
-                    <EnumSelect
+                    <FacilitySelect
                         id="booking-facility"
                         name="facility_id"
                         options={facilityOptions}
                         value={data.facility_id}
                         onValueChange={pickFacility}
-                        placeholder="Choose an activity or facility"
                         disabled={booking !== undefined}
-                        aria-invalid={!!errors.facility_id}
+                        invalid={!!errors.facility_id}
                     />
                     <FieldError>{errors.facility_id}</FieldError>
                 </Field>

@@ -23,14 +23,14 @@ class UpdateFacility
      * Save a facility and its charge item in one transaction. The charge item follows the name, the price (null is
      * "Charge by hand"), the taxes and whether the facility is on, and the code when `code` is sent (the Details tab). The description
      * stays as it is. Without `tax_ids` and `code` (the Available switch) the taxes and the code stay too. Logs `facility.updated` with the changed fields, or nothing
-     * when nothing changed. `needs_guide` and `needs_boat` change only on an activity and only when sent; a facility
+     * when nothing changed. `needs_guide`, `needs_boat` and `needs_van` change only on an activity and only when sent; a facility
      * keeps the values it had as an activity. See docs/33-facilities/02-facility-settings.md and
      * docs/33-facilities/07-activities.md.
      *
      * Returns null, and saves nothing, when `booked_by` changes while the facility has a booking from the business
      * date on that is not Cancelled (`booked_by_locked`): its quantity would then count something else.
      *
-     * @param  array{name: string, booked_by: string, capacity: int, default_amount: ?string, rate_basis: string, active: bool, code?: string, tax_ids?: ?list<int>, private_amount?: ?string, needs_guide?: bool, needs_boat?: bool}  $attributes
+     * @param  array{name: string, booked_by: string, capacity: int, default_amount: ?string, rate_basis: string, active: bool, code?: string, tax_ids?: ?list<int>, private_amount?: ?string, needs_guide?: bool, needs_boat?: bool, needs_van?: bool}  $attributes
      */
     public function __invoke(User $actor, Facility $facility, array $attributes): ?Facility
     {
@@ -60,6 +60,7 @@ class UpdateFacility
                 $facility->fill([
                     'needs_guide' => $attributes['needs_guide'] ?? $facility->needs_guide,
                     'needs_boat' => $attributes['needs_boat'] ?? $facility->needs_boat,
+                    'needs_van' => $attributes['needs_van'] ?? $facility->needs_van,
                 ]);
             }
 

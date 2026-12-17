@@ -35,12 +35,14 @@ export default function FacilitiesIndex({
     bookedByOptions,
     rateBases,
     currency,
+    hasLandTransfers,
 }: {
     kind: FacilityKind;
     facilities: Facility[];
     bookedByOptions: BookedByOption[];
     rateBases: RateBasesByBookedBy;
     currency: App.Data.Property.CurrencyData | null;
+    hasLandTransfers: boolean;
 }) {
     const [adding, setAdding] = useState(false);
     const copy = facilityKindCopy[kind];
@@ -149,6 +151,7 @@ export default function FacilitiesIndex({
                 bookedByOptions={bookedByOptions}
                 rateBases={rateBases}
                 currency={currency}
+                hasLandTransfers={hasLandTransfers}
             />
         </>
     );

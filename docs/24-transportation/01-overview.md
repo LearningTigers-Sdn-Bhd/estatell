@@ -18,6 +18,7 @@ Transportation records how each room's guests travel in and out, at what price, 
 | [Transfers page](09-transfers-page.md)           | Front desk › Transfers                                                    |
 | [Manifests](10-manifests.md)                     | The Boat Manifest and the Transfer Manifest exports                       |
 | [Multi-leg transfers](11-multi-leg-transfers.md) | Planned: a road journey in parts, each with its own driver and a handover |
+| [Activity trips](12-activity-trips.md)           | An activity's booked sessions on the Transfers page, put on a van         |
 
 ## Decisions
 

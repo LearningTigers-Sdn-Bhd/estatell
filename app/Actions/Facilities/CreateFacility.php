@@ -25,10 +25,10 @@ class CreateFacility
      * facility's name, a code derived from it and the Facility category. It is priced per item, staff can change the
      * price, and it is never added to bookings on its own. A null `default_amount` is "Charge by hand". Logs
      * `facility.created`. Without a `kind`, one booked by person is an activity and one booked by item a facility.
-     * Only an activity takes `needs_guide` and `needs_boat`; a facility always starts without them.
+     * Only an activity takes `needs_guide`, `needs_boat` and `needs_van`; a facility always starts without them.
      * See docs/33-facilities/02-facility-settings.md and docs/33-facilities/07-activities.md.
      *
-     * @param  array{name: string, booked_by: string, kind?: ?string, capacity: int, default_amount: ?string, rate_basis: string, active: bool, tax_ids?: ?list<int>, private_amount?: ?string, needs_guide?: bool, needs_boat?: bool}  $attributes
+     * @param  array{name: string, booked_by: string, kind?: ?string, capacity: int, default_amount: ?string, rate_basis: string, active: bool, tax_ids?: ?list<int>, private_amount?: ?string, needs_guide?: bool, needs_boat?: bool, needs_van?: bool}  $attributes
      */
     public function __invoke(Property $property, User $actor, array $attributes): Facility
     {
@@ -54,6 +54,7 @@ class CreateFacility
                 'kind' => $kind,
                 'needs_guide' => $isActivity && ($attributes['needs_guide'] ?? false),
                 'needs_boat' => $isActivity && ($attributes['needs_boat'] ?? false),
+                'needs_van' => $isActivity && ($attributes['needs_van'] ?? false),
                 'capacity' => $attributes['capacity'],
                 'rate_basis' => $attributes['rate_basis'],
                 'private_amount' => $attributes['booked_by'] === FacilityBookedBy::Person->value ? ($attributes['private_amount'] ?? null) : null,

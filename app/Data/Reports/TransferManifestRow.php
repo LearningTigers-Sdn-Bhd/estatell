@@ -2,9 +2,12 @@
 
 namespace App\Data\Reports;
 
+use App\Data\Facilities\ActivityVanBookingData;
+use App\Data\Transfers\ActivityTripData;
 use App\Enums\TransportMode;
 use App\Models\ReservationUnit;
 use App\Models\TransportCrewMember;
+use App\Models\TransportRun;
 use App\Models\UnitTransportLeg;
 use Spatie\LaravelData\Data;
 
@@ -18,8 +21,11 @@ use Spatie\LaravelData\Data;
  */
 class TransferManifestRow extends Data implements ReportRow
 {
+    /** The key of an activity trip's row is this and the booking id; a leg's key is its id. */
+    public const string ACTIVITY_KEY_PREFIX = 'activity-';
+
     public function __construct(
-        public int $key,
+        public int|string $key,
         public string $pickup,
         public string $direction,
         public string $route,
@@ -86,6 +92,42 @@ class TransferManifestRow extends Data implements ReportRow
             part: $partCount > 1 ? __(':part of :count', ['part' => $transfer->part, 'count' => $partCount]) : null,
             handover: $transfer->handover_note,
             date: $date,
+        );
+    }
+
+    /**
+     * The row of one booking of an activity trip ([Activity trips](docs/24-transportation/12-activity-trips.md)): its key
+     * is `activity-{booking id}`, the direction and type read "Activity", the route is the activity and the place the
+     * lodge, where the van starts. `$run` is the trip's van run, loaded with `vehicle` and `crew`, or null with no van yet.
+     */
+    public static function fromActivityTrip(ActivityTripData $trip, ActivityVanBookingData $booking, ?TransportRun $run, string $lodge): self
+    {
+        $vehicle = $run?->vehicle;
+        $driver = $run?->crew->first(fn (TransportCrewMember $member): bool => (bool) $member->pivot->in_charge);
+
+        return new self(
+            key: self::ACTIVITY_KEY_PREFIX.$booking->id,
+            pickup: $trip->leavesAt,
+            direction: __('Activity'),
+            route: $trip->activity,
+            place: $lodge,
+            unit: $booking->rooms ?? ($booking->eventId === null ? '' : __('Non-room')),
+            lead_guest: $booking->owner,
+            phone: $booking->phone,
+            party: null,
+            adults: $booking->adults,
+            children: $booking->children,
+            total: $booking->pax,
+            bags: null,
+            flight: null,
+            mode: __('Activity'),
+            vehicle: $vehicle === null ? null : ($vehicle->registration === null ? $vehicle->name : "{$vehicle->name} · {$vehicle->registration}"),
+            driver: $driver === null ? null : ($driver->works_for === null ? $driver->name : "{$driver->name} ({$driver->works_for})"),
+            reservation: $booking->reference,
+            note: $booking->notes,
+            vehicle_id: $vehicle?->id,
+            driver_id: $driver?->id,
+            date: $trip->date,
         );
     }
 

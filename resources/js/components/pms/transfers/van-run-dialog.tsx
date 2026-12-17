@@ -36,9 +36,11 @@ export function VanRunDialog({
     title = 'Put on a van',
     submitLabel = 'Put on van',
     initial,
+    target,
 }: {
     open: boolean;
     onOpenChange: (open: boolean) => void;
+    /** The transfers to put on the run; empty with a `target`. */
     transferIds: number[];
     pax: number;
     seatsOf: (vehicleId: number) => number | null;
@@ -59,6 +61,15 @@ export function VanRunDialog({
         driverId: number | null;
         guideId?: number | null;
         pickupTime: string;
+    };
+    /**
+     * Saves somewhere other than the transfers' run: an activity trip sends its session fields to its own route
+     * (`transfers.activity-trip`), with the description shown under the title.
+     */
+    target?: {
+        url: string;
+        fields: Record<string, string | number>;
+        description: string;
     };
 }) {
     const form = useForm<{
@@ -117,7 +128,9 @@ export function VanRunDialog({
             const guide = pickFields(data.guide);
 
             return {
-                transfer_ids: data.transfer_ids,
+                ...(target
+                    ? target.fields
+                    : { transfer_ids: data.transfer_ids }),
                 transfer_vehicle_id: picked.id,
                 transfer_vehicle_name: picked.name,
                 transfer_driver_id: driver.id,
@@ -137,7 +150,7 @@ export function VanRunDialog({
                 pickup_time: data.pickup_time === '' ? null : data.pickup_time,
             };
         });
-        form.put(run.url(), {
+        form.put(target?.url ?? run.url(), {
             preserveScroll: true,
             onSuccess: () => {
                 onOpenChange(false);
@@ -153,7 +166,10 @@ export function VanRunDialog({
             open={open}
             onOpenChange={onOpenChange}
             title={title}
-            description={`${transferIds.length} ${transferIds.length === 1 ? 'transfer' : 'transfers'} · ${pax} pax`}
+            description={
+                target?.description ??
+                `${transferIds.length} ${transferIds.length === 1 ? 'transfer' : 'transfers'} · ${pax} pax`
+            }
             errors={form.errors}
             dirty={form.isDirty}
             onSubmit={submit}

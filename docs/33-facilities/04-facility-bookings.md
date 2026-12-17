@@ -178,7 +178,7 @@ The same Sheet on the event page, the reservation page and the Timeline View pee
 ┌──────────────────────────────────────────┐
 │ Book activity or facility              ✕ │
 │ Activity or facility                     │
-│ [ Choose an activity or facility     ▾ ] │
+│ [ Search activities and facilities     ] │
 │ Date                                     │
 │ [ e.g. 12/12/2026                      ] │
 │ From              To                     │
