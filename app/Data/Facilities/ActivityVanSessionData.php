@@ -24,4 +24,12 @@ class ActivityVanSessionData extends Data
         public ?string $activityGuide,
         public array $bookings,
     ) {}
+
+    /**
+     * The session key `{facility id}.{Y-m-d}.{H:i}-{H:i}`, as the Activity Calendar and the activity trips name a session.
+     */
+    public static function keyOf(int $facilityId, string $date, string $startsAt, string $endsAt): string
+    {
+        return "{$facilityId}.{$date}.{$startsAt}-{$endsAt}";
+    }
 }

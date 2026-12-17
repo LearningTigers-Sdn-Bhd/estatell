@@ -21,6 +21,9 @@ use Spatie\LaravelData\Data;
  */
 class TransferManifestRow extends Data implements ReportRow
 {
+    /** The key of an activity trip's row is this and the booking id; a leg's key is its id. */
+    public const string ACTIVITY_KEY_PREFIX = 'activity-';
+
     public function __construct(
         public int|string $key,
         public string $pickup,
@@ -103,7 +106,7 @@ class TransferManifestRow extends Data implements ReportRow
         $driver = $run?->crew->first(fn (TransportCrewMember $member): bool => (bool) $member->pivot->in_charge);
 
         return new self(
-            key: "activity-{$booking->id}",
+            key: self::ACTIVITY_KEY_PREFIX.$booking->id,
             pickup: $trip->leavesAt,
             direction: __('Activity'),
             route: $trip->activity,

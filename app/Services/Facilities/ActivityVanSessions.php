@@ -8,7 +8,6 @@ use App\Data\Reports\FacilityBookingRow;
 use App\Data\Reports\ReportFilters;
 use App\Enums\FacilityKind;
 use App\Models\Facility;
-use App\Models\FacilityBooking;
 use App\Models\Property;
 use App\Services\Reports\FacilityBookingsReport;
 use Carbon\CarbonImmutable;
@@ -24,53 +23,23 @@ class ActivityVanSessions
     public function __construct(private FacilityBookingsReport $report) {}
 
     /**
+     * The sessions of the dates, of every activity that needs a van or only of `$facilityId`.
+     *
      * @return list<ActivityVanSessionData>
      */
-    public function sessions(Property $property, CarbonImmutable $from, CarbonImmutable $to, bool $canViewGuest): array
+    public function sessions(Property $property, CarbonImmutable $from, CarbonImmutable $to, bool $canViewGuest, ?int $facilityId = null): array
     {
-        $facilities = Facility::query()
-            ->where('property_id', $property->id)
-            ->where('kind', FacilityKind::Activity)
-            ->where('needs_van', true)
-            ->pluck('name', 'id');
+        $activities = $this->activities($property, $facilityId);
 
-        if ($facilities->isEmpty()) {
+        if ($activities === []) {
             return [];
         }
 
-        $rows = $this->report->rows($property, new ReportFilters($from->toDateString(), $to->toDateString(), facilityIds: array_values(array_map(intval(...), $facilities->keys()->all()))));
-        $facilityOf = FacilityBooking::query()
-            ->whereKey(array_map(fn (FacilityBookingRow $row): int => $row->key, $rows))
-            ->pluck('facility_id', 'id');
-        $sessions = [];
+        $rows = $this->report->rows($property, new ReportFilters($from->toDateString(), $to->toDateString(), facilityIds: array_keys($activities)));
+        $sessions = $this->grouped($rows, $activities, $canViewGuest);
+        usort($sessions, fn (ActivityVanSessionData $a, ActivityVanSessionData $b): int => [$a->date, $a->startsAt, $a->activity] <=> [$b->date, $b->startsAt, $b->activity]);
 
-        foreach ($rows as $row) {
-            $facilityId = (int) $facilityOf[$row->key];
-            [$startsAt, $endsAt] = explode('–', $row->time);
-            $key = "{$facilityId}.{$row->date}.{$startsAt}-{$endsAt}";
-            $sessions[$key] ??= [
-                'facilityId' => $facilityId,
-                'date' => $row->date,
-                'startsAt' => $startsAt,
-                'endsAt' => $endsAt,
-                'guide' => $row->guide,
-                'bookings' => [],
-            ];
-            $sessions[$key]['bookings'][] = ActivityVanBookingData::fromReportRow($row, $canViewGuest);
-        }
-
-        uasort($sessions, fn (array $a, array $b): int => [$a['date'], $a['startsAt'], $facilities[$a['facilityId']]] <=> [$b['date'], $b['startsAt'], $facilities[$b['facilityId']]]);
-
-        return array_map(fn (array $session, string $key): ActivityVanSessionData => new ActivityVanSessionData(
-            key: $key,
-            facilityId: $session['facilityId'],
-            activity: (string) $facilities[$session['facilityId']],
-            date: $session['date'],
-            startsAt: $session['startsAt'],
-            endsAt: $session['endsAt'],
-            activityGuide: $session['guide'],
-            bookings: $session['bookings'],
-        ), array_values($sessions), array_keys($sessions));
+        return $sessions;
     }
 
     /**
@@ -78,12 +47,61 @@ class ActivityVanSessions
      */
     public function find(Property $property, int $facilityId, CarbonImmutable $date, string $startsAt, string $endsAt): ?ActivityVanSessionData
     {
-        foreach ($this->sessions($property, $date, $date, false) as $session) {
-            if ($session->facilityId === $facilityId && $session->startsAt === $startsAt && $session->endsAt === $endsAt) {
+        $key = ActivityVanSessionData::keyOf($facilityId, $date->toDateString(), $startsAt, $endsAt);
+
+        foreach ($this->sessions($property, $date, $date, false, $facilityId) as $session) {
+            if ($session->key === $key) {
                 return $session;
             }
         }
 
         return null;
+    }
+
+    /**
+     * The names of the activities that need a van, by id.
+     *
+     * @return array<int, string>
+     */
+    private function activities(Property $property, ?int $facilityId): array
+    {
+        return Facility::query()
+            ->where('property_id', $property->id)
+            ->where('kind', FacilityKind::Activity)
+            ->where('needs_van', true)
+            ->when($facilityId !== null, fn ($query) => $query->whereKey($facilityId))
+            ->pluck('name', 'id')
+            ->all();
+    }
+
+    /**
+     * The report rows as one session per activity, date and time (the row's `time` is "HH:MM–HH:MM").
+     *
+     * @param  list<FacilityBookingRow>  $rows
+     * @param  array<int, string>  $activities
+     * @return list<ActivityVanSessionData>
+     */
+    private function grouped(array $rows, array $activities, bool $canViewGuest): array
+    {
+        $sessions = [];
+
+        foreach ($rows as $row) {
+            $facilityId = (int) $row->facilityId;
+            [$startsAt, $endsAt] = explode('–', $row->time);
+            $key = ActivityVanSessionData::keyOf($facilityId, $row->date, $startsAt, $endsAt);
+            $sessions[$key] ??= new ActivityVanSessionData(
+                key: $key,
+                facilityId: $facilityId,
+                activity: $activities[$facilityId],
+                date: $row->date,
+                startsAt: $startsAt,
+                endsAt: $endsAt,
+                activityGuide: $row->guide,
+                bookings: [],
+            );
+            $sessions[$key]->bookings[] = ActivityVanBookingData::fromReportRow($row, $canViewGuest);
+        }
+
+        return array_values($sessions);
     }
 }

@@ -18,6 +18,7 @@ use App\Models\TransportRun;
 use App\Models\TransportVehicle;
 use App\Models\User;
 use App\Services\Facilities\ActivitySessionBookings;
+use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Pennant\Feature;
 use Spatie\Activitylog\Models\Activity;
@@ -198,4 +199,41 @@ test('an activity says it needs a van in its settings, offered only with Land tr
 
     Feature::for($setup['property'])->activate(Transportation::class, ['boat']);
     $this->get(route('settings.activities.index', $code))->assertInertia(fn (Assert $page) => $page->where('hasLandTransfers', false));
+});
+
+test('the queries of the Transfers page and the manifest do not grow with the activity trips', function () {
+    $setup = activityTripSetup();
+    $code = $setup['property']->code;
+    $this->actingAs($setup['owner']);
+    $put = fn (string $date, string $starts, string $ends) => $this->put(route('transfers.activity-trip', $code), [
+        'facility_id' => $setup['sightseeing']->id, 'date' => $date, 'starts_at' => $starts, 'ends_at' => $ends,
+        'transfer_vehicle_id' => $setup['van']->id, 'transfer_driver_id' => $setup['ali']->id, 'transfer_guide_id' => $setup['rosli']->id,
+    ])->assertSessionHasNoErrors();
+    $count = function () use ($code): array {
+        $queries = [];
+
+        foreach (['page' => fn () => $this->get(route('transfers.index', [$code, 'date' => '2026-10-15', 'to' => '2026-10-17']))->assertOk(),
+            'manifest' => fn () => $this->post(route('transfers.spreadsheet', $code), ['date' => '2026-10-15', 'to' => '2026-10-17', 'format' => 'csv'])->assertOk()] as $name => $request) {
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+            $request();
+            $queries[$name] = count(DB::getQueryLog());
+            DB::disableQueryLog();
+        }
+
+        return $queries;
+    };
+    $put('2026-10-15', '09:00', '13:00');
+    $count(); // Warms the caches (permissions, feature flags) so both counts are of the same work.
+    $one = $count();
+
+    foreach (['2026-10-16', '2026-10-17'] as $date) {
+        foreach ([['09:00', '13:00'], ['14:00', '17:00']] as [$starts, $ends]) {
+            FacilityBooking::factory()->create(['event_id' => $setup['group']->id, 'facility_id' => $setup['sightseeing']->id, 'booking_date' => $date, 'starts_at' => $starts, 'ends_at' => $ends, 'quantity' => 2]);
+            FacilityBooking::factory()->create(['event_id' => $setup['couple']->id, 'facility_id' => $setup['sightseeing']->id, 'booking_date' => $date, 'starts_at' => $starts, 'ends_at' => $ends, 'quantity' => 2]);
+            $put($date, $starts, $ends);
+        }
+    }
+
+    expect($count())->toBe($one);
 });

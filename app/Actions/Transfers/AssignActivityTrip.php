@@ -3,6 +3,7 @@
 namespace App\Actions\Transfers;
 
 use App\Actions\Transportation\AddPickedNames;
+use App\Data\Facilities\ActivityVanSessionData;
 use App\Data\Transfers\VanRunData;
 use App\Enums\RunKind;
 use App\Enums\TransportMode;
@@ -14,6 +15,7 @@ use App\Models\User;
 use App\Services\Facilities\ActivityVanSessions;
 use App\Services\NightAudit\CurrentBusinessDate;
 use App\Services\Property\PropertyToday;
+use App\Services\Transfers\ActivityTrips;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
@@ -51,99 +53,138 @@ class AssignActivityTrip
         }
 
         try {
-            return DB::transaction(function () use ($actor, $property, $facilityId, $date, $startsAt, $endsAt, $picks, $session): UnitTransferResult {
-                $run = TransportRun::query()
-                    ->ofMode(TransportMode::Road)
-                    ->where('property_id', $property->id)
-                    ->where('kind', RunKind::Activity->value)
-                    ->where('facility_id', $facilityId)
-                    ->whereDate('date', $date->toDateString())
-                    ->where('slot_starts_at', $startsAt.':00')
-                    ->where('slot_ends_at', $endsAt.':00')
-                    ->with('crew')
-                    ->lockForUpdate()
-                    ->first();
+            return DB::transaction(function () use ($actor, $property, $session, $picks): UnitTransferResult {
+                $run = $this->lockedRun($property, $session);
 
                 if ($picks->hasNames()) {
                     $picks = $picks->withPickedIds(($this->addPickedNames)($actor, $property, TransportMode::Road, $picks->vehicleName, $picks->crewNames(), $picks->vehicleRegistration, $picks->crewPhones(), $picks->vehicleSeats));
                 }
 
-                $log = fn (string $event, string $message, ?TransportRun $saved) => activity()
-                    ->performedOn($property)
-                    ->causedBy($actor)
-                    ->event($event)
-                    ->withProperties([
-                        'property_id' => $property->id,
-                        'transport_run_id' => $saved?->id,
-                        'facility_id' => $facilityId,
-                        'date' => $date->toDateString(),
-                        'starts_at' => $startsAt,
-                        'ends_at' => $endsAt,
-                        'vehicle_id' => $picks->vehicleId,
-                        'driver_id' => $picks->driverId,
-                        'leaves_at' => $saved === null ? null : substr((string) $saved->leaves_at, 0, 5),
-                    ])
-                    ->log($message);
-
                 if ($picks->vehicleId === null && $picks->driverId === null) {
-                    if ($run !== null) {
-                        $run->crew()->detach();
-                        $run->delete();
-                        $log('activity_trip.removed', __(':activity :time removed from the van.', ['activity' => $session->activity, 'time' => $startsAt]), null);
-                    }
+                    $this->remove($actor, $property, $session, $run);
 
                     return UnitTransferResult::done();
                 }
 
-                $currentDriverId = $run?->crew->first(fn (TransportCrewMember $member): bool => (bool) $member->pivot->in_charge)?->id;
-
-                if ($picks->vehicleId !== null && $picks->vehicleId !== $run?->vehicle_id
-                    && ! TransportVehicle::query()->ofMode(TransportMode::Road)->where('property_id', $property->id)->where('active', true)->whereKey($picks->vehicleId)->exists()) {
-                    throw new TransferRunRefused(UnitTransferResult::REFUSAL_VEHICLE_NOT_FOUND);
-                }
-
-                if ($picks->driverId !== null && $picks->driverId !== $currentDriverId
-                    && ! TransportCrewMember::query()->where('property_id', $property->id)->where('active', true)->whereKey($picks->driverId)->exists()) {
-                    throw new TransferRunRefused(UnitTransferResult::REFUSAL_DRIVER_NOT_FOUND);
-                }
-
-                $guide = $picks->guideId === null ? null : TransportCrewMember::query()->withTrashed()->where('property_id', $property->id)->find($picks->guideId);
-
-                if ($picks->guideId !== null && $guide === null) {
-                    throw new TransferRunRefused(UnitTransferResult::REFUSAL_GUIDE_NOT_FOUND);
-                }
-
-                $run ??= new TransportRun([
-                    'mode' => TransportMode::Road,
-                    'property_id' => $property->id,
-                    'date' => $date->toDateString(),
-                    'kind' => RunKind::Activity,
-                    'facility_id' => $facilityId,
-                    'slot_starts_at' => $startsAt.':00',
-                    'slot_ends_at' => $endsAt.':00',
-                ]);
-                $run->fill([
-                    'vehicle_id' => $picks->vehicleId,
-                    'leaves_at' => ($picks->pickupTime ?? ($run->exists ? substr((string) $run->leaves_at, 0, 5) : $startsAt)).':00',
-                ])->save();
-
-                // The driver alone first (clearing the old one, so the one-in-charge index never sees two rows), then the guide.
-                $run->crew()->newPivotQuery()->where('in_charge', true)->update(['in_charge' => false]);
-                $run->crew()->sync($picks->driverId === null ? [] : [$picks->driverId => ['in_charge' => true]]);
-                $run->unsetRelation('crew');
-
+                $guide = $this->checkedGuide($property, $run, $picks);
+                $run = $this->savedRun($property, $session, $run, $picks);
+                $this->setDriver($run, $picks->driverId);
                 $refusal = ($this->setGuide)($actor, $run, $guide);
 
                 if ($refusal !== null) {
                     throw new TransferRunRefused($refusal);
                 }
 
-                $log('activity_trip.assigned', __(':activity :time put on a van.', ['activity' => $session->activity, 'time' => $startsAt]), $run);
+                $this->log($actor, $property, $session, 'activity_trip.assigned', __(':activity :time put on a van.', ['activity' => $session->activity, 'time' => $session->startsAt]), $run, $picks->driverId);
 
                 return UnitTransferResult::done();
             });
         } catch (TransferRunRefused $refused) {
             return UnitTransferResult::refused($refused->getMessage());
         }
+    }
+
+    /** The session's van run, locked, with its crew, or null when it is on no van yet. */
+    private function lockedRun(Property $property, ActivityVanSessionData $session): ?TransportRun
+    {
+        return TransportRun::query()
+            ->ofMode(TransportMode::Road)
+            ->where('property_id', $property->id)
+            ->where('kind', RunKind::Activity->value)
+            ->where('facility_id', $session->facilityId)
+            ->whereDate('date', $session->date)
+            ->where('slot_starts_at', $session->startsAt.':00')
+            ->where('slot_ends_at', $session->endsAt.':00')
+            ->with('crew')
+            ->lockForUpdate()
+            ->first();
+    }
+
+    private function remove(User $actor, Property $property, ActivityVanSessionData $session, ?TransportRun $run): void
+    {
+        if ($run === null) {
+            return;
+        }
+
+        $run->crew()->detach();
+        $run->delete();
+        $this->log($actor, $property, $session, 'activity_trip.removed', __(':activity :time removed from the van.', ['activity' => $session->activity, 'time' => $session->startsAt]), null, null);
+    }
+
+    /**
+     * Checks that a newly picked van and driver are active road picks of the property, and returns the picked guide.
+     * The run's own van and driver stay pickable after they are turned off, as on a van run.
+     *
+     * @throws TransferRunRefused
+     */
+    private function checkedGuide(Property $property, ?TransportRun $run, VanRunData $picks): ?TransportCrewMember
+    {
+        if ($picks->vehicleId !== null && $picks->vehicleId !== $run?->vehicle_id
+            && ! TransportVehicle::query()->ofMode(TransportMode::Road)->where('property_id', $property->id)->where('active', true)->whereKey($picks->vehicleId)->exists()) {
+            throw new TransferRunRefused(UnitTransferResult::REFUSAL_VEHICLE_NOT_FOUND);
+        }
+
+        if ($picks->driverId !== null && $picks->driverId !== ActivityTrips::driverOf($run)?->id
+            && ! TransportCrewMember::query()->where('property_id', $property->id)->where('active', true)->whereKey($picks->driverId)->exists()) {
+            throw new TransferRunRefused(UnitTransferResult::REFUSAL_DRIVER_NOT_FOUND);
+        }
+
+        if ($picks->guideId === null) {
+            return null;
+        }
+
+        return TransportCrewMember::query()->withTrashed()->where('property_id', $property->id)->find($picks->guideId)
+            ?? throw new TransferRunRefused(UnitTransferResult::REFUSAL_GUIDE_NOT_FOUND);
+    }
+
+    /** The session's run with the van and leave time: the picked time, else the run's own, else the session start. */
+    private function savedRun(Property $property, ActivityVanSessionData $session, ?TransportRun $run, VanRunData $picks): TransportRun
+    {
+        $run ??= new TransportRun([
+            'mode' => TransportMode::Road,
+            'property_id' => $property->id,
+            'date' => $session->date,
+            'kind' => RunKind::Activity,
+            'facility_id' => $session->facilityId,
+            'slot_starts_at' => $session->startsAt.':00',
+            'slot_ends_at' => $session->endsAt.':00',
+        ]);
+        $run->fill([
+            'vehicle_id' => $picks->vehicleId,
+            'leaves_at' => ($picks->pickupTime ?? ($run->exists ? substr((string) $run->leaves_at, 0, 5) : $session->startsAt)).':00',
+        ])->save();
+
+        return $run;
+    }
+
+    /**
+     * Makes the driver the run's only crew row in charge. The old row is cleared first, so the one-in-charge index never
+     * sees two; the guide is set after.
+     */
+    private function setDriver(TransportRun $run, ?int $driverId): void
+    {
+        $run->crew()->newPivotQuery()->where('in_charge', true)->update(['in_charge' => false]);
+        $run->crew()->sync($driverId === null ? [] : [$driverId => ['in_charge' => true]]);
+        $run->unsetRelation('crew');
+    }
+
+    private function log(User $actor, Property $property, ActivityVanSessionData $session, string $event, string $message, ?TransportRun $run, ?int $driverId): void
+    {
+        activity()
+            ->performedOn($property)
+            ->causedBy($actor)
+            ->event($event)
+            ->withProperties([
+                'property_id' => $property->id,
+                'transport_run_id' => $run?->id,
+                'facility_id' => $session->facilityId,
+                'date' => $session->date,
+                'starts_at' => $session->startsAt,
+                'ends_at' => $session->endsAt,
+                'vehicle_id' => $run?->vehicle_id,
+                'driver_id' => $driverId,
+                'leaves_at' => $run === null ? null : substr((string) $run->leaves_at, 0, 5),
+            ])
+            ->log($message);
     }
 }

@@ -27,6 +27,10 @@ import type { ActivityTripGroupData } from '@/components/pms/transfers/activity-
 import { TransferRunGroup } from '@/components/pms/transfers/transfer-run-group';
 import type { TransferGroup } from '@/components/pms/transfers/transfer-run-group';
 import { TransferTickDialog } from '@/components/pms/transfers/transfer-tick-dialog';
+import {
+    RemoveActivityTripDialog,
+    tripSessionFields,
+} from '@/components/pms/transfers/remove-activity-trip-dialog';
 import { TimeFilterMenu } from '@/components/pms/transfers/time-filter-menu';
 import { VanJobDialog } from '@/components/pms/transfers/van-job-dialog';
 import { VanRunDialog } from '@/components/pms/transfers/van-run-dialog';
@@ -1218,12 +1222,7 @@ export default function TransfersIndex({
                     transferIds={[]}
                     target={{
                         url: activityTrip.url(),
-                        fields: {
-                            facility_id: tripVan.facilityId,
-                            date: tripVan.date,
-                            starts_at: tripVan.startsAt,
-                            ends_at: tripVan.endsAt,
-                        },
+                        fields: tripSessionFields(tripVan),
                         description: `${tripVan.activity} · ${dayLabel(tripVan.date)} ${tripVan.startsAt}–${tripVan.endsAt} · ${tripVan.pax} pax`,
                     }}
                     jobWarning={jobWarningFor([
@@ -1247,64 +1246,10 @@ export default function TransfersIndex({
                 />
             )}
 
-            <AlertDialog
-                open={removeTrip !== null}
-                onOpenChange={(open) => !open && setRemoveTrip(null)}
-            >
-                <AlertDialogContent>
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>
-                            Remove {removeTrip?.trip.activity}{' '}
-                            {removeTrip?.trip.leavesAt} from{' '}
-                            {removeTrip?.vehicleLabel ??
-                                removeTrip?.driverName ??
-                                'the van'}
-                            ?
-                        </AlertDialogTitle>
-                        <AlertDialogDescription>
-                            The trip moves back to No van yet. The activity
-                            bookings stay the same.
-                        </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel>Keep</AlertDialogCancel>
-                        <Button
-                            type="button"
-                            variant="destructive"
-                            disabled={removing}
-                            focusableWhenDisabled
-                            onClick={() => {
-                                if (removeTrip === null) {
-                                    return;
-                                }
-
-                                router.put(
-                                    activityTrip.url(),
-                                    {
-                                        facility_id: removeTrip.trip.facilityId,
-                                        date: removeTrip.trip.date,
-                                        starts_at: removeTrip.trip.startsAt,
-                                        ends_at: removeTrip.trip.endsAt,
-                                        transfer_vehicle_id: null,
-                                        transfer_driver_id: null,
-                                    },
-                                    {
-                                        preserveScroll: true,
-                                        onStart: () => setRemoving(true),
-                                        onFinish: () => {
-                                            setRemoving(false);
-                                            setRemoveTrip(null);
-                                        },
-                                    },
-                                );
-                            }}
-                        >
-                            {removing && <Spinner data-icon="inline-start" />}
-                            Remove
-                        </Button>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
+            <RemoveActivityTripDialog
+                group={removeTrip}
+                onClose={() => setRemoveTrip(null)}
+            />
 
             {jobOpen && (
                 <VanJobDialog

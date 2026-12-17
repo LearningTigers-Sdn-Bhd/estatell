@@ -6103,6 +6103,7 @@ guide: string | null,
 boatman: string | null,
 boat: string | null,
 sessionBooked: number | null,
+facilityId: number | null,
 };
 export type FolioLedgerRow = {
 key: number,
@@ -6570,7 +6571,7 @@ base: string | null,
 amount: string,
 };
 export type TransferManifestRow = {
-key: number,
+key: string | number,
 pickup: string,
 direction: string,
 route: string,

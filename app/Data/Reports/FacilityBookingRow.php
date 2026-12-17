@@ -11,6 +11,7 @@ use Spatie\LaravelData\Data;
  * `ReportKey::FacilityBookings`. `key` is the booking id, `date` is `Y-m-d` and `time` is "20:00–22:00". `owner` is the
  * event name or the reservation's booker, `ref` the event number, or the reservation's rooms (its reference when no
  * room is set). `guide`, `boatman` and `boat` are the crew of the booking's session, null when none is picked.
+ * `facilityId` is the booked facility, so a reader groups by it without another query.
  * `sessionBooked` is the section's full total while the report keeps only room or only non-room bookings, else null.
  * `amount` is the price before tax, null when charged by hand. `section` groups the rows of one facility,
  * date and time, and `capacity` and `unit` give its subtotal. `party` is everyone in the reservation's live rooms
@@ -59,6 +60,7 @@ class FacilityBookingRow extends Data implements ReportRow
         public ?string $boatman = null,
         public ?string $boat = null,
         public ?int $sessionBooked = null,
+        public ?int $facilityId = null,
     ) {}
 
     /**

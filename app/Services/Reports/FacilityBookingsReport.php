@@ -192,6 +192,7 @@ class FacilityBookingsReport implements HasSections, Report
             boatman: $slotCrew?->boatman?->name,
             boat: $slotCrew?->boat?->name,
             sessionBooked: $sessionTotals === [] ? null : ($sessionTotals[$this->section($booking)] ?? 0),
+            facilityId: $booking->facility_id,
         );
     }
 }
