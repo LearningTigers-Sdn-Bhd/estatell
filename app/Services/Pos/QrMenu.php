@@ -56,7 +56,7 @@ class QrMenu
                     'isCombo' => $isCombo,
                     'variants' => $variants,
                     'modifierGroups' => $modifierGroups,
-                    'comboSlots' => $comboSlots ?? [],
+                    'comboSlots' => $comboSlots,
                 ];
             }
 
