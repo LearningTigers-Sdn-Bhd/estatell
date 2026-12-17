@@ -31,6 +31,19 @@ const looseStarts: Record<MenuGroup, string[]> = {
 const pagerButton =
     'flex size-11 shrink-0 items-center justify-center rounded-full border border-services-line transition-colors hover:bg-foreground hover:text-footer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground motion-reduce:transition-none';
 
+function DayLines() {
+    return (
+        <div
+            aria-hidden="true"
+            className="absolute inset-0 hidden grid-cols-12 lg:grid"
+        >
+            {Array.from({ length: 12 }, (_, day) => (
+                <span key={day} className="border-l border-services-line" />
+            ))}
+        </div>
+    );
+}
+
 /** The other services as bookings on a calendar. Below `lg` it shows one group at a time. */
 export function MoreServices({ service }: { service: Service }) {
     const others = otherServices(service);
@@ -131,20 +144,7 @@ export function MoreServices({ service }: { service: Service }) {
                                     {group.label}
                                 </h3>
                                 <div className="relative">
-                                    <div
-                                        aria-hidden="true"
-                                        className="absolute inset-0 hidden grid-cols-12 lg:grid"
-                                    >
-                                        {Array.from(
-                                            { length: 12 },
-                                            (_, day) => (
-                                                <span
-                                                    key={day}
-                                                    className="border-l border-services-line"
-                                                />
-                                            ),
-                                        )}
-                                    </div>
+                                    <DayLines />
                                     <ul className="relative grid gap-2 sm:grid-cols-2 lg:grid-cols-12 lg:gap-x-0 lg:py-3.5">
                                         {items.map((item, index) => {
                                             const Icon =
@@ -192,6 +192,70 @@ export function MoreServices({ service }: { service: Service }) {
                             </div>
                         );
                     })}
+                </div>
+            </Container>
+        </section>
+    );
+}
+
+/** The services picked for one kind of property, as a single calendar row of larger cards. */
+export function RecommendedServices({
+    title,
+    services,
+}: {
+    title: string;
+    services: Service[];
+}) {
+    const rowRef = useBookingsFill();
+
+    return (
+        <section
+            aria-labelledby="services-heading"
+            className="dark bg-services py-12 text-foreground sm:py-16 lg:py-18"
+        >
+            <Container>
+                <h2
+                    id="services-heading"
+                    className="max-w-lg text-3xl leading-tight font-medium tracking-tight text-balance sm:text-4xl"
+                >
+                    {title}
+                </h2>
+                <div
+                    ref={rowRef}
+                    className="relative mt-5 border-t border-services-line pt-4 lg:mt-8 lg:border-r lg:border-b lg:py-4"
+                >
+                    <DayLines />
+                    <ul className="relative grid gap-2 sm:grid-cols-2 lg:grid-cols-4 lg:gap-0">
+                        {services.map((item) => {
+                            const Icon = menuIcons[item.menu.icon];
+
+                            return (
+                                <li key={item.slug} className="lg:px-1">
+                                    <a
+                                        href={`/services/${item.slug}`}
+                                        className={cn(
+                                            'flex h-full items-center gap-3.5 rounded-lg px-3.5 py-3 text-footer transition-colors hover:bg-foreground focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-footer motion-reduce:transition-none lg:min-h-44 lg:flex-col lg:items-start lg:justify-between lg:p-4.5',
+                                            cardColors[item.menu.group],
+                                        )}
+                                    >
+                                        <Icon
+                                            className="size-5 shrink-0 lg:size-6"
+                                            strokeWidth={1.75}
+                                            aria-hidden="true"
+                                        />
+                                        <span className="min-w-0">
+                                            <span className="block text-lg leading-tight font-medium tracking-tight lg:text-2xl lg:leading-tight">
+                                                {item.name}
+                                            </span>
+                                            <span className="mt-0.5 block text-sm leading-snug lg:mt-1.5">
+                                                {item.blurb}
+                                            </span>
+                                        </span>
+                                    </a>
+                                </li>
+                            );
+                        })}
+                    </ul>
                 </div>
             </Container>
         </section>

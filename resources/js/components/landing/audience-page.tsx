@@ -1,6 +1,7 @@
 import { ArrowUpRight } from 'lucide-react';
 import type { Audience } from './audiences';
 import { Closing } from './closing';
+import { RecommendedServices } from './more-services';
 import { Navbar } from './navbar';
 import { PageMeta, useSiteUrl } from './seo';
 import { SavingsEstimate } from './savings-calculator';
@@ -324,43 +325,10 @@ export function AudiencePage({ audience }: { audience: Audience }) {
                     </Container>
                 </section>
 
-                <section
-                    aria-labelledby="services-heading"
-                    className={`bg-muted ${pad}`}
-                >
-                    <Container>
-                        <h2
-                            id="services-heading"
-                            className="text-sm font-medium text-foreground/70"
-                        >
-                            Estatell recommended services for {audienceWord}
-                        </h2>
-                        <ul className="mt-6 border-b border-foreground">
-                            {services.map((item) => (
-                                <li
-                                    key={item.slug}
-                                    className="border-t border-foreground"
-                                >
-                                    <a
-                                        href={`/services/${item.slug}`}
-                                        className="group grid min-h-11 grid-cols-[1fr_auto] items-center gap-x-6 py-6 focus-visible:outline-ring sm:py-8 md:grid-cols-[1.3fr_1fr_auto]"
-                                    >
-                                        <span className="text-4xl leading-none font-medium tracking-tighter transition-colors group-hover:text-primary sm:text-6xl">
-                                            {item.name}
-                                        </span>
-                                        <span className="hidden max-w-xs text-sm leading-relaxed text-foreground/70 md:block">
-                                            {item.blurb}
-                                        </span>
-                                        <ArrowUpRight
-                                            className="size-7 shrink-0 transition-transform duration-300 group-hover:translate-x-1 group-hover:-translate-y-1 motion-reduce:transition-none sm:size-10"
-                                            aria-hidden="true"
-                                        />
-                                    </a>
-                                </li>
-                            ))}
-                        </ul>
-                    </Container>
-                </section>
+                <RecommendedServices
+                    title={`Estatell recommended services for ${audienceWord}`}
+                    services={services}
+                />
 
                 <Closing />
             </main>
