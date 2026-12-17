@@ -67,6 +67,8 @@ class StayViewController extends Controller
             'canViewEvents' => $hasFacilities && $request->user()->can(PermissionEnum::EventsView->value),
             'canBookFacility' => $hasFacilities && $request->user()->can(PermissionEnum::FacilitiesBook->value),
             'canManageEvents' => $hasFacilities && $request->user()->can(PermissionEnum::EventsManage->value),
+            // A walk-in booking makes a non-room reservation and a guest.
+            'canBookWalkIn' => $hasFacilities && $request->user()->can(PermissionEnum::EventsManage->value) && $request->user()->can(PermissionEnum::GuestsManage->value),
             'canManageReservations' => $request->user()->can(PermissionEnum::ReservationsManage->value),
             'canOverrideRestrictions' => $request->user()->can(PermissionEnum::RatesOverrideRestrictions->value),
             'canWaiveFees' => $request->user()->can(PermissionEnum::FrontDeskWaiveFees->value),

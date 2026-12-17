@@ -7,6 +7,7 @@ use App\Enums\TransportDirection;
 use App\Enums\TransportMode;
 use App\Models\TransportCrewMember;
 use App\Models\UnitTransportLeg;
+use App\Services\Transfers\TransferRunSheet;
 use Spatie\LaravelData\Data;
 
 /**
@@ -15,6 +16,9 @@ use Spatie\LaravelData\Data;
  * not see guests. `unit` is the room number or bed of the night the direction needs, else the room type. Load the
  * transfer with `transportRoute`, `transportRun.crew` and the unit with `reservation.booker`, `roomType` and
  * `guests.guest`.
+ *
+ * `date` is the unit's arrival date (In) or departure date (Out). `destination` is where the van ends: the lodge going
+ * in, the route's place going out.
  *
  * A transfer in parts shows each part as its own row: `part` of `partCount` ("Part 1 of 2") and its `handoverNote`.
  * See docs/24-transportation/11-multi-leg-transfers.md.
@@ -50,9 +54,11 @@ class TransferRunRowData extends Data
         public int $part,
         public int $partCount,
         public ?string $handoverNote,
+        public string $date,
+        public string $destination,
     ) {}
 
-    public static function fromModel(UnitTransportLeg $transfer, ?string $room, bool $canViewGuest, int $partCount = 1): self
+    public static function fromModel(UnitTransportLeg $transfer, ?string $room, bool $canViewGuest, int $partCount, string $lodge): self
     {
         $unit = $transfer->reservationUnit;
         $occupant = ($unit->guests->firstWhere('is_primary', true) ?? $unit->guests->first())->guest ?? $unit->reservation->booker;
@@ -87,6 +93,8 @@ class TransferRunRowData extends Data
             part: $transfer->part,
             partCount: max($partCount, $transfer->part),
             handoverNote: $transfer->handover_note,
+            date: TransferRunSheet::dateOf($transfer),
+            destination: $transfer->direction === TransportDirection::In ? $lodge : $route->place,
         );
     }
 }

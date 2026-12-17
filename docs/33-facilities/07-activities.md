@@ -10,17 +10,18 @@ This change gives activities their own Settings page and keeps the booking engin
 
 ## Decided
 
-| #   | Decision                                                                                                                                                                                                                                          |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | One table. `facilities` gets a `kind` column (Activity or Facility). Bookings, sessions, the clash check, posting, events, the Timeline and the report keep using `facility_id`. No `activities` table.                                           |
-| 2   | `kind` does not come from Booked by. A Public onsen is booked by Person but is a facility. A private boat tour can be booked by Item but is an activity. Staff set the kind by the page they add it on.                                           |
-| 3   | The word stays **Facility** for halls and equipment. We do not use Bookinglayer's "Items", because Charge items and Booked by Item already use that word.                                                                                         |
-| 4   | Guides and boats stay (Tanini 4.4) and move to Settings › Activities. Facilities never show them. This replaces decision 1 of [Guides and boats](06-guides-and-boats.md#decided) on where they live; they stay apart from Transportation's lists. |
-| 5   | The `Facilities` feature turns on both pages. No new feature flag.                                                                                                                                                                                |
-| 6   | The Activity Calendar shows only when the property has an activity (available or not). A property with none, like Sand Bay today, never sees an empty page.                                                                                       |
-| 7   | The reservation's **Activity** tab (the audit log) becomes **Activity logs**, so it is not confused with booked activities (decided by the owner on 2026-12-01).                                                                                  |
-| 8   | Each activity says whether it needs a guide and whether it needs a boat. The guide and boat picks, and the missing-crew warnings, follow these settings, not whether the property has guides or boats (decided by the owner on 2026-12-01).       |
-| 9   | Front desk › Activities becomes the **Activity Calendar** in the Overview group, after Room View. It keeps its URL and route name. Week is the default view; Day keeps the run sheet table for printing and morning crew picks.                   |
+| #   | Decision                                                                                                                                                                                                                                                   |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | One table. `facilities` gets a `kind` column (Activity or Facility). Bookings, sessions, the clash check, posting, events, the Timeline and the report keep using `facility_id`. No `activities` table.                                                    |
+| 2   | `kind` does not come from Booked by. A Public onsen is booked by Person but is a facility. A private boat tour can be booked by Item but is an activity. Staff set the kind by the page they add it on.                                                    |
+| 3   | The word stays **Facility** for halls and equipment. We do not use Bookinglayer's "Items", because Charge items and Booked by Item already use that word.                                                                                                  |
+| 4   | Guides and boats stay (Tanini 4.4) and move to Settings › Activities. Facilities never show them. This replaces decision 1 of [Guides and boats](06-guides-and-boats.md#decided) on where they live; they stay apart from Transportation's lists.          |
+| 5   | The `Facilities` feature turns on both pages. No new feature flag.                                                                                                                                                                                         |
+| 6   | The Activity Calendar shows only when the property has an activity (available or not). A property with none, like Sand Bay today, never sees an empty page.                                                                                                |
+| 7   | The reservation's **Activity** tab (the audit log) becomes **Activity logs**, so it is not confused with booked activities (decided by the owner on 2026-12-01).                                                                                           |
+| 8   | Each activity says whether it needs a guide and whether it needs a boat. The guide and boat picks, and the missing-crew warnings, follow these settings, not whether the property has guides or boats (decided by the owner on 2026-12-01).                |
+| 9   | Front desk › Activities becomes the **Activity Calendar** in the Overview group, after Room View. It keeps its URL and route name. Week is the default view; Day keeps the run sheet table for printing and morning crew picks.                            |
+| 10  | The Activity Calendar shows only **booked** sessions (a Tentative or Confirmed booking), in both views. A day with none stays blank. **+ Book** in the header books any activity, for a guest, an event or a walk-in (decided by the owner on 2026-12-17). |
 
 ## Data model
 
@@ -103,7 +104,10 @@ The facility page header gets a ⋯ menu with **Move to Activities** (on a facil
 
 Front desk › Overview › **Activity Calendar** (`activities.index`, icon `calendar-range` from lucide, added to the icon map in `lib/navigation.ts`). It replaces the Front desk › Activities run sheet and moves from the Rooms group to Overview, after Room View. The nav item shows only when the property has an activity ([Decided 6](#decided)).
 
-> **Built** 2026-12-01 (`feat(facilities): add the Activity Calendar week view`).
+> **Built** 2026-12-01 (`feat(facilities): add the Activity Calendar week view`). Booked sessions only since 2026-12-17 ([Decided 10](#decided)).
+
+- **Booked sessions only** (since 2026-12-17). The server still sends every slot of the week (sessions with no booking too), and the page keeps those with a Tentative or Confirmed booking (`bookedSlots` in `activity-week.ts`), so a `?session=` link and a new booking still find their slot. Empty sessions are no cards, no Day rows and no hour rows; a day with no booking stays blank.
+- **+ Book** (since 2026-12-17) in the header, after the week controls, with `facilities.book` and `reservations.view`, `events.view` or the walk-in permissions. It opens the [Book flow](05-timeline-and-report.md#book-from-the-timeline) on the date in view with no activity picked, so it is the way to book a session that has no booking yet. The For step offers **Walk-in** ([Walk-in](04-facility-bookings.md#walk-in)).
 
 - **One week of data.** The server always sends the Monday-to-Sunday week that holds `?date=` (props `from`, `to`, `slots`), whatever the view. Switching Day and Week, or moving to a day inside the week, is a client-side visit (`router.replace`) with no request; moving to another week asks the server.
 - **Archetype**: a Board (a `PageHeader`, a toolbar and a grid of cards), not the Grid calendar's `pms/grid` engine, whose rows all have one fixed height. Stacked cards need rows that grow.
@@ -182,17 +186,17 @@ Activity sessions of the week. Click a session to see who is going.
       └──────────────────┘ └──────────────────┘
 ```
 
-- **No middle dots** on the page (decided by the owner on 2026-12-01): the summary under the title reads "1 of 224 sessions booked, 1 person.", a card's guide and boat names each after an icon with no separator (`UserRound` for the guide, `Sailboat` for the boat, as on the settings pages) and its full count "25 / 25 Full", and the Session Sheet and its PDF title "River Safari, Mon 30 Nov, 06:00–08:00".
+- **No middle dots** on the page (decided by the owner on 2026-12-01): the summary under the title reads "3 sessions booked, 14 people." (until 2026-12-17 "1 of 224 sessions booked, 1 person."), a card's guide and boat names each after an icon with no separator (`UserRound` for the guide, `Sailboat` for the boat, as on the settings pages) and its full count "25 / 25 Full", and the Session Sheet and its PDF title "River Safari, Mon 30 Nov, 06:00–08:00".
 - **Days**: seven columns, Monday to Sunday. `?date=` is any day of the week; the page shows the week that holds it. ‹ and › move one week, and the range ("30 Nov – 6 Dec 2026") shows between them. **Today** shows when the business date is in another week. Each day header has two lines, the weekday over the date ("Mon" over "30 Nov"), as on the Timeline. Today's header is `grid-today` green and its cells `grid-today-soft`; weekend nights are shaded `grid-weekend`. To pick any date, switch to Day and use its date picker.
-- **Rows** (by hour since 2026-12-01, decided by the owner): one row per hour that a session or an other-time booking starts in, on any day of the week, in time order. A session sits in the row of the hour it starts in, however long it runs (06:30–07:00 is in the 06:00 row; a 2-hour River Safari is in its start hour only). Hours where nothing starts have no row. A card never spans rows, because rows grow to fit their cards.
+- **Rows** (by hour since 2026-12-01, decided by the owner): one row per hour that a booked session or an other-time booking starts in, on any day of the week, in time order. A session sits in the row of the hour it starts in, however long it runs (06:30–07:00 is in the 06:00 row; a 2-hour River Safari is in its start hour only). Hours where nothing starts have no row. A card never spans rows, because rows grow to fit their cards.
 - **Gap rows**: between two rows, a slim muted row "08:00–10:00 No sessions" marks time when no session runs on any day of the week, from the latest end time so far to the next row's hour. A gap under an hour gets no row, and time a long session still runs is no gap.
 - **Cards**: sessions that start in the same hour of one day **stack** in the cell, full width, by start time and then in facility order. A card never shrinks to share the width, so names stay readable. The row is as tall as its fullest cell. Each stacked place is its own grid row, so when one card grows (a guide name, a warning), the cards at the same place on the other days stretch to match.
-- **A card** shows the activity, then the times and **booked / How many** on one line (two lines in all when there is nothing else), after an icon for the unit (people for Booked by Person, a box for Item; the words stay in the accessible name), the guide and boat names when set, and the warnings below. The booked count is in `warning` when over How many; "Full" shows when it is exactly How many. A session with bookings takes the Timeline stay bar colours (a flat 4px strip along the top, clipped by the rounded corners, a 1px border and a tint, `TONE_BAR_CLASSES` in `pms/tone-bar.ts`): `info` blue with places left, `warning` when full, `danger` when over. An empty session stays a plain white card, so booked sessions stand out (decided by the owner on 2026-12-01).
+- **A card** shows the activity, then the times and **booked / How many** on one line (two lines in all when there is nothing else), after an icon for the unit (people for Booked by Person, a box for Item; the words stay in the accessible name), the guide and boat names when set, and the warnings below. The booked count is in `warning` when over How many; "Full" shows when it is exactly How many. Every card takes the Timeline stay bar colours (a flat 4px strip along the top, clipped by the rounded corners, a 1px border and a tint, `TONE_BAR_CLASSES` in `pms/tone-bar.ts`): `info` blue with places left, `warning` when full, `danger` when over. (Until 2026-12-17 empty sessions showed as plain white cards.)
 - **Other time**: a Tentative or Confirmed booking at a time that is no session gets its own card with the outline badge "Other time", as in the Day view.
-- **Warnings** show only when the session has a Tentative or Confirmed booking: "⚠ No guide" when the activity needs a guide and none is set, "⚠ No boat" the same for a boat, and "Boat seats 10" when the boat has fewer seats than the people booked. An empty session never warns.
+- **Warnings** (every shown session is booked): "⚠ No guide" when the activity needs a guide and none is set, "⚠ No boat" the same for a boat, and "Boat seats 10" when the boat has fewer seats than the people booked. An empty session never warns.
 - **Unavailable activities** do not show their sessions. Their live bookings still show as cards, so nothing booked is hidden.
 - Clicking a card opens the [Session Sheet](#session-sheet). The card is a button with an accessible name such as "River Safari, Mon 30 Nov 06:00, 11 of 12 people".
-- Empty week: "No activity sessions this week. Add sessions in Settings › Activities, or book one for a guest."
+- Empty week: "No activities booked this week." with "Use + Book to book an activity for a guest or a walk-in." (or "Booked activity sessions show here." without the Book permissions).
 - Mobile (below `md`): the week becomes a list of days, each with its cards, because seven columns do not fit.
 
 ### Day view
@@ -212,8 +216,8 @@ Activity Calendar                         [Day | Week]   [‹] [01 Dec 2026] [�
 - The **Guide** Select shows only on an activity that needs a guide; other rows show "—", or the guide's name when one was picked before Needs a guide was turned off. The same for **Boat**. A column hides when no session of the day needs it or has a pick.
 - `AssignFacilitySlotCrew` refuses a facility as `no_slot`.
 - Built 2026-12-01 (`feat(facilities): build the run sheet from activities`); its table is `ActivityDayTable`. ‹ and › move one day, and the date picker picks any date.
-- ☰ opens the [Session Sheet](#session-sheet) in place of the Facility bookings report, on every row, an empty session too.
-- Empty state: "No activity sessions on this day. Add sessions in Settings › Activities, or book one for a guest."
+- ☰ opens the [Session Sheet](#session-sheet) in place of the Facility bookings report, on every row.
+- Rows are the booked sessions of the day only (since 2026-12-17). Empty state: "No activities booked on this day." with the same line as the Week view.
 - `?view=day` picks Day; no value (or `week`) is Week. Switching keeps the date.
 
 ### Session Sheet

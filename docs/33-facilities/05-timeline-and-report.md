@@ -111,14 +111,15 @@ Staff with `facilities.book` see **New booking** in the [cell menu](#cell-menu) 
 └────────────────────────────────────────┘
 ```
 
-| For         | How staff pick                                                                                                                                                                               | Needs               |
-| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
-| Reservation | Search by booker name, reference or room (2 letters or more, up to 5). Only reservations with a Confirmed or In-house unit                                                                   | `reservations.view` |
-| Event       | A list of the Tentative and Confirmed events on the date. **+ New event** (`events.manage`) opens the [New event page](03-events-and-event-folios.md#new-event-page) with `?date=&facility=` | `events.view`       |
+| For         | How staff pick                                                                                                                                                                               | Needs                            |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
+| Reservation | Search by booker name, reference or room (2 letters or more, up to 5). Only reservations with a Confirmed or In-house unit                                                                   | `reservations.view`              |
+| Event       | A list of the Tentative and Confirmed events on the date. **+ New event** (`events.manage`) opens the [New event page](03-events-and-event-folios.md#new-event-page) with `?date=&facility=` | `events.view`                    |
+| Walk-in     | Guest name and phone. Saving the booking makes a non-room reservation for them ([Walk-in](04-facility-bookings.md#walk-in), since 2026-12-17)                                                | `events.manage`, `guests.manage` |
 
 A choice the user lacks the permission for does not show.
 
-The Activity Calendar's [Session Sheet](07-activities.md#session-sheet) opens the same flow with the session filled in too.
+The Activity Calendar's [Session Sheet](07-activities.md#session-sheet) opens the same flow with the session filled in too. Its header **+ Book** opens it with no facility: the Sheet is titled "Book activity" and staff pick the activity in the Book Sheet.
 
 **Next** swaps the Sheet for the [Book activity or facility](04-facility-bookings.md#book-activity-or-facility-sheet) Sheet with the facility, date and owner filled in. A **For** row names the owner, and **Change** goes back to the For step. Book saves through `facility-bookings.store`, which checks again, and the Timeline reloads with the new cell.
 

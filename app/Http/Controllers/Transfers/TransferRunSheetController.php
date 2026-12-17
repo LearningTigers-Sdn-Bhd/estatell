@@ -33,7 +33,8 @@ use Inertia\Response;
 use Propaganistas\LaravelPhone\Rules\Phone;
 
 /**
- * Front desk › Transfers: the run sheet of one date (List and Vans board tabs), van runs, and each transfer's Arrived or
+ * Front desk › Transfers: the run sheet of a date range (`date` to `to`, at most 31 days, List tab) or one date (Vans
+ * board tab, which ignores `to`), van runs, and each transfer's Arrived or
  * Left tick and note. The page also gets the saved Transfer manifest layout for its Export menu and Columns Sheet.
  * See docs/24-transportation/09-transfers-page.md#list-tab.
  */
@@ -43,19 +44,31 @@ class TransferRunSheetController extends Controller
     {
         $validated = $request->validate([
             'date' => ['nullable', 'date_format:Y-m-d'],
+            'to' => ['nullable', 'date_format:Y-m-d'],
             'view' => ['nullable', 'in:list,vans'],
         ]);
         $businessDay = $businessDate->date($property) ?? $today->date($property);
         $date = isset($validated['date']) ? CarbonImmutable::createFromFormat('Y-m-d', $validated['date'])->startOfDay() : $businessDay;
+        $view = $validated['view'] ?? 'list';
+        $to = $view === 'list' && isset($validated['to']) ? CarbonImmutable::createFromFormat('Y-m-d', $validated['to'])->startOfDay() : $date;
+
+        if ($to->lessThan($date)) {
+            $to = $date;
+        } elseif ($date->diffInDays($to) + 1 > TransferRunSheet::MAX_DAYS) {
+            $to = $date->addDays(TransferRunSheet::MAX_DAYS - 1);
+        }
+
         $user = $request->user();
 
         return Inertia::render('transfers/index', [
             'date' => $date->toDateString(),
+            'to' => $to->toDateString(),
+            'maxDays' => TransferRunSheet::MAX_DAYS,
             'today' => $businessDay->toDateString(),
-            'view' => $validated['view'] ?? 'list',
+            'view' => $view,
             'hasRoutes' => TransportRoute::query()->ofMode(TransportMode::Road)->where('property_id', $property->id)->exists(),
-            'rows' => $runSheet->rows($property, $date, $user->can(PermissionEnum::GuestsView->value)),
-            'jobs' => $runSheet->jobs($property, $date),
+            'rows' => $runSheet->rows($property, $date, $user->can(PermissionEnum::GuestsView->value), $to),
+            'jobs' => $runSheet->jobs($property, $date, $to),
             'jobTypes' => RunJobType::options(),
             'canAssign' => $user->can(PermissionEnum::ReservationsManage->value),
             'canEditColumns' => $user->can(PermissionEnum::SettingsManage->value),

@@ -24,6 +24,7 @@ class VanJobData extends Data
         public ?string $driver,
         public ?string $note,
         public bool $done,
+        public string $date,
     ) {}
 
     public static function fromModel(TransportRun $job): self
@@ -41,6 +42,7 @@ class VanJobData extends Data
             driver: $driver?->name,
             note: $job->note,
             done: $job->done_at !== null,
+            date: $job->date->toDateString(),
         );
     }
 }

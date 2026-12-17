@@ -84,14 +84,23 @@ export function weekRows<S extends Slot>(slots: S[]): WeekRow<S>[] {
     return rows;
 }
 
-/** "3 of 14 sessions booked, 21 people." for the sessions on view, or null when there are none. */
+/**
+ * The sessions the calendar shows: only those with a Tentative or Confirmed booking. A day with none stays blank.
+ * See docs/33-facilities/07-activities.md#activity-calendar.
+ */
+export function bookedSlots<S extends Slot>(slots: S[]): S[] {
+    return slots.filter((slot) => slot.bookings > 0);
+}
+
+/** "3 sessions booked, 21 people." for the booked sessions on view, or null when there are none. */
 export function sessionSummary(slots: Slot[]): string | null {
-    if (slots.length === 0) {
+    const booked = bookedSlots(slots);
+
+    if (booked.length === 0) {
         return null;
     }
 
-    const people = slots.reduce((sum, slot) => sum + slot.booked, 0);
-    const booked = slots.filter((slot) => slot.bookings > 0).length;
+    const people = booked.reduce((sum, slot) => sum + slot.booked, 0);
 
-    return `${booked} of ${slots.length} ${slots.length === 1 ? 'session' : 'sessions'} booked, ${people} ${people === 1 ? 'person' : 'people'}.`;
+    return `${booked.length} ${booked.length === 1 ? 'session' : 'sessions'} booked, ${people} ${people === 1 ? 'person' : 'people'}.`;
 }

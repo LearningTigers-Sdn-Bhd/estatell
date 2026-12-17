@@ -18,8 +18,9 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Auth;
 
 /**
- * The road transfers of one date for the drivers: the run sheet's transfers (`TransferRunSheet::query()`), in pick-up
- * order, with one section per vehicle and driver and a last section for the transfers with neither set. Guest names
+ * The road transfers of one date or a range for the drivers: the run sheet's transfers (`TransferRunSheet::query()`), by
+ * date and pick-up time, or in the order of the selected transfers the Transfers page sends (its filters and sort). Each
+ * date has one section per vehicle and driver and a last section for the transfers with neither set. Guest names
  * and phones need `guests.view`, as on the run sheet. Each part of a transfer in parts is its own row, with its part
  * and handover note.
  * See docs/24-transportation/10-manifests.md#transfer-manifest.
@@ -33,15 +34,27 @@ class TransferManifestReport implements HasNote, HasSections, HasTotals, Report
     ) {}
 
     /**
+     * The transfers of the dates, by date and pick-up time; with `$rowKeys`, only those transfers, in the order of the
+     * keys (the order the Transfers page shows them).
+     *
      * @param  list<int|string>|null  $rowKeys  Transfer ids.
      * @return list<TransferManifestRow>
      */
     public function rows(Property $property, ReportFilters $filters, ?array $rowKeys = null): array
     {
-        $transfers = $this->runSheet->query($property, CarbonImmutable::parse($filters->from))
-            ->when($rowKeys !== null, fn ($query) => $query->whereIn('id', array_map(intval(...), $rowKeys)))
+        $from = CarbonImmutable::parse($filters->from);
+        $to = CarbonImmutable::parse($filters->to);
+        $ids = $rowKeys === null ? null : array_map(intval(...), $rowKeys);
+        $transfers = $this->runSheet->inDateOrder($this->runSheet->query($property, $from, $to)
+            ->when($ids !== null, fn ($query) => $query->whereIn('id', $ids))
             ->with(['transportRoute', 'transportRun.vehicle', 'transportRun.crew', 'reservationUnit.reservation.booker', 'reservationUnit.roomType', 'reservationUnit.guests.guest'])
-            ->get();
+            ->get());
+
+        if ($ids !== null) {
+            $position = array_flip($ids);
+            $transfers = $transfers->sortBy(fn (UnitTransportLeg $transfer): int => $position[$transfer->id])->values();
+        }
+
         $unitIds = fn (TransportDirection $direction): array => array_values(array_map(intval(...), $transfers
             ->where('direction', $direction)
             ->pluck('reservation_unit_id')
@@ -52,58 +65,70 @@ class TransferManifestReport implements HasNote, HasSections, HasTotals, Report
             TransportDirection::Out->value => $this->roomBox->lastNightAssignmentsForUnits($unitIds(TransportDirection::Out)),
         ];
         $canViewGuest = Auth::user()?->can(PermissionEnum::GuestsView->value) ?? false;
-        $date = CarbonImmutable::parse($filters->from);
         $partCounts = $this->runSheet->partCounts($rowKeys === null
             ? $transfers
-            : $this->runSheet->query($property, $date)->get(['id', 'reservation_unit_id', 'direction']));
+            : $this->runSheet->query($property, $from, $to)->with('reservationUnit')->get(['id', 'reservation_unit_id', 'direction']));
 
         return array_values($transfers
-            ->map(fn (UnitTransportLeg $transfer): TransferManifestRow => TransferManifestRow::fromModel(
-                $transfer,
-                $transfer->reservationUnit,
-                $rooms[$transfer->direction->value][$transfer->reservation_unit_id] ?? null,
-                $canViewGuest,
-                $canViewGuest ? $this->guestParty->line([$transfer->reservationUnit], $date, $transfer->reservationUnit->reservation->booker) : null,
-                $partCounts[$transfer->id] ?? 1,
-            ))
+            ->map(function (UnitTransportLeg $transfer) use ($rooms, $canViewGuest, $partCounts): TransferManifestRow {
+                $date = TransferRunSheet::dateOf($transfer);
+
+                return TransferManifestRow::fromModel(
+                    $transfer,
+                    $transfer->reservationUnit,
+                    $rooms[$transfer->direction->value][$transfer->reservation_unit_id] ?? null,
+                    $canViewGuest,
+                    $canViewGuest ? $this->guestParty->line([$transfer->reservationUnit], CarbonImmutable::parse($date), $transfer->reservationUnit->reservation->booker) : null,
+                    $partCounts[$transfer->id] ?? 1,
+                    $date,
+                );
+            })
             ->all());
     }
 
     /**
-     * One section for each vehicle and driver, in the order of their first pick-up, then one for the transfers with
-     * neither set.
+     * One section for each vehicle and driver, in the order of their first row, then one for the transfers with
+     * neither set. Over more than one date, each date has its own sections, and their titles start with the date.
      *
      * @param  list<TransferManifestRow>  $rows
      * @return list<ReportSection>
      */
     public function sections(array $rows, ReportFilters $filters): array
     {
-        $groups = [];
+        $manyDates = $filters->from !== $filters->to;
+        $days = [];
 
         foreach ($rows as $row) {
-            $groups[$row->vehicle_id === null && $row->driver_id === null ? 'not-set' : "{$row->vehicle_id}-{$row->driver_id}"][] = $row;
+            $days[$row->date][$row->vehicle_id === null && $row->driver_id === null ? 'not-set' : "{$row->vehicle_id}-{$row->driver_id}"][] = $row;
         }
 
-        if (isset($groups['not-set'])) {
-            $notSet = $groups['not-set'];
-            unset($groups['not-set']);
-            $groups['not-set'] = $notSet;
-        }
+        $sections = [];
 
-        return array_values(array_map(function (array $group): ReportSection {
-            $first = $group[0];
-            $guests = array_sum(array_map(fn (TransferManifestRow $row): int => $row->total, $group));
-            $isNotSet = $first->vehicle_id === null && $first->driver_id === null;
+        foreach ($days as $date => $groups) {
+            if (isset($groups['not-set'])) {
+                $notSet = $groups['not-set'];
+                unset($groups['not-set']);
+                $groups['not-set'] = $notSet;
+            }
 
-            return new ReportSection(
-                title: $isNotSet
+            foreach ($groups as $group) {
+                $first = $group[0];
+                $guests = array_sum(array_map(fn (TransferManifestRow $row): int => $row->total, $group));
+                $isNotSet = $first->vehicle_id === null && $first->driver_id === null;
+                $title = $isNotSet
                     ? __('Vehicle and driver not set')
-                    : ($first->vehicle ?? __('Vehicle not set')).' · '.($first->driver ?? __('Driver not set')),
-                rowKeys: array_map(fn (TransferManifestRow $row): int => $row->key, $group),
-                subtotal: trans_choice(':count transfer|:count transfers', count($group)).' · '.__(':count pax', ['count' => $guests]),
-                tone: $isNotSet ? Tone::Warning : null,
-            );
-        }, $groups));
+                    : ($first->vehicle ?? __('Vehicle not set')).' · '.($first->driver ?? __('Driver not set'));
+
+                $sections[] = new ReportSection(
+                    title: $manyDates ? CarbonImmutable::parse((string) $date)->format('D j M').' · '.$title : $title,
+                    rowKeys: array_map(fn (TransferManifestRow $row): int => $row->key, $group),
+                    subtotal: trans_choice(':count transfer|:count transfers', count($group)).' · '.__(':count pax', ['count' => $guests]),
+                    tone: $isNotSet ? Tone::Warning : null,
+                );
+            }
+        }
+
+        return $sections;
     }
 
     /**
