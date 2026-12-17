@@ -58,6 +58,17 @@ export function SavingsCalculator() {
                                 to see the monthly difference.
                             </p>
                         </div>
+                        <dl className="border-t border-border pt-6">
+                            <dt className="text-sm text-foreground/75">
+                                OTA commission
+                            </dt>
+                            <dd className="mt-3 text-4xl font-medium tracking-tight">
+                                18–25%
+                            </dd>
+                            <dd className="mt-2 text-xs leading-relaxed text-foreground/75">
+                                Comparison range used in this estimate
+                            </dd>
+                        </dl>
                     </div>
 
                     <SavingsEstimate />
