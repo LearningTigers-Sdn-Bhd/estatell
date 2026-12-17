@@ -27,7 +27,7 @@ folios   reservation_id becomes nullable, adds event_id null → events (restric
 - An event runs from `starts_on` to `ends_on`: one day (a lunch) or several (a two-day conference, a wedding with a rehearsal the day before). Each facility booking keeps its own date inside that range.
 - An event has exactly one folio, made with the event (`CreateEvent`). The partial unique index allows one active (not Voided) folio per event.
 - The event folio is a normal folio: the same lines, ledger rules, payments, discounts, Close and invoice. `FolioType` adds **Event**.
-- Staff see the event folio as **Activity & event folio**, in the folio panel, the tax report and Charge to (decided 2026-12-17 for Tanini, who book tours as non-room reservations). It was "Event folio" before. The code keeps the name `event`, and issued documents keep the name they were issued with.
+- Staff see the event folio as **Activity & event folio**, in the folio panel, the event page's first tab and breadcrumb, the tax report and Charge to (decided 2026-12-17 for Tanini, who book tours as non-room reservations). It was "Event folio" before. The code keeps the name `event`, and issued documents keep the name they were issued with.
 - The event folio has no units, no routing rules and no night lines. Every charge on it is posted by staff or, later, by a [facility booking](04-facility-bookings.md#posting).
 - The folio's payer is the event's payer. Changing the payer of an event also changes the payer of its Open folio.
 - A folio's activity is logged on its owner, the reservation or the event (`FolioOwner`).
@@ -138,10 +138,10 @@ Event name, Payer (Guest or Company cards, then a guest picker or a company), Da
 Two link tabs with their own routes and pages: **Folio** (`events/show`) and **Bookings** (`events/bookings`). The summary aside shows the payer, phone, dates, event number and notes.
 
 ```
-Events › Lim & Tan wedding dinner › Folio ▾
+Events › Lim & Tan wedding dinner › Activity & event folio ▾
 ‹  Lim & Tan wedding dinner  [Confirmed]                       [⋯ More actions]
    BSAA-26900012 · 11 Dec 2026 – 12 Dec 2026 · Mr Lim Wei Jie
-[▤ Folio] [▦ Bookings]
+[▤ Activity & event folio] [▦ Bookings]
 ┌──────────────────────────────────────────────────────────┬────────────────┐
 │ Activity & event folio · Open             [Close folio]  │ SUMMARY        │
 │ Folio BSAA-26300050                                      │ Payer          │
