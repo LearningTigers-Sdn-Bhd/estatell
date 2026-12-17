@@ -34,6 +34,8 @@ import { GuestsRail } from '@/components/pms/reservations/guests-rail';
 import { GuestsTab } from '@/components/pms/reservations/guests-tab';
 import { guestGroups } from '@/components/pms/reservations/guest-rows';
 import { useGuestsView } from '@/components/pms/reservations/use-guests-view';
+import { AddTripStayDialog } from '@/components/pms/reservations/add-trip-stay-dialog';
+import { PayTripDialog } from '@/components/pms/reservations/pay-trip-dialog';
 import { ReservationPackageCard } from '@/components/pms/reservations/reservation-package-card';
 import { ReservationRemarksStrip } from '@/components/pms/reservations/reservation-remarks-strip';
 import { ReservationSummary } from '@/components/pms/reservations/reservation-summary';
@@ -86,6 +88,16 @@ type Props = {
     agentBill: App.Data.Reservations.AgentBillData | null;
     /** The cross-property package this reservation is part of, or null. */
     package: App.Data.Packages.ReservationPackageData | null;
+    /** True when the reservation page offers Add stay to trip: a live booking at a lodge in a property group. */
+    canAddTripStay: boolean;
+    /** The whole trip's total, paid and balance, for a trip with another stay; else null. */
+    tripMoney: App.Data.Packages.TripMoneyData | null;
+    canPayTrip: boolean;
+    canInvoiceTrip: boolean;
+    canReopenTripInvoice: boolean;
+    canSettleTrip: boolean;
+    /** Loaded when the Add stay to trip dialog opens. */
+    addTripStayOptions?: App.Data.Packages.AddTripStayOptionsData | null;
     proofsWaiting: number;
     paymentProofs: App.Data.Payments.PaymentProofData[];
     proofPaymentMethods: { value: string; label: string }[];
@@ -257,6 +269,13 @@ export default function ReservationShow({
     paymentSchedule,
     agentBill,
     package: packageStay,
+    canAddTripStay,
+    addTripStayOptions,
+    tripMoney,
+    canPayTrip,
+    canInvoiceTrip,
+    canReopenTripInvoice,
+    canSettleTrip,
     proofsWaiting,
     paymentProofs,
     proofPaymentMethods,
@@ -350,6 +369,8 @@ export default function ReservationShow({
 
     const [cardGuestId, setCardGuestId] = useState<number | null>(null);
     const [cardOpen, setCardOpen] = useState(false);
+    const [addingTripStay, setAddingTripStay] = useState(false);
+    const [payingTrip, setPayingTrip] = useState(false);
     const openCard = (unitGuestId: number) => {
         setCardGuestId(unitGuestId);
         setCardOpen(true);
@@ -455,6 +476,26 @@ export default function ReservationShow({
                 unitGuestId={cardGuestId}
                 sheet={registrationCard}
             />
+            {canPayTrip && tripMoney && (
+                <PayTripDialog
+                    open={payingTrip}
+                    onOpenChange={setPayingTrip}
+                    reservationId={reservation.id}
+                    money={tripMoney}
+                    paymentOptions={paymentOptions}
+                    currency={currency}
+                />
+            )}
+            {canAddTripStay && (
+                <AddTripStayDialog
+                    open={addingTripStay}
+                    onOpenChange={setAddingTripStay}
+                    reservationId={reservation.id}
+                    reference={reservation.reference}
+                    options={addTripStayOptions}
+                    currency={currency}
+                />
+            )}
 
             <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4 lg:overflow-hidden">
                 <PageHeader
@@ -546,6 +587,11 @@ export default function ReservationShow({
                     back={back}
                     actions={
                         <ReservationActions
+                            onAddTripStay={
+                                canAddTripStay && !packageStay
+                                    ? () => setAddingTripStay(true)
+                                    : undefined
+                            }
                             linkedStays={
                                 packageStay?.stays.filter(
                                     (stay) =>
@@ -614,6 +660,21 @@ export default function ReservationShow({
                                     <ReservationPackageCard
                                         value={packageStay}
                                         reservationId={reservation.id}
+                                        onAddStay={
+                                            canAddTripStay
+                                                ? () => setAddingTripStay(true)
+                                                : undefined
+                                        }
+                                        money={tripMoney}
+                                        currency={currency}
+                                        onPay={
+                                            canPayTrip
+                                                ? () => setPayingTrip(true)
+                                                : undefined
+                                        }
+                                        canInvoice={canInvoiceTrip}
+                                        canReopenInvoice={canReopenTripInvoice}
+                                        canSettle={canSettleTrip}
                                     />
                                 )}
                                 <ReservationSummary

@@ -33,7 +33,8 @@ class QuoteBookingLineRequest extends FormRequest
             'departure_date' => ['required_unless:stay_type,day_use', 'nullable', 'date_format:Y-m-d'],
             'start_time' => ['required_if:stay_type,day_use', 'nullable', 'date_format:H:i'],
             'hours' => ['required_if:stay_type,day_use', 'nullable', 'integer', 'between:1,24'],
-            'adults' => ['required', 'integer', 'min:1', 'max:99'],
+            // A child's own bed in a dorm has no adult; anything else needs one.
+            'adults' => ['required', 'integer', $this->filled('child_ages') ? 'min:0' : 'min:1', 'max:99'],
             'child_ages' => ['nullable', 'array', 'max:20'],
             'child_ages.*' => ['integer', 'between:0,17'],
             'beds' => ['nullable', 'integer', 'min:1', 'max:99'],

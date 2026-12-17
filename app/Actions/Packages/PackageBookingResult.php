@@ -6,7 +6,8 @@ use App\Actions\Reservations\BookingResult;
 use App\Models\Reservation;
 
 /**
- * What `CreatePackageBooking` returns: the selling reservation and the partner reservations, or a refusal. `legIndex`
+ * What `CreatePackageBooking` returns: the lead reservation (the trip lodge's first stay), the package seller (null for a
+ * trip without a package), and the other reservations of the trip (partner stays and paid stays, the lead left out), or a refusal. `legIndex`
  * names the stay that was refused and `lineIndex` its line. A refusal of `CreateBooking` keeps that result in `booking`.
  */
 class PackageBookingResult
@@ -27,8 +28,23 @@ class PackageBookingResult
 
     public const string REFUSAL_PARTNER_SOURCE_MISSING = 'partner_source_missing';
 
+    public const string REFUSAL_TRIP_LODGE_MISSING = 'trip_lodge_missing';
+
+    public const string REFUSAL_RATE_PLAN_REQUIRED = 'rate_plan_required';
+
+    public const string REFUSAL_STAY_PLAN_INVALID = 'stay_plan_invalid';
+
+    public const string REFUSAL_TRIP_SUPPLIERS_DIFFER = 'trip_suppliers_differ';
+
+    public const string REFUSAL_RESERVATION_NOT_LIVE = 'reservation_not_live';
+
+    public const string REFUSAL_TRIP_INVOICE_ISSUED = 'trip_invoice_issued';
+
+    public const string REFUSAL_ROOM_TOO_SMALL = 'trip_room_too_small';
+
     /**
      * @param  list<Reservation>  $partners
+     * @param  list<Reservation>  $stays
      */
     private function __construct(
         public readonly ?Reservation $seller,
@@ -37,14 +53,17 @@ class PackageBookingResult
         public readonly ?int $legIndex,
         public readonly ?int $lineIndex,
         public readonly ?BookingResult $booking = null,
+        public readonly ?Reservation $lead = null,
+        public readonly array $stays = [],
     ) {}
 
     /**
      * @param  list<Reservation>  $partners
+     * @param  list<Reservation>  $stays
      */
-    public static function created(Reservation $seller, array $partners): self
+    public static function created(?Reservation $seller, array $partners, Reservation $lead, array $stays = []): self
     {
-        return new self($seller, $partners, null, null, null);
+        return new self($seller, $partners, null, null, null, null, $lead, $stays);
     }
 
     public static function refused(string $refusal, ?int $legIndex = null, ?int $lineIndex = null): self

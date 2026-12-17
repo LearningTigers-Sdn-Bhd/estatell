@@ -15,6 +15,7 @@ use App\Services\Folio\FolioOwner;
 use App\Services\Folio\IncomingScheduledCharges;
 use App\Services\Folio\InHouseUnits;
 use App\Services\NightAudit\NextDocumentNumber;
+use App\Services\Packages\TripInvoicing;
 use App\Services\Payments\OnlineRefundLedger;
 use Illuminate\Support\Facades\DB;
 
@@ -26,6 +27,7 @@ class CloseFolio
         private IncomingScheduledCharges $incomingScheduledCharges,
         private NextDocumentNumber $nextDocumentNumber,
         private OnlineRefundLedger $onlineRefundLedger,
+        private TripInvoicing $tripInvoicing,
     ) {}
 
     /**
@@ -36,7 +38,8 @@ class CloseFolio
      * the webhook must still post on it. The folio row is locked first, and every check runs before the first
      * write, so a refusal writes and logs nothing. Closing changes the status and assigns `invoice_number` once: a
      * folio that was reopened keeps its number. `$issueInvoiceNumber` false (only `CreateOldStay` passes it) closes
-     * an empty folio without using a number of the invoice sequence; a later close with lines issues one. Ledger lines are never touched. Closing an event folio completes its Confirmed event (`CompleteEvent`). Raises `FolioClosed` (e-invoicing listens). Permissions are checked by the route.
+     * an empty folio without using a number of the invoice sequence; a later close with lines issues one. A folio of a
+     * reservation in a trip with another stay closes without a number too: the one trip invoice covers it (`TripInvoicing`). Ledger lines are never touched. Closing an event folio completes its Confirmed event (`CompleteEvent`). Raises `FolioClosed` (e-invoicing listens). Permissions are checked by the route.
      * See docs/13-folio/01-folios-and-lines.md.
      */
     public function __invoke(?User $actor, Folio $folio, bool $issueInvoiceNumber = true): FolioStatusResult
@@ -72,7 +75,7 @@ class CloseFolio
                 'status' => FolioStatus::Closed,
                 'closed_at' => now(),
                 'closed_by' => $actor?->id,
-                'invoice_number' => $current->invoice_number ?? ($issueInvoiceNumber ? ($this->nextDocumentNumber)($current->property, DocumentType::Invoice)->reference : null),
+                'invoice_number' => $current->invoice_number ?? ($issueInvoiceNumber && ! $this->tripInvoicing->closesWithoutNumber($current) ? ($this->nextDocumentNumber)($current->property, DocumentType::Invoice)->reference : null),
             ])->save();
 
             app(CompleteEvent::class)($current);

@@ -1,0 +1,28 @@
+<?php
+
+namespace App\Services\Packages;
+
+use App\Services\Folio\DocumentPayment;
+
+/**
+ * The whole trip on the booking summary and the confirmation letter, from `TripSummary`: every stay in date order, the
+ * payments of every lodge, and one total, paid and balance due. Without prices the amounts are null and `payments` is
+ * empty. Amounts are decimal strings with two decimals; `balanceDue` is signed (below 0 is a credit).
+ */
+final readonly class TripSummaryDocument
+{
+    /**
+     * @param  list<TripSummaryPart>  $parts
+     * @param  list<DocumentPayment>  $payments
+     */
+    public function __construct(
+        public array $parts,
+        public bool $showPrices,
+        public array $payments,
+        public ?string $total,
+        public ?string $paid,
+        public ?string $billed,
+        public ?string $balanceDue,
+        public ?string $balanceInWords,
+    ) {}
+}

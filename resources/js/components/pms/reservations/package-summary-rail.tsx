@@ -13,7 +13,11 @@ export type SummaryStay = {
     arrival: string;
     departure: string;
     nights: number;
-    kind: 'seller' | 'partner' | 'hotel';
+    kind: 'seller' | 'partner' | 'stay' | 'hotel';
+    /** A paid stay's price from its own lodge's quote, or null until it is priced. */
+    amount?: string | null;
+    /** The lodge's price when staff changed a paid stay's price, shown struck through. */
+    quotedAmount?: string | null;
 };
 
 function Row({
@@ -70,9 +74,9 @@ function partyLabel(room: App.Data.Packages.PackageQuoteRoomData): string {
 }
 
 /**
- * The package booking's summary, beside the form as on the booking form: the itinerary with what each stay costs, the
- * selling lodge's price broken down by room (adults, each child, the single supplement, beds) from the server's quote,
- * the pax tier it was read from, and the total. A changed price replaces the total. Tax shows "from folio". Display
+ * The trip's summary, beside the form as on the booking form: the itinerary with what each stay costs (a paid stay at
+ * its own lodge's price), the package's price broken down by room (adults, each child, the single supplement, beds)
+ * from the server's quote, the pax tier it was read from, and the trip total. A changed price replaces the total. Tax shows "from folio". Display
  * only: the server prices the booking again on save.
  */
 export function PackageSummaryRail({
@@ -99,7 +103,21 @@ export function PackageSummaryRail({
 }) {
     const priced = quote !== null && quote.total !== null;
     const tier = quote ? tierLabel(quote) : null;
-    const total = overrideTotal ?? quote?.total ?? null;
+    const hasPackage = stays.some((stay) => stay.kind === 'seller');
+    const paidStays = stays.filter((stay) => stay.kind === 'stay');
+    const packageTotal = hasPackage
+        ? (overrideTotal ?? quote?.total ?? null)
+        : '0';
+    // The trip total: the package price plus every paid stay, once each is priced. Display only.
+    const total =
+        packageTotal === null || paidStays.some((stay) => !stay.amount)
+            ? null
+            : paidStays
+                  .reduce(
+                      (sum, stay) => sum + Number(stay.amount),
+                      Number(packageTotal),
+                  )
+                  .toFixed(2);
 
     return (
         <Card>
@@ -131,6 +149,25 @@ export function PackageSummaryRail({
                                     <Badge variant="secondary">
                                         Package price
                                     </Badge>
+                                ) : stay.kind === 'stay' ? (
+                                    <span className="flex gap-2 tabular-nums">
+                                        {stay.quotedAmount && (
+                                            <span className="text-muted-foreground line-through">
+                                                <MoneyText
+                                                    amount={stay.quotedAmount}
+                                                    currency={currency}
+                                                />
+                                            </span>
+                                        )}
+                                        {stay.amount ? (
+                                            <MoneyText
+                                                amount={stay.amount}
+                                                currency={currency}
+                                            />
+                                        ) : (
+                                            '—'
+                                        )}
+                                    </span>
                                 ) : stay.kind === 'partner' ? (
                                     <span className="text-muted-foreground tabular-nums">
                                         <MoneyText
@@ -156,7 +193,7 @@ export function PackageSummaryRail({
 
                 <Separator />
 
-                {loading ? (
+                {!hasPackage ? null : loading ? (
                     <Spinner />
                 ) : priced ? (
                     <div className="flex flex-col gap-3">
@@ -214,7 +251,7 @@ export function PackageSummaryRail({
                     </p>
                 )}
 
-                <Separator />
+                {hasPackage && <Separator />}
 
                 <dl className="flex flex-col gap-2">
                     {overrideTotal !== null && quote?.total && (
@@ -235,7 +272,11 @@ export function PackageSummaryRail({
                     <Row
                         strong
                         label={
-                            overrideTotal !== null ? 'Changed total' : 'Total'
+                            overrideTotal !== null
+                                ? 'Changed total'
+                                : paidStays.length > 0
+                                  ? 'Trip total'
+                                  : 'Total'
                         }
                     >
                         {total !== null ? (

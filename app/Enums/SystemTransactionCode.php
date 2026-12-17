@@ -31,6 +31,7 @@ enum SystemTransactionCode: string
     case OldSystemPayment = 'old_system_payment';
     case OnlinePayment = 'online_payment';
     case FolioTransfer = 'folio_transfer';
+    case TripSettlement = 'trip_settlement';
 
     public function code(): string
     {
@@ -62,6 +63,7 @@ enum SystemTransactionCode: string
             self::OldSystemPayment => 'OLD_SYSTEM',
             self::OnlinePayment => 'ONLINE',
             self::FolioTransfer => 'CREDIT_TRANSFER',
+            self::TripSettlement => 'TRIP_SETTLEMENT',
         };
     }
 
@@ -95,6 +97,7 @@ enum SystemTransactionCode: string
             self::OldSystemPayment => __('Old system'),
             self::OnlinePayment => __('Online'),
             self::FolioTransfer => __('Credit transfer'),
+            self::TripSettlement => __('Trip settlement'),
         };
     }
 
@@ -122,6 +125,7 @@ enum SystemTransactionCode: string
             self::OldSystemPayment,
             self::OnlinePayment,
             self::FolioTransfer,
+            self::TripSettlement,
             self::SecurityDeposit,
             self::Refund => TransactionKind::Payment,
             self::Adjustment, self::Discount, self::OpeningBalance => TransactionKind::Adjustment,
@@ -156,7 +160,7 @@ enum SystemTransactionCode: string
             self::OpeningBalance => TransactionCategory::OpeningBalance,
             self::OldSystemPayment => TransactionCategory::OldSystem,
             self::OnlinePayment => TransactionCategory::Online,
-            self::FolioTransfer => TransactionCategory::Other,
+            self::FolioTransfer, self::TripSettlement => TransactionCategory::Other,
         };
     }
 

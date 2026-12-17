@@ -133,3 +133,24 @@ test('a child bed on a nightly per-bed plan through the normal booking is the be
     expect($result->isRefused())->toBeFalse()
         ->and((string) UnitNight::query()->sum('amount'))->toBe('80.00');
 });
+
+test('the booking quote prices a child bed of 0 adults, and refuses 0 adults with no child', function () {
+    $setup = packageBookingSetup();
+    $kinabatangan = $setup['kinabatangan'];
+    $dorm = RoomType::factory()->for($kinabatangan)->create(['sell_unit' => SellUnit::Bed]);
+    Bed::factory()->count(2)->create(['room_id' => Room::factory()->for($kinabatangan)->create(['room_type_id' => $dorm->id])->id]);
+    $bedPlan = RatePlan::factory()->perBed()->for($kinabatangan)->create();
+    $bedPlan->roomTypes()->attach($dorm);
+    foreach (['2026-10-20', '2026-10-21'] as $date) {
+        Rate::factory()->create(['rate_plan_id' => $bedPlan->id, 'room_type_id' => $dorm->id, 'date' => $date, 'amount' => '40.00']);
+    }
+    $body = ['room_type_id' => $dorm->id, 'rate_plan_id' => $bedPlan->id, 'arrival_date' => '2026-10-20', 'departure_date' => '2026-10-22', 'adults' => 0];
+
+    $this->actingAs($setup['manager'])
+        ->postJson(route('reservations.quote', $kinabatangan->code), [...$body, 'child_ages' => [8]])
+        ->assertOk()->assertJsonPath('lineTotal', '80.00');
+
+    $this->actingAs($setup['manager'])
+        ->postJson(route('reservations.quote', $kinabatangan->code), $body)
+        ->assertJsonValidationErrors(['adults']);
+});

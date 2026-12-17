@@ -151,6 +151,7 @@ The rows below go through the shared [line grouper](../02-property/05-printing-s
 - **Outcome stamp** under "Not a tax invoice": CANCELLED when the reservation is Cancelled, NO-SHOW when every unit is NoShow. A mixed reservation gets no stamp; each unit shows its own status in Rooms. Either way it prints the fees and payments it holds.
 - **Totals differ from the money strip.** The [money strip](06-reservation-page.md#money-strip) shows **Room total** (room nights only, without tax and add-ons, labelled so). The booking summary Total includes everything that will be charged, and the reservation page [summary card](06-reservation-page.md#summary-card) shows the same Total from `BookingSummary`. This is the wastays lesson: a summary that missed extra charges showed a false credit.
 - **Currency** is the property currency, printed once in the Total and Balance due labels.
+- **A trip prints whole.** A reservation in a [trip](../09-packages/04-cross-property-packages.md#trip-documents) with another live stay or a third-party hotel prints Your trip in place of Rooms and Charges: a part per stay in date order (lodge, reference or confirmation number, dates, rooms, then its own charges and taxes, or "Included in the package price" for a partner stay), then **Trip total**, the payments of every lodge and one Balance due (`TripSummary`, from each stay's own `BookingSummary`). Printed without prices, it leaves out every amount at every lodge.
 
 ## Settings
 

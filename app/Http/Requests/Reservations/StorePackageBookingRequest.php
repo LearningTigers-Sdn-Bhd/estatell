@@ -15,6 +15,7 @@ use App\Http\Requests\Concerns\ValidatesRemarks;
 use App\Http\Requests\Guests\GuestProfileRules;
 use App\Models\BookingSource;
 use App\Models\Property;
+use App\Models\RatePlan;
 use App\Models\RoomType;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -24,8 +25,9 @@ use Illuminate\Validation\Validator;
 use LogicException;
 
 /**
- * The New package booking page: the package, the booker (an existing guest or a new one), the rooms (adults and child
- * ages per room, the same at every lodge), and the stays in order. `CreatePackageBooking` checks the lodges, dates and prices.
+ * The New trip page: the package it started from (optional), the booker (an existing guest or a new one), the rooms (adults and child
+ * ages per room, the same at every lodge), and the stays in date order, each with its lodge, dates, room type and optional rate plan. `CreatePackageBooking`
+ * checks the lodges, dates and prices.
  * See docs/09-packages/04-cross-property-packages.md#booking.
  */
 class StorePackageBookingRequest extends FormRequest
@@ -46,7 +48,7 @@ class StorePackageBookingRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'rate_plan_id' => ['required', 'integer'],
+            'rate_plan_id' => ['nullable', 'integer'],
             'booking_source_id' => ['required', 'integer', Rule::exists('booking_sources', 'id')->where('property_id', $this->property()->id)->where('is_active', true)],
             'external_reference' => ['nullable', 'string', 'max:100'],
             'guest_id' => ['nullable', 'integer', Rule::exists('guests', 'id')->where('property_id', $this->property()->id)],
@@ -63,9 +65,12 @@ class StorePackageBookingRequest extends FormRequest
             'legs.*.arrival_date' => ['required', 'date_format:Y-m-d'],
             'legs.*.departure_date' => ['required', 'date_format:Y-m-d', 'after:legs.*.arrival_date'],
             'legs.*.room_type_id' => ['required_with:legs.*.property_id', 'nullable', 'integer'],
+            'legs.*.rate_plan_id' => ['nullable', 'integer'],
             'legs.*.hotel_name' => ['required_without:legs.*.property_id', 'nullable', 'string', 'max:150'],
             'legs.*.confirmation_number' => ['nullable', 'string', 'max:60'],
             'legs.*.notes' => ['nullable', 'string', 'max:500'],
+            'legs.*.override_total' => ['nullable', 'decimal:0,2', 'numeric', 'min:0', 'max:9999999999.99'],
+            'legs.*.override_reason' => ['required_with:legs.*.override_total', 'nullable', 'string', 'max:500'],
             'activities' => ['nullable', 'array', 'max:30'],
             'activities.*.facility_id' => ['required', 'integer'],
             'activities.*.booking_date' => ['required', 'date_format:Y-m-d'],
@@ -96,6 +101,7 @@ class StorePackageBookingRequest extends FormRequest
             'legs.*.hotel_name.required_without' => __('Enter the hotel name.'),
             'legs.*.departure_date.after' => __('The departure must be after the arrival.'),
             'override_reason.required_with' => __('Say why the package price changed.'),
+            'legs.*.override_reason.required_with' => __('Say why the price changed.'),
         ];
     }
 
@@ -193,19 +199,25 @@ class StorePackageBookingRequest extends FormRequest
         $sellerId = $this->property()->id;
         $rooms = array_values($this->validated('rooms'));
         $legs = array_values($this->validated('legs'));
+        // The package's activities go on its own stay, at the lodge that sells it.
+        $packageLodgeId = $this->filled('rate_plan_id') ? (int) RatePlan::query()->whereKey($this->integer('rate_plan_id'))->value('property_id') : $sellerId;
+        $activityLeg = array_key_first(array_filter($legs, fn (array $leg): bool => isset($leg['property_id']) && (int) $leg['property_id'] === $packageLodgeId && empty($leg['rate_plan_id'])));
 
         return new PackageBookingData(
-            ratePlanId: $this->integer('rate_plan_id'),
+            ratePlanId: $this->filled('rate_plan_id') ? $this->integer('rate_plan_id') : null,
             bookingSource: BookingSource::query()->where('property_id', $sellerId)->find($this->integer('booking_source_id')) ?? throw new LogicException('The booking source was validated.'),
             legs: array_map(fn (array $leg, int $legIndex): PackageLegInputData => new PackageLegInputData(
                 propertyId: isset($leg['property_id']) ? (int) $leg['property_id'] : null,
                 arrivalDate: CarbonImmutable::parse($leg['arrival_date']),
                 departureDate: CarbonImmutable::parse($leg['departure_date']),
                 lines: isset($leg['property_id']) ? $this->lines((int) $leg['property_id'], $legIndex, (int) $leg['room_type_id'], $rooms) : [],
-                activities: isset($leg['property_id']) && (int) $leg['property_id'] === $sellerId ? $this->activities() : [],
+                activities: $legIndex === $activityLeg ? $this->activities() : [],
                 hotelName: isset($leg['property_id']) ? null : ($leg['hotel_name'] ?? null),
                 confirmationNumber: $leg['confirmation_number'] ?? null,
                 notes: $leg['notes'] ?? null,
+                ratePlanId: isset($leg['property_id']) && ! empty($leg['rate_plan_id']) ? (int) $leg['rate_plan_id'] : null,
+                overrideTotal: isset($leg['override_total']) && $leg['override_total'] !== '' ? (string) $leg['override_total'] : null,
+                overrideReason: $leg['override_reason'] ?? null,
             ), $legs, array_keys($legs)),
             guests: [$this->filled('guest_id')
                 ? new NewBookingGuestData(guestId: $this->integer('guest_id'), unitIndex: 0)

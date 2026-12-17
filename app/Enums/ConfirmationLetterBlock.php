@@ -17,6 +17,7 @@ enum ConfirmationLetterBlock: string
     case RatePlan = 'rate_plan';
     case Inclusions = 'inclusions';
     case ExternalReference = 'external_reference';
+    case Itinerary = 'itinerary';
     case TotalPrice = 'total_price';
     case DepositPaid = 'deposit_paid';
     case BalanceDue = 'balance_due';
@@ -34,6 +35,7 @@ enum ConfirmationLetterBlock: string
             self::RatePlan => __('Rate plan'),
             self::Inclusions => __('Inclusions'),
             self::ExternalReference => __('Your reference'),
+            self::Itinerary => __('Your trip'),
             self::TotalPrice => __('Total price'),
             self::DepositPaid => __('Deposit paid'),
             self::BalanceDue => __('Balance due'),
@@ -53,6 +55,7 @@ enum ConfirmationLetterBlock: string
             self::RatePlan => __('The rate plan name, once when every room has the same one.'),
             self::Inclusions => __('What the rate includes, such as breakfast, once when every room has the same.'),
             self::ExternalReference => __("The booking channel's or agent's reference, when set."),
+            self::Itinerary => __('Every stay of a trip, at every lodge, with its dates, reference and price. Only for a booking in a trip; the total, deposit and balance then cover the whole trip.'),
             self::TotalPrice => __('The booking total.'),
             self::DepositPaid => __('Payments so far, less refunds.'),
             self::BalanceDue => __('What is left to pay.'),

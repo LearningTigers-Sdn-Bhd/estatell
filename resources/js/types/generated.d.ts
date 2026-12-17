@@ -3971,8 +3971,28 @@ otaSources: App.Data.OwnerStatements.OtaCommissionRowData[],
 };
 }
 namespace Packages {
-export type PackageBookingData = {
+export type AddTripStayData = {
+propertyId: number,
 ratePlanId: number,
+roomTypeId: number,
+arrivalDate: string,
+departureDate: string,
+};
+export type AddTripStayOptionsData = {
+lodges: App.Data.Packages.TripLodgeOptionData[],
+rooms: {
+adults: number,
+childAges: number[],
+}[],
+stays: {
+name: string,
+arrival: string,
+departure: string,
+}[],
+today: string,
+};
+export type PackageBookingData = {
+ratePlanId: number | null,
 bookingSource: { id: number, name: string },
 legs: App.Data.Packages.PackageLegInputData[],
 guests: App.Data.Reservations.NewBookingGuestData[],
@@ -4005,6 +4025,9 @@ name: string,
 fixedNights: number,
 legs: App.Data.Packages.PackageBookingLegOptionData[],
 access: App.Data.Reservations.RatePlanOptionData,
+lodgeId: number,
+lodgeCode: string,
+lodgeName: string,
 };
 export type PackageLegInputData = {
 propertyId: number | null,
@@ -4015,6 +4038,9 @@ activities: App.Data.Reservations.PackageActivityPickData[],
 hotelName: string | null,
 confirmationNumber: string | null,
 notes: string | null,
+ratePlanId: number | null,
+overrideTotal: string | null,
+overrideReason: string | null,
 };
 export type PackageLineInputData = {
 roomTypeId: number,
@@ -4044,6 +4070,13 @@ beds: number,
 parts: App.Data.Packages.PackageQuotePartData[],
 total: string,
 };
+export type PayTripData = {
+paymentMethodId: number,
+amount: string,
+reference: string | null,
+idempotencyKey: string,
+notes: string | null,
+};
 export type ReservationPackageData = {
 role: App.Data.Shared.BadgeData,
 isSeller: boolean,
@@ -4070,6 +4103,25 @@ overlaps: boolean,
 export type ReservationPackageTagData = {
 name: string,
 detail: string | null,
+};
+export type TripLodgeOptionData = {
+id: number,
+code: string,
+name: string,
+isThis: boolean,
+roomTypes: App.Data.Reservations.RoomTypeOptionData[],
+ratePlans: App.Data.Reservations.RatePlanOptionData[],
+};
+export type TripMoneyData = {
+total: string,
+paid: string,
+balanceDue: string,
+invoiceNumber: string | null,
+invoiced: boolean,
+openFolios: number,
+billsAgent: boolean,
+arInvoiceId: number | null,
+arInvoiceNumber: string | null,
 };
 }
 namespace Payments {
@@ -8407,7 +8459,7 @@ export type CompanyType = 'corporate' | 'travel_agent' | 'government';
 export type CompanyUserStatus = 'pending' | 'active' | 'revoked';
 export type ConciergeEInvoiceState = 'after_check_out' | 'unavailable' | 'window_closed' | 'in_summary' | 'open' | 'processing' | 'valid';
 export type ConciergeStep = 'identity' | 'card' | 'payment' | 'check_in' | 'key' | 'home' | 'checked_out' | 'not_open' | 'hold_expired' | 'desk';
-export type ConfirmationLetterBlock = 'recipient' | 'stay_dates' | 'check_in_out_times' | 'rooms' | 'main_guest' | 'rate_plan' | 'inclusions' | 'external_reference' | 'total_price' | 'deposit_paid' | 'balance_due' | 'cancellation_policy' | 'payment_details';
+export type ConfirmationLetterBlock = 'recipient' | 'stay_dates' | 'check_in_out_times' | 'rooms' | 'main_guest' | 'rate_plan' | 'inclusions' | 'external_reference' | 'itinerary' | 'total_price' | 'deposit_paid' | 'balance_due' | 'cancellation_policy' | 'payment_details';
 export type ConfirmationLetterSection = 'recipient' | 'booking' | 'footer';
 export type ConfirmationLetterTitle = 'confirmation_letter' | 'booking_confirmation' | 'reservation_confirmation';
 export type ContactEnquiryStatus = 'new' | 'contacted' | 'closed';
@@ -8506,7 +8558,7 @@ export type OwnerSetupMethod = 'email_link' | 'initial_password';
 export type OwnerStatementRowStatus = 'not_issued' | 'issued' | 'out_of_date' | 'in_progress';
 export type OwnerStatementStatus = 'issued' | 'superseded';
 export type PackageDropOutPricing = 'keep_price' | 'reprice';
-export type PackageStayRole = 'seller' | 'partner';
+export type PackageStayRole = 'seller' | 'partner' | 'stay';
 export type PackageUnit = 'per_guest' | 'per_room';
 export type PageOrientation = 'portrait' | 'landscape';
 export type ParkingAvailability = 'none' | 'on_site' | 'nearby';
@@ -8608,7 +8660,7 @@ export type StayViewGrouping = 'none' | 'room_group' | 'room_type';
 export type StepState = 'locked' | 'not_started' | 'in_progress' | 'done' | 'needs_attention';
 export type SurchargeType = 'none' | 'fixed' | 'percent';
 export type SwatchColor = 'gray' | 'red' | 'orange' | 'amber' | 'green' | 'teal' | 'blue' | 'indigo' | 'violet' | 'pink';
-export type SystemTransactionCode = 'room_revenue' | 'no_show_revenue' | 'cancellation_revenue' | 'late_checkout_revenue' | 'early_departure_revenue' | 'day_use_revenue' | 'food_and_beverage_revenue' | 'laundry_revenue' | 'minibar_revenue' | 'fee_revenue' | 'damage_revenue' | 'sst_tax' | 'tourism_tax' | 'cash_payment' | 'card_payment' | 'bank_transfer_payment' | 'ewallet_payment' | 'ota_collected_payment' | 'direct_bill_payment' | 'security_deposit' | 'refund' | 'adjustment' | 'discount' | 'opening_balance' | 'old_system_payment' | 'online_payment' | 'folio_transfer';
+export type SystemTransactionCode = 'room_revenue' | 'no_show_revenue' | 'cancellation_revenue' | 'late_checkout_revenue' | 'early_departure_revenue' | 'day_use_revenue' | 'food_and_beverage_revenue' | 'laundry_revenue' | 'minibar_revenue' | 'fee_revenue' | 'damage_revenue' | 'sst_tax' | 'tourism_tax' | 'cash_payment' | 'card_payment' | 'bank_transfer_payment' | 'ewallet_payment' | 'ota_collected_payment' | 'direct_bill_payment' | 'security_deposit' | 'refund' | 'adjustment' | 'discount' | 'opening_balance' | 'old_system_payment' | 'online_payment' | 'folio_transfer' | 'trip_settlement';
 export type TabbedReport = 'guest-list' | 'daily-report' | 'housekeeping' | 'rooms-on-books' | 'occupancy';
 export type TaxRateType = 'percent' | 'flat';
 export type TaxWaiverReason = 'paid_elsewhere' | 'guest_receipt';

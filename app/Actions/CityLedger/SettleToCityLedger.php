@@ -39,11 +39,12 @@ class SettleToCityLedger
      * Scheduled rows to it (`folio_receives_scheduled_charges`), so no line is posted and then rolled back. It does
      * not use `RecordPayment`: there is no `payments` row and no receipt. It is never refused by the credit limit: settling
      * adds no debt, it moves an open folio balance into open AR, so the exposure is the same before and after. The folio
-     * tab warns instead (`FolioData.settleCreditWarning`). Permissions are checked by the route. See docs/15-city-ledger/02-ar-invoices.md.
+     * tab warns instead (`FolioData.settleCreditWarning`). `$invoiceNumber` numbers the AR invoice of a folio that closes
+     * without a number of its own (a trip's lead folio). Permissions are checked by the route. See docs/15-city-ledger/02-ar-invoices.md.
      */
-    public function __invoke(User $actor, Folio $folio): ArInvoiceResult
+    public function __invoke(User $actor, Folio $folio, ?string $invoiceNumber = null): ArInvoiceResult
     {
-        return DB::transaction(function () use ($actor, $folio): ArInvoiceResult {
+        return DB::transaction(function () use ($actor, $folio, $invoiceNumber): ArInvoiceResult {
             $locked = Folio::query()->lockForUpdate()->findOrFail($folio->id);
 
             if ($locked->status !== FolioStatus::Open) {
@@ -118,7 +119,7 @@ class SettleToCityLedger
                 throw new RuntimeException('A folio with a zero balance must close: '.$closed->refusal);
             }
 
-            $invoice = ($this->createArInvoiceFromFolio)($actor, $closed->folio, $balance, $businessDate);
+            $invoice = ($this->createArInvoiceFromFolio)($actor, $closed->folio, $balance, $businessDate, $invoiceNumber);
 
             return ArInvoiceResult::done($invoice);
         });

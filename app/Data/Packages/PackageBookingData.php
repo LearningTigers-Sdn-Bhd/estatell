@@ -10,7 +10,9 @@ use Spatie\LaravelData\Data;
 use Spatie\TypeScriptTransformer\Attributes\LiteralTypeScriptType;
 
 /**
- * What the New package booking page saves. `ratePlanId` is a package of the selling lodge; `legs` are in itinerary order.
+ * What the New trip page saves. `ratePlanId` is the package the trip started from (a package with an itinerary, of
+ * this lodge or a group lodge), or null for a trip built by hand; `legs` are in date order. The trip lodge is the
+ * lodge the page is on.
  * `guests` are guest tabs of the selling lodge (the first is the booker; `unitIndex` counts the selling lodge's units).
  * `overrideTotal` replaces the package price, with a required `overrideReason`. The company (an agent), its credit
  * override, the billing mode, who pays the taxes collected at check-in, the sales person and the market segment go to
@@ -25,7 +27,7 @@ class PackageBookingData extends Data
      * @param  array<string, string>  $remarks  The remark of each `RemarkKind` value that has one.
      */
     public function __construct(
-        public int $ratePlanId,
+        public ?int $ratePlanId,
         #[LiteralTypeScriptType('{ id: number, name: string }')]
         public BookingSource $bookingSource,
         public array $legs,

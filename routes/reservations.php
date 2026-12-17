@@ -39,6 +39,7 @@ use App\Http\Controllers\Reservations\ReservationUnitStayController;
 use App\Http\Controllers\Reservations\ReservationUnitSwapController;
 use App\Http\Controllers\Reservations\ReservationUnitTaxWaiverController;
 use App\Http\Controllers\Reservations\ReservationViewController;
+use App\Http\Controllers\Reservations\TripInvoiceController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('reservations')->name('reservations.')->scopeBindings()->group(function () {
@@ -63,6 +64,7 @@ Route::prefix('reservations')->name('reservations.')->scopeBindings()->group(fun
             Route::get('import-template.{format}', [ArrivalImportController::class, 'template'])->name('import-template');
         });
         Route::get('free-units', [ReservationBookingController::class, 'freeUnits'])->name('free-units');
+        Route::get('night-availability', [ReservationBookingController::class, 'nightAvailability'])->name('night-availability');
         Route::get('day-use-offers', [ReservationBookingController::class, 'dayUseOffers'])->name('day-use-offers');
         Route::get('boat-seats', [ReservationBookingController::class, 'boatSeats'])->middleware('boats')->name('boat-seats');
     });
@@ -246,6 +248,12 @@ Route::prefix('reservations')->name('reservations.')->scopeBindings()->group(fun
         Route::post('dates/preview', [ReservationUnitStayController::class, 'groupDatesPreview'])->name('dates-preview');
         Route::put('dates', [ReservationUnitStayController::class, 'changeGroupDates'])->name('dates');
         Route::post('package/cancel-linked', [PackageBookingController::class, 'cancelLinked'])->name('package.cancel-linked');
+        Route::post('trip/stays', [PackageBookingController::class, 'addStay'])->name('trip.stays.store');
+        Route::post('trip/payments', [PackageBookingController::class, 'payTrip'])->middleware('can:'.PermissionEnum::PaymentRecord->value)->name('trip.payments.store');
+        Route::post('trip/invoice', [TripInvoiceController::class, 'store'])->middleware('can:'.PermissionEnum::FolioClose->value)->name('trip.invoice.store');
+        Route::post('trip/invoice/reopen', [TripInvoiceController::class, 'reopen'])->middleware('can:'.PermissionEnum::FolioReopen->value)->name('trip.invoice.reopen');
+        Route::post('trip/settle', [TripInvoiceController::class, 'settle'])->middleware('can:'.PermissionEnum::CityLedgerInvoice->value)->name('trip.settle');
+        Route::get('trip/invoice', [TripInvoiceController::class, 'show'])->middleware('can:'.PermissionEnum::FolioPrintVoucher->value)->name('trip.invoice.show');
         Route::post('add-ons/preview', [ReservationAddOnController::class, 'preview'])->name('add-ons.preview');
         Route::post('add-ons', [ReservationAddOnController::class, 'store'])->name('add-ons.store');
 

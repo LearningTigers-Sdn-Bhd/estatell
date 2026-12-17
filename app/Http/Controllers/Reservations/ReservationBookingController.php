@@ -27,6 +27,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Reservations\BoatSeatsRequest;
 use App\Http\Requests\Reservations\DayUseOffersRequest;
 use App\Http\Requests\Reservations\FreeUnitsRequest;
+use App\Http\Requests\Reservations\NightAvailabilityRequest;
 use App\Http\Requests\Reservations\QuoteBookingLineRequest;
 use App\Http\Requests\Reservations\StoreBookingRequest;
 use App\Http\Requests\Reservations\StorePastStayRequest;
@@ -35,8 +36,10 @@ use App\Http\Requests\Reservations\WalkInPaymentRequest;
 use App\Models\Property;
 use App\Models\RatePlan;
 use App\Models\RoomType;
+use App\Services\Availability\AvailabilityService;
 use App\Services\Availability\DayUseAvailability;
 use App\Services\Availability\FreeUnits;
+use App\Services\Availability\NightAvailability;
 use App\Services\Boats\BoatSeats;
 use App\Services\CityLedger\CompanyOptions;
 use App\Services\Folio\CollectedTaxPayer;
@@ -324,6 +327,21 @@ class ReservationBookingController extends Controller
             $request->filled('override_total') ? $request->string('override_total')->toString() : null,
             $request->boolean('whole_room'),
             $request->party(),
+        ));
+    }
+
+    /**
+     * The free units of each night of every active room type of this lodge, for a trip row's calendar: room type id =>
+     * date => free units. See docs/09-packages/04-cross-property-packages.md#availability-while-picking.
+     */
+    public function nightAvailability(NightAvailabilityRequest $request, Property $property, AvailabilityService $availability): JsonResponse
+    {
+        $roomTypes = RoomType::query()->where('property_id', $property->id)->active()->get();
+        $nights = $availability->nightsForRoomTypes($roomTypes, $request->date('from', 'Y-m-d'), $request->date('to', 'Y-m-d'));
+
+        return response()->json(array_map(
+            fn (array $byNight): array => collect($byNight)->mapWithKeys(fn (NightAvailability $night): array => [$night->date->toDateString() => $night->available])->all(),
+            $nights,
         ));
     }
 

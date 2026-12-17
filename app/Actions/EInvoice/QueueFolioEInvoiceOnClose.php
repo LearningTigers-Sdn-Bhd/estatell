@@ -13,7 +13,8 @@ use Laravel\Pennant\Feature;
  * Listener for `FolioClosed`: queue the stay's e-invoice when the hotel turned on Send at check-out and the paying
  * guest gave their own tax number. A guest with no tax number of their own (including a foreign guest, who would get
  * LHDN's general foreign number) goes into the monthly summary instead; a company-paid folio is e-invoiced from its
- * City ledger invoice or by staff. `SubmitFolioEInvoice` makes every other check. The job is queued after the close
+ * City ledger invoice or by staff. A folio that closed without an invoice number (one a trip invoice covers, or an
+ * empty old-system folio) is not sent on its own. `SubmitFolioEInvoice` makes every other check. The job is queued after the close
  * commits, so a check-out never waits on LHDN. See docs/31-einvoice/01-lhdn-myinvois.md#send-at-check-out.
  */
 class QueueFolioEInvoiceOnClose
@@ -23,7 +24,7 @@ class QueueFolioEInvoiceOnClose
         $folio = Folio::query()->with(['property.eInvoiceSetting', 'payerGuest:id,tin'])->find($event->folioId);
         $setting = $folio?->property->eInvoiceSetting;
 
-        if ($folio === null || $setting === null || ! $setting->enabled || ! $setting->auto_submit_on_checkout) {
+        if ($folio === null || $folio->invoice_number === null || $setting === null || ! $setting->enabled || ! $setting->auto_submit_on_checkout) {
             return;
         }
 
