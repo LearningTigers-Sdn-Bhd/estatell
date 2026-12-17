@@ -9,7 +9,7 @@ import {
     Settings2,
     X,
 } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { Fragment, useRef, useState } from 'react';
 import { BulkActionBar } from '@/components/pms/bulk-action-bar';
 import { DatePicker } from '@/components/pms/date-picker';
 import { DateRangePicker } from '@/components/pms/date-range-picker';
@@ -27,6 +27,7 @@ import type { ActivityTripGroupData } from '@/components/pms/transfers/activity-
 import { TransferRunGroup } from '@/components/pms/transfers/transfer-run-group';
 import type { TransferGroup } from '@/components/pms/transfers/transfer-run-group';
 import { TransferTickDialog } from '@/components/pms/transfers/transfer-tick-dialog';
+import { TimeFilterMenu } from '@/components/pms/transfers/time-filter-menu';
 import { VanJobDialog } from '@/components/pms/transfers/van-job-dialog';
 import { VanRunDialog } from '@/components/pms/transfers/van-run-dialog';
 import type { TransportPickOption } from '@/lib/transport-picks';
@@ -45,7 +46,7 @@ import { Spinner } from '@/components/ui/spinner';
 import {
     NO_FILTERS,
     NONE,
-    TIMES_OF_DAY,
+    TRIP_TYPES,
     TRANSFER_SORTS,
     byDate,
     hasFilters,
@@ -186,6 +187,7 @@ function dayHeading(date: string): string {
 /** What the filters read of an activity trip: the van's time, crew and van, and the activity as route and destination. */
 function tripFilterValues(trip: Trip) {
     return {
+        direction: 'activity' as const,
         pickupTime: trip.leavesAt,
         driverId: trip.driverId,
         guideId: trip.guideId,
@@ -623,11 +625,17 @@ export default function TransfersIndex({
     ];
     const vehicleIds = filterSources.map((row) => row.vehicleId);
     const filterMenus: {
-        key: keyof TransferFilters;
+        key:
+            | 'types'
+            | 'drivers'
+            | 'guides'
+            | 'vehicles'
+            | 'routes'
+            | 'destinations';
         label: string;
         options: EnumOption[];
     }[] = [
-        { key: 'times', label: 'Time', options: TIMES_OF_DAY },
+        { key: 'types', label: 'Type', options: TRIP_TYPES },
         {
             key: 'drivers',
             label: 'Driver',
@@ -930,18 +938,30 @@ export default function TransfersIndex({
                                 filtered) && (
                                 <div className="flex flex-wrap items-center gap-2">
                                     {filterMenus.map((menu) => (
-                                        <FilterTickMenu
-                                            key={menu.key}
-                                            label={menu.label}
-                                            options={menu.options}
-                                            value={filters[menu.key]}
-                                            onChange={(next) =>
-                                                refine({
-                                                    ...filters,
-                                                    [menu.key]: next,
-                                                })
-                                            }
-                                        />
+                                        <Fragment key={menu.key}>
+                                            <FilterTickMenu
+                                                label={menu.label}
+                                                options={menu.options}
+                                                value={filters[menu.key]}
+                                                onChange={(next) =>
+                                                    refine({
+                                                        ...filters,
+                                                        [menu.key]: next,
+                                                    })
+                                                }
+                                            />
+                                            {menu.key === 'types' && (
+                                                <TimeFilterMenu
+                                                    value={filters}
+                                                    onChange={(next) =>
+                                                        refine({
+                                                            ...filters,
+                                                            ...next,
+                                                        })
+                                                    }
+                                                />
+                                            )}
+                                        </Fragment>
                                     ))}
                                     <FilterMenu
                                         label="Sort by"

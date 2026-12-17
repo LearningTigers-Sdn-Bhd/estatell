@@ -29,11 +29,28 @@ export const TIMES_OF_DAY: { value: TimeOfDay; label: string }[] = [
     { value: 'evening', label: 'Evening, from 18:00' },
 ];
 
+/** What a trip on the list is: a transfer in or out, an activity trip or a van job. */
+export type TripType = 'in' | 'out' | 'activity' | 'job';
+
+export const TRIP_TYPES: { value: TripType; label: string }[] = [
+    { value: 'in', label: 'Transfer in' },
+    { value: 'out', label: 'Transfer out' },
+    { value: 'activity', label: 'Activity' },
+    { value: 'job', label: 'Van job' },
+];
+
+/** A time as `HH:MM`, as a time input gives it. */
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+
 /** The filter value of a transfer with no driver, guide or van. */
 export const NONE = 'none';
 
 export type TransferFilters = {
+    types: TripType[];
     times: TimeOfDay[];
+    /** A custom time range, `HH:MM` or empty: from and to are both inclusive, and either can be left open. */
+    timeFrom: string;
+    timeTo: string;
     /** Crew ids as text, or `NONE`. */
     drivers: string[];
     guides: string[];
@@ -44,8 +61,11 @@ export type TransferFilters = {
     destinations: string[];
 };
 
-/** The URL name of each filter, sent as `driver[]=3`. */
-const PARAMS: Record<keyof TransferFilters, string> = {
+type ListFilter = Exclude<keyof TransferFilters, 'timeFrom' | 'timeTo'>;
+
+/** The URL name of each tick filter, sent as `driver[]=3`. The custom times are `time_from` and `time_to`. */
+const PARAMS: Record<ListFilter, string> = {
+    types: 'type',
     times: 'time',
     drivers: 'driver',
     guides: 'guide',
@@ -55,7 +75,10 @@ const PARAMS: Record<keyof TransferFilters, string> = {
 };
 
 export const NO_FILTERS: TransferFilters = {
+    types: [],
     times: [],
+    timeFrom: '',
+    timeTo: '',
     drivers: [],
     guides: [],
     vehicles: [],
@@ -71,23 +94,42 @@ export function timeOfDay(time: string): TimeOfDay {
     return time < '18:00' ? 'afternoon' : 'evening';
 }
 
-/** The filters and sort in a URL's query. Unknown times and sorts are dropped. */
+/** The filters and sort in a URL's query. Unknown types, times and sorts are dropped. */
 export function readTransferFilters(search: URLSearchParams): {
     filters: TransferFilters;
     sort: TransferSort;
 } {
-    const read = (key: keyof TransferFilters) => [
-        ...new Set(
-            search.getAll(`${PARAMS[key]}[]`).filter((value) => value !== ''),
-        ),
-    ];
+    // `driver[]=3` as the page writes it, or `driver[0]=3` as the server sends the URL back.
+    const read = (key: ListFilter) => {
+        const name = new RegExp(`^${PARAMS[key]}\\[\\d*\\]$`);
+
+        return [
+            ...new Set(
+                [...search]
+                    .filter(
+                        ([param, value]) => name.test(param) && value !== '',
+                    )
+                    .map(([, value]) => value),
+            ),
+        ];
+    };
     const sort = search.get('sort');
+    const time = (name: string) => {
+        const value = search.get(name) ?? '';
+
+        return TIME.test(value) ? value : '';
+    };
 
     return {
         filters: {
+            types: read('types').filter((value): value is TripType =>
+                TRIP_TYPES.some((type) => type.value === value),
+            ),
             times: read('times').filter((value): value is TimeOfDay =>
                 TIMES_OF_DAY.some((time) => time.value === value),
             ),
+            timeFrom: time('time_from'),
+            timeTo: time('time_to'),
             drivers: read('drivers'),
             guides: read('guides'),
             vehicles: read('vehicles'),
@@ -106,11 +148,31 @@ export function writeTransferFilters(
     filters: TransferFilters,
     sort: TransferSort,
 ): URL {
-    for (const key of Object.keys(PARAMS) as (keyof TransferFilters)[]) {
-        target.searchParams.delete(`${PARAMS[key]}[]`);
+    for (const key of Object.keys(PARAMS) as ListFilter[]) {
+        const name = new RegExp(`^${PARAMS[key]}\\[\\d*\\]$`);
+
+        // Collected first: deleting while iterating the live params skips some.
+        const stale = [...target.searchParams.keys()].filter((param) =>
+            name.test(param),
+        );
+
+        for (const param of stale) {
+            target.searchParams.delete(param);
+        }
 
         for (const value of filters[key]) {
             target.searchParams.append(`${PARAMS[key]}[]`, value);
+        }
+    }
+
+    for (const [name, value] of [
+        ['time_from', filters.timeFrom],
+        ['time_to', filters.timeTo],
+    ]) {
+        if (value === '') {
+            target.searchParams.delete(name);
+        } else {
+            target.searchParams.set(name, value);
         }
     }
 
@@ -127,7 +189,28 @@ export function hasFilters(filters: TransferFilters): boolean {
     return Object.values(filters).some((values) => values.length > 0);
 }
 
+/**
+ * Whether a time passes the Time filter: it falls in one of the ticked times of day or in the custom range. With
+ * neither set, every time passes.
+ */
+export function timeMatches(time: string, filters: TransferFilters): boolean {
+    const hasRange = filters.timeFrom !== '' || filters.timeTo !== '';
+
+    if (filters.times.length === 0 && !hasRange) {
+        return true;
+    }
+
+    const inRange =
+        hasRange &&
+        (filters.timeFrom === '' || time.slice(0, 5) >= filters.timeFrom) &&
+        (filters.timeTo === '' || time.slice(0, 5) <= filters.timeTo);
+
+    return inRange || filters.times.includes(timeOfDay(time));
+}
+
 export type FilterTransfer = {
+    /** In or out for a transfer, activity for an activity trip: its Type. */
+    direction: Exclude<TripType, 'job'>;
     pickupTime: string;
     driverId: number | null;
     guideId: number | null;
@@ -147,7 +230,8 @@ export function matchesFilters(
         picked.length === 0 || picked.includes(value);
 
     return (
-        passes(filters.times, timeOfDay(transfer.pickupTime)) &&
+        passes(filters.types, transfer.direction) &&
+        timeMatches(transfer.pickupTime, filters) &&
         passes(filters.drivers, idValue(transfer.driverId)) &&
         passes(filters.guides, idValue(transfer.guideId)) &&
         passes(filters.vehicles, idValue(transfer.vehicleId)) &&
@@ -158,7 +242,7 @@ export function matchesFilters(
 
 /**
  * Whether a van job shows under the filters. A job has no guests, so it has no guide, route or destination: any of those
- * filters hides it. Time, driver and van filter it by its leave time, driver and van.
+ * filters hides it. Type, time, driver and van filter it as a Van job, by its leave time, driver and van.
  */
 export function jobMatchesFilters(
     job: {
@@ -175,7 +259,8 @@ export function jobMatchesFilters(
         filters.guides.length === 0 &&
         filters.routes.length === 0 &&
         filters.destinations.length === 0 &&
-        passes(filters.times, timeOfDay(job.leavesAt)) &&
+        passes(filters.types, 'job') &&
+        timeMatches(job.leavesAt, filters) &&
         passes(filters.drivers, idValue(job.driverId)) &&
         passes(filters.vehicles, idValue(job.vehicleId))
     );
