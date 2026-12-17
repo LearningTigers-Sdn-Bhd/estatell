@@ -5,6 +5,8 @@ import {
     CalendarDays,
     ClipboardList,
     CreditCard,
+    FileSpreadsheet,
+    FileText,
     Hash,
     LayoutGrid,
     MoreHorizontal,
@@ -37,6 +39,9 @@ import {
     DropdownMenu,
     DropdownMenuContent,
     DropdownMenuItem,
+    DropdownMenuSub,
+    DropdownMenuSubContent,
+    DropdownMenuSubTrigger,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Separator } from '@/components/ui/separator';
@@ -49,6 +54,7 @@ import {
     index,
     show,
 } from '@/routes/events';
+import { excel as bookingSummaryExcel } from '@/routes/events/booking-summary';
 
 type Event = App.Data.Events.EventData;
 
@@ -203,35 +209,58 @@ function EventActions({
                             Confirm
                         </DropdownMenuItem>
                     )}
-                    <DropdownMenuItem
-                        render={
-                            <a
-                                href={bookingSummary.url({ event: event.id })}
-                                target="_blank"
-                                rel="noreferrer"
-                            />
-                        }
-                    >
-                        <Printer />
-                        Print {bookingSummaryTitle.toLowerCase()}
-                    </DropdownMenuItem>
-                    {event.payerCompanyId !== null && (
-                        <DropdownMenuItem
-                            render={
-                                <a
-                                    href={bookingSummary.url(
-                                        { event: event.id },
-                                        { query: { prices: 0 } },
-                                    )}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                />
-                            }
-                        >
-                            <Printer />
-                            Print without prices
-                        </DropdownMenuItem>
-                    )}
+                    <DropdownMenuSub>
+                        <DropdownMenuSubTrigger>
+                            <FileText />
+                            {bookingSummaryTitle}
+                        </DropdownMenuSubTrigger>
+                        <DropdownMenuSubContent>
+                            <DropdownMenuItem
+                                render={
+                                    <a
+                                        href={bookingSummary.url({
+                                            event: event.id,
+                                        })}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                    />
+                                }
+                            >
+                                <Printer />
+                                Print
+                            </DropdownMenuItem>
+                            {event.payerCompanyId !== null && (
+                                <DropdownMenuItem
+                                    render={
+                                        <a
+                                            href={bookingSummary.url(
+                                                { event: event.id },
+                                                { query: { prices: 0 } },
+                                            )}
+                                            target="_blank"
+                                            rel="noreferrer"
+                                        />
+                                    }
+                                >
+                                    <Printer />
+                                    Print without prices
+                                </DropdownMenuItem>
+                            )}
+                            <DropdownMenuItem
+                                render={
+                                    <a
+                                        href={bookingSummaryExcel.url({
+                                            event: event.id,
+                                        })}
+                                        download
+                                    />
+                                }
+                            >
+                                <FileSpreadsheet />
+                                Download Excel
+                            </DropdownMenuItem>
+                        </DropdownMenuSubContent>
+                    </DropdownMenuSub>
                     {event.canCancel && (
                         <DropdownMenuItem
                             variant="destructive"

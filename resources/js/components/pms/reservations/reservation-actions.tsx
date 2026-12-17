@@ -1,5 +1,7 @@
 import {
     Building2,
+    FileSpreadsheet,
+    FileText,
     LogIn,
     LogOut,
     MoreHorizontal,
@@ -37,9 +39,13 @@ import {
     DropdownMenu,
     DropdownMenuContent,
     DropdownMenuItem,
+    DropdownMenuSub,
+    DropdownMenuSubContent,
+    DropdownMenuSubTrigger,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { bookingSummary, checkOut } from '@/routes/reservations';
+import { excel as bookingSummaryExcel } from '@/routes/reservations/booking-summary';
 import { receipts } from '@/routes/reservations/check-out';
 
 /**
@@ -271,37 +277,58 @@ export function ReservationActions({
                             Taxes paid elsewhere…
                         </DropdownMenuItem>
                     )}
-                    <DropdownMenuItem
-                        render={
-                            <a
-                                href={bookingSummary.url({
-                                    reservation: reservation.id,
-                                })}
-                                target="_blank"
-                                rel="noreferrer"
-                            />
-                        }
-                    >
-                        <Printer />
-                        Print {bookingSummaryTitle.toLowerCase()}
-                    </DropdownMenuItem>
-                    {reservation.companyId !== null && (
-                        <DropdownMenuItem
-                            render={
-                                <a
-                                    href={bookingSummary.url(
-                                        { reservation: reservation.id },
-                                        { query: { prices: 0 } },
-                                    )}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                />
-                            }
-                        >
-                            <Printer />
-                            Print without prices
-                        </DropdownMenuItem>
-                    )}
+                    <DropdownMenuSub>
+                        <DropdownMenuSubTrigger>
+                            <FileText />
+                            {bookingSummaryTitle}
+                        </DropdownMenuSubTrigger>
+                        <DropdownMenuSubContent>
+                            <DropdownMenuItem
+                                render={
+                                    <a
+                                        href={bookingSummary.url({
+                                            reservation: reservation.id,
+                                        })}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                    />
+                                }
+                            >
+                                <Printer />
+                                Print
+                            </DropdownMenuItem>
+                            {reservation.companyId !== null && (
+                                <DropdownMenuItem
+                                    render={
+                                        <a
+                                            href={bookingSummary.url(
+                                                { reservation: reservation.id },
+                                                { query: { prices: 0 } },
+                                            )}
+                                            target="_blank"
+                                            rel="noreferrer"
+                                        />
+                                    }
+                                >
+                                    <Printer />
+                                    Print without prices
+                                </DropdownMenuItem>
+                            )}
+                            <DropdownMenuItem
+                                render={
+                                    <a
+                                        href={bookingSummaryExcel.url({
+                                            reservation: reservation.id,
+                                        })}
+                                        download
+                                    />
+                                }
+                            >
+                                <FileSpreadsheet />
+                                Download Excel
+                            </DropdownMenuItem>
+                        </DropdownMenuSubContent>
+                    </DropdownMenuSub>
                     {canPrintConfirmationLetter && (
                         <DropdownMenuItem
                             onClick={() => setPrintingLetter(true)}
