@@ -104,8 +104,8 @@ class CollectedTaxRows
             array_keys($taxes),
             $user?->can(PermissionEnum::CompanyManage->value) ? $company->id : null,
             $moveLineIds,
-            $moveLineIds === [] ? null : $companyFolio?->id,
-            $moveLineIds === [] ? null : $companyFolio?->label,
+            $moveLineIds === [] ? null : $companyFolio->id,
+            $moveLineIds === [] ? null : $companyFolio->label,
         );
     }
 
@@ -123,7 +123,7 @@ class CollectedTaxRows
             FolioType::Master => __('Master'),
             FolioType::ThirdParty => $folio->payerCompany->name ?? $folio->payerGuest->full_name ?? __('Third party'),
             FolioType::Unit => __('Unit folio'),
-            FolioType::Event => __('Event folio'),
+            FolioType::Event => __('Activity & event folio'),
         };
     }
 }

@@ -68,7 +68,8 @@ function useReveal<T extends HTMLElement>(
                     target.style.transitionDuration = '0ms';
                     target.style.transitionDelay = '0ms';
                     target.classList.add(...hide);
-                    void target.offsetWidth;
+                    // Force a reflow so the hidden state applies before the transition comes back.
+                    target.getBoundingClientRect();
                     target.style.transitionDuration = '';
                 });
             },

@@ -27,6 +27,7 @@ folios   reservation_id becomes nullable, adds event_id null → events (restric
 - An event runs from `starts_on` to `ends_on`: one day (a lunch) or several (a two-day conference, a wedding with a rehearsal the day before). Each facility booking keeps its own date inside that range.
 - An event has exactly one folio, made with the event (`CreateEvent`). The partial unique index allows one active (not Voided) folio per event.
 - The event folio is a normal folio: the same lines, ledger rules, payments, discounts, Close and invoice. `FolioType` adds **Event**.
+- Staff see the event folio as **Activity & event folio**, in the folio panel, the event page's first tab and breadcrumb, the tax report and Charge to (decided 2026-12-17 for Tanini, who book tours as non-room reservations). It was "Event folio" before. The code keeps the name `event`, and issued documents keep the name they were issued with.
 - The event folio has no units, no routing rules and no night lines. Every charge on it is posted by staff or, later, by a [facility booking](04-facility-bookings.md#posting).
 - The folio's payer is the event's payer. Changing the payer of an event also changes the payer of its Open folio.
 - A folio's activity is logged on its owner, the reservation or the event (`FolioOwner`).
@@ -50,6 +51,7 @@ Front desk sidebar, in the Reservations group after All reservations: **All non-
 
 ```
 Non-room reservations                                             [+ New event]
+ [ All ]  Activities  Facilities                       ← ?tab=activities, ?tab=facilities
 [ e.g. Lim wedding ]   [ All statuses ▾ ]   [ This month ▾ ]
 ────────────────────────────────────────────────────────────────────────────────
 No.             Event                      Payer               Dates          Status     Balance (MYR)
@@ -61,6 +63,9 @@ BSAA-26900010   Sabah Tourism meeting      Sabah Tourism Board 11 Dec         Te
 - Search by number, name or payer. Filters for status and month: **This month** (the default), Next month, Last month, All dates. The month counts from the business date. The month filter keeps events whose dates overlap it.
 - Sorted by the first day, then by number. Paginated on the server, 25 to a page.
 - Balance is the event folio's balance (posted lines only), from one sub-query.
+- **Tabs** (added 2026-12-17, asked by Tanini): **All**, **Activities** and **Facilities** tab links, shown only when the property has both kinds, like the [report's tabs](07-activities.md#facility-bookings-report). An event has no kind of its own, so a tab keeps the events with at least one booking of that kind (`Event::withBookingKind()`). An event with both kinds shows in both tabs; one with no booking shows only in All.
+- Cancelled bookings count, so cancelling the only tour does not move the event out of Activities while its folio still needs a refund.
+- The tab is `?tab=` (`FacilityBookingsTab`, shared with the report); no value or an unknown one is All. The tab links keep the search, status and month, and the filters keep the tab.
 
 ## New event page
 
@@ -68,7 +73,7 @@ BSAA-26900010   Sabah Tourism meeting      Sabah Tourism Board 11 Dec         Te
 
 **Decided 2026-11-23:** a page, not a Dialog. Six fields fit a Dialog under DESIGN.md §5, but the page has [facility booking lines](04-facility-bookings.md) (repeating rows), so it follows the full-page rule.
 
-**Decided 2026-11-23 (later):** the page looks like New reservation. The Event section, then underline tabs (**Facilities**, **Notes**), the facility lines as one table with a header row and a footer, and the guest payer as one guest row like the booker of the booking form. **New guest** is gone: the guest row finds a guest or adds a new one.
+**Decided 2026-11-23 (later):** the page looks like New reservation. The Event section, then underline tabs (**Activities & facilities**, **Notes**; the first was **Facilities** until 2026-12-17), the facility lines as one table with a header row and a footer, and the guest payer as one guest row like the booker of the booking form. **New guest** is gone: the guest row finds a guest or adds a new one.
 
 `?date=Y-m-d&facility={id}` starts both dates on that date and adds one facility line for that facility, at its list price. **+ New event** on the [Timeline's For step](05-timeline-and-report.md#book-from-the-timeline) links here this way. A value that does not parse, or a facility of another property, is ignored.
 
@@ -85,8 +90,8 @@ BSAA-26900010   Sabah Tourism meeting      Sabah Tourism Board 11 Dec         Te
   │   Email, details, MyKad / ID (opens below)    │             Facilities 1,440.00
   └───────────────────────────────────────────────┘             Tax          115.20
                                                                 Total  RM 1,555.20
-  ─ Facilities (2) ─  Notes ─────────────────────
-  Facility bookings
+  ─ Activities & facilities (2) ─  Notes ────────
+  Activities & facilities
   ┌ Facility       │ Date   │ Time          │ Qty │ Price    │   ┐
   │ Riverside Hall │ 12 Dec │ 18:00 – 23:00 │ 1   │ 1,200.00 │ 🗑 │
   │   1,200.00 + SST 96.00                                       │
@@ -116,7 +121,7 @@ BSAA-26900010   Sabah Tourism meeting      Sabah Tourism Board 11 Dec         Te
 
 ### Facility lines
 
-Shown with `facilities.book`. Each line is a [facility booking](04-facility-bookings.md) made with the event: Facility, Date (inside the event's dates, default its first day), Time or Session, Qty and Price (hidden for "Charge by hand"). There is no Charge to: every line goes to the event folio.
+Shown with `facilities.book`, under the heading **Activities & facilities**. Each line is a [facility booking](04-facility-bookings.md) made with the event: Activity or facility (placeholder "Choose an activity or facility"), Date (inside the event's dates, default its first day), Time or Session, Qty and Price (hidden for "Charge by hand"). There is no Charge to: every line goes to the event folio.
 
 - **Quote:** 300 ms after a change, `POST events/quote` (`events.quote`, `events.manage` and `facilities.book`) answers each line, in order, with its price and tax, its refusal, the Tentative hold warning and the places left in each session, and the totals for the rail. The browser calculates nothing. Each line is checked against the bookings already saved and against the earlier lines, counted as saved when the status is Confirmed, so two lines that clash are caught. **Create event** is disabled while a line is refused or not filled in.
 - **Save:** `CreateEvent::withBookings()` creates the event and its folio, then books each line with `BookFacility` in order, in one transaction. The first refused line rolls everything back (the event number included) and comes back as an error on that line (`bookings.{line}.{field}`).
@@ -133,12 +138,12 @@ Event name, Payer (Guest or Company cards, then a guest picker or a company), Da
 Two link tabs with their own routes and pages: **Folio** (`events/show`) and **Bookings** (`events/bookings`). The summary aside shows the payer, phone, dates, event number and notes.
 
 ```
-Events › Lim & Tan wedding dinner › Folio ▾
+Events › Lim & Tan wedding dinner › Activity & event folio ▾
 ‹  Lim & Tan wedding dinner  [Confirmed]                       [⋯ More actions]
    BSAA-26900012 · 11 Dec 2026 – 12 Dec 2026 · Mr Lim Wei Jie
-[▤ Folio] [▦ Bookings]
+[▤ Activity & event folio] [▦ Bookings]
 ┌──────────────────────────────────────────────────────────┬────────────────┐
-│ Event folio · Open                        [Close folio]  │ SUMMARY        │
+│ Activity & event folio · Open             [Close folio]  │ SUMMARY        │
 │ Folio BSAA-26300050                                      │ Payer          │
 │ Charges 9,776.00   Paid 5,000.00   Balance 4,776.00      │ Mr Lim Wei Jie │
 │              [Apply discount] [Record payment] [Post…]   │ Phone          │
@@ -152,23 +157,24 @@ Events › Lim & Tan wedding dinner › Folio ▾
 
 - The **Folio** tab reuses the folio panel of the reservation page (`components/pms/folio/folio-tab.tsx`) with an event owner (`FolioOwner` in `folio-owner.ts`). The panel posts to the event's folio routes.
 - Not on an event folio: routing rules, third-party folios, Move charges, Move credit, the Manual Folio Editor and e-invoice. Post charge has no Folio or Room field.
-- **⋯ More actions**: Edit event, Confirm (Tentative only), **Print {title}** (the [booking summary title](../12-reservations/08-booking-summary.md#settings), "Print proforma invoice" by default), **Print without prices** (company payer only), Cancel event (AlertDialog). The prints show to anyone with `events.view`, on every status. See [Booking summary](#booking-summary).
+- **⋯ More actions**: Edit event, Confirm (Tentative only), a **{title} ›** submenu (the [booking summary title](../12-reservations/08-booking-summary.md#settings), "Proforma invoice ›" by default) with **Print**, **Print without prices** (company payer only) and **Download Excel**, Cancel event (AlertDialog). The submenu shows to anyone with `events.view`, on every status. See [Booking summary](#booking-summary).
 - The **Bookings** tab shows an empty state until the [facility bookings item](04-facility-bookings.md#event-bookings-tab).
 
 ## Booking summary
 
 **Decided 2026-11-23.** The same proforma as the [reservation booking summary](../12-reservations/08-booking-summary.md), for an event. `EventBookingSummary` (`app/Services/Events/`) returns the same `BookingSummaryDocument`, and the PDF uses the same view. It reads the same [Booking summary settings](../12-reservations/08-booking-summary.md#settings) (from 2026-12-02; before, the shared Printing Documents tab).
 
-| Part                | For an event                                                                                                                                                |
-| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Number              | The event number, with "As at {date}, {time}". Nothing is stored.                                                                                           |
-| Strip               | Bill to (company, else the payer guest), Event, Dates, Booked on.                                                                                           |
-| Facilities          | In place of Rooms: one line per booking that is not Cancelled, "14 Oct · Riverside Hall · 18:00–23:00 · 1 item". A Tentative booking ends with "Tentative". |
-| Charges             | The posted lines of the folios that are not Voided, then the bookings not posted yet on Open folios. One list with no group heading.                        |
-| Payments, balance   | As on a reservation.                                                                                                                                        |
-| Stamp               | CANCELLED for a Cancelled event.                                                                                                                            |
-| Cancellation policy | Left out. The property policy is written for rooms.                                                                                                         |
-| Without prices      | `?prices=0`, only for a company payer. A guest payer always gets prices.                                                                                    |
+| Part                | For an event                                                                                                                                                                                                                                                                                                                      |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Number              | The event number, with "As at {date}, {time}". Nothing is stored.                                                                                                                                                                                                                                                                 |
+| Strip               | Bill to (company, else the payer guest), Event, Dates, Booked on.                                                                                                                                                                                                                                                                 |
+| Facilities          | In place of Rooms: one line per booking that is not Cancelled, "14 Oct · Riverside Hall · 18:00–23:00 · 1 item". A Tentative booking ends with "Tentative".                                                                                                                                                                       |
+| Charges             | The posted lines of the folios that are not Voided, then the bookings not posted yet on Open folios. One list with no group heading.                                                                                                                                                                                              |
+| Payments, balance   | As on a reservation.                                                                                                                                                                                                                                                                                                              |
+| Stamp               | CANCELLED for a Cancelled event.                                                                                                                                                                                                                                                                                                  |
+| Cancellation policy | Left out. The property policy is written for rooms.                                                                                                                                                                                                                                                                               |
+| Excel               | **Download Excel** (`events.booking-summary.excel`, `EventController::bookingSummaryExcel`, `events.view`) writes the same document with `BookingSummarySpreadsheet`, as `proforma-invoice-{event number}.xlsx`. See [Excel layout](../12-reservations/08-booking-summary.md#excel-layout). With no rooms, it has no Room column. |
+| Without prices      | `?prices=0`, only for a company payer. A guest payer always gets prices.                                                                                                                                                                                                                                                          |
 
 ## Deposits
 

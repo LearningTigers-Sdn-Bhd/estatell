@@ -19,6 +19,7 @@ use App\Models\User;
 use App\Services\Events\EventBookingSummary;
 use App\Services\Reservations\BookingSummaryDocument;
 use Inertia\Testing\AssertableInertia as Assert;
+use Spatie\SimpleExcel\SimpleExcelReader;
 
 require_once __DIR__.'/../Support/EventSetup.php';
 
@@ -173,4 +174,37 @@ test('the PDF streams inline under the event number with events.view, and anothe
 
     $this->actingAs($clerk)->get($url)->assertForbidden();
     $this->actingAs($setup['owner'])->get(route('events.booking-summary', [$setup['property']->code, $foreign]))->assertNotFound();
+});
+
+test('the Excel download holds the event charges, total, payments and balance, with events.view only', function () {
+    $setup = eventSummarySetup();
+    eventSummaryBooking($setup, $setup['hall'], ['unit_amount' => '5000.00']);
+    Payment::factory()->create([
+        'folio_id' => $setup['folio']->id,
+        'payment_method_id' => PaymentMethod::factory()->create(['property_id' => $setup['property']->id, 'name' => 'Bank transfer'])->id,
+        'amount' => '2000.00',
+        'receipt_number' => 'R-1002',
+    ]);
+    $url = route('events.booking-summary.excel', [$setup['property']->code, $setup['event']]);
+    $viewer = User::factory()->for($setup['property'])->withPermissions([PermissionEnum::EventsView])->create();
+    $clerk = User::factory()->for($setup['property'])->withPermissions([PermissionEnum::ReservationsView])->create();
+    ['property' => $other, 'owner' => $otherOwner] = eventSetup();
+    [$foreign] = makeEvent($other, $otherOwner);
+
+    $response = $this->actingAs($viewer)->get($url)->assertOk();
+    $copy = sys_get_temp_dir().'/'.uniqid('event-summary-').'.xlsx';
+    copy($response->baseResponse->getFile()->getPathname(), $copy);
+    $rows = SimpleExcelReader::create($copy)->noHeaderRow()->getRows()->map(fn (array $row): array => array_values($row))->collect();
+    $amount = fn (string $label): mixed => collect($rows->first(fn (array $row): bool => in_array($label, $row, true)))->last();
+    $currency = eventSummary($setup)->currency->getCurrencyCode();
+
+    expect($response->headers->get('content-disposition'))->toContain('attachment')->toContain('proforma-invoice-'.$setup['event']->number.'.xlsx')
+        ->and($rows[1][0])->toBe('Proforma invoice · '.$setup['event']->number)
+        ->and($rows->flatten()->all())->toContain('Lim–Tan wedding')->not->toContain('Room')
+        ->and($amount('Total '.$currency))->toEqual(5000)
+        ->and($amount('Bank transfer'))->toEqual(-2000)
+        ->and($amount('Balance due '.$currency))->toEqual(3000);
+
+    $this->actingAs($clerk)->get($url)->assertForbidden();
+    $this->actingAs($setup['owner'])->get(route('events.booking-summary.excel', [$setup['property']->code, $foreign]))->assertNotFound();
 });

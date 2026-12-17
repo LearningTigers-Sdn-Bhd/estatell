@@ -42,7 +42,15 @@ class SavePosComboSlots
             foreach ($slots as $slot) {
                 $name = trim($slot['name']);
 
-                if ($name === '' || mb_strlen($name) > 80 || $slot['min'] < 0 || $slot['max'] < max(1, $slot['min']) || $slot['max'] > 20 || $slot['options'] === [] || count($slot['options']) < $slot['min']) {
+                $min = $slot['min'];
+                $max = $slot['max'];
+                $optionCount = count($slot['options']);
+
+                if ($name === '' || mb_strlen($name) > 80 || $optionCount === 0) {
+                    return PosActionResult::refused('combo_invalid');
+                }
+
+                if ($min < 0 || $max < max(1, $min) || $max > 20 || $optionCount < $min) {
                     return PosActionResult::refused('combo_invalid');
                 }
 

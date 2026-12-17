@@ -39,6 +39,9 @@ type Props = {
     facilityOptions: App.Data.Facilities.FacilityFilterOptionData[];
     statuses: string[];
     statusOptions: MultiComboboxOption[];
+    /** Whose bookings show: `room`, `event` (non-room) or `''` for both. */
+    bookingOwner: string;
+    bookingOwnerOptions: EnumOption[];
 };
 
 const TITLE = 'Activities & facilities';

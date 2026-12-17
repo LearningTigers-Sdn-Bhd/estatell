@@ -32,10 +32,10 @@ enum BookingSummaryTitle: string
         };
     }
 
-    /** The PDF file name: "proforma-invoice-WA1-0142.pdf". */
-    public function fileName(string $reference): string
+    /** The file name: "proforma-invoice-WA1-0142.pdf", or ".xlsx" for the Excel download. */
+    public function fileName(string $reference, string $extension = 'pdf'): string
     {
-        return Str::slug($this->label()).'-'.$reference.'.pdf';
+        return Str::slug($this->label()).'-'.$reference.'.'.$extension;
     }
 
     /**

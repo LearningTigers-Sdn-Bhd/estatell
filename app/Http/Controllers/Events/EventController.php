@@ -14,6 +14,7 @@ use App\Data\Facilities\FacilityBookingRowData;
 use App\Data\Facilities\FacilityOptionData;
 use App\Data\Property\CurrencyData;
 use App\Enums\EventStatus;
+use App\Enums\FacilityBookingsTab;
 use App\Enums\FacilityBookingStatus;
 use App\Enums\Gender;
 use App\Enums\IdentityDocumentType;
@@ -45,6 +46,7 @@ use App\Services\Packages\TourOptions;
 use App\Services\Platform\Impersonation;
 use App\Services\Property\PrintedPdf;
 use App\Services\Property\PropertyToday;
+use App\Services\Reservations\BookingSummarySpreadsheet;
 use App\Services\Reservations\ReservationFormOptions;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -53,6 +55,7 @@ use Illuminate\Http\Response as PdfResponse;
 use Inertia\Inertia;
 use Inertia\Response;
 use Spatie\LaravelData\PaginatedDataCollection;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /**
  * The Events list, New event, the event page and its status actions. See
@@ -60,22 +63,58 @@ use Spatie\LaravelData\PaginatedDataCollection;
  */
 class EventController extends Controller
 {
+    /**
+     * Non-room reservations. `?tab` (All, Activities, Facilities) keeps the events with a booking of that kind; the tab
+     * links show only when the property has both kinds. See docs/33-facilities/03-events-and-event-folios.md#events-list-index.
+     */
     public function index(Request $request, Property $property, EventDirectory $directory): Response
     {
         $user = $request->user();
+        $tab = FacilityBookingsTab::tryFrom($request->string('tab')->toString()) ?? FacilityBookingsTab::All;
+        $filters = [
+            'search' => $request->string('filter.search')->toString(),
+            'status' => $request->string('filter.status')->toString(),
+            'period' => $directory->period($request),
+        ];
 
         return Inertia::render('events/index', [
-            'events' => EventRowData::collect($directory->paginate($property, $request), PaginatedDataCollection::class),
-            'filters' => [
-                'search' => $request->string('filter.search')->toString(),
-                'status' => $request->string('filter.status')->toString(),
-                'period' => $directory->period($request),
-            ],
+            'events' => EventRowData::collect($directory->paginate($property, $request, $tab->kind()), PaginatedDataCollection::class),
+            'filters' => $filters,
+            'tab' => $tab->value,
+            'tabs' => $this->listTabs($property, $filters),
             'statuses' => EventStatus::options(),
             'periods' => $directory->periodOptions(),
             'canManage' => $user->can(PermissionEnum::EventsManage->value),
             'currency' => CurrencyData::forProperty($property),
         ]);
+    }
+
+    /**
+     * The All, Activities and Facilities tab links of the list, keeping the search, status and date. Empty when the
+     * property has only one kind.
+     *
+     * @param  array{search: string, status: string, period: string}  $filters
+     * @return list<array{value: string, label: string, href: string}>
+     */
+    private function listTabs(Property $property, array $filters): array
+    {
+        if (Facility::query()->where('property_id', $property->id)->distinct()->count('kind') < 2) {
+            return [];
+        }
+
+        return array_map(fn (FacilityBookingsTab $tab): array => [
+            'value' => $tab->value,
+            'label' => $tab->label(),
+            'href' => route('events.index', array_filter([
+                'property' => $property->code,
+                'tab' => $tab === FacilityBookingsTab::All ? null : $tab->value,
+                'filter' => array_filter([
+                    'search' => $filters['search'],
+                    'status' => $filters['status'],
+                    'period' => $filters['period'] === EventDirectory::DEFAULT_PERIOD ? null : $filters['period'],
+                ]),
+            ]), absolute: false),
+        ], FacilityBookingsTab::cases());
     }
 
     /**
@@ -192,6 +231,17 @@ class EventController extends Controller
         return $printedPdf->make($property, 'pdf.booking-summary', [
             'summary' => $summary->for($property, $event, $request->boolean('prices', true)),
         ])->stream($property->bookingSummarySetting->title->fileName($event->number));
+    }
+
+    /**
+     * The event's booking summary as an Excel download, always with prices. It writes the same document as the PDF.
+     * See docs/12-reservations/08-booking-summary.md#excel-layout.
+     */
+    public function bookingSummaryExcel(Property $property, Event $event, EventBookingSummary $summary, BookingSummarySpreadsheet $spreadsheet): BinaryFileResponse
+    {
+        return response()
+            ->download($spreadsheet->write($property->name, $summary->for($property, $event)), $property->bookingSummarySetting->title->fileName($event->number, 'xlsx'))
+            ->deleteFileAfterSend();
     }
 
     /**

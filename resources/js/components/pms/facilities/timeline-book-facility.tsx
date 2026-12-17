@@ -270,7 +270,7 @@ export function TimelineBookFacility({
                     id: chosenEvent.id,
                     startsOn: chosenEvent.startsOn,
                     endsOn: chosenEvent.endsOn,
-                    chargeTo: `Event folio · ${chosenEvent.payerName}`,
+                    chargeTo: `Activity & event folio · ${chosenEvent.payerName}`,
                 },
                 label: `${chosenEvent.name} · ${chosenEvent.number}`,
                 facilities: events.facilities,

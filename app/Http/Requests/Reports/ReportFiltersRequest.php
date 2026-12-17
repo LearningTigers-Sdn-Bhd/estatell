@@ -5,6 +5,7 @@ namespace App\Http\Requests\Reports;
 use App\Data\Reports\ReportFilters;
 use App\Data\Reservations\ReservationListFiltersData;
 use App\Enums\ChargeBucket;
+use App\Enums\FacilityBookingOwner;
 use App\Enums\FacilityBookingsTab;
 use App\Enums\FacilityBookingStatus;
 use App\Enums\FacilityKind;
@@ -44,7 +45,8 @@ use LogicException;
  * A report with a Boat not set filter (`ReportKey::hasBoatNotSetFilter()`, Arrivals and Departures) also takes `no_boat`
  * (1 for the units with no boat trip in their direction). It applies only when the property uses boats.
  * A report with facility filters (`ReportKey::hasFacilityFilters()`, Facility bookings) also takes `facilities` (facility
- * ids, comma separated) and `statuses` (`FacilityBookingStatus` values, comma separated). Unknown values are dropped.
+ * ids, comma separated), `statuses` (`FacilityBookingStatus` values, comma separated) and `owner` (a
+ * `FacilityBookingOwner`: room or event). Unknown values are dropped.
  * Reservations also reads the reservations list filters and sort (`filter[...]`, `sort`), like the list page.
  * The report is the `{report}` route parameter, or the slug after `reports.` in the route name. On a `TabbedReport`
  * page it is the report of the `?tab` (the first tab when the value is not a tab).
@@ -89,6 +91,7 @@ class ReportFiltersRequest extends FormRequest
             ...($this->reportKey()->hasFacilityFilters() ? [
                 'facilities' => ['nullable', 'string', 'max:500'],
                 'statuses' => ['nullable', 'string', 'max:100'],
+                'owner' => ['nullable', 'string', 'max:20'],
             ] : []),
             ...($groups === [] ? [] : ['group' => ['nullable', Rule::in(array_map(fn (ReportGroup $group): string => $group->value, $groups))]]),
         ];
@@ -163,7 +166,7 @@ class ReportFiltersRequest extends FormRequest
             $date = $this->input('date');
             $date = is_string($date) && $date !== '' ? $date : $this->businessDate();
 
-            return new ReportFilters(from: $date, to: $date, group: $this->group(), code: $this->code(), staff: $this->staff(), refundsOnly: $this->refundsOnly(), dateBasis: $this->dateBasis(), foreignOnly: $this->foreignOnly(), direction: $this->direction(), bucket: $this->bucket(), search: $this->search(), bothDirections: $this->bothDirections(), boatNotSet: $this->boatNotSet(), boatGroup: $this->boatGroup(), facilityIds: $this->facilityIds(), facilityStatuses: $this->facilityStatuses(), facilityKind: $this->facilityKind(), reservationList: $this->reservationList());
+            return new ReportFilters(from: $date, to: $date, group: $this->group(), code: $this->code(), staff: $this->staff(), refundsOnly: $this->refundsOnly(), dateBasis: $this->dateBasis(), foreignOnly: $this->foreignOnly(), direction: $this->direction(), bucket: $this->bucket(), search: $this->search(), bothDirections: $this->bothDirections(), boatNotSet: $this->boatNotSet(), boatGroup: $this->boatGroup(), facilityIds: $this->facilityIds(), facilityStatuses: $this->facilityStatuses(), facilityKind: $this->facilityKind(), facilityBookingOwner: $this->facilityBookingOwner(), reservationList: $this->reservationList());
         }
 
         $from = $this->input('from');
@@ -185,7 +188,7 @@ class ReportFiltersRequest extends FormRequest
             $default = Date::parse($default)->addDays($forwardDays - 1)->toDateString();
         }
 
-        return new ReportFilters(from: $from ?? $to ?? $defaultFrom, to: $to ?? $from ?? $default, group: $this->group(), code: $this->code(), staff: $this->staff(), refundsOnly: $this->refundsOnly(), dateBasis: $this->dateBasis(), foreignOnly: $this->foreignOnly(), direction: $this->direction(), bucket: $this->bucket(), search: $this->search(), bothDirections: $this->bothDirections(), boatNotSet: $this->boatNotSet(), boatGroup: $this->boatGroup(), facilityIds: $this->facilityIds(), facilityStatuses: $this->facilityStatuses(), facilityKind: $this->facilityKind(), reservationList: $this->reservationList());
+        return new ReportFilters(from: $from ?? $to ?? $defaultFrom, to: $to ?? $from ?? $default, group: $this->group(), code: $this->code(), staff: $this->staff(), refundsOnly: $this->refundsOnly(), dateBasis: $this->dateBasis(), foreignOnly: $this->foreignOnly(), direction: $this->direction(), bucket: $this->bucket(), search: $this->search(), bothDirections: $this->bothDirections(), boatNotSet: $this->boatNotSet(), boatGroup: $this->boatGroup(), facilityIds: $this->facilityIds(), facilityStatuses: $this->facilityStatuses(), facilityKind: $this->facilityKind(), facilityBookingOwner: $this->facilityBookingOwner(), reservationList: $this->reservationList());
     }
 
     /**
@@ -246,6 +249,19 @@ class ReportFiltersRequest extends FormRequest
         }
 
         return FacilityBookingsTab::tryFrom($this->string('tab')->toString())?->kind();
+    }
+
+    /**
+     * Whose bookings Facility bookings keeps, from `owner`: `room` (room reservations) or `event` (non-room
+     * reservations), or null for both.
+     */
+    private function facilityBookingOwner(): ?FacilityBookingOwner
+    {
+        if (! $this->reportKey()->hasFacilityFilters()) {
+            return null;
+        }
+
+        return FacilityBookingOwner::tryFrom($this->string('owner')->toString());
     }
 
     /**

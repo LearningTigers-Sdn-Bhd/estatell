@@ -284,7 +284,7 @@ class FolioStatement
             FolioType::Master => __('Master'),
             FolioType::Unit => __('Unit :unit', ['unit' => $labels[$folio->reservation_unit_id] ?? '—']),
             FolioType::ThirdParty => __('Third party'),
-            FolioType::Event => __('Event folio'),
+            FolioType::Event => __('Activity & event folio'),
         };
     }
 
@@ -438,7 +438,7 @@ class FolioStatement
             && $this->reportableLines->gross($folio)->isPositive();
         $buyer = $folio !== null ? BuyerResolver::forFolio($folio, $property) : null;
         $rejected = $canSubmitEInvoice && $latestSubmission?->status === EInvoiceStatus::Invalid ? $latestSubmission : null;
-        if ($rejected !== null && $buyer !== null) {
+        if ($rejected !== null) {
             // Start the correction from what LHDN rejected, not from the profile again.
             $buyer = array_merge($buyer, array_filter($rejected->buyer_snapshot ?? [], fn (mixed $value): bool => $value !== null));
         }
