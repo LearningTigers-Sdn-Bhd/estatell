@@ -147,6 +147,9 @@ class FacilityBookingsReport implements HasSections, Report
             stayTo: $event !== null ? $event->ends_on->toDateString() : $liveUnits->max(fn (ReservationUnit $unit): string => $unit->departure_date->toDateString()),
             inHouse: $liveUnits->contains(fn (ReservationUnit $unit): bool => $unit->status === UnitStatus::CheckedIn),
             eventNotes: $event === null || blank($event->notes) ? null : $event->notes,
+            guide: $slotCrew?->guide?->name,
+            boatman: $slotCrew?->boatman?->name,
+            boat: $slotCrew?->boat?->name,
         );
     }
 }

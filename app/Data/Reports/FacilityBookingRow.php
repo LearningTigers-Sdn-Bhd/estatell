@@ -10,7 +10,8 @@ use Spatie\LaravelData\Data;
  * One row of the Facility bookings report: one booking. The property names are the column keys of
  * `ReportKey::FacilityBookings`. `key` is the booking id, `date` is `Y-m-d` and `time` is "20:00–22:00". `owner` is the
  * event name or the reservation's booker, `ref` the event number, or the reservation's rooms (its reference when no
- * room is set). `amount` is the price before tax, null when charged by hand. `section` groups the rows of one facility,
+ * room is set). `guide`, `boatman` and `boat` are the crew of the booking's session, null when none is picked.
+ * `amount` is the price before tax, null when charged by hand. `section` groups the rows of one facility,
  * date and time, and `capacity` and `unit` give its subtotal. `party` is everyone in the reservation's live rooms
  * (`GuestParty`); an event has none. `package` is the reservation's Package remark, and `reservationId` and `eventId`
  * name the owner; none of the three is a column, the Session Sheet uses them. So are the rest after them: `reference` is
@@ -53,6 +54,9 @@ class FacilityBookingRow extends Data implements ReportRow
         public ?string $stayTo = null,
         public bool $inHouse = false,
         public ?string $eventNotes = null,
+        public ?string $guide = null,
+        public ?string $boatman = null,
+        public ?string $boat = null,
     ) {}
 
     /**
@@ -64,6 +68,9 @@ class FacilityBookingRow extends Data implements ReportRow
             'date' => CarbonImmutable::parse($this->date)->format('j M Y'),
             'time' => $this->time,
             'facility' => $this->facility,
+            'guide' => $this->guide ?? '',
+            'boatman' => $this->boatman ?? '',
+            'boat' => $this->boat ?? '',
             'owner' => $this->owner,
             'party' => $this->party ?? '',
             'ref' => $this->ref,
@@ -86,6 +93,9 @@ class FacilityBookingRow extends Data implements ReportRow
             'date' => $this->date,
             'time' => $this->time,
             'facility' => $this->facility,
+            'guide' => $this->guide ?? '',
+            'boatman' => $this->boatman ?? '',
+            'boat' => $this->boat ?? '',
             'owner' => $this->owner,
             'party' => $this->party ?? '',
             'ref' => $this->ref,

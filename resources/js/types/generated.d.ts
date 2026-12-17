@@ -6073,6 +6073,9 @@ stayFrom: string | null,
 stayTo: string | null,
 inHouse: boolean,
 eventNotes: string | null,
+guide: string | null,
+boatman: string | null,
+boat: string | null,
 };
 export type FolioLedgerRow = {
 key: number,
@@ -6364,6 +6367,7 @@ money: boolean,
 transportMode: App.Enums.TransportMode | null,
 joinsSavedLayouts: boolean,
 splitsSellUnits: boolean,
+activityCrew: boolean,
 };
 export type ReportFilters = {
 from: string,

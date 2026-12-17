@@ -7,6 +7,9 @@ use App\Enums\RemarkKind;
 use App\Enums\ReportKey;
 use App\Enums\UnitStatus;
 use App\Features\Facilities;
+use App\Models\FacilityBoat;
+use App\Models\FacilityGuide;
+use App\Models\FacilitySlotCrew;
 use App\Models\Guest;
 use App\Models\ReservationRemark;
 use App\Models\ReservationUnit;
@@ -188,4 +191,45 @@ test('the participant list names everyone in the booking\'s live rooms, with nat
 
     expect($rows[$guest->id]->cells()['party'])->toBe('Hannah Müller (DE, 34) · Mia Müller (DE, 7) · +1 not named')
         ->and($rows[$group->id]->cells()['party'])->toBe('');
+});
+
+test('the guide, boatman and boat of each session show in their own columns, on screen and in the spreadsheet', function () {
+    $setup = facilityReportSetup();
+    $setup['walk']->update(['needs_guide' => true, 'needs_boat' => true]);
+    $crew = new FacilitySlotCrew([
+        'facility_id' => $setup['walk']->id,
+        'slot_date' => '2026-10-15',
+        'starts_at' => '20:00:00',
+        'ends_at' => '22:00:00',
+        'facility_guide_id' => FacilityGuide::factory()->for($setup['property'])->create(['name' => 'Jamil'])->id,
+        'facility_boatman_id' => FacilityGuide::factory()->for($setup['property'])->create(['name' => 'Rosli'])->id,
+        'facility_boat_id' => FacilityBoat::factory()->for($setup['property'])->create(['name' => 'Kingfisher'])->id,
+    ]);
+    $crew->forceFill(['property_id' => $setup['property']->id])->save();
+    $walk = facilityReportBooking($setup, $setup['walk'], false);
+    $hall = facilityReportBooking($setup, $setup['hall'], true, ['starts_at' => '18:00', 'ends_at' => '23:00']);
+
+    $rows = collect(ReportKey::FacilityBookings->report()->rows($setup['property'], new ReportFilters('2026-10-15', '2026-10-15')))->keyBy('key');
+    $response = $this->actingAs($setup['owner'])->post("/p/{$setup['property']->code}/reports/facility-bookings/spreadsheet", [
+        'from' => '2026-10-15',
+        'to' => '2026-10-15',
+        'format' => 'csv',
+    ])->assertOk();
+    $csv = array_map('str_getcsv', array_values(array_filter(explode("\n", ltrim($response->streamedContent(), "\xEF\xBB\xBF")))));
+
+    expect(array_intersect_key($rows[$walk->id]->cells(), array_flip(['guide', 'boatman', 'boat'])))->toBe(['guide' => 'Jamil', 'boatman' => 'Rosli', 'boat' => 'Kingfisher'])
+        ->and(array_intersect_key($rows[$hall->id]->cells(), array_flip(['guide', 'boatman', 'boat'])))->toBe(['guide' => '', 'boatman' => '', 'boat' => ''])
+        ->and(array_slice($csv[0], 2, 4))->toBe(['Facility', 'Guide', 'Boatman', 'Boat'])
+        ->and(array_slice($csv[1], 2, 4))->toBe(['Night Walk', 'Jamil', 'Rosli', 'Kingfisher']);
+});
+
+test('a property with no activity that needs a guide or a boat has no crew columns', function () {
+    $setup = facilityReportSetup();
+    $keys = fn (): array => array_column(ReportKey::FacilityBookings->columnsFor($setup['property']), 'key');
+
+    expect($keys())->not->toContain('guide', 'boatman', 'boat');
+
+    $setup['walk']->update(['needs_boat' => true]);
+
+    expect($keys())->toContain('guide', 'boatman', 'boat');
 });
