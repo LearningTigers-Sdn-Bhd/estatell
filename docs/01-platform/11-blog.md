@@ -207,6 +207,44 @@ Both live in the editor header's ⋯ menu, above Delete post: **Import .md file*
 - Each post teaches first. At most one sentence at the end names Estatell and links to one service page. No prices, fees, statistics or claims about automatic rates.
 - `tests/Feature/Seeders/BlogPostSeederTest.php` checks every file against the Details tab rules and allows only `/services/{slug}` links.
 
+## Writing guide
+
+A post must be easy to read and worth reading. The reader is one person: the owner or manager of a small property in Malaysia, with little time. Aim for 700 to 900 words.
+
+**Shape**
+
+1. Open with a real scene or problem, not a definition.
+2. Answer the main question in the first few sentences, so a reader, Google or an AI tool can quote it.
+3. Show how to do it by hand before software is mentioned.
+4. End with a short takeaway: one thing to do today.
+
+**Voice**
+
+- Talk to the reader as "you". Use plain words, and explain a new term once.
+- Mix short and longer sentences. Many short ones in a row sound like a manual.
+- Use local details: a late ferry to Langkawi, a MyKad photo, RM, WhatsApp.
+- Have an opinion. "Skip the app. Use a PIN" beats "both have benefits".
+- Write headings that make people curious: "What breaks at 2 am", not "Common challenges".
+- Use lists and tables for steps, checklists and comparisons. Write the rest as text.
+
+| Flat                                                           | Better                                                                                                  |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| Self check-in allows guests to enter the property at any time. | It's 1:10 am. Your guest's flight was late, their phone is at 6%, and your front desk closed at eleven. |
+
+**Search**
+
+- One main keyword per post. Use it in the title, the opening and one heading, only where it reads naturally.
+- Each post answers its own question. Check the existing posts first, so two posts do not compete.
+
+**Honesty**
+
+- Scenes are examples. Never present one as a real customer or a real hotel.
+- Do not make up numbers. Example amounts in RM are fine when they are clearly examples.
+- For law or tax, link to the official source, say when it was checked, and send the reader to the authority or their adviser for their own case.
+- Estatell comes last: the one-sentence rule in [Starter posts](#starter-posts) applies.
+
+**Last check:** read the post out loud. Rewrite what sounds like a brochure or a manual, and cut any sentence that could be on any hotel software blog.
+
 ## Build plan
 
 | #   | Commit                                                             | Status           |
