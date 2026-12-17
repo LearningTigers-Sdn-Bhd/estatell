@@ -43,13 +43,14 @@ export function Channels() {
 .channels-strip:hover .channels-track { animation-play-state: paused; }
 .channels-numeral { color: transparent; -webkit-text-stroke: 1px color-mix(in oklch, var(--color-foreground) 22%, transparent); transition: color .3s, -webkit-text-stroke-color .3s; }
 .channels-benefit:hover .channels-numeral { color: var(--color-primary); -webkit-text-stroke-color: var(--color-primary); }
+.dark .channels-benefit:hover .channels-numeral { color: var(--chart-1); -webkit-text-stroke-color: var(--chart-1); }
 @keyframes channels-marquee { to { transform: translateX(-50%); } }
 @media (max-width: 639px) { .channels-track { animation-duration: 26s; } }
 @media (prefers-reduced-motion: reduce) { .channels-track { animation: none; } .channels-strip { mask-image: none; } }
 `}</style>
             <section
                 id="channels"
-                className="scroll-mt-24 border-y border-border bg-muted pt-10 pb-12 sm:pt-14 sm:pb-16 lg:pt-16"
+                className="scroll-mt-24 border-y border-border bg-muted pt-10 pb-12 sm:pt-14 sm:pb-16 lg:pt-16 dark:bg-background"
             >
                 <Container>
                     <div
@@ -98,7 +99,7 @@ export function Channels() {
                                         src={ota.src}
                                         alt={isCopy ? '' : ota.name}
                                         loading="lazy"
-                                        className="max-h-5.5 w-auto max-w-20 object-contain opacity-55 mix-blend-multiply grayscale transition duration-300 group-hover/ota:-translate-y-1.5 group-hover/ota:opacity-100 group-hover/ota:grayscale-0 sm:max-h-7 sm:max-w-24"
+                                        className="max-h-7.5 w-auto max-w-24 rounded-md object-contain px-1.5 py-1 transition duration-300 group-hover/ota:-translate-y-1.5 motion-reduce:transition-none sm:max-h-9 sm:max-w-28 dark:mix-blend-screen dark:hue-rotate-180 dark:invert dark:saturate-130"
                                     />
                                     <span className="absolute bottom-1.5 flex translate-y-1 items-center gap-1.5 text-xs text-foreground/70 opacity-0 transition duration-300 group-hover/ota:translate-y-0 group-hover/ota:opacity-100 sm:bottom-3">
                                         <span className="size-1.5 rounded-full bg-primary ring-3 ring-primary/15" />
@@ -138,7 +139,7 @@ export function Channels() {
                             {benefits.map((benefit, i) => (
                                 <li
                                     key={benefit.title}
-                                    className="channels-benefit flex gap-4 rounded-2xl border border-border bg-background p-5 transition-transform duration-300 hover:-translate-y-1 sm:flex-col sm:gap-0 sm:p-6 lg:p-7"
+                                    className="channels-benefit flex gap-4 rounded-2xl border border-border bg-background p-5 transition-transform duration-300 hover:-translate-y-1 sm:flex-col sm:gap-0 sm:p-6 lg:p-7 dark:bg-card"
                                 >
                                     <span
                                         aria-hidden="true"

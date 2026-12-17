@@ -59,7 +59,10 @@ export function Platform() {
     const sectionRef = useScrollReveal();
 
     return (
-        <section id="platform" className="scroll-mt-24 py-10 sm:py-14 lg:py-16">
+        <section
+            id="platform"
+            className="scroll-mt-24 py-10 sm:py-14 lg:py-16 dark:relative dark:-mt-8 dark:rounded-t-4xl dark:border-t dark:border-border dark:bg-card"
+        >
             <Container>
                 <div
                     ref={sectionRef}

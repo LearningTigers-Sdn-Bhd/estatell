@@ -819,39 +819,41 @@ function PhoneFlow({ id }: { id: string }) {
 }
 
 const STYLES = `
+.cf-flow { --cf-ink: var(--color-foreground); --cf-grid: .35; }
+.dark .cf-flow { --cf-ink: color-mix(in oklch, var(--color-foreground) 55%, var(--color-background)); --cf-grid: .15; }
 .cf-flow[data-started="false"] * { animation-play-state: paused; }
-.cf-flow polygon, .cf-flow .cf-thin, .cf-flow .cf-key { stroke: var(--color-foreground); stroke-linejoin: round; }
+.cf-flow polygon, .cf-flow .cf-thin, .cf-flow .cf-key { stroke: var(--cf-ink); stroke-linejoin: round; }
 .cf-flow polygon { stroke-width: 1.1; }
 .cf-plain .cf-t { fill: var(--color-background); }
-.cf-plain .cf-l { fill: color-mix(in oklch, var(--color-foreground) 5%, var(--color-background)); }
-.cf-plain .cf-r { fill: color-mix(in oklch, var(--color-foreground) 13%, var(--color-background)); }
+.cf-plain .cf-l { fill: color-mix(in oklch, var(--cf-ink) 5%, var(--color-background)); }
+.cf-plain .cf-r { fill: color-mix(in oklch, var(--cf-ink) 13%, var(--color-background)); }
 .cf-accent .cf-t { fill: var(--color-primary); }
-.cf-accent .cf-l { fill: color-mix(in oklch, var(--color-primary) 88%, var(--color-foreground)); }
-.cf-accent .cf-r { fill: color-mix(in oklch, var(--color-primary) 74%, var(--color-foreground)); }
-.cf-flow .cf-win { fill: color-mix(in oklch, var(--color-foreground) 3%, var(--color-background)); stroke-width: .7; }
+.cf-accent .cf-l { fill: color-mix(in oklch, var(--color-primary) 88%, var(--cf-ink)); }
+.cf-accent .cf-r { fill: color-mix(in oklch, var(--color-primary) 74%, var(--cf-ink)); }
+.cf-flow .cf-win { fill: color-mix(in oklch, var(--cf-ink) 3%, var(--color-background)); stroke-width: .7; }
 .cf-flow .cf-sold { fill: var(--color-primary); stroke-width: 1.1; opacity: 0; animation: cf-sold 6s infinite; }
 .cf-live { animation: cf-light 4.5s infinite; }
 .cf-d2 { animation-delay: 1.5s; }
 .cf-d3 { animation-delay: 3s; }
 .cf-thin { fill: none; stroke-width: .8; }
 .cf-key { fill: none; stroke-width: .6; }
-.cf-ink { fill: var(--color-foreground); }
+.cf-ink { fill: var(--cf-ink); }
 .cf-packet { fill: var(--color-primary); }
 .cf-sign { fill: var(--color-primary-foreground); font-weight: 700; }
-.cf-grid path { fill: none; stroke: var(--color-foreground); stroke-width: .4; opacity: .35; }
-.cf-wire { fill: none; stroke: var(--color-foreground); stroke-width: 1.1; }
+.cf-grid path { fill: none; stroke: var(--cf-ink); stroke-width: .4; opacity: var(--cf-grid); }
+.cf-wire { fill: none; stroke: var(--cf-ink); stroke-width: 1.1; }
 .cf-sync { stroke: var(--color-primary); stroke-dasharray: 4 5; animation: cf-dash 1.2s linear infinite; }
-.cf-arrowhead { fill: none; stroke: var(--color-foreground); stroke-width: 1.4; stroke-linejoin: round; }
+.cf-arrowhead { fill: none; stroke: var(--cf-ink); stroke-width: 1.4; stroke-linejoin: round; }
 .cf-ring { fill: none; stroke: var(--color-primary); stroke-width: 1.2; stroke-dasharray: 3 7; animation: cf-spin 6s linear infinite; }
-.cf-floor-text { fill: color-mix(in oklch, var(--color-foreground) 70%, transparent); font-weight: 500; }
+.cf-floor-text { fill: color-mix(in oklch, var(--cf-ink) 70%, transparent); font-weight: 500; }
 .cf-leader { fill: none; stroke: var(--color-primary); stroke-width: 1; stroke-dasharray: 3 4; opacity: .8; }
 .cf-leader-dot { fill: var(--color-muted); stroke: var(--color-primary); stroke-width: 1.2; }
 .cf-tick { stroke: var(--color-primary); stroke-width: 1; }
-.cf-chip rect { fill: var(--color-background); stroke: var(--color-foreground); stroke-width: .9; }
+.cf-chip rect { fill: var(--color-background); stroke: var(--cf-ink); stroke-width: .9; }
 .cf-chip text { fill: var(--color-foreground); }
 .cf-chip-green rect { fill: var(--color-primary); stroke: var(--color-primary); }
 .cf-chip-green text { fill: var(--color-primary-foreground); }
-@keyframes cf-light { 0%, 55%, 100% { fill: color-mix(in oklch, var(--color-foreground) 3%, var(--color-background)); } 62%, 85% { fill: var(--color-primary); } }
+@keyframes cf-light { 0%, 55%, 100% { fill: color-mix(in oklch, var(--cf-ink) 3%, var(--color-background)); } 62%, 85% { fill: var(--color-primary); } }
 @keyframes cf-sold { 0%, 58% { opacity: 0; } 64%, 92% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes cf-dash { to { stroke-dashoffset: -18; } }
 @keyframes cf-spin { to { stroke-dashoffset: -100; } }

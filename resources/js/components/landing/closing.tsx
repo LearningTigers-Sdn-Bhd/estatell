@@ -57,7 +57,7 @@ export function Closing() {
             <section
                 id="contact"
                 aria-labelledby="contact-heading"
-                className="grid scroll-mt-24 bg-muted text-foreground md:grid-cols-[1.15fr_0.85fr]"
+                className="grid scroll-mt-24 bg-muted text-foreground md:grid-cols-[1.15fr_0.85fr] dark:bg-card"
             >
                 <div className="flex flex-col justify-center px-5 py-14 sm:px-8 md:py-20 lg:px-12 lg:py-28">
                     <div ref={copyRef}>
@@ -67,7 +67,9 @@ export function Closing() {
                         >
                             Less OTA.
                             <br />
-                            <span className="text-primary">More direct.</span>
+                            <span className="text-primary dark:text-chart-1">
+                                More direct.
+                            </span>
                         </h2>
                         <p className="mt-6 max-w-md text-base leading-relaxed text-foreground/75 lg:mt-8">
                             Lower your OTA dependency. Grow your net revenue
@@ -79,7 +81,7 @@ export function Closing() {
                                 href="https://estatell.com/register"
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="inline-flex min-h-14 w-full items-center justify-center gap-8 rounded-full bg-primary px-7 py-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-foreground hover:text-background motion-reduce:transition-none sm:w-auto"
+                                className="inline-flex min-h-14 w-full items-center justify-center gap-8 rounded-full bg-primary px-7 py-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-foreground hover:text-background motion-reduce:transition-none sm:w-auto dark:bg-chart-1 dark:text-background dark:hover:bg-foreground"
                             >
                                 Register today
                                 <span className="sr-only">
@@ -95,7 +97,7 @@ export function Closing() {
                                 href={whatsappUrl}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="inline-flex min-h-12 w-full items-center justify-center gap-3 px-1 py-3 text-sm font-medium underline decoration-foreground/25 underline-offset-8 transition-colors hover:text-primary hover:decoration-primary motion-reduce:transition-none sm:w-auto"
+                                className="inline-flex min-h-12 w-full items-center justify-center gap-3 px-1 py-3 text-sm font-medium underline decoration-foreground/25 underline-offset-8 transition-colors hover:text-primary hover:decoration-primary motion-reduce:transition-none sm:w-auto dark:hover:text-chart-1 dark:hover:decoration-chart-1"
                             >
                                 <MessageCircle
                                     className="size-4"
