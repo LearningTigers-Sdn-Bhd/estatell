@@ -284,7 +284,7 @@ A Sheet from the right (`sm:max-w-3xl`), opened from a week card or the Day view
 
 ## Book Sheet
 
-The Book Sheet keeps one flow. Its title is **Book activity or facility**, and the field label is **Activity or facility** (decided 2026-12-01). The picker groups the options, Activities first, each group in settings order. `FacilityOptionData` sends each option's `kind`; `facilityPickerOptions` groups them in the browser.
+The Book Sheet keeps one flow. Its title is **Book activity or facility**, and the field label is **Activity or facility** (decided 2026-12-01). The picker groups the options, Activities first, each group in settings order. `FacilityOptionData` sends each option's `kind`; `facilityPickerOptions` groups them in the browser. The picker is `FacilitySelect` (added 2026-12-17, asked for by Tanini): type to filter by name, the headings stay, each option shows its capacity, and the first match is highlighted so Enter picks it. The New event lines use it too.
 
 ```
  Activity or facility
