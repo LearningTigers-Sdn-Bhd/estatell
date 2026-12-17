@@ -20,6 +20,15 @@ test('seeds three categories with their published posts', function () {
         ->and(BlogPost::query()->latest('published_at')->limit(3)->pluck('blog_category_id')->unique())->toHaveCount(3);
 });
 
+test('saves the keywords of a post file in order', function () {
+    $this->seed(BlogPostSeeder::class);
+
+    $post = BlogPost::query()->where('slug', 'mobile-key-vs-pin-for-hotels')->sole();
+
+    expect($post->keywords()->pluck('keyword')->all())
+        ->toBe(['mobile key vs PIN', 'hotel mobile key', 'hotel door PIN code', 'keyless entry hotel']);
+});
+
 test('running it again adds nothing', function () {
     $this->seed(BlogPostSeeder::class);
     $this->seed(BlogPostSeeder::class);

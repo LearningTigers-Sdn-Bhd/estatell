@@ -2,12 +2,14 @@
 
 namespace Database\Seeders;
 
+use App\Actions\Platform\SaveBlogPostKeywords;
 use App\Enums\BlogPostStatus;
 use App\Models\BlogCategory;
 use App\Models\BlogPost;
 use App\Services\Landing\BlogMarkdown;
 use App\Services\Landing\BlogPostFile;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use RuntimeException;
 
@@ -39,7 +41,7 @@ class BlogPostSeeder extends Seeder
      * by category, a few days apart, so the list mixes them. Safe to run again: an existing category or post slug is left
      * as it is. Not called by DatabaseSeeder.
      */
-    public function run(BlogPostFile $files, BlogMarkdown $markdown): void
+    public function run(BlogPostFile $files, BlogMarkdown $markdown, SaveBlogPostKeywords $saveKeywords): void
     {
         $categoryIds = [];
 
@@ -55,18 +57,22 @@ class BlogPostSeeder extends Seeder
                 continue;
             }
 
-            BlogPost::query()->create([
-                'title' => $fields['title'],
-                'slug' => $fields['slug'],
-                'excerpt' => $fields['excerpt'],
-                'blog_category_id' => $categoryIds[$fields['category']] ?? throw new RuntimeException("{$path} names an unknown category."),
-                'seo_title' => $fields['seo_title'] ?? null,
-                'seo_description' => $fields['seo_description'] ?? null,
-                'body_markdown' => $file['markdown'],
-                'body_html' => $markdown->toHtml($file['markdown']),
-                'status' => BlogPostStatus::Published,
-                'published_at' => now(BlogPost::TIME_ZONE)->subDays(2 + ($index * 4))->setTime(9, 0)->utc(),
-            ]);
+            DB::transaction(function () use ($fields, $file, $path, $index, $categoryIds, $markdown, $saveKeywords): void {
+                $post = BlogPost::query()->create([
+                    'title' => $fields['title'],
+                    'slug' => $fields['slug'],
+                    'excerpt' => $fields['excerpt'],
+                    'blog_category_id' => $categoryIds[$fields['category']] ?? throw new RuntimeException("{$path} names an unknown category."),
+                    'seo_title' => $fields['seo_title'] ?? null,
+                    'seo_description' => $fields['seo_description'] ?? null,
+                    'body_markdown' => $file['markdown'],
+                    'body_html' => $markdown->toHtml($file['markdown']),
+                    'status' => BlogPostStatus::Published,
+                    'published_at' => now(BlogPost::TIME_ZONE)->subDays(2 + ($index * 4))->setTime(9, 0)->utc(),
+                ]);
+
+                $saveKeywords($post, $fields['keywords'] ?? []);
+            });
         }
     }
 
