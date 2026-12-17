@@ -13,8 +13,20 @@ use Spatie\Activitylog\Models\Activity;
 class SupportAddedStaff
 {
     /**
-     * The users whose latest temp password came from support. A reset by the hotel makes a new password, so that user
-     * drops out.
+     * Every event that gives a staff user a new temp password. Add new ones here, or support could read a password
+     * the hotel made.
+     *
+     * @var list<string>
+     */
+    private const array TEMP_PASSWORD_EVENTS = [
+        'staff.created-with-temp-password',
+        'staff.temp-password-reset',
+        'staff.temp-password-refreshed',
+    ];
+
+    /**
+     * The users whose latest temp password came from support. A reset by the hotel or a refresh at go-live makes a
+     * new password, so that user drops out.
      *
      * @param  Collection<int, User>  $users
      * @return Collection<int, User>
@@ -24,7 +36,7 @@ class SupportAddedStaff
         $latest = Activity::query()
             ->whereMorphedTo('subject', User::class)
             ->whereIn('subject_id', $users->modelKeys())
-            ->whereIn('event', ['staff.created-with-temp-password', 'staff.temp-password-reset'])
+            ->whereIn('event', self::TEMP_PASSWORD_EVENTS)
             ->with('causer')
             ->orderBy('id')
             ->get()

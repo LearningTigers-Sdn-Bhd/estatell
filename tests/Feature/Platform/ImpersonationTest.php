@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\Folio\CreateFolio;
+use App\Actions\Onboarding\RefreshPendingTemporaryPasswords;
 use App\Actions\Payments\RecordPayment;
 use App\Actions\Platform\StopImpersonation;
 use App\Actions\Staff\CreateStaffWithTemporaryPassword;
@@ -624,6 +625,22 @@ test('an admin cannot read a temp password that the hotel made', function () {
         ->assertJsonPath('skipped', 2)
         ->assertDontSee($hotelMade->temporary_password)
         ->assertDontSee($siti->fresh()->temporary_password);
+});
+
+test('an admin cannot read a temp password that was refreshed after support added the person', function () {
+    $role = Role::query()->where('property_id', $this->property->id)->where('default_role', DefaultRoleEnum::FrontDesk)->sole();
+    $this->actingAs($this->admin)->post(route('view-as.store', 'ES10142'), viewAsInput($this->owner))->assertRedirect();
+    $this->post(route('settings.staff.store', 'ES10142'), ['name' => 'Siti', 'email' => 'siti@hotel.com', 'role_id' => $role->id])->assertSessionHasNoErrors();
+    $siti = User::query()->where('email', 'siti@hotel.com')->sole();
+    app(StopImpersonation::class)();
+
+    app(RefreshPendingTemporaryPasswords::class)($this->property, $this->owner);
+    expect($siti->fresh()->temporary_password)->not->toBe($siti->temporary_password);
+
+    $this->actingAs($this->admin)->post(route('view-as.store', 'ES10142'), viewAsInput($this->owner))->assertRedirect();
+    $this->postJson(route('settings.staff.temp-passwords.message', 'ES10142'), ['user_ids' => [$siti->id]])
+        ->assertOk()
+        ->assertJsonPath('count', 0);
 });
 
 test('an admin cannot change existing staff during a session', function (string $method, string $route, bool $forUser) {
