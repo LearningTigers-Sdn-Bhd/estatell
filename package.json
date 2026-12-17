@@ -68,7 +68,7 @@
         "chokidar": "^6.0.0",
         "fontaine": "^1.0.3",
         "playwright": "^1.64.1",
-        "shadcn": "^4.23.0",
+        "shadcn": "^4.24.1",
         "vite-plus": "1.7.0"
     },
     "optionalDependencies": {
