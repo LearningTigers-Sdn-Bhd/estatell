@@ -15,10 +15,10 @@
         "answer": "Estatell gives a boutique hotel one system for bookings, the front desk, OTAs and guest messages. The routine work runs by itself, so your team has time for the guests.",
         "visual": {
             "type": "photo",
-            "src": "/images/landing/boutique-hotel-lobby.webp",
-            "alt": "A hotel lobby at night with green sofas, warm lights and a garden behind glass.",
-            "width": 1672,
-            "height": 941
+            "src": "/images/landing/for-boutique-hotels.webp",
+            "alt": "A hotel suite with armchairs, warm lamps and glass doors to a balcony over trees.",
+            "width": 1374,
+            "height": 1145
         },
         "day": {
             "title": "A day at a boutique hotel",
@@ -129,8 +129,8 @@
         "answer": "Estatell sells dorm beds one by one, next to your private rooms. Each bed has its own price and availability, on your website and on your OTAs.",
         "visual": {
             "type": "photo",
-            "src": "/images/landing/booking-confirmation.webp",
-            "alt": "A traveller sits beside a suitcase and smiles at the booking on a phone.",
+            "src": "/images/landing/for-hostels.webp",
+            "alt": "A black metal bunk bed with folded towels beside a tall window.",
             "width": 1374,
             "height": 1145
         },
@@ -225,10 +225,10 @@
         "answer": "Estatell sells each capsule as a bed, with its own price and availability. Late arrivals check in at a kiosk and collect their key, so a small team can cover the night.",
         "visual": {
             "type": "photo",
-            "src": "/images/landing/self-checkin-kiosk-v2.webp",
-            "alt": "The Estatell self check-in kiosk showing a welcome screen with Scan booking QR, Verify your ID and Collect your key.",
-            "width": 1200,
-            "height": 1200
+            "src": "/images/landing/for-capsule-hotels.webp",
+            "alt": "Rows of lit capsule beds, each with a folded blanket.",
+            "width": 1374,
+            "height": 1145
         },
         "day": {
             "title": "A day at a capsule hotel",
@@ -332,10 +332,10 @@
         "answer": "Estatell sells a lodge stay as one package: the room, meals, transfers and activities at one price. Your team sees who arrives on which pickup and how many guests eat at each meal.",
         "visual": {
             "type": "photo",
-            "src": "/images/landing/guest-arrival.webp",
-            "alt": "A guest with a suitcase looks at a phone while walking into a hotel entrance.",
-            "width": 1200,
-            "height": 800
+            "src": "/images/landing/for-lodges.webp",
+            "alt": "Wooden cabins with porches among tall trees.",
+            "width": 1374,
+            "height": 1145
         },
         "day": {
             "title": "A day at a lodge",
@@ -422,10 +422,10 @@
         "answer": "Estatell runs a budget hotel in one system, priced by the number of rooms you have. OTAs stay in sync, guests can check in on their phone, and e-invoices go to LHDN without extra work.",
         "visual": {
             "type": "photo",
-            "src": "/images/landing/hotel-host.webp",
-            "alt": "A receptionist smiles at a laptop on a timber front desk.",
-            "width": 1100,
-            "height": 1375
+            "src": "/images/landing/for-budget-hotels.webp",
+            "alt": "A two-storey motel with white stairs and cars parked in front.",
+            "width": 1374,
+            "height": 1145
         },
         "day": {
             "title": "A day at a budget hotel",

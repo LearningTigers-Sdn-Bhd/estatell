@@ -88,6 +88,10 @@ export function AudiencePage({ audience }: { audience: Audience }) {
                 description={audience.description}
                 keywords={audience.keywords}
                 path={path}
+                image={{
+                    name: `for-${audience.slug}`,
+                    alt: `Estatell ${audience.headline.join(' ')}`,
+                }}
                 nodes={schemaNodes(audience, siteUrl, `${siteUrl}${path}`)}
             />
             <Navbar />

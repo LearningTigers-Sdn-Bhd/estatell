@@ -84,8 +84,10 @@ test('service pages have their own title and description, and link only to other
     });
 });
 
-test('the home page and every service page have a 1200 x 630 share image', function () {
-    foreach (['home', ...ServicePages::slugs()] as $name) {
+test('the home page and every service and audience page have a 1200 x 630 share image', function () {
+    $audienceImages = array_map(fn (string $slug): string => "for-{$slug}", AudiencePages::slugs());
+
+    foreach (['home', ...ServicePages::slugs(), ...$audienceImages] as $name) {
         $path = public_path("images/share/{$name}.jpg");
 
         expect($path)->toBeFile()
