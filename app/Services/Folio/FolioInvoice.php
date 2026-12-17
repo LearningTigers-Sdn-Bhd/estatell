@@ -99,7 +99,7 @@ class FolioInvoice
             $dated = $onFolio->isEmpty() ? $reservation->units : $onFolio;
             $from = $dated->isEmpty() ? null : CarbonImmutable::parse($dated->min(fn (ReservationUnit $unit): string => $unit->arrival_date->toDateString()));
             $to = $dated->isEmpty() ? null : CarbonImmutable::parse($dated->max(fn (ReservationUnit $unit): string => $unit->departure_date->toDateString()));
-            $stay = $from === null || $to === null ? '' : DateRange::long($from, $to).' · '.trans_choice(':count night|:count nights', (int) $from->diffInDays($to));
+            $stay = $from === null ? '' : DateRange::long($from, $to).' · '.trans_choice(':count night|:count nights', (int) $from->diffInDays($to));
             $cells = [
                 [__('Bill to'), $this->billTo($folio)],
                 [__('Stay'), [$stay]],

@@ -150,7 +150,8 @@ class CreatePackageBooking
                         ?? throw new PackageRefused(PackageBookingResult::refused(PackageBookingResult::REFUSAL_PARTNER_SOURCE_MISSING, $index)));
                     $guests = $lead === null ? $data->guests : $this->tripGuests->copiesFor($lead, array_sum(array_map(fn ($line): int => max(1, $line->beds), $leg->lines)));
 
-                    if ($index === $sellerIndex && $plan !== null) {
+                    // Only a package plan sets a seller leg, so $plan is set here.
+                    if ($index === $sellerIndex) {
                         $reason = $data->overrideTotal === null ? __('Package price') : trim((string) $data->overrideReason);
                         $reservation = $this->book($actor, $property, $legProperty, $source, $leg, $guests, $index, $data,
                             fn (int $line): array => [$plan->id, $totals[$line], $reason], $this->tripNote($lead, $property, $data->notes), true);

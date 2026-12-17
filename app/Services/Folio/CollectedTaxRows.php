@@ -104,8 +104,8 @@ class CollectedTaxRows
             array_keys($taxes),
             $user?->can(PermissionEnum::CompanyManage->value) ? $company->id : null,
             $moveLineIds,
-            $moveLineIds === [] ? null : $companyFolio?->id,
-            $moveLineIds === [] ? null : $companyFolio?->label,
+            $moveLineIds === [] ? null : $companyFolio->id,
+            $moveLineIds === [] ? null : $companyFolio->label,
         );
     }
 
