@@ -17,12 +17,14 @@ export default function FacilityShow({
     rateBases,
     taxes,
     currency,
+    hasLandTransfers,
 }: {
     facility: Facility;
     bookedByOptions: BookedByOption[];
     rateBases: RateBasesByBookedBy;
     taxes: App.Data.Catalogues.ChargeItemTaxData[];
     currency: App.Data.Property.CurrencyData | null;
+    hasLandTransfers: boolean;
 }) {
     return (
         <>
@@ -39,6 +41,7 @@ export default function FacilityShow({
                     rateBases={rateBases}
                     taxes={taxes}
                     currency={currency}
+                    hasLandTransfers={hasLandTransfers}
                 />
             </FacilityShell>
         </>

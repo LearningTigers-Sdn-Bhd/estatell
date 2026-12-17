@@ -29,11 +29,13 @@ This change gives activities their own Settings page and keeps the booking engin
 facilities   + kind (FacilityKind) not null
              + needs_guide boolean not null default false
              + needs_boat  boolean not null default false
+             + needs_van   boolean not null default false
 ```
 
 - `FacilityKind`: Activity ("Activity"), Facility ("Facility"). `label()`, `options()`.
 - The migration fills `kind` from `booked_by`: Person → Activity, Item → Facility. Staff then move the few that are wrong (see [Move between pages](#move-between-pages)). For Sand Bay that is Public onsen and Public sauna.
 - A facility created without a kind gets one by the same rule (`FacilityKind::forBookedBy`). The Activities and Facilities settings pages always send the kind.
+- `needs_van` (added 2026-12-17) puts the activity's booked sessions on the Transfers page: see [Activity trips](../24-transportation/12-activity-trips.md).
 - `needs_guide` and `needs_boat` only mean something on an activity. The migration sets each to true on an activity that has ever had a guide (or a boat) in `facility_slot_crews`. Every other row starts false.
 - Model scopes `activities()` and `facilities()`. The name stays unique per property across both kinds, because each one owns a charge item with that name.
 
@@ -83,7 +85,7 @@ Tours and trips guests join, with their guides and boats.
 - Lists `kind = activity` only. A **Sessions** column lists the start times, or "Any time" when there are none. Past three times, the rest fold into a **+N** badge whose tooltip lists them, like the room type pills on Rate plans.
 - **Add activity** is the Add facility Sheet with the title, button and placeholder changed (e.g. River Safari), Booked by set to Person, and `kind = activity`.
 - The activity page is the facility page under `settings/activities/{facility}`, with Details and Sessions tabs. The Private price works as today.
-- The activity Sheet and the Details tab get two switches after Booked by: **Needs a guide** ("Warn on the calendar when a booked session has no guide.") and **Needs a boat** (the same for a boat). The facility Sheet never shows them, and `CreateFacility` and `UpdateFacility` ignore them for a facility.
+- The activity Sheet and the Details tab get two switches after Booked by: **Needs a guide** ("Warn on the calendar when a booked session has no guide.") and **Needs a boat** (the same for a boat), and, while Land transfers is on (`hasLandTransfers`), **Needs a van** ("Show booked sessions on the Transfers page, to put on a van."). The Session Sheet of such an activity shows "Van Lodge van · Ali", or "Not set. Put it on a van on the Transfers page." The facility Sheet never shows them, and `CreateFacility` and `UpdateFacility` ignore them for a facility.
 - ↑ ↓ orders activities among themselves. `position` stays one sequence per property, so `ReorderFacilities` takes the ids of one kind and keeps the other kind's order.
 - Both pages share `FacilityController` and `FacilitySessionController` and the `settings/facilities/*` pages. Each route carries the page's kind as the `kind` route default; the pages pick their words and routes from `kind` (`facility-kind.ts`).
 - A name must be free across both kinds, so the error reads "Another activity or facility already uses this name."

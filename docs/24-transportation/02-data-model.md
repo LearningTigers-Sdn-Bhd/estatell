@@ -30,6 +30,7 @@ transport_departure_crew  id, transport_departure_id (cascade), transport_crew_i
                           UNIQUE (transport_departure_id, transport_crew_id); UNIQUE (transport_departure_id) WHERE in_charge
 
 transport_runs            id, property_id, mode, date, kind (RunKind), direction null,
+                          facility_id null → facilities (cascade), slot_starts_at, slot_ends_at time null (activity trips),
                           transport_departure_id null → transport_departures (restrict),
                           leaves_at time null, arrives_at time null, pickup_point null,
                           vehicle_id null → transport_vehicles (restrict),
@@ -43,6 +44,8 @@ transport_runs            id, property_id, mode, date, kind (RunKind), direction
                           CHECK arrives_at IS NULL OR leaves_at IS NULL OR arrives_at > leaves_at
                           CHECK done_at IS NULL OR kind = 'job'
                           CHECK mode = 'boat' OR (transport_departure_id IS NULL AND leaves_at IS NOT NULL)
+                          CHECK (kind = 'activity') = (facility_id IS NOT NULL), and an activity run is road with its slot times
+                          UNIQUE (facility_id, date, slot_starts_at, slot_ends_at) WHERE kind = 'activity'
 
 transport_run_crew        id, transport_run_id (cascade), transport_crew_id (restrict), in_charge, timestamps
                           UNIQUE (transport_run_id, transport_crew_id); UNIQUE (transport_run_id) WHERE in_charge
@@ -96,14 +99,14 @@ Models: `TransportVehicle`, `TransportCrewMember`, `TransportRoute`, `TransportD
 
 ## Enums
 
-| Enum                  | Cases                                                        | Notes                                                                                                                                                                                    |
-| --------------------- | ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `TransportMode`       | Boat, Road                                                   | `strategy()`, `tone()` (Boat info, Road neutral), `featureLabel()` (Boats, Land transfers), `perPersonPriceLabel()`, `privatePriceLabel()`                                               |
-| `TransportDirection`  | In, Out                                                      | `label(TransportMode)`: "Boat in", "Transfer in". `propertyTime()`: `arrives_at` for In, `leaves_at` for Out                                                                             |
-| `TransportChargeType` | PerPerson, Private, Included, Own                            | `label(TransportMode)`: Boat "Scheduled boat", "Charter", "Own boat"; Road "Shared", "Private vehicle", "In package". `options(TransportMode)`. `fromStored()` reads old activity values |
-| `RunKind`             | Guests ("Guest trip"), Job ("Boat job" or "Van job" by mode) |                                                                                                                                                                                          |
-| `RunJobType`          | Diesel, Linen, Supplies, Staff, Maintenance, Other           | `needsNote()` true for Other. A fixed list, not types each property defines                                                                                                              |
-| `TransactionCategory` | Transport ("Transport")                                      | In `chargeItemCases()`, so also a folio routing category. Marks a charge item as a fare                                                                                                  |
+| Enum                  | Cases                                                                                                                                       | Notes                                                                                                                                                                                    |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `TransportMode`       | Boat, Road                                                                                                                                  | `strategy()`, `tone()` (Boat info, Road neutral), `featureLabel()` (Boats, Land transfers), `perPersonPriceLabel()`, `privatePriceLabel()`                                               |
+| `TransportDirection`  | In, Out                                                                                                                                     | `label(TransportMode)`: "Boat in", "Transfer in". `propertyTime()`: `arrives_at` for In, `leaves_at` for Out                                                                             |
+| `TransportChargeType` | PerPerson, Private, Included, Own                                                                                                           | `label(TransportMode)`: Boat "Scheduled boat", "Charter", "Own boat"; Road "Shared", "Private vehicle", "In package". `options(TransportMode)`. `fromStored()` reads old activity values |
+| `RunKind`             | Guests ("Guest trip"), Job ("Boat job" or "Van job" by mode), Activity ("Activity trip", road only: [Activity trips](12-activity-trips.md)) |                                                                                                                                                                                          |
+| `RunJobType`          | Diesel, Linen, Supplies, Staff, Maintenance, Other                                                                                          | `needsNote()` true for Other. A fixed list, not types each property defines                                                                                                              |
+| `TransactionCategory` | Transport ("Transport")                                                                                                                     | In `chargeItemCases()`, so also a folio routing category. Marks a charge item as a fare                                                                                                  |
 
 ## Strategy classes
 

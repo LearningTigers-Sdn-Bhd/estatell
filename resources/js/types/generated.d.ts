@@ -2034,6 +2034,8 @@ slot: App.Data.Facilities.ActivitySlotData,
 fromRooms: number,
 nonRoom: number,
 rows: App.Data.Facilities.ActivitySessionRowData[],
+needsVan: boolean,
+van: string | null,
 };
 export type ActivitySessionRowData = {
 id: number,
@@ -2073,6 +2075,29 @@ guideId: number | null,
 boatmanId: number | null,
 boatId: number | null,
 boatSeats: number | null,
+};
+export type ActivityVanBookingData = {
+id: number,
+owner: string | null,
+phone: string | null,
+reference: string,
+rooms: string | null,
+adults: number,
+children: number,
+pax: number,
+notes: string | null,
+reservationId: number | null,
+eventId: number | null,
+};
+export type ActivityVanSessionData = {
+key: string,
+facilityId: number,
+activity: string,
+date: string,
+startsAt: string,
+endsAt: string,
+activityGuide: string | null,
+bookings: App.Data.Facilities.ActivityVanBookingData[],
 };
 export type ChargeToOptionData = {
 value: string,
@@ -2148,6 +2173,7 @@ bookedBy: App.Enums.FacilityBookedBy,
 kind: App.Enums.FacilityKind,
 needsGuide: boolean,
 needsBoat: boolean,
+needsVan: boolean,
 capacity: number,
 chargeItemId: number,
 amount: string | null,
@@ -8040,6 +8066,23 @@ defaultRatePlanId: number | null,
 };
 }
 namespace Transfers {
+export type ActivityTripData = {
+key: string,
+facilityId: number,
+activity: string,
+date: string,
+startsAt: string,
+endsAt: string,
+leavesAt: string,
+minutes: number | null,
+runId: number | null,
+vehicleId: number | null,
+driverId: number | null,
+guideId: number | null,
+activityGuide: string | null,
+pax: number,
+bookings: App.Data.Facilities.ActivityVanBookingData[],
+};
 export type TransferDriverData = {
 id: number,
 name: string,
@@ -8658,7 +8701,7 @@ export type RoomBlockRefusal = 'unavailable' | 'ended' | 'blocked' | 'has_stay';
 export type RoomDayState = 'arriving' | 'in_house' | 'departing' | 'vacant' | 'blocked';
 export type RoutingRuleSource = 'billing_mode' | 'manual';
 export type RunJobType = 'diesel' | 'linen' | 'supplies' | 'staff' | 'maintenance' | 'other';
-export type RunKind = 'guests' | 'job';
+export type RunKind = 'guests' | 'job' | 'activity';
 export type SellUnit = 'room' | 'bed';
 export type SignInResult = 'succeeded' | 'failed' | 'two_factor_failed' | 'locked_out';
 export type SignInSessionStatus = 'active' | 'idle' | 'signed_out' | 'ended';

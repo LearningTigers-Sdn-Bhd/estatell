@@ -26,6 +26,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property TransportMode $mode Boat for a sailing, Road for a van run.
  * @property CarbonImmutable $date
  * @property RunKind $kind
+ * @property int|null $facility_id The activity of an activity trip (kind Activity), else null.
+ * @property string|null $slot_starts_at The activity session's start, HH:MM:SS, on an activity trip.
+ * @property string|null $slot_ends_at The activity session's end, HH:MM:SS, on an activity trip.
  * @property TransportDirection|null $direction
  * @property int|null $transport_departure_id
  * @property string|null $leaves_at Time of day, HH:MM:SS.
@@ -41,7 +44,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  */
-#[Fillable(['property_id', 'mode', 'date', 'kind', 'direction', 'transport_departure_id', 'leaves_at', 'arrives_at', 'pickup_point', 'vehicle_id', 'job_type', 'note', 'cancelled_at', 'cancelled_by', 'done_at', 'done_by'])]
+#[Fillable(['property_id', 'mode', 'date', 'kind', 'facility_id', 'slot_starts_at', 'slot_ends_at', 'direction', 'transport_departure_id', 'leaves_at', 'arrives_at', 'pickup_point', 'vehicle_id', 'job_type', 'note', 'cancelled_at', 'cancelled_by', 'done_at', 'done_by'])]
 class TransportRun extends Model
 {
     /** @use HasFactory<TransportRunFactory> */
@@ -67,6 +70,12 @@ class TransportRun extends Model
     public function property(): BelongsTo
     {
         return $this->belongsTo(Property::class);
+    }
+
+    /** @return BelongsTo<Facility, $this> */
+    public function facility(): BelongsTo
+    {
+        return $this->belongsTo(Facility::class);
     }
 
     /** @return BelongsTo<TransportDeparture, $this> */
