@@ -211,7 +211,7 @@ export function RecommendedServices({
     return (
         <section
             aria-labelledby="services-heading"
-            className="dark bg-services py-12 text-foreground sm:py-16 lg:py-18"
+            className="dark bg-services py-12 text-foreground sm:py-16 lg:py-24"
         >
             <Container>
                 <h2
@@ -222,7 +222,7 @@ export function RecommendedServices({
                 </h2>
                 <div
                     ref={rowRef}
-                    className="relative mt-5 border-t border-services-line pt-4 lg:mt-8 lg:border-r lg:border-b lg:py-4"
+                    className="relative mt-5 border-t border-services-line pt-4 lg:mt-12 lg:border-r lg:border-b lg:py-4"
                 >
                     <DayLines />
                     <ul className="relative grid gap-2 sm:grid-cols-2 lg:grid-cols-4 lg:gap-0">
@@ -234,12 +234,12 @@ export function RecommendedServices({
                                     <a
                                         href={`/services/${item.slug}`}
                                         className={cn(
-                                            'flex h-full items-center gap-3.5 rounded-lg px-3.5 py-3 text-footer transition-colors hover:bg-foreground focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-footer motion-reduce:transition-none lg:min-h-44 lg:flex-col lg:items-start lg:justify-between lg:p-4.5',
+                                            'flex h-full items-center gap-3.5 rounded-lg px-3.5 py-3 text-footer transition-colors hover:bg-foreground focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-footer motion-reduce:transition-none lg:min-h-64 lg:flex-col lg:items-start lg:justify-between lg:p-5',
                                             cardColors[item.menu.group],
                                         )}
                                     >
                                         <Icon
-                                            className="size-5 shrink-0 lg:size-6"
+                                            className="size-5 shrink-0 lg:size-8"
                                             strokeWidth={1.75}
                                             aria-hidden="true"
                                         />
