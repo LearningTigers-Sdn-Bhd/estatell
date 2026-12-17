@@ -19,7 +19,7 @@ It is not a tax invoice. The tax invoice of a stay is the [folio invoice](../13-
 | Scope       | The whole reservation: every unit, every folio that is not Voided. A group prints as one document.                                                                                                                                                                                                                                                                                        |
 | Server-made | `BookingSummary` (service, `app/Services/Reservations/`) returns one readonly `BookingSummaryDocument` with every figure. The view only prints. See [How the rows are built](#how-the-rows-are-built).                                                                                                                                                                                    |
 | Excel       | **Download Excel** gives the same document as one sheet, for finance to reuse the figures (asked by a hotel's finance team, decided 2026-12-17). `BookingSummarySpreadsheet` (service, `app/Services/Reservations/`) writes the same `BookingSummaryDocument`, so it always matches the PDF. Excel only, no CSV: a proforma is a document, not a list. See [Excel layout](#excel-layout). |
-| Editable    | The Excel file can be edited, so "Not a tax invoice" is its own row under the title. Estatell cannot stop someone deleting it.                                                                                                                                                                                                                                                            |
+| Editable    | The Excel file can be edited, so "Not a tax invoice" is its own cell under the title. Estatell cannot stop someone deleting it.                                                                                                                                                                                                                                                           |
 
 ## Content
 
@@ -148,21 +148,25 @@ The rows below go through the shared [line grouper](../02-property/05-printing-s
 
 ### Excel layout
 
-One sheet, named after the reference. Amounts are number cells with two decimals, so finance can add them up.
+One sheet, named after the reference. It looks like the PDF and still works as a sheet: amounts are number cells with two decimals, each table cell holds one value, and no cell is merged, so finance can add up, filter and copy the columns.
 
-| Rows       | Content                                                                                                                                           |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Header     | Property name, "{title} · {reference}" (bold), "As at {date}, {time}", "Not a tax invoice", then the stamp (CANCELLED, NO-SHOW) when there is one |
-| Info strip | One row per cell: the label, then the value. The Bill to lines go one per row under the value                                                     |
-| Charges    | Date · Group · Room · Description · Nights · Rate · Amount (bold headings). Group shows only with group headings, Room only when the PDF shows it |
-| Totals     | One row per tax (with its registration numbers when Tax breakdown is on), then **Total {currency}** in bold, then the waived-tax notes            |
-| Payments   | Date · Receipt · Payment · Amount. A payment is negative and a refund positive, as in the ledger, where the PDF prints brackets                   |
-| Balance    | **Balance due {currency}**, or **Credit {currency}** below zero, in bold                                                                          |
+| Rows       | Content                                                                                                                                                                                                                                                                                                                                                                                       |
+| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Letterhead | Left: the logo (over its own three rows, at most 96 × 64 px), then the property name, registered name, address, contact and registration lines of the [print settings](../02-property/05-printing-settings.md). Right, in the last column: the title, the reference, "As at {date}, {time}", "Not a tax invoice" and the stamp (CANCELLED, NO-SHOW) when there is one. A strong rule under it |
+| Info strip | One row per cell: the label, then the value. The Bill to lines go one per row under the value                                                                                                                                                                                                                                                                                                 |
+| Rooms      | One row per unit, as on the PDF                                                                                                                                                                                                                                                                                                                                                               |
+| Charges    | Date · Group · Room · Description · Nights · Rate · Amount (bold headings). Group shows only with group headings, Room only when the PDF shows it. "No charges" when there are none                                                                                                                                                                                                           |
+| Totals     | One row per tax with its registration numbers, then **Total {currency}** in bold, then the waived-tax notes                                                                                                                                                                                                                                                                                   |
+| Payments   | Date · Receipt · Payment · Amount. A payment is negative and a refund positive, as in the ledger, where the PDF prints brackets. With no Group or Room column, Receipt comes after Payment                                                                                                                                                                                                    |
+| Balance    | **Balance due {currency}**, or **Credit {currency}** below zero, in bold, then the amount in words                                                                                                                                                                                                                                                                                            |
+| Below      | The cancellation policy, the payment details and the footer text, each only when the PDF prints it                                                                                                                                                                                                                                                                                            |
 
-- **Formatted like the Lined PDF** (decided 2026-12-17): the Charges and Payments tables are outlined with a thin grey border (darker than Excel's grid lines), their headings are bold on light grey, and Total and Balance due have a strong black rule on top. Each column is as wide as its longest table text, from 10 to 50 characters.
+- **Looks like the PDF, logo included** (decided 2026-12-17, after a hotel asked; it replaces the first version, which left out the guest parts). Two things differ on purpose, to keep the columns usable: the info strip is stacked, and the group heading is a Group column.
+- **Formatted like the Lined PDF**, whatever table style the property picked: the tables are outlined with a thin grey border, their headings are bold on light grey, and Total and Balance due have a strong black rule on top. Excel's own grid lines are hidden. The font is Calibri.
+- Each column is as wide as its longest table text, from 10 to 50 characters; Description is at least 36. A long text (policy, payment details) takes one row per line, so it stays inside the width of the tables.
+- It prints on A4 portrait, one page wide.
 - Dates carry the year ("10–12 Oct 2026"), because a sheet can be read long after.
-- Left out: the logo, Rooms (the Group column names them), the cancellation policy, the payment details and the amount in words. They are for the guest, not for finance.
-- Always with prices. A reservation with no charges gets the header and info strip only.
+- Always with prices.
 - It holds this reservation only, also when the reservation is in a [trip](#rules), where the PDF prints the whole trip.
 - Text never becomes a formula: hotel or guest text that starts with "=" stays text.
 - An [event](../33-facilities/03-events-and-event-folios.md#booking-summary) downloads the same Excel, with the event number as the reference.
@@ -275,7 +279,7 @@ The grouper reads a `DocumentLineOptions` (unit on lines, nightly breakdown, tax
 - Every unit a no-show with no fee: NO-SHOW stamp, both units in Rooms with "No-show", "No charges", no Total and no Balance due. The same with a payment held: Balance due as a Credit.
 - Without prices prints no amounts.
 - A reservation of another property is a 404. A user without `reservations.view` is a 403. The same for the Excel download.
-- The Excel holds the title, "Not a tax invoice", the charges, the Total, the payments and the Balance due of the summary. A description that starts with "=" is written as text, never a formula.
+- The Excel holds the logo, the property details, the title, "Not a tax invoice", the rooms, the policy, the payment details, the charges, the Total, the payments and the Balance due of the summary. A description that starts with "=" is written as text, never a formula.
 
 ## Later
 

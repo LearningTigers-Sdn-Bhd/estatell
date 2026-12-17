@@ -230,6 +230,16 @@ export function ActivitySessionSheet({
                                 </dl>
                             )}
 
+                            {shown?.needsVan && (
+                                <p className="text-sm">
+                                    <span className="text-muted-foreground">
+                                        Van
+                                    </span>{' '}
+                                    {shown.van ??
+                                        'Not set. Put it on a van on the Transfers page.'}
+                                </p>
+                            )}
+
                             {shown === null ? (
                                 slow && (
                                     <div

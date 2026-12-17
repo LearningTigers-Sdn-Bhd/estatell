@@ -35,6 +35,8 @@ type Props = {
     bookedByOptions: BookedByOption[];
     rateBases: RateBasesByBookedBy;
     currency: App.Data.Property.CurrencyData | null;
+    /** Land transfers is on: an activity can need a van. */
+    hasLandTransfers: boolean;
 };
 
 type FormData = {
@@ -47,6 +49,7 @@ type FormData = {
     active: boolean;
     needs_guide?: boolean;
     needs_boat?: boolean;
+    needs_van?: boolean;
 };
 
 /** The full row, so an Available switch can save it with a new `active`. Taxes are left out, so they stay. */
@@ -69,6 +72,7 @@ function FacilityForm({
     bookedByOptions,
     rateBases,
     currency,
+    hasLandTransfers,
 }: Props) {
     const copy = facilityKindCopy[kind];
     const form = useForm<FormData>({
@@ -80,7 +84,7 @@ function FacilityForm({
         rate_basis: '',
         active: true,
         ...(kind === 'activity'
-            ? { needs_guide: false, needs_boat: false }
+            ? { needs_guide: false, needs_boat: false, needs_van: false }
             : {}),
     });
     const { data, errors, setData } = form;
@@ -134,6 +138,12 @@ function FacilityForm({
                         }
                         onNeedsBoatChange={(checked) =>
                             setData('needs_boat', checked)
+                        }
+                        needsVan={data.needs_van ?? false}
+                        onNeedsVanChange={
+                            hasLandTransfers
+                                ? (checked) => setData('needs_van', checked)
+                                : undefined
                         }
                     />
                 )}

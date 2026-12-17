@@ -36,7 +36,10 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
-import { useIsImpersonating } from '@/hooks/use-is-impersonating';
+import {
+    useCanAddStaff,
+    useIsImpersonating,
+} from '@/hooks/use-is-impersonating';
 import {
     create as bulkCreate,
     store as bulkStore,
@@ -78,6 +81,7 @@ function AddedResult({
     exportFormats: EnumOption[];
 }) {
     const [copying, setCopying] = useState(false);
+    const impersonating = useIsImpersonating();
 
     return (
         <div className="flex flex-col gap-4">
@@ -106,11 +110,13 @@ function AddedResult({
                     <Copy data-icon="inline-start" />
                     Copy all
                 </Button>
-                <ExportTemporaryPasswordsMenu
-                    route={exportMethod()}
-                    userIds={added.map((person) => person.id)}
-                    formats={exportFormats}
-                />
+                {!impersonating && (
+                    <ExportTemporaryPasswordsMenu
+                        route={exportMethod()}
+                        userIds={added.map((person) => person.id)}
+                        formats={exportFormats}
+                    />
+                )}
                 <Link href={index()} className={buttonVariants()}>
                     Done
                 </Link>
@@ -134,7 +140,7 @@ export default function StaffBulkAdd({
     maxRows: number;
     exportFormats: EnumOption[];
 }) {
-    const impersonating = useIsImpersonating();
+    const canAddStaff = useCanAddStaff();
     const form = useForm<{ rows: Row[] }>({ rows: [emptyRow()] });
     const upload = useHttp<{ file: File | null }, { rows: ImportedRow[] }>(
         importRoute(),
@@ -220,7 +226,7 @@ export default function StaffBulkAdd({
             `rows.${index}.${field}`
         ];
 
-    if (impersonating) {
+    if (!canAddStaff) {
         return (
             <>
                 <Head title="Bulk add staff" />

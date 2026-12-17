@@ -184,6 +184,7 @@ class HandleInertiaRequests extends Middleware
             minutes: $impersonation->elapsedMinutes(),
             stopUrl: route('impersonation.stop', absolute: false),
             canCorrectMoney: $impersonation->canCorrectMoney(),
+            canAddStaff: $impersonation->canAddStaff(),
         );
     }
 

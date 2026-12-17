@@ -2,6 +2,7 @@
 
 namespace App\Services\Transfers;
 
+use App\Actions\Transfers\AssignActivityTrip;
 use App\Actions\Transfers\UnitTransferResult;
 use App\Actions\Transfers\VanJobResult;
 
@@ -23,6 +24,7 @@ class TransferRefusals
             UnitTransferResult::REFUSAL_DRIVER_NOT_FOUND => ['transfer_driver_id' => __('Pick an available driver.')],
             UnitTransferResult::REFUSAL_GUIDE_NOT_FOUND => ['transfer_guide_id' => __('Pick an available guide.')],
             'transfer_not_found' => ['form' => __('A transfer is no longer on the run sheet. Reload the page.')],
+            AssignActivityTrip::REFUSAL_TRIP_NOT_FOUND => ['form' => __('This activity has no booking at that time any more. Reload the page.')],
             VanJobResult::REFUSAL_DATE_CLOSED => ['form' => __('This date is closed. Past dates are read only.')],
             VanJobResult::REFUSAL_JOB_NOT_FOUND => ['form' => __('That job is no longer there. Reload the page.')],
             VanJobResult::REFUSAL_JOB_DONE => ['form' => __('This job is done. Untick Done first.')],

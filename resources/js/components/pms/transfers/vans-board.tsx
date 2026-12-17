@@ -5,8 +5,10 @@ import { Badge } from '@/components/ui/badge';
 import { buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { outsideRuns, partLabel, transferRuns } from '@/lib/transfer-runs';
+import type { TripTransfer } from '@/lib/transfer-runs';
 
-type Row = App.Data.Transfers.TransferRunRowData;
+/** A transfer, or an activity trip as one transfer of its run (`tripTransfers`). */
+type Row = App.Data.Transfers.TransferRunRowData | TripTransfer;
 type Vehicle = App.Data.Transfers.TransferVehicleData;
 type Driver = App.Data.Transfers.TransferDriverData;
 type Job = App.Data.Transfers.VanJobData;
@@ -14,7 +16,7 @@ type Job = App.Data.Transfers.VanJobData;
 /**
  * The Vans view of the run sheet: one card per vehicle with its runs of the day (time, route, pax against seats,
  * driver), a warning when a run is over the seats or overlaps another run of the same van, and the transfers with no
- * van yet. A run whose driver works for a subcontractor says "Outsourced: Kina Tours". Each van's jobs show among its
+ * van yet. Activity trips come as transfers of their own runs. A run whose driver works for a subcontractor says "Outsourced: Kina Tours". Each van's jobs show among its
  * runs by time, with Done. Built from the run sheet rows and jobs; nothing is
  * loaded. See docs/24-transportation/09-transfers-page.md#vans-board-tab.
  */

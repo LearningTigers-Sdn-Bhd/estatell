@@ -3,6 +3,7 @@
 namespace App\Notifications;
 
 use App\Models\StaffInvitation;
+use App\Services\Platform\HotelFacingCauser;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -37,7 +38,7 @@ class StaffInvitationNotification extends Notification implements ShouldQueue
             ->subject(__('Join :property on :app', ['property' => $invitation->property->name, 'app' => config('app.name')]))
             ->greeting(__('Hello,'))
             ->line(__(':inviter invited you to join :property as :role.', [
-                'inviter' => $invitation->inviter->name ?? __('The property owner'),
+                'inviter' => app(HotelFacingCauser::class)->name($invitation->inviter) ?? __('The property owner'),
                 'property' => $invitation->property->name,
                 'role' => $invitation->role->name,
             ]))

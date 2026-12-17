@@ -26,6 +26,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property FacilityKind $kind Which settings page lists it: Activities or Facilities.
  * @property bool $needs_guide Whether an activity's sessions need a guide. Kept but unused on a facility.
  * @property bool $needs_boat Whether an activity's sessions need a boat. Kept but unused on a facility.
+ * @property bool $needs_van Whether an activity's booked sessions go on the Transfers page as activity trips. Kept but unused on a facility.
  * @property int $capacity How many items or people at one time. Always the limit.
  * @property int $charge_item_id
  * @property FacilityRateBasis $rate_basis
@@ -36,7 +37,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property CarbonImmutable|null $updated_at
  * @property-read int|null $sessions_count
  */
-#[Fillable(['name', 'description', 'booked_by', 'kind', 'needs_guide', 'needs_boat', 'capacity', 'rate_basis', 'private_amount', 'active'])]
+#[Fillable(['name', 'description', 'booked_by', 'kind', 'needs_guide', 'needs_boat', 'needs_van', 'capacity', 'rate_basis', 'private_amount', 'active'])]
 class Facility extends Model
 {
     /** @use HasFactory<FacilityFactory> */
@@ -50,6 +51,7 @@ class Facility extends Model
             'kind' => FacilityKind::class,
             'needs_guide' => 'boolean',
             'needs_boat' => 'boolean',
+            'needs_van' => 'boolean',
             'capacity' => 'integer',
             'rate_basis' => FacilityRateBasis::class,
             'private_amount' => 'decimal:2',

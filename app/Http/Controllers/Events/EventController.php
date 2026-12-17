@@ -240,7 +240,7 @@ class EventController extends Controller
     public function bookingSummaryExcel(Property $property, Event $event, EventBookingSummary $summary, BookingSummarySpreadsheet $spreadsheet): BinaryFileResponse
     {
         return response()
-            ->download($spreadsheet->write($property->name, $summary->for($property, $event)), $property->bookingSummarySetting->title->fileName($event->number, 'xlsx'))
+            ->download($spreadsheet->write($property, $summary->for($property, $event)), $property->bookingSummarySetting->title->fileName($event->number, 'xlsx'))
             ->deleteFileAfterSend();
     }
 

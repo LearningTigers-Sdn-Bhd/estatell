@@ -118,19 +118,24 @@ export function BookedByFields({
 }
 
 /**
- * Needs a guide and Needs a boat, shown only on an activity. Shared by the Add activity Sheet and the Details tab. See
+ * Needs a guide, Needs a boat and, with Land transfers on (`onNeedsVanChange` given), Needs a van, shown only on an
+ * activity. Shared by the Add activity Sheet and the Details tab. See
  * docs/33-facilities/07-activities.md#settings--activities.
  */
 export function CrewNeedsFields({
     needsGuide,
     needsBoat,
+    needsVan = false,
     onNeedsGuideChange,
     onNeedsBoatChange,
+    onNeedsVanChange,
 }: {
     needsGuide: boolean;
     needsBoat: boolean;
+    needsVan?: boolean;
     onNeedsGuideChange: (checked: boolean) => void;
     onNeedsBoatChange: (checked: boolean) => void;
+    onNeedsVanChange?: (checked: boolean) => void;
 }) {
     return (
         <>
@@ -164,6 +169,24 @@ export function CrewNeedsFields({
                     </FieldDescription>
                 </FieldContent>
             </Field>
+            {onNeedsVanChange && (
+                <Field orientation="horizontal">
+                    <Switch
+                        id="facility-needs-van"
+                        checked={needsVan}
+                        onCheckedChange={onNeedsVanChange}
+                    />
+                    <FieldContent>
+                        <FieldLabel htmlFor="facility-needs-van">
+                            Needs a van
+                        </FieldLabel>
+                        <FieldDescription>
+                            Show booked sessions on the Transfers page, to put
+                            on a van.
+                        </FieldDescription>
+                    </FieldContent>
+                </Field>
+            )}
         </>
     );
 }
@@ -178,12 +201,15 @@ export function FacilityDetailsForm({
     rateBases,
     taxes,
     currency,
+    hasLandTransfers,
 }: {
     facility: Facility;
     bookedByOptions: BookedByOption[];
     rateBases: RateBasesByBookedBy;
     taxes: Tax[];
     currency: App.Data.Property.CurrencyData | null;
+    /** Land transfers is on: an activity can need a van. */
+    hasLandTransfers: boolean;
 }) {
     const form = useForm({
         name: facility.name,
@@ -197,6 +223,7 @@ export function FacilityDetailsForm({
         tax_ids: facility.taxIds.map(String),
         needs_guide: facility.needsGuide,
         needs_boat: facility.needsBoat,
+        needs_van: facility.needsVan,
     });
     const { data, errors, setData } = form;
     const guard = useUnsavedChanges(form.isDirty);
@@ -288,6 +315,13 @@ export function FacilityDetailsForm({
                                 }
                                 onNeedsBoatChange={(checked) =>
                                     setData('needs_boat', checked)
+                                }
+                                needsVan={data.needs_van}
+                                onNeedsVanChange={
+                                    hasLandTransfers
+                                        ? (checked) =>
+                                              setData('needs_van', checked)
+                                        : undefined
                                 }
                             />
                         )}

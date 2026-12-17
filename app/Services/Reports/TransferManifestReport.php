@@ -13,12 +13,14 @@ use App\Models\Property;
 use App\Models\UnitTransportLeg;
 use App\Services\Guests\GuestParty;
 use App\Services\Reservations\ReservationRoomBox;
+use App\Services\Transfers\ActivityTrips;
 use App\Services\Transfers\TransferRunSheet;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Auth;
 
 /**
- * The road transfers of one date or a range for the drivers: the run sheet's transfers (`TransferRunSheet::query()`), by
+ * The road transfers and activity trips (one row per booking, `activity-{booking id}`) of one date or a range for the
+ * drivers: the run sheet's transfers (`TransferRunSheet::query()`), by
  * date and pick-up time, or in the order of the selected transfers the Transfers page sends (its filters and sort). Each
  * date has one section per vehicle and driver and a last section for the transfers with neither set. Guest names
  * and phones need `guests.view`, as on the run sheet. Each part of a transfer in parts is its own row, with its part
@@ -31,6 +33,7 @@ class TransferManifestReport implements HasNote, HasSections, HasTotals, Report
         private TransferRunSheet $runSheet,
         private ReservationRoomBox $roomBox,
         private GuestParty $guestParty,
+        private ActivityTrips $activityTrips,
     ) {}
 
     /**
@@ -44,16 +47,13 @@ class TransferManifestReport implements HasNote, HasSections, HasTotals, Report
     {
         $from = CarbonImmutable::parse($filters->from);
         $to = CarbonImmutable::parse($filters->to);
-        $ids = $rowKeys === null ? null : array_map(intval(...), $rowKeys);
+        $isTripKey = fn (int|string $key): bool => str_starts_with((string) $key, TransferManifestRow::ACTIVITY_KEY_PREFIX);
+        $ids = $rowKeys === null ? null : array_values(array_map(intval(...), array_filter($rowKeys, fn (int|string $key): bool => ! $isTripKey($key))));
+        $withTrips = $rowKeys === null || array_filter($rowKeys, $isTripKey) !== [];
         $transfers = $this->runSheet->inDateOrder($this->runSheet->query($property, $from, $to)
             ->when($ids !== null, fn ($query) => $query->whereIn('id', $ids))
             ->with(['transportRoute', 'transportRun.vehicle', 'transportRun.crew', 'reservationUnit.reservation.booker', 'reservationUnit.roomType', 'reservationUnit.guests.guest'])
             ->get());
-
-        if ($ids !== null) {
-            $position = array_flip($ids);
-            $transfers = $transfers->sortBy(fn (UnitTransportLeg $transfer): int => $position[$transfer->id])->values();
-        }
 
         $unitIds = fn (TransportDirection $direction): array => array_values(array_map(intval(...), $transfers
             ->where('direction', $direction)
@@ -69,7 +69,7 @@ class TransferManifestReport implements HasNote, HasSections, HasTotals, Report
             ? $transfers
             : $this->runSheet->query($property, $from, $to)->with('reservationUnit')->get(['id', 'reservation_unit_id', 'direction']));
 
-        return array_values($transfers
+        $rows = array_values($transfers
             ->map(function (UnitTransportLeg $transfer) use ($rooms, $canViewGuest, $partCounts): TransferManifestRow {
                 $date = TransferRunSheet::dateOf($transfer);
 
@@ -84,6 +84,50 @@ class TransferManifestReport implements HasNote, HasSections, HasTotals, Report
                 );
             })
             ->all());
+        $rows = [...$rows, ...($withTrips ? $this->activityRows($property, $from, $to, $canViewGuest) : [])];
+
+        return $this->ordered($rows, $rowKeys);
+    }
+
+    /**
+     * The rows by date and pick-up time (the sort is stable, so the legs keep their run order within a time), or, when
+     * the page sent keys, only those rows in the order of the keys.
+     *
+     * @param  list<TransferManifestRow>  $rows
+     * @param  list<int|string>|null  $rowKeys
+     * @return list<TransferManifestRow>
+     */
+    private function ordered(array $rows, ?array $rowKeys): array
+    {
+        if ($rowKeys === null) {
+            usort($rows, fn (TransferManifestRow $a, TransferManifestRow $b): int => [$a->date, $a->pickup] <=> [$b->date, $b->pickup]);
+
+            return $rows;
+        }
+
+        $position = array_flip(array_map(strval(...), $rowKeys));
+        $rows = array_values(array_filter($rows, fn (TransferManifestRow $row): bool => isset($position[(string) $row->key])));
+        usort($rows, fn (TransferManifestRow $a, TransferManifestRow $b): int => $position[(string) $a->key] <=> $position[(string) $b->key]);
+
+        return $rows;
+    }
+
+    /**
+     * One row per booking of each activity trip of the dates, in trip order.
+     *
+     * @return list<TransferManifestRow>
+     */
+    private function activityRows(Property $property, CarbonImmutable $from, CarbonImmutable $to, bool $canViewGuest): array
+    {
+        $rows = [];
+
+        foreach ($this->activityTrips->withRuns($property, $from, $to, $canViewGuest) as ['trip' => $trip, 'run' => $run]) {
+            foreach ($trip->bookings as $booking) {
+                $rows[] = TransferManifestRow::fromActivityTrip($trip, $booking, $run, $property->name);
+            }
+        }
+
+        return $rows;
     }
 
     /**
@@ -121,7 +165,7 @@ class TransferManifestReport implements HasNote, HasSections, HasTotals, Report
 
                 $sections[] = new ReportSection(
                     title: $manyDates ? CarbonImmutable::parse((string) $date)->format('D j M').' · '.$title : $title,
-                    rowKeys: array_map(fn (TransferManifestRow $row): int => $row->key, $group),
+                    rowKeys: array_map(fn (TransferManifestRow $row): int|string => $row->key, $group),
                     subtotal: trans_choice(':count transfer|:count transfers', count($group)).' · '.__(':count pax', ['count' => $guests]),
                     tone: $isNotSet ? Tone::Warning : null,
                 );

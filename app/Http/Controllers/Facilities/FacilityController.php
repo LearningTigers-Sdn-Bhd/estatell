@@ -12,6 +12,8 @@ use App\Data\Property\CurrencyData;
 use App\Enums\FacilityBookedBy;
 use App\Enums\FacilityKind;
 use App\Enums\FacilityRateBasis;
+use App\Enums\TransportMode;
+use App\Features\Transportation;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Facilities\ChangeFacilityKindRequest;
 use App\Http\Requests\Facilities\FacilityRequest;
@@ -48,6 +50,7 @@ class FacilityController extends Controller
             'bookedByOptions' => FacilityBookedBy::options(),
             'rateBases' => FacilityRateBasis::optionsByBookedBy(),
             'currency' => CurrencyData::forProperty($property),
+            'hasLandTransfers' => Transportation::allows($property, TransportMode::Road),
         ]);
     }
 
@@ -69,6 +72,7 @@ class FacilityController extends Controller
                 ->map(fn (Tax $tax): ChargeItemTaxData => ChargeItemTaxData::fromModel($tax))
                 ->all(),
             'currency' => CurrencyData::forProperty($property),
+            'hasLandTransfers' => Transportation::allows($property, TransportMode::Road),
         ]);
     }
 

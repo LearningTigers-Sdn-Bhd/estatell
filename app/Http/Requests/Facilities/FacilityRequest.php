@@ -99,6 +99,7 @@ class FacilityRequest extends FormRequest
             'code' => $current === null ? ['exclude'] : ['sometimes', ...ChargeItemRequest::codeRules($property, (int) ChargeItem::query()->whereKey($current->charge_item_id)->value('transaction_code_id'))],
             'needs_guide' => ['sometimes', 'boolean'],
             'needs_boat' => ['sometimes', 'boolean'],
+            'needs_van' => ['sometimes', 'boolean'],
             'tax_ids' => ['sometimes', 'array'],
             'tax_ids.*' => ['integer', 'distinct', Rule::exists(Tax::class, 'id')->where('property_id', $property->id)],
         ];
@@ -118,9 +119,9 @@ class FacilityRequest extends FormRequest
      * `tax_ids` is null when the form sent none (the Available switch), so the charge item keeps its taxes.
      * `code` is there only when the Details tab sent it.
      * `private_amount` is there only when the form sent it, so the Available switch keeps it; an Item facility has none.
-     * `needs_guide` and `needs_boat` are there only when the form sent them (the activity forms).
+     * `needs_guide`, `needs_boat` and `needs_van` are there only when the form sent them (the activity forms).
      *
-     * @return array{name: string, booked_by: string, capacity: int, default_amount: ?string, rate_basis: string, active: bool, tax_ids: ?list<int>, code?: string, private_amount?: ?string, needs_guide?: bool, needs_boat?: bool}
+     * @return array{name: string, booked_by: string, capacity: int, default_amount: ?string, rate_basis: string, active: bool, tax_ids: ?list<int>, code?: string, private_amount?: ?string, needs_guide?: bool, needs_boat?: bool, needs_van?: bool}
      */
     public function facilityAttributes(): array
     {
@@ -138,6 +139,7 @@ class FacilityRequest extends FormRequest
             ...($this->has('private_amount') ? ['private_amount' => $this->validated('booked_by') === FacilityBookedBy::Person->value && filled($this->validated('private_amount')) ? (string) $this->validated('private_amount') : null] : []),
             ...($this->has('needs_guide') ? ['needs_guide' => $this->boolean('needs_guide')] : []),
             ...($this->has('needs_boat') ? ['needs_boat' => $this->boolean('needs_boat')] : []),
+            ...($this->has('needs_van') ? ['needs_van' => $this->boolean('needs_van')] : []),
         ];
     }
 }

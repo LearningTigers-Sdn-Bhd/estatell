@@ -7,6 +7,7 @@ import {
     runParts,
     transferRuns,
     transferTickWord,
+    tripTransfers,
 } from './transfer-runs';
 
 const transfer = (
@@ -179,4 +180,46 @@ test('a part coming in is handed over until the last one arrives', () => {
     expect(transferTickWord(part(1, 1))).toBe('handed over');
     expect(transferTickWord(part(1, 2))).toBe('arrived');
     expect(transferTickWord({ ...part(1, 1), direction: 'out' })).toBe('left');
+});
+
+test("an activity trip on a van is a run of its own that clashes with the van's other runs", () => {
+    const trips = tripTransfers([
+        {
+            key: '4.2026-10-14.09:00-13:00',
+            activity: 'Sightseeing van',
+            leavesAt: '09:00',
+            minutes: 240,
+            runId: 90,
+            vehicleId: 1,
+            driverId: 2,
+            guideId: null,
+            pax: 5,
+            bookings: [
+                { owner: 'Tan Wei Ling', reference: 'TAN-0042' },
+                { owner: null, reference: 'EV-0007' },
+            ],
+        },
+    ]);
+    const runs = transferRuns(
+        [...trips, transfer(1, '10:00', { runId: 7 })],
+        [{ id: 1, seats: 4 }],
+    ).get(1);
+
+    expect(trips[0]).toMatchObject({
+        id: -1,
+        tripKey: '4.2026-10-14.09:00-13:00',
+        guest: 'Tan Wei Ling',
+        reference: 'TAN-0042, EV-0007',
+    });
+    expect(
+        runs?.map((run) => [
+            run.key,
+            run.endsAt,
+            run.overSeats,
+            run.clashesWith,
+        ]),
+    ).toEqual([
+        ['90', '13:00', true, ['7']],
+        ['7', '10:45', false, ['90']],
+    ]);
 });

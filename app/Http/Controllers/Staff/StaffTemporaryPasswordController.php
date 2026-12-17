@@ -14,6 +14,8 @@ use App\Http\Requests\Staff\TemporaryPasswordUsersRequest;
 use App\Models\Property;
 use App\Models\Role;
 use App\Models\User;
+use App\Services\Platform\Impersonation;
+use App\Services\Staff\SupportAddedStaff;
 use App\Services\Staff\TemporaryPasswordFile;
 use App\Services\Staff\TemporaryPasswordMessage;
 use Illuminate\Database\Eloquent\Collection;
@@ -65,11 +67,18 @@ class StaffTemporaryPasswordController extends Controller
     }
 
     /**
-     * The copy message for the chosen staff who have an unexpired temp password.
+     * The copy message for the chosen staff who have an unexpired temp password. Support reads only the passwords of staff
+     * that support added.
      */
-    public function message(TemporaryPasswordUsersRequest $request, Property $property, ExportTemporaryPasswords $exportTemporaryPasswords, TemporaryPasswordMessage $message): JsonResponse
+    public function message(TemporaryPasswordUsersRequest $request, Property $property, ExportTemporaryPasswords $exportTemporaryPasswords, TemporaryPasswordMessage $message, Impersonation $impersonation, SupportAddedStaff $supportAddedStaff): JsonResponse
     {
-        $slips = $exportTemporaryPasswords($property, $request->user(), $this->chosenUsers($request, $property), TemporaryPasswordExportFormat::Message);
+        $users = $this->chosenUsers($request, $property);
+
+        if ($impersonation->isActive()) {
+            $users = $supportAddedStaff->only($users);
+        }
+
+        $slips = $exportTemporaryPasswords($property, $request->user(), $users, TemporaryPasswordExportFormat::Message);
 
         return response()->json(new TemporaryPasswordMessageData(
             text: $message->for($slips),

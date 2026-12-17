@@ -9,7 +9,7 @@ import {
     Settings2,
     X,
 } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { Fragment, useRef, useState } from 'react';
 import { BulkActionBar } from '@/components/pms/bulk-action-bar';
 import { DatePicker } from '@/components/pms/date-picker';
 import { DateRangePicker } from '@/components/pms/date-range-picker';
@@ -22,9 +22,16 @@ import { ReportLayoutSheet } from '@/components/pms/reports/report-layout-sheet'
 import { RunJobsSection, jobName } from '@/components/pms/run-jobs-section';
 import { TabLinks, withTabCrumb } from '@/components/pms/tab-links';
 import type { TabLink } from '@/components/pms/tab-links';
+import { ActivityTripGroup } from '@/components/pms/transfers/activity-trip-group';
+import type { ActivityTripGroupData } from '@/components/pms/transfers/activity-trip-group';
 import { TransferRunGroup } from '@/components/pms/transfers/transfer-run-group';
 import type { TransferGroup } from '@/components/pms/transfers/transfer-run-group';
 import { TransferTickDialog } from '@/components/pms/transfers/transfer-tick-dialog';
+import {
+    RemoveActivityTripDialog,
+    tripSessionFields,
+} from '@/components/pms/transfers/remove-activity-trip-dialog';
+import { TimeFilterMenu } from '@/components/pms/transfers/time-filter-menu';
 import { VanJobDialog } from '@/components/pms/transfers/van-job-dialog';
 import { VanRunDialog } from '@/components/pms/transfers/van-run-dialog';
 import type { TransportPickOption } from '@/lib/transport-picks';
@@ -43,7 +50,7 @@ import { Spinner } from '@/components/ui/spinner';
 import {
     NO_FILTERS,
     NONE,
-    TIMES_OF_DAY,
+    TRIP_TYPES,
     TRANSFER_SORTS,
     byDate,
     hasFilters,
@@ -61,10 +68,19 @@ import {
     outsideRuns,
     transferRuns,
     transferTickWord,
+    tripTransfers,
 } from '@/lib/transfer-runs';
+import type { RunTransfer } from '@/lib/transfer-runs';
 import { index as routesIndex } from '@/routes/settings/transportation/routes';
 import { index as vehiclesIndex } from '@/routes/settings/transportation/vehicles';
-import { index, pdf, run, spreadsheet, tick } from '@/routes/transfers';
+import {
+    activityTrip,
+    index,
+    pdf,
+    run,
+    spreadsheet,
+    tick,
+} from '@/routes/transfers';
 import {
     destroy as destroyJob,
     done as jobDone,
@@ -74,6 +90,9 @@ type Row = App.Data.Transfers.TransferRunRowData;
 type Vehicle = App.Data.Transfers.TransferVehicleData;
 type Driver = App.Data.Transfers.TransferDriverData;
 type Job = App.Data.Transfers.VanJobData;
+type Trip = App.Data.Transfers.ActivityTripData;
+/** A group of the List tab: a van run, No van yet, or an activity trip. */
+type ListGroup = TransferGroup | ActivityTripGroupData;
 type Layout = App.Data.Reports.ReportLayoutData;
 type View = 'list' | 'vans';
 
@@ -88,6 +107,8 @@ type Props = {
     view: View;
     hasRoutes: boolean;
     rows: Row[];
+    /** The booked sessions of the activities that need a van, by date and time. */
+    activityTrips: Trip[];
     /** The van jobs of the dates, by date and leave time. */
     jobs: Job[];
     /** From `RunJobType::options()`. */
@@ -167,6 +188,19 @@ function dayHeading(date: string): string {
     });
 }
 
+/** What the filters read of an activity trip: the van's time, crew and van, and the activity as route and destination. */
+function tripFilterValues(trip: Trip) {
+    return {
+        direction: 'activity' as const,
+        pickupTime: trip.leavesAt,
+        driverId: trip.driverId,
+        guideId: trip.guideId,
+        vehicleId: trip.vehicleId,
+        routeName: trip.activity,
+        destination: trip.activity,
+    };
+}
+
 /** The guests of the transfers, counted day by day: a room that comes and goes in the range counts on both days. */
 function guestsByDay(rows: Row[]): number {
     return byDate(rows).reduce((sum, [, day]) => sum + guestCount(day), 0);
@@ -203,6 +237,7 @@ export default function TransfersIndex({
     view,
     hasRoutes,
     rows,
+    activityTrips,
     jobs,
     jobTypes,
     canAssign,
@@ -223,6 +258,10 @@ export default function TransfersIndex({
     const [editJob, setEditJob] = useState<Job | null>(null);
     const [deleteJob, setDeleteJob] = useState<Job | null>(null);
     const [deleting, setDeleting] = useState(false);
+    const [tripVan, setTripVan] = useState<Trip | null>(null);
+    const [removeTrip, setRemoveTrip] = useState<ActivityTripGroupData | null>(
+        null,
+    );
     const [tickAsk, setTickAsk] = useState<{
         row: Row;
         ticked: boolean;
@@ -332,15 +371,31 @@ export default function TransfersIndex({
         drivers.find((driver) => driver.id === id)?.subcontractor ?? null;
 
     /**
-     * The groups of one day: its stored van runs, then No van yet. A run shows whole when one of its transfers passes the
-     * filters, so its pax and seats stay true; No van yet keeps only the transfers that pass. Runs are grouped day by
-     * day, so runs of one van on two days never clash.
+     * The groups of one day: its stored van runs and its activity trips (by the sort), then No van yet. A run shows whole
+     * when one of its transfers passes the filters, so its pax and seats stay true; No van yet keeps only the transfers
+     * that pass. Runs are grouped day by day, so runs of one van on two days never clash. An activity trip on a van counts
+     * in the clashes and seats as a run of its own (`tripTransfers`).
      */
-    const groupsOf = (dayRows: Row[], dayJobs: Job[]): TransferGroup[] => {
+    const groupsOf = (
+        dayRows: Row[],
+        dayJobs: Job[],
+        dayTrips: Trip[],
+    ): ListGroup[] => {
         const runs = [
             ...[...transferRuns(dayRows, vehicles, dayJobs).values()].flat(),
             ...outsideRuns(dayRows, outsideDrivers),
         ];
+        const withTrips = new Map(
+            [
+                ...transferRuns<RunTransfer>(
+                    [...dayRows, ...tripTransfers(dayTrips)],
+                    vehicles,
+                    dayJobs,
+                ).values(),
+            ]
+                .flat()
+                .map((run) => [run.key, run]),
+        );
         const onRun = new Set(
             runs.flatMap((item) => item.transfers.map((row) => row.id)),
         );
@@ -348,44 +403,110 @@ export default function TransfersIndex({
             (row) => !onRun.has(row.id) && matchesFilters(row, filters),
         );
 
-        const runGroups = runs.map((item) => ({
-            kind: 'run' as const,
-            key: item.key,
-            rows: item.transfers,
-            run: item,
-            vehicleLabel:
-                item.vehicleId === null ? null : vehicleLabel(item.vehicleId),
-            driverLabel: driverLabel(item.driverIds[0]),
-            driverName: driverName(item.driverIds[0]),
-            outsourcedBy: outsourcedBy(item.driverIds[0]),
-            guideLabel:
-                item.guideId === null ? null : driverLabel(item.guideId),
-        }));
+        const runGroups = runs.map((item) => {
+            const counted = withTrips.get(item.key);
+
+            return {
+                kind: 'run' as const,
+                key: item.key,
+                rows: item.transfers,
+                run: counted
+                    ? {
+                          ...item,
+                          clashesWith: counted.clashesWith,
+                          jobClashes: counted.jobClashes,
+                      }
+                    : item,
+                vehicleLabel:
+                    item.vehicleId === null
+                        ? null
+                        : vehicleLabel(item.vehicleId),
+                driverLabel: driverLabel(item.driverIds[0]),
+                driverName: driverName(item.driverIds[0]),
+                outsourcedBy: outsourcedBy(item.driverIds[0]),
+                guideLabel:
+                    item.guideId === null ? null : driverLabel(item.guideId),
+            };
+        });
+        const tripGroups = dayTrips
+            .filter((trip) => matchesFilters(tripFilterValues(trip), filters))
+            .map((trip): ActivityTripGroupData => {
+                const run =
+                    trip.runId === null
+                        ? undefined
+                        : withTrips.get(String(trip.runId));
+
+                return {
+                    kind: 'activity',
+                    key: `trip:${trip.key}`,
+                    trip,
+                    vehicleLabel:
+                        trip.vehicleId === null
+                            ? null
+                            : vehicleLabel(trip.vehicleId),
+                    driverName: driverName(trip.driverId),
+                    guideLabel:
+                        trip.guideId === null
+                            ? null
+                            : driverLabel(trip.guideId),
+                    outsourcedBy: outsourcedBy(trip.driverId ?? undefined),
+                    seats: run?.seats ?? null,
+                    overSeats: run?.overSeats ?? false,
+                    clashes: (run?.clashesWith.length ?? 0) > 0,
+                    jobClash: (run?.jobClashes.length ?? 0) > 0,
+                };
+            });
         const shown = sortRuns(
-            runGroups.filter((group) =>
-                group.rows.some((row) => matchesFilters(row, filters)),
-            ),
+            [
+                ...runGroups
+                    .filter((group) =>
+                        group.rows.some((row) => matchesFilters(row, filters)),
+                    )
+                    .map((group): ListGroup => {
+                        const next = nextRun(group.rows, runGroups);
+
+                        return {
+                            ...group,
+                            next: next === null ? null : nextText(next),
+                        };
+                    }),
+                ...tripGroups,
+            ],
             sort,
-            (group) => ({
-                key: group.key,
-                pickupTime: group.run.pickupTime,
-                driver: group.driverName,
-                guide: driverName(group.run.guideId),
-                vehicle: group.vehicleLabel,
-                route: group.run.routeName,
-                destination: group.rows[0].destination,
-            }),
+            (group) =>
+                group.kind === 'activity'
+                    ? {
+                          key: String(group.trip.runId ?? 0),
+                          pickupTime: group.trip.leavesAt,
+                          driver: group.driverName,
+                          guide: driverName(group.trip.guideId),
+                          vehicle: group.vehicleLabel,
+                          route: group.trip.activity,
+                          destination: group.trip.activity,
+                      }
+                    : group.kind === 'run'
+                      ? {
+                            key: group.key,
+                            pickupTime: group.run.pickupTime,
+                            driver: group.driverName,
+                            guide: driverName(group.run.guideId),
+                            vehicle: group.vehicleLabel,
+                            route: group.run.routeName,
+                            destination: group.rows[0].destination,
+                        }
+                      : {
+                            key: '0',
+                            pickupTime: '',
+                            driver: null,
+                            guide: null,
+                            vehicle: null,
+                            route: '',
+                            destination: '',
+                        },
         );
 
         return [
-            ...shown.map((group): TransferGroup => {
-                const next = nextRun(group.rows, runGroups);
-
-                return {
-                    ...group,
-                    next: next === null ? null : nextText(next),
-                };
-            }),
+            ...shown,
             ...(noVan.length > 0
                 ? [
                       {
@@ -399,47 +520,85 @@ export default function TransfersIndex({
     };
 
     const rowsByDay = new Map(byDate(rows));
+    const tripsByDay = new Map(byDate(activityTrips));
     const jobsByDay = new Map(
         byDate(jobs.filter((job) => jobMatchesFilters(job, filters))),
     );
-    const days = [...new Set([...rowsByDay.keys(), ...jobsByDay.keys()])]
+    const days = [
+        ...new Set([
+            ...rowsByDay.keys(),
+            ...jobsByDay.keys(),
+            ...tripsByDay.keys(),
+        ]),
+    ]
         .sort()
         .map((day) => ({
             date: day,
             groups: groupsOf(
                 rowsByDay.get(day) ?? [],
                 jobsByDay.get(day) ?? [],
+                tripsByDay.get(day) ?? [],
             ),
             jobs: jobsByDay.get(day) ?? [],
         }))
         .filter((day) => day.groups.length > 0 || day.jobs.length > 0);
     const groups = days.flatMap((day) => day.groups);
     /** The transfers the list shows, in its order: the export prints these. */
-    const shownRows = groups.flatMap((group) => group.rows);
+    const shownRows = groups.flatMap((group) =>
+        group.kind === 'activity' ? [] : group.rows,
+    );
+    const shownTrips = groups.flatMap((group) =>
+        group.kind === 'activity' ? [group.trip] : [],
+    );
+    /** Guests of the groups shown on a day: the rooms' guests, and the people of each activity trip. */
+    const guestsOf = (dayGroups: ListGroup[]) =>
+        guestsByDay(
+            dayGroups.flatMap((group) =>
+                group.kind === 'activity' ? [] : group.rows,
+            ),
+        ) +
+        dayGroups.reduce(
+            (sum, group) =>
+                sum + (group.kind === 'activity' ? group.trip.pax : 0),
+            0,
+        );
 
     const picked = shownRows.filter((row) => selected.has(row.id));
     const pickedPax = guestCount(picked);
     const pickedWords = [...new Set(picked.map(transferTickWord))];
     const pickedWord = pickedWords.length === 1 ? pickedWords[0] : 'arrived';
-    const guests = guestsByDay(shownRows);
+    const guests = days.reduce((sum, day) => sum + guestsOf(day.groups), 0);
     const trips = groups.filter((group) => group.kind === 'run').length;
+    const activityTripCount = shownTrips.length;
     const noVanCount = groups
         .filter((group) => group.kind === 'no_van')
         .reduce((sum, group) => sum + group.rows.length, 0);
     const summary = [
         `${guests} ${guests === 1 ? 'guest' : 'guests'}`,
         trips > 0 ? `${trips} ${trips === 1 ? 'trip' : 'trips'}` : null,
+        activityTripCount > 0
+            ? `${activityTripCount} ${activityTripCount === 1 ? 'activity trip' : 'activity trips'}`
+            : null,
         noVanCount > 0
             ? `${noVanCount} ${noVanCount === 1 ? 'transfer' : 'transfers'} with no van yet`
             : null,
-        filtered ? `filtered from ${rows.length}` : null,
+        filtered ? `filtered from ${rows.length + activityTrips.length}` : null,
     ]
         .filter(Boolean)
         .join(' · ');
-    /** Filters or a sort make the export send the shown transfers in order; else it prints every transfer of the dates. */
+    /**
+     * Filters or a sort make the export send the shown transfers in order, an activity trip as its bookings
+     * (`activity-{booking id}`); else it prints every transfer and activity trip of the dates.
+     */
     const exportKeys =
         filtered || sort !== 'time'
-            ? shownRows.map((row) => String(row.id))
+            ? groups.flatMap((group) =>
+                  group.kind === 'activity'
+                      ? group.trip.bookings.map(
+                            (booking) => `activity-${booking.id}`,
+                        )
+                      : group.rows.map((row) => String(row.id)),
+              )
             : [];
     const exportDates: Record<string, string> =
         to === date ? { date } : { date, to };
@@ -464,18 +623,28 @@ export default function TransfersIndex({
         [...new Set(values)]
             .sort((a, b) => a.localeCompare(b))
             .map((value) => ({ value, label: value }));
-    const vehicleIds = rows.map((row) => row.vehicleId);
+    const filterSources = [
+        ...rows,
+        ...activityTrips.map((trip) => tripFilterValues(trip)),
+    ];
+    const vehicleIds = filterSources.map((row) => row.vehicleId);
     const filterMenus: {
-        key: keyof TransferFilters;
+        key:
+            | 'types'
+            | 'drivers'
+            | 'guides'
+            | 'vehicles'
+            | 'routes'
+            | 'destinations';
         label: string;
         options: EnumOption[];
     }[] = [
-        { key: 'times', label: 'Time', options: TIMES_OF_DAY },
+        { key: 'types', label: 'Type', options: TRIP_TYPES },
         {
             key: 'drivers',
             label: 'Driver',
             options: crewOptions(
-                rows.map((row) => row.driverId),
+                filterSources.map((row) => row.driverId),
                 'No driver',
             ),
         },
@@ -483,7 +652,7 @@ export default function TransfersIndex({
             key: 'guides',
             label: 'Guide',
             options: crewOptions(
-                rows.map((row) => row.guideId),
+                filterSources.map((row) => row.guideId),
                 'No guide',
             ),
         },
@@ -505,12 +674,12 @@ export default function TransfersIndex({
         {
             key: 'routes',
             label: 'Route',
-            options: textOptions(rows.map((row) => row.routeName)),
+            options: textOptions(filterSources.map((row) => row.routeName)),
         },
         {
             key: 'destinations',
             label: 'Destination',
-            options: textOptions(rows.map((row) => row.destination)),
+            options: textOptions(filterSources.map((row) => row.destination)),
         },
     ];
     const tabs = transferTabs(date, to);
@@ -518,17 +687,25 @@ export default function TransfersIndex({
         vehicles.find((vehicle) => vehicle.id === id)?.seats ?? null;
     /** The warning when the van has a job while these transfers are on the road. */
     const jobWarningFor =
-        (targets: Row[]) =>
+        (
+            targets: {
+                date: string;
+                pickupTime: string;
+                minutes: number | null;
+            }[],
+        ) =>
         (vehicleId: number, pickupTime: string | null): string | null => {
             const job = jobs.find(
                 (item) =>
                     item.vehicleId === vehicleId &&
-                    targets.some((row) =>
-                        jobDuring(
-                            item.leavesAt,
-                            pickupTime ?? row.pickupTime,
-                            row.minutes,
-                        ),
+                    targets.some(
+                        (row) =>
+                            item.date === row.date &&
+                            jobDuring(
+                                item.leavesAt,
+                                pickupTime ?? row.pickupTime,
+                                row.minutes,
+                            ),
                     ),
             );
 
@@ -590,7 +767,8 @@ export default function TransfersIndex({
         );
     };
 
-    const showListActions = view === 'list' && shownRows.length > 0;
+    const showListActions =
+        view === 'list' && (shownRows.length > 0 || shownTrips.length > 0);
     // Past dates are read only, except the ticks. A job is added for one day.
     const manage = canAssign && date >= today && to === date;
     const jobsSection = (day: string, dayJobs: Job[]) =>
@@ -620,7 +798,7 @@ export default function TransfersIndex({
                 <PageHeader
                     title="Transfers"
                     description={
-                        rows.length === 0
+                        rows.length === 0 && activityTrips.length === 0
                             ? to === date
                                 ? 'Road pick-ups and drop-offs of the day.'
                                 : 'Road pick-ups and drop-offs of the dates.'
@@ -758,42 +936,60 @@ export default function TransfersIndex({
                             )}
                         </div>
 
-                        {view === 'list' && (rows.length > 0 || filtered) && (
-                            <div className="flex flex-wrap items-center gap-2">
-                                {filterMenus.map((menu) => (
-                                    <FilterTickMenu
-                                        key={menu.key}
-                                        label={menu.label}
-                                        options={menu.options}
-                                        value={filters[menu.key]}
-                                        onChange={(next) =>
-                                            refine({
-                                                ...filters,
-                                                [menu.key]: next,
-                                            })
+                        {view === 'list' &&
+                            (rows.length > 0 ||
+                                activityTrips.length > 0 ||
+                                filtered) && (
+                                <div className="flex flex-wrap items-center gap-2">
+                                    {filterMenus.map((menu) => (
+                                        <Fragment key={menu.key}>
+                                            <FilterTickMenu
+                                                label={menu.label}
+                                                options={menu.options}
+                                                value={filters[menu.key]}
+                                                onChange={(next) =>
+                                                    refine({
+                                                        ...filters,
+                                                        [menu.key]: next,
+                                                    })
+                                                }
+                                            />
+                                            {menu.key === 'types' && (
+                                                <TimeFilterMenu
+                                                    value={filters}
+                                                    onChange={(next) =>
+                                                        refine({
+                                                            ...filters,
+                                                            ...next,
+                                                        })
+                                                    }
+                                                />
+                                            )}
+                                        </Fragment>
+                                    ))}
+                                    <FilterMenu
+                                        label="Sort by"
+                                        options={TRANSFER_SORTS}
+                                        value={sort}
+                                        onValueChange={(next) =>
+                                            refine(
+                                                filters,
+                                                next as TransferSort,
+                                            )
                                         }
                                     />
-                                ))}
-                                <FilterMenu
-                                    label="Sort by"
-                                    options={TRANSFER_SORTS}
-                                    value={sort}
-                                    onValueChange={(next) =>
-                                        refine(filters, next as TransferSort)
-                                    }
-                                />
-                                {filtered && (
-                                    <Button
-                                        type="button"
-                                        variant="ghost"
-                                        onClick={() => refine(NO_FILTERS)}
-                                    >
-                                        <X data-icon="inline-start" />
-                                        Clear filters
-                                    </Button>
-                                )}
-                            </div>
-                        )}
+                                    {filtered && (
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            onClick={() => refine(NO_FILTERS)}
+                                        >
+                                            <X data-icon="inline-start" />
+                                            Clear filters
+                                        </Button>
+                                    )}
+                                </div>
+                            )}
 
                         <TabLinks
                             tabs={tabs}
@@ -804,7 +1000,10 @@ export default function TransfersIndex({
                         >
                             {view === 'vans' ? (
                                 <VansBoard
-                                    rows={rows}
+                                    rows={[
+                                        ...rows,
+                                        ...tripTransfers(activityTrips),
+                                    ]}
                                     jobs={jobs}
                                     vehicles={vehicles}
                                     drivers={drivers}
@@ -814,7 +1013,9 @@ export default function TransfersIndex({
                                             : null
                                     }
                                 />
-                            ) : rows.length === 0 && jobs.length === 0 ? (
+                            ) : rows.length === 0 &&
+                              jobs.length === 0 &&
+                              activityTrips.length === 0 ? (
                                 <EmptyState
                                     icon={Bus}
                                     title={`No transfers on ${rangeText}.`}
@@ -854,13 +1055,8 @@ export default function TransfersIndex({
                                                     <span className="ml-2 text-sm font-normal text-muted-foreground">
                                                         {(() => {
                                                             const dayGuests =
-                                                                guestCount(
-                                                                    day.groups.flatMap(
-                                                                        (
-                                                                            group,
-                                                                        ) =>
-                                                                            group.rows,
-                                                                    ),
+                                                                guestsOf(
+                                                                    day.groups,
                                                                 );
 
                                                             return `${dayGuests} ${dayGuests === 1 ? 'guest' : 'guests'}`;
@@ -874,30 +1070,51 @@ export default function TransfersIndex({
                                                         day.date,
                                                         day.jobs,
                                                     ),
-                                                <TransferRunGroup
-                                                    key={group.key}
-                                                    group={group}
-                                                    selected={selected}
-                                                    onSelect={toggle}
-                                                    canManage={canAssign}
-                                                    onTick={(row, ticked) =>
-                                                        setTickAsk({
-                                                            row,
-                                                            ticked,
-                                                        })
-                                                    }
-                                                    onChangeRun={() =>
-                                                        group.kind === 'run' &&
-                                                        setChangeRun(group)
-                                                    }
-                                                    onRemoveRun={() =>
-                                                        group.kind === 'run' &&
-                                                        setRemoveRun(group)
-                                                    }
-                                                    onPutOnVan={(row) =>
-                                                        setPutOnVan([row])
-                                                    }
-                                                />,
+                                                group.kind === 'activity' ? (
+                                                    <ActivityTripGroup
+                                                        key={group.key}
+                                                        group={group}
+                                                        canManage={
+                                                            canAssign &&
+                                                            day.date >= today
+                                                        }
+                                                        onPutOnVan={() =>
+                                                            setTripVan(
+                                                                group.trip,
+                                                            )
+                                                        }
+                                                        onRemove={() =>
+                                                            setRemoveTrip(group)
+                                                        }
+                                                    />
+                                                ) : (
+                                                    <TransferRunGroup
+                                                        key={group.key}
+                                                        group={group}
+                                                        selected={selected}
+                                                        onSelect={toggle}
+                                                        canManage={canAssign}
+                                                        onTick={(row, ticked) =>
+                                                            setTickAsk({
+                                                                row,
+                                                                ticked,
+                                                            })
+                                                        }
+                                                        onChangeRun={() =>
+                                                            group.kind ===
+                                                                'run' &&
+                                                            setChangeRun(group)
+                                                        }
+                                                        onRemoveRun={() =>
+                                                            group.kind ===
+                                                                'run' &&
+                                                            setRemoveRun(group)
+                                                        }
+                                                        onPutOnVan={(row) =>
+                                                            setPutOnVan([row])
+                                                        }
+                                                    />
+                                                ),
                                             ])}
                                             {!day.groups.some(
                                                 (group) =>
@@ -989,6 +1206,50 @@ export default function TransfersIndex({
                     onDone={clear}
                 />
             )}
+
+            {canAssign && tripVan !== null && (
+                <VanRunDialog
+                    open
+                    onOpenChange={(open) => !open && setTripVan(null)}
+                    title={
+                        tripVan.runId === null
+                            ? 'Put on a van'
+                            : 'Change van run'
+                    }
+                    submitLabel={
+                        tripVan.runId === null ? 'Put on van' : 'Save run'
+                    }
+                    transferIds={[]}
+                    target={{
+                        url: activityTrip.url(),
+                        fields: tripSessionFields(tripVan),
+                        description: `${tripVan.activity} · ${dayLabel(tripVan.date)} ${tripVan.startsAt}–${tripVan.endsAt} · ${tripVan.pax} pax`,
+                    }}
+                    jobWarning={jobWarningFor([
+                        {
+                            date: tripVan.date,
+                            pickupTime: tripVan.leavesAt,
+                            minutes: tripVan.minutes,
+                        },
+                    ])}
+                    pax={tripVan.pax}
+                    seatsOf={seatsOf}
+                    vehicleOptions={vehiclePicks}
+                    driverOptions={driverPicks}
+                    initial={{
+                        vehicleId: tripVan.vehicleId,
+                        driverId: tripVan.driverId,
+                        guideId: tripVan.guideId,
+                        pickupTime: tripVan.leavesAt,
+                    }}
+                    onDone={() => setTripVan(null)}
+                />
+            )}
+
+            <RemoveActivityTripDialog
+                group={removeTrip}
+                onClose={() => setRemoveTrip(null)}
+            />
 
             {jobOpen && (
                 <VanJobDialog

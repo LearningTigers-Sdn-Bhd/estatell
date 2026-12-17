@@ -8,12 +8,14 @@ import {
     matchesFilters,
     readTransferFilters,
     sortRuns,
+    timeMatches,
     timeOfDay,
     writeTransferFilters,
 } from './transfer-filters';
 import type { SortValues } from './transfer-filters';
 
 const transfer = {
+    direction: 'in' as const,
     pickupTime: '09:30',
     driverId: 3,
     guideId: null,
@@ -56,6 +58,8 @@ test('a transfer passes when every ticked filter holds its value, and No guide m
 test('the filters and sort go into the URL and come back, leaving out the empty ones and the default sort', () => {
     const filters = {
         ...NO_FILTERS,
+        types: ['in' as const, 'activity' as const],
+        timeFrom: '08:00',
         drivers: ['3', NONE],
         destinations: ['Sandakan (hotel or airport)'],
     };
@@ -70,6 +74,8 @@ test('the filters and sort go into the URL and come back, leaving out the empty 
     expect(url.searchParams.get('date')).toBe('2026-10-14');
     expect(url.searchParams.get('sort')).toBe('driver');
     expect(url.searchParams.has('route[]')).toBe(false);
+    expect(url.searchParams.get('time_from')).toBe('08:00');
+    expect(url.searchParams.has('time_to')).toBe(false);
     expect(readTransferFilters(url.searchParams)).toEqual({
         filters,
         sort: 'driver',
@@ -82,10 +88,78 @@ test('the filters and sort go into the URL and come back, leaving out the empty 
     );
 });
 
-test('an unknown time or sort in the URL is dropped', () => {
+test('an unknown type, time, custom time or sort in the URL is dropped', () => {
     expect(
-        readTransferFilters(new URLSearchParams('time[]=noon&sort=colour')),
+        readTransferFilters(
+            new URLSearchParams(
+                'type[]=boat&time[]=noon&time_from=25:00&time_to=9am&sort=colour',
+            ),
+        ),
     ).toEqual({ filters: NO_FILTERS, sort: 'time' });
+});
+
+test('filters sent back by the server as `driver[0]=3` read the same, and are written back as `driver[]`', () => {
+    const url = new URL(
+        'https://estatell.test/p/ES1/transfers?driver%5B0%5D=3&driver%5B1%5D=none&type%5B0%5D=activity',
+    );
+
+    expect(readTransferFilters(url.searchParams).filters).toEqual({
+        ...NO_FILTERS,
+        drivers: ['3', NONE],
+        types: ['activity'],
+    });
+
+    writeTransferFilters(url, { ...NO_FILTERS, drivers: ['4'] }, 'time');
+    expect(url.search).toBe('?driver%5B%5D=4');
+});
+
+test('Type keeps transfers in, transfers out, activity trips or van jobs', () => {
+    const job = { leavesAt: '09:00', driverId: 3, vehicleId: 7 };
+
+    expect(matchesFilters(transfer, { ...NO_FILTERS, types: ['in'] })).toBe(
+        true,
+    );
+    expect(
+        matchesFilters(transfer, { ...NO_FILTERS, types: ['out', 'activity'] }),
+    ).toBe(false);
+    expect(
+        matchesFilters(
+            { ...transfer, direction: 'activity' },
+            { ...NO_FILTERS, types: ['activity'] },
+        ),
+    ).toBe(true);
+    expect(jobMatchesFilters(job, { ...NO_FILTERS, types: ['job'] })).toBe(
+        true,
+    );
+    expect(jobMatchesFilters(job, { ...NO_FILTERS, types: ['in'] })).toBe(
+        false,
+    );
+});
+
+test('a custom time range includes both ends, can be open at one end, and adds to the ticked times of day', () => {
+    const at = (pickupTime: string, filters: Partial<typeof NO_FILTERS>) =>
+        matchesFilters(
+            { ...transfer, pickupTime },
+            { ...NO_FILTERS, ...filters },
+        );
+
+    expect(at('08:00', { timeFrom: '08:00', timeTo: '10:00' })).toBe(true);
+    expect(at('10:00', { timeFrom: '08:00', timeTo: '10:00' })).toBe(true);
+    expect(at('10:01', { timeFrom: '08:00', timeTo: '10:00' })).toBe(false);
+    expect(at('07:59:00', { timeFrom: '08:00' })).toBe(false);
+    expect(at('23:30', { timeFrom: '08:00' })).toBe(true);
+    expect(at('06:00', { timeTo: '07:00' })).toBe(true);
+    expect(
+        at('19:00', { timeFrom: '08:00', timeTo: '10:00', times: ['evening'] }),
+    ).toBe(true);
+    expect(
+        timeMatches('13:00', {
+            ...NO_FILTERS,
+            timeFrom: '08:00',
+            timeTo: '10:00',
+            times: ['evening'],
+        }),
+    ).toBe(false);
 });
 
 const run = (

@@ -13,6 +13,7 @@ use App\Models\FacilityBoat;
 use App\Models\FacilityGuide;
 use App\Models\Property;
 use App\Services\Reports\FacilityBookingsReport;
+use App\Services\Transfers\ActivityTrips;
 use Carbon\CarbonImmutable;
 
 /**
@@ -26,7 +27,7 @@ class ActivitySessionBookings
 {
     private const string KEY_PATTERN = '/^(\d+)\.(\d{4}-\d{2}-\d{2})\.(\d{2}:\d{2})-(\d{2}:\d{2})$/';
 
-    public function __construct(private ActivityRunSheet $runSheet, private FacilityBookingsReport $report) {}
+    public function __construct(private ActivityRunSheet $runSheet, private FacilityBookingsReport $report, private ActivityTrips $activityTrips) {}
 
     public function forKey(Property $property, string $key): ?ActivitySessionData
     {
@@ -41,13 +42,13 @@ class ActivitySessionBookings
             return null;
         }
 
-        $isActivity = Facility::query()
+        $activity = Facility::query()
             ->where('property_id', $property->id)
             ->where('kind', FacilityKind::Activity)
             ->whereKey((int) $facilityId)
-            ->exists();
+            ->first(['id', 'needs_van']);
 
-        if (! $isActivity) {
+        if ($activity === null) {
             return null;
         }
 
@@ -69,6 +70,8 @@ class ActivitySessionBookings
             fromRooms: array_sum(array_map(fn (FacilityBookingRow $row): int => $row->reservationId === null ? 0 : $row->quantity, $rows)),
             nonRoom: array_sum(array_map(fn (FacilityBookingRow $row): int => $row->eventId === null ? 0 : $row->quantity, $rows)),
             rows: array_map(fn (FacilityBookingRow $row): ActivitySessionRowData => ActivitySessionRowData::fromReportRow($row), $rows),
+            needsVan: $activity->needs_van,
+            van: $activity->needs_van ? $this->activityTrips->vanLabel($property, (int) $facilityId, $date, $startsAt, $endsAt) : null,
         );
     }
 

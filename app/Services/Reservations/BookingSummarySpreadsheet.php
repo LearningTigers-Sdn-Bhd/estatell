@@ -2,146 +2,370 @@
 
 namespace App\Services\Reservations;
 
+use App\Models\Property;
 use App\Services\Folio\DocumentLineRow;
+use App\Services\Property\PrintLayout;
+use App\Services\Property\PrintProfile;
 use Brick\Math\BigDecimal;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
+use OpenSpout\Common\Entity\Cell;
+use OpenSpout\Common\Entity\Cell\ImageCell;
 use OpenSpout\Common\Entity\Row;
 use OpenSpout\Common\Entity\Style\Border;
 use OpenSpout\Common\Entity\Style\BorderName;
 use OpenSpout\Common\Entity\Style\BorderPart;
 use OpenSpout\Common\Entity\Style\BorderWidth;
+use OpenSpout\Common\Entity\Style\CellAlignment;
 use OpenSpout\Common\Entity\Style\Style;
+use OpenSpout\Writer\XLSX\Entity\SheetView;
+use OpenSpout\Writer\XLSX\Options;
+use OpenSpout\Writer\XLSX\Options\PageOrientation;
+use OpenSpout\Writer\XLSX\Options\PageSetup;
+use OpenSpout\Writer\XLSX\Options\PaperSize;
 use OpenSpout\Writer\XLSX\Writer;
-use Spatie\SimpleExcel\SimpleExcelWriter;
+
+use function Symfony\Component\String\u;
 
 /**
- * The booking summary as one Excel sheet, for finance to reuse the figures. It writes the same `BookingSummaryDocument`
- * the PDF prints, so the two always match: the header, the info strip, the charges, the taxes and total, the payments
- * and the balance due. Amounts are number cells; a payment is negative, as in the ledger. Text never becomes a formula.
- * The tables are outlined like the Lined PDF, with grey headings and a strong rule over Total and Balance due, and
- * each column is as wide as its longest table text. See docs/12-reservations/08-booking-summary.md#excel-layout.
+ * The booking summary as one Excel sheet that looks like the PDF and still works as a sheet. It writes the same
+ * `BookingSummaryDocument` and letterhead the PDF prints: the logo, the property details and the title, the info strip,
+ * the rooms, the charges, the payments, the balance due, the policy and the payment details. Amounts are number cells;
+ * a payment is negative, as in the ledger. Text never becomes a formula. No cell is ever merged, so the columns can be
+ * added up, filtered and copied: a long text takes one row per line instead.
+ * See docs/12-reservations/08-booking-summary.md#excel-layout.
  */
 class BookingSummarySpreadsheet
 {
     private const string MONEY_FORMAT = '#,##0.00';
 
-    /** Darker than Excel's own grid lines, so the tables stand out. */
+    private const string FONT = 'Calibri';
+
+    private const int FONT_SIZE = 11;
+
     private const string LINE_COLOR = '9E9E9E';
 
     private const string HEADING_FILL = 'ECECEC';
+
+    private const string MUTED_COLOR = '6B6B6B';
+
+    private const string STAMP_COLOR = 'B3261E';
 
     private const int MIN_WIDTH = 10;
 
     private const int MAX_WIDTH = 50;
 
+    /** Leaves room for the property details on the left and the title on the right. */
+    private const int MIN_DESCRIPTION_WIDTH = 36;
+
+    /** The logo box of the PDF letterhead, 72 × 48 pt, in pixels. */
+    private const int LOGO_WIDTH = 96;
+
+    private const int LOGO_HEIGHT = 64;
+
+    /** The rows the logo floats over: the title row and two text rows, 54 pt in all. */
+    private const int LOGO_ROWS = 3;
+
+    private const float TITLE_ROW_HEIGHT = 24;
+
+    private const float TEXT_ROW_HEIGHT = 15;
+
+    public function __construct(private PrintProfile $printProfile) {}
+
     /** Writes the sheet to a temporary file and returns its path. The caller deletes it after sending. */
-    public function write(string $propertyName, BookingSummaryDocument $summary): string
+    public function write(Property $property, BookingSummaryDocument $summary): string
     {
         $path = sys_get_temp_dir().'/'.Str::uuid().'.xlsx';
-        ['rows' => $rows, 'widths' => $widths] = $this->sheet($propertyName, $summary);
+        $print = $this->printProfile->for($property);
+        $logo = $this->logo($print);
 
-        $writer = SimpleExcelWriter::create($path, configureWriter: function (Writer $writer) use ($widths): void {
+        try {
+            ['rows' => $rows, 'widths' => $widths] = $this->sheet($print, $logo, $summary);
+
+            $writer = new Writer(new Options(
+                FALLBACK_STYLE: $this->style(),
+                DEFAULT_ROW_HEIGHT: self::TEXT_ROW_HEIGHT,
+                pageSetup: new PageSetup(PageOrientation::PORTRAIT, PaperSize::A4, fitToHeight: 0, fitToWidth: 1),
+            ));
+
             foreach ($widths as $column => $width) {
                 $writer->getOptions()->setColumnWidth($width, $column + 1);
             }
-        })->noHeaderRow()->nameCurrentSheet($summary->reference);
 
-        foreach ($rows as $row) {
-            $writer->addRow($row);
+            $writer->openToFile($path);
+            $writer->getCurrentSheet()->setName($summary->reference);
+            $writer->getCurrentSheet()->setSheetView(new SheetView(showGridLines: false));
+            $writer->addRows($this->withSharedStyles($rows));
+            $writer->close();
+        } finally {
+            if ($logo !== null) {
+                File::delete($logo->getValue());
+            }
         }
-
-        $writer->close();
 
         return $path;
     }
 
     /**
-     * The rows, and the width of each column from its longest table text. Without prices the charges, payments and
+     * The rows in the order of the PDF, and the width of each column. Without prices the charges, payments and
      * balance are left out, as on the PDF.
      *
      * @return array{rows: list<Row>, widths: array<int<0, max>, int>}
      */
-    private function sheet(string $propertyName, BookingSummaryDocument $summary): array
+    private function sheet(PrintLayout $print, ?ImageCell $logo, BookingSummaryDocument $summary): array
     {
-        $bold = (new Style)->withFontBold(true);
-        $rows = [
-            $this->row([$propertyName], [$bold]),
-            $this->row([$summary->title.' · '.$summary->reference], [$bold]),
-            $this->row([__('As at :date', ['date' => $summary->asAt->format('j M Y, H:i')])]),
-            $this->row([__('Not a tax invoice')]),
-        ];
+        $lines = $summary->lines;
+        $withGroup = $lines !== null && array_filter($lines->groups, fn ($group): bool => $group->heading !== null) !== [];
+        $withRoom = $lines !== null && $lines->showRoomColumn;
+        $headings = [__('Date'), ...($withGroup ? [__('Group')] : []), ...($withRoom ? [__('Room')] : []), __('Description'), __('Nights'), __('Rate'), __('Amount')];
+        $columns = count($headings);
+        $charges = $summary->showPrices && $summary->hasCharges() ? $this->charges($summary, $headings, $withGroup) : [];
+        $payments = $summary->showPrices ? $this->payments($summary, $columns) : [];
+        $labels = array_map(fn (array $cell): Row => $this->row([$cell['label']]), $summary->strip);
+        $widths = $this->widths([...$labels, ...$charges, ...$payments], $columns);
+        $textWidth = array_sum($widths);
 
-        if ($summary->stamp !== null) {
-            $rows[] = $this->row([$summary->stamp], [$bold]);
+        $rows = [...$this->letterhead($print, $logo, $summary, $columns), $this->row([]), ...$this->strip($summary)];
+
+        if ($summary->rooms !== []) {
+            $rows = [...$rows, ...$this->section(__($summary->roomsHeading), $summary->rooms, $textWidth)];
         }
 
-        $rows[] = $this->row([]);
+        if ($summary->showPrices) {
+            $rows = [...$rows, ...$this->section(__('Charges'), $charges === [] ? [__('No charges')] : [], $textWidth), ...$charges, ...$this->text($summary->taxNotes, $textWidth, muted: true)];
+        }
+
+        if ($payments !== []) {
+            $rows = [...$rows, ...($summary->payments !== [] ? $this->section(__('Payments'), [], $textWidth) : [$this->row([])]), ...$payments];
+        }
+
+        if ($summary->balanceInWords !== null) {
+            $rows = [...$rows, ...$this->text([$summary->balanceInWords], $textWidth, muted: true)];
+        }
+
+        if ($summary->cancellationPolicy !== []) {
+            $rows = [...$rows, ...$this->section(__('Cancellation policy'), $summary->cancellationPolicy, $textWidth)];
+        }
+
+        $paymentDetails = [...$summary->bankAccounts, ...($summary->paymentDetails !== null ? [$summary->paymentDetails] : [])];
+
+        if ($paymentDetails !== []) {
+            $rows = [...$rows, ...$this->section(__('Payment details'), $paymentDetails, $textWidth)];
+        }
+
+        if ($print->footerText !== null) {
+            $rows = [...$rows, $this->row([]), ...$this->text([$print->footerText], $textWidth, muted: true)];
+        }
+
+        return ['rows' => $rows, 'widths' => $widths];
+    }
+
+    /**
+     * The logo and the property details from the first column, the title on the right in the last one, and the strong
+     * rule under them. The logo floats over its own rows, so it never moves a column.
+     *
+     * @return list<Row>
+     */
+    private function letterhead(PrintLayout $print, ?ImageCell $logo, BookingSummaryDocument $summary, int $columns): array
+    {
+        $style = $this->style();
+        $muted = $style->withFontColor(self::MUTED_COLOR);
+        $left = [
+            [$print->propertyName, $style->withFontBold(true)->withFontSize(self::FONT_SIZE + 2)],
+            ...array_map(fn (string $line): array => [$line, $style], [...($print->legalName !== null ? [$print->legalName] : []), ...$print->addressLines, ...$print->contactLines]),
+            ...array_map(fn (string $line): array => [$line, $muted], $print->registrationLines),
+        ];
+        $right = [
+            [$summary->title, $style->withFontBold(true)->withFontSize(self::FONT_SIZE + 5)],
+            [$summary->reference, $style],
+            [__('As at :date', ['date' => $summary->asAt->format('j M Y, H:i')]), $muted],
+            [__('Not a tax invoice'), $muted],
+            ...($summary->stamp !== null ? [[$summary->stamp, $style->withFontBold(true)->withFontColor(self::STAMP_COLOR)]] : []),
+        ];
+
+        if ($logo !== null) {
+            $left = [...array_fill(0, self::LOGO_ROWS, ['', $style]), ...$left];
+        }
+
+        $count = max(count($left), count($right));
+        $rule = new Border(new BorderPart(BorderName::BOTTOM, '000000', BorderWidth::MEDIUM));
+        $rows = [];
+
+        for ($index = 0; $index < $count; $index++) {
+            $styles = array_fill(0, $columns, $style);
+            [$leftText, $styles[0]] = $left[$index] ?? ['', $style];
+            [$rightText, $rightStyle] = $right[$index] ?? ['', $style];
+            $styles[$columns - 1] = $rightStyle->withCellAlignment(CellAlignment::RIGHT);
+
+            if ($index === $count - 1) {
+                $styles = array_map(fn (Style $cell): Style => $cell->withBorder($rule), $styles);
+            }
+
+            $row = $this->row($this->placed($columns, [0 => $leftText, $columns - 1 => $rightText]), $styles);
+
+            if ($index === 0 && $logo !== null) {
+                $row = $row->withCells(array_replace($row->cells, [0 => $logo]));
+            }
+
+            $rows[] = $index < self::LOGO_ROWS ? $row->withHeight($index === 0 ? self::TITLE_ROW_HEIGHT : self::TEXT_ROW_HEIGHT) : $row;
+        }
+
+        return $rows;
+    }
+
+    /**
+     * The logo in a temporary file, which the writer needs, sized to fit the PDF's logo box and never enlarged. Null
+     * when the property prints no logo or the file is not a readable image.
+     */
+    private function logo(PrintLayout $print): ?ImageCell
+    {
+        if ($print->logoDataUri === null) {
+            return null;
+        }
+
+        $contents = (string) base64_decode(Str::after($print->logoDataUri, 'base64,'));
+        $size = @getimagesizefromstring($contents);
+
+        if ($size === false || $size[0] === 0 || $size[1] === 0) {
+            return null;
+        }
+
+        $scale = min(1, self::LOGO_WIDTH / $size[0], self::LOGO_HEIGHT / $size[1]);
+        $path = sys_get_temp_dir().'/'.Str::uuid().($size[2] === IMAGETYPE_PNG ? '.png' : '.jpg');
+        File::put($path, $contents);
+
+        return new ImageCell($path, max(1, (int) round($size[0] * $scale)), max(1, (int) round($size[1] * $scale)));
+    }
+
+    /**
+     * The info strip, stacked: the label in the first column, its value and lines in the second.
+     *
+     * @return list<Row>
+     */
+    private function strip(BookingSummaryDocument $summary): array
+    {
+        $muted = $this->style()->withFontColor(self::MUTED_COLOR);
+        $rows = [];
 
         foreach ($summary->strip as $cell) {
-            $rows[] = $this->row([$cell['label'], $cell['value']]);
+            $rows[] = $this->row([$cell['label'], $cell['value']], [$muted]);
 
             foreach ($cell['lines'] as $line) {
                 $rows[] = $this->row(['', $line]);
             }
         }
 
-        if (! $summary->showPrices || ! $summary->hasCharges()) {
-            return ['rows' => $rows, 'widths' => []];
+        return $rows;
+    }
+
+    /**
+     * An empty row, the bold heading, then the texts.
+     *
+     * @param  list<string>  $texts
+     * @return list<Row>
+     */
+    private function section(string $heading, array $texts, int $width): array
+    {
+        return [$this->row([]), $this->row([$heading], [$this->style()->withFontBold(true)->withFontSize(self::FONT_SIZE + 2)]), ...$this->text($texts, $width)];
+    }
+
+    /**
+     * Each text in the first column, one row per line of at most `width` characters, so it stays inside the tables'
+     * width without a merged cell. A wide character, such as a Chinese one, counts as two.
+     *
+     * @param  list<string>  $texts
+     * @return list<Row>
+     */
+    private function text(array $texts, int $width, bool $muted = false): array
+    {
+        $style = $muted ? $this->style()->withFontColor(self::MUTED_COLOR) : $this->style();
+        $rows = [];
+
+        foreach ($texts as $text) {
+            foreach (preg_split('/\R/u', $text) ?: [] as $line) {
+                $characters = intdiv($width * max(1, mb_strlen($line)), max(1, mb_strwidth($line)));
+
+                foreach (explode("\n", (string) u($line)->wordwrap($characters, "\n", true)) as $part) {
+                    $rows[] = $this->row([rtrim($part)], [$style]);
+                }
+            }
         }
 
-        $lines = $summary->lines;
-        $withGroup = array_filter($lines->groups, fn ($group): bool => $group->heading !== null) !== [];
-        $headings = [__('Date'), ...($withGroup ? [__('Group')] : []), ...($lines->showRoomColumn ? [__('Room')] : []), __('Description'), __('Nights'), __('Rate'), __('Amount')];
-        $width = count($headings);
-        $description = $width - 4;
-        $amount = $width - 1;
-        $currency = $summary->currency->getCurrencyCode();
-        $table = [];
+        return $rows;
+    }
 
-        $table[] = $this->tableRow($headings, heading: true);
+    /**
+     * The Charges table: the headings, the lines, the taxes and the total.
+     *
+     * @param  list<string>  $headings
+     * @return list<Row>
+     */
+    private function charges(BookingSummaryDocument $summary, array $headings, bool $withGroup): array
+    {
+        $lines = $summary->lines;
+        $columns = count($headings);
+        $description = $columns - 4;
+        $amount = $columns - 1;
+        $rows = [$this->tableRow($headings, money: [$amount - 2, $amount - 1, $amount], heading: true)];
 
         foreach ($lines->groups as $group) {
             foreach ($group->rows as $line) {
-                $table[] = $this->tableRow($this->chargeValues($line, $withGroup ? $group->heading : null, $lines->showRoomColumn), money: [$amount - 1, $amount]);
+                $rows[] = $this->tableRow($this->chargeValues($line, $withGroup ? (string) $group->heading : null, $lines->showRoomColumn), money: [$amount - 1, $amount]);
             }
         }
 
         foreach ($lines->taxes as $tax) {
-            $label = $lines->taxBreakdown && $tax->numbers !== [] ? $tax->label.' · '.implode(', ', $tax->numbers) : $tax->label;
-            $table[] = $this->tableRow($this->placed($width, [$description => $label, $amount => $this->number($tax->amount)]), money: [$amount]);
+            $label = $tax->numbers !== [] ? $tax->label.' · '.implode(', ', $tax->numbers) : $tax->label;
+            $rows[] = $this->tableRow($this->placed($columns, [$description => $label, $amount => $this->number($tax->amount)]), money: [$amount]);
         }
 
-        $table[] = $this->tableRow($this->placed($width, [$description => __('Total :currency', ['currency' => $currency]), $amount => $this->number($lines->total)]), money: [$amount], total: true);
-        $rows = [...$rows, $this->row([]), ...$table];
+        $rows[] = $this->tableRow($this->placed($columns, [$description => (string) __('Total :currency', ['currency' => $summary->currency->getCurrencyCode()]), $amount => $this->number($lines->total)]), money: [$amount], total: true);
 
-        foreach ($summary->taxNotes as $note) {
-            $rows[] = $this->row([$note]);
-        }
+        return $rows;
+    }
 
-        $payments = [];
+    /**
+     * The Payments table in the columns of the Charges table: the headings and payments, when there are any, and the balance due.
+     *
+     * @return list<Row>
+     */
+    private function payments(BookingSummaryDocument $summary, int $columns): array
+    {
+        $description = $columns - 4;
+        $amount = $columns - 1;
+        $currency = $summary->currency->getCurrencyCode();
+        $rows = [];
 
         if ($summary->payments !== []) {
-            $payments[] = $this->tableRow($this->placed($width, [0 => __('Date'), 1 => __('Receipt'), $description => __('Payment'), $amount => __('Amount')]), heading: true);
+            $rows[] = $this->tableRow($this->paymentRow($columns, __('Date'), __('Receipt'), __('Payment'), __('Amount')), money: [$amount], heading: true);
 
             foreach ($summary->payments as $payment) {
-                $payments[] = $this->tableRow(
-                    $this->placed($width, [0 => $payment->date->format('j M Y'), 1 => $payment->receiptNumber ?? '', $description => $payment->text, $amount => $this->number($payment->amount)]),
-                    money: [$amount],
-                );
+                $rows[] = $this->tableRow($this->paymentRow($columns, $payment->date->format('j M Y'), $payment->receiptNumber ?? '', $payment->text, $this->number($payment->amount)), money: [$amount]);
             }
         }
 
         if ($summary->balanceDue !== null) {
             $credit = BigDecimal::of($summary->balanceDue)->isNegative();
-            $label = $credit ? __('Credit :currency', ['currency' => $currency]) : __('Balance due :currency', ['currency' => $currency]);
-            $payments[] = $this->tableRow($this->placed($width, [$description => $label, $amount => $this->number(ltrim($summary->balanceDue, '-'))]), money: [$amount], total: true);
+            $label = (string) ($credit ? __('Credit :currency', ['currency' => $currency]) : __('Balance due :currency', ['currency' => $currency]));
+            $rows[] = $this->tableRow($this->placed($columns, [$description => $label, $amount => $this->number(ltrim($summary->balanceDue, '-'))]), money: [$amount], total: true);
         }
 
-        if ($payments !== []) {
-            $rows = [...$rows, $this->row([]), ...$payments];
-        }
+        return $rows;
+    }
 
-        return ['rows' => $rows, 'widths' => $this->widths([...$table, ...$payments], $width)];
+    /**
+     * The receipt number has its own column only when the Charges table has a Group or Room column before Description.
+     * Otherwise it goes after the payment text.
+     *
+     * @return list<int|float|string>
+     */
+    private function paymentRow(int $columns, string $date, string $receipt, string $text, float|string $amount): array
+    {
+        $description = $columns - 4;
+
+        return $this->placed($columns, $description > 1
+            ? [0 => $date, 1 => $receipt, $description => $text, $columns - 1 => $amount]
+            : [0 => $date, $description => $text, $description + 1 => $receipt, $columns - 1 => $amount]);
     }
 
     /**
@@ -161,7 +385,8 @@ class BookingSummarySpreadsheet
     }
 
     /**
-     * A table row: every cell outlined, `money` cells with two decimals. A heading is bold on grey; a total is bold
+     * A table row: every cell outlined, `money` cells with two decimals. A heading is bold on grey, with
+     * the `money` headings on the right above their amounts; a total is bold
      * with a strong rule on top.
      *
      * @param  list<int|float|string>  $values
@@ -170,7 +395,7 @@ class BookingSummarySpreadsheet
     private function tableRow(array $values, array $money = [], bool $heading = false, bool $total = false): Row
     {
         $line = fn (BorderName $name): BorderPart => new BorderPart($name, self::LINE_COLOR, BorderWidth::THIN);
-        $style = (new Style)->withBorder(new Border(
+        $style = $this->style()->withBorder(new Border(
             $total ? new BorderPart(BorderName::TOP, '000000', BorderWidth::MEDIUM) : $line(BorderName::TOP),
             $line(BorderName::RIGHT),
             $line(BorderName::BOTTOM),
@@ -188,14 +413,18 @@ class BookingSummarySpreadsheet
         $styles = [];
 
         foreach (array_keys($values) as $index) {
-            $styles[$index] = in_array($index, $money, true) ? $style->withFormat(self::MONEY_FORMAT) : $style;
+            $styles[$index] = match (true) {
+                ! in_array($index, $money, true) => $style,
+                $heading => $style->withCellAlignment(CellAlignment::RIGHT),
+                default => $style->withFormat(self::MONEY_FORMAT),
+            };
         }
 
         return $this->row($values, $styles);
     }
 
     /**
-     * Each column as wide as its longest text in the tables, within MIN_WIDTH and MAX_WIDTH characters.
+     * Each column as wide as its longest text in these rows, within MIN_WIDTH and MAX_WIDTH characters.
      *
      * @param  list<Row>  $rows
      * @return array<int<0, max>, int>
@@ -203,6 +432,7 @@ class BookingSummarySpreadsheet
     private function widths(array $rows, int $columns): array
     {
         $widths = array_fill(0, $columns, self::MIN_WIDTH);
+        $widths[max(0, $columns - 4)] = self::MIN_DESCRIPTION_WIDTH;
 
         foreach ($rows as $row) {
             foreach ($row->cells as $index => $cell) {
@@ -252,6 +482,30 @@ class BookingSummarySpreadsheet
      */
     private function row(array $values, array $styles = []): Row
     {
-        return Row::fromValuesWithStyles($values, $styles, detectFormulas: false);
+        return Row::fromValuesWithStyles($values, $styles + array_fill_keys(array_keys($values), $this->style()), detectFormulas: false);
+    }
+
+    /**
+     * Cells that look the same share one style. The writer stores a font per style object, and Excel allows only a
+     * limited number of fonts in a file, which a large group would pass.
+     *
+     * @param  list<Row>  $rows
+     * @return list<Row>
+     */
+    private function withSharedStyles(array $rows): array
+    {
+        $shared = [];
+
+        return array_map(function (Row $row) use (&$shared): Row {
+            return $row->withCells(array_map(function (Cell $cell) use (&$shared): Cell {
+                return $cell->style === null ? $cell : $cell->withStyle($shared[serialize($cell->style)] ??= $cell->style);
+            }, $row->cells));
+        }, $rows);
+    }
+
+    /** The one font of the sheet. A style without a font would fall back to the writer's own. */
+    private function style(): Style
+    {
+        return (new Style)->withFontName(self::FONT)->withFontSize(self::FONT_SIZE);
     }
 }

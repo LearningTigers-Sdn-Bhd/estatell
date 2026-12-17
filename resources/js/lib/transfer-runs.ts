@@ -172,7 +172,9 @@ function shared<T, V>(items: T[], read: (item: T) => V): V | null {
 }
 
 /** "Part 1 of 2", or null on a transfer in one part. */
-export function partLabel(transfer: PartTransfer): string | null {
+export function partLabel(
+    transfer: Pick<PartTransfer, 'part' | 'partCount'>,
+): string | null {
     return transfer.partCount > 1
         ? `Part ${transfer.part} of ${transfer.partCount}`
         : null;
@@ -300,4 +302,59 @@ export function transferRuns<T extends RunTransfer>(
     }
 
     return byVehicle;
+}
+
+/** What a board or a clash check needs of an activity trip (`ActivityTripData`). */
+export type TripLike = {
+    key: string;
+    activity: string;
+    leavesAt: string;
+    minutes: number | null;
+    runId: number | null;
+    vehicleId: number | null;
+    driverId: number | null;
+    guideId: number | null;
+    pax: number;
+    bookings: { owner: string | null; reference: string }[];
+};
+
+/** An activity trip as one transfer of its van run: `tripKey` names the trip, and the id is negative so it never meets a leg's. */
+export type TripTransfer = RunTransfer & {
+    tripKey: string;
+    guest: string | null;
+    reference: string;
+    part: number;
+    partCount: number;
+};
+
+/**
+ * The activity trips as transfers, so `transferRuns()` and `outsideRuns()` put each on its van run (one run per trip),
+ * with its seats and clashes against the van's other runs and jobs. A trip with no van stays on no run. See
+ * docs/24-transportation/12-activity-trips.md.
+ */
+export function tripTransfers(trips: TripLike[]): TripTransfer[] {
+    return trips.map((trip, index) => {
+        const owners = trip.bookings
+            .map((booking) => booking.owner)
+            .filter((owner): owner is string => owner !== null);
+
+        return {
+            id: -(index + 1),
+            tripKey: trip.key,
+            runId: trip.runId,
+            pickupTime: trip.leavesAt,
+            routeName: trip.activity,
+            minutes: trip.minutes,
+            pax: trip.pax,
+            vehicleId: trip.vehicleId,
+            driverId: trip.driverId,
+            guideId: trip.guideId,
+            guest: owners.length === 0 ? null : owners.join(', '),
+            reference: trip.bookings
+                .map((booking) => booking.reference)
+                .join(', '),
+            part: 1,
+            partCount: 1,
+        };
+    });
 }

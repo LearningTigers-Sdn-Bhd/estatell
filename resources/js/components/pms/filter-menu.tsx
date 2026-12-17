@@ -28,7 +28,7 @@ import {
  * The text of a filter button: "Source: Walk-in" with a `value`, or the label with a badge when more than one is
  * ticked (`count`).
  */
-function FilterButtonText({
+export function FilterButtonText({
     label,
     value,
     count,
