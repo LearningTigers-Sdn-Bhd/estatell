@@ -203,26 +203,44 @@ export function Closing() {
                                 </Link>
                             </li>
                         </FooterColumn>
+                        {/* Beside Company on a phone, its own row from md up. */}
+                        <div className="text-foreground/80 md:col-span-full md:mt-3 md:flex md:flex-row-reverse md:items-center md:justify-between md:text-xs lg:mt-7">
+                            <nav aria-labelledby="footer-legal">
+                                <h2
+                                    id="footer-legal"
+                                    className="mb-2 font-medium text-chart-1 md:sr-only"
+                                >
+                                    Legal
+                                </h2>
+                                <ul className="md:flex md:gap-6">
+                                    <li>
+                                        <Link
+                                            href={terms()}
+                                            className={footerLink}
+                                        >
+                                            Terms and Conditions
+                                        </Link>
+                                    </li>
+                                    <li>
+                                        <Link
+                                            href={privacy()}
+                                            className={footerLink}
+                                        >
+                                            Privacy Policy
+                                        </Link>
+                                    </li>
+                                </ul>
+                            </nav>
+                            <p className="flex min-h-11 items-center">
+                                © {new Date().getFullYear()} Estatell
+                            </p>
+                        </div>
                     </div>
-                </div>
-
-                <div className="mt-12 flex flex-col-reverse px-5 pb-4 text-xs text-foreground/80 sm:flex-row sm:items-center sm:justify-between sm:px-8 lg:mt-16 lg:px-12">
-                    <p className="py-2">
-                        © {new Date().getFullYear()} Estatell
-                    </p>
-                    <nav aria-label="Legal" className="flex gap-6">
-                        <Link href={terms()} className={footerLink}>
-                            Terms and Conditions
-                        </Link>
-                        <Link href={privacy()} className={footerLink}>
-                            Privacy Policy
-                        </Link>
-                    </nav>
                 </div>
 
                 <div
                     ref={wordmarkRef}
-                    className="overflow-hidden px-5 pb-4 sm:px-8 sm:pb-6 lg:px-12 lg:pb-8"
+                    className="mt-4 overflow-hidden px-5 pb-4 sm:px-8 sm:pb-6 lg:px-12 lg:pb-8"
                 >
                     <div
                         data-rise
