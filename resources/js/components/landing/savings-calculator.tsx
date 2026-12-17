@@ -3,15 +3,7 @@ import { Container } from './ui';
 import { useScrollReveal } from './use-reveal';
 
 export function SavingsCalculator() {
-    const [revenue, setRevenue] = useState(100_000);
-    const [share, setShare] = useState(20);
-
     const copyRef = useScrollReveal();
-    const calcRef = useScrollReveal(120);
-
-    const moved = revenue * (share / 100);
-    const saveLow = moved * (0.18 - 0.1);
-    const saveHigh = moved * (0.25 - 0.1);
 
     return (
         <section
@@ -69,102 +61,7 @@ export function SavingsCalculator() {
                         </div>
                     </div>
 
-                    <div
-                        ref={calcRef}
-                        className="order-1 rounded-3xl border border-border bg-muted/50 p-6 sm:p-8 lg:order-2"
-                    >
-                        <p className="text-xs font-medium tracking-widest text-foreground/75 uppercase">
-                            Your savings potential
-                        </p>
-                        <output
-                            htmlFor="revenue share"
-                            className="mt-6 block"
-                            aria-live="off"
-                        >
-                            <span className="block text-sm text-foreground/75">
-                                Estimated monthly savings
-                            </span>
-                            <span className="mt-3 block text-[clamp(2rem,4.5vw,3.75rem)] leading-none font-medium tracking-tighter text-chart-1 tabular-nums">
-                                RM {Math.round(saveLow).toLocaleString('en-MY')}
-                            </span>
-                            <span className="mt-3 block text-xl tracking-tight text-foreground/75 tabular-nums">
-                                to RM{' '}
-                                {Math.round(saveHigh).toLocaleString('en-MY')}
-                            </span>
-                        </output>
-
-                        <div className="mt-9 border-t border-border pt-6">
-                            <label
-                                htmlFor="revenue"
-                                className="flex flex-wrap items-baseline justify-between gap-2 text-sm"
-                            >
-                                <span className="text-foreground/75">
-                                    Monthly OTA revenue
-                                </span>
-                                <span className="shrink-0 font-medium tabular-nums">
-                                    RM {revenue.toLocaleString('en-MY')}
-                                </span>
-                            </label>
-                            <input
-                                id="revenue"
-                                type="range"
-                                min={10_000}
-                                max={500_000}
-                                step={10_000}
-                                value={revenue}
-                                onChange={(e) =>
-                                    setRevenue(Number(e.target.value))
-                                }
-                                aria-valuetext={`RM ${revenue.toLocaleString('en-MY')}`}
-                                className="mt-2 h-11 w-full cursor-pointer accent-primary [color-scheme:dark]"
-                            />
-                            <div
-                                className="flex justify-between text-xs text-foreground/75"
-                                aria-hidden="true"
-                            >
-                                <span>RM 10,000</span>
-                                <span>RM 500,000</span>
-                            </div>
-                        </div>
-                        <div className="mt-7">
-                            <label
-                                htmlFor="share"
-                                className="flex items-baseline justify-between gap-3 text-sm"
-                            >
-                                <span className="text-foreground/75">
-                                    Move to direct
-                                </span>
-                                <span className="font-medium tabular-nums">
-                                    {share}%
-                                </span>
-                            </label>
-                            <input
-                                id="share"
-                                type="range"
-                                min={5}
-                                max={50}
-                                step={5}
-                                value={share}
-                                onChange={(e) =>
-                                    setShare(Number(e.target.value))
-                                }
-                                aria-valuetext={`${share}% moved to direct`}
-                                className="mt-2 h-11 w-full cursor-pointer accent-primary [color-scheme:dark]"
-                            />
-                            <div
-                                className="flex justify-between text-xs text-foreground/75"
-                                aria-hidden="true"
-                            >
-                                <span>5%</span>
-                                <span>50%</span>
-                            </div>
-                        </div>
-                        <p className="mt-7 border-t border-border pt-5 text-xs leading-relaxed text-foreground/75">
-                            Example based on moving {share}% of OTA revenue to
-                            WAStays at a 10% fee, compared with 18–25% OTA
-                            commission. Final pricing may differ.
-                        </p>
-                    </div>
+                    <SavingsEstimate />
                 </div>
                 <dl className="mt-12 grid gap-6 border-t border-border pt-8 sm:grid-cols-3 sm:gap-8">
                     <div>
@@ -206,5 +103,118 @@ export function SavingsCalculator() {
                 </dl>
             </Container>
         </section>
+    );
+}
+
+/**
+ * The calculator card: monthly OTA revenue and the share moved to direct give a saving range at the example WAStays fee.
+ * The home page shows it in SavingsCalculator; the /for/* pages show it with their own starting revenue. `idPrefix` keeps
+ * the slider ids unique when a page has its own copy.
+ */
+export function SavingsEstimate({
+    defaultRevenue = 100_000,
+    idPrefix = '',
+}: {
+    defaultRevenue?: number;
+    idPrefix?: string;
+}) {
+    const [revenue, setRevenue] = useState(defaultRevenue);
+    const [share, setShare] = useState(20);
+    const calcRef = useScrollReveal(120);
+    const revenueId = `${idPrefix}revenue`;
+    const shareId = `${idPrefix}share`;
+
+    const moved = revenue * (share / 100);
+    const saveLow = moved * (0.18 - 0.1);
+    const saveHigh = moved * (0.25 - 0.1);
+
+    return (
+        <div
+            ref={calcRef}
+            className="order-1 rounded-3xl border border-border bg-muted/50 p-6 sm:p-8 lg:order-2"
+        >
+            <p className="text-xs font-medium tracking-widest text-foreground/75 uppercase">
+                Your savings potential
+            </p>
+            <output
+                htmlFor={`${revenueId} ${shareId}`}
+                className="mt-6 block"
+                aria-live="off"
+            >
+                <span className="block text-sm text-foreground/75">
+                    Estimated monthly savings
+                </span>
+                <span className="mt-3 block text-[clamp(2rem,4.5vw,3.75rem)] leading-none font-medium tracking-tighter text-chart-1 tabular-nums">
+                    RM {Math.round(saveLow).toLocaleString('en-MY')}
+                </span>
+                <span className="mt-3 block text-xl tracking-tight text-foreground/75 tabular-nums">
+                    to RM {Math.round(saveHigh).toLocaleString('en-MY')}
+                </span>
+            </output>
+
+            <div className="mt-9 border-t border-border pt-6">
+                <label
+                    htmlFor={revenueId}
+                    className="flex flex-wrap items-baseline justify-between gap-2 text-sm"
+                >
+                    <span className="text-foreground/75">
+                        Monthly OTA revenue
+                    </span>
+                    <span className="shrink-0 font-medium tabular-nums">
+                        RM {revenue.toLocaleString('en-MY')}
+                    </span>
+                </label>
+                <input
+                    id={revenueId}
+                    type="range"
+                    min={10_000}
+                    max={500_000}
+                    step={10_000}
+                    value={revenue}
+                    onChange={(e) => setRevenue(Number(e.target.value))}
+                    aria-valuetext={`RM ${revenue.toLocaleString('en-MY')}`}
+                    className="mt-2 h-11 w-full cursor-pointer accent-primary [color-scheme:dark]"
+                />
+                <div
+                    className="flex justify-between text-xs text-foreground/75"
+                    aria-hidden="true"
+                >
+                    <span>RM 10,000</span>
+                    <span>RM 500,000</span>
+                </div>
+            </div>
+            <div className="mt-7">
+                <label
+                    htmlFor={shareId}
+                    className="flex items-baseline justify-between gap-3 text-sm"
+                >
+                    <span className="text-foreground/75">Move to direct</span>
+                    <span className="font-medium tabular-nums">{share}%</span>
+                </label>
+                <input
+                    id={shareId}
+                    type="range"
+                    min={5}
+                    max={50}
+                    step={5}
+                    value={share}
+                    onChange={(e) => setShare(Number(e.target.value))}
+                    aria-valuetext={`${share}% moved to direct`}
+                    className="mt-2 h-11 w-full cursor-pointer accent-primary [color-scheme:dark]"
+                />
+                <div
+                    className="flex justify-between text-xs text-foreground/75"
+                    aria-hidden="true"
+                >
+                    <span>5%</span>
+                    <span>50%</span>
+                </div>
+            </div>
+            <p className="mt-7 border-t border-border pt-5 text-xs leading-relaxed text-foreground/75">
+                Example based on moving {share}% of OTA revenue to WAStays at a
+                10% fee, compared with 18–25% OTA commission. Final pricing may
+                differ.
+            </p>
+        </div>
     );
 }

@@ -3,6 +3,7 @@ import type { Audience } from './audiences';
 import { Closing } from './closing';
 import { Navbar } from './navbar';
 import { PageMeta, useSiteUrl } from './seo';
+import { SavingsEstimate } from './savings-calculator';
 import { Numeral } from './service-page';
 import { ServiceVisual } from './service-visuals';
 import { findService, type Service } from './services';
@@ -251,6 +252,32 @@ export function AudiencePage({ audience }: { audience: Audience }) {
                                     </li>
                                 ))}
                             </ul>
+                        </div>
+                    </Container>
+                </section>
+
+                <section
+                    id="savings"
+                    aria-labelledby="savings-heading"
+                    className={`dark scroll-mt-24 bg-background text-foreground ${pad}`}
+                >
+                    <Container>
+                        <div className="grid items-center gap-10 lg:grid-cols-[0.85fr_1.15fr] lg:gap-16">
+                            <div>
+                                <h2
+                                    id="savings-heading"
+                                    className="text-4xl leading-none font-medium tracking-tighter text-balance sm:text-6xl"
+                                >
+                                    {audience.savings.title}
+                                </h2>
+                                <p className="mt-6 max-w-md text-base leading-relaxed text-foreground/75">
+                                    {audience.savings.intro}
+                                </p>
+                            </div>
+                            <SavingsEstimate
+                                key={audience.slug}
+                                defaultRevenue={audience.savings.revenue}
+                            />
                         </div>
                     </Container>
                 </section>

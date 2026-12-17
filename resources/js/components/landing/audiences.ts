@@ -35,6 +35,8 @@ export type Audience = {
         intro: string;
         points: { title: string; body: string; link?: ServiceLink }[];
     };
+    /** The savings calculator: its heading and the monthly OTA revenue the slider starts at, in MYR. */
+    savings: { title: string; intro: string; revenue: number };
     faqs: { q: string; a: string }[];
     /** Service slugs listed at the end, closest match first. */
     related: string[];
