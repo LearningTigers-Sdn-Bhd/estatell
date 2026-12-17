@@ -168,6 +168,7 @@ Date         Time          Facility     Guest / event          Room / no.      Q
 - **Order**: date, facility (settings order), start time. The rows keep this order, so the headers do not sort.
 - **Sections**: one for each facility, date and time (this covers sessions and facilities without sessions). The subtotal is the quantity of the Tentative and Confirmed bookings against the capacity ("17 / 20 people", "1 / 1 item"), in warning colour when over. A picked Cancelled booking shows but does not count.
 - **Tabs** (added 2026-12-01): **All**, **Activities** and **Facilities** tab links, shown only when the property has both kinds. See [Activities and facilities](07-activities.md#facility-bookings-report).
+- **Booked on** (added 2026-12-17): All, Room bookings or Non-room, on the filter row (`?owner=`). See [Booked on switch](07-activities.md#booked-on-switch).
 - `ReportKey::FacilityBookings` (`facility-bookings`, Landscape, icon `tent`), `FacilityBookingsReport`, `FacilityBookingRow`, `reports.facility-bookings`. The PDF and the spreadsheet use the standard export routes.
 
 ## Report changes

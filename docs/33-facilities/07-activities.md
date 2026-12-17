@@ -342,6 +342,19 @@ Activities & facilities
 - The report is named **Activities & facilities** in the sidebar, the page and the PDF (`ReportKey::FacilityBookings` label). The key, URL and saved layouts stay.
 - The sidebar entry keeps its place: the report is not a `TabbedReport`, because those skip the Facilities feature check.
 
+### Booked on switch
+
+> **Built** 2026-12-17, asked by Tanini. They asked for tabs; a switch on the filter row was picked instead, so the page has one tab bar.
+
+```
+ [ All ]  Activities  Facilities
+ [29 Dec ▾]  [ Tentative, Confirmed ▾ ]  [ All | Room bookings | Non-room ]      [Layout] [Export]
+```
+
+- **All** shows every booking. **Room bookings** keeps the bookings of room reservations, **Non-room** those of non-room reservations (events). It works on every tab.
+- `FacilityBookingOwner` (Room "Room bookings", Event "Non-room"). The URL is `?owner=room` or `?owner=event`; no value or an unknown one is All. `ReportFiltersRequest` reads it into `ReportFilters::facilityBookingOwner`. Export, the PDF and the tab links keep it.
+- **The section total stays full.** With Room bookings or Non-room picked, a section's "17 / 20 people" still counts every Tentative and Confirmed booking of the session, from rooms and non-room, so a full boat never looks half empty (`FacilityBookingRow::sessionBooked`).
+
 ## Routes
 
 | Route                                               | Name                                     |

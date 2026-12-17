@@ -6076,6 +6076,7 @@ eventNotes: string | null,
 guide: string | null,
 boatman: string | null,
 boat: string | null,
+sessionBooked: number | null,
 };
 export type FolioLedgerRow = {
 key: number,
@@ -6387,6 +6388,7 @@ boatGroup: string | null,
 facilityIds: number[],
 facilityStatuses: string[],
 facilityKind: App.Enums.FacilityKind | null,
+facilityBookingOwner: App.Enums.FacilityBookingOwner | null,
 reservationList: App.Data.Reservations.ReservationListFiltersData | null,
 };
 export type ReportLayoutColumnData = {
@@ -8487,6 +8489,7 @@ export type EarlyDeparturePolicy = 'charge_full' | 'charge_used_nights';
 export type EndedStayChoice = 'arrived_last_night' | 'arriving_today';
 export type EventStatus = 'tentative' | 'confirmed' | 'completed' | 'cancelled';
 export type FacilityBookedBy = 'item' | 'person';
+export type FacilityBookingOwner = 'room' | 'event';
 export type FacilityBookingStatus = 'tentative' | 'confirmed' | 'cancelled';
 export type FacilityBookingsTab = 'all' | 'activities' | 'facilities';
 export type FacilityKind = 'activity' | 'facility';

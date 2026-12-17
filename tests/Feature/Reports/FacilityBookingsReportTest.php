@@ -233,3 +233,43 @@ test('a property with no activity that needs a guide or a boat has no crew colum
 
     expect($keys())->toContain('guide', 'boatman', 'boat');
 });
+
+test('Booked on keeps the room or the non-room bookings, and each session still shows its full total', function () {
+    $setup = facilityReportSetup();
+    $guest = facilityReportBooking($setup, $setup['walk'], false, ['quantity' => 2]);
+    $group = facilityReportBooking($setup, $setup['walk'], true, ['quantity' => 15]);
+    facilityReportBooking($setup, $setup['walk'], true, ['quantity' => 5, 'status' => FacilityBookingStatus::Cancelled]);
+    $viewer = User::factory()->for($setup['property'])->withPermissions([PermissionEnum::ReportsView])->create();
+    $url = "/p/{$setup['property']->code}/reports/facility-bookings?from=2026-10-15&to=2026-10-15";
+
+    $this->actingAs($viewer)->get($url.'&owner=event')->assertInertia(fn (Assert $page) => $page
+        ->where('bookingOwner', 'event')
+        ->where('rows.data', fn ($rows) => collect($rows)->pluck('key')->all() === [$group->id])
+        ->where('sections.0.subtotal', '17 / 20 people'));
+
+    $this->actingAs($viewer)->get($url.'&owner=room&tab=activities')->assertInertia(fn (Assert $page) => $page
+        ->where('rows.data', fn ($rows) => collect($rows)->pluck('key')->all() === [$guest->id])
+        ->where('sections.0.subtotal', '17 / 20 people')
+        ->where('tabs.0.href', fn (string $href) => str_contains($href, 'owner=room')));
+
+    $this->actingAs($viewer)->get($url.'&owner=nope')->assertInertia(fn (Assert $page) => $page
+        ->where('bookingOwner', '')
+        ->has('rows.data', 2));
+});
+
+test('the spreadsheet keeps the Booked on choice', function () {
+    $setup = facilityReportSetup();
+    facilityReportBooking($setup, $setup['walk'], false);
+    facilityReportBooking($setup, $setup['walk'], true);
+
+    $response = $this->actingAs($setup['owner'])->post("/p/{$setup['property']->code}/reports/facility-bookings/spreadsheet", [
+        'from' => '2026-10-15',
+        'to' => '2026-10-15',
+        'owner' => 'event',
+        'format' => 'csv',
+    ])->assertOk();
+    $rows = array_map('str_getcsv', array_values(array_filter(explode("\n", ltrim($response->streamedContent(), "\xEF\xBB\xBF")))));
+
+    expect($rows)->toHaveCount(2)
+        ->and($rows[1][3])->toBe('Borneo Trails group');
+});
