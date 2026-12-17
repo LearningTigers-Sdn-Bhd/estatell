@@ -210,3 +210,64 @@ test('the manifest names the room\'s guests with nationality and age for guests.
 
     expect(collect(ReportKey::TransferManifest->report()->rows($property, $filters))->firstWhere('key', $fixture['afternoon']->id)->party)->toBeNull();
 });
+
+test('the run sheet lists a date range by date and pick-up time, with each transfer\'s date and where the van ends', function () {
+    $fixture = transferManifestFixture();
+    $fixture['out']->update(['place' => 'Sandakan airport']);
+    $code = $fixture['property']->code;
+    $this->actingAs($fixture['owner']);
+
+    $this->get(route('transfers.index', [$code, 'date' => '2026-10-20', 'to' => '2026-10-23']))
+        ->assertInertia(fn ($page) => $page
+            ->where('date', '2026-10-20')
+            ->where('to', '2026-10-23')
+            ->where('maxDays', 31)
+            ->where('rows', fn ($rows): bool => collect($rows)->map(fn (array $row): string => "{$row['date']} {$row['pickupTime']} {$row['destination']}")->all() === [
+                '2026-10-20 09:00 '.$fixture['property']->name,
+                '2026-10-20 11:00 Sandakan airport',
+                '2026-10-20 14:00 '.$fixture['property']->name,
+                '2026-10-23 07:00 Sandakan airport',
+            ]));
+
+    $this->get(route('transfers.index', [$code, 'date' => '2026-10-20', 'to' => '2026-12-31']))
+        ->assertInertia(fn ($page) => $page->where('to', '2026-11-19'));
+    $this->get(route('transfers.index', [$code, 'date' => '2026-10-20', 'to' => '2026-10-19']))
+        ->assertInertia(fn ($page) => $page->where('to', '2026-10-20'));
+    $this->get(route('transfers.index', [$code, 'date' => '2026-10-20', 'to' => '2026-10-23', 'view' => 'vans']))
+        ->assertInertia(fn ($page) => $page->where('to', '2026-10-20')->has('rows', 3));
+});
+
+test('the manifest of a range keeps the order of the sent transfers, with each date\'s sections titled by the date', function () {
+    $fixture = transferManifestFixture();
+    $this->actingAs($fixture['owner']);
+    setPermissionsTeamId($fixture['property']->id);
+    $leavingLater = UnitTransportLeg::query()->where('pickup_time', '07:00:00')->sole();
+    $report = ReportKey::TransferManifest;
+    $filters = new ReportFilters(from: '2026-10-20', to: '2026-10-23');
+
+    $rows = $report->report()->rows($fixture['property'], $filters, [$fixture['afternoon']->id, $leavingLater->id, $fixture['morning']->id]);
+    $sections = $report->sections($rows, $filters);
+
+    expect(array_map(fn (TransferManifestRow $row): int => $row->key, $rows))->toBe([$fixture['afternoon']->id, $leavingLater->id, $fixture['morning']->id])
+        ->and(array_map(fn ($section): string => $section->title, $sections))->toBe([
+            'Tue 20 Oct · Van 1 · SA 1234 B · Ali',
+            'Tue 20 Oct · Vehicle and driver not set',
+            'Fri 23 Oct · Vehicle and driver not set',
+        ])
+        ->and($sections[2]->rowKeys)->toBe([$leavingLater->id]);
+
+    $all = $report->report()->rows($fixture['property'], $filters);
+    expect(array_map(fn (TransferManifestRow $row): string => "{$row->date} {$row->pickup}", $all))->toBe(['2026-10-20 09:00', '2026-10-20 11:00', '2026-10-20 14:00', '2026-10-23 07:00']);
+});
+
+test('the run sheet export takes a last date of at most 31 days', function () {
+    $fixture = transferManifestFixture();
+    $this->actingAs($fixture['owner']);
+
+    $csv = $this->post(transferManifestUrl($fixture, 'spreadsheet'), ['date' => '2026-10-20', 'to' => '2026-10-23', 'format' => 'csv'])->assertOk();
+    expect(file_get_contents($csv->getFile()->getPathname()))->toContain('07:00')
+        ->and($csv->headers->get('content-disposition'))->toContain('transfer-manifest-2026-10-20-2026-10-23.csv');
+
+    $this->post(transferManifestUrl($fixture, 'pdf'), ['date' => '2026-10-20', 'to' => '2026-11-20'])->assertSessionHasErrors('to');
+    $this->post(transferManifestUrl($fixture, 'pdf'), ['date' => '2026-10-20', 'to' => '2026-10-19'])->assertSessionHasErrors('to');
+});

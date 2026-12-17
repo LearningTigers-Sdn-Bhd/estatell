@@ -6567,6 +6567,7 @@ vehicle_id: number | null,
 driver_id: number | null,
 part: string | null,
 handover: string | null,
+date: string | null,
 };
 }
 namespace Reservations {
@@ -8091,6 +8092,8 @@ guideId: number | null,
 part: number,
 partCount: number,
 handoverNote: string | null,
+date: string,
+destination: string,
 };
 export type TransferVehicleData = {
 id: number,
@@ -8110,6 +8113,7 @@ driverId: number | null,
 driver: string | null,
 note: string | null,
 done: boolean,
+date: string,
 };
 export type VanRunData = {
 vehicleId: number | null,

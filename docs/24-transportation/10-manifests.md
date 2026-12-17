@@ -2,10 +2,10 @@
 
 Two exports, one per mode. Neither is a page: staff export them from their board. Each has a key in the [core reports](../22-reports/01-core-reports.md) registry with no page and no Reports menu entry (`listedInReportsMenu()` false), so the shared column layout (`ReportLayoutResolver`), PDF (`ReportPdf`) and spreadsheet (`ReportSpreadsheet`) serve it, as `ReportKey::HousekeepingTasks` does for Housekeeping.
 
-| Report            | `ReportKey`        | Exported from                                                   | Source                                     | Dates    | Orientation          |
-| ----------------- | ------------------ | --------------------------------------------------------------- | ------------------------------------------ | -------- | -------------------- |
-| Boat Manifest     | `BoatManifest`     | [Boat Trips board](08-boat-trips-board.md#export-boat-manifest) | `BoatManifest` over boat legs              | One date | Always A4 landscape  |
-| Transfer Manifest | `TransferManifest` | [Transfers page](09-transfers-page.md)                          | `TransferRunSheet::query()` over road legs | One date | Landscape by default |
+| Report            | `ReportKey`        | Exported from                                                   | Source                                     | Dates                                         | Orientation          |
+| ----------------- | ------------------ | --------------------------------------------------------------- | ------------------------------------------ | --------------------------------------------- | -------------------- |
+| Boat Manifest     | `BoatManifest`     | [Boat Trips board](08-boat-trips-board.md#export-boat-manifest) | `BoatManifest` over boat legs              | One date                                      | Always A4 landscape  |
+| Transfer Manifest | `TransferManifest` | [Transfers page](09-transfers-page.md)                          | `TransferRunSheet::query()` over road legs | One date, or up to 31 from the Transfers page | Landscape by default |
 
 The export routes return 404 while their mode is off (`ReportKey::transportMode()`, `EnsureReportIsAvailable`).
 
@@ -80,8 +80,8 @@ Staff tick a row when its guests have arrived (Boat in) or left (Boat out). The 
 
 The run sheet for the drivers, as a file. It uses the shared `pdf/report.blade.php` with the letterhead, and the saved columns change the PDF, Excel and CSV.
 
-- **Rows** are the Transfers page's road legs, in the same order: pick-up time, then id. The browser sends only the date (and row keys); the server reads the rows again.
-- **Sections:** one per vehicle and driver, in the order of their first pick-up, titled "Van 1 · SA 1234 B · Ali" ("Vehicle not set" or "Driver not set" for a missing half). Legs with neither come last in **Vehicle and driver not set** (warning tone). Each subtotal reads "2 transfers · 7 pax". The PDF prints each section as its own table; the spreadsheet is flat.
+- **Rows** are the Transfers page's road legs: by date, then pick-up time, then id. The browser sends only the dates (`date`, and `to` for a range of at most 31 days; `transfers.pdf` and `transfers.spreadsheet` only) and row keys; the server reads the rows again. With row keys (the picked rows, or the shown rows while the page has a [filter or sort](09-transfers-page.md#filters-and-sort)), the rows keep the order of the keys.
+- **Sections:** one per vehicle and driver, in the order of their first row, titled "Van 1 · SA 1234 B · Ali" ("Vehicle not set" or "Driver not set" for a missing half). Legs with neither come last in **Vehicle and driver not set** (warning tone). Each subtotal reads "2 transfers · 7 pax". Over more than one date, each date has its own sections and their titles start with the date ("Tue 24 Nov · Van 1 · SA 1234 B · Ali"). The PDF prints each section as its own table; the spreadsheet is flat.
 - The total row sums adults, children, pax and bags.
 - **Emergency phones:** the PDF prints "In an emergency, call: Duty manager +60 12 111 2222 · Emergency 999" under the title, from the duty manager and emergency phones in the hotel information settings (`HasNote`). Nothing prints when neither is set. No guest emergency contact is stored.
 - **Guests:** Lead guest and Phone are the unit's primary guest, else its first guest, else the booker. **Guests** (`party`) is everyone named in the room, primary first, with the nationality code and the age on the date: "Hannah Müller (DE, 34) · Tom Lee (GB) · +1 not named" (`GuestParty`). All three are empty for a user without `guests.view`.

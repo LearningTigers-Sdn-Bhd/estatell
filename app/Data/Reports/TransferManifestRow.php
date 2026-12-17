@@ -10,8 +10,8 @@ use Spatie\LaravelData\Data;
 
 /**
  * One transfer of the Transfer manifest: a room's road transfer in or out on the date. The property names are the column
- * keys of `ReportKey::TransferManifest`. `key` is the transfer id. `vehicle_id` and `driver_id` group the row into its
- * section (one per vehicle and driver); they are not columns. `lead_guest` and `phone` are null when the user may not
+ * keys of `ReportKey::TransferManifest`. `key` is the transfer id. `vehicle_id`, `driver_id` and `date` (`Y-m-d`) group the
+ * row into its section (one per date, vehicle and driver); they are not columns. `lead_guest` and `phone` are null when the user may not
  * see guests, as on the run sheet, and so is `party`, everyone in the room (`GuestParty`). `part` is "1 of 2" on a
  * transfer in parts (empty otherwise), and `handover` where that part meets the one before.
  * See docs/24-transportation/11-multi-leg-transfers.md.
@@ -42,6 +42,7 @@ class TransferManifestRow extends Data implements ReportRow
         public ?int $driver_id = null,
         public ?string $part = null,
         public ?string $handover = null,
+        public ?string $date = null,
     ) {}
 
     /**
@@ -51,7 +52,7 @@ class TransferManifestRow extends Data implements ReportRow
      *
      * @param  string|null  $room  The room number or bed label of the night the direction needs, when one is assigned.
      */
-    public static function fromModel(UnitTransportLeg $transfer, ReservationUnit $unit, ?string $room, bool $canViewGuest, ?string $party = null, int $partCount = 1): self
+    public static function fromModel(UnitTransportLeg $transfer, ReservationUnit $unit, ?string $room, bool $canViewGuest, ?string $party = null, int $partCount = 1, ?string $date = null): self
     {
         $partCount = max($partCount, $transfer->part);
 
@@ -84,6 +85,7 @@ class TransferManifestRow extends Data implements ReportRow
             driver_id: $driver?->id,
             part: $partCount > 1 ? __(':part of :count', ['part' => $transfer->part, 'count' => $partCount]) : null,
             handover: $transfer->handover_note,
+            date: $date,
         );
     }
 
