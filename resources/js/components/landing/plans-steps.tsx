@@ -1,4 +1,5 @@
 import { Headset, GraduationCap, ArrowRight, Check } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
 import { Container } from './ui';
 import { useScrollReveal, useStaggerReveal } from './use-reveal';
 
@@ -47,7 +48,8 @@ const steps = [
         body: 'Ready to take bookings and manage your property and guests.',
     },
     {
-        label: 'Step 4 · Optional',
+        label: 'Step 4',
+        optional: true,
         title: 'Go live on WhatsApp',
         body: 'Guests can book and chat on the app they already use.',
     },
@@ -221,8 +223,13 @@ export function PlansSteps() {
                                             >
                                                 0{index + 1}
                                             </span>
-                                            <p className="text-xs font-medium text-primary">
+                                            <p className="flex items-center gap-2 text-xs font-medium text-primary">
                                                 {step.label}
+                                                {step.optional && (
+                                                    <Badge variant="outline">
+                                                        Optional
+                                                    </Badge>
+                                                )}
                                             </p>
                                             <h3 className="mt-2 text-xl font-medium tracking-tight sm:text-2xl">
                                                 {step.title}
@@ -236,10 +243,17 @@ export function PlansSteps() {
                             </ol>
                         </div>
                     </div>
+                </Container>
 
+                <div
+                    className="mt-14 border-t border-dashed border-border lg:mt-20"
+                    aria-hidden="true"
+                />
+
+                <Container>
                     <div
                         ref={supportRef}
-                        className="mt-14 grid gap-6 border-t border-border pt-8 sm:grid-cols-2 lg:mt-20 lg:grid-cols-[0.9fr_1.1fr] lg:gap-24"
+                        className="grid gap-6 pt-8 sm:grid-cols-2 lg:grid-cols-3 lg:items-center lg:gap-10"
                     >
                         {[
                             {
@@ -273,6 +287,21 @@ export function PlansSteps() {
                                 </div>
                             </div>
                         ))}
+                        <div
+                            data-stagger
+                            className="sm:col-span-2 lg:col-span-1 lg:justify-self-end"
+                        >
+                            <a
+                                href="#contact"
+                                className="inline-flex min-h-12 w-full items-center justify-center gap-4 rounded-full bg-primary px-5 py-3 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 motion-reduce:transition-none sm:w-auto sm:gap-5 sm:px-6"
+                            >
+                                Book a walkthrough
+                                <ArrowRight
+                                    className="size-4 shrink-0"
+                                    aria-hidden="true"
+                                />
+                            </a>
+                        </div>
                     </div>
                 </Container>
             </section>
