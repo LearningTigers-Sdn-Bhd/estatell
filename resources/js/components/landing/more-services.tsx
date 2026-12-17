@@ -8,7 +8,11 @@ import {
     type Service,
 } from './services';
 import { Container } from './ui';
-import { prefersReducedMotion } from './use-reveal';
+import {
+    prefersReducedMotion,
+    slideBookingsIn,
+    useBookingsFill,
+} from './use-reveal';
 import { cn } from '@/lib/utils';
 
 const cardColors: Record<MenuGroup, string> = {
@@ -30,13 +34,13 @@ const pagerButton =
 /** The other services as bookings on a calendar. Below `lg` it shows one group at a time. */
 export function MoreServices({ service }: { service: Service }) {
     const others = otherServices(service);
-    const trackRef = useRef<HTMLDivElement>(null);
+    const trackRef = useBookingsFill();
     // The group a button is scrolling to. The label ignores the groups passed on the way.
     const targetRef = useRef<number | null>(null);
     const [current, setCurrent] = useState(0);
     const last = menuGroups.length - 1;
 
-    const move = (step: number) => {
+    const move = (step: 1 | -1) => {
         const track = trackRef.current;
 
         if (!track) {
@@ -50,6 +54,7 @@ export function MoreServices({ service }: { service: Service }) {
             left: ((track.scrollWidth - track.clientWidth) * next) / last,
             behavior: prefersReducedMotion() ? 'auto' : 'smooth',
         });
+        slideBookingsIn(track.children[next], step);
     };
 
     const followScroll = () => {
@@ -120,7 +125,7 @@ export function MoreServices({ service }: { service: Service }) {
                         return (
                             <div
                                 key={group.key}
-                                className="relative w-full shrink-0 snap-start lg:grid lg:grid-cols-[6.75rem_1fr] lg:items-center lg:border-b lg:border-services-line"
+                                className="relative w-full shrink-0 snap-start max-lg:overflow-x-clip lg:grid lg:grid-cols-[6.75rem_1fr] lg:items-center lg:border-b lg:border-services-line"
                             >
                                 <h3 className="text-sm font-medium text-foreground/85 max-lg:sr-only">
                                     {group.label}
