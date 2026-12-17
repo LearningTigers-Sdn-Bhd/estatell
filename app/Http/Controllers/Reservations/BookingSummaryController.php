@@ -43,7 +43,7 @@ class BookingSummaryController extends Controller
         $summary = $bookingSummary->for($property, $reservation, forPrint: true);
 
         return response()
-            ->download($spreadsheet->write($property->name, $summary), $property->bookingSummarySetting->title->fileName($reservation->reference, 'xlsx'))
+            ->download($spreadsheet->write($property, $summary), $property->bookingSummarySetting->title->fileName($reservation->reference, 'xlsx'))
             ->deleteFileAfterSend();
     }
 }

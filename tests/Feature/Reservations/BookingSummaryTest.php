@@ -49,6 +49,7 @@ use App\Services\Reservations\ReservationOverview;
 use Brick\Math\BigDecimal;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\SimpleExcel\SimpleExcelReader;
@@ -727,13 +728,90 @@ test('the Excel download holds the header, the charges, the total, the payments 
 
     expect($response->headers->get('content-disposition'))->toContain('attachment')->toContain('proforma-invoice-'.$setup['reservation']->reference.'.xlsx')
         ->and($rows[0][0])->toBe($setup['property']->name)
-        ->and($rows[1][0])->toBe('Proforma invoice · '.$setup['reservation']->reference)
-        ->and($rows[3][0])->toBe('Not a tax invoice')
+        ->and(collect($rows)->take(4)->map(fn (array $row): mixed => last($row))->all())->toBe(['Proforma invoice', $setup['reservation']->reference, 'As at '.$summary->asAt->format('j M Y, H:i'), 'Not a tax invoice'])
         ->and($amount('Laundry'))->toEqual(12)
         ->and($amount('Total '.$currency))->toEqual((float) $summary->lines->total)
         ->and($byLabel('Bank transfer'))->toContain('R-1002')
         ->and($amount('Bank transfer'))->toEqual(-50)
         ->and($amount('Balance due '.$currency))->toEqual((float) $summary->balanceDue);
+});
+
+/** One file inside the downloaded Excel, or false when it is not there. */
+function bsExcelPart(TestResponse $response, string $name): string|false
+{
+    $zip = new ZipArchive;
+    $zip->open($response->baseResponse->getFile()->getPathname());
+    $part = $zip->getFromName($name);
+    $zip->close();
+
+    return $part;
+}
+
+test('the Excel has the logo, property details, rooms, policy and payment details of the PDF, with no merged cell', function () {
+    $setup = bsSetup();
+    $setup['property']->update(['contact_phone' => '+60 89 000 000', 'contact_email' => 'stay@example.test']);
+    $setup['property']->printSetting->update(['show_logo' => true, 'show_contact' => true, 'footer_text' => 'Thank you for staying']);
+    $setup['property']->addMedia(UploadedFile::fake()->image('logo.png', 192, 64))->toMediaCollection(Property::LOGO);
+    $unit = bsUnit($setup['reservation'], 1, '100.00', '103', true);
+    bsCharge($setup, $unit);
+    $summary = bsSummary($setup);
+    $this->mock(BookingSummary::class)->shouldReceive('for')->andReturn(new BookingSummaryDocument(...[
+        ...get_object_vars($summary),
+        'cancellationPolicy' => [str_repeat('Free cancellation until seven days before arrival. ', 6)."\nSecond line"],
+        'paymentDetails' => 'Pay by bank transfer',
+        'bankAccounts' => ['Example Bank · 000-111'],
+        'balanceInWords' => 'Ringgit Malaysia one hundred only',
+    ]));
+    $url = route('reservations.booking-summary.excel', ['property' => $setup['property']->code, 'reservation' => $setup['reservation']->id]);
+
+    $response = $this->actingAs($setup['user'])->get($url)->assertOk();
+    $first = collect(bsExcelRows($response))->map(fn (array $row): mixed => $row[0] ?? null);
+    $sheet = bsExcelPart($response, 'xl/worksheets/sheet1.xml');
+    $policy = $first->slice($first->search('Cancellation policy') + 1, $first->search('Payment details') - $first->search('Cancellation policy') - 1);
+
+    expect($first->filter()->values()->all())->toContain($setup['property']->name, '+60 89 000 000 · stay@example.test', 'Rooms', 'Charges', 'Ringgit Malaysia one hundred only', 'Example Bank · 000-111', 'Pay by bank transfer', 'Thank you for staying')
+        ->and($policy->count())->toBeGreaterThan(2)
+        ->and($policy->last())->toBe('Second line')
+        ->and(bsExcelPart($response, 'xl/drawings/drawing1.xml'))->toContain('<xdr:ext cx="'.(96 * 9525).'" cy="'.(32 * 9525).'"/>')
+        ->and($sheet)->toContain('showGridLines="false"')->not->toContain('<mergeCell');
+});
+
+test('the Excel shares its styles, so more charges add no fonts', function () {
+    $setup = bsSetup();
+    $unit = bsUnit($setup['reservation'], 1, '100.00', '103', true);
+    bsCharge($setup, $unit);
+    $url = route('reservations.booking-summary.excel', ['property' => $setup['property']->code, 'reservation' => $setup['reservation']->id]);
+    $fonts = fn (): int => substr_count((string) bsExcelPart($this->actingAs($setup['user'])->get($url)->assertOk(), 'xl/styles.xml'), '<font>');
+    $before = $fonts();
+
+    foreach (range(1, 5) as $number) {
+        bsCharge($setup, $unit, '12.00', 'Laundry '.$number);
+    }
+
+    expect($fonts())->toBe($before);
+});
+
+test('the Excel skips a logo file that is not a readable image', function () {
+    $setup = bsSetup();
+    $setup['property']->printSetting->update(['show_logo' => true]);
+    $logo = $setup['property']->addMedia(UploadedFile::fake()->image('logo.png'))->toMediaCollection(Property::LOGO);
+    file_put_contents($logo->getPath(), 'not an image');
+    $url = route('reservations.booking-summary.excel', ['property' => $setup['property']->code, 'reservation' => $setup['reservation']->id]);
+
+    $response = $this->actingAs($setup['user'])->get($url)->assertOk();
+
+    expect(bsExcelPart($response, 'xl/drawings/drawing1.xml'))->toBeFalse()
+        ->and(bsExcelRows($response)[0][0])->toBe($setup['property']->name);
+});
+
+test('the Excel has no image without a logo', function () {
+    $setup = bsSetup();
+    $url = route('reservations.booking-summary.excel', ['property' => $setup['property']->code, 'reservation' => $setup['reservation']->id]);
+
+    $response = $this->actingAs($setup['user'])->get($url)->assertOk();
+
+    expect(bsExcelPart($response, 'xl/drawings/drawing1.xml'))->toBeFalse()
+        ->and(collect(bsExcelRows($response))->flatten())->toContain('No charges');
 });
 
 test('the Excel keeps hotel text that starts with "=" as text, never a formula', function () {
@@ -743,10 +821,7 @@ test('the Excel keeps hotel text that starts with "=" as text, never a formula',
     $url = route('reservations.booking-summary.excel', ['property' => $setup['property']->code, 'reservation' => $setup['reservation']->id]);
 
     $response = $this->actingAs($setup['user'])->get($url)->assertOk();
-    $zip = new ZipArchive;
-    $zip->open($response->baseResponse->getFile()->getPathname());
-    $sheet = $zip->getFromName('xl/worksheets/sheet1.xml');
-    $zip->close();
+    $sheet = bsExcelPart($response, 'xl/worksheets/sheet1.xml');
 
     expect($sheet)->toContain('t="inlineStr"><is><t>=1+1</t>')
         ->and($sheet)->not->toContain('<f>');

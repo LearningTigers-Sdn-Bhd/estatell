@@ -199,7 +199,8 @@ test('the Excel download holds the event charges, total, payments and balance, w
     $currency = eventSummary($setup)->currency->getCurrencyCode();
 
     expect($response->headers->get('content-disposition'))->toContain('attachment')->toContain('proforma-invoice-'.$setup['event']->number.'.xlsx')
-        ->and($rows[1][0])->toBe('Proforma invoice · '.$setup['event']->number)
+        ->and(collect($rows[1])->last())->toBe($setup['event']->number)
+        ->and($rows->first(fn (array $row): bool => in_array('Bank transfer', $row, true)))->toContain('R-1002')
         ->and($rows->flatten()->all())->toContain('Lim–Tan wedding')->not->toContain('Room')
         ->and($amount('Total '.$currency))->toEqual(5000)
         ->and($amount('Bank transfer'))->toEqual(-2000)
