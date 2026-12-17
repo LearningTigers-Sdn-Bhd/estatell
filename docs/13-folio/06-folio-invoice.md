@@ -58,6 +58,8 @@ The printed invoice of one closed folio. `CloseFolio` already gives the folio it
 | PDF   | Streams inline as `invoice-{invoice_number}.pdf` through `PrintedPdf`                                                                                                                               |
 | Entry | A **Print** dropdown in the folio header holds **Print voucher** and **Print invoice** (Closed folios only), plus **Print invoice** in the closed notice. Shown to users with `folio.print-voucher` |
 
+A folio of a trip closes without a number, so it has no invoice of its own: it prints on the one trip invoice. See [Trip invoice](../09-packages/04-cross-property-packages.md#trip-invoice).
+
 ## Tests
 
 - The total equals the sum of the printed charge, discount and tax rows, and the balance is 0.00.

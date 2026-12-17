@@ -26,6 +26,8 @@ class FolioStatusResult
 
     public const REFUSAL_ONLINE_REFUND_PENDING = 'online_refund_pending';
 
+    public const REFUSAL_TRIP_INVOICE_ISSUED = 'trip_invoice_issued';
+
     private function __construct(
         public readonly ?Folio $folio,
         public readonly ?string $refusal,

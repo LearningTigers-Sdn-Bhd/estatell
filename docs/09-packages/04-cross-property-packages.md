@@ -28,8 +28,9 @@ rate_plan_package_legs  id, property_id (seller), rate_plan_id (FK cascade), leg
                         leg_property_id (nullable FK properties: null = third-party hotel),
                         partner_rate_plan_id (nullable FK rate_plans: set exactly when the stay is at another lodge),
                         default_nights (1–30), third_party_name (set exactly when leg_property_id is null)
-package_stays           id, package_group_id (uuid), selling_reservation_id, selling_property_id,
-                        reservation_id (unique), property_id, role (PackageStayRole: seller, partner), leg_order
+package_stays           id, package_group_id (uuid = trips.id), selling_reservation_id, selling_property_id,
+                        reservation_id (unique), property_id, role (PackageStayRole: seller, partner, stay), leg_order
+trips                   id (uuid, the package_group_id), property_id (the trip lodge), lead_reservation_id (unique)
 package_external_legs   id, property_id (seller), selling_reservation_id, leg_order, hotel_name,
                         arrival_date, departure_date (CHECK after arrival), confirmation_number, notes
 ```
@@ -62,6 +63,107 @@ Any refusal rolls back every stay. `PackageBookingRefusals` keys the error by st
 | `POST /p/{property}/reservations/package`       | `reservations.package.store`  |
 
 All need `reservations.manage` at the selling lodge (route middleware); the Action checks the partner lodges.
+
+## Trips
+
+Added 2026-12-15 (branch `feat/tanini-trip-booking`) for Tanini: guests mix a room-rate stay at one lodge with a package at another, in either order. The Package booking page became **New ▾ › Trip** (same route, `reservations/package`), offered when the lodge is in a group or a package has an itinerary (`offersTrips`).
+
+| Decision                | Rule                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| What a trip is          | Stays at one or more lodges of the group, each a real reservation at its own lodge, linked by `package_stays` and one `trips` row.                                                                                                                                                                                                                                                                                                                                                                                                      |
+| Trip lodge              | The lodge the trip is booked from. Its first stay is the **lead** reservation: it gets the booker, the company, the billing, the sales person and the market segment. Every other stay books with Master folio pays and its lodge's first Direct source. Refused without a stay at this lodge (`trip_lodge_missing`).                                                                                                                                                                                                                   |
+| Paid stay               | A stay with its own `rate_plan_id` (role `stay`): any active, nightly, non-complimentary plan of its lodge, a package included (`stay_plan_invalid` otherwise). `CreateBooking` prices it as the booking form does. Revenue and taxes stay at its lodge (Tanini finance, 15 Dec 2026).                                                                                                                                                                                                                                                  |
+| Change price            | A paid stay's row has **Change price**: a new total for the stay (all its rooms and beds) and a required reason (`legs.{n}.override_total`, `legs.{n}.override_reason`; `reason_required` on the stay otherwise). The total is shared equally over its rooms and beds, the odd cent to the first, and booked as each unit's override; the summary shows the lodge's price struck through. `trip.booked` / `package.booked` logs `changed_stays` (reservation id, total, reason).                                                        |
+| Starting from a package | Optional. A package with an itinerary pre-fills the rows as before. Its own stay holds the package price, partner lodges book at 0.00, and the package is priced from its first non-paid stay. The page lists this lodge's packages, then those of each group lodge the user can book a trip at that are open to every company (a company belongs to one lodge), named "{package} ({lodge})". Such a package is priced by its own lodge's `reservations.package.quote`, and its suggested activities go on its own stay.                |
+| Dates                   | Chained from the first day, or **Custom dates**: each stay picks its own start and end in one calendar (`StayRangePicker`). Rows sort by arrival. A gap is allowed; an overlap is refused (`legs_overlap`).                                                                                                                                                                                                                                                                                                                             |
+| Availability            | The row's calendar strikes through nights with fewer free units of its room type than rooms in the booking, and the room type list shows "3 free" or "Sold out", from each lodge's `reservations.night-availability`. Each paid stay is priced on its row from its own lodge's `reservations.quote`, one call per room, or for a bed room type one call for the adults' beds and one per child's own bed (0 adults; the quote takes 0 adults with a child), as the server books it. Display only: `CreateBooking` checks again on save. |
+| One company             | Paid stays at more than one lodge need the same legal name, TIN and SST registration where a lodge has them set (`trip_suppliers_differ`), so one trip invoice can cover them. A lodge with none set is not compared.                                                                                                                                                                                                                                                                                                                   |
+| Access                  | `reservations.manage` at every lodge of the trip (`TripLodges`), as for partner stays.                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+
+The page gets `lodges` (`TripLodgeOptionData`, from `TripLodges::options`): this lodge first, then each group lodge the user can manage, with its room types and the plans a paid stay may use. `CreatePackageBooking` books the lead first, then the package seller, then the rest in order, and logs `trip.booked` (no package) or `package.booked` on the lead with `partner_reservation_ids` and `stay_reservation_ids`. The Package card on the reservation page is titled **Trip**; the reservations list names a trip without a package "Trip" and lists its other lodges.
+
+| Route                                               | Name                              | Permission            |
+| --------------------------------------------------- | --------------------------------- | --------------------- |
+| `GET /p/{property}/reservations/night-availability` | `reservations.night-availability` | `reservations.manage` |
+
+`from` up to `to` (at most 93 nights): room type id => date => free units (`AvailabilityService::nightsForRoomTypes`).
+
+## Add stay to trip
+
+**Add stay** on the Trip card, or More › **Add stay to trip** on a reservation in no trip (any live reservation of a lodge in a group, for a user with `reservations.manage`). The dialog (`AddTripStayDialog`) picks the lodge, rate plan, dates (one range picker) and one room type for every room, with the same free-room counts, sold-out nights and price as a Trip page row. It opens on the day the trip's last live stay ends, and flags dates that overlap a live stay. Its options load when it opens (`addTripStayOptions`, from `AddTripStayOptions`).
+
+`AddTripStay` books the stay through `CreateBooking` with the reservation's live rooms (each with its adults and children; a bed room type books a bed for each guest). Dorm beds count as one party (`AddTripStayOptions::parties`): a family of 2 adults and a child in 3 beds gets one room for all three at a lodge that sells rooms, and 3 beds again in a dorm. A party with more adults or children than one room of the picked type takes is refused (`trip_room_too_small`), as on the Trip page, copies of its guests (`TripGuests`, shared with `CreatePackageBooking`) and its remarks, and links it as a paid stay (`stay`). A reservation in no trip becomes the lead of a new trip, with its lodge as the trip lodge. A stay at the trip lodge gets the lead's company, billing, sales person and segment; at another lodge, Master folio pays on its first Direct source. Logs `trip.stay_added` on the lead. Refusals, nothing written: no live room (`reservation_not_live`), access, plan, overlap with a live stay or a third-party hotel, another company, no Direct source, and any `CreateBooking` refusal. They show at the top of the dialog.
+
+| Route                                                      | Name                            |
+| ---------------------------------------------------------- | ------------------------------- |
+| `POST /p/{property}/reservations/{reservation}/trip/stays` | `reservations.trip.stays.store` |
+
+The Trip card lists the stays by date.
+
+## Trip documents
+
+The [booking summary](../12-reservations/08-booking-summary.md#rules) (the trip quotation) and the [confirmation letter](../12-reservations/17-confirmation-letter.md#blocks) of any reservation in a trip print the whole trip. `TripSummary` reads each stay's own `BookingSummary` at its lodge, so each lodge's charges and taxes stay its own, and sums the totals, payments and balance. A trip with a company at any stay prints no prices.
+
+## Pay the trip
+
+A reservation in a trip with another stay shows the **trip total, paid and trip balance** on the Trip card (`tripMoney`, the sums of each stay's booking summary), and **Pay the trip** for a user with `payment.record` while the balance is above 0. The dialog takes one method of this lodge, the amount (the trip balance to start), a reference and notes.
+
+`PayTrip` records one Advance per stay at its own lodge (`RecordPayment`), in one transaction, on the stay's Master folio (or its first live unit when it has none). The split (Tanini finance, 15 Dec 2026):
+
+- The whole trip balance or more pays each stay's balance in full; anything above goes to the lead stay.
+- A part payment is shared in proportion to each stay's balance, in cents rounded down; the cents left go to the lead, or to the largest balance when the lead owes nothing.
+- Each lodge uses its own method of the same type and name, else its only active method of that type.
+- Each share's key is derived from the form's key (UUID v5), so a repeat records nothing twice.
+
+Refusals, nothing written: not in a trip, no `payment.record` at a lodge (`trip_payment_access_denied`), no matching method at a lodge (`trip_method_missing`), and any `RecordPayment` refusal, named with its lodge. Logs `trip.paid` on the lead with each share. Each lodge's payment has its own receipt number from its own series; the toast lists them.
+
+| Route                                                         | Name                               | Permission       |
+| ------------------------------------------------------------- | ---------------------------------- | ---------------- |
+| `POST /p/{property}/reservations/{reservation}/trip/payments` | `reservations.trip.payments.store` | `payment.record` |
+
+## Trip invoice
+
+One tax invoice for a trip with another stay, from the trip lodge (Tanini, 15 Dec 2026: both lodges are one company).
+
+| Item         | Rule                                                                                                                                                                                                                                    |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Lodge folios | A folio of a reservation in a trip with another live stay closes **without** an invoice number (`CloseFolio` asks `TripInvoicing::closesWithoutNumber`). A folio closed without a number is not sent to MyInvois on close.              |
+| Issue        | **Issue trip invoice** on the Trip card (`folio.close` at the trip lodge), once every folio of the trip that is not Voided is closed (`trip_folios_open` names the open ones). Cancelled stays' folios are included, with their fees.   |
+| Number       | One number from the trip lodge's Invoice series, on `trips.invoice_number`; `invoiced_at` is set while it is issued. Logs `trip.invoiced` on the lead.                                                                                  |
+| PDF          | On the trip lodge's letterhead: Bill to from the lead's folio and the whole trip's dates, then each folio under "Lodge · reference · dates" with its lines and taxes as on a folio invoice, one Trip total, every payment, the balance. |
+| Reopen       | Reopening a folio of an invoiced trip is refused (`trip_invoice_issued`). **Reopen** on the Trip card (`folio.reopen` at the trip lodge) clears `invoiced_at` and keeps the number, so issuing again uses it, as a folio keeps its own. |
+| Add stay     | Refused once the trip invoice is issued (`trip_invoice_issued`); the menu item and the card button are hidden.                                                                                                                          |
+
+| Route                                                        | Name                               | Permission            |
+| ------------------------------------------------------------ | ---------------------------------- | --------------------- |
+| `POST /p/{property}/reservations/{reservation}/trip/invoice` | `reservations.trip.invoice.store`  | `folio.close`         |
+| `POST .../trip/invoice/reopen`                               | `reservations.trip.invoice.reopen` | `folio.reopen`        |
+| `GET .../trip/invoice`                                       | `reservations.trip.invoice.show`   | `folio.print-voucher` |
+
+E-invoicing stays with each lodge's folios: a trip folio goes into its lodge's monthly consolidated e-invoice under its folio number. Sending the trip invoice itself to MyInvois, for a buyer with a tax number, is not built.
+
+## Agent trips
+
+A trip whose lead reservation has an open folio paid by a company (`billsAgent`) is billed to the agent on **one AR invoice** from the trip lodge (user, 15 Dec 2026), instead of a trip invoice. **Settle trip to City ledger** on the Trip card (`city-ledger.invoice` at the trip lodge, `folio.close` at each other lodge), after the last check-out. `SettleTripToCityLedger` does it in one transaction:
+
+1. Each other stay's open **Master** folio moves its balance to the lead's company folio with a pair of **Trip settlement** payment lines (system code `trip_settlement`, `TRIP_SETTLEMENT`): `-balance` "To {trip lodge} · {lead}" on it, `+balance` "{lodge} · {stay} · {dates}" on the lead's folio, on each lodge's own business date, one `transfer_group_id`, keys `trip-settlement:{folio id}:{n}:out` and `:in`. It then closes without a number. Revenue and taxes stay on each lodge's folio.
+2. Every other open folio of the trip must have a balance of 0 and closes (`trip_folios_open` names the others). A Master folio in credit is refused (`trip_folio_in_credit`).
+3. The trip takes its number from the trip lodge's Invoice series (kept from an earlier issue) and is marked invoiced.
+4. `SettleToCityLedger` settles the lead's folio, now the trip total, to the agent. The AR invoice takes the trip's number; `trips.ar_invoice_id` points to it. Logs `trip.settled`.
+
+A refusal of any folio step (a unit still in-house, scheduled charges, direct billing off for the agent) rolls back every line and names the lodge and folio. Afterwards:
+
+| Item           | Rule                                                                                                                                                                                                                                                                    |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| AR invoice PDF | Prints each lodge's folio under "Lodge · reference · dates", as the trip invoice does, then the guests' own payments and the amount due.                                                                                                                                |
+| Documents      | A Trip settlement line counts as billed (`FolioPaymentRows`, `DocumentPayment::BILLING_TRIP_SETTLEMENT`). The trip invoice and the trip summary leave the pairs out, since they cancel out across the trip.                                                             |
+| Reopen         | Refused while the AR invoice is not Void (`trip_has_ar_invoice`): issue a credit note, as for a folio with an AR invoice.                                                                                                                                               |
+| Accounting     | Each lodge maps **Trip settlement** to an inter-lodge account (the mapping page says so). The other lodge debits it ("Due from" the trip lodge); the trip lodge credits it ("Due to" the other lodge) and debits City ledger for the trip total. Both journals balance. |
+| E-invoice      | Each lodge's revenue is reported once: the lead's folio by the AR invoice's e-invoice, the other lodges' folios in their monthly consolidated e-invoice. One e-invoice for the whole trip is not built.                                                                 |
+
+| Route                                                       | Name                       | Permission            |
+| ----------------------------------------------------------- | -------------------------- | --------------------- |
+| `POST /p/{property}/reservations/{reservation}/trip/settle` | `reservations.trip.settle` | `city-ledger.invoice` |
 
 ## Reservation page
 
@@ -100,6 +202,15 @@ The seller's nights carry the whole package price, partner and third-party night
 On the booking page a room type sold by the bed books one bed for each adult (`PackageLineInputData::forRoom`).
 
 ## Not built yet
+
+Trip work still to come (plan: `Jesselton-Pixel/docs/estatell/tanini/2026-12-14-package-extra-stays-build-plan.md`):
+
+- One receipt for a trip payment; today each lodge prints its own receipt for its share.
+- Sending the trip invoice to MyInvois for a buyer with a tax number; today each lodge's folio goes into its monthly consolidated e-invoice.
+- One e-invoice for a whole agent trip; today the AR invoice's e-invoice covers the trip lodge's lines.
+- The inter-lodge account names for Trip settlement: confirm with Tanini's accountant before go-live.
+
+Packages:
 
 - Package activities at a partner lodge (activities need a package plan, and partner stays use a complimentary plan).
 - Transfers pre-filled from the package; the inter-lodge drive is set on the leaving lodge's Transfers tab.

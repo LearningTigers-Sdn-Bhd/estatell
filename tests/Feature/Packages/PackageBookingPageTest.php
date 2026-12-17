@@ -11,7 +11,9 @@ use App\Models\Company;
 use App\Models\PackagePrice;
 use App\Models\PackageStay;
 use App\Models\PropertyAgeGroup;
+use App\Models\RatePlan;
 use App\Models\RatePlanChildPrice;
+use App\Models\RatePlanPackageLeg;
 use App\Models\Reservation;
 use App\Models\ReservationUnit;
 use App\Models\Room;
@@ -412,4 +414,40 @@ test('the quote breaks the price down by room, with the pax tier it was read fro
                 ]],
             ],
         ]);
+});
+
+test('another lodge\'s package open to every company is offered, priced and sold at its own lodge', function () {
+    $setup = packageBookingSetup();
+    $agentsOnly = RatePlan::factory()->for($setup['kinabatangan'])->package(nights: 2)->create(['name' => 'Agents only', 'company_access' => CompanyAccess::Selected]);
+    RatePlanPackageLeg::factory()->for($agentsOnly)->create(['leg_order' => 1]);
+
+    $this->actingAs($setup['manager'])
+        ->get(route('reservations.package.create', $setup['sepilok']->code))
+        ->assertInertia(fn (Assert $page) => $page
+            ->has('packages', 1)
+            ->where('packages.0.id', $setup['plan']->id)
+            ->where('packages.0.lodgeCode', $setup['kinabatangan']->code)
+            ->where('packages.0.legs.2.propertyId', $setup['kinabatangan']->id)
+            ->where('packages.0.legs.2.isSeller', true));
+
+    $this->actingAs($setup['manager'])
+        ->post(route('reservations.package.store', $setup['sepilok']->code), packagePageBody($setup, [
+            'booking_source_id' => BookingSourceFactory::directFor($setup['sepilok']->id)->id,
+        ]))
+        ->assertSessionHasNoErrors();
+
+    $lead = Reservation::query()->where('property_id', $setup['sepilok']->id)->sole();
+    $seller = Reservation::query()->where('property_id', $setup['kinabatangan']->id)->sole();
+
+    expect($lead->booker->full_name)->toBe('Tom Baker')
+        ->and((string) UnitNight::query()->whereIn('reservation_unit_id', $seller->units()->pluck('id'))->sum('amount'))->toBe('1400.00')
+        ->and((string) UnitNight::query()->whereIn('reservation_unit_id', $lead->units()->pluck('id'))->sum('amount'))->toBe('0.00');
+});
+
+test('a user who cannot book at the package\'s lodge is not offered its packages', function () {
+    $setup = packageBookingSetup();
+
+    $this->actingAs($setup['sepilokOwner'])
+        ->get(route('reservations.package.create', $setup['sepilok']->code))
+        ->assertInertia(fn (Assert $page) => $page->has('packages', 0));
 });

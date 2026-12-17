@@ -15,7 +15,10 @@ use App\Models\ReservationUnit;
 use App\Services\Catalogues\BankAccountLines;
 use App\Services\Folio\DateRange;
 use App\Services\Guests\GuestBillTo;
+use App\Services\Packages\TripSummary;
+use App\Services\Packages\TripSummaryPart;
 use App\Services\Registration\TermsRenderer;
+use Brick\Math\BigDecimal;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
@@ -23,11 +26,13 @@ use Illuminate\Support\Str;
 /**
  * Builds the confirmation letter of a reservation, or a sample one for the settings page. The labels follow the app
  * locale, so the caller sets it to the letter's locale first (`ConfirmationLetterPdf` does). The money comes from
- * `BookingSummary`, so the letter and the booking summary agree. It writes nothing.
+ * `BookingSummary`, so the letter and the booking summary agree. A reservation in a trip with another stay prints the
+ * whole trip (`TripSummary`): Your trip lists every stay, and the total, deposit and balance are the trip's. A trip with
+ * a company at any stay prints no prices. It writes nothing.
  * See docs/12-reservations/17-confirmation-letter.md.
  *
  * @phpstan-type Room array{name: string, guests: string, mainGuest: ?string, plan: string, inclusions: list<string>, dates: ?string}
- * @phpstan-type Facts array{recipient: list<string>, guestName: string, reference: string, arrival: CarbonImmutable, departure: CarbonImmutable, dayUse: ?string, rooms: list<Room>, externalReference: ?string, total: ?string, paid: ?string, balanceDue: ?string, showPrices: bool, hidden: list<ConfirmationLetterBlock>}
+ * @phpstan-type Facts array{recipient: list<string>, guestName: string, reference: string, arrival: CarbonImmutable, departure: CarbonImmutable, dayUse: ?string, rooms: list<Room>, externalReference: ?string, trip: ?list<string>, total: ?string, paid: ?string, balanceDue: ?string, showPrices: bool, hidden: list<ConfirmationLetterBlock>}
  */
 class ConfirmationLetterBuilder
 {
@@ -40,6 +45,7 @@ class ConfirmationLetterBuilder
         private GuestBillTo $guestBillTo,
         private CancellationPolicyTexts $cancellationPolicyTexts,
         private BankAccountLines $bankAccountLines,
+        private TripSummary $tripSummary,
     ) {}
 
     /**
@@ -80,8 +86,9 @@ class ConfirmationLetterBuilder
     {
         $reservation->loadMissing('booker');
         $units = $letter->units;
-        $showPrices = $reservation->company_id === null;
-        $summary = $showPrices && $withMoney ? $this->bookingSummary->for($property, $reservation) : null;
+        $trip = $this->tripSummary->hasOtherStays($reservation) ? $this->tripSummary->for($property, $reservation, withPrices: false) : null;
+        $showPrices = $trip->showPrices ?? $reservation->company_id === null;
+        $summary = $showPrices && $withMoney && $trip === null ? $this->bookingSummary->for($property, $reservation) : null;
         $arrival = CarbonImmutable::parse($units->min(fn (ReservationUnit $unit): string => $unit->arrival_date->toDateString()));
         $departure = CarbonImmutable::parse($units->max(fn (ReservationUnit $unit): string => $unit->departure_date->toDateString()));
         $booker = $reservation->booker;
@@ -95,9 +102,10 @@ class ConfirmationLetterBuilder
             'dayUse' => $this->withoutDots($this->stayLabel->forUnits($units)),
             'rooms' => array_values($units->map(fn (ReservationUnit $unit): array => $this->room($unit, $arrival, $departure))->all()),
             'externalReference' => trim((string) $reservation->external_reference) ?: null,
-            'total' => $summary?->total(),
-            'paid' => $summary?->paid,
-            'balanceDue' => $summary?->balanceDue,
+            'trip' => $trip === null ? null : array_map(fn (TripSummaryPart $part): string => $this->tripLine($property, $part, $trip->showPrices), $trip->parts),
+            'total' => $trip !== null ? ($withMoney ? $trip->total : null) : $summary?->total(),
+            'paid' => $trip !== null ? ($withMoney && $trip->paid !== null ? (string) BigDecimal::of($trip->paid)->plus($trip->billed ?? '0')->toScale(2) : null) : $summary?->paid,
+            'balanceDue' => $trip !== null ? ($withMoney ? $trip->balanceDue : null) : $summary?->balanceDue,
             'showPrices' => $showPrices,
             'hidden' => [],
         ];
@@ -123,6 +131,7 @@ class ConfirmationLetterBuilder
             'dayUse' => null,
             'rooms' => [['name' => 'Deluxe King', 'guests' => trans_choice(':count adult|:count adults', 2), 'mainGuest' => 'Tan Wei Ming', 'plan' => 'Bed and breakfast', 'inclusions' => ['Breakfast'], 'dates' => null]],
             'externalReference' => 'BK-559812',
+            'trip' => null,
             'total' => '2004.00',
             'paid' => '500.00',
             'balanceDue' => '1504.00',
@@ -215,7 +224,8 @@ class ConfirmationLetterBuilder
                 ConfirmationLetterBlock::StayDates => $this->stayRows($property, $locale, $facts, $shows(ConfirmationLetterBlock::CheckInOutTimes)),
                 ConfirmationLetterBlock::Rooms => $this->roomRows($visible, $facts['rooms']),
                 ConfirmationLetterBlock::ExternalReference => [[$block, __('Your ref'), [$facts['externalReference']]]],
-                ConfirmationLetterBlock::TotalPrice => [[$block, __('Total'), [$money($facts['total'])]]],
+                ConfirmationLetterBlock::Itinerary => $facts['trip'] === null ? [] : [[$block, __('Your trip'), $facts['trip']]],
+                ConfirmationLetterBlock::TotalPrice => [[$block, $facts['trip'] === null ? __('Total') : __('Trip total'), [$money($facts['total'])]]],
                 ConfirmationLetterBlock::DepositPaid => [[$block, __('Deposit paid'), [$money($facts['paid'])]]],
                 ConfirmationLetterBlock::BalanceDue => [[$block, __('Balance due'), [$money($facts['balanceDue'])]]],
                 default => [],
@@ -335,6 +345,29 @@ class ConfirmationLetterBuilder
                 ->unique()->values()->all()),
             'dates' => $ownDates ? DateRange::long(CarbonImmutable::parse($unit->arrival_date->toDateString()), CarbonImmutable::parse($unit->departure_date->toDateString())) : null,
         ];
+    }
+
+    /**
+     * One stay of Your trip: the lodge, its dates and nights, the reference or the hotel's confirmation number, and,
+     * with prices, its price ("in the package" for a partner stay of a package).
+     */
+    private function tripLine(Property $property, TripSummaryPart $part, bool $showPrices): string
+    {
+        $currency = $property->settings->currency->getCurrencyCode();
+        $price = match (true) {
+            ! $showPrices || $part->isThirdParty => null,
+            $part->isPartner => __('in the package'),
+            default => $currency.' '.number_format((float) $part->total, 2),
+        };
+
+        return implode(', ', array_filter([
+            $part->name,
+            $part->dates,
+            trans_choice(':count night|:count nights', $part->nights()),
+            $part->reference ?? ($part->confirmationNumber !== null ? __('conf. :number', ['number' => $part->confirmationNumber]) : null),
+            $part->stamp,
+            $price,
+        ], filled(...)));
     }
 
     /** One line with every ASCII punctuation mark escaped, so markdown prints the text as it is. */

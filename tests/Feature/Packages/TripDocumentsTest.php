@@ -1,0 +1,94 @@
+<?php
+
+use App\Actions\Reservations\SeedConfirmationLetter;
+use App\Enums\PropertyType;
+use App\Enums\SystemTransactionCode;
+use App\Models\Company;
+use App\Models\Property;
+use App\Models\Reservation;
+use App\Models\TransactionCode;
+use App\Services\Packages\TripSummary;
+use App\Services\Property\PrintProfile;
+use App\Services\Reservations\BookingSummary;
+use App\Services\Reservations\ConfirmationLetterBuilder;
+use App\Services\Reservations\ConfirmationLetterResolver;
+use Brick\Math\BigDecimal;
+
+require_once __DIR__.'/../Support/TripSetup.php';
+
+/**
+ * @return array{0: array<string, mixed>, 1: Reservation, 2: Reservation}
+ */
+function bookedTrip(): array
+{
+    $setup = tripSetup();
+
+    foreach (['sepilok', 'kinabatangan'] as $lodge) {
+        TransactionCode::factory()->system(SystemTransactionCode::RoomRevenue)->create(['property_id' => $setup[$lodge]->id]);
+        app(SeedConfirmationLetter::class)($setup[$lodge], PropertyType::Resort);
+    }
+
+    $result = bookTrip($setup, tripData($setup));
+
+    return [$setup, $result->lead->fresh(), $result->stays[0]->fresh()];
+}
+
+/**
+ * @return array<string, list<string>>
+ */
+function letterRows(Property $property, Reservation $reservation): array
+{
+    $letter = app(ConfirmationLetterResolver::class)->resolve($property->fresh(), $reservation);
+    $document = app(ConfirmationLetterBuilder::class)->for($property->fresh(), $reservation, $letter);
+
+    return collect($document->bookingRows)->mapWithKeys(fn (array $row): array => [$row['label'] => $row['lines']])->all();
+}
+
+test('the letter from either lodge lists every stay of the trip and prints the trip total', function () {
+    [$setup, $sepilokStay, $kinabatanganStay] = bookedTrip();
+    $tripTotal = (string) BigDecimal::of(app(BookingSummary::class)->for($setup['sepilok'], $sepilokStay)->total())
+        ->plus(app(BookingSummary::class)->for($setup['kinabatangan'], $kinabatanganStay)->total())->toScale(2);
+
+    foreach ([[$setup['sepilok'], $sepilokStay], [$setup['kinabatangan'], $kinabatanganStay]] as [$property, $reservation]) {
+        $rows = letterRows($property, $reservation);
+
+        expect($rows['Your trip'])->toHaveCount(2)
+            ->and($rows['Your trip'][0])->toContain('Tanini Sepilok', $sepilokStay->reference, '1 night')
+            ->and($rows['Your trip'][1])->toContain('Tanini Kinabatangan', $kinabatanganStay->reference, '2 nights', 'MYR 1,400.00')
+            ->and($rows['Trip total'])->toBe(['MYR '.number_format((float) $tripTotal, 2)]);
+    }
+});
+
+test('a trip with a company prints no prices at any lodge', function () {
+    [$setup, $sepilokStay, $kinabatanganStay] = bookedTrip();
+    $sepilokStay->forceFill(['company_id' => Company::factory()->for($setup['sepilok'])->create()->id])->save();
+
+    $rows = letterRows($setup['kinabatangan'], $kinabatanganStay->fresh());
+
+    expect($rows)->not->toHaveKey('Trip total')
+        ->and($rows['Your trip'][1])->not->toContain('MYR');
+});
+
+test('the booking summary prints a part per lodge, the trip total and the trip balance', function () {
+    [$setup, $sepilokStay] = bookedTrip();
+    $trip = app(TripSummary::class)->for($setup['sepilok'], $sepilokStay);
+
+    $html = view('pdf.booking-summary', [
+        'summary' => app(BookingSummary::class)->for($setup['sepilok'], $sepilokStay, forPrint: true),
+        'trip' => $trip,
+        'print' => app(PrintProfile::class)->for($setup['sepilok']->fresh()),
+    ])->render();
+
+    expect($trip->parts)->toHaveCount(2)
+        ->and($trip->balanceDue)->toBe($trip->total)
+        ->and($html)->toContain('Your trip', 'Tanini Sepilok', 'Tanini Kinabatangan', 'Trip total MYR', number_format((float) $trip->total, 2));
+});
+
+test('a reservation in no trip keeps its own letter and summary', function () {
+    [$setup, $sepilokStay] = bookedTrip();
+    $plain = Reservation::query()->whereKey($sepilokStay->id)->first();
+    $plain->packageStay()->delete();
+
+    expect(app(TripSummary::class)->hasOtherStays($plain->fresh()))->toBeFalse()
+        ->and(letterRows($setup['sepilok'], $plain->fresh()))->toHaveKey('Total')->not->toHaveKey('Your trip');
+});

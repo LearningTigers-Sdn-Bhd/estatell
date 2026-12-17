@@ -150,6 +150,7 @@ The summary page lists its stays (reservation, guest, folio, closed date, before
 With **Send at check-out** on (`auto_submit_on_checkout`), a stay's e-invoice goes to LHDN by itself when its folio closes by any path: check-out, group check-out, the kiosk, or the folio tab's Close. `CloseFolio` raises `FolioClosed`; `QueueFolioEInvoiceOnClose` queues `SubmitFolioEInvoiceJob` after the close commits, so check-out never waits on LHDN.
 
 - **Only for a guest with their own tax number.** A paying guest with no tax number, or with LHDN's general foreign number, goes into the monthly summary. A company-paid folio is e-invoiced from its City ledger invoice or by staff.
+- **Not for a folio closed without an invoice number.** A folio of a trip (one trip invoice covers it) or an empty old-system folio is not sent on close; it goes into the monthly summary. See [Trip invoice](../09-packages/04-cross-property-packages.md#trip-invoice).
 - **Refusals wait for staff.** The job runs once. A refusal (such as a missing city) is logged, and the stay can still be sent from the folio or goes into the monthly summary. A send whose answer was lost is looked up, never sent again by the job.
 
 ## Cancellation & Credit Note Rules

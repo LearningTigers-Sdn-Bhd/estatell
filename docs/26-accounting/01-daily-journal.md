@@ -78,6 +78,7 @@ accounting_syncs         id, property_id, business_date_id, provider, status (Ac
 | Charges minus payments left over (unpaid) | Debit to the guest ledger account, or a credit when guests overpaid |
 
 - Lines copied from the old system (`migrated`) and the Opening balance code are left out, as in the daily revenue report.
+- **Trip settlement** (`TRIP_SETTLEMENT`) moves an agent trip's balance from another lodge to the trip lodge. Map it at each lodge to an inter-lodge account ("Due from" or "Due to" the other lodge), so each lodge's journal balances while the agent's debt sits at the trip lodge. See [Agent trips](../09-packages/04-cross-property-packages.md#agent-trips).
 - A code that nets to zero is left out. A date with no lines is **Skipped**.
 - A code with an amount and no account fails the date with the codes named. Nothing is sent.
 - Closed business dates never change, so a pushed date never needs a second push. Corrections post on a later date and reach the accounting software with that date.

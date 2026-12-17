@@ -17,7 +17,8 @@ use Illuminate\Support\Collection;
 
 /**
  * The payment lines of some folios as a customer document prints them, with paid (net of refunds, without the city
- * ledger line) and billed to company, as the reservation list counts them. The booking summary and the folio invoice
+ * ledger line) and billed to company, as the reservation list counts them. A Trip settlement line counts as billed too: it
+ * moved the balance to the lead's folio of the trip. The booking summary and the folio invoice
  * use it. A payment recorded in the old system has no receipt number, and its text is the line's "Paid in old system · {reference}". It only reads.
  */
 class FolioPaymentRows
@@ -65,7 +66,14 @@ class FolioPaymentRows
                 $company = $folios[$line->folio_id]->payerCompany->name ?? $fallbackCompany;
                 $invoice = $invoices->get($line->folio_id);
                 $text = $company === null ? $line->description : __('Billed to :company', ['company' => $company]);
-                $rows[] = new DocumentPayment($date, null, $invoice === null ? $text : $text.', '.__('invoice :number', ['number' => $invoice]), $line->amount);
+                $rows[] = new DocumentPayment($date, null, $invoice === null ? $text : $text.', '.__('invoice :number', ['number' => $invoice]), $line->amount, DocumentPayment::BILLING_CITY_LEDGER);
+
+                continue;
+            }
+
+            if ($line->transactionCode?->system_key === SystemTransactionCode::TripSettlement->value) {
+                $billed = $billed->minus($line->amount);
+                $rows[] = new DocumentPayment($date, null, $line->description, $line->amount, DocumentPayment::BILLING_TRIP_SETTLEMENT);
 
                 continue;
             }

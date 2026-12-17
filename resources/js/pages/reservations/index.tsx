@@ -99,8 +99,8 @@ type Props = {
     hasReservations: boolean;
     canManage: boolean;
     canImport: boolean;
-    /** Whether a package of the property has an itinerary, so the New menu offers Package booking. */
-    hasPackageItineraries: boolean;
+    /** Whether the lodge is in a group or a package of it has an itinerary, so the New menu offers Trip. */
+    offersTrips: boolean;
     /** The fields of the open view, its own or the property's: List view shows the visible ones in order; cards follow the card fields. */
     layout: App.Data.Reports.ReportLayoutData;
     /** `settings.manage`: the toolbar has the Fields button. */
@@ -176,7 +176,7 @@ export default function ReservationsIndex({
     hasReservations,
     canManage,
     canImport,
-    hasPackageItineraries,
+    offersTrips,
     layout,
     canEditLayout,
     canViewReports,
@@ -463,7 +463,7 @@ export default function ReservationsIndex({
                         canManage ? (
                             <NewBookingMenu
                                 canImport={canImport}
-                                hasPackageItineraries={hasPackageItineraries}
+                                offersTrips={offersTrips}
                             />
                         ) : undefined
                     }

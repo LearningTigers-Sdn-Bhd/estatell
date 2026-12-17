@@ -3,8 +3,12 @@
 namespace App\Http\Controllers\Reservations;
 
 use App\Actions\FrontDesk\UnitStayResult;
+use App\Actions\Packages\AddTripStay;
 use App\Actions\Packages\CancelLinkedPackageStay;
 use App\Actions\Packages\CreatePackageBooking;
+use App\Actions\Packages\PayTrip;
+use App\Actions\Packages\PayTripResult;
+use App\Data\Packages\PackageBookingOptionData;
 use App\Data\Packages\PackageLineInputData;
 use App\Data\Packages\PackageQuoteData;
 use App\Data\Property\CurrencyData;
@@ -14,7 +18,9 @@ use App\Enums\PermissionEnum;
 use App\Enums\PricingBasis;
 use App\Enums\RemarkKind;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Reservations\AddTripStayRequest;
 use App\Http\Requests\Reservations\CancelLinkedPackageStayRequest;
+use App\Http\Requests\Reservations\PayTripRequest;
 use App\Http\Requests\Reservations\QuotePackageBookingRequest;
 use App\Http\Requests\Reservations\StorePackageBookingRequest;
 use App\Models\Property;
@@ -30,6 +36,8 @@ use App\Services\Packages\PackageBedSharing;
 use App\Services\Packages\PackageBookingOptions;
 use App\Services\Packages\PackageBookingRefusals;
 use App\Services\Packages\PackagePriceQuote;
+use App\Services\Packages\TripLodges;
+use App\Services\Payments\PaymentRefusals;
 use App\Services\Property\PropertyToday;
 use App\Services\Reservations\BookingSourceOptions;
 use App\Services\Reservations\MarketSegments;
@@ -42,8 +50,8 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * The New package booking page: one package across lodges and third-party hotels, pre-filled from the package's
- * itinerary and confirmed in one save. See docs/09-packages/04-cross-property-packages.md#booking.
+ * The New trip page: stays at this lodge, other lodges of the group and third-party hotels, each on its own rate plan,
+ * or pre-filled from a package's itinerary, and confirmed in one save. See docs/09-packages/04-cross-property-packages.md#booking.
  */
 class PackageBookingController extends Controller
 {
@@ -51,9 +59,14 @@ class PackageBookingController extends Controller
     {
         $companies = $request->user()->can(PermissionEnum::CompanyView->value) ? app(CompanyOptions::class)->active($property) : [];
 
+        $packageOptions = $packages->forUser($request->user(), $property);
+        // Each package's suggested activities come from the lodge that sells it.
+        $packageLodges = Property::query()->whereIn('id', array_unique([$property->id, ...array_map(fn (PackageBookingOptionData $option): int => $option->lodgeId, $packageOptions)]))->get();
+
         return Inertia::render('reservations/package', [
-            'packages' => $packages->forUser($request->user(), $property),
-            'activities' => app(PackageActivityOptions::class)->forProperty($property),
+            'packages' => $packageOptions,
+            'lodges' => app(TripLodges::class)->options($request->user(), $property),
+            'activities' => array_merge(...$packageLodges->map(fn (Property $lodge): array => app(PackageActivityOptions::class)->forProperty($lodge))->all()),
             'sources' => $sources->forBooking($property, false, canUseCompany: $companies !== []),
             'companies' => $companies,
             'canOverrideCredit' => $request->user()->can(PermissionEnum::CompanyCreditOverride->value),
@@ -114,6 +127,46 @@ class PackageBookingController extends Controller
         return back();
     }
 
+    /**
+     * Add stay to trip, from the reservation page. A refusal comes back as a `form` error for the dialog.
+     */
+    public function addStay(AddTripStayRequest $request, Property $property, Reservation $reservation, AddTripStay $addTripStay, PackageBookingRefusals $refusals): RedirectResponse
+    {
+        $result = $addTripStay($request->user(), $property, $reservation, $request->toData());
+
+        if ($result->isRefused()) {
+            return back()->withErrors(['form' => current($refusals->errors($result))]);
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Stay added to the trip: :reference.', ['reference' => $result->stays[0]->reference])]);
+
+        return back();
+    }
+
+    /**
+     * Pay the trip, from the Trip card. A refusal comes back as a `form` error naming the lodge.
+     */
+    public function payTrip(PayTripRequest $request, Property $property, Reservation $reservation, PayTrip $payTrip, PaymentRefusals $paymentRefusals): RedirectResponse
+    {
+        $result = $payTrip($request->user(), $property, $reservation, $request->toData());
+
+        if ($result->isRefused()) {
+            $message = match ($result->refusal) {
+                PayTripResult::REFUSAL_NOT_IN_TRIP => __('This booking is not part of a trip.'),
+                PayTripResult::REFUSAL_METHOD_MISSING => __(':lodge has no active payment method like this one. Add it there, or pick another method.', ['lodge' => $result->lodgeName]),
+                PayTripResult::REFUSAL_ACCESS_DENIED => __('You cannot record payments at :lodge. Ask its owner for access with Record payment.', ['lodge' => $result->lodgeName]),
+                default => __(':lodge: :message', ['lodge' => $result->lodgeName, 'message' => current($paymentRefusals->errors((string) $result->refusal)) ?: __('The payment could not be recorded.')]),
+            };
+
+            return back()->withErrors(['form' => $message]);
+        }
+
+        $receipts = array_filter(array_map(fn ($payment): ?string => $payment->receipt_number, $result->payments));
+        Inertia::flash('toast', ['type' => 'success', 'message' => trans_choice('Trip paid at :count lodge stay.|Trip paid across :count stays.', count($result->payments), ['count' => count($result->payments)]).($receipts === [] ? '' : ' '.__('Receipts: :numbers.', ['numbers' => implode(', ', $receipts)]))]);
+
+        return back();
+    }
+
     public function store(StorePackageBookingRequest $request, Property $property, CreatePackageBooking $createPackageBooking, PackageBookingRefusals $refusals): RedirectResponse
     {
         $result = $createPackageBooking($request->user(), $property, $request->toData());
@@ -122,8 +175,9 @@ class PackageBookingController extends Controller
             return back()->withErrors($refusals->errors($result))->withInput();
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => trans_choice('Package booked: :reference and :count partner stay.|Package booked: :reference and :count partner stays.', count($result->partners), ['reference' => $result->seller->reference, 'count' => count($result->partners)])]);
+        $others = count($result->partners) + count($result->stays) + ($result->seller !== null && $result->seller->isNot($result->lead) ? 1 : 0);
+        Inertia::flash('toast', ['type' => 'success', 'message' => trans_choice('Trip booked: :reference and :count linked stay.|Trip booked: :reference and :count linked stays.', $others, ['reference' => $result->lead->reference, 'count' => $others])]);
 
-        return to_route('reservations.show', ['property' => $property, 'reservation' => $result->seller]);
+        return to_route('reservations.show', ['property' => $property, 'reservation' => $result->lead]);
     }
 }

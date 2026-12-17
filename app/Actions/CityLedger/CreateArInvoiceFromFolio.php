@@ -16,16 +16,19 @@ use InvalidArgumentException;
 class CreateArInvoiceFromFolio
 {
     /**
-     * Make the AR invoice of a Closed folio paid by a company. It takes the folio's `invoice_number`, the given amount
+     * Make the AR invoice of a Closed folio paid by a company. It takes the folio's `invoice_number` (or `$number` for a
+     * folio that closed without one: the trip invoice's number, from `SettleTripToCityLedger`), the given amount
      * and `issued_on`, and is due `payment_terms_days` later (the same day without terms). A folio has one live
      * invoice: calling it again returns that invoice and writes nothing. `SettleToCityLedger` calls it inside its
      * transaction. See docs/15-city-ledger/02-ar-invoices.md.
      *
      * @throws InvalidArgumentException when the folio is not Closed, has no invoice number or has no company payer
      */
-    public function __invoke(User $actor, Folio $folio, string $amount, CarbonImmutable $issuedOn): ArInvoice
+    public function __invoke(User $actor, Folio $folio, string $amount, CarbonImmutable $issuedOn, ?string $number = null): ArInvoice
     {
-        if ($folio->status !== FolioStatus::Closed || $folio->invoice_number === null || $folio->payer_company_id === null) {
+        $number = $folio->invoice_number ?? $number;
+
+        if ($folio->status !== FolioStatus::Closed || $number === null || $folio->payer_company_id === null) {
             throw new InvalidArgumentException('An AR invoice needs a Closed folio with an invoice number and a company payer.');
         }
 
@@ -45,7 +48,7 @@ class CreateArInvoiceFromFolio
             'company_id' => $company->id,
             'folio_id' => $folio->id,
             'type' => ArInvoiceType::Invoice,
-            'number' => $folio->invoice_number,
+            'number' => $number,
             'issued_on' => $issuedOn,
             'due_on' => $issuedOn->addDays($company->payment_terms_days ?? 0),
             'amount' => $amount,
