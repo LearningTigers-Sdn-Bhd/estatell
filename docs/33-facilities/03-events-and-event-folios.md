@@ -51,6 +51,7 @@ Front desk sidebar, in the Reservations group after All reservations: **All non-
 
 ```
 Non-room reservations                                             [+ New event]
+ [ All ]  Activities  Facilities                       ← ?tab=activities, ?tab=facilities
 [ e.g. Lim wedding ]   [ All statuses ▾ ]   [ This month ▾ ]
 ────────────────────────────────────────────────────────────────────────────────
 No.             Event                      Payer               Dates          Status     Balance (MYR)
@@ -62,6 +63,9 @@ BSAA-26900010   Sabah Tourism meeting      Sabah Tourism Board 11 Dec         Te
 - Search by number, name or payer. Filters for status and month: **This month** (the default), Next month, Last month, All dates. The month counts from the business date. The month filter keeps events whose dates overlap it.
 - Sorted by the first day, then by number. Paginated on the server, 25 to a page.
 - Balance is the event folio's balance (posted lines only), from one sub-query.
+- **Tabs** (added 2026-12-17, asked by Tanini): **All**, **Activities** and **Facilities** tab links, shown only when the property has both kinds, like the [report's tabs](07-activities.md#facility-bookings-report). An event has no kind of its own, so a tab keeps the events with at least one booking of that kind (`Event::withBookingKind()`). An event with both kinds shows in both tabs; one with no booking shows only in All.
+- Cancelled bookings count, so cancelling the only tour does not move the event out of Activities while its folio still needs a refund.
+- The tab is `?tab=` (`FacilityBookingsTab`, shared with the report); no value or an unknown one is All. The tab links keep the search, status and month, and the filters keep the tab.
 
 ## New event page
 

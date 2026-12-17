@@ -6,6 +6,7 @@ use App\Actions\Payments\RecordPayment;
 use App\Data\Folio\NewChargeData;
 use App\Data\Payments\NewPaymentData;
 use App\Enums\EventStatus;
+use App\Enums\FacilityBookingStatus;
 use App\Enums\PaymentPurpose;
 use App\Enums\PermissionEnum;
 use App\Features\Facilities;
@@ -21,6 +22,7 @@ use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Pennant\Feature;
 
 require_once __DIR__.'/../Support/EventSetup.php';
+require_once __DIR__.'/../Support/FacilityReportSetup.php';
 
 test('the event pages need the Facilities feature and events.view', function () {
     ['property' => $property, 'owner' => $owner] = eventSetup();
@@ -296,4 +298,40 @@ test('the front desk sidebar shows All non-room reservations only with the Facil
     Feature::for($property)->deactivate(Facilities::class);
 
     expect($titles($this->actingAs($owner)->get(route('dashboard', $property->code))))->not->toContain('All non-room reservations');
+});
+
+test('the Activities and Facilities tabs keep the events with a booking of that kind, a cancelled one too', function () {
+    $setup = facilityReportSetup();
+    facilityReportBooking($setup, $setup['walk'], true, ['status' => FacilityBookingStatus::Cancelled]);
+    [$wedding, $weddingFolio] = makeEvent($setup['property'], $setup['owner'], ['name' => 'Lim wedding', 'starts_on' => '2026-10-20', 'ends_on' => '2026-10-20']);
+    facilityReportBooking([...$setup, 'event' => $wedding, 'eventFolio' => $weddingFolio], $setup['hall'], true, ['booking_date' => '2026-10-20', 'starts_at' => '18:00', 'ends_at' => '23:00']);
+    makeEvent($setup['property'], $setup['owner'], ['name' => 'Staff lunch', 'starts_on' => '2026-10-21', 'ends_on' => '2026-10-21']);
+    $names = fn (array $rows): array => collect($rows)->pluck('name')->sort()->values()->all();
+    $url = route('events.index', $setup['property']->code);
+
+    $this->actingAs($setup['owner'])->get($url.'?filter[status]=confirmed')->assertInertia(fn (Assert $page) => $page
+        ->where('tab', 'all')
+        ->where('events.data', fn ($rows) => $names($rows->all()) === ['Borneo Trails group', 'Lim wedding', 'Staff lunch'])
+        ->where('tabs', fn ($tabs) => collect($tabs)->pluck('value')->all() === ['all', 'activities', 'facilities']
+            && str_contains(urldecode($tabs[1]['href']), 'tab=activities')
+            && str_contains(urldecode($tabs[1]['href']), 'filter[status]=confirmed')));
+
+    $this->actingAs($setup['owner'])->get($url.'?tab=activities')->assertInertia(fn (Assert $page) => $page
+        ->where('tab', 'activities')
+        ->where('events.data', fn ($rows) => $names($rows->all()) === ['Borneo Trails group']));
+
+    $this->actingAs($setup['owner'])->get($url.'?tab=facilities')->assertInertia(fn (Assert $page) => $page
+        ->where('events.data', fn ($rows) => $names($rows->all()) === ['Lim wedding']));
+
+    $this->actingAs($setup['owner'])->get($url.'?tab=nope')->assertInertia(fn (Assert $page) => $page
+        ->where('tab', 'all')
+        ->has('events.data', 3));
+});
+
+test('the Non-room reservations list has no tabs when the property has only one kind', function () {
+    $setup = facilityReportSetup();
+    $setup['hall']->delete();
+
+    $this->actingAs($setup['owner'])->get(route('events.index', $setup['property']->code))
+        ->assertInertia(fn (Assert $page) => $page->where('tabs', []));
 });

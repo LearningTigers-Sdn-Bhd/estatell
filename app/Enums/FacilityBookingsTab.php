@@ -3,9 +3,10 @@
 namespace App\Enums;
 
 /**
- * A tab of the Facility bookings report: All, Activities or Facilities. Every tab is the same report; Activities and
- * Facilities keep one `FacilityKind`. The value is `?tab` in the URL. See
- * docs/33-facilities/07-activities.md#facility-bookings-report.
+ * A tab of the Facility bookings report or of the Non-room reservations list: All, Activities or Facilities. Every tab
+ * is the same page; Activities and Facilities keep one `FacilityKind`. The value is `?tab` in the URL. See
+ * docs/33-facilities/07-activities.md#facility-bookings-report and
+ * docs/33-facilities/03-events-and-event-folios.md#events-list-index.
  */
 enum FacilityBookingsTab: string
 {
