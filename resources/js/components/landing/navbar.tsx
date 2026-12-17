@@ -1,29 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, usePage } from '@inertiajs/react';
-import {
-    ArrowRight,
-    BedDouble,
-    BotMessageSquare,
-    Boxes,
-    BriefcaseBusiness,
-    Building2,
-    ChevronDown,
-    Globe,
-    HeartHandshake,
-    Hotel,
-    LayoutDashboard,
-    LockKeyhole,
-    Menu,
-    MonitorSmartphone,
-    ReceiptText,
-    RefreshCw,
-    Smartphone,
-    TreePine,
-    TrendingUp,
-    X,
-} from 'lucide-react';
-import type { LucideIcon } from 'lucide-react';
+import { ArrowRight, ChevronDown, Menu, X } from 'lucide-react';
 import { audiences } from './audiences';
+import { menuIcons } from './menu-icons';
 import { menuGroups, servicesInGroup } from './services';
 import { NavUser } from '@/components/nav-user';
 import { buttonVariants } from '@/components/ui/button';
@@ -37,26 +16,6 @@ const links = [
     { href: '/blog', label: 'Blog' },
     { href: '/contact', label: 'Contact Us' },
 ];
-
-/** The icons that `menu.icon` in services.json and audiences.json can name. */
-const menuIcons: Record<string, LucideIcon> = {
-    BedDouble,
-    BotMessageSquare,
-    Boxes,
-    BriefcaseBusiness,
-    Building2,
-    Globe,
-    HeartHandshake,
-    Hotel,
-    LayoutDashboard,
-    LockKeyhole,
-    MonitorSmartphone,
-    ReceiptText,
-    RefreshCw,
-    Smartphone,
-    TreePine,
-    TrendingUp,
-};
 
 type OpenMenu = 'services' | 'audiences' | null;
 

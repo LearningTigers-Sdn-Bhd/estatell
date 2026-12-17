@@ -47,6 +47,11 @@
 
     --color-brand-forest: var(--brand-forest);
     --color-footer: var(--footer);
+    --color-services: var(--services);
+    --color-services-line: var(--services-line);
+    --color-services-sell: var(--services-sell);
+    --color-services-run: var(--services-run);
+    --color-services-guests: var(--services-guests);
     --color-destructive: var(--destructive);
     --color-destructive-foreground: var(--destructive-foreground);
 
@@ -103,6 +108,12 @@
     --brand-forest: oklch(0.382 0.041 166.3);
     /* Landing page footer, deep pine, the same in light and dark (estatell). */
     --footer: oklch(0.235 0.038 168);
+    /* Landing page "More Estatell services" calendar, the same in light and dark (estatell). */
+    --services: oklch(0.458 0.096 165.1);
+    --services-line: oklch(0.591 0.091 168.7);
+    --services-sell: oklch(0.95 0.055 127.6);
+    --services-run: oklch(0.901 0.047 176);
+    --services-guests: oklch(0.921 0.082 89);
     --sidebar: oklch(0.988 0.003 106.5);
     --sidebar-foreground: oklch(0.153 0.006 107.1);
     --sidebar-primary: oklch(0.596 0.145 163.225);

@@ -1,9 +1,10 @@
 import { ArrowUpRight } from 'lucide-react';
 import { Closing } from './closing';
+import { MoreServices } from './more-services';
 import { Navbar } from './navbar';
 import { PageMeta, useSiteUrl } from './seo';
 import { ServiceVisual } from './service-visuals';
-import { otherServices, type Service } from './services';
+import type { Service } from './services';
 import { Container } from './ui';
 import { useHeroTimeline, useStaggerReveal } from './use-reveal';
 
@@ -70,7 +71,6 @@ const pad = 'py-12 sm:py-16 lg:py-24';
 export function ServicePage({ service }: { service: Service }) {
     const siteUrl = useSiteUrl();
     const path = `/services/${service.slug}`;
-    const others = otherServices(service);
     const heroRef = useHeroTimeline();
     const featuresRef = useStaggerReveal(0.08);
     const flowRef = useStaggerReveal(0.15);
@@ -368,43 +368,7 @@ export function ServicePage({ service }: { service: Service }) {
                     </Container>
                 </section>
 
-                <section
-                    aria-labelledby="more-heading"
-                    className={`bg-muted ${pad}`}
-                >
-                    <Container>
-                        <h2
-                            id="more-heading"
-                            className="text-sm font-medium text-foreground/70"
-                        >
-                            More Estatell services
-                        </h2>
-                        <ul className="mt-6 border-b border-foreground">
-                            {others.map((item) => (
-                                <li
-                                    key={item.slug}
-                                    className="border-t border-foreground"
-                                >
-                                    <a
-                                        href={`/services/${item.slug}`}
-                                        className="group grid min-h-11 grid-cols-[1fr_auto] items-center gap-x-6 py-6 focus-visible:outline-ring sm:py-8 md:grid-cols-[1.3fr_1fr_auto]"
-                                    >
-                                        <span className="text-4xl leading-none font-medium tracking-tighter transition-colors group-hover:text-primary sm:text-6xl">
-                                            {item.name}
-                                        </span>
-                                        <span className="hidden max-w-xs text-sm leading-relaxed text-foreground/70 md:block">
-                                            {item.blurb}
-                                        </span>
-                                        <ArrowUpRight
-                                            className="size-7 shrink-0 transition-transform duration-300 group-hover:translate-x-1 group-hover:-translate-y-1 motion-reduce:transition-none sm:size-10"
-                                            aria-hidden="true"
-                                        />
-                                    </a>
-                                </li>
-                            ))}
-                        </ul>
-                    </Container>
-                </section>
+                <MoreServices service={service} />
 
                 <Closing />
             </main>
