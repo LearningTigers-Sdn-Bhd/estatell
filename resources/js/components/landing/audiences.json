@@ -1,6 +1,7 @@
 [
     {
         "slug": "boutique-hotels",
+        "menu": { "icon": "Hotel", "line": "More time for every guest." },
         "name": "Boutique hotels",
         "metaTitle": "Hotel PMS for Boutique Hotels in Malaysia",
         "description": "Estatell runs a boutique hotel in one system: PMS, Channel Manager, Booking Engine and guest messages on WhatsApp, so a small team has time for every guest.",
@@ -120,6 +121,7 @@
     },
     {
         "slug": "hostels",
+        "menu": { "icon": "BedDouble", "line": "Beds and rooms, one system." },
         "name": "Hostels",
         "metaTitle": "Hostel PMS Malaysia: Sell Dorm Beds and Private Rooms",
         "description": "Estatell is a hostel PMS for Malaysia. Sell dorm beds one by one next to private rooms, send each bed to your OTAs, and let every guest check in and out on their own.",
@@ -221,6 +223,7 @@
     },
     {
         "slug": "capsule-hotels",
+        "menu": { "icon": "Boxes", "line": "Every capsule, every hour." },
         "name": "Capsule hotels",
         "metaTitle": "Capsule Hotel PMS Malaysia: Sell Pods and Check In Late Arrivals",
         "description": "Estatell runs a capsule hotel: sell each capsule as a bed, send them to your OTAs, and let late arrivals check in at a kiosk while the desk is quiet.",
@@ -333,6 +336,7 @@
     },
     {
         "slug": "lodges",
+        "menu": { "icon": "TreePine", "line": "Packages, meals and pickups." },
         "name": "Lodges",
         "metaTitle": "Lodge PMS Malaysia: Packages, Meals and Transfers",
         "description": "Estatell runs a nature lodge: sell stays as packages with meals, transfers and activities, run pickups from the airport or jetty, and keep it all in one PMS.",
@@ -428,6 +432,7 @@
     },
     {
         "slug": "budget-hotels",
+        "menu": { "icon": "Building2", "line": "A small team, a full house." },
         "name": "Budget hotels",
         "metaTitle": "Budget Hotel PMS Malaysia: Run a Small Hotel With a Small Team",
         "description": "Estatell helps a budget hotel run with a small team: OTAs in sync, guests who check in on their own phone, and e-invoices sent to LHDN for you.",

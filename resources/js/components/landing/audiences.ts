@@ -11,6 +11,8 @@ type ServiceLink = { slug: string; label: string };
 
 export type Audience = {
     slug: string;
+    /** The row in the navbar's Who it's for menu. `icon` names an icon in navbar.tsx. */
+    menu: { icon: string; line: string };
     name: string;
     metaTitle: string;
     description: string;
