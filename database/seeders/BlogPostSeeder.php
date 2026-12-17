@@ -34,7 +34,7 @@ class BlogPostSeeder extends Seeder
     ];
 
     /**
-     * Seed the blog's starter posts: three categories with three published posts each. Each post is a `.md` file in the
+     * Seed the blog's starter posts: three categories of published posts. Each post is a `.md` file in the
      * editor's import format (see BlogPostFile), so it can be edited here or imported in the admin. The posts take turns
      * by category, a few days apart, so the list mixes them. Safe to run again: an existing category or post slug is left
      * as it is. Not called by DatabaseSeeder.

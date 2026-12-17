@@ -200,7 +200,7 @@ Both live in the editor header's ⋯ menu, above Delete post: **Import .md file*
 
 `BlogPostSeeder` seeds the blog's first posts. Run it by hand (`php artisan db:seed --class=BlogPostSeeder`); `DatabaseSeeder` does not call it.
 
-- Three categories: `operations`, `direct-bookings` and `guest-experience`, with three published posts each.
+- Three categories: `operations`, `direct-bookings` and `guest-experience`. Every post is seeded as published.
 - Each post is a `.md` file in `database/seeders/blog/{category}/{slug}.md`, in the [import format](#import-and-export). Edit the file, or import it in the admin.
 - Posts take turns by category, four days apart, published at 09:00 Malaysia time.
 - Safe to run again: an existing category or post slug is left as it is.
