@@ -1,16 +1,18 @@
 # Transfers page
 
-**Front desk › Transfers** (`transfers.index`, `reservations.view`, icon `bus`, while Land transfers is on): one date (`?date=`, default the business date) with every road leg of open units on it. It is a Board like the [Boat Trips board](08-boat-trips-board.md). The two stay separate pages (Decision 13). It also exports the [Transfer Manifest](10-manifests.md#transfer-manifest) for the drivers.
+**Front desk › Transfers** (`transfers.index`, `reservations.view`, icon `bus`, while Land transfers is on): a date range (`?date=` to `?to=`, both included, at most 31 days; default the business date alone) with every road leg of open units on those dates. The Vans board shows one date and ignores `to`. It is a Board like the [Boat Trips board](08-boat-trips-board.md). The two stay separate pages (Decision 13). It also exports the [Transfer Manifest](10-manifests.md#transfer-manifest) for the drivers.
 
 ```
 Transfers                                    [Columns]  [Export Transfer Manifest ▾]
-[◀] Mon 24 Nov [▶]  [Today] [Tomorrow]                                   [+ Add job]
+[◀] 24 Nov – 26 Nov [▶]  [Today] [Tomorrow]                              [+ Add job]
+[Time: All] [Driver: All] [Guide: All] [Vehicle: All] [Route: All] [Destination: All] [Sort by: Time] [✕ Clear filters]
  ☰ List   🚐 Vans board
  ──────
 ```
 
 - **Tabs:** **List** and **Vans board** (`TabLinks`, `?view=list` or `?view=vans`), so a refresh keeps the tab. Columns, Export and the bulk bar show on List only.
-- **Rows** are road legs of units arriving (In) or departing (Out) that day with status Confirmed, CheckedIn or CheckedOut (`TransferRunSheet`). Cancelled and no-show units are left out.
+- **Dates.** The List tab has a range picker; the Vans board has a one-day picker. ◀ and ▶ move the whole range by its length. Today and Tomorrow pick one day. Changing the dates keeps the filters and sort.
+- **Rows** are road legs of units arriving (In) or departing (Out) on a date of the range with status Confirmed, CheckedIn or CheckedOut (`TransferRunSheet`). Cancelled and no-show units are left out.
 
 ## List tab
 
@@ -29,13 +31,24 @@ Transfers                                    [Columns]  [Export Transfer Manifes
             ┌ 2 selected  5 pax   [Put on a van]  [Mark arrived]  [Export ▾]  ✕ ┐
 ```
 
-- **Groups.** One group per stored [van run](07-runs.md#van-runs) (`runId`), in pick-up order, then **Van jobs** ([Van jobs](#van-jobs)), then **No van yet** (legs on no run, or on a run with the hotel's own driver but no vehicle). The run header: the pick-up and end time and the route in focus, then the direction and part in muted text. The second line has the facts, each a muted label and its value (Outsourced, Van, Driver, Guide, Meet, Next), and "Overlaps another run of this van" in the warning tone. The seats badge reads "7 / 10 seats" (only pax when the van has no seats), in the warning tone over the seats. No van yet has a **Trip** column on two lines (the direction, then the pick-up time) and shows only when it has rows.
+- **Days.** Over more than one date, the list shows each date under a heading ("Tue 24 Nov · 6 guests"), and each date has its own groups, Van jobs and No van yet. A date with nothing to show is left out. One date has no heading.
+- **Groups.** One group per stored [van run](07-runs.md#van-runs) (`runId`), in pick-up order (or the [sort](#filters-and-sort)), then **Van jobs** ([Van jobs](#van-jobs)), then **No van yet** (legs on no run, or on a run with the hotel's own driver but no vehicle). The run header: the pick-up and end time and the route in focus, then the direction and part in muted text. The second line has the facts, each a muted label and its value (Outsourced, Van, Driver, Guide, Meet, Next), and "Overlaps another run of this van" in the warning tone. The seats badge reads "7 / 10 seats" (only pax when the van has no seats), in the warning tone over the seats. No van yet has a **Trip** column on two lines (the direction, then the pick-up time) and shows only when it has rows.
 - **Transfers in parts** ([Multi-leg transfers](11-multi-leg-transfers.md)): each part is its own row and can go on its own van. The run header says "Part 2 of 2", "Meet Mile 32 Shell station" and, when everyone goes on together, "Next Lodge van (Ali) collects at 12:30". A row says its own part and Meet note above its Note when the run's rows differ. A run whose driver works for a subcontractor says **Outsourced Kina Tours** in its header. With no van set it is still a run ("Outsourced Kina Tours, Driver Ah Seng"), not No van yet: the outside driver brings one.
-- **Page header:** "4 guests · 2 trips", plus "1 transfer with no van yet". A room on two parts counts its guests once.
+- **Page header:** "4 guests · 2 trips", plus "1 transfer with no van yet", and "filtered from 12" while a filter is on. It counts what the list shows. A room on two parts counts its guests once a day.
 - **Columns:** Room (number or bed of the night the direction needs, else the room type), Lead guest (primary guest, else first guest, else booker; empty without `guests.view`), Booking (opens the reservation's Transport tab), Pax as adult and child icons, Flight, Bags, Type, Note, and the tick.
 - **Run ⋯ menu** (`reservations.manage`): **Change van and driver** and **Change time** open the van run Dialog filled with the run. **Remove from van** asks first ("Remove 2 transfers from Van 1?") and sends the run's legs to `transfers.run` with no vehicle and driver ("2 transfers removed from the van.").
 - **Bulk bar** (`reservations.manage`): the count and pax, **Put on a van**, **Mark arrived** (Mark left when every picked row is Out; `transfers.tick`), and **Export** of the picked rows.
 - At phone width each group becomes a card list.
+
+### Filters and sort
+
+- **Filters** (List tab, shown when the dates have transfers): **Time** (Morning, before 12:00; Afternoon, 12:00 to 17:59; Evening, from 18:00, by pick-up time), **Driver**, **Guide**, **Vehicle**, **Route** and **Destination**, each a tick menu (`FilterTickMenu`) of the values in the loaded transfers. Driver, Guide and Vehicle also offer **No driver**, **No guide** and **No van** when a transfer has none. Values in one menu match any; menus combine.
+- **Destination** is where the van ends: the lodge going in, the route's place going out (`destination` on `TransferRunRowData`).
+- A van run shows whole when one of its transfers passes, so its pax and seats stay true. No van yet keeps only the transfers that pass. A van job has no guide, route or destination: a filter on any of those hides the jobs; Time, Driver and Vehicle filter them by leave time, driver and van.
+- **Sort by** (`FilterMenu`): Time (default), Driver, Guide, Vehicle, Route or Destination. It orders the van runs of each date by that name, then by pick-up time; a run with no name for it goes last. The guests inside a run keep their order. No van yet stays last.
+- **Clear filters** shows while a filter is on, and in the empty state.
+- Filters and sort run in the browser on the loaded transfers and make no request (`resources/js/lib/transfer-filters.ts`, with unit tests). They live in the URL (`time[]`, `driver[]`, `guide[]`, `vehicle[]`, `route[]`, `destination[]`, `sort`), so a reload or a shared link keeps them. Ticks are dropped when the filters change.
+- **Export** prints what the list shows. With a filter or a sort other than Time, the page sends the shown transfers in their order (at most 500; past that the export menu says "Narrow the filters or dates to export at most 500 transfers."). Without them, the server prints every transfer of the dates. See [Transfer manifest](10-manifests.md#transfer-manifest).
 
 ### Put on a van
 
@@ -72,7 +85,7 @@ A van and driver going out without guests, such as for fuel, supplies or staff (
      14:00   Supplies   Van 1 · Din          Groceries, 2 gas tanks   ✓ Done [Undo]
 ```
 
-- **+ Add job** (`reservations.manage`, not on past dates; beside Tomorrow) opens a Dialog (`FormOverlay`, `md`, `VanJobDialog`): Job, Leaves, Vehicle, Driver, Note. There is no Type choice: vans have no extra trips ([Van runs](07-runs.md#van-runs)). Vehicle and Driver are type-or-create pickers, with **Plate** and **Seats**, or **Phone**, columns for a new one. It calls `SaveVanJob`.
+- **+ Add job** (`reservations.manage`, not on past dates, only when one date is picked; beside Tomorrow) opens a Dialog (`FormOverlay`, `md`, `VanJobDialog`): Job, Leaves, Vehicle, Driver, Note. There is no Type choice: vans have no extra trips ([Van runs](07-runs.md#van-runs)). Vehicle and Driver are type-or-create pickers, with **Plate** and **Seats**, or **Phone**, columns for a new one. It calls `SaveVanJob`.
 - **Van jobs group** on the List tab: after the van runs and before No van yet, shown only when the date has a job (`RunJobsSection`, shared with Boat jobs). Columns: Leaves, Job, Van and driver ("Van 1 · Din", or "No van or driver set"), Note, Done. No tick box for the bulk bar. A date with jobs and no transfers shows the group in place of the empty state.
 - The page gets `jobs` (`VanJobData`, from `TransferRunSheet::jobs()`) and `jobTypes`. A deleted driver is never offered in the pickers, not even to turn back on.
 - **Done** works like the boat job tick: **Mark done** opens an AlertDialog ("Mark the 08:00 Diesel job as done?"), then saves (`SetVanJobDone`). It works on past dates too.
@@ -96,12 +109,13 @@ A van and driver going out without guests, such as for fuel, supplies or staff (
 
 ## Empty states
 
-| Case                            | Shows                                                                                                              |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| No road route set up            | "No routes yet" · "Add routes in Settings, Transportation." · **Open Transportation settings** (`settings.manage`) |
-| Nothing on the date (List)      | "No transfers on 24 Nov." · "Set a room's transfers on the Transport tab of its booking." No table header.         |
-| No vans set up (Vans board)     | "No vans yet" · "Add your vans in Settings, Transportation, Vehicles." · **Open Vehicles settings**                |
-| A van with no runs (Vans board) | "Free all day"                                                                                                     |
+| Case                            | Shows                                                                                                                                  |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| No road route set up            | "No routes yet" · "Add routes in Settings, Transportation." · **Open Transportation settings** (`settings.manage`)                     |
+| Nothing on the date (List)      | "No transfers on 24 Nov." (or "on 24 Nov to 26 Nov.") · "Set a room's transfers on the Transport tab of its booking." No table header. |
+| Filters match nothing (List)    | "No transfers match these filters." · "Nothing on 24 Nov has the picked values." · **Clear filters**                                   |
+| No vans set up (Vans board)     | "No vans yet" · "Add your vans in Settings, Transportation, Vehicles." · **Open Vehicles settings**                                    |
+| A van with no runs (Vans board) | "Free all day"                                                                                                                         |
 
 ## URLs
 

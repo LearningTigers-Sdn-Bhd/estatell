@@ -18,6 +18,9 @@ Route::prefix('facility-bookings')
     ->group(function () {
         Route::post('/', [FacilityBookingController::class, 'store'])->name('store');
         Route::post('quote', [FacilityBookingController::class, 'quote'])->name('quote');
+        Route::post('walk-in', [FacilityBookingController::class, 'storeWalkIn'])
+            ->middleware(['can:'.PermissionEnum::EventsManage->value, 'can:'.PermissionEnum::GuestsManage->value])
+            ->name('walk-in');
         Route::get('owners/reservations', [FacilityOwnerController::class, 'reservations'])
             ->middleware('can:'.PermissionEnum::ReservationsView->value)
             ->name('owners.reservations');
@@ -27,6 +30,9 @@ Route::prefix('facility-bookings')
         Route::get('owners/events', [FacilityOwnerController::class, 'events'])
             ->middleware('can:'.PermissionEnum::EventsView->value)
             ->name('owners.events');
+        Route::get('owners/walk-in', [FacilityOwnerController::class, 'walkIn'])
+            ->middleware(['can:'.PermissionEnum::EventsManage->value, 'can:'.PermissionEnum::GuestsManage->value])
+            ->name('owners.walk-in');
         Route::put('{facilityBooking}', [FacilityBookingController::class, 'update'])->name('update');
         Route::post('{facilityBooking}/post', [FacilityBookingController::class, 'post'])
             ->middleware('can:'.PermissionEnum::FolioPostCharge->value)

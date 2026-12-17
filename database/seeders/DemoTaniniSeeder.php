@@ -9,6 +9,8 @@ use App\Actions\CityLedger\CreateCompany;
 use App\Actions\CityLedger\EnableCityLedger;
 use App\Actions\Facilities\CreateFacility;
 use App\Actions\Facilities\DeleteFacilitySession;
+use App\Actions\Facilities\SaveFacilityBoat;
+use App\Actions\Facilities\SaveFacilityGuide;
 use App\Actions\Facilities\SaveFacilitySession;
 use App\Actions\Packages\CreatePackageBooking;
 use App\Actions\Property\SaveAgeGroups;
@@ -48,6 +50,8 @@ use App\Models\BookingSource;
 use App\Models\ChargeItem;
 use App\Models\Company;
 use App\Models\Facility;
+use App\Models\FacilityBoat;
+use App\Models\FacilityGuide;
 use App\Models\FacilitySession;
 use App\Models\MealPeriod;
 use App\Models\PackageStay;
@@ -601,6 +605,7 @@ class DemoTaniniSeeder extends DemoGroupLodgesSeeder
                 $facility = app(CreateFacility::class)($property, $owner, [
                     'name' => $name, 'booked_by' => FacilityBookedBy::Person->value, 'capacity' => $capacity, 'default_amount' => null,
                     'rate_basis' => FacilityRateBasis::Each->value, 'active' => true, 'tax_ids' => $sst === null ? [] : [$sst],
+                    'needs_guide' => true, 'needs_boat' => $name === 'Day trip boat',
                 ]);
 
             }
@@ -721,15 +726,16 @@ class DemoTaniniSeeder extends DemoGroupLodgesSeeder
 
         $sst = Tax::query()->where('property_id', $property->id)->where('code', 'SST')->value('id');
 
+        // Every activity needs a guide; the river trips need a boat too.
         foreach ([
-            ['Morning River Cruise', 20, null, ['06:30', '08:00']],
-            ['Afternoon River Cruise', 20, null, ['16:00', '18:00']],
-            ['Night Walk', 15, null, ['20:00', '21:00']],
-            ['Jungle Walk', 15, null, ['08:30', '10:00']],
-            ['Private Boat TK (2 hours)', 8, '750.00', null],
-            ['Private River Cruise (Birding, 3 hours)', 8, '1200.00', null],
-            ['Elephant Search (2 hours)', 8, '750.00', null],
-        ] as [$name, $capacity, $private, $session]) {
+            ['Morning River Cruise', 20, null, ['06:30', '08:00'], true],
+            ['Afternoon River Cruise', 20, null, ['16:00', '18:00'], true],
+            ['Night Walk', 15, null, ['20:00', '21:00'], false],
+            ['Jungle Walk', 15, null, ['08:30', '10:00'], false],
+            ['Private Boat TK (2 hours)', 8, '750.00', null, true],
+            ['Private River Cruise (Birding, 3 hours)', 8, '1200.00', null, true],
+            ['Elephant Search (2 hours)', 8, '750.00', null, true],
+        ] as [$name, $capacity, $private, $session, $needsBoat]) {
             if (Facility::query()->where('property_id', $property->id)->where('name', $name)->exists()) {
                 continue;
             }
@@ -737,11 +743,33 @@ class DemoTaniniSeeder extends DemoGroupLodgesSeeder
             $facility = app(CreateFacility::class)($property, $owner, [
                 'name' => $name, 'booked_by' => FacilityBookedBy::Person->value, 'capacity' => $capacity, 'default_amount' => null,
                 'rate_basis' => FacilityRateBasis::Each->value, 'active' => true, 'tax_ids' => $sst === null ? [] : [$sst], 'private_amount' => $private,
+                'needs_guide' => true, 'needs_boat' => $needsBoat,
             ]);
 
             if ($session !== null) {
                 app(SaveFacilitySession::class)($owner, $facility, ['starts_at' => $session[0], 'ends_at' => $session[1]]);
             }
+        }
+
+        $this->crew($property, $owner);
+    }
+
+    /**
+     * Demo guides and boats at Kinabatangan, so the Activity Calendar's Session Sheet has people and boats to pick.
+     * Added once: a lodge that has any guide or boat keeps its own lists.
+     */
+    private function crew(Property $property, User $owner): void
+    {
+        if (FacilityGuide::query()->where('property_id', $property->id)->withTrashed()->exists() || FacilityBoat::query()->where('property_id', $property->id)->withTrashed()->exists()) {
+            return;
+        }
+
+        foreach (['Jamil', 'Rosli', 'Azlan', 'Siti'] as $name) {
+            app(SaveFacilityGuide::class)($owner, $property, ['name' => $name, 'phone' => null, 'active' => true]);
+        }
+
+        foreach ([['Kingfisher', 10], ['Hornbill', 8]] as [$name, $seats]) {
+            app(SaveFacilityBoat::class)($owner, $property, ['name' => $name, 'seats' => $seats, 'active' => true]);
         }
     }
 

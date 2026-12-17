@@ -30,7 +30,12 @@ import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
-import { quote as quoteRoute, store, update } from '@/routes/facility-bookings';
+import {
+    quote as quoteRoute,
+    store,
+    update,
+    walkIn as storeWalkIn,
+} from '@/routes/facility-bookings';
 import { store as storeFolio } from '@/routes/facility-bookings/folios';
 
 type Facility = App.Data.Facilities.FacilityOptionData;
@@ -39,8 +44,17 @@ type Quote = App.Data.Facilities.FacilityBookingQuoteData;
 type Guest = App.Data.Guests.GuestOptionData;
 type Company = App.Data.CityLedger.CompanyOptionData;
 
-/** Who the booking belongs to. An event charges its own folio; a reservation picks one in Charge to. */
+/**
+ * Who the booking belongs to. An event charges its own folio; a reservation picks one in Charge to. A walk-in has no
+ * record yet: saving makes a non-room reservation in the guest's name, and the booking charges its folio.
+ */
 export type BookingOwner =
+    | {
+          type: 'walk-in';
+          guestName: string;
+          /** E.164 when valid, else as typed; empty when not given. */
+          guestPhone: string;
+      }
     | {
           type: 'event';
           id: number;
@@ -129,7 +143,11 @@ function BookFacilityForm({
         booking_date:
             booking?.bookingDate ??
             initialDate ??
-            (owner.type === 'event' ? owner.startsOn : owner.defaultDate),
+            (owner.type === 'event'
+                ? owner.startsOn
+                : owner.type === 'reservation'
+                  ? owner.defaultDate
+                  : ''),
         starts_at:
             booking?.startsAt ??
             (startFacility ? (initialSession?.startsAt ?? '') : ''),
@@ -185,9 +203,11 @@ function BookFacilityForm({
         let current = true;
         const timer = window.setTimeout(() => {
             http.transform(() => ({
-                ...(isReservation
+                ...(owner.type === 'reservation'
                     ? { reservation_id: owner.id, charge_to: data.charge_to }
-                    : { event_id: owner.id }),
+                    : owner.type === 'event'
+                      ? { event_id: owner.id }
+                      : { walk_in: 1 }),
                 facility_id: data.facility_id,
                 booking_id: booking?.id ?? null,
                 booking_date: data.booking_date,
@@ -322,6 +342,10 @@ function BookFacilityForm({
                 ? { payer_company_id: values.company || null }
                 : { payer_guest_id: values.payer?.id ?? null },
         );
+        if (owner.type !== 'reservation') {
+            return;
+        }
+
         payerForm.post(storeFolio.url({ reservation: owner.id }), {
             preserveScroll: true,
             preserveState: true,
@@ -370,9 +394,16 @@ function BookFacilityForm({
             ...(booking
                 ? {}
                 : {
-                      ...(isReservation
+                      ...(owner.type === 'reservation'
                           ? { reservation_id: owner.id }
-                          : { event_id: owner.id }),
+                          : owner.type === 'event'
+                            ? { event_id: owner.id }
+                            : {
+                                  guest: {
+                                      full_name: owner.guestName,
+                                      phone: owner.guestPhone || null,
+                                  },
+                              }),
                       facility_id: values.facility_id,
                   }),
             ...(isReservation ? { charge_to: values.charge_to } : {}),
@@ -394,6 +425,8 @@ function BookFacilityForm({
 
         if (booking) {
             form.put(update.url({ facilityBooking: booking.id }), options);
+        } else if (owner.type === 'walk-in') {
+            form.post(storeWalkIn.url(), options);
         } else {
             form.post(store.url(), options);
         }
@@ -512,7 +545,9 @@ function BookFacilityForm({
             description={
                 booking
                     ? undefined
-                    : `Book an activity, a hall or equipment for this ${isReservation ? 'reservation' : 'event'}.`
+                    : owner.type === 'walk-in'
+                      ? 'Book an activity, a hall or equipment for a walk-in. Saving makes a non-room reservation with its own folio.'
+                      : `Book an activity, a hall or equipment for this ${isReservation ? 'reservation' : 'event'}.`
             }
             errors={errors}
             dirty={form.isDirty}
@@ -784,7 +819,15 @@ function BookFacilityForm({
                     ) : (
                         <>
                             <FieldLabel>Charge to</FieldLabel>
-                            <p className="text-sm">{owner.chargeTo}</p>
+                            <p className="text-sm">
+                                {owner.type === 'event'
+                                    ? owner.chargeTo
+                                    : `New activity & event folio · ${owner.guestName}`}
+                            </p>
+                            <FieldError>
+                                {errors['guest.full_name'] ??
+                                    errors['guest.phone']}
+                            </FieldError>
                         </>
                     )}
                     {inPackage ? (

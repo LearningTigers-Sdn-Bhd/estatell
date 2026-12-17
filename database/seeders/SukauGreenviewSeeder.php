@@ -459,6 +459,8 @@ class SukauGreenviewSeeder extends DemoGroupLodgesSeeder
                 ?? app(CreateFacility::class)($property, $owner, [
                     'name' => $name, 'kind' => 'activity', 'booked_by' => FacilityBookedBy::Person->value, 'capacity' => $capacity, 'default_amount' => null,
                     'rate_basis' => FacilityRateBasis::Each->value, 'active' => true, 'tax_ids' => $sst,
+                    // Every activity needs a guide; the cruises need a boat too.
+                    'needs_guide' => true, 'needs_boat' => str_contains($name, 'Cruise'),
                 ]);
 
             foreach ($sessions as [$starts, $ends]) {

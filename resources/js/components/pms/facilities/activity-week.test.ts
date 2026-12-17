@@ -1,5 +1,11 @@
 import { expect, test } from 'vite-plus/test';
-import { sessionSummary, shiftDay, weekDays, weekRows } from './activity-week';
+import {
+    bookedSlots,
+    sessionSummary,
+    shiftDay,
+    weekDays,
+    weekRows,
+} from './activity-week';
 
 const slot = (
     name: string,
@@ -93,8 +99,24 @@ test('the summary counts booked sessions and people', () => {
             slot('River Safari', '2026-11-30', '06:00', 11),
             slot('River Safari', '2026-11-30', '16:00'),
         ]),
-    ).toBe('1 of 2 sessions booked, 11 people.');
-    expect(sessionSummary([slot('Night Walk', '2026-11-30', '20:00', 1)])).toBe(
-        '1 of 1 session booked, 1 person.',
-    );
+    ).toBe('1 session booked, 11 people.');
+    expect(
+        sessionSummary([
+            slot('Night Walk', '2026-11-30', '20:00', 1),
+            slot('River Safari', '2026-12-01', '06:00', 4),
+        ]),
+    ).toBe('2 sessions booked, 5 people.');
+    expect(
+        sessionSummary([slot('River Safari', '2026-11-30', '16:00')]),
+    ).toBeNull();
+});
+
+test('the calendar keeps only booked sessions', () => {
+    expect(
+        bookedSlots([
+            slot('River Safari', '2026-11-30', '06:00', 11),
+            slot('River Safari', '2026-11-30', '16:00'),
+            slot('Night Walk', '2026-12-02', '20:00'),
+        ]).map((one) => `${one.name} ${one.date} ${one.startsAt}`),
+    ).toEqual(['River Safari 2026-11-30 06:00']);
 });

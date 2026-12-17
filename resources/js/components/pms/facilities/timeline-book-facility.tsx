@@ -1,9 +1,10 @@
 import { Link, useHttp } from '@inertiajs/react';
-import { BedDouble, CalendarDays } from 'lucide-react';
+import { BedDouble, CalendarDays, Footprints } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { ChoiceCards } from '@/components/pms/choice-cards';
 import { EnumSelect } from '@/components/pms/enum-select';
 import { FormOverlay } from '@/components/pms/form-overlay';
+import { PhoneInput } from '@/components/pms/phone-input';
 import { buttonVariants } from '@/components/ui/button';
 import {
     Combobox,
@@ -13,12 +14,19 @@ import {
     ComboboxItem,
     ComboboxList,
 } from '@/components/ui/combobox';
-import { Field, FieldError, FieldLabel } from '@/components/ui/field';
+import {
+    Field,
+    FieldDescription,
+    FieldError,
+    FieldLabel,
+} from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
 import { create as newEvent } from '@/routes/events';
 import {
     events as ownerEvents,
     reservation as ownerReservation,
     reservations as ownerReservations,
+    walkIn as ownerWalkIn,
 } from '@/routes/facility-bookings/owners';
 import { BookFacilitySheet } from './book-facility-sheet';
 import type { BookingOwner } from './book-facility-sheet';
@@ -39,10 +47,13 @@ type ReservationSheet = {
 
 type EventsAnswer = { events: OwnerEvent[]; facilities: Facility[] };
 
-/** The facility and date the Timeline's day peek (or the Session Sheet, with its session) asked to book. */
+/**
+ * The facility and date the Timeline's day peek (or the Session Sheet, with its session) asked to book. The Activity
+ * Calendar's **+ Book** sends no facility: staff pick it in the Book Sheet.
+ */
 export type TimelineBookingCell = {
-    facilityId: number;
-    facilityName: string;
+    facilityId: number | null;
+    facilityName: string | null;
     date: string;
     session?: { startsAt: string; endsAt: string };
 };
@@ -183,8 +194,9 @@ function ReservationSearch({
 }
 
 /**
- * Book facility from the Timeline's day peek. The For step picks a live reservation (searched) or an event on the
- * date (listed); **+ New event** opens the New event page with the date and facility filled in. Next opens the
+ * Book facility from the Timeline's day peek or the Activity Calendar. The For step picks a live reservation (searched),
+ * an event on the date (listed), or a walk-in (a name and phone; the Book Sheet's save makes the non-room reservation);
+ * **+ New event** opens the New event page with the date and facility filled in. Next opens the
  * Book facility Sheet with the facility, date and owner filled in, and its **Change** comes back here. The Sheet
  * saves through `facility-bookings.store`, which checks again. A new third-party folio is not offered here: staff
  * make it on the reservation's Facilities tab. See docs/33-facilities/05-timeline-and-report.md.
@@ -195,6 +207,7 @@ export function TimelineBookFacility({
     canViewReservations,
     canViewEvents,
     canManageEvents,
+    canBookWalkIn,
     currency,
 }: {
     cell: TimelineBookingCell | null;
@@ -202,11 +215,19 @@ export function TimelineBookFacility({
     canViewReservations: boolean;
     canViewEvents: boolean;
     canManageEvents: boolean;
+    /** `events.manage` and `guests.manage`: a walk-in booking makes a non-room reservation and a guest. */
+    canBookWalkIn: boolean;
     currency: App.Data.Property.CurrencyData | null;
 }) {
     const [type, setType] = useState<OwnerType>(
-        canViewReservations ? 'reservation' : 'event',
+        canViewReservations
+            ? 'reservation'
+            : canViewEvents
+              ? 'event'
+              : 'walk-in',
     );
+    const [walkInName, setWalkInName] = useState('');
+    const [walkInPhone, setWalkInPhone] = useState('');
     const [reservation, setReservation] = useState<Reservation | null>(null);
     const [eventId, setEventId] = useState('');
     const [events, setEvents] = useState<EventsAnswer | null>(null);
@@ -222,11 +243,17 @@ export function TimelineBookFacility({
         '',
         {},
     );
+    const walkInHttp = useHttp<
+        Record<string, never>,
+        { facilities: Facility[] }
+    >('get', '', {});
 
     // A new cell starts the For step again.
     useEffect(() => {
         setReservation(null);
         setEventId('');
+        setWalkInName('');
+        setWalkInPhone('');
         setEvents(null);
         setPicked(null);
         setFailed(false);
@@ -262,6 +289,25 @@ export function TimelineBookFacility({
 
     const next = () => {
         setFailed(false);
+
+        if (type === 'walk-in' && walkInName.trim() !== '') {
+            walkInHttp
+                .get(ownerWalkIn.url())
+                .then((answer) =>
+                    setPicked({
+                        owner: {
+                            type: 'walk-in',
+                            guestName: walkInName.trim(),
+                            guestPhone: walkInPhone,
+                        },
+                        label: `${walkInName.trim()} · Walk-in`,
+                        facilities: answer.facilities,
+                    }),
+                )
+                .catch(() => setFailed(true));
+
+            return;
+        }
 
         if (type === 'event' && chosenEvent && events) {
             setPicked({
@@ -309,7 +355,7 @@ export function TimelineBookFacility({
                 owner={picked.owner}
                 facilities={picked.facilities}
                 currency={currency}
-                initialFacilityId={cell.facilityId}
+                initialFacilityId={cell.facilityId ?? undefined}
                 initialDate={cell.date}
                 initialSession={cell.session}
                 ownerLabel={picked.label}
@@ -339,6 +385,16 @@ export function TimelineBookFacility({
                   },
               ]
             : []),
+        ...(canBookWalkIn
+            ? [
+                  {
+                      value: 'walk-in',
+                      label: 'Walk-in',
+                      description: 'Not staying. Makes a non-room reservation.',
+                      icon: Footprints,
+                  },
+              ]
+            : []),
     ];
 
     return (
@@ -346,14 +402,23 @@ export function TimelineBookFacility({
             variant="sheet"
             open
             onOpenChange={(open) => !open && onClose()}
-            title={`Book ${cell.facilityName}`}
+            title={
+                cell.facilityName === null
+                    ? 'Book activity'
+                    : `Book ${cell.facilityName}`
+            }
             description={`${dayLabel(cell.date)}. Who is the booking for?`}
             errors={{}}
             onSubmit={next}
             submitLabel="Next"
-            processing={sheetHttp.processing}
+            processing={sheetHttp.processing || walkInHttp.processing}
             submitDisabled={
-                !forStepReady(type, reservation?.id ?? null, eventId)
+                !forStepReady(
+                    type,
+                    reservation?.id ?? null,
+                    eventId,
+                    walkInName,
+                )
             }
         >
             {choices.length > 1 && (
@@ -365,7 +430,44 @@ export function TimelineBookFacility({
                     onValueChange={(value) => setType(value as OwnerType)}
                 />
             )}
-            {type === 'reservation' ? (
+            {type === 'walk-in' ? (
+                <>
+                    <Field data-invalid={failed}>
+                        <FieldLabel htmlFor="book-walk-in-name">
+                            Guest name
+                        </FieldLabel>
+                        <Input
+                            id="book-walk-in-name"
+                            value={walkInName}
+                            maxLength={150}
+                            placeholder="e.g. Tan Mei Ling"
+                            autoComplete="off"
+                            onChange={(change) =>
+                                setWalkInName(change.target.value)
+                            }
+                        />
+                        <FieldDescription>
+                            Saving the booking makes a non-room reservation in
+                            this name, with its own folio for the charge.
+                        </FieldDescription>
+                        {failed && (
+                            <FieldError>
+                                Could not load the activities. Try again.
+                            </FieldError>
+                        )}
+                    </Field>
+                    <Field>
+                        <FieldLabel htmlFor="book-walk-in-phone">
+                            Phone
+                        </FieldLabel>
+                        <PhoneInput
+                            id="book-walk-in-phone"
+                            value={walkInPhone}
+                            onChange={setWalkInPhone}
+                        />
+                    </Field>
+                </>
+            ) : type === 'reservation' ? (
                 <Field data-invalid={failed}>
                     <FieldLabel htmlFor="book-for-reservation">
                         Reservation
@@ -419,7 +521,9 @@ export function TimelineBookFacility({
                                 {
                                     query: {
                                         date: cell.date,
-                                        facility: cell.facilityId,
+                                        ...(cell.facilityId === null
+                                            ? {}
+                                            : { facility: cell.facilityId }),
                                     },
                                 },
                             )}

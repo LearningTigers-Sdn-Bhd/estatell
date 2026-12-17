@@ -243,6 +243,29 @@ Bookings can also be made with the event, as lines on the [New event page](03-ev
 
 The same table on the event page, without the Charge to column (always the event folio). New bookings default to the event's first date and take its status. The date must be inside the event's dates. Cancelled bookings stay in the list, last and muted. **Book** and the row menu need `facilities.book` and a Tentative or Confirmed event. In the Sheet, Charge to is read only ("Activity & event folio · {payer}").
 
+## Walk-in
+
+> **Built** 2026-12-17. Decided by the owner the same day: a walk-in is booked in one save, and its charge goes to a non-room reservation's one folio, as any event booking does.
+
+A guest who is not staying books an activity (or a hall) at the desk. Before this, staff made a non-room reservation on the New event page first, then booked on it. Now the Book flow (the [Timeline's For step](05-timeline-and-report.md#book-from-the-timeline) and the Activity Calendar's **+ Book**) has a third choice, **Walk-in**:
+
+```
+For   [○ Reservation] [○ Event] [● Walk-in]
+Guest name  [ Tan Mei Ling                    ]
+            Saving the booking makes a non-room reservation in this name,
+            with its own folio for the charge.
+Phone       [ 🇲🇾 +60 12-345 6789               ]
+                                   [Cancel] [Next]
+```
+
+- **Next** opens the Book activity or facility Sheet with "For Tan Mei Ling · Walk-in" and Charge to "New activity & event folio · Tan Mei Ling" (read only). The facilities come from `GET facility-bookings/owners/walk-in`.
+- The quote sends `walk_in=1`: `FacilityBookingQuote::forEvent()` with an unsaved Confirmed event on the booking's date (`QuoteFacilityBookingRequest::walkInEvent()`), so the price, taxes, places left and refusals are those of an event booking.
+- **Book** posts `facility-bookings.walk-in` (`WalkInBookingRequest`: the Sheet's fields without an owner or Charge to, and `guest.full_name`, `guest.phone`). `BookWalkIn` calls `CreateEvent::withBookings()`: a new guest from the name and phone, a **Confirmed** non-room reservation named after the guest on the booking's date only, its folio, and the booking. A refused booking (full session, facility off) rolls everything back, the guest and the event number included, and shows on its field.
+- The new non-room reservation shows under the **Activities** tab of the [non-room list](03-events-and-event-folios.md#events-list-index) when the booking is an activity.
+- Staff stay on the page they booked from. The toast names the reservation: "Booked for Tan Mei Ling. Non-room reservation BSAA-26900013." The charge posts to its folio like any event booking ([Posting](#posting)); payments are taken on its Folio tab.
+- The choice needs `events.manage` and `guests.manage` (it makes an event and a guest) on top of `facilities.book`. Without them it does not show, and the routes refuse.
+- It always makes a new guest. Picking an existing guest is not offered: staff use **Event** with a non-room reservation made on the New event page for that.
+
 ## Actions
 
 | Action                         | Does                                                                                                                                                                                                                                                                                                                                                  |
@@ -254,6 +277,7 @@ The same table on the event page, without the Charge to column (always the event
 | `PostFacilityBooking`          | Posts one booking (Post now and the night audit). Idempotent by key. Refuses `facility_booking_cancelled`, `facility_booking_tentative`, `facility_charged_by_hand`, a folio that takes no charges and a tax it cannot work out. Resolves the booking's open `Facility` audit exceptions once it is posted                                            |
 | `MoveFacilityBookingsWithStay` | Moves a reservation's live bookings with a unit whose arrival moved ([Stay date changes](#stay-date-changes)). Returns `FacilityBookingsMoved` (how many moved, which stayed)                                                                                                                                                                         |
 | `PostFacilityCharges`          | The night audit step body for one business date                                                                                                                                                                                                                                                                                                       |
+| `BookWalkIn`                   | A new guest, a Confirmed non-room reservation on the booking's date with its folio, and the booking, in one transaction through `CreateEvent::withBookings()` ([Walk-in](#walk-in))                                                                                                                                                                   |
 
 ## Routes
 
@@ -265,11 +289,13 @@ Need `facilities.book` and the `Facilities` feature. The Activities & facilities
 | `POST /p/{code}/facility-bookings/reservations/{reservation}/folios` | `facility-bookings.folios.store`        |
 | `POST /p/{code}/facility-bookings`                                   | `facility-bookings.store`               |
 | `POST /p/{code}/facility-bookings/quote`                             | `facility-bookings.quote`               |
+| `POST /p/{code}/facility-bookings/walk-in`                           | `facility-bookings.walk-in`             |
 | `PUT /p/{code}/facility-bookings/{facilityBooking}`                  | `facility-bookings.update`              |
 | `POST /p/{code}/facility-bookings/{facilityBooking}/post`            | `facility-bookings.post`                |
 | `POST /p/{code}/facility-bookings/{facilityBooking}/cancel`          | `facility-bookings.cancel`              |
 | `GET /p/{code}/facility-bookings/owners/reservations?q=`             | `facility-bookings.owners.reservations` |
 | `GET /p/{code}/facility-bookings/owners/reservations/{reservation}`  | `facility-bookings.owners.reservation`  |
 | `GET /p/{code}/facility-bookings/owners/events?date=`                | `facility-bookings.owners.events`       |
+| `GET /p/{code}/facility-bookings/owners/walk-in`                     | `facility-bookings.owners.walk-in`      |
 
-The three `owners.*` routes are the [Timeline's For step](05-timeline-and-report.md#book-from-the-timeline). They answer JSON. The two reservation routes also need `reservations.view`, and the events route `events.view`.
+The four `owners.*` routes are the [Timeline's For step](05-timeline-and-report.md#book-from-the-timeline). They answer JSON. The two reservation routes also need `reservations.view`, and the events route `events.view`. The two walk-in routes also need `events.manage` and `guests.manage`.

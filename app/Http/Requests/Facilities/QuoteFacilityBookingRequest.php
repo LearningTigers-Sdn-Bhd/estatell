@@ -3,6 +3,8 @@
 namespace App\Http\Requests\Facilities;
 
 use App\Data\Facilities\FacilityBookingInputData;
+use App\Enums\EventStatus;
+use App\Models\Event;
 use App\Models\Property;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -28,8 +30,9 @@ class QuoteFacilityBookingRequest extends FormRequest
         $propertyId = $property instanceof Property ? $property->id : null;
 
         return [
-            'event_id' => ['required_without:reservation_id', 'prohibits:reservation_id', 'nullable', 'integer', Rule::exists('events', 'id')->where('property_id', $propertyId)],
-            'reservation_id' => ['required_without:event_id', 'nullable', 'integer', Rule::exists('reservations', 'id')->where('property_id', $propertyId)],
+            'walk_in' => ['nullable', 'boolean', 'prohibits:event_id,reservation_id'],
+            'event_id' => ['required_without_all:reservation_id,walk_in', 'prohibits:reservation_id', 'nullable', 'integer', Rule::exists('events', 'id')->where('property_id', $propertyId)],
+            'reservation_id' => ['required_without_all:event_id,walk_in', 'nullable', 'integer', Rule::exists('reservations', 'id')->where('property_id', $propertyId)],
             'charge_to' => ['nullable', 'string', 'regex:/^[fu]\d+$/'],
             'facility_id' => ['required', 'integer', Rule::exists('facilities', 'id')->where('property_id', $propertyId)],
             'booking_id' => ['nullable', 'integer', Rule::exists('facility_bookings', 'id')->where('property_id', $propertyId)],
@@ -40,6 +43,21 @@ class QuoteFacilityBookingRequest extends FormRequest
             'private' => ['nullable', 'boolean'],
             'unit_amount' => ['nullable', 'string', 'max:20'],
         ];
+    }
+
+    /**
+     * A walk-in's non-room reservation, unsaved: Confirmed, on the booking's date only, as `BookWalkIn` makes it.
+     */
+    public function walkInEvent(Property $property): Event
+    {
+        $event = new Event([
+            'starts_on' => $this->string('booking_date')->toString(),
+            'ends_on' => $this->string('booking_date')->toString(),
+            'status' => EventStatus::Confirmed,
+        ]);
+        $event->property_id = $property->id;
+
+        return $event;
     }
 
     public function toInputData(): FacilityBookingInputData
