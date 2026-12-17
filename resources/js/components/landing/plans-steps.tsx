@@ -189,7 +189,7 @@ export function PlansSteps() {
                 <Container>
                     <div className="grid gap-12 lg:grid-cols-[0.9fr_1.1fr] lg:gap-24">
                         <div ref={stepsHeadRef}>
-                            <p className="text-xs font-medium tracking-widest text-primary uppercase">
+                            <p className="text-xs font-medium tracking-widest text-primary uppercase dark:text-chart-1">
                                 Get started
                             </p>
                             <h2
@@ -198,7 +198,7 @@ export function PlansSteps() {
                             >
                                 Your next chapter.
                                 <br />
-                                <span className="text-primary">
+                                <span className="text-primary dark:text-chart-1">
                                     Up and running.
                                 </span>
                             </h2>
@@ -218,12 +218,12 @@ export function PlansSteps() {
                                     >
                                         <div data-stagger className="relative">
                                             <span
-                                                className={`absolute top-0 -left-16 flex size-12 items-center justify-center rounded-full text-sm font-medium tabular-nums sm:-left-20 ${index === 0 ? 'bg-primary text-primary-foreground' : 'border border-border bg-background text-foreground/70'}`}
+                                                className={`absolute top-0 -left-16 flex size-12 items-center justify-center rounded-full text-sm font-medium tabular-nums sm:-left-20 ${index === 0 ? 'bg-primary text-primary-foreground dark:bg-chart-1 dark:text-background' : 'border border-border bg-background text-foreground/70'}`}
                                                 aria-hidden="true"
                                             >
                                                 0{index + 1}
                                             </span>
-                                            <p className="flex items-center gap-2 text-xs font-medium text-primary">
+                                            <p className="flex items-center gap-2 text-xs font-medium text-primary dark:text-chart-1">
                                                 {step.label}
                                                 {step.optional && (
                                                     <Badge variant="outline">
@@ -273,7 +273,7 @@ export function PlansSteps() {
                                 className="flex items-start gap-4"
                             >
                                 <support.icon
-                                    className="mt-1 size-6 shrink-0 text-primary"
+                                    className="mt-1 size-6 shrink-0 text-primary dark:text-chart-1"
                                     strokeWidth={1.5}
                                     aria-hidden="true"
                                 />
@@ -293,7 +293,7 @@ export function PlansSteps() {
                         >
                             <a
                                 href="#contact"
-                                className="inline-flex min-h-12 w-full items-center justify-center gap-4 rounded-full bg-primary px-5 py-3 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 motion-reduce:transition-none sm:w-auto sm:gap-5 sm:px-6"
+                                className="inline-flex min-h-12 w-full items-center justify-center gap-4 rounded-full bg-primary px-5 py-3 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 motion-reduce:transition-none sm:w-auto sm:gap-5 sm:px-6 dark:bg-chart-1 dark:text-background dark:hover:bg-chart-1/90"
                             >
                                 Book a walkthrough
                                 <ArrowRight
