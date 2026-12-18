@@ -217,8 +217,7 @@ export function SavingsLedger({
     const numberCell =
         'border-r border-border px-2 py-3.5 text-right font-mono text-xs text-foreground/40 max-sm:hidden';
     const itemCell = 'px-4 py-3.5 whitespace-nowrap max-sm:pb-1.5';
-    const basisCell =
-        'w-2/5 px-4 py-3.5 max-sm:col-span-2 max-sm:w-auto max-sm:pt-0';
+    const basisCell = 'px-4 py-3.5 max-sm:col-span-2 max-sm:pt-0';
     const amountCell =
         'px-4 py-3.5 text-right font-mono whitespace-nowrap tabular-nums max-sm:col-start-2 max-sm:row-start-1 max-sm:pb-1.5';
     const slider =
@@ -244,7 +243,7 @@ export function SavingsLedger({
                     </span>
                     <span>OTA commission 18–25%</span>
                 </div>
-                <table className="w-full border-collapse text-sm max-sm:block">
+                <table className="w-full table-fixed border-collapse text-sm max-sm:block">
                     <thead className="max-sm:block">
                         <tr className="border-b border-border bg-muted/50 text-left text-xs font-medium tracking-wider text-foreground/55 uppercase max-sm:grid max-sm:grid-cols-[1fr_auto]">
                             <th
@@ -253,7 +252,10 @@ export function SavingsLedger({
                             >
                                 #
                             </th>
-                            <th scope="col" className="px-4 py-2.5 font-medium">
+                            <th
+                                scope="col"
+                                className="px-4 py-2.5 font-medium sm:w-52"
+                            >
                                 Item
                             </th>
                             <th
@@ -264,7 +266,7 @@ export function SavingsLedger({
                             </th>
                             <th
                                 scope="col"
-                                className="px-4 py-2.5 text-right font-mono font-medium"
+                                className="px-4 py-2.5 text-right font-mono font-medium sm:w-36"
                             >
                                 Amount (RM)
                             </th>
@@ -359,13 +361,13 @@ export function SavingsLedger({
                         </tr>
                         <tr className="bg-primary/6 max-sm:block dark:bg-chart-1/8">
                             <td className="border-r border-border max-sm:hidden" />
-                            <td
-                                colSpan={2}
-                                className="px-4 pt-5 pb-1.5 font-medium max-sm:block sm:pb-5"
-                            >
+                            <td className="px-4 pt-5 pb-1.5 font-medium max-sm:block sm:pb-5">
                                 OTA commission you keep each month
                             </td>
-                            <td className="px-4 pt-1.5 pb-5 text-right max-sm:block max-sm:text-left sm:pt-5">
+                            <td
+                                colSpan={2}
+                                className="px-4 pt-1.5 pb-5 text-right max-sm:block max-sm:text-left sm:pt-5"
+                            >
                                 <output
                                     htmlFor={`${revenueId} ${shareId}`}
                                     aria-live="off"
