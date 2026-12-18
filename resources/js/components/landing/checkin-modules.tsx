@@ -9,10 +9,13 @@ import {
     Star,
     TrendingUp,
     MessageCircle,
+    Pause,
+    Play,
 } from 'lucide-react';
 import { Container } from './ui';
 import { Kiosk } from './kiosk';
 import { PinArt } from './pin-art';
+import { useRailAutoplay } from './use-rail-autoplay';
 import { useScrollReveal, useStaggerReveal } from './use-reveal';
 
 const checkinSteps = [
@@ -75,6 +78,10 @@ const modules = [
     },
 ];
 
+/** The modules with a preview swipe on small screens; the rest show as a list. */
+const previewModules = modules.slice(0, 3);
+const listModules = modules.slice(3);
+
 function ModulePreview({ index }: { index: number }) {
     const previews = [
         {
@@ -109,11 +116,11 @@ function ModulePreview({ index }: { index: number }) {
     return (
         <div
             aria-hidden="true"
-            className="mb-7 rounded-xl border border-primary/10 bg-card p-4 text-xs"
+            className="mb-7 rounded-xl border border-primary/10 bg-card p-4 text-xs dark:border-border dark:bg-muted/40"
         >
-            <div className="mb-4 flex items-center justify-between text-xs font-medium tracking-widest text-primary">
+            <div className="mb-4 flex items-center justify-between text-xs font-medium tracking-widest text-primary dark:text-chart-1">
                 <span>{preview.label}</span>
-                <span className="size-1.5 rounded-full bg-primary" />
+                <span className="size-1.5 rounded-full bg-primary dark:bg-chart-1" />
             </div>
             {preview.rows.map(([label, value]) => (
                 <div
@@ -124,7 +131,7 @@ function ModulePreview({ index }: { index: number }) {
                     <span className="text-foreground">{value}</span>
                 </div>
             ))}
-            <div className="mt-4 flex justify-between gap-2 border-t border-border pt-3 font-medium text-primary">
+            <div className="mt-4 flex justify-between gap-2 border-t border-border pt-3 font-medium text-primary dark:text-chart-1">
                 <span>{preview.footer}</span>
                 <span>{preview.value}</span>
             </div>
@@ -137,6 +144,15 @@ export function CheckinModules() {
     const checkinGridRef = useStaggerReveal(0.08);
     const modulesHeadRef = useScrollReveal();
     const modulesGridRef = useStaggerReveal(0.06);
+    const {
+        railRef,
+        current,
+        paused,
+        reducedMotion,
+        followScroll,
+        select,
+        togglePaused,
+    } = useRailAutoplay(previewModules.length);
 
     return (
         <>
@@ -237,7 +253,7 @@ export function CheckinModules() {
             >
                 <Container>
                     <div ref={modulesHeadRef}>
-                        <p className="text-xs font-medium tracking-widest text-primary uppercase">
+                        <p className="text-xs font-medium tracking-widest text-primary uppercase dark:text-chart-1">
                             Everything else a hotel runs on
                         </p>
                         <h2
@@ -246,36 +262,111 @@ export function CheckinModules() {
                         >
                             More of your hotel.
                             <br />
-                            <span className="text-primary">
+                            <span className="text-primary dark:text-chart-1">
                                 Working together.
                             </span>
                         </h2>
                     </div>
 
+                    {/* Below lg: the preview cards swipe, the rest is a list. From lg: one 3-column grid. */}
                     <div
                         ref={modulesGridRef}
-                        className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3"
+                        className="mt-8 sm:mt-10 lg:mt-12 lg:grid lg:grid-cols-3 lg:gap-5"
                     >
-                        {modules.map((module, index) => (
-                            <article
-                                key={module.title}
-                                data-stagger
-                                className="rounded-2xl border border-border bg-card p-6 sm:p-7"
-                            >
-                                {index < 3 && <ModulePreview index={index} />}
-                                <module.icon
-                                    className="size-5 text-primary"
-                                    strokeWidth={1.5}
-                                    aria-hidden="true"
-                                />
-                                <h3 className="mt-5 text-lg font-medium tracking-tight">
-                                    {module.title}
-                                </h3>
-                                <p className="mt-2 text-sm leading-relaxed text-foreground/70">
-                                    {module.body}
-                                </p>
-                            </article>
-                        ))}
+                        <div
+                            ref={railRef}
+                            onScroll={followScroll}
+                            className="-mx-5 no-scrollbar flex snap-x snap-mandatory scroll-px-5 gap-3 overflow-x-auto overscroll-x-contain px-5 pb-1 sm:-mx-8 sm:scroll-px-8 sm:gap-4 sm:px-8 lg:contents"
+                        >
+                            {previewModules.map((module, index) => (
+                                <article
+                                    key={module.title}
+                                    data-stagger
+                                    className="w-5/6 shrink-0 snap-start rounded-2xl border border-border bg-card p-6 sm:w-5/12 sm:p-7 lg:w-auto"
+                                >
+                                    <ModulePreview index={index} />
+                                    <module.icon
+                                        className="size-5 text-primary dark:text-chart-1"
+                                        strokeWidth={1.5}
+                                        aria-hidden="true"
+                                    />
+                                    <h3 className="mt-5 text-lg font-medium tracking-tight">
+                                        {module.title}
+                                    </h3>
+                                    <p className="mt-2 text-sm leading-relaxed text-foreground/70">
+                                        {module.body}
+                                    </p>
+                                </article>
+                            ))}
+                        </div>
+
+                        <div className="mt-2 flex items-center justify-between gap-3 text-xs text-foreground/70 lg:hidden">
+                            <span>Swipe for more</span>
+                            <div className="flex items-center">
+                                {previewModules.map((module, index) => (
+                                    <button
+                                        key={module.title}
+                                        type="button"
+                                        onClick={() => select(index)}
+                                        aria-label={`Show ${module.title}`}
+                                        aria-current={current === index}
+                                        className="flex size-6 items-center justify-center"
+                                    >
+                                        <span
+                                            className={`h-1.5 rounded-full transition-all motion-reduce:transition-none ${current === index ? 'w-4.5 bg-primary dark:bg-chart-1' : 'w-1.5 bg-foreground/25'}`}
+                                        />
+                                    </button>
+                                ))}
+                                {!reducedMotion && (
+                                    <button
+                                        type="button"
+                                        onClick={togglePaused}
+                                        aria-label={
+                                            paused
+                                                ? 'Play module previews'
+                                                : 'Pause module previews'
+                                        }
+                                        className="ml-1 inline-flex min-h-11 min-w-11 items-center justify-center hover:text-foreground"
+                                    >
+                                        {paused ? (
+                                            <Play
+                                                className="size-4"
+                                                aria-hidden="true"
+                                            />
+                                        ) : (
+                                            <Pause
+                                                className="size-4"
+                                                aria-hidden="true"
+                                            />
+                                        )}
+                                    </button>
+                                )}
+                            </div>
+                        </div>
+
+                        <ul className="mt-5 grid sm:grid-cols-3 sm:gap-x-6 lg:contents">
+                            {listModules.map((module) => (
+                                <li
+                                    key={module.title}
+                                    data-stagger
+                                    className="flex gap-4 border-t border-border py-5 last:border-b sm:flex-col sm:gap-3.5 sm:pb-0 sm:last:border-b-0 lg:gap-0 lg:rounded-2xl lg:border lg:bg-card lg:p-7 lg:last:border-b"
+                                >
+                                    <module.icon
+                                        className="mt-0.5 size-5 shrink-0 text-primary sm:mt-0 dark:text-chart-1"
+                                        strokeWidth={1.5}
+                                        aria-hidden="true"
+                                    />
+                                    <div>
+                                        <h3 className="text-base font-medium tracking-tight lg:mt-5 lg:text-lg">
+                                            {module.title}
+                                        </h3>
+                                        <p className="mt-1 text-sm leading-relaxed text-foreground/70 lg:mt-2">
+                                            {module.body}
+                                        </p>
+                                    </div>
+                                </li>
+                            ))}
+                        </ul>
                     </div>
                 </Container>
             </section>
