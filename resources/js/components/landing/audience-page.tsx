@@ -7,7 +7,6 @@ import { Navbar } from './navbar';
 import { PageMeta, useSiteUrl } from './seo';
 import { SavingsEstimate } from './savings-calculator';
 import { Numeral } from './service-page';
-import { ServiceVisual } from './service-visuals';
 import { findService, type Service } from './services';
 import { Container } from './ui';
 import { useHeroTimeline, useStaggerReveal } from './use-reveal';
@@ -99,13 +98,45 @@ export function AudiencePage({ audience }: { audience: Audience }) {
             />
             <Navbar />
             <main id="top" tabIndex={-1}>
+                {/* Dark in both modes, like the home hero. The photo starts under the navbar (top-18): full width below lg, the right 7/12 from lg. */}
                 <section
                     aria-labelledby="audience-heading"
-                    className="dark relative bg-brand-forest pt-28 pb-14 text-foreground sm:pt-36 sm:pb-20"
+                    className="dark relative isolate h-150 overflow-hidden bg-background text-foreground sm:h-140 lg:h-150"
                 >
+                    <div className="absolute inset-x-0 top-18 bottom-0 lg:left-auto lg:w-7/12">
+                        <img
+                            src={audience.visual.src}
+                            alt={audience.visual.alt}
+                            width={audience.visual.width}
+                            height={audience.visual.height}
+                            loading="eager"
+                            fetchPriority="high"
+                            className="size-full object-cover"
+                        />
+                        <div
+                            aria-hidden="true"
+                            className="absolute inset-0 bg-gradient-to-t from-background from-28% via-background/65 via-52% to-background/20 sm:hidden"
+                        />
+                        <div
+                            aria-hidden="true"
+                            className="absolute inset-0 hidden bg-gradient-to-r from-background/95 via-background/65 to-background/15 sm:block lg:hidden"
+                        />
+                        <div
+                            aria-hidden="true"
+                            className="absolute inset-0 hidden bg-gradient-to-t from-background via-transparent to-background/20 sm:block lg:hidden"
+                        />
+                        <div
+                            aria-hidden="true"
+                            className="absolute inset-0 hidden bg-gradient-to-r from-background via-background/65 via-30% to-background/5 lg:block"
+                        />
+                        <div
+                            aria-hidden="true"
+                            className="absolute inset-0 hidden bg-gradient-to-t from-background/70 to-transparent to-45% lg:block"
+                        />
+                    </div>
                     <div
                         ref={heroRef}
-                        className="relative mx-auto grid w-full max-w-6xl items-center gap-12 px-5 sm:px-8 lg:grid-cols-[1.05fr_0.95fr] lg:gap-16"
+                        className="relative mx-auto flex h-full w-full max-w-6xl flex-col justify-end px-5 pt-18 pb-18 sm:px-8 sm:pb-22 lg:grid lg:grid-cols-2 lg:items-center lg:pb-8"
                     >
                         <div className="min-w-0">
                             <nav
@@ -144,18 +175,19 @@ export function AudiencePage({ audience }: { audience: Audience }) {
                             </h1>
                             <p
                                 data-hero-lede
-                                className="mt-6 max-w-md text-lg leading-relaxed text-foreground/80"
+                                className="mt-6 max-w-md text-base leading-relaxed text-foreground/80 sm:text-lg"
                             >
                                 {audience.blurb}
                             </p>
                         </div>
-                        <div className="min-w-0">
-                            <ServiceVisual visual={audience.visual} />
-                        </div>
                     </div>
                 </section>
 
-                <section aria-labelledby="answer-heading" className={pad}>
+                {/* Dark mode: a card pulled 2rem over the banner, like the home page Platform section. The banner's bottom padding leaves room for it. */}
+                <section
+                    aria-labelledby="answer-heading"
+                    className={`${pad} dark:relative dark:-mt-8 dark:rounded-t-4xl dark:border-t dark:border-border dark:bg-card`}
+                >
                     <Container>
                         <div className="grid gap-6 lg:grid-cols-[0.35fr_1fr] lg:gap-16">
                             <h2
