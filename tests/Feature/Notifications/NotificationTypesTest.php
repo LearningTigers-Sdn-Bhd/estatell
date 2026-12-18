@@ -83,6 +83,7 @@ test('notification enums expose labelled options', function () {
         ['value' => 'channel_booking_cancelled', 'label' => 'Channel booking cancelled'],
         ['value' => 'channel_removal_blocked', 'label' => 'Archive blocked by a channel'],
         ['value' => 'channel_booking_not_matched', 'label' => 'OTA room or rate not matched'],
+        ['value' => 'channel_guest_message', 'label' => 'OTA guest message'],
         ['value' => 'channel_cancellation_not_applied', 'label' => 'OTA cancellation to check'],
         ['value' => 'online_booking_received', 'label' => 'Online booking received'],
         ['value' => 'online_booking_cancelled', 'label' => 'Online booking cancelled'],

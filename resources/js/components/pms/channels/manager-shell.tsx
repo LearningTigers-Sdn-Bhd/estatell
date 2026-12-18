@@ -5,7 +5,10 @@ import {
     adminUrl,
     hotelTabs,
 } from '@/components/pms/channels/manager-tabs';
-import type { ManagerTab } from '@/components/pms/channels/manager-tabs';
+import type {
+    AdminManagerTab,
+    ManagerTab,
+} from '@/components/pms/channels/manager-tabs';
 import { EnumSelect } from '@/components/pms/enum-select';
 import type { EnumOption } from '@/components/pms/enum-select';
 import { PageHeader } from '@/components/pms/page-header';
@@ -29,7 +32,7 @@ export function AdminManagerShell({
     selected,
     properties,
     children,
-}: AdminManagerProps & { tab: ManagerTab; children: ReactNode }) {
+}: AdminManagerProps & { tab: AdminManagerTab; children: ReactNode }) {
     return (
         <>
             <Head title="Channel Manager" />
@@ -92,7 +95,7 @@ export function HotelManagerShell({
     );
 }
 
-export function adminManagerLayout(tab: ManagerTab) {
+export function adminManagerLayout(tab: AdminManagerTab) {
     return ({ selected }: Pick<AdminManagerProps, 'selected'>) => ({
         breadcrumbs: withTabCrumb(
             [

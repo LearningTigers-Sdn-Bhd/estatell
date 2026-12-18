@@ -13,7 +13,7 @@ Channex's iframe is not used: it has no read-only mode and shows more than we us
 | estatell team | Admin › Integrations › Channel Manager, `/admin/channel-manager`. `?property=CODE` picks one property; without it every page covers all of them | `can:admin`                                                            |
 | Hotel         | Settings › Distribution › Channel Manager, `/p/{code}/channel-manager`                                                                          | `ChannelManager` on (404 when off) and `channel.view` (Owner, Manager) |
 
-Both have the tabs **Overview**, **Inventory**, **Bookings**, **Channels** and **Activity**. On the admin side the first tab is called **Dashboard**. The admin page that lists the OTAs is called **OTA list**.
+Both have the tabs **Overview**, **Inventory**, **Bookings**, **Channels** and **Activity**. The hotel also has **Reviews** after Bookings (see [OTA reviews](11-reviews.md)). On the admin side the first tab is called **Dashboard**. The admin page that lists the OTAs is called **OTA list**.
 
 ## Pages
 

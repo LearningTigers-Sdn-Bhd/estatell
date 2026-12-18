@@ -9,6 +9,7 @@ use App\Enums\PermissionEnum;
 use App\Enums\PropertyStatus;
 use App\Enums\TransportMode;
 use App\Features\AiAssistant;
+use App\Features\ChannelManager;
 use App\Features\Facilities;
 use App\Features\Transportation;
 use App\Models\Property;
@@ -92,9 +93,9 @@ class FrontDeskNavigation
                     icon: 'concierge-bell',
                     active: request()->routeIs('guest-requests.*'),
                 ) : null,
-                $user->can(PermissionEnum::FrontDeskView->value) && Feature::for($property)->active(AiAssistant::class) ? new NavItemData(
+                $user->can(PermissionEnum::FrontDeskView->value) && (Feature::for($property)->active(AiAssistant::class) || Feature::for($property)->active(ChannelManager::class)) ? new NavItemData(
                     title: __('Chat handovers'),
-                    href: route('ai-chats.index', ['property' => $property->code], absolute: false),
+                    href: route(Feature::for($property)->active(AiAssistant::class) ? 'ai-chats.index' : 'ai-chats.ota.index', ['property' => $property->code], absolute: false),
                     icon: 'bot',
                     active: request()->routeIs('ai-chats.*'),
                 ) : null,

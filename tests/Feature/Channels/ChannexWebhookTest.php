@@ -5,6 +5,8 @@ use App\Enums\ChannelAlertEvent;
 use App\Enums\PermissionEnum;
 use App\Features\ChannelManager;
 use App\Jobs\PullChannelRevisionsJob;
+use App\Jobs\SyncChannelMessageThreadJob;
+use App\Jobs\SyncChannelReviewJob;
 use App\Models\ChannelAlert;
 use App\Models\User;
 use Illuminate\Notifications\DatabaseNotification;
@@ -39,6 +41,18 @@ test('a booking event pulls the feed for that property', function () {
     postChannexWebhook($this, ['event' => 'booking', 'property_id' => 'prop-1', 'payload' => ['booking_id' => 'b', 'revision_id' => 'r']])->assertOk();
 
     Queue::assertPushed(PullChannelRevisionsJob::class, fn (PullChannelRevisionsJob $job) => $job->channelPropertyId === $setup['channelProperty']->id);
+});
+
+test('a guest message event reads that chat, and a review event reads that review', function () {
+    $setup = channelBookingSetup();
+    Feature::for($setup['property'])->activate(ChannelManager::class);
+    Queue::fake();
+
+    postChannexWebhook($this, ['event' => 'message', 'property_id' => 'prop-1', 'payload' => ['id' => 'm-1', 'message_thread_id' => 'thread-1', 'sender' => 'guest']])->assertOk();
+    postChannexWebhook($this, ['event' => 'updated_review', 'property_id' => 'prop-1', 'payload' => ['id' => 'review-1', 'ota' => 'BookingCom']])->assertOk();
+
+    Queue::assertPushed(SyncChannelMessageThreadJob::class, fn (SyncChannelMessageThreadJob $job): bool => $job->externalThreadId === 'thread-1' && $job->channelPropertyId === $setup['channelProperty']->id);
+    Queue::assertPushed(SyncChannelReviewJob::class, fn (SyncChannelReviewJob $job): bool => $job->externalReviewId === 'review-1');
 });
 
 test('an alert event is kept once while it is open', function (string $event, ChannelAlertEvent $expected) {

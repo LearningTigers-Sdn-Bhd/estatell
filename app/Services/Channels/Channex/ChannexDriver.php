@@ -240,6 +240,70 @@ class ChannexDriver implements ChannelManagerDriver
         $this->client->post("/channels/{$externalChannelId}/execute/load_future_reservations");
     }
 
+    public function recentMessageThreads(): array
+    {
+        $data = $this->client->get('/message_threads', ['order' => ['last_message_received_at' => 'desc'], 'pagination' => ['page' => 1, 'limit' => self::PAGE_SIZE]])['data'] ?? [];
+
+        return array_values(array_map($this->withRelations(...), array_filter($data, is_array(...))));
+    }
+
+    public function messageThread(string $externalThreadId): array
+    {
+        return $this->withRelations($this->client->get("/message_threads/{$externalThreadId}")['data'] ?? []);
+    }
+
+    public function threadMessages(string $externalThreadId): array
+    {
+        $messages = $this->allPages("/message_threads/{$externalThreadId}/messages", ['order' => ['inserted_at' => 'asc']]);
+        usort($messages, fn (array $a, array $b): int => strcmp((string) ($a['inserted_at'] ?? ''), (string) ($b['inserted_at'] ?? '')));
+
+        return $messages;
+    }
+
+    public function sendMessage(string $externalThreadId, string $text): array
+    {
+        $data = $this->client->post("/message_threads/{$externalThreadId}/messages", ['message' => ['message' => $text]])['data'] ?? [];
+
+        return ['id' => $data['id'] ?? null, ...($data['attributes'] ?? [])];
+    }
+
+    public function recentReviews(): array
+    {
+        $data = $this->client->get('/reviews', ['order' => ['received_at' => 'desc'], 'pagination' => ['page' => 1, 'limit' => self::PAGE_SIZE]])['data'] ?? [];
+
+        return array_values(array_map($this->withRelations(...), array_filter($data, is_array(...))));
+    }
+
+    public function review(string $externalReviewId): array
+    {
+        return $this->withRelations($this->client->get("/reviews/{$externalReviewId}")['data'] ?? []);
+    }
+
+    public function replyToReview(string $externalReviewId, string $text): array
+    {
+        return $this->withRelations($this->client->post("/reviews/{$externalReviewId}/reply", ['reply' => ['reply' => $text]])['data'] ?? []);
+    }
+
+    /**
+     * An item with its id, its attributes, and the ids of its property, booking and channel relationships.
+     *
+     * @param  array<string, mixed>  $item
+     * @return array<string, mixed>
+     */
+    private function withRelations(array $item): array
+    {
+        $relations = is_array($item['relationships'] ?? null) ? $item['relationships'] : [];
+        $id = fn (string $name): ?string => is_string($relations[$name]['data']['id'] ?? null) ? $relations[$name]['data']['id'] : null;
+
+        return [
+            ...(is_array($item['attributes'] ?? null) ? $item['attributes'] : []),
+            'id' => $item['id'] ?? null,
+            'property_id' => $id('property') ?? ($item['attributes']['property_id'] ?? null),
+            'booking_id' => $id('booking'),
+            'channel_id' => $id('channel'),
+        ];
+    }
+
     /**
      * The items of every page of a list, each with its id and attributes.
      *

@@ -221,4 +221,77 @@ interface ChannelManagerDriver
      * @throws ChannexRequestFailed when the provider refuses it
      */
     public function loadFutureReservations(string $externalChannelId): void;
+
+    /**
+     * The guest chats of the whole account changed most recently, newest first, up to 100. Each has its `id`, its
+     * attributes, and `property_id`, `booking_id` and `channel_id` from its relationships. The provider answers 403
+     * when no property has its messages app.
+     *
+     * @return list<array<string, mixed>>
+     *
+     * @throws ChannexRetryLater when the provider cannot take it now
+     * @throws ChannexRequestFailed when the provider refuses it
+     */
+    public function recentMessageThreads(): array;
+
+    /**
+     * One guest chat, in the same shape as `recentMessageThreads()`.
+     *
+     * @return array<string, mixed>
+     *
+     * @throws ChannexRetryLater when the provider cannot take it now
+     * @throws ChannexRequestFailed when the provider refuses it
+     */
+    public function messageThread(string $externalThreadId): array;
+
+    /**
+     * Every message of a guest chat, oldest first, each with its `id` and attributes.
+     *
+     * @return list<array<string, mixed>>
+     *
+     * @throws ChannexRetryLater when the provider cannot take it now
+     * @throws ChannexRequestFailed when the provider refuses it
+     */
+    public function threadMessages(string $externalThreadId): array;
+
+    /**
+     * Send a message to the guest of a chat. Returns the message the provider saved, with its `id`.
+     *
+     * @return array<string, mixed>
+     *
+     * @throws ChannexRetryLater when the provider cannot take it now
+     * @throws ChannexRequestFailed when the provider refuses it
+     */
+    public function sendMessage(string $externalThreadId, string $text): array;
+
+    /**
+     * The reviews of the whole account received most recently, newest first, up to 100. Each has its `id`, its
+     * attributes, and `property_id`, `booking_id` and `channel_id` from its relationships.
+     *
+     * @return list<array<string, mixed>>
+     *
+     * @throws ChannexRetryLater when the provider cannot take it now
+     * @throws ChannexRequestFailed when the provider refuses it
+     */
+    public function recentReviews(): array;
+
+    /**
+     * One review, in the same shape as `recentReviews()`.
+     *
+     * @return array<string, mixed>
+     *
+     * @throws ChannexRetryLater when the provider cannot take it now
+     * @throws ChannexRequestFailed when the provider refuses it
+     */
+    public function review(string $externalReviewId): array;
+
+    /**
+     * Send the hotel's public reply to a review. Returns the review as the provider has it now.
+     *
+     * @return array<string, mixed>
+     *
+     * @throws ChannexRetryLater when the provider cannot take it now
+     * @throws ChannexRequestFailed when the provider refuses it
+     */
+    public function replyToReview(string $externalReviewId, string $text): array;
 }

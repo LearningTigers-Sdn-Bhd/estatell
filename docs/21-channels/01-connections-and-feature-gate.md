@@ -137,10 +137,11 @@ Each channel except Other can have one logo. OTA booking sources use it in every
 
 ## Permissions
 
-| Permission       | Who                                         | Gives               |
-| ---------------- | ------------------------------------------- | ------------------- |
-| `channel.view`   | Owner and Manager roles by default          | Settings → Channels |
-| `channel.manage` | No role yet (reserved for owner self-serve) | –                   |
+| Permission       | Who                                                               | Gives                                   |
+| ---------------- | ----------------------------------------------------------------- | --------------------------------------- |
+| `channel.view`   | Owner and Manager roles by default                                | Settings → Channels                     |
+| `channel.manage` | No role yet (reserved for owner self-serve)                       | –                                       |
+| `channel.reply`  | Owner, Manager and Front desk roles by default (added 2026-12-18) | Reply to OTA guest messages and reviews |
 
 Admin screens use `can:admin`, and every write needs `support.2fa`.
 

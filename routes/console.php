@@ -6,6 +6,7 @@ use App\Actions\AiAssistant\PurgeAiMessageText;
 use App\Actions\ApiAccess\PruneIdempotencyKeys;
 use App\Actions\BookingEngine\ExpireBookingHolds;
 use App\Actions\BookingEngine\PurgeBookingHoldGuestDetails;
+use App\Actions\Channels\PurgeChannelMessageText;
 use App\Actions\Commissions\GenerateDraftVouchers;
 use App\Actions\Commissions\RecordDueCommissions;
 use App\Actions\Guests\PurgeExpiredIdentityScans;
@@ -102,6 +103,9 @@ Schedule::command('guest-emails:check-health')->hourly()->withoutOverlapping()->
 
 Schedule::command('channels:full-sync')->dailyAt('03:00')->timezone('Asia/Kuala_Lumpur')->onOneServer();
 Schedule::command('channels:pull-revisions')->everyFiveMinutes()->onOneServer()->runInBackground();
+Schedule::command('channels:sync-messages')->everyFiveMinutes()->onOneServer()->runInBackground();
+Schedule::command('channels:sync-messages --reviews')->hourlyAt(20)->onOneServer()->runInBackground();
+Schedule::call(fn (): int => app(PurgeChannelMessageText::class)())->name('purge-channel-message-text')->dailyAt('03:40')->onOneServer();
 Schedule::command('channels:check-connections')->dailyAt('09:00')->timezone('Asia/Kuala_Lumpur')->onOneServer()->runInBackground();
 Schedule::job(new MonthlyConsolidationJob)->monthlyOn(1, '04:00')->timezone('Asia/Kuala_Lumpur')->onOneServer();
 Schedule::job(new ReleaseExpiredKioskHolds)->everyMinute()->onOneServer();
