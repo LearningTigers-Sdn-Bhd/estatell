@@ -57,31 +57,46 @@ export function Closing() {
             <section
                 id="contact"
                 aria-labelledby="contact-heading"
-                className="grid scroll-mt-24 bg-muted text-foreground md:grid-cols-[1.15fr_0.85fr] dark:bg-card"
+                className="dark relative isolate flex min-h-112 scroll-mt-24 items-center overflow-hidden bg-background text-foreground lg:min-h-128"
             >
-                <div className="flex flex-col justify-center px-5 py-14 sm:px-8 md:py-20 lg:px-12 lg:py-28">
-                    <div ref={copyRef}>
+                <img
+                    src="/images/landing/for-boutique-hotels.webp"
+                    alt=""
+                    width={1374}
+                    height={1145}
+                    loading="lazy"
+                    className="absolute inset-0 -z-10 size-full object-cover object-[60%_center]"
+                />
+                <div
+                    aria-hidden="true"
+                    className="absolute inset-0 -z-10 bg-background/45"
+                />
+                <div
+                    aria-hidden="true"
+                    className="absolute inset-0 -z-10 bg-gradient-to-b from-background via-background/40 to-background"
+                />
+
+                <div className="mx-auto w-full max-w-7xl px-5 py-14 text-center sm:px-8 sm:py-16 lg:py-20">
+                    <div ref={copyRef} className="mx-auto max-w-xl">
                         <h2
                             id="contact-heading"
-                            className="text-[clamp(2.5rem,12vw,3rem)] leading-none font-medium tracking-tighter sm:text-6xl lg:text-8xl 2xl:text-9xl"
+                            className="text-[clamp(2.5rem,5vw,4.5rem)] leading-none font-medium tracking-tighter"
                         >
                             Less OTA.
                             <br />
-                            <span className="text-primary dark:text-chart-1">
-                                More direct.
-                            </span>
+                            <span className="text-chart-1">More direct.</span>
                         </h2>
-                        <p className="mt-6 max-w-md text-base leading-relaxed text-foreground/75 lg:mt-8">
+                        <p className="mx-auto mt-6 max-w-md text-base leading-relaxed text-foreground/75">
                             Lower your OTA dependency. Grow your net revenue
                             with a core built for independent and boutique
                             hotels, and architected to scale to hotel groups.
                         </p>
-                        <div className="mt-8 flex flex-wrap items-center gap-4 sm:gap-6">
+                        <div className="mt-7 flex flex-wrap items-center justify-center gap-x-6 gap-y-3">
                             <a
                                 href="https://estatell.com/register"
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="inline-flex min-h-14 w-full items-center justify-center gap-8 rounded-full bg-primary px-7 py-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-foreground hover:text-background motion-reduce:transition-none sm:w-auto dark:bg-chart-1 dark:text-background dark:hover:bg-foreground"
+                                className="inline-flex min-h-12 w-full items-center justify-center gap-3 rounded-full bg-chart-1 px-4 py-3 text-sm font-medium text-background transition-colors hover:bg-foreground motion-reduce:transition-none sm:w-auto sm:gap-4 sm:px-5"
                             >
                                 Register today
                                 <span className="sr-only">
@@ -89,7 +104,7 @@ export function Closing() {
                                     (opens in a new tab)
                                 </span>
                                 <ArrowRight
-                                    className="size-4"
+                                    className="size-4 shrink-0"
                                     aria-hidden="true"
                                 />
                             </a>
@@ -97,7 +112,7 @@ export function Closing() {
                                 href={whatsappUrl}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="inline-flex min-h-12 w-full items-center justify-center gap-3 px-1 py-3 text-sm font-medium underline decoration-foreground/25 underline-offset-8 transition-colors hover:text-primary hover:decoration-primary motion-reduce:transition-none sm:w-auto dark:hover:text-chart-1 dark:hover:decoration-chart-1"
+                                className="inline-flex min-h-12 w-full items-center justify-center gap-3 px-1 py-3 text-sm font-medium underline decoration-foreground/25 underline-offset-8 transition-colors hover:text-chart-1 hover:decoration-chart-1 motion-reduce:transition-none sm:w-auto"
                             >
                                 <MessageCircle
                                     className="size-4"
@@ -111,16 +126,6 @@ export function Closing() {
                             </a>
                         </div>
                     </div>
-                </div>
-                <div className="relative h-64 sm:h-80 md:h-auto">
-                    <img
-                        src="/images/landing/for-boutique-hotels.webp"
-                        alt=""
-                        width={1374}
-                        height={1145}
-                        loading="lazy"
-                        className="absolute inset-0 size-full object-cover"
-                    />
                 </div>
             </section>
 
