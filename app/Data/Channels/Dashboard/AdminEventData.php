@@ -10,8 +10,12 @@ use Spatie\LaravelData\Data;
  */
 class AdminEventData extends Data
 {
+    /**
+     * @param  string|null  $ota  The OTA's name on a booking, shown with its logo. Null for an alert.
+     */
     public function __construct(
         public string $at,
+        public ?string $ota,
         public string $propertyCode,
         public string $propertyName,
         public BadgeData $badge,

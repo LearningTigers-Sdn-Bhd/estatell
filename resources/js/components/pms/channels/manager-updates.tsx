@@ -19,11 +19,17 @@ export function ManagerUpdates({
     status,
     admin = false,
     showProperty = false,
+    showFilters = true,
+    filtered = false,
 }: {
     updates: Illuminate.LengthAwarePaginator<number, Row>;
     status: string;
     admin?: boolean;
     showProperty?: boolean;
+    /** False when the page shows the filters itself, above more than this table. */
+    showFilters?: boolean;
+    /** Whether a search or dates are set, for the empty state. */
+    filtered?: boolean;
 }) {
     const columns = [
         column.accessor('at', {
@@ -133,7 +139,7 @@ export function ManagerUpdates({
 
     return (
         <>
-            {admin ? (
+            {!showFilters ? null : admin ? (
                 <div className="flex flex-wrap items-center gap-2">
                     {filter}
                     <div className="ms-auto">
@@ -150,7 +156,16 @@ export function ManagerUpdates({
                 sort=""
                 onSortChange={() => {}}
                 pagination={toPaginationData(updates.meta)}
-                empty={<EmptyState icon={History} title="No updates yet" />}
+                empty={
+                    <EmptyState
+                        icon={History}
+                        title={
+                            filtered || status
+                                ? 'No update matches the filters'
+                                : 'No updates yet'
+                        }
+                    />
+                }
             />
         </>
     );

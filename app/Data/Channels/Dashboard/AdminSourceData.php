@@ -9,11 +9,16 @@ use Spatie\LaravelData\Data;
  */
 class AdminSourceData extends Data
 {
+    /**
+     * @param  int|null  $lastYearBookings  The bookings on the same dates a year earlier, when compared.
+     */
     public function __construct(
         public string $name,
         public int $bookings,
         public string $amount,
         public ?string $currency,
         public int $share,
+        public ?int $lastYearBookings = null,
+        public ?string $lastYearAmount = null,
     ) {}
 }

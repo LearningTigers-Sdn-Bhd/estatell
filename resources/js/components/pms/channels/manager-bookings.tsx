@@ -3,6 +3,7 @@ import { CalendarRange, RotateCcw } from 'lucide-react';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { shortTime } from '@/components/pms/channels/manager-time';
+import { OtaLogo, OtaName } from '@/components/pms/channels/ota-logo';
 import { DataTable, dataTableColumns } from '@/components/pms/data-table';
 import { DateText, formatDate } from '@/components/pms/date-text';
 import { EmptyState } from '@/components/pms/empty-state';
@@ -83,7 +84,11 @@ export function ManagerBookings({
                   }),
               ]
             : []),
-        column.accessor('channel', { header: 'Channel', enableSorting: false }),
+        column.accessor('channel', {
+            header: 'Channel',
+            enableSorting: false,
+            cell: (info) => <OtaName name={info.getValue()} />,
+        }),
         column.accessor('bookingCode', {
             header: 'Booking no.',
             enableSorting: false,
@@ -148,7 +153,10 @@ export function ManagerBookings({
                     className="w-40"
                 />
                 <EnumSelect
-                    options={channels}
+                    options={channels.map((option) => ({
+                        ...option,
+                        icon: <OtaLogo name={option.label} />,
+                    }))}
                     value={filters.channel}
                     onValueChange={(channel) => visit({ channel })}
                     allLabel="All channels"

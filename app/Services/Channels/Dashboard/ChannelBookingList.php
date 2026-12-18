@@ -82,13 +82,14 @@ class ChannelBookingList
     }
 
     /**
-     * The newest message of each booking.
+     * The newest message of each booking. The inner query is scoped to the property too, so one hotel's list never
+     * groups every hotel's messages.
      *
      * @return Builder<ChannelBookingRevision>
      */
     private function newest(?Property $property, bool $forHotel): Builder
     {
-        $ids = ChannelBookingRevision::query()
+        $ids = $this->scoped($property)
             ->selectRaw('max(id)')
             ->when($forHotel, fn (Builder $query) => $query->whereNotNull('processed_at'))
             ->groupBy('channel_property_id', 'external_booking_id');

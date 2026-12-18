@@ -1,11 +1,15 @@
-import { Form } from '@inertiajs/react';
+import { Form, router } from '@inertiajs/react';
 import {
     AdminManagerShell,
     adminManagerLayout,
 } from '@/components/pms/channels/manager-shell';
 import type { AdminManagerProps } from '@/components/pms/channels/manager-shell';
 import { shortTime } from '@/components/pms/channels/manager-time';
+import { RefreshButton } from '@/components/pms/channels/manager-toolbar';
 import { ManagerUpdates } from '@/components/pms/channels/manager-updates';
+import { DateRangePicker } from '@/components/pms/date-range-picker';
+import { EnumSelect } from '@/components/pms/enum-select';
+import { FilterBar } from '@/components/pms/filter-bar';
 import { StatusBadge } from '@/components/pms/status-badge';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
@@ -18,16 +22,70 @@ type Props = AdminManagerProps & {
     >;
     alerts: App.Data.Channels.Dashboard.AdminAlertData[];
     status: string;
+    filters: Filters;
 };
+
+type Filters = { status: string; search: string; from: string; to: string };
 
 export default function AdminChannelManagerActivity({
     updates,
     alerts,
     status,
+    filters,
     ...shell
 }: Props) {
+    const visit = (changes: Partial<Filters>) => {
+        const url = new URL(window.location.href);
+
+        for (const [key, value] of Object.entries({ ...filters, ...changes })) {
+            if (value) {
+                url.searchParams.set(key, value);
+            } else {
+                url.searchParams.delete(key);
+            }
+        }
+
+        url.searchParams.delete('page');
+        router.get(
+            `${url.pathname}${url.search}`,
+            {},
+            { preserveState: true, preserveScroll: true, replace: true },
+        );
+    };
+    const filtered =
+        filters.search !== '' || filters.from !== '' || filters.to !== '';
+
     return (
         <AdminManagerShell tab="activity" {...shell}>
+            <FilterBar
+                search={filters.search}
+                onSearchChange={(search) => visit({ search })}
+                searchPlaceholder="Search room, rate, property, error or task"
+            >
+                <DateRangePicker
+                    from={filters.from}
+                    to={filters.to}
+                    onChange={(from, to) => visit({ from, to })}
+                    onClear={() => visit({ from: '', to: '' })}
+                    clearLabel="All dates"
+                    placeholder="All dates"
+                    weekStartsOn={1}
+                    className="w-auto"
+                />
+                <EnumSelect
+                    options={[
+                        { value: 'sent', label: 'Sent' },
+                        { value: 'waiting', label: 'Waiting' },
+                        { value: 'refused', label: 'Refused' },
+                    ]}
+                    value={status}
+                    onValueChange={(next) => visit({ status: next })}
+                    allLabel="All updates"
+                    aria-label="Status"
+                    className="w-44"
+                />
+                <RefreshButton only={['updates', 'alerts']} />
+            </FilterBar>
             {alerts.length > 0 && (
                 <section className="flex flex-col gap-2">
                     <h2 className="font-heading text-base font-medium">
@@ -91,6 +149,8 @@ export default function AdminChannelManagerActivity({
                     status={status}
                     admin
                     showProperty={shell.selected === ''}
+                    showFilters={false}
+                    filtered={filtered}
                 />
             </section>
         </AdminManagerShell>

@@ -9,8 +9,10 @@ import {
 import type { AdminManagerProps } from '@/components/pms/channels/manager-shell';
 import { adminUrl } from '@/components/pms/channels/manager-tabs';
 import { RefreshButton } from '@/components/pms/channels/manager-toolbar';
+import { OtaLogo, OtaName } from '@/components/pms/channels/ota-logo';
 import { formatDate } from '@/components/pms/date-text';
 import { EmptyState } from '@/components/pms/empty-state';
+import { EnumSelect } from '@/components/pms/enum-select';
 import { FilterBar } from '@/components/pms/filter-bar';
 import { StatusBadge } from '@/components/pms/status-badge';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -32,26 +34,80 @@ export default function AdminChannelManagerChannels({
     ...shell
 }: Props) {
     const [search, setSearch] = useState('');
+    const [ota, setOta] = useState('');
+    const [status, setStatus] = useState('');
+    const otas = useMemo(
+        () =>
+            [...new Set(channels.map((channel) => channel.ota.name))]
+                .sort()
+                .map((name) => ({
+                    value: name,
+                    label: name,
+                    icon: <OtaLogo name={name} />,
+                })),
+        [channels],
+    );
+    const statuses = useMemo(
+        () =>
+            [
+                ...new Map(
+                    channels.flatMap((channel) =>
+                        channel.ota.status
+                            ? [
+                                  [
+                                      channel.ota.status.value,
+                                      channel.ota.status.label,
+                                  ] as const,
+                              ]
+                            : [],
+                    ),
+                ),
+            ].map(([value, label]) => ({ value, label })),
+        [channels],
+    );
     const shown = useMemo(() => {
         const text = search.trim().toLowerCase();
 
-        return text === ''
-            ? channels
-            : channels.filter((channel) =>
-                  [channel.ota.name, channel.propertyName, channel.ota.hotelId]
-                      .join(' ')
-                      .toLowerCase()
-                      .includes(text),
-              );
-    }, [channels, search]);
+        return channels.filter(
+            (channel) =>
+                (ota === '' || channel.ota.name === ota) &&
+                (status === '' || channel.ota.status?.value === status) &&
+                (text === '' ||
+                    [
+                        channel.ota.name,
+                        channel.propertyName,
+                        channel.propertyCode,
+                        channel.ota.hotelId,
+                    ]
+                        .join(' ')
+                        .toLowerCase()
+                        .includes(text)),
+        );
+    }, [channels, search, ota, status]);
 
     return (
         <AdminManagerShell tab="channels" {...shell}>
             <FilterBar
                 search={search}
                 onSearchChange={setSearch}
-                searchPlaceholder="Search"
+                searchPlaceholder="Search channel, property or hotel ID"
             >
+                <EnumSelect
+                    options={otas}
+                    value={ota}
+                    onValueChange={setOta}
+                    allLabel="All channels"
+                    aria-label="Channel"
+                    className="w-44"
+                />
+                <EnumSelect
+                    options={statuses}
+                    value={status}
+                    onValueChange={setStatus}
+                    allLabel="All statuses"
+                    aria-label="Status"
+                    className="w-40"
+                />
                 <RefreshButton only={['channels']} />
                 {shell.selected ? (
                     <Link
@@ -73,8 +129,8 @@ export default function AdminChannelManagerChannels({
                 <EmptyState
                     icon={Cable}
                     title={
-                        search
-                            ? 'No channel matches the search'
+                        search || ota || status
+                            ? 'No channel matches the filters'
                             : 'No channel is connected yet'
                     }
                 />
@@ -106,7 +162,9 @@ export default function AdminChannelManagerChannels({
                                             )}
                                         </span>
                                     </TableCell>
-                                    <TableCell>{channel.ota.name}</TableCell>
+                                    <TableCell>
+                                        <OtaName name={channel.ota.name} />
+                                    </TableCell>
                                     <TableCell className="whitespace-normal">
                                         <div className="flex flex-col items-start gap-1">
                                             {channel.ota.status && (

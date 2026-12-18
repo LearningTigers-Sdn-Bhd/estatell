@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Enums\ChannelDashboardPeriod;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Channels\ChannelActivityRequest;
 use App\Http\Requests\Channels\ChannelInventoryRequest;
 use App\Models\Property;
 use App\Services\Channels\Dashboard\ChannelActivity;
@@ -23,7 +25,12 @@ class ChannelManagerController extends Controller
 {
     public function overview(Request $request, ChannelOverview $overview): Response
     {
-        return $this->page('overview', $property = $this->property($request), ['overview' => $overview->forAdmin($property)]);
+        $period = ChannelDashboardPeriod::tryFrom($request->string('period')->toString()) ?? ChannelDashboardPeriod::Last30Days;
+
+        return $this->page('overview', $property = $this->property($request), [
+            'overview' => $overview->forAdmin($property, $period, $request->boolean('compare')),
+            'periods' => ChannelDashboardPeriod::options(),
+        ]);
     }
 
     /**
@@ -64,15 +71,16 @@ class ChannelManagerController extends Controller
         return $this->page('channels', $property = $this->property($request), ['channels' => $channels->forAdmin($property)]);
     }
 
-    public function activity(Request $request, ChannelActivity $activity): Response
+    public function activity(ChannelActivityRequest $request, ChannelActivity $activity): Response
     {
         $property = $this->property($request);
-        $status = $request->string('status')->toString();
+        $filters = $request->filters();
 
         return $this->page('activity', $property, [
-            'updates' => $activity->updates($property, forHotel: false, status: $status),
-            'alerts' => $activity->alerts($property),
-            'status' => $status,
+            'updates' => $activity->updates($property, forHotel: false, status: $filters['status'], search: $filters['search'], from: $filters['from'], to: $filters['to']),
+            'alerts' => $activity->alerts($property, $filters['search'], $filters['from'], $filters['to']),
+            'status' => $filters['status'],
+            'filters' => $filters,
         ]);
     }
 

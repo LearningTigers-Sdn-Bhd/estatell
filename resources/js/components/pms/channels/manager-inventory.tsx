@@ -5,10 +5,12 @@ import {
     ChevronLeft,
     ChevronRight,
     RefreshCw,
+    Search,
     TriangleAlert,
 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import { OtaLogo } from '@/components/pms/channels/ota-logo';
 import { DatePicker } from '@/components/pms/date-picker';
 import { EmptyState } from '@/components/pms/empty-state';
 import { EnumSelect } from '@/components/pms/enum-select';
@@ -16,6 +18,11 @@ import { DateGrid } from '@/components/pms/grid/date-grid';
 import type { GridRow } from '@/components/pms/grid/date-grid';
 import { buildDateColumns } from '@/components/pms/grid/date-columns';
 import { Button } from '@/components/ui/button';
+import {
+    InputGroup,
+    InputGroupAddon,
+    InputGroupInput,
+} from '@/components/ui/input-group';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { cn } from '@/lib/utils';
@@ -25,11 +32,24 @@ type Check = App.Data.Channels.Dashboard.InventoryCheckData;
 type Day = App.Data.Channels.Dashboard.InventoryDayData;
 type Room = App.Data.Channels.Dashboard.InventoryRoomData;
 type Plan = App.Data.Channels.Dashboard.InventoryPlanData;
+type Channel = App.Data.Channels.Dashboard.InventoryChannelData;
 
-type Row = GridRow & { room: Room; plan: Plan | null };
+type Row = GridRow & { room: Room; plan: Plan | null; channel?: Channel };
 
-/** What the admin grid shows, as the channel manager's Show menu: everything, free rooms only, or rooms and prices. */
-type View = 'all' | 'availability' | 'rates';
+/** One restriction the admin grid can show alone. */
+type Field =
+    | 'rate'
+    | 'stopSell'
+    | 'closedToArrival'
+    | 'closedToDeparture'
+    | 'minStay'
+    | 'maxStay';
+
+/**
+ * What the admin grid shows, as the channel manager's Show menu: everything, free rooms only, rooms and prices, or
+ * one restriction.
+ */
+type View = 'all' | 'availability' | 'rates' | Field;
 
 /** The label column and the narrowest date column, in pixels. */
 const LABEL_WIDTH = 240;
@@ -69,10 +89,52 @@ function useFillingColumnWidth(enabled: boolean, count: number) {
 }
 
 const VIEWS = [
-    { value: 'all', label: 'All restrictions' },
-    { value: 'availability', label: 'Only availability' },
-    { value: 'rates', label: 'Rate and availability' },
+    { value: 'all', label: 'All restrictions', group: 'Show' },
+    { value: 'availability', label: 'Only availability', group: 'Show' },
+    { value: 'rates', label: 'Rate and availability', group: 'Show' },
+    { value: 'rate', label: 'Rate', group: 'One restriction' },
+    { value: 'stopSell', label: 'Stop sell', group: 'One restriction' },
+    {
+        value: 'closedToArrival',
+        label: 'Closed to arrival',
+        group: 'One restriction',
+    },
+    {
+        value: 'closedToDeparture',
+        label: 'Closed to departure',
+        group: 'One restriction',
+    },
+    { value: 'minStay', label: 'Min stay arrival', group: 'One restriction' },
+    { value: 'maxStay', label: 'Max stay', group: 'One restriction' },
 ];
+
+/** Whether the view shows prices, so the channel rows that only carry a price are listed. */
+function showsRates(view: View): boolean {
+    return view === 'all' || view === 'rates' || view === 'rate';
+}
+
+/** One restriction of a date as the grid shows it alone. */
+function fieldValue(day: Day, field: Exclude<Field, 'rate'>): string {
+    const value = day[field];
+
+    if (typeof value === 'boolean') {
+        return value ? 'On' : '—';
+    }
+
+    return value > 0 && !(field === 'minStay' && value === 1)
+        ? String(value)
+        : '—';
+}
+
+/** The price a channel gets on a date: the plan's price for the channel's adults. */
+function channelRate(day: Day, channel: Channel): string | null {
+    return day.rates?.[channel.occupancy] ?? day.rate;
+}
+
+/** The text the search box matches against: the room, the plan and the channels of a row. */
+function matches(text: string, ...names: (string | undefined)[]): boolean {
+    return names.some((name) => name?.toLowerCase().includes(text));
+}
 
 const FIELDS: Record<string, string> = {
     available: 'Free rooms',
@@ -133,7 +195,29 @@ export function ManagerInventory({
     const [roomId, setRoomId] = useState('');
     const [planName, setPlanName] = useState('');
     const [view, setView] = useState<View>('all');
+    const [channelName, setChannelName] = useState('');
+    const [search, setSearch] = useState('');
+    const text = useDeferredValue(search.trim().toLowerCase());
     const filling = useFillingColumnWidth(admin, grid.dates.length);
+    const channelNames = useMemo(
+        () =>
+            [
+                ...new Set(
+                    grid.rooms.flatMap((room) =>
+                        room.plans.flatMap((plan) =>
+                            plan.channels.map((channel) => channel.name),
+                        ),
+                    ),
+                ),
+            ]
+                .sort()
+                .map((name) => ({
+                    value: name,
+                    label: name,
+                    icon: <OtaLogo name={name} />,
+                })),
+        [grid.rooms],
+    );
     const planNames = useMemo(
         () =>
             [
@@ -167,27 +251,77 @@ export function ManagerInventory({
 
         return cells;
     }, [check]);
-    const rows = useMemo<Row[]>(
-        () =>
-            grid.rooms
-                .filter((room) => roomId === '' || String(room.id) === roomId)
-                .flatMap((room) => [
+    const rows = useMemo<Row[]>(() => {
+        const withChannels = admin && showsRates(view);
+
+        return grid.rooms
+            .filter((room) => roomId === '' || String(room.id) === roomId)
+            .flatMap((room) => {
+                const plans = (view === 'availability' ? [] : room.plans)
+                    .filter((plan) => planName === '' || plan.name === planName)
+                    .map((plan) => ({
+                        plan,
+                        channels: withChannels
+                            ? plan.channels.filter(
+                                  (channel) =>
+                                      channelName === '' ||
+                                      channel.name === channelName,
+                              )
+                            : [],
+                    }))
+                    .filter(
+                        ({ channels }) =>
+                            channelName === '' || channels.length > 0,
+                    )
+                    .filter(
+                        ({ plan, channels }) =>
+                            text === '' ||
+                            matches(
+                                text,
+                                room.name,
+                                plan.name,
+                                ...channels.map((channel) => channel.name),
+                            ),
+                    );
+
+                if (
+                    (channelName !== '' || text !== '') &&
+                    plans.length === 0 &&
+                    !(
+                        text !== '' &&
+                        view === 'availability' &&
+                        matches(text, room.name)
+                    )
+                ) {
+                    return [];
+                }
+
+                return [
                     { key: `room-${room.id}`, kind: 'group', room, plan: null },
-                    ...(view === 'availability' ? [] : room.plans)
-                        .filter(
-                            (plan) => planName === '' || plan.name === planName,
-                        )
-                        .map((plan): Row => ({
+                    ...plans.flatMap(({ plan, channels }): Row[] => [
+                        {
                             key: `plan-${room.id}-${plan.id}`,
                             kind: 'row',
                             room,
                             plan,
+                        },
+                        ...channels.map((channel): Row => ({
+                            key: `channel-${room.id}-${plan.id}-${channel.connectionId}-${channel.occupancy}`,
+                            kind: 'row',
+                            room,
+                            plan,
+                            channel,
                         })),
-                ]),
-        [grid.rooms, roomId, planName, view],
-    );
+                    ]),
+                ];
+            });
+    }, [grid.rooms, roomId, planName, channelName, text, view, admin]);
 
     const mark = (row: Row, date: string) => {
+        if (row.channel) {
+            return null;
+        }
+
         const found = differences.get(
             `${row.room.id}:${row.plan?.id ?? 0}:${date}`,
         );
@@ -252,6 +386,27 @@ export function ManagerInventory({
                         className="w-48"
                         disabled={view === 'availability'}
                     />
+                    <EnumSelect
+                        options={channelNames}
+                        value={channelName}
+                        onValueChange={setChannelName}
+                        allLabel="Channels filter"
+                        aria-label="Channels"
+                        className="w-48"
+                        disabled={!showsRates(view)}
+                    />
+                    <InputGroup className="w-56">
+                        <InputGroupInput
+                            type="search"
+                            value={search}
+                            onChange={(event) => setSearch(event.target.value)}
+                            placeholder="Search room, rate or channel"
+                            aria-label="Search room, rate or channel"
+                        />
+                        <InputGroupAddon>
+                            <Search />
+                        </InputGroupAddon>
+                    </InputGroup>
                     <div className="ms-auto flex flex-wrap items-center gap-2">
                         <Deferred
                             data="check"
@@ -377,6 +532,28 @@ export function ManagerInventory({
                                     AVL
                                 </span>
                             </span>
+                        ) : row.channel ? (
+                            <span
+                                className={cn(
+                                    'flex w-full min-w-0 items-center justify-between gap-2 ps-6',
+                                    !row.channel.isLive &&
+                                        'text-muted-foreground',
+                                )}
+                            >
+                                <span className="flex min-w-0 items-center gap-2 text-sm">
+                                    <OtaLogo name={row.channel.name} />
+                                    <span className="truncate">
+                                        {row.channel.name}
+                                        {!row.channel.isLive && ' (not live)'}
+                                    </span>
+                                </span>
+                                <span
+                                    className="shrink-0 text-xs text-muted-foreground tabular-nums"
+                                    title={`Sold for ${row.channel.occupancy} ${row.channel.occupancy === 1 ? 'adult' : 'adults'}`}
+                                >
+                                    {row.channel.occupancy} ad
+                                </span>
+                            </span>
                         ) : (
                             <span className="flex w-full min-w-0 items-center justify-between gap-2 ps-3">
                                 <span className="truncate text-sm">
@@ -413,7 +590,36 @@ export function ManagerInventory({
                             return null;
                         }
 
-                        const list = view === 'rates' ? [] : codes(day);
+                        if (row.channel) {
+                            const rate = channelRate(day, row.channel);
+
+                            return (
+                                <span
+                                    className={cn(
+                                        'flex size-full items-center justify-center text-sm text-muted-foreground tabular-nums',
+                                        day.stopSell && 'line-through',
+                                    )}
+                                >
+                                    {rate === null ? '—' : Number(rate)}
+                                </span>
+                            );
+                        }
+
+                        if (
+                            view !== 'all' &&
+                            view !== 'rates' &&
+                            view !== 'rate' &&
+                            view !== 'availability'
+                        ) {
+                            return (
+                                <span className="flex size-full items-center justify-center gap-1 text-sm tabular-nums">
+                                    {fieldValue(day, view)}
+                                    {mark(row, column.date)}
+                                </span>
+                            );
+                        }
+
+                        const list = view === 'all' ? codes(day) : [];
 
                         return (
                             <span className="flex size-full flex-col items-center justify-center">
@@ -450,9 +656,11 @@ export function ManagerInventory({
                 />
             </div>
             <p className="text-xs text-muted-foreground">
-                AVL free rooms · RATE price for a room · SS stop sell · CTA
-                closed to arrival · CTD closed to departure · ≥ minimum stay · ≤
-                maximum stay
+                AVL free rooms · RATE price for a room ·{' '}
+                {admin &&
+                    'channel rows show the price each channel gets · ad adults · '}
+                SS stop sell · CTA closed to arrival · CTD closed to departure ·
+                ≥ minimum stay · ≤ maximum stay
             </p>
         </div>
     );

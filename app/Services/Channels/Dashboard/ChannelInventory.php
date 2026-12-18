@@ -2,12 +2,15 @@
 
 namespace App\Services\Channels\Dashboard;
 
+use App\Data\Channels\Dashboard\InventoryChannelData;
 use App\Data\Channels\Dashboard\InventoryCheckData;
 use App\Data\Channels\Dashboard\InventoryDayData;
 use App\Data\Channels\Dashboard\InventoryDifferenceData;
 use App\Data\Channels\Dashboard\InventoryGridData;
 use App\Data\Channels\Dashboard\InventoryPlanData;
 use App\Data\Channels\Dashboard\InventoryRoomData;
+use App\Enums\ChannelConnectionStatus;
+use App\Models\ChannelOtaMapping;
 use App\Models\ChannelProperty;
 use App\Models\ChannelRatePlanMapping;
 use App\Models\ChannelRoomTypeMapping;
@@ -88,6 +91,7 @@ class ChannelInventory
                     name: $mapping->ratePlan->name,
                     adults: $this->capability->channelAdults($roomType),
                     days: array_map(fn (string $date): InventoryDayData => $this->day($values[$date]), $dates),
+                    channels: $this->channels($mapping),
                 );
             }
 
@@ -162,7 +166,25 @@ class ChannelInventory
             closedToDeparture: $value['closed_to_departure'],
             minStay: $value['min_stay_arrival'],
             maxStay: $value['max_stay'],
+            rates: isset($value['rates']) ? array_column($value['rates'], 'rate', 'occupancy') : null,
         );
+    }
+
+    /**
+     * @return list<InventoryChannelData>
+     */
+    private function channels(ChannelRatePlanMapping $mapping): array
+    {
+        return array_values($mapping->otaMappings
+            ->unique(fn (ChannelOtaMapping $otaMapping): string => "{$otaMapping->channel_connection_id}:{$otaMapping->occupancy}")
+            ->map(fn (ChannelOtaMapping $otaMapping): InventoryChannelData => new InventoryChannelData(
+                connectionId: $otaMapping->channel_connection_id,
+                name: $otaMapping->connection->otaChannel->name,
+                occupancy: $otaMapping->occupancy,
+                isLive: $otaMapping->connection->status === ChannelConnectionStatus::Active,
+            ))
+            ->sortBy([['isLive', 'desc'], ['name', 'asc'], ['occupancy', 'asc']])
+            ->all());
     }
 
     /**
@@ -235,6 +257,6 @@ class ChannelInventory
      */
     private function plans(ChannelProperty $channelProperty): Collection
     {
-        return $channelProperty->ratePlanMappings()->whereHas('ratePlan', fn ($query) => $query->active())->with('ratePlan')->get();
+        return $channelProperty->ratePlanMappings()->whereHas('ratePlan', fn ($query) => $query->active())->with(['ratePlan', 'otaMappings.connection.otaChannel'])->get();
     }
 }

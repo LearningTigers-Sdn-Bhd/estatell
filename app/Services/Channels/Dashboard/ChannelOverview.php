@@ -10,6 +10,7 @@ use App\Data\Channels\Dashboard\AdminSourceData;
 use App\Data\Channels\Dashboard\HotelOverviewData;
 use App\Data\Shared\BadgeData;
 use App\Enums\ChannelConnectionStatus;
+use App\Enums\ChannelDashboardPeriod;
 use App\Enums\ChannelPropertyStatus;
 use App\Enums\RevisionKind;
 use App\Enums\Tone;
@@ -20,8 +21,9 @@ use App\Models\ChannelProperty;
 use App\Models\Property;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
-use Carbon\CarbonInterface;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Collection as BaseCollection;
 
 /**
  * The Channel Manager overview: every property for the estatell team, or the state of one hotel's channels.
@@ -31,27 +33,33 @@ class ChannelOverview
     /** How many lines Latest shows. */
     private const LATEST = 10;
 
-    /** How many days Booking sources counts back. */
-    private const SOURCE_DAYS = 30;
+    /** The time zone the dashboard's days are counted in. */
+    private const TIME_ZONE = 'Asia/Kuala_Lumpur';
 
     public function __construct(private ChannelDashboardChannels $channels, private ChannelNames $names) {}
 
-    public function forAdmin(?Property $property): AdminOverviewData
+    /**
+     * `$compare` adds the same dates a year earlier to Booking sources.
+     */
+    public function forAdmin(?Property $property, ChannelDashboardPeriod $period = ChannelDashboardPeriod::Last30Days, bool $compare = false): AdminOverviewData
     {
         $channelProperties = $this->channelProperties($property);
         $ids = $channelProperties->modelKeys();
         $rows = array_values($channelProperties->map($this->propertyRow(...))->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)->all());
-        $sourcesFrom = now('Asia/Kuala_Lumpur')->subDays(self::SOURCE_DAYS)->startOfDay();
+        [$from, $to] = $period->range(CarbonImmutable::now(self::TIME_ZONE));
 
         return new AdminOverviewData(
             properties: count($rows),
             live: array_sum(array_map(fn (AdminPropertyRowData $row): int => count($row->live), $rows)),
             needAction: (int) $channelProperties->sum('open_alerts') + (int) $channelProperties->sum('failed_bookings'),
-            bookingsToday: ChannelBookingRevision::query()->whereIn('channel_property_id', $ids)->where('kind', RevisionKind::New)->where('created_at', '>=', now('Asia/Kuala_Lumpur')->startOfDay()->utc())->count(),
+            bookingsToday: ChannelBookingRevision::query()->whereIn('channel_property_id', $ids)->where('kind', RevisionKind::New)->where('created_at', '>=', now(self::TIME_ZONE)->startOfDay()->utc())->count(),
             rows: $rows,
             latest: $this->latest($ids),
-            sources: $this->sources($ids, $sourcesFrom),
-            sourcesFrom: $sourcesFrom->toDateString(),
+            sources: $this->sources($ids, $from, $to, $compare),
+            period: $period,
+            sourcesFrom: $from->toDateString(),
+            sourcesTo: $to->toDateString(),
+            compare: $compare,
         );
     }
 
@@ -110,32 +118,54 @@ class ChannelOverview
     }
 
     /**
-     * The new OTA bookings since a day, counted and summed by OTA and currency.
+     * The new OTA bookings from the first day to the last, counted and summed by OTA and currency. `$compare` adds each
+     * OTA's bookings on the same dates a year earlier, and lists an OTA that only had bookings then.
      *
      * @param  array<int, int>  $ids
      * @return list<AdminSourceData>
      */
-    private function sources(array $ids, CarbonInterface $from): array
+    private function sources(array $ids, CarbonImmutable $from, CarbonImmutable $to, bool $compare): array
     {
         $names = $this->names->byCode();
-        $groups = ChannelBookingRevision::query()
+        $groups = $this->sourceGroups($ids, $from, $to);
+        $lastYear = $compare ? $this->sourceGroups($ids, $from->subYear(), $to->subYear()) : collect();
+        $total = (int) $groups->sum('bookings');
+        $key = fn (object $group): string => ($group->ota_name ?? '').'|'.($group->currency ?? '');
+        $earlier = $lastYear->keyBy($key);
+        $onlyLastYear = $lastYear->reject(fn (object $group): bool => $groups->contains(fn (object $now): bool => $key($now) === $key($group)))
+            ->map(fn (object $group): object => (object) ['ota_name' => $group->ota_name, 'currency' => $group->currency, 'bookings' => 0, 'amount' => '0']);
+
+        return array_values($groups->concat($onlyLastYear)->map(fn (object $group): AdminSourceData => new AdminSourceData(
+            name: $names[$group->ota_name ?? ''] ?? ($group->ota_name ?? __('Unknown')),
+            bookings: (int) $group->bookings,
+            amount: $this->money($group->amount),
+            currency: $group->currency,
+            share: $total === 0 ? 0 : (int) round(100 * $group->bookings / $total),
+            lastYearBookings: $compare ? (int) ($earlier[$key($group)]->bookings ?? 0) : null,
+            lastYearAmount: $compare ? $this->money($earlier[$key($group)]->amount ?? '0') : null,
+        ))->all());
+    }
+
+    /**
+     * @param  array<int, int>  $ids
+     * @return BaseCollection<int, object{ota_name: ?string, currency: ?string, bookings: int, amount: string}>
+     */
+    private function sourceGroups(array $ids, CarbonImmutable $from, CarbonImmutable $to): BaseCollection
+    {
+        return ChannelBookingRevision::query()
             ->whereIn('channel_property_id', $ids)
             ->where('kind', RevisionKind::New)
-            ->where('created_at', '>=', $from->copy()->utc())
+            ->whereBetween('created_at', [$from->startOfDay()->utc(), $to->endOfDay()->utc()])
             ->selectRaw("payload->>'ota_name' as ota_name, payload->>'currency' as currency, count(*) as bookings, coalesce(sum((payload->>'amount')::numeric), 0) as amount")
             ->groupByRaw("payload->>'ota_name', payload->>'currency'")
             ->orderByDesc('bookings')
             ->toBase()
             ->get();
-        $total = (int) $groups->sum('bookings');
+    }
 
-        return array_values($groups->map(fn (object $group): AdminSourceData => new AdminSourceData(
-            name: $names[$group->ota_name ?? ''] ?? ($group->ota_name ?? __('Unknown')),
-            bookings: (int) $group->bookings,
-            amount: (string) BigDecimal::of((string) $group->amount)->toScale(2, RoundingMode::HalfUp),
-            currency: $group->currency,
-            share: (int) round(100 * $group->bookings / $total),
-        ))->all());
+    private function money(string|int|float $amount): string
+    {
+        return (string) BigDecimal::of((string) $amount)->toScale(2, RoundingMode::HalfUp);
     }
 
     /**
@@ -148,14 +178,16 @@ class ChannelOverview
         $bookings = ChannelBookingRevision::query()->whereIn('channel_property_id', $ids)->with('channelProperty.property')->latest('id')->limit(self::LATEST)->get()
             ->map(fn (ChannelBookingRevision $revision): AdminEventData => new AdminEventData(
                 at: $revision->created_at->toIso8601String(),
+                ota: isset($revision->payload['ota_name']) ? ($names[$revision->payload['ota_name']] ?? $revision->payload['ota_name']) : null,
                 propertyCode: $revision->channelProperty->property->code,
                 propertyName: $revision->channelProperty->property->name,
                 badge: BadgeData::fromRevisionKind($revision->kind),
-                text: collect([$names[$revision->payload['ota_name'] ?? ''] ?? $revision->payload['ota_name'] ?? null, $revision->payload['unique_id'] ?? null])->filter()->implode(' · '),
+                text: (string) ($revision->payload['unique_id'] ?? ''),
             ));
         $alerts = ChannelAlert::query()->whereIn('channel_property_id', $ids)->open()->with('channelProperty.property')->latest('id')->limit(self::LATEST)->get()
             ->map(fn (ChannelAlert $alert): AdminEventData => new AdminEventData(
                 at: $alert->created_at->toIso8601String(),
+                ota: null,
                 propertyCode: $alert->channelProperty->property->code,
                 propertyName: $alert->channelProperty->property->name,
                 badge: BadgeData::fromChannelAlertEvent($alert->event),

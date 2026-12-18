@@ -1137,6 +1137,7 @@ mappings: App.Data.Channels.Dashboard.AdminMappingData[],
 };
 export type AdminEventData = {
 at: string,
+ota: string | null,
 propertyCode: string,
 propertyName: string,
 badge: App.Data.Shared.BadgeData,
@@ -1157,7 +1158,10 @@ bookingsToday: number,
 rows: App.Data.Channels.Dashboard.AdminPropertyRowData[],
 latest: App.Data.Channels.Dashboard.AdminEventData[],
 sources: App.Data.Channels.Dashboard.AdminSourceData[],
+period: App.Enums.ChannelDashboardPeriod,
 sourcesFrom: string,
+sourcesTo: string,
+compare: boolean,
 };
 export type AdminPropertyRowData = {
 code: string,
@@ -1173,6 +1177,8 @@ bookings: number,
 amount: string,
 currency: string | null,
 share: number,
+lastYearBookings: number | null,
+lastYearAmount: string | null,
 };
 export type BookingRevisionData = {
 id: number,
@@ -1246,6 +1252,12 @@ tone: App.Enums.Tone,
 lastSentAt: string | null,
 channels: App.Data.Channels.Dashboard.HotelChannelData[],
 };
+export type InventoryChannelData = {
+connectionId: number,
+name: string,
+occupancy: number,
+isLive: boolean,
+};
 export type InventoryCheckData = {
 ok: boolean,
 checkedAt: string,
@@ -1258,6 +1270,7 @@ closedToArrival: boolean,
 closedToDeparture: boolean,
 minStay: number,
 maxStay: number,
+rates: string[] | null,
 };
 export type InventoryDifferenceData = {
 key: string,
@@ -1273,6 +1286,7 @@ id: number,
 name: string,
 adults: number,
 days: App.Data.Channels.Dashboard.InventoryDayData[],
+channels: App.Data.Channels.Dashboard.InventoryChannelData[],
 };
 export type InventoryRoomData = {
 id: number,
@@ -8751,6 +8765,7 @@ export type BuiltinReservationView = 'all' | 'arrivals' | 'departures' | 'in_hou
 export type BusinessDateStatus = 'open' | 'auditing' | 'closed';
 export type ChannelAlertEvent = 'non_acked_booking' | 'booking_unmapped_room' | 'booking_unmapped_rate' | 'sync_error' | 'rate_error' | 'channel_removal_warning' | 'property_removal_warning' | 'connection_changed' | 'structure_sync_failed' | 'removal_blocked' | 'cancellation_not_applied' | 'ota_payment_not_posted';
 export type ChannelConnectionStatus = 'draft' | 'mapped' | 'active' | 'paused' | 'error';
+export type ChannelDashboardPeriod = '7d' | '14d' | '30d' | '90d' | 'q1' | 'q2' | 'q3' | 'q4' | 'year';
 export type ChannelMessageSender = 'guest' | 'property' | 'system';
 export type ChannelOwnerStatus = 'being_connected' | 'live' | 'paused';
 export type ChannelPropertyStatus = 'not_synced' | 'synced' | 'paused' | 'error';

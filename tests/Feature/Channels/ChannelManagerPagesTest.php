@@ -127,10 +127,38 @@ test('the admin overview counts and sums the new bookings of the last 30 days by
 
     $this->actingAs(User::factory()->admin()->create())->get(route('admin.channel-manager.overview'))
         ->assertInertia(fn (Assert $page) => $page
-            ->where('overview.sources.0', ['name' => 'Agoda', 'bookings' => 2, 'amount' => '300.50', 'currency' => 'MYR', 'share' => 67])
+            ->where('overview.sources.0', ['name' => 'Agoda', 'bookings' => 2, 'amount' => '300.50', 'currency' => 'MYR', 'share' => 67, 'lastYearBookings' => null, 'lastYearAmount' => null])
             ->where('overview.sources.1.name', 'Booking.com')
             ->where('overview.sources.1.share', 33)
             ->has('overview.sources', 2));
+});
+
+test('the admin overview counts the bookings of the dates picked, and compares them with a year earlier', function () {
+    $setup = channelManagerSetup();
+    $at = function (string $date, array $attributes) use ($setup): void {
+        ChannelBookingRevision::query()->whereKey(storeChannelRevision($setup, $attributes)->id)->update(['created_at' => $date]);
+    };
+    $at('2026-10-13 04:00', ['ota_name' => 'Agoda', 'amount' => '100.00']);
+    $at('2026-09-01 04:00', ['ota_name' => 'Agoda', 'amount' => '200.00']);
+    $at('2026-02-10 04:00', ['ota_name' => 'Agoda', 'amount' => '300.00']);
+    $at('2025-10-10 04:00', ['ota_name' => 'Agoda', 'amount' => '50.00']);
+    $at('2025-10-11 04:00', ['ota_name' => 'Agoda', 'amount' => '50.00']);
+    $at('2025-10-12 04:00', ['ota_name' => 'Booking.com', 'amount' => '80.00']);
+    $this->actingAs(User::factory()->admin()->create());
+    $overview = fn (array $query): array => $this->get(route('admin.channel-manager.overview', $query))->inertiaProps('overview');
+
+    expect($overview(['period' => '7d']))->sources->toHaveCount(1)->sources->{0}->bookings->toBe(1)
+        ->and($overview(['period' => '90d'])['sources'][0]['bookings'])->toBe(2)
+        ->and($overview(['period' => 'q1']))->sourcesFrom->toBe('2026-01-01')->sourcesTo->toBe('2026-03-31')->sources->{0}->amount->toBe('300.00')
+        ->and($overview(['period' => 'q4']))->sourcesFrom->toBe('2026-10-01')->sourcesTo->toBe('2026-10-14');
+
+    $compared = $overview(['period' => '7d', 'compare' => '1']);
+
+    expect($compared['compare'])->toBeTrue()
+        ->and($compared['sources'])->toBe([
+            ['name' => 'Agoda', 'bookings' => 1, 'amount' => '100.00', 'currency' => 'MYR', 'share' => 100, 'lastYearBookings' => 2, 'lastYearAmount' => '100.00'],
+            ['name' => 'Booking.com', 'bookings' => 0, 'amount' => '0.00', 'currency' => 'MYR', 'share' => 0, 'lastYearBookings' => 1, 'lastYearAmount' => '80.00'],
+        ]);
 });
 
 test('the hotel overview says whether the channels are up to date', function () {
@@ -302,6 +330,17 @@ test('the inventory marks a room and a price the channel manager does not hold',
                 ->intersect(["{$setup['roomType']->id}:0:2026-10-20:available", "{$setup['roomType']->id}:{$setup['plan']->id}:2026-10-20:rate"])->count() === 2)));
 });
 
+test('each rate plan row of the inventory lists the channels it is mapped to', function () {
+    $setup = channelManagerSetup();
+    fakeChannelInventory();
+
+    $this->actingAs(User::factory()->admin()->create())
+        ->get(route('admin.channel-manager.inventory', ['property' => $setup['property']->code]))
+        ->assertInertia(fn (Assert $page) => $page->where('grid.rooms.0.plans.0.channels', [
+            ['connectionId' => $setup['connection']->id, 'name' => 'Agoda', 'occupancy' => 2, 'isLive' => true],
+        ]));
+});
+
 test('the inventory never starts before today', function () {
     $setup = channelManagerSetup();
 
@@ -317,4 +356,23 @@ test('the activity page lists the updates, and a hotel sees a refused one as wai
         ->assertInertia(fn (Assert $page) => $page->where('updates.data.0.status.label', 'Waiting')->where('updates.data.0.error', null)->where('updates.data.0.attempts', null));
     $this->actingAs(User::factory()->admin()->create())->get(route('admin.channel-manager.activity', ['status' => 'refused']))
         ->assertInertia(fn (Assert $page) => $page->where('updates.data.0.status.label', 'Refused')->where('updates.data.0.error', 'Refused by the provider'));
+});
+
+test('the admin activity page finds updates and alerts by text and by the day they were made', function () {
+    $setup = channelManagerSetup();
+    $change = fn (string $date, array $attributes = []) => ChannelAriChange::factory()->create(['channel_property_id' => $setup['channelProperty']->id, 'room_type_id' => $setup['roomType']->id, 'rate_plan_id' => $setup['plan']->id, 'kind' => 'rates', 'created_at' => $date, ...$attributes]);
+    $old = $change('2026-10-01 04:00');
+    $refused = $change('2026-10-13 04:00', ['sent_at' => null, 'last_error' => 'Rate plan not found', 'task_id' => 'task-42']);
+    ChannelAlert::factory()->create(['channel_property_id' => $setup['channelProperty']->id, 'event' => ChannelAlertEvent::SyncError, 'created_at' => '2026-10-01 04:00']);
+    $this->actingAs(User::factory()->admin()->create());
+    $ids = fn (array $query): array => array_column($this->get(route('admin.channel-manager.activity', $query))->inertiaProps('updates.data'), 'id');
+
+    expect($ids(['search' => 'not found']))->toBe([$refused->id])
+        ->and($ids(['search' => 'TASK-42']))->toBe([$refused->id])
+        ->and($ids(['search' => $setup['roomType']->name]))->toBe([$refused->id, $old->id])
+        ->and($ids(['from' => '2026-10-10', 'to' => '2026-10-14']))->toBe([$refused->id])
+        ->and($ids(['to' => '2026-10-05']))->toBe([$old->id]);
+
+    $this->get(route('admin.channel-manager.activity', ['from' => '2026-10-10']))->assertInertia(fn (Assert $page) => $page->has('alerts', 0));
+    $this->get(route('admin.channel-manager.activity', ['from' => '2026-10-14', 'to' => '2026-10-01']))->assertSessionHasErrors('to');
 });

@@ -1,6 +1,7 @@
 import { Link } from '@inertiajs/react';
 import { ChartPie } from 'lucide-react';
 import { Cell, Label, Pie, PieChart } from 'recharts';
+import { OtaLogo } from '@/components/pms/channels/ota-logo';
 import { EmptyState } from '@/components/pms/empty-state';
 import { formatDate } from '@/components/pms/date-text';
 import { buttonVariants } from '@/components/ui/button';
@@ -35,34 +36,63 @@ const swatches = [
     'bg-chart-5',
 ];
 
+function amount(value: string): string {
+    return Number(value).toLocaleString('en-GB', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+    });
+}
+
+/** The change from last year as a whole percentage, or "New" when there was nothing last year. */
+function change(now: number, before: number): string {
+    if (before === 0) {
+        return now === 0 ? '—' : 'New';
+    }
+
+    const percent = Math.round((100 * (now - before)) / before);
+
+    return `${percent > 0 ? '+' : ''}${percent}%`;
+}
+
 /**
  * Booking sources, as the channel manager's dashboard shows them: a donut with the number of new bookings in the
- * middle, and each OTA with its bookings, amount and share.
+ * middle, and each OTA with its logo, bookings, amount and share. `compare` adds the same dates a year earlier.
  */
 export function ManagerSources({
     sources,
     from,
+    to,
+    compare,
     detailsHref,
 }: {
     sources: Source[];
     from: string;
+    to: string;
+    compare: boolean;
     detailsHref: string;
 }) {
     const total = sources.reduce((sum, source) => sum + source.bookings, 0);
+    const lastYear = sources.reduce(
+        (sum, source) => sum + (source.lastYearBookings ?? 0),
+        0,
+    );
+    const charted = sources.filter((source) => source.bookings > 0);
 
     return (
         <Card>
             <CardHeader className="border-b">
                 <CardTitle>Booking sources</CardTitle>
                 <CardAction className="text-sm text-muted-foreground tabular-nums">
-                    {formatDate(from)} – today
+                    {formatDate(from)} – {formatDate(to)}
+                    {compare &&
+                        ` · last year ${lastYear} (${change(total, lastYear)})`}
                 </CardAction>
             </CardHeader>
             <CardContent>
                 {sources.length === 0 ? (
                     <EmptyState
                         icon={ChartPie}
-                        title="No new bookings in the last 30 days"
+                        title="No new bookings on these dates"
                     />
                 ) : (
                     <div className="flex flex-col items-center gap-6 sm:flex-row">
@@ -74,7 +104,7 @@ export function ManagerSources({
                         >
                             <PieChart>
                                 <Pie
-                                    data={sources}
+                                    data={charted}
                                     dataKey="bookings"
                                     nameKey="name"
                                     innerRadius="86%"
@@ -82,7 +112,7 @@ export function ManagerSources({
                                     stroke="var(--card)"
                                     strokeWidth={2}
                                 >
-                                    {sources.map((source, position) => (
+                                    {charted.map((source, position) => (
                                         <Cell
                                             key={`${source.name}-${source.currency}`}
                                             fill={
@@ -127,38 +157,68 @@ export function ManagerSources({
                             </PieChart>
                         </ChartContainer>
                         <ul className="flex w-full min-w-0 flex-col gap-2 text-sm">
-                            {sources.map((source, position) => (
+                            {compare && (
                                 <li
-                                    key={`${source.name}-${source.currency}`}
-                                    className="grid grid-cols-[minmax(0,1fr)_3rem_8rem_3rem] items-center gap-2 tabular-nums"
+                                    aria-hidden
+                                    className="grid grid-cols-[minmax(0,1fr)_2.5rem_7rem_2.5rem_5rem] gap-2 text-xs text-muted-foreground"
                                 >
-                                    <span className="flex min-w-0 items-center gap-2">
-                                        <span
-                                            aria-hidden
-                                            className={`size-2.5 shrink-0 rounded-full ${swatches[position % swatches.length]}`}
-                                        />
-                                        <span className="truncate">
-                                            {source.name}
-                                        </span>
-                                    </span>
-                                    <span className="text-muted-foreground">
-                                        {source.bookings}
-                                    </span>
+                                    <span />
+                                    <span>Now</span>
+                                    <span className="text-right">Amount</span>
+                                    <span className="text-right">Share</span>
                                     <span className="text-right">
-                                        {source.currency}{' '}
-                                        {Number(source.amount).toLocaleString(
-                                            'en-GB',
-                                            {
-                                                minimumFractionDigits: 2,
-                                                maximumFractionDigits: 2,
-                                            },
-                                        )}
-                                    </span>
-                                    <span className="text-right text-muted-foreground">
-                                        {source.share}%
+                                        Last year
                                     </span>
                                 </li>
-                            ))}
+                            )}
+                            {sources.map((source) => {
+                                const position = charted.indexOf(source);
+
+                                return (
+                                    <li
+                                        key={`${source.name}-${source.currency}`}
+                                        className={`grid items-center gap-2 tabular-nums ${compare ? 'grid-cols-[minmax(0,1fr)_2.5rem_7rem_2.5rem_5rem]' : 'grid-cols-[minmax(0,1fr)_3rem_8rem_3rem]'}`}
+                                    >
+                                        <span className="flex min-w-0 items-center gap-2">
+                                            <span
+                                                aria-hidden
+                                                className={`size-2.5 shrink-0 rounded-full ${position === -1 ? 'bg-muted' : swatches[position % swatches.length]}`}
+                                            />
+                                            <OtaLogo name={source.name} />
+                                            <span className="truncate">
+                                                {source.name}
+                                            </span>
+                                        </span>
+                                        <span className="text-muted-foreground">
+                                            {source.bookings}
+                                        </span>
+                                        <span className="text-right">
+                                            {source.currency}{' '}
+                                            {amount(source.amount)}
+                                        </span>
+                                        <span className="text-right text-muted-foreground">
+                                            {source.share}%
+                                        </span>
+                                        {compare && (
+                                            <span
+                                                className="text-right text-muted-foreground"
+                                                title={`${source.currency ?? ''} ${amount(source.lastYearAmount ?? '0')} last year`}
+                                            >
+                                                {source.lastYearBookings ?? 0}{' '}
+                                                <span className="text-xs">
+                                                    (
+                                                    {change(
+                                                        source.bookings,
+                                                        source.lastYearBookings ??
+                                                            0,
+                                                    )}
+                                                    )
+                                                </span>
+                                            </span>
+                                        )}
+                                    </li>
+                                );
+                            })}
                         </ul>
                     </div>
                 )}
