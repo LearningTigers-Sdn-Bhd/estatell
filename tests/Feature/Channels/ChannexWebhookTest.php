@@ -117,6 +117,21 @@ test('an unmatched room or rate tells reservation staff once, and other alerts t
         ->and($data['body'])->toStartWith('Booking b-1 has a room that is not linked');
 });
 
+test('a booking still not saved after 30 minutes tells reservation staff, and one only waiting to be acknowledged does not', function () {
+    $setup = channelBookingSetup();
+    Feature::for($setup['property'])->activate(ChannelManager::class);
+    $staff = User::factory()->for($setup['property'])->withPermissions([PermissionEnum::ReservationsManage])->create();
+    storeChannelRevision($setup, ['id' => 'rev-saved'])->update(['processed_at' => now()]);
+
+    postChannexWebhook($this, ['event' => 'non_acked_booking', 'property_id' => 'prop-1', 'payload' => ['booking_id' => 'b-1', 'booking_revision_id' => 'rev-lost']])->assertOk();
+    postChannexWebhook($this, ['event' => 'non_acked_booking', 'property_id' => 'prop-1', 'payload' => ['booking_id' => 'b-2', 'booking_revision_id' => 'rev-saved']])->assertOk();
+
+    $data = DatabaseNotification::query()->whereMorphedTo('notifiable', $staff)->sole()->data;
+    expect($data['title'])->toBe('OTA booking not saved')
+        ->and($data['body'])->toStartWith('Booking b-1 is still not saved after 30 minutes')
+        ->and(ChannelAlert::query()->count())->toBe(2);
+});
+
 test('a sync error that repeats for one connection is kept once, and another error type is kept too', function () {
     $setup = channelBookingSetup();
     Feature::for($setup['property'])->activate(ChannelManager::class);

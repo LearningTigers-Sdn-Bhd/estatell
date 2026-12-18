@@ -8,6 +8,7 @@ use App\Enums\ChannelAlertEvent;
 use App\Enums\NotificationType;
 use App\Enums\WebhookEvent;
 use App\Models\ChannelAlert;
+use App\Models\ChannelBookingRevision;
 use App\Models\ChannelProperty;
 
 class RecordChannelAlert
@@ -18,7 +19,8 @@ class RecordChannelAlert
      * Keep a problem the provider reported by webhook. The same event for the same revision is kept once while it is
      * open, because the provider repeats `non_acked_booking` until the booking is acknowledged. A problem of one OTA
      * connection is also kept once (see `existing`). A booking that was not saved because its room or rate is not
-     * linked also tells reservation staff (`ChannelBookingNotMatched`), once per alert.
+     * linked, or that is still not saved after 30 minutes (`non_acked_booking`), also tells reservation staff
+     * (`ChannelBookingNotMatched`), once per alert.
      *
      * @param  array<string, mixed>  $payload  The webhook `payload`.
      */
@@ -79,21 +81,37 @@ class RecordChannelAlert
 
     private function notifyNotMatched(ChannelProperty $channelProperty, ChannelAlertEvent $event, ChannelAlert $alert): void
     {
-        if (! in_array($event, [ChannelAlertEvent::BookingUnmappedRoom, ChannelAlertEvent::BookingUnmappedRate], true)) {
+        $body = match ($event) {
+            ChannelAlertEvent::BookingUnmappedRoom => __('Booking :booking has a room that is not linked to your room types. The estatell team can see it too. Enter it by hand if the guest is coming.'),
+            ChannelAlertEvent::BookingUnmappedRate => __('Booking :booking has a rate that is not linked to your rate plans. The estatell team can see it too. Enter it by hand if the guest is coming.'),
+            ChannelAlertEvent::NonAckedBooking => $this->isSaved($channelProperty, $alert) ? null : __('Booking :booking is still not saved after 30 minutes. The estatell team can see it too. Enter it by hand if the guest is coming.'),
+            default => null,
+        };
+
+        if ($body === null) {
             return;
         }
 
         $property = $channelProperty->property;
-        $booking = $alert->external_booking_id ?? __('from an OTA');
 
         ($this->notify)(
             $property,
             NotificationType::ChannelBookingNotMatched,
             __('OTA booking not saved'),
-            $event === ChannelAlertEvent::BookingUnmappedRoom
-                ? __('Booking :booking has a room that is not linked to your room types. The estatell team can see it too. Enter it by hand if the guest is coming.', ['booking' => $booking])
-                : __('Booking :booking has a rate that is not linked to your rate plans. The estatell team can see it too. Enter it by hand if the guest is coming.', ['booking' => $booking]),
+            strtr($body, [':booking' => $alert->external_booking_id ?? __('from an OTA')]),
             route('reservations.index', ['property' => $property->code]),
         );
+    }
+
+    /**
+     * Whether estatell saved the revision and only its acknowledgement is late, so the hotel misses nothing.
+     */
+    private function isSaved(ChannelProperty $channelProperty, ChannelAlert $alert): bool
+    {
+        return $alert->revision_id !== null && ChannelBookingRevision::query()
+            ->where('channel_property_id', $channelProperty->id)
+            ->where('revision_id', $alert->revision_id)
+            ->whereNotNull('processed_at')
+            ->exists();
     }
 }

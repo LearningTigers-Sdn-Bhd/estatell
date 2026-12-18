@@ -103,11 +103,12 @@ A New or Modified revision with `payment_collect` = `ota` (the guest already pai
 | `booking_unmapped_room` | Unmapped room, with **Fix mapping**            |
 | `booking_unmapped_rate` | Unmapped rate, with **Fix mapping**            |
 
-A new unmapped room or rate alert also sends the property's staff with `reservations.manage` an in-app notification, because the booking was not saved.
 | `sync_error` | Sync error on the connection |
 | `rate_error` | Rate error, with the dates |
 | `channel_removal_warning` | Connection will be deleted, with the date |
 | `property_removal_warning` | Property will be deleted, with the date |
+
+A new unmapped room or rate alert also sends the property's staff with `reservations.manage` an in-app notification, because the booking was not saved. So does a new `non_acked_booking` alert (Channex sends it when a booking is not acknowledged 30 minutes after it arrived), unless estatell saved the revision and only its acknowledgement is late (decided 2026-12-18).
 
 estatell also opens **OTA payment not posted** (`ota_payment_not_posted`) itself when an OTA collected payment is refused (see [OTA collected payments](#ota-collected-payments)). It is not tied to a revision, so an admin closes it with **Close**.
 
