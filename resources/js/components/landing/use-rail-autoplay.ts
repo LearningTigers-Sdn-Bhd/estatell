@@ -1,23 +1,118 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import { prefersReducedMotion } from './use-reveal';
 
 const STEP_MS = 4500;
 const HOLD_AFTER_TOUCH_MS = 8000;
 
 /**
- * Plays a horizontal snap row card by card while it can scroll (below `lg`).
- * It waits while the row is off screen, the tab is hidden, the visitor hovers, focuses
- * or swipes it, presses pause, or asks for reduced motion.
+ * Calls `advance` every few seconds while the element can scroll sideways (below `lg`).
+ * It waits while the element is off screen, the tab is hidden, the visitor hovers, focuses
+ * or swipes it, presses pause, or asks for reduced motion. Call `hold` after a manual move.
  */
+export function useAutoplay(
+    targetRef: RefObject<HTMLElement | null>,
+    advance: () => void,
+) {
+    const [paused, setPaused] = useState(false);
+    const [reducedMotion, setReducedMotion] = useState(true);
+    const advanceRef = useRef(advance);
+    const visibleRef = useRef(false);
+    const hoverRef = useRef(false);
+    const holdUntilRef = useRef(0);
+
+    useEffect(() => {
+        advanceRef.current = advance;
+    });
+
+    function hold() {
+        holdUntilRef.current = Date.now() + HOLD_AFTER_TOUCH_MS;
+    }
+
+    useEffect(() => {
+        const target = targetRef.current;
+        const media = window.matchMedia('(prefers-reduced-motion: reduce)');
+        const syncMotion = () => setReducedMotion(media.matches);
+        syncMotion();
+        media.addEventListener('change', syncMotion);
+
+        if (!target) {
+            return () => media.removeEventListener('change', syncMotion);
+        }
+
+        const observer = new IntersectionObserver(
+            ([entry]) => (visibleRef.current = entry.isIntersecting),
+            { threshold: 0.5 },
+        );
+        observer.observe(target);
+
+        const touch = () =>
+            (holdUntilRef.current = Date.now() + HOLD_AFTER_TOUCH_MS);
+        const enter = () => (hoverRef.current = true);
+        const leave = () => (hoverRef.current = false);
+        const mouseEnter = (event: PointerEvent) =>
+            event.pointerType === 'mouse' && enter();
+        const mouseLeave = (event: PointerEvent) =>
+            event.pointerType === 'mouse' && leave();
+
+        target.addEventListener('pointerdown', touch);
+        target.addEventListener('touchstart', touch, { passive: true });
+        target.addEventListener('wheel', touch, { passive: true });
+        target.addEventListener('pointerenter', mouseEnter);
+        target.addEventListener('pointerleave', mouseLeave);
+        target.addEventListener('focusin', enter);
+        target.addEventListener('focusout', leave);
+
+        return () => {
+            media.removeEventListener('change', syncMotion);
+            observer.disconnect();
+            target.removeEventListener('pointerdown', touch);
+            target.removeEventListener('touchstart', touch);
+            target.removeEventListener('wheel', touch);
+            target.removeEventListener('pointerenter', mouseEnter);
+            target.removeEventListener('pointerleave', mouseLeave);
+            target.removeEventListener('focusin', enter);
+            target.removeEventListener('focusout', leave);
+        };
+    }, [targetRef]);
+
+    useEffect(() => {
+        if (paused || reducedMotion) {
+            return;
+        }
+
+        const timer = window.setInterval(() => {
+            const target = targetRef.current;
+
+            if (
+                !target ||
+                target.scrollWidth <= target.clientWidth ||
+                !visibleRef.current ||
+                document.hidden ||
+                hoverRef.current ||
+                Date.now() < holdUntilRef.current
+            ) {
+                return;
+            }
+
+            advanceRef.current();
+        }, STEP_MS);
+
+        return () => window.clearInterval(timer);
+    }, [paused, reducedMotion, targetRef]);
+
+    return {
+        paused,
+        reducedMotion,
+        hold,
+        togglePaused: () => setPaused((value) => !value),
+    };
+}
+
+/** A horizontal snap row of cards that plays card by card with `useAutoplay`. */
 export function useRailAutoplay(count: number) {
     const railRef = useRef<HTMLDivElement>(null);
     const [current, setCurrent] = useState(0);
-    const [paused, setPaused] = useState(false);
-    const [reducedMotion, setReducedMotion] = useState(true);
     const currentRef = useRef(0);
-    const visibleRef = useRef(false);
-    const holdRef = useRef(false);
-    const holdUntilRef = useRef(0);
 
     function offsets(rail: HTMLDivElement): number[] {
         const cards = Array.from(rail.children) as HTMLElement[];
@@ -40,6 +135,11 @@ export function useRailAutoplay(count: number) {
         });
     }
 
+    const { paused, reducedMotion, hold, togglePaused } = useAutoplay(
+        railRef,
+        () => go((currentRef.current + 1) % count),
+    );
+
     function followScroll() {
         const rail = railRef.current;
 
@@ -61,81 +161,9 @@ export function useRailAutoplay(count: number) {
     }
 
     function select(index: number) {
-        holdUntilRef.current = Date.now() + HOLD_AFTER_TOUCH_MS;
+        hold();
         go(index);
     }
-
-    useEffect(() => {
-        const rail = railRef.current;
-        const media = window.matchMedia('(prefers-reduced-motion: reduce)');
-        const syncMotion = () => setReducedMotion(media.matches);
-        syncMotion();
-        media.addEventListener('change', syncMotion);
-
-        if (!rail) {
-            return () => media.removeEventListener('change', syncMotion);
-        }
-
-        const observer = new IntersectionObserver(
-            ([entry]) => (visibleRef.current = entry.isIntersecting),
-            { threshold: 0.5 },
-        );
-        observer.observe(rail);
-
-        const touch = () =>
-            (holdUntilRef.current = Date.now() + HOLD_AFTER_TOUCH_MS);
-        const hold = () => (holdRef.current = true);
-        const release = () => (holdRef.current = false);
-        const mouseEnter = (event: PointerEvent) =>
-            event.pointerType === 'mouse' && hold();
-        const mouseLeave = (event: PointerEvent) =>
-            event.pointerType === 'mouse' && release();
-
-        rail.addEventListener('pointerdown', touch);
-        rail.addEventListener('touchstart', touch, { passive: true });
-        rail.addEventListener('wheel', touch, { passive: true });
-        rail.addEventListener('pointerenter', mouseEnter);
-        rail.addEventListener('pointerleave', mouseLeave);
-        rail.addEventListener('focusin', hold);
-        rail.addEventListener('focusout', release);
-
-        return () => {
-            media.removeEventListener('change', syncMotion);
-            observer.disconnect();
-            rail.removeEventListener('pointerdown', touch);
-            rail.removeEventListener('touchstart', touch);
-            rail.removeEventListener('wheel', touch);
-            rail.removeEventListener('pointerenter', mouseEnter);
-            rail.removeEventListener('pointerleave', mouseLeave);
-            rail.removeEventListener('focusin', hold);
-            rail.removeEventListener('focusout', release);
-        };
-    }, []);
-
-    useEffect(() => {
-        if (paused || reducedMotion) {
-            return;
-        }
-
-        const timer = window.setInterval(() => {
-            const rail = railRef.current;
-
-            if (
-                !rail ||
-                rail.scrollWidth <= rail.clientWidth ||
-                !visibleRef.current ||
-                document.hidden ||
-                holdRef.current ||
-                Date.now() < holdUntilRef.current
-            ) {
-                return;
-            }
-
-            go((currentRef.current + 1) % count);
-        }, STEP_MS);
-
-        return () => window.clearInterval(timer);
-    }, [paused, reducedMotion, count]);
 
     return {
         railRef,
@@ -144,6 +172,6 @@ export function useRailAutoplay(count: number) {
         reducedMotion,
         followScroll,
         select,
-        togglePaused: () => setPaused((value) => !value),
+        togglePaused,
     };
 }

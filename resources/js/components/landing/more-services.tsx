@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react';
 import { menuIcons } from './menu-icons';
 import {
     menuGroups,
@@ -8,6 +8,7 @@ import {
     type Service,
 } from './services';
 import { Container } from './ui';
+import { useAutoplay } from './use-rail-autoplay';
 import {
     prefersReducedMotion,
     slideBookingsIn,
@@ -70,6 +71,16 @@ export function MoreServices({ service }: { service: Service }) {
         slideBookingsIn(track.children[next], step);
     };
 
+    const { paused, reducedMotion, hold, togglePaused } = useAutoplay(
+        trackRef,
+        () => move(1),
+    );
+
+    const moveByHand = (step: 1 | -1) => {
+        hold();
+        move(step);
+    };
+
     const followScroll = () => {
         const track = trackRef.current;
         const distance = track ? track.scrollWidth - track.clientWidth : 0;
@@ -90,7 +101,7 @@ export function MoreServices({ service }: { service: Service }) {
     return (
         <section
             aria-labelledby="more-heading"
-            className="dark bg-services py-12 text-foreground sm:py-16 lg:py-18"
+            className="dark bg-services py-16 text-foreground sm:py-20 lg:py-28"
         >
             <Container>
                 <h2
@@ -104,18 +115,49 @@ export function MoreServices({ service }: { service: Service }) {
                     <button
                         type="button"
                         aria-label="Previous group"
-                        onClick={() => move(-1)}
+                        onClick={() => moveByHand(-1)}
                         className={pagerButton}
                     >
                         <ChevronLeft className="size-5" aria-hidden="true" />
                     </button>
-                    <p aria-live="polite" className="text-lg font-medium">
-                        {menuGroups[current].label}
-                    </p>
+                    <div className="flex items-center gap-1">
+                        <p
+                            aria-live={
+                                paused || reducedMotion ? 'polite' : 'off'
+                            }
+                            className="text-lg font-medium"
+                        >
+                            {menuGroups[current].label}
+                        </p>
+                        {!reducedMotion && (
+                            <button
+                                type="button"
+                                onClick={togglePaused}
+                                aria-label={
+                                    paused
+                                        ? 'Play service groups'
+                                        : 'Pause service groups'
+                                }
+                                className="inline-flex size-11 items-center justify-center text-foreground/70 hover:text-foreground"
+                            >
+                                {paused ? (
+                                    <Play
+                                        className="size-4"
+                                        aria-hidden="true"
+                                    />
+                                ) : (
+                                    <Pause
+                                        className="size-4"
+                                        aria-hidden="true"
+                                    />
+                                )}
+                            </button>
+                        )}
+                    </div>
                     <button
                         type="button"
                         aria-label="Next group"
-                        onClick={() => move(1)}
+                        onClick={() => moveByHand(1)}
                         className={pagerButton}
                     >
                         <ChevronRight className="size-5" aria-hidden="true" />
