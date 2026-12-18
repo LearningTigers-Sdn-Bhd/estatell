@@ -131,7 +131,9 @@
             "dorm bed booking system",
             "hostel channel manager",
             "PMS for dormitory",
-            "dormitory management system"
+            "dormitory management system",
+            "PMS for hostels",
+            "PMS for dorm"
         ],
         "headline": ["Built for", "hostels"],
         "blurb": "Dorm beds and private rooms in one system.",
