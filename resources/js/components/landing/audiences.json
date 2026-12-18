@@ -1,6 +1,6 @@
 [
     {
-        "slug": "boutique-hotels",
+        "slug": "boutique-hotels-pms",
         "menu": { "icon": "Hotel", "line": "More time for every guest." },
         "name": "Boutique hotels",
         "metaTitle": "Hotel PMS for Boutique Hotels in Malaysia",
@@ -16,7 +16,7 @@
         "answer": "Estatell gives a boutique hotel one system for bookings, the front desk, OTAs and guest messages. The routine work runs by itself, so your team has time for the guests.",
         "visual": {
             "type": "photo",
-            "src": "/images/landing/for-boutique-hotels.webp",
+            "src": "/images/landing/for-boutique-hotels-pms.webp",
             "alt": "A hotel suite with armchairs, warm lamps and glass doors to a balcony over trees.",
             "width": 1374,
             "height": 1145
@@ -120,7 +120,7 @@
         ]
     },
     {
-        "slug": "hostels",
+        "slug": "hostels-pms",
         "menu": { "icon": "BedDouble", "line": "Beds and rooms, one system." },
         "name": "Hostels",
         "metaTitle": "Hostel PMS Malaysia: Sell Dorm Beds and Private Rooms",
@@ -129,14 +129,16 @@
             "hostel PMS",
             "hostel management software Malaysia",
             "dorm bed booking system",
-            "hostel channel manager"
+            "hostel channel manager",
+            "PMS for dormitory",
+            "dormitory management system"
         ],
         "headline": ["Built for", "hostels"],
         "blurb": "Dorm beds and private rooms in one system.",
         "answer": "Estatell sells dorm beds one by one, next to your private rooms. Each bed has its own price and availability, on your website and on your OTAs.",
         "visual": {
             "type": "photo",
-            "src": "/images/landing/for-hostels.webp",
+            "src": "/images/landing/for-hostels-pms.webp",
             "alt": "A black metal bunk bed with folded towels beside a tall window.",
             "width": 1374,
             "height": 1145
@@ -222,7 +224,7 @@
         ]
     },
     {
-        "slug": "capsule-hotels",
+        "slug": "capsule-hotels-pms",
         "menu": { "icon": "Boxes", "line": "Every capsule, every hour." },
         "name": "Capsule hotels",
         "metaTitle": "Capsule Hotel PMS Malaysia: Sell Pods and Check In Late Arrivals",
@@ -238,7 +240,7 @@
         "answer": "Estatell sells each capsule as a bed, with its own price and availability. Late arrivals check in at a kiosk and collect their key, so a small team can cover the night.",
         "visual": {
             "type": "photo",
-            "src": "/images/landing/for-capsule-hotels.webp",
+            "src": "/images/landing/for-capsule-hotels-pms.webp",
             "alt": "Rows of lit capsule beds, each with a folded blanket.",
             "width": 1374,
             "height": 1145
@@ -335,7 +337,7 @@
         ]
     },
     {
-        "slug": "lodges",
+        "slug": "lodges-pms",
         "menu": { "icon": "TreePine", "line": "Packages, meals and pickups." },
         "name": "Lodges",
         "metaTitle": "Lodge PMS Malaysia: Packages, Meals and Transfers",
@@ -344,14 +346,15 @@
             "lodge PMS",
             "lodge management software Malaysia",
             "jungle lodge booking system",
-            "eco lodge PMS"
+            "eco lodge PMS",
+            "PMS for lodges"
         ],
         "headline": ["Built for", "lodges"],
         "blurb": "Packages, meals and pickups in one place.",
         "answer": "Estatell sells a lodge stay as one package: the room, meals, transfers and activities at one price. Your team sees who arrives on which pickup and how many guests eat at each meal.",
         "visual": {
             "type": "photo",
-            "src": "/images/landing/for-lodges.webp",
+            "src": "/images/landing/for-lodges-pms.webp",
             "alt": "Wooden cabins with porches among tall trees.",
             "width": 1374,
             "height": 1145
@@ -431,7 +434,7 @@
         ]
     },
     {
-        "slug": "budget-hotels",
+        "slug": "budget-hotels-pms",
         "menu": { "icon": "Building2", "line": "A small team, a full house." },
         "name": "Budget hotels",
         "metaTitle": "Budget Hotel PMS Malaysia: Run a Small Hotel With a Small Team",
@@ -447,7 +450,7 @@
         "answer": "Estatell runs a budget hotel in one system, priced by the number of rooms you have. OTAs stay in sync, guests can check in on their phone, and e-invoices go to LHDN without extra work.",
         "visual": {
             "type": "photo",
-            "src": "/images/landing/for-budget-hotels.webp",
+            "src": "/images/landing/for-budget-hotels-pms.webp",
             "alt": "A two-storey motel with white stairs and cars parked in front.",
             "width": 1374,
             "height": 1145
