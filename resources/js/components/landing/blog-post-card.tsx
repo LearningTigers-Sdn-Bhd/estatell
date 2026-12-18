@@ -60,7 +60,7 @@ export function BlogPostCard({
                 )}
             </div>
             <p className="flex items-baseline justify-between gap-4 text-xs">
-                <span className="font-semibold tracking-widest text-primary uppercase">
+                <span className="font-semibold tracking-widest text-primary uppercase dark:text-chart-1">
                     {post.category?.name}
                 </span>
                 <time
