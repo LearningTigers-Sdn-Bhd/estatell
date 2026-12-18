@@ -220,7 +220,7 @@ export function AudiencePage({ audience }: { audience: Audience }) {
 
                 <section
                     aria-labelledby="day-heading"
-                    className={`dark bg-background text-foreground ${pad}`}
+                    className="dark bg-background py-16 text-foreground sm:py-20 lg:py-28"
                 >
                     <Container>
                         <h2
