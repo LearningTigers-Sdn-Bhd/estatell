@@ -119,6 +119,7 @@ class CreateReservation
                 $reservation->forceFill([
                     'property_id' => $property->id,
                     'booking_source_id' => $data->bookingSource->id,
+                    'ota_commission' => $data->otaCommission,
                     'sales_person_id' => $data->salesPersonId,
                     'market_segment_id' => $data->marketSegmentId,
                     'reference' => ($this->nextDocumentNumber)($property, DocumentType::Reservation)->reference,

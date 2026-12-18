@@ -14,6 +14,7 @@ use App\Actions\Reservations\ChangeNightPrice;
 use App\Actions\Reservations\ChangeUnitParty;
 use App\Actions\Reservations\CreateReservation;
 use App\Actions\Reservations\EnsureOtaBookingSource;
+use App\Actions\Reservations\UpdateReservationOtaCommission;
 use App\Data\Reservations\NewReservationData;
 use App\Data\Reservations\NewUnitData;
 use App\Enums\ChannelAlertEvent;
@@ -69,6 +70,7 @@ class IngestChannelBooking
         private ChangeUnitParty $changeUnitParty,
         private RecordChannelAlert $recordChannelAlert,
         private NotifyConnectionProblem $notifyConnectionProblem,
+        private UpdateReservationOtaCommission $updateReservationOtaCommission,
     ) {}
 
     /**
@@ -164,6 +166,7 @@ class IngestChannelBooking
             $reservation = $existing === null
                 ? $this->create($actor, $property, $payload, $lines, $channel, $otaName, $this->unmappedRates->note($revision->channelProperty, $payload, $channelName))
                 : $this->modify($actor, $existing, $lines, $this->mapper->rooms($revision->channelProperty, $payload), $channelName);
+            ($this->updateReservationOtaCommission)($actor, $reservation, $this->mapper->otaCommission($payload));
             ($this->postOtaCollectedPayment)($actor, $reservation, $revision);
         }
 
@@ -212,12 +215,13 @@ class IngestChannelBooking
     private function create(User $actor, Property $property, array $payload, array $lines, OtaChannel $channel, string $otaName, ?string $unmappedRateNote = null): Reservation
     {
         $booker = $this->resolveGuest($actor, $property, $payload);
-        $notes = implode("\n\n", array_filter([trim((string) ($payload['notes'] ?? '')), $unmappedRateNote], filled(...)));
+        $notes = implode("\n\n", array_filter([trim((string) ($payload['notes'] ?? '')), $this->mapper->servicesNote($payload, $channel->name), $unmappedRateNote], filled(...)));
         $result = ($this->createReservation)($actor, $property, new NewReservationData(
             bookerGuestId: $booker->id,
             bookingSource: ($this->ensureOtaBookingSource)($property, $channel, $otaName),
             units: $lines,
             externalReference: filled($payload['unique_id'] ?? null) ? (string) $payload['unique_id'] : null,
+            otaCommission: $this->mapper->otaCommission($payload),
             notes: $notes === '' ? null : mb_substr($notes, 0, 2000),
         ), fromChannel: true);
 

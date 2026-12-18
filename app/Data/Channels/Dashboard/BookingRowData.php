@@ -13,6 +13,8 @@ class BookingRowData extends Data
     /**
      * @param  list<BookingRoomData>  $rooms
      * @param  list<BookingRevisionData>  $revisions
+     * @param  list<BookingServiceData>  $services
+     * @param  list<BookingTaxData>  $taxes
      */
     public function __construct(
         public int $id,
@@ -27,6 +29,8 @@ class BookingRowData extends Data
         public ?string $amount,
         public ?string $currency,
         public ?string $collectedBy,
+        public ?string $otaCommission,
+        public ?string $arrivalTime,
         public ?string $reservationReference,
         public ?string $reservationUrl,
         public string $receivedAt,
@@ -34,5 +38,7 @@ class BookingRowData extends Data
         public bool $retry,
         public array $rooms,
         public array $revisions,
+        public array $services,
+        public array $taxes,
     ) {}
 }

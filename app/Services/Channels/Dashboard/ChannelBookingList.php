@@ -5,12 +5,15 @@ namespace App\Services\Channels\Dashboard;
 use App\Data\Channels\Dashboard\BookingRevisionData;
 use App\Data\Channels\Dashboard\BookingRoomData;
 use App\Data\Channels\Dashboard\BookingRowData;
+use App\Data\Channels\Dashboard\BookingServiceData;
+use App\Data\Channels\Dashboard\BookingTaxData;
 use App\Data\Shared\BadgeData;
 use App\Enums\RevisionKind;
 use App\Enums\Tone;
 use App\Models\ChannelBookingRevision;
 use App\Models\ChannelRatePlanMapping;
 use App\Models\Property;
+use App\Services\Channels\ChannelRevisionMapper;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
@@ -25,7 +28,7 @@ class ChannelBookingList
     /** Bookings on one page. */
     private const PER_PAGE = 25;
 
-    public function __construct(private ChannelNames $names) {}
+    public function __construct(private ChannelNames $names, private ChannelRevisionMapper $mapper) {}
 
     /**
      * @param  array{search: string, status: string, channel: string}  $filters
@@ -172,6 +175,8 @@ class ChannelBookingList
                 'property' => __('The hotel'),
                 default => null,
             },
+            otaCommission: $this->mapper->otaCommission($payload),
+            arrivalTime: $this->mapper->arrivalTime($payload),
             reservationReference: $revision->reservation?->reference,
             reservationUrl: $withLinks && $revision->reservation !== null ? route('reservations.show', [$property, $revision->reservation], absolute: false) : null,
             receivedAt: $revision->created_at->toIso8601String(),
@@ -181,6 +186,8 @@ class ChannelBookingList
             revisions: array_values($revisions->get("{$revision->channel_property_id}:{$revision->external_booking_id}", collect())
                 ->map(fn (ChannelBookingRevision $item): BookingRevisionData => new BookingRevisionData($item->id, BadgeData::fromRevisionKind($item->kind), $item->created_at->toIso8601String(), $item->processed_at !== null))
                 ->all()),
+            services: array_map(fn (array $service): BookingServiceData => new BookingServiceData(...$service), $this->mapper->services($payload)),
+            taxes: array_map(fn (array $tax): BookingTaxData => new BookingTaxData(...$tax), $this->mapper->taxes($payload)),
         );
     }
 

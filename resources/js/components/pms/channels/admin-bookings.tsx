@@ -332,6 +332,9 @@ function BookingPanel({ row }: { row: Row }) {
                                     ? formatDate(row.departure)
                                     : '—'}
                             </Line>
+                            <Line label="Arrival time">
+                                {row.arrivalTime ?? 'N/A'}
+                            </Line>
                             <Line label="Nights">{nights(row) ?? '—'}</Line>
                             <Line label="Rooms">{row.rooms.length}</Line>
                             <Line label="Occupancy">
@@ -386,12 +389,62 @@ function BookingPanel({ row }: { row: Row }) {
                         ))}
                     </Section>
 
+                    {row.services.length > 0 && (
+                        <Section title="Add-ons">
+                            <Details>
+                                {row.services.map((service, position) => (
+                                    <Line key={position} label={service.name}>
+                                        {[
+                                            service.persons !== null &&
+                                                `${service.persons} ${service.persons === 1 ? 'person' : 'persons'}`,
+                                            service.nights !== null &&
+                                                `${service.nights} ${service.nights === 1 ? 'night' : 'nights'}`,
+                                            service.total !== null &&
+                                                money({
+                                                    amount: service.total,
+                                                    currency: row.currency,
+                                                }),
+                                        ]
+                                            .filter(Boolean)
+                                            .join(' · ')}
+                                    </Line>
+                                ))}
+                            </Details>
+                        </Section>
+                    )}
+
                     <Section title="Payment">
                         <Details>
                             <Line label="Total">{money(row)}</Line>
                             <Line label="Paid to">
                                 {row.collectedBy ?? '—'}
                             </Line>
+                            <Line label="OTA commission">
+                                {row.otaCommission === null
+                                    ? '—'
+                                    : money({
+                                          amount: row.otaCommission,
+                                          currency: row.currency,
+                                      })}
+                            </Line>
+                            {row.taxes.map((tax, position) => (
+                                <Line key={position} label={tax.name}>
+                                    {[
+                                        tax.total !== null &&
+                                            money({
+                                                amount: tax.total,
+                                                currency: row.currency,
+                                            }),
+                                        tax.collectedByOta
+                                            ? 'collected by the OTA'
+                                            : tax.included
+                                              ? 'included'
+                                              : 'not included, says the OTA',
+                                    ]
+                                        .filter(Boolean)
+                                        .join(' · ')}
+                                </Line>
+                            ))}
                         </Details>
                     </Section>
                 </TabsContent>

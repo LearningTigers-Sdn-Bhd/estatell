@@ -82,6 +82,17 @@ Agoda Dynamic Rates (ADR) creates its own rate plan, named "Automatic offer repl
 - A refusal that estatell cannot skip fails the revision with its code, for example a date change that needs a business date (`no_business_date`), or a closed reservation.
 - A room of a dorm booking is one bed per guest (BedAsUnit, changed 2026-11-25): `ChannelRevisionMapper::rooms()` splits a dorm room with N adults and children into N rooms of one adult, each with an equal share of the room amount and of each night's price (a cent more on the first beds) and one guest name. Infants take no bed. A room of one guest is unchanged. New bookings, Modified matching and the OTA payment shares all read the split list, so a bed keeps its place across revisions. Before this, a room with 3 guests took one bed at the price of three (staging, `OFL-DORMMULTI-084116`). A revision for an unmapped room fails and alerts.
 
+## Booking details kept
+
+Decided 2026-12-18. Checked on the local copy of live data: Booking.com sends `ota_commission` on every booking (MYR 30.98 on MYR 223.08) and a "VAT (8%)" tax on each room; Agoda, Trip.com and Tiket.com send neither; no booking had add-ons or an arrival time.
+
+| Channex field                           | In estatell                                                                                                                                                                                                                                                                                  |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ota_commission`                        | `reservations.ota_commission`, set on a new booking and kept current by every Modified revision (`UpdateReservationOtaCommission`, logged). Shown on the reservation and the Channel Manager booking panel. 0 or missing is null. Owner statements still use the booking source's percentage |
+| `arrival_hour`                          | The arrival time of each new unit. Without it, the property's check-in time as before                                                                                                                                                                                                        |
+| `services`, and `services` on a room    | Listed in the notes of a new booking ("Add-ons booked on Booking.com: Breakfast (2 persons, 1 night) MYR 20.00") and on the booking panel. Never charged: the OTA's amount already carries them                                                                                              |
+| `taxes` and `collected_taxes` on a room | Shown on the booking panel only. estatell works out its own taxes                                                                                                                                                                                                                            |
+
 ## OTA collected payments
 
 A New or Modified revision with `payment_collect` = `ota` (the guest already paid the OTA) posts the money to the folio through `PostOtaCollectedPayment`, inside the save. `payment_collect` = `property` or no value posts nothing. `payment_type` and the virtual card never decide whether to post or how much (decided 2026-10-28).

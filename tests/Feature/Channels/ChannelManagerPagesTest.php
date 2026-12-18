@@ -191,6 +191,23 @@ test('a booking is one row with its newest message, and links to the reservation
             ->has('bookings.data.0.revisions', 2));
 });
 
+test('a booking shows the OTA commission, arrival time, add-ons and taxes it was sent with', function () {
+    $setup = channelManagerSetup();
+    storeChannelRevision($setup, [
+        'ota_commission' => '30.98',
+        'arrival_hour' => '14:00',
+        'services' => [['name' => 'Parking', 'persons' => 1, 'nights' => 2, 'total_price' => '20.00']],
+        'rooms' => [channelRevisionRoom(['taxes' => [['name' => 'VAT (8%)', 'total_price' => '16.52', 'is_inclusive' => false, 'type' => 'tax']]])],
+    ]);
+
+    $this->actingAs(User::factory()->admin()->create())->get(route('admin.channel-manager.bookings'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('bookings.data.0.otaCommission', '30.98')
+            ->where('bookings.data.0.arrivalTime', '14:00')
+            ->where('bookings.data.0.services.0', ['name' => 'Parking', 'persons' => 1, 'nights' => 2, 'total' => '20.00'])
+            ->where('bookings.data.0.taxes.0', ['name' => 'VAT (8%)', 'total' => '16.52', 'included' => false, 'collectedByOta' => false]));
+});
+
 test('a booking that is not saved shows to admins with Retry, and not to the hotel', function () {
     $setup = channelManagerSetup();
     storeChannelRevision($setup)->update(['error' => 'No rate plan']);

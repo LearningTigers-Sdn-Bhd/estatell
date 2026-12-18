@@ -77,6 +77,35 @@ test('a booking is matched to its channel by name, or by Channex code when the n
     'neither' => ['Traveloka', 'Booking.com', 'other'],
 ]);
 
+test('a new booking keeps the OTA commission and arrival time, and lists its add-ons in the notes without charging them', function () {
+    $setup = channelBookingSetup();
+    fakeChannexAck();
+
+    ingest($setup, [
+        'ota_commission' => '27.80',
+        'arrival_hour' => '9:30',
+        'services' => [['type' => 'Breakfast', 'name' => 'Breakfast', 'persons' => 2, 'nights' => 1, 'price_mode' => 'Per person per night', 'price_per_unit' => '10.00', 'total_price' => '20.00']],
+    ]);
+
+    $reservation = Reservation::query()->with('units.addOns')->sole();
+    expect($reservation->ota_commission)->toBe('27.80')
+        ->and($reservation->units[0]->arrival_time)->toStartWith('09:30')
+        ->and($reservation->notes)->toContain('Add-ons booked on Booking.com: Breakfast (2 persons, 1 night) MYR 20.00')
+        ->and($reservation->units[0]->addOns)->toBeEmpty();
+});
+
+test('a modified booking updates the OTA commission, and a booking without one keeps none', function () {
+    $setup = channelBookingSetup();
+    fakeChannexAck();
+    ingest($setup);
+    expect(Reservation::query()->sole()->ota_commission)->toBeNull();
+
+    ingest($setup, ['status' => 'modified', 'ota_commission' => '30.98']);
+
+    expect(Reservation::query()->sole()->ota_commission)->toBe('30.98')
+        ->and(Activity::query()->where('event', 'reservation.ota_commission_updated')->count())->toBe(1);
+});
+
 test('one booking with two rooms is one reservation with two units', function () {
     $setup = channelBookingSetup();
     fakeChannexAck();
