@@ -1,6 +1,7 @@
 import { Link } from '@inertiajs/react';
 import { ArrowLeft } from 'lucide-react';
 import { category as categoryRoute, index, show } from '@/routes/blog';
+import { BlogPostCard } from './blog-post-card';
 import { BrandGrid } from './brand-grid';
 import { Closing } from './closing';
 import { Navbar } from './navbar';
@@ -71,10 +72,54 @@ function Contents({ post }: { post: App.Data.Platform.BlogPostPageData }) {
     );
 }
 
+/** Up to three posts to read next, picked on the server. With none, there is no section. */
+function KeepReading({
+    posts,
+}: {
+    posts: App.Data.Platform.BlogPostCardData[];
+}) {
+    if (posts.length === 0) {
+        return null;
+    }
+
+    return (
+        <section
+            aria-labelledby="keep-reading"
+            className="border-t border-border py-12 sm:py-20"
+        >
+            <Container>
+                <div className="flex items-center justify-between gap-4">
+                    <h2
+                        id="keep-reading"
+                        className="text-3xl leading-none font-medium tracking-tighter sm:text-4xl"
+                    >
+                        Keep reading
+                    </h2>
+                    <Link
+                        href={index()}
+                        className="inline-flex min-h-11 shrink-0 items-center text-sm font-medium text-foreground/70 transition-colors hover:text-foreground motion-reduce:transition-none"
+                    >
+                        All posts
+                    </Link>
+                </div>
+                <ul className="mt-8 grid gap-x-8 gap-y-12 sm:mt-10 md:grid-cols-3">
+                    {posts.map((post) => (
+                        <li key={post.slug}>
+                            <BlogPostCard post={post} compact />
+                        </li>
+                    ))}
+                </ul>
+            </Container>
+        </section>
+    );
+}
+
 export function BlogPostPage({
     post,
+    related,
 }: {
     post: App.Data.Platform.BlogPostPageData;
+    related: App.Data.Platform.BlogPostCardData[];
 }) {
     const siteUrl = useSiteUrl();
     const path = show.url(post.slug);
@@ -172,6 +217,8 @@ export function BlogPostPage({
                         />
                     </article>
                 </Container>
+
+                <KeepReading posts={related} />
 
                 <Closing />
             </main>
