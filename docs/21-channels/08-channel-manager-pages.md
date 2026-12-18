@@ -29,14 +29,14 @@ Both have the tabs **Overview**, **Inventory**, **Bookings**, **Channels** and *
 
 The admin pages copy the channel manager's own screens, so the team finds things where it already knows them (decided 2026-12-18). Only these five pages; the rest of admin keeps the estatell look. No page shows Channex's name or logo.
 
-| Part      | Where                                                                                                                                               |
-| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Frame     | The tabs on the left of one bar, the property picker on its right. No page title                                                                    |
-| Dashboard | Booking sources and Properties on the left, Live feed events on the right                                                                           |
-| Inventory | Show, Rooms filter and Rates filter in the toolbar; Check again and **Actions** (Show logs, Full sync) on the right; the dates in the grid's corner |
-| Bookings  | Search, then **Advanced search** (status, channel) and **Refresh**                                                                                  |
-| Channels  | Search, then **Refresh** and **Create** (needs a property)                                                                                          |
-| Activity  | The filter on the left, **Refresh** on the right                                                                                                    |
+| Part      | Where                                                                                                                                                                                           |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Frame     | The tabs on the left of one bar, the property picker on its right. No page title                                                                                                                |
+| Dashboard | Booking sources and Properties on the left, Live feed events on the right                                                                                                                       |
+| Inventory | Show, Rooms filter and Rates filter in the toolbar; Check again and **Actions** (Show logs, Full sync) on the right; the dates in the grid's corner. The date columns stretch to fill the width |
+| Bookings  | Search, then **Advanced search** (status, channel) and **Refresh**                                                                                                                              |
+| Channels  | Search, then **Refresh** and **Create** (needs a property)                                                                                                                                      |
+| Activity  | The filter on the left, **Refresh** on the right                                                                                                                                                |
 
 Full sync re-sends everything for the property, so it reaches every channel of it, not only the one in the row. View logs opens Activity for the property until channel logs are built.
 

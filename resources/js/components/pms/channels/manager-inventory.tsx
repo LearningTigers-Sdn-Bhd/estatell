@@ -7,7 +7,7 @@ import {
     RefreshCw,
     TriangleAlert,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { DatePicker } from '@/components/pms/date-picker';
 import { EmptyState } from '@/components/pms/empty-state';
@@ -30,6 +30,43 @@ type Row = GridRow & { room: Room; plan: Plan | null };
 
 /** What the admin grid shows, as the channel manager's Show menu: everything, free rooms only, or rooms and prices. */
 type View = 'all' | 'availability' | 'rates';
+
+/** The label column and the narrowest date column, in pixels. */
+const LABEL_WIDTH = 240;
+const MIN_COLUMN_WIDTH = 80;
+
+/**
+ * The date column width that fills the box's width, as the channel manager's grid does, and never under the minimum.
+ * The grid scrolls sideways once the dates no longer fit.
+ */
+function useFillingColumnWidth(enabled: boolean, count: number) {
+    const ref = useRef<HTMLDivElement>(null);
+    const [width, setWidth] = useState(MIN_COLUMN_WIDTH);
+
+    useEffect(() => {
+        const box = ref.current;
+
+        if (!enabled || box === null || count === 0) {
+            return;
+        }
+
+        const measure = () =>
+            setWidth(
+                Math.max(
+                    MIN_COLUMN_WIDTH,
+                    Math.floor((box.clientWidth - LABEL_WIDTH - 2) / count),
+                ),
+            );
+        const observer = new ResizeObserver(measure);
+
+        measure();
+        observer.observe(box);
+
+        return () => observer.disconnect();
+    }, [enabled, count]);
+
+    return { ref, width: enabled ? width : MIN_COLUMN_WIDTH };
+}
 
 const VIEWS = [
     { value: 'all', label: 'All restrictions' },
@@ -96,6 +133,7 @@ export function ManagerInventory({
     const [roomId, setRoomId] = useState('');
     const [planName, setPlanName] = useState('');
     const [view, setView] = useState<View>('all');
+    const filling = useFillingColumnWidth(admin, grid.dates.length);
     const planNames = useMemo(
         () =>
             [
@@ -273,138 +311,144 @@ export function ManagerInventory({
                 </div>
             )}
 
-            <DateGrid
-                aria-label="Inventory on the channels"
-                rows={rows}
-                columns={columns}
-                labelWidth={240}
-                columnWidth={80}
-                rowHeight={44}
-                stickyGroups
-                renderCorner={
-                    admin
-                        ? () => (
-                              <span className="flex size-full items-center justify-between gap-1 px-1">
-                                  <Button
-                                      variant="ghost"
-                                      size="icon-sm"
-                                      aria-label="Earlier dates"
-                                      disabled={grid.from <= today}
-                                      onClick={() =>
-                                          onDateChange(shiftDay(grid.from, -14))
-                                      }
-                                  >
-                                      <ArrowLeft />
-                                  </Button>
-                                  <div className="w-36">
-                                      <DatePicker
-                                          value={grid.from}
-                                          min={today}
-                                          onChange={(date) =>
-                                              onDateChange(date || today)
+            <div ref={filling.ref} className="min-w-0">
+                <DateGrid
+                    aria-label="Inventory on the channels"
+                    rows={rows}
+                    columns={columns}
+                    labelWidth={LABEL_WIDTH}
+                    columnWidth={filling.width}
+                    rowHeight={44}
+                    stickyGroups
+                    renderCorner={
+                        admin
+                            ? () => (
+                                  <span className="flex size-full items-center justify-between gap-1 px-1">
+                                      <Button
+                                          variant="ghost"
+                                          size="icon-sm"
+                                          aria-label="Earlier dates"
+                                          disabled={grid.from <= today}
+                                          onClick={() =>
+                                              onDateChange(
+                                                  shiftDay(grid.from, -14),
+                                              )
                                           }
-                                      />
-                                  </div>
-                                  <Button
-                                      variant="ghost"
-                                      size="icon-sm"
-                                      aria-label="Later dates"
-                                      onClick={() =>
-                                          onDateChange(shiftDay(grid.from, 14))
-                                      }
-                                  >
-                                      <ArrowRight />
-                                  </Button>
-                              </span>
-                          )
-                        : undefined
-                }
-                renderLabel={(row) =>
-                    row.plan === null ? (
-                        <span className="flex w-full min-w-0 items-center justify-between gap-2">
-                            <span
-                                className={cn(
-                                    'truncate font-medium',
-                                    admin && 'text-primary',
-                                )}
-                            >
-                                {row.room.name}
-                            </span>
-                            <span className="text-xs text-muted-foreground">
-                                AVL
-                            </span>
-                        </span>
-                    ) : (
-                        <span className="flex w-full min-w-0 items-center justify-between gap-2 ps-3">
-                            <span className="truncate text-sm">
-                                {row.plan.name}
-                            </span>
-                            <span className="shrink-0 text-xs text-muted-foreground">
-                                RATE
-                            </span>
-                        </span>
-                    )
-                }
-                renderGroupCell={(row, column) => {
-                    const free =
-                        row.room.available[index.get(column.date) ?? 0];
-
-                    return (
-                        <span
-                            className={cn(
-                                'flex size-full items-center justify-center gap-1 text-sm font-medium tabular-nums',
-                                free !== null &&
-                                    free <= 0 &&
-                                    'text-destructive',
-                            )}
-                        >
-                            {free ?? '—'}
-                            {mark(row, column.date)}
-                        </span>
-                    );
-                }}
-                renderCell={(row, column) => {
-                    const day = row.plan?.days[index.get(column.date) ?? 0];
-
-                    if (!day) {
-                        return null;
+                                      >
+                                          <ArrowLeft />
+                                      </Button>
+                                      <div className="w-36">
+                                          <DatePicker
+                                              value={grid.from}
+                                              min={today}
+                                              onChange={(date) =>
+                                                  onDateChange(date || today)
+                                              }
+                                          />
+                                      </div>
+                                      <Button
+                                          variant="ghost"
+                                          size="icon-sm"
+                                          aria-label="Later dates"
+                                          onClick={() =>
+                                              onDateChange(
+                                                  shiftDay(grid.from, 14),
+                                              )
+                                          }
+                                      >
+                                          <ArrowRight />
+                                      </Button>
+                                  </span>
+                              )
+                            : undefined
                     }
+                    renderLabel={(row) =>
+                        row.plan === null ? (
+                            <span className="flex w-full min-w-0 items-center justify-between gap-2">
+                                <span
+                                    className={cn(
+                                        'truncate font-medium',
+                                        admin && 'text-primary',
+                                    )}
+                                >
+                                    {row.room.name}
+                                </span>
+                                <span className="text-xs text-muted-foreground">
+                                    AVL
+                                </span>
+                            </span>
+                        ) : (
+                            <span className="flex w-full min-w-0 items-center justify-between gap-2 ps-3">
+                                <span className="truncate text-sm">
+                                    {row.plan.name}
+                                </span>
+                                <span className="shrink-0 text-xs text-muted-foreground">
+                                    RATE
+                                </span>
+                            </span>
+                        )
+                    }
+                    renderGroupCell={(row, column) => {
+                        const free =
+                            row.room.available[index.get(column.date) ?? 0];
 
-                    const list = view === 'rates' ? [] : codes(day);
-
-                    return (
-                        <span className="flex size-full flex-col items-center justify-center">
+                        return (
                             <span
                                 className={cn(
-                                    'flex items-center gap-1 text-sm tabular-nums',
-                                    day.stopSell &&
-                                        'text-muted-foreground line-through',
+                                    'flex size-full items-center justify-center gap-1 text-sm font-medium tabular-nums',
+                                    free !== null &&
+                                        free <= 0 &&
+                                        'text-destructive',
                                 )}
                             >
-                                {day.rate === null ? '—' : Number(day.rate)}
+                                {free ?? '—'}
                                 {mark(row, column.date)}
                             </span>
-                            {list.length > 0 && (
-                                <span className="flex gap-1 text-xs text-muted-foreground">
-                                    {list.map(({ code, name }) => (
-                                        <abbr
-                                            key={code}
-                                            title={name}
-                                            className={cn(
-                                                'no-underline',
-                                                code === 'SS' &&
-                                                    'font-medium text-destructive',
-                                            )}
-                                        >
-                                            {code}
-                                        </abbr>
-                                    ))}
+                        );
+                    }}
+                    renderCell={(row, column) => {
+                        const day = row.plan?.days[index.get(column.date) ?? 0];
+
+                        if (!day) {
+                            return null;
+                        }
+
+                        const list = view === 'rates' ? [] : codes(day);
+
+                        return (
+                            <span className="flex size-full flex-col items-center justify-center">
+                                <span
+                                    className={cn(
+                                        'flex items-center gap-1 text-sm tabular-nums',
+                                        day.stopSell &&
+                                            'text-muted-foreground line-through',
+                                    )}
+                                >
+                                    {day.rate === null ? '—' : Number(day.rate)}
+                                    {mark(row, column.date)}
                                 </span>
-                            )}
-                        </span>
-                    );
-                }}
-            />
+                                {list.length > 0 && (
+                                    <span className="flex gap-1 text-xs text-muted-foreground">
+                                        {list.map(({ code, name }) => (
+                                            <abbr
+                                                key={code}
+                                                title={name}
+                                                className={cn(
+                                                    'no-underline',
+                                                    code === 'SS' &&
+                                                        'font-medium text-destructive',
+                                                )}
+                                            >
+                                                {code}
+                                            </abbr>
+                                        ))}
+                                    </span>
+                                )}
+                            </span>
+                        );
+                    }}
+                />
+            </div>
             <p className="text-xs text-muted-foreground">
                 AVL free rooms · RATE price for a room · SS stop sell · CTA
                 closed to arrival · CTD closed to departure · ≥ minimum stay · ≤
