@@ -8,6 +8,11 @@
             "height": 1145
         },
         "slug": "hotel-pms",
+        "menu": {
+            "group": "run",
+            "icon": "LayoutDashboard",
+            "line": "Every booking in one list"
+        },
         "name": "Hotel PMS",
         "metaTitle": "Hotel PMS Malaysia for Independent and Boutique Hotels",
         "description": "Estatell is a hotel PMS for independent and boutique hotels in Malaysia. Run reservations, front desk, housekeeping, reports and invoicing in one system.",
@@ -76,6 +81,11 @@
             "type": "sync"
         },
         "slug": "channel-manager",
+        "menu": {
+            "group": "sell",
+            "icon": "RefreshCw",
+            "line": "Sync rooms on 9+ OTAs"
+        },
         "name": "Channel Manager",
         "metaTitle": "Hotel Channel Manager Malaysia: Sync 9+ OTAs",
         "description": "Estatell Channel Manager syncs rates, rooms and availability across 9+ OTAs for hotels in Malaysia. A room sold on one channel closes on the others.",
@@ -150,6 +160,11 @@
             "height": 1145
         },
         "slug": "booking-engine",
+        "menu": {
+            "group": "sell",
+            "icon": "Globe",
+            "line": "Guests book on your site"
+        },
         "name": "Booking Engine",
         "metaTitle": "Hotel Booking Engine Malaysia: FPX and Card Payments",
         "description": "Take direct bookings on your own hotel website in Malaysia with FPX and card payments. No OTA commission on bookings made there. A Booking Engine fee applies.",
@@ -224,6 +239,11 @@
             "height": 1145
         },
         "slug": "direct-booking",
+        "menu": {
+            "group": "sell",
+            "icon": "TrendingUp",
+            "line": "More direct bookings"
+        },
         "name": "Direct Booking",
         "metaTitle": "Hotel Direct Booking: Get More Bookings on Your Own Website",
         "description": "How hotels in Malaysia get more direct bookings: a website that takes payment, WhatsApp enquiries that turn into stays, and a guest list you own.",
@@ -315,6 +335,11 @@
             "height": 800
         },
         "slug": "guest-experience",
+        "menu": {
+            "group": "guests",
+            "icon": "HeartHandshake",
+            "line": "Messages around each stay"
+        },
         "name": "Guest Experience",
         "metaTitle": "Hotel Guest Experience and Automation Software",
         "description": "Automate the guest journey at your hotel in Malaysia: pre-check-in, WhatsApp messages, self check-in, smart-lock PINs and guest requests, all in one system.",
@@ -398,6 +423,11 @@
             "type": "chat"
         },
         "slug": "ai-concierge",
+        "menu": {
+            "group": "guests",
+            "icon": "BotMessageSquare",
+            "line": "WhatsApp answers, any hour"
+        },
         "name": "AI Concierge",
         "metaTitle": "Hotel AI Concierge on WhatsApp, Malaysia",
         "description": "Estatell AI Concierge answers hotel guests on WhatsApp at any hour, handles housekeeping requests and complaints, and runs guest messages around each stay.",
@@ -470,6 +500,11 @@
             "type": "pin"
         },
         "slug": "smart-locks",
+        "menu": {
+            "group": "run",
+            "icon": "LockKeyhole",
+            "line": "A PIN for each stay"
+        },
         "name": "Smart Locks",
         "metaTitle": "Hotel Smart Locks Malaysia with PIN Codes",
         "description": "Hotel smart locks in Malaysia, connected to your PMS. Estatell issues a PIN for each stay at check-in and removes it at check-out. See Est door lock models.",
@@ -610,6 +645,11 @@
             "type": "phone"
         },
         "slug": "self-check-in",
+        "menu": {
+            "group": "guests",
+            "icon": "Smartphone",
+            "line": "Guests check in on their phone"
+        },
         "name": "Self Check-in",
         "metaTitle": "Hotel Self Check-in System Malaysia: No Kiosk Needed",
         "description": "A hotel self check-in system for Malaysia. Guests scan a lobby QR, upload their ID, pay online and get a smart-lock PIN on their own phone. No kiosk needed.",
@@ -690,6 +730,11 @@
             "height": 1200
         },
         "slug": "check-in-kiosk",
+        "menu": {
+            "group": "run",
+            "icon": "MonitorSmartphone",
+            "line": "Scan, verify, collect a key"
+        },
         "name": "Check-in Kiosk",
         "metaTitle": "Hotel Self Check-in Kiosk Malaysia",
         "description": "Self check-in kiosk for hotels in Malaysia. Guests scan their booking QR, verify their ID and collect a room key or smart-lock PIN, connected to your PMS.",
@@ -760,5 +805,184 @@
         ],
         "blurb": "Scan the booking, verify ID, collect a key.",
         "related": ["self-check-in", "smart-locks", "guest-experience"]
+    },
+    {
+        "visual": {
+            "type": "photo",
+            "src": "/images/landing/e-invoice-receipt.webp",
+            "alt": "Staff tap a touch screen at the counter while holding a printed receipt.",
+            "width": 1374,
+            "height": 917
+        },
+        "slug": "e-invoice",
+        "menu": {
+            "group": "run",
+            "icon": "ReceiptText",
+            "line": "LHDN e-invoices at check-out"
+        },
+        "name": "E-invoice",
+        "metaTitle": "Hotel E-invoice Malaysia: LHDN MyInvois in Your PMS",
+        "description": "Send LHDN e-invoices from your hotel PMS in Malaysia. Estatell sends each stay, company invoices and a monthly summary for walk-in guests to MyInvois.",
+        "keywords": [
+            "PMS e-invoice Malaysia",
+            "hotel e-invoice LHDN",
+            "MyInvois for hotels",
+            "e-invoice system for hotels"
+        ],
+        "headline": ["E-invoice.", "Sent to LHDN at check‑out."],
+        "answer": "Estatell sends your e-invoices to LHDN MyInvois from the PMS. Guests with a tax number get theirs at check-out, and every other stay goes into one monthly summary.",
+        "featuresTitle": "What Estatell sends to LHDN",
+        "features": [
+            {
+                "title": "Sent at check-out",
+                "body": "When a guest with their own tax number checks out, the e-invoice goes to LHDN by itself. Staff can also issue one from the folio."
+            },
+            {
+                "title": "A monthly summary",
+                "body": "Stays without a guest tax number go into one consolidated e-invoice, sent on the 1st of each month. Large months are split into parts for you."
+            },
+            {
+                "title": "Company invoices",
+                "body": "A stay billed to a travel agent or company is e-invoiced from its City ledger invoice, so LHDN gets it once.",
+                "link": {
+                    "slug": "travel-agent-portal",
+                    "label": "See the Travel Agent Portal"
+                }
+            },
+            {
+                "title": "Credit and refund notes",
+                "body": "Within 72 hours of acceptance, cancel an e-invoice and send it again. After that, issue a credit or refund note."
+            },
+            {
+                "title": "Checked before sending",
+                "body": "Nothing goes to LHDN while a detail is missing. Staff see what is missing and where to add it, and can check a tax number with LHDN."
+            },
+            {
+                "title": "LHDN's answer, as it is",
+                "body": "Each e-invoice shows whether LHDN accepted it, is still checking it or rejected it, with the reason. Staff are told about a rejection."
+            }
+        ],
+        "faqs": [
+            {
+                "q": "What is LHDN e-invoicing?",
+                "a": "LHDN, Malaysia's tax authority, asks businesses to issue e-invoices through its MyInvois system. LHDN checks each e-invoice and gives it a unique ID."
+            },
+            {
+                "q": "When must my hotel start?",
+                "a": "LHDN sets the start date by annual revenue. Check your date with LHDN or your tax agent. Estatell is ready when you are."
+            },
+            {
+                "q": "Does every guest need a tax number?",
+                "a": "Only a guest who wants their own e-invoice. Staff enter their tax number, IC or passport. Every other stay goes into the monthly summary."
+            },
+            {
+                "q": "Do staff need to send each stay by hand?",
+                "a": "No. With Send at check-out and the monthly summary on, Estatell sends them. Staff step in only when a detail is missing or LHDN rejects an e-invoice."
+            },
+            {
+                "q": "Can I fix an e-invoice after it is sent?",
+                "a": "Yes. Within 72 hours of acceptance, cancel it and send it again. After that, issue a credit or refund note against it."
+            }
+        ],
+        "blurb": "LHDN e-invoices at check-out, plus a monthly summary.",
+        "related": ["hotel-pms", "travel-agent-portal", "self-check-in"]
+    },
+    {
+        "visual": {
+            "type": "photo",
+            "src": "/images/landing/travel-agent-call.webp",
+            "alt": "A man in a blazer talks on the phone at a counter with his laptop open.",
+            "width": 1374,
+            "height": 917
+        },
+        "slug": "travel-agent-portal",
+        "menu": {
+            "group": "sell",
+            "icon": "BriefcaseBusiness",
+            "line": "Agents book at their own rates"
+        },
+        "name": "Travel Agent Portal",
+        "metaTitle": "Travel Agent Portal for Hotels in Malaysia",
+        "description": "Let travel agents and corporate clients book your rooms online at their own rates. Bookings land in your PMS and are billed to them on your City ledger.",
+        "keywords": [
+            "travel agent portal for hotels",
+            "hotel B2B booking portal Malaysia",
+            "travel agent booking system",
+            "corporate booking portal for hotels"
+        ],
+        "headline": ["Travel Agent Portal.", "Agents book themselves."],
+        "answer": "Estatell Travel Agent Portal lets agents and companies book your rooms online at their own rates. Each booking is confirmed at once in your PMS and billed to them on your City ledger.",
+        "featuresTitle": "What agents can do in the portal",
+        "features": [
+            {
+                "title": "Book at their own rates",
+                "body": "Each agent sees the rate plans you open to them, such as a local or an international agent rate."
+            },
+            {
+                "title": "Confirmed at once",
+                "body": "A portal booking is confirmed straight away and appears in your reservation list, with the agent's voucher number."
+            },
+            {
+                "title": "One login for many hotels",
+                "body": "An agent who works with several Estatell hotels uses one login for all of them."
+            },
+            {
+                "title": "Deposits and due dates",
+                "body": "Set when agents pay, such as a deposit within 72 hours and the rest 30 days before arrival. Agents see each due date."
+            },
+            {
+                "title": "Payment proof and statements",
+                "body": "Agents upload a payment proof in the portal, and your team records the payment. Companies on direct billing see their invoices and statement."
+            },
+            {
+                "title": "E-invoices for company stays",
+                "body": "A stay billed to an agent or company is sent to LHDN from its City ledger invoice.",
+                "link": {
+                    "slug": "e-invoice",
+                    "label": "See E-invoice"
+                }
+            }
+        ],
+        "flow": {
+            "title": "Three steps to open the portal",
+            "steps": [
+                {
+                    "title": "Add the agent",
+                    "body": "Add the travel agent as a company and enter a portal login email. Estatell creates the login."
+                },
+                {
+                    "title": "Open your rates",
+                    "body": "Choose which rate plans the agent can book in the portal."
+                },
+                {
+                    "title": "Agents book",
+                    "body": "The agent books, pays and checks statements in the portal. Your team sees every booking in the PMS."
+                }
+            ]
+        },
+        "faqs": [
+            {
+                "q": "What is a travel agent portal?",
+                "a": "It is a website where travel agents and companies book rooms at your hotel themselves, at the rates you agreed, instead of sending emails or calling."
+            },
+            {
+                "q": "Can agents cancel bookings?",
+                "a": "Yes, for free until the cut-off you set for that agent. After the cut-off, the agent asks for a cancellation and your team decides."
+            },
+            {
+                "q": "How do agents pay?",
+                "a": "The booking is billed to the agent on your City ledger. An agent that pays per booking sees your bank details and due dates and uploads a payment proof. A company on direct billing pays its invoices."
+            },
+            {
+                "q": "Can an agent change a booking?",
+                "a": "Agents can edit guest details and add guests to a room with space. Changes to dates or rooms go through your team."
+            },
+            {
+                "q": "Is this software for travel agencies?",
+                "a": "No. It is part of your hotel PMS. Your hotel invites the agents it works with, and they book your rooms through it."
+            }
+        ],
+        "blurb": "Agents and companies book online at their own rates.",
+        "related": ["e-invoice", "hotel-pms", "channel-manager"]
     }
 ]
