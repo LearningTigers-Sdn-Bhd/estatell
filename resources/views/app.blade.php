@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 @php($themePackage = $page['props']['themePackage'] ?? null)
-@php($publicPages = ['landing', 'services/show', 'legal/terms', 'legal/privacy', 'contact', 'blog/index', 'blog/category', 'blog/show'])
+@php($publicPages = ['landing', 'services/show', 'for/show', 'legal/terms', 'legal/privacy', 'contact', 'blog/index', 'blog/category', 'blog/show'])
 @php($isPublicPage = in_array($page['component'], $publicPages, true))
 @php($gtmContainerId = $isPublicPage ? config('services.google_tag_manager.container_id') : null)
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}" @class(['dark' => ($appearance ?? 'system') == 'dark']) @if ($themePackage) data-base="{{ $themePackage['baseColor'] }}" data-theme="{{ $themePackage['themeColor'] }}" @if ($themePackage['highContrast']) data-contrast="high" @endif @endif>

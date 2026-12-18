@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Landing;
 use App\Http\Controllers\Controller;
 use App\Models\BlogCategory;
 use App\Models\BlogPost;
+use App\Services\Landing\AudiencePages;
 use App\Services\Landing\ServicePages;
 use Carbon\CarbonInterface;
 use Illuminate\Http\Response;
@@ -12,7 +13,7 @@ use Illuminate\Support\Collection;
 
 /**
  * What crawlers read first: robots.txt, the sitemap and llms.txt for AI tools. All three are built from APP_URL,
- * ServicePages and the published blog posts, so a new service, a new post or a new domain needs no edits here.
+ * ServicePages, AudiencePages and the published blog posts, so a new page, a new post or a new domain needs no edits here.
  */
 class SearchEngineController extends Controller
 {
@@ -30,6 +31,7 @@ class SearchEngineController extends Controller
                 'User-agent: *',
                 'Allow: /$',
                 'Allow: /services/',
+                'Allow: /for/',
                 'Allow: /blog',
                 'Allow: /terms-and-conditions',
                 'Allow: /privacy-policy',
@@ -56,6 +58,7 @@ class SearchEngineController extends Controller
         $paths = [
             route('home', absolute: false),
             ...array_map(fn (string $slug): string => $this->servicePath($slug), ServicePages::slugs()),
+            ...array_map(fn (string $slug): string => $this->audiencePath($slug), AudiencePages::slugs()),
             route('blog.index', absolute: false),
             route('terms', absolute: false),
             route('privacy', absolute: false),
@@ -86,6 +89,11 @@ class SearchEngineController extends Controller
             ServicePages::all(),
         );
 
+        $audiences = array_map(
+            fn (array $audience): string => "- [{$audience['name']}](".ServicePages::url($this->audiencePath($audience['slug']))."): {$audience['description']}",
+            AudiencePages::all(),
+        );
+
         $posts = $this->publishedPosts()->map(
             fn (BlogPost $post): string => "- [{$post->title}](".ServicePages::url($this->postPath($post))."): {$post->excerpt}",
         )->all();
@@ -103,6 +111,10 @@ class SearchEngineController extends Controller
             '## Services',
             '',
             ...$services,
+            '',
+            "## Who it's for",
+            '',
+            ...$audiences,
             '',
             ...($posts === [] ? [] : ['## Blog', '', ...$posts, '']),
             ...($categories === [] ? [] : ['## Blog categories', '', ...$categories, '']),
@@ -149,5 +161,10 @@ class SearchEngineController extends Controller
     private function servicePath(string $slug): string
     {
         return route('services.show', $slug, absolute: false);
+    }
+
+    private function audiencePath(string $slug): string
+    {
+        return route('for.show', $slug, absolute: false);
     }
 }

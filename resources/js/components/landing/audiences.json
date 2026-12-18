@@ -1,0 +1,547 @@
+[
+    {
+        "slug": "boutique-hotels",
+        "menu": { "icon": "Hotel", "line": "More time for every guest." },
+        "name": "Boutique hotels",
+        "metaTitle": "Hotel PMS for Boutique Hotels in Malaysia",
+        "description": "Estatell runs a boutique hotel in one system: PMS, Channel Manager, Booking Engine and guest messages on WhatsApp, so a small team has time for every guest.",
+        "keywords": [
+            "boutique hotel PMS",
+            "boutique hotel software Malaysia",
+            "PMS for boutique hotels",
+            "boutique hotel management system"
+        ],
+        "headline": ["Built for", "boutique hotels"],
+        "blurb": "Fewer rooms, more personal service. The routine work runs by itself.",
+        "answer": "Estatell gives a boutique hotel one system for bookings, the front desk, OTAs and guest messages. The routine work runs by itself, so your team has time for the guests.",
+        "visual": {
+            "type": "photo",
+            "src": "/images/landing/for-boutique-hotels.webp",
+            "alt": "A hotel suite with armchairs, warm lamps and glass doors to a balcony over trees.",
+            "width": 1374,
+            "height": 1145
+        },
+        "day": {
+            "title": "A day at a boutique hotel",
+            "steps": [
+                {
+                    "time": "07:00",
+                    "title": "Arrivals ready before breakfast",
+                    "body": "Guests who did pre-check-in have sent their ID and paid the deposit. The desk sees who is ready.",
+                    "link": {
+                        "slug": "guest-experience",
+                        "label": "Guest Experience"
+                    }
+                },
+                {
+                    "time": "10:00",
+                    "title": "An OTA sells your last room",
+                    "body": "Availability syncs both ways, so the room closes on every other channel.",
+                    "link": {
+                        "slug": "channel-manager",
+                        "label": "Channel Manager"
+                    }
+                },
+                {
+                    "time": "15:00",
+                    "title": "Check-in on the guest's phone",
+                    "body": "Guests scan the lobby QR, verify their ID and get a PIN for the door.",
+                    "link": {
+                        "slug": "self-check-in",
+                        "label": "Self Check-in"
+                    }
+                },
+                {
+                    "time": "21:00",
+                    "title": "Questions answered on WhatsApp",
+                    "body": "The AI Concierge answers Wi-Fi, parking and check-out questions, and sends requests to your team.",
+                    "link": { "slug": "ai-concierge", "label": "AI Concierge" }
+                }
+            ]
+        },
+        "special": {
+            "title": "Keep guests coming back",
+            "intro": "A boutique hotel grows on direct bookings and returning guests.",
+            "points": [
+                {
+                    "title": "Book on your own website",
+                    "body": "Guests book and pay by FPX or card on your site. There is no OTA commission. A Booking Engine fee applies.",
+                    "link": {
+                        "slug": "booking-engine",
+                        "label": "Booking Engine"
+                    }
+                },
+                {
+                    "title": "A guest database you own",
+                    "body": "Every direct booking adds a guest you can invite back, without paying OTA commission again.",
+                    "link": {
+                        "slug": "direct-booking",
+                        "label": "Direct Booking"
+                    }
+                },
+                {
+                    "title": "Messages around each stay",
+                    "body": "Welcome, mid-stay, check-out and review messages go out around each stay, followed by an offer to come back.",
+                    "link": {
+                        "slug": "guest-experience",
+                        "label": "Guest Experience"
+                    }
+                }
+            ]
+        },
+        "savings": {
+            "title": "What direct bookings could save you",
+            "intro": "Move a share of your OTA bookings to WAStays and WhatsApp. Try your own numbers.",
+            "revenue": 100000
+        },
+        "faqs": [
+            {
+                "q": "Is Estatell a good fit for a small boutique hotel?",
+                "a": "Yes. Estatell is built for independent and boutique hotels. It is priced by room-count tier, so you pay for the size of your property."
+            },
+            {
+                "q": "Can I keep selling on OTAs?",
+                "a": "Yes. The Channel Manager connects 9+ OTAs, including Agoda, Booking.com and Expedia, and keeps your own website in sync with them."
+            },
+            {
+                "q": "Do guests need to install an app?",
+                "a": "No. Guests use links, a QR code and WhatsApp on their own phone."
+            },
+            {
+                "q": "How long does setup take?",
+                "a": "It starts with a 20-minute walkthrough call to map your rooms, rates and channels onto Estatell. Onboarding then takes hours, and includes training and a setup guide."
+            }
+        ],
+        "related": [
+            "direct-booking",
+            "guest-experience",
+            "ai-concierge",
+            "booking-engine"
+        ]
+    },
+    {
+        "slug": "hostels",
+        "menu": { "icon": "BedDouble", "line": "Beds and rooms, one system." },
+        "name": "Hostels",
+        "metaTitle": "Hostel PMS Malaysia: Sell Dorm Beds and Private Rooms",
+        "description": "Estatell is a hostel PMS for Malaysia. Sell dorm beds one by one next to private rooms, send each bed to your OTAs, and let every guest check in and out on their own.",
+        "keywords": [
+            "hostel PMS",
+            "hostel management software Malaysia",
+            "dorm bed booking system",
+            "hostel channel manager"
+        ],
+        "headline": ["Built for", "hostels"],
+        "blurb": "Dorm beds and private rooms in one system.",
+        "answer": "Estatell sells dorm beds one by one, next to your private rooms. Each bed has its own price and availability, on your website and on your OTAs.",
+        "visual": {
+            "type": "photo",
+            "src": "/images/landing/for-hostels.webp",
+            "alt": "A black metal bunk bed with folded towels beside a tall window.",
+            "width": 1374,
+            "height": 1145
+        },
+        "day": {
+            "title": "A day at a hostel",
+            "steps": [
+                {
+                    "time": "08:00",
+                    "title": "Four friends, one booking",
+                    "body": "A booking for four beds holds four guests. Each one checks in, moves bed or checks out on their own.",
+                    "link": { "slug": "hotel-pms", "label": "Hotel PMS" }
+                },
+                {
+                    "time": "11:00",
+                    "title": "Beds sold on every OTA",
+                    "body": "Each free bed goes to your OTAs as one unit at the bed price, so a bed sold on one site closes on the others.",
+                    "link": {
+                        "slug": "channel-manager",
+                        "label": "Channel Manager"
+                    }
+                },
+                {
+                    "time": "16:00",
+                    "title": "Beds assigned for you",
+                    "body": "A new booking gets a free bed when it is saved. Staff can still move a guest to another bed.",
+                    "link": { "slug": "hotel-pms", "label": "Hotel PMS" }
+                },
+                {
+                    "time": "23:00",
+                    "title": "Late questions on WhatsApp",
+                    "body": "The AI Concierge answers check-in and Wi-Fi questions at any hour.",
+                    "link": { "slug": "ai-concierge", "label": "AI Concierge" }
+                }
+            ]
+        },
+        "special": {
+            "title": "Dorms and private rooms, side by side",
+            "intro": "A hostel sells beds and rooms together. Estatell keeps both in one system.",
+            "points": [
+                {
+                    "title": "Rates per bed",
+                    "body": "Set a price for each dorm bed. Private rooms keep their own room rates."
+                },
+                {
+                    "title": "No bed sold twice",
+                    "body": "Each bed is booked per night, and availability counts free beds, not rooms."
+                },
+                {
+                    "title": "Each guest pays on their own",
+                    "body": "When each guest pays for themselves, every bed gets its own folio."
+                }
+            ]
+        },
+        "savings": {
+            "title": "What direct bookings could save a hostel",
+            "intro": "Move a share of your OTA bookings to WAStays and WhatsApp. Try your own numbers.",
+            "revenue": 30000
+        },
+        "faqs": [
+            {
+                "q": "Can I sell dorm beds and private rooms together?",
+                "a": "Yes. Each room type is sold by room or by bed. Beds and rooms sit in the same system, each with their own rates."
+            },
+            {
+                "q": "How are dorm beds sent to OTAs?",
+                "a": "Each free bed is sent as one unit at the bed price, for one guest. This works on every connected OTA."
+            },
+            {
+                "q": "Can a group book several beds?",
+                "a": "Yes. One booking can hold several beds. Each guest checks in and out on their own, and can pay their own folio."
+            },
+            {
+                "q": "Does Estatell assign beds?",
+                "a": "Yes. With auto-assign on, a new booking gets a free bed when it is saved. Staff can move a guest to another bed from tonight on."
+            }
+        ],
+        "related": [
+            "channel-manager",
+            "hotel-pms",
+            "booking-engine",
+            "ai-concierge"
+        ]
+    },
+    {
+        "slug": "capsule-hotels",
+        "menu": { "icon": "Boxes", "line": "Every capsule, every hour." },
+        "name": "Capsule hotels",
+        "metaTitle": "Capsule Hotel PMS Malaysia: Sell Pods and Check In Late Arrivals",
+        "description": "Estatell runs a capsule hotel: sell each capsule as a bed, send them to your OTAs, and let late arrivals check in at a kiosk while the desk is quiet.",
+        "keywords": [
+            "capsule hotel PMS",
+            "capsule hotel software Malaysia",
+            "capsule hotel booking system",
+            "pod hotel management system"
+        ],
+        "headline": ["Built for", "capsule hotels"],
+        "blurb": "Many capsules, a small team, guests at every hour.",
+        "answer": "Estatell sells each capsule as a bed, with its own price and availability. Late arrivals check in at a kiosk and collect their key, so a small team can cover the night.",
+        "visual": {
+            "type": "photo",
+            "src": "/images/landing/for-capsule-hotels.webp",
+            "alt": "Rows of lit capsule beds, each with a folded blanket.",
+            "width": 1374,
+            "height": 1145
+        },
+        "day": {
+            "title": "A day at a capsule hotel",
+            "steps": [
+                {
+                    "time": "09:00",
+                    "title": "Capsules sold on every OTA",
+                    "body": "Each free capsule goes to your OTAs as one unit, so a capsule sold on one site closes on the others.",
+                    "link": {
+                        "slug": "channel-manager",
+                        "label": "Channel Manager"
+                    }
+                },
+                {
+                    "time": "14:00",
+                    "title": "Capsules assigned for you",
+                    "body": "A new booking gets a free capsule when it is saved. Staff can still move a guest to another one.",
+                    "link": { "slug": "hotel-pms", "label": "Hotel PMS" }
+                },
+                {
+                    "time": "20:00",
+                    "title": "Questions answered on WhatsApp",
+                    "body": "The AI Concierge answers check-in times, Wi-Fi and house rules at any hour.",
+                    "link": { "slug": "ai-concierge", "label": "AI Concierge" }
+                },
+                {
+                    "time": "23:30",
+                    "title": "A late flight lands",
+                    "body": "The guest scans the booking QR at the kiosk, verifies their ID and collects a key.",
+                    "link": {
+                        "slug": "check-in-kiosk",
+                        "label": "Check-in Kiosk"
+                    }
+                }
+            ]
+        },
+        "special": {
+            "title": "Fewer staff at night",
+            "intro": "Capsule guests arrive at every hour. Estatell takes the routine arrivals off the desk.",
+            "points": [
+                {
+                    "title": "Kiosk check-in",
+                    "body": "Guests scan their booking, verify their ID and collect a key or PIN with a printed receipt.",
+                    "link": {
+                        "slug": "check-in-kiosk",
+                        "label": "Check-in Kiosk"
+                    }
+                },
+                {
+                    "title": "Paperwork before arrival",
+                    "body": "The pre-check-in link collects the ID and deposit before the guest travels.",
+                    "link": {
+                        "slug": "guest-experience",
+                        "label": "Guest Experience"
+                    }
+                },
+                {
+                    "title": "Each guest on their own folio",
+                    "body": "When each guest pays for themselves, every capsule gets its own folio."
+                }
+            ]
+        },
+        "savings": {
+            "title": "What direct bookings could save a capsule hotel",
+            "intro": "Move a share of your OTA bookings to WAStays and WhatsApp. Try your own numbers.",
+            "revenue": 50000
+        },
+        "faqs": [
+            {
+                "q": "Can I sell capsules one by one?",
+                "a": "Yes. Set the room type to be sold by bed, and each capsule has its own price and availability."
+            },
+            {
+                "q": "Are capsules sent to my OTAs?",
+                "a": "Yes. Each free capsule is sent as one unit at its price, for one guest. This works on every connected OTA."
+            },
+            {
+                "q": "Can guests check in without staff?",
+                "a": "Guests who did pre-check-in can check in at the kiosk and collect a key or PIN. Your team still sees every arrival."
+            },
+            {
+                "q": "Which kiosk hardware is available?",
+                "a": "Hardware and screen options vary by property. We confirm them during your walkthrough."
+            }
+        ],
+        "related": [
+            "check-in-kiosk",
+            "channel-manager",
+            "guest-experience",
+            "hotel-pms"
+        ]
+    },
+    {
+        "slug": "lodges",
+        "menu": { "icon": "TreePine", "line": "Packages, meals and pickups." },
+        "name": "Lodges",
+        "metaTitle": "Lodge PMS Malaysia: Packages, Meals and Transfers",
+        "description": "Estatell runs a nature lodge: sell stays as packages with meals, transfers and activities, run pickups from the airport or jetty, and keep it all in one PMS.",
+        "keywords": [
+            "lodge PMS",
+            "lodge management software Malaysia",
+            "jungle lodge booking system",
+            "eco lodge PMS"
+        ],
+        "headline": ["Built for", "lodges"],
+        "blurb": "Packages, meals and pickups in one place.",
+        "answer": "Estatell sells a lodge stay as one package: the room, meals, transfers and activities at one price. Your team sees who arrives on which pickup and how many guests eat at each meal.",
+        "visual": {
+            "type": "photo",
+            "src": "/images/landing/for-lodges.webp",
+            "alt": "Wooden cabins with porches among tall trees.",
+            "width": 1374,
+            "height": 1145
+        },
+        "day": {
+            "title": "A day at a lodge",
+            "steps": [
+                {
+                    "time": "07:00",
+                    "title": "Breakfast count ready",
+                    "body": "The kitchen sees how many guests eat at each meal, from the packages they booked."
+                },
+                {
+                    "time": "10:00",
+                    "title": "Pickup from the airport",
+                    "body": "Arriving guests are listed on their transfer, with the vehicle and crew."
+                },
+                {
+                    "time": "15:00",
+                    "title": "Activities in the package",
+                    "body": "Activities are part of the stay, so your team knows who is coming before the guide leaves."
+                },
+                {
+                    "time": "20:00",
+                    "title": "Questions answered on WhatsApp",
+                    "body": "The AI Concierge answers questions about meal times, Wi-Fi and check-out at any hour.",
+                    "link": { "slug": "ai-concierge", "label": "AI Concierge" }
+                }
+            ]
+        },
+        "special": {
+            "title": "One price for the whole stay",
+            "intro": "Lodge guests book a stay, not just a room.",
+            "points": [
+                {
+                    "title": "Packages",
+                    "body": "Add meals, transfers and activities to a rate plan. The guest sees one price, and your accounts see revenue per department."
+                },
+                {
+                    "title": "Meal periods",
+                    "body": "Breakfast, lunch and dinner are set up for you. Change the times to suit your kitchen."
+                },
+                {
+                    "title": "Transfers by road or boat",
+                    "body": "Record how each guest travels in and out, at what price, on which vehicle and with which crew."
+                }
+            ]
+        },
+        "savings": {
+            "title": "What direct bookings could save a lodge",
+            "intro": "Move a share of your OTA bookings to WAStays and WhatsApp. Try your own numbers.",
+            "revenue": 80000
+        },
+        "faqs": [
+            {
+                "q": "Can I sell a stay with meals and activities?",
+                "a": "Yes. A package is a rate plan with meals, transfers and activities. The guest sees one price."
+            },
+            {
+                "q": "Can Estatell manage airport or jetty pickups?",
+                "a": "Yes. Transfers are an optional module. They record how each guest travels in and out, at what price, on which vehicle and with which crew."
+            },
+            {
+                "q": "Can guests book a package on my website?",
+                "a": "Yes. Turn the package on for your booking website, and guests book it on your own site and pay by FPX or card."
+            },
+            {
+                "q": "Do I need every Estatell service to start?",
+                "a": "No. Start with the PMS, then add transfers, the Channel Manager or the Booking Engine when you are ready."
+            }
+        ],
+        "related": [
+            "hotel-pms",
+            "booking-engine",
+            "channel-manager",
+            "ai-concierge"
+        ]
+    },
+    {
+        "slug": "budget-hotels",
+        "menu": { "icon": "Building2", "line": "A small team, a full house." },
+        "name": "Budget hotels",
+        "metaTitle": "Budget Hotel PMS Malaysia: Run a Small Hotel With a Small Team",
+        "description": "Estatell helps a budget hotel run with a small team: OTAs in sync, guests who check in on their own phone, and e-invoices sent to LHDN for you.",
+        "keywords": [
+            "budget hotel PMS",
+            "budget hotel software Malaysia",
+            "small hotel management system",
+            "affordable hotel PMS Malaysia"
+        ],
+        "headline": ["Built for", "budget hotels"],
+        "blurb": "A small team, a full house, no extra tools.",
+        "answer": "Estatell runs a budget hotel in one system, priced by the number of rooms you have. OTAs stay in sync, guests can check in on their phone, and e-invoices go to LHDN without extra work.",
+        "visual": {
+            "type": "photo",
+            "src": "/images/landing/for-budget-hotels.webp",
+            "alt": "A two-storey motel with white stairs and cars parked in front.",
+            "width": 1374,
+            "height": 1145
+        },
+        "day": {
+            "title": "A day at a budget hotel",
+            "steps": [
+                {
+                    "time": "08:00",
+                    "title": "Overnight OTA bookings are in",
+                    "body": "Bookings from Agoda, Booking.com and other OTAs land in the same list as your direct bookings.",
+                    "link": {
+                        "slug": "channel-manager",
+                        "label": "Channel Manager"
+                    }
+                },
+                {
+                    "time": "12:00",
+                    "title": "Check-out sends the e-invoice",
+                    "body": "A guest with a tax number gets their e-invoice at check-out. Other stays go into the monthly summary.",
+                    "link": { "slug": "e-invoice", "label": "E-invoice" }
+                },
+                {
+                    "time": "15:00",
+                    "title": "Walk-ins book on their phone",
+                    "body": "Walk-in guests scan a QR code in your lobby, book direct and pay online.",
+                    "link": {
+                        "slug": "direct-booking",
+                        "label": "Direct Booking"
+                    }
+                },
+                {
+                    "time": "22:00",
+                    "title": "Check-in after the desk closes",
+                    "body": "With smart locks, guests verify their ID on their phone and get a PIN for the door.",
+                    "link": {
+                        "slug": "self-check-in",
+                        "label": "Self Check-in"
+                    }
+                }
+            ]
+        },
+        "special": {
+            "title": "Less work at the desk",
+            "intro": "A budget hotel cannot add staff for every busy hour. Estatell takes the routine work.",
+            "points": [
+                {
+                    "title": "No kiosk needed",
+                    "body": "A QR code in the lobby is enough for 24-hour self check-in with smart locks.",
+                    "link": {
+                        "slug": "self-check-in",
+                        "label": "Self Check-in"
+                    }
+                },
+                {
+                    "title": "One PIN per stay",
+                    "body": "Created at check-in and removed at check-out. No keys to hand back.",
+                    "link": { "slug": "smart-locks", "label": "Smart Locks" }
+                },
+                {
+                    "title": "One list for every booking",
+                    "body": "Direct, walk-in and OTA bookings sit in the same reservation list.",
+                    "link": { "slug": "hotel-pms", "label": "Hotel PMS" }
+                }
+            ]
+        },
+        "savings": {
+            "title": "What direct bookings could save a budget hotel",
+            "intro": "Move a share of your OTA bookings to WAStays and WhatsApp. Try your own numbers.",
+            "revenue": 40000
+        },
+        "faqs": [
+            {
+                "q": "How is Estatell priced for a small hotel?",
+                "a": "By room-count tier. You pay for the size of your property, not a one-size-fits-all package."
+            },
+            {
+                "q": "Do I need a kiosk for self check-in?",
+                "a": "No. Guests scan a QR code in the lobby with their own phone. Self check-in needs smart locks, because it ends with a door PIN."
+            },
+            {
+                "q": "Does Estatell send e-invoices to LHDN?",
+                "a": "Yes. Guests with a tax number get theirs at check-out, and every other stay goes into one monthly summary."
+            },
+            {
+                "q": "Which OTAs can I connect?",
+                "a": "Airbnb, Agoda, Booking.com, Expedia, Klook, Tiket.com, Traveloka and Trip.com, plus others, for 9+ OTAs in total."
+            }
+        ],
+        "related": [
+            "self-check-in",
+            "smart-locks",
+            "channel-manager",
+            "e-invoice"
+        ]
+    }
+]

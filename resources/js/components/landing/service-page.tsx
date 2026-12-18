@@ -48,7 +48,7 @@ function schemaNodes(service: Service, siteUrl: string, url: string) {
 }
 
 // The identity motif: outlined numerals, the same treatment as the footer wordmark.
-function Numeral({
+export function Numeral({
     value,
     className = '',
 }: {
