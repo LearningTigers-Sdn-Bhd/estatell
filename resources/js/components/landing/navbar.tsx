@@ -25,7 +25,7 @@ const triggerClass =
 /** Centred in the header, not under the button, so a wide panel never runs off a laptop screen. */
 function panelClass(open: boolean) {
     return cn(
-        'absolute inset-x-4 top-full mx-auto mt-2 max-w-4xl rounded-3xl border border-border bg-background p-4 shadow-lg shadow-foreground/10 transition-[opacity,translate,visibility] duration-200 ease-out motion-reduce:transition-none',
+        'absolute inset-x-4 top-full mx-auto mt-2 max-w-4xl rounded-3xl border border-border bg-background p-4 shadow-lg shadow-foreground/10 transition-[opacity,translate,visibility] duration-200 ease-out motion-reduce:transition-none dark:shadow-background/60',
         open
             ? 'visible translate-y-0 opacity-100'
             : 'invisible -translate-y-2 opacity-0',
@@ -82,7 +82,7 @@ function MenuItem({
             href={href}
             className="flex items-start gap-3 rounded-xl p-3 transition-colors hover:bg-muted focus-visible:outline-ring motion-reduce:transition-none"
         >
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary dark:bg-chart-1/10 dark:text-chart-1">
                 {Icon && <Icon className="size-4.5" aria-hidden="true" />}
             </span>
             <span className="flex flex-col gap-0.5">
@@ -101,7 +101,7 @@ function TalkToUsCard({ className }: { className?: string }) {
         <a
             href="/contact"
             className={cn(
-                'flex items-center gap-3 rounded-xl bg-primary/10 p-3 text-foreground transition-colors hover:bg-primary/15 focus-visible:outline-ring motion-reduce:transition-none',
+                'flex items-center gap-3 rounded-xl bg-primary/10 p-3 text-foreground transition-colors hover:bg-primary/15 focus-visible:outline-ring motion-reduce:transition-none dark:bg-chart-1/10 dark:hover:bg-chart-1/15',
                 className,
             )}
         >
@@ -119,7 +119,7 @@ function TalkToUsCard({ className }: { className?: string }) {
                 <span className="text-sm font-medium">
                     Not sure where to start?
                 </span>
-                <span className="flex items-center gap-1 text-sm">
+                <span className="flex items-center gap-1 text-sm dark:text-chart-1">
                     Talk to us
                     <ArrowRight className="size-3.5" aria-hidden="true" />
                 </span>
@@ -178,7 +178,7 @@ export function Navbar() {
             }}
         >
             <div
-                className={`relative mx-auto w-full border bg-background/95 text-foreground backdrop-blur-xl transition-[max-width,border-radius,border-color,box-shadow] duration-300 ease-out motion-reduce:transition-none ${scrolled ? 'max-w-7xl rounded-full border-border shadow-lg shadow-foreground/10' : 'max-w-[100vw] rounded-none border-transparent border-b-border'}`}
+                className={`relative mx-auto w-full border bg-background/95 text-foreground backdrop-blur-xl transition-[max-width,border-radius,border-color,box-shadow] duration-300 ease-out motion-reduce:transition-none ${scrolled ? 'max-w-7xl rounded-full border-border shadow-lg shadow-foreground/10 dark:shadow-background/60' : 'max-w-[100vw] rounded-none border-transparent border-b-border'}`}
             >
                 <div
                     className={`mx-auto flex min-h-18 max-w-7xl items-center justify-between gap-3 py-3 transition-[padding] duration-300 ease-out motion-reduce:transition-none ${scrolled ? 'px-4 sm:px-7' : 'pr-[max(1.25rem,env(safe-area-inset-right))] pl-[max(1.25rem,env(safe-area-inset-left))] sm:pr-[max(2rem,env(safe-area-inset-right))] sm:pl-[max(2rem,env(safe-area-inset-left))]'}`}
@@ -353,7 +353,7 @@ export function Navbar() {
                     aria-label="Mobile"
                     inert={!open}
                     className={cn(
-                        'absolute top-full right-[max(0.75rem,env(safe-area-inset-right))] left-[max(0.75rem,env(safe-area-inset-left))] mx-auto mt-3 max-h-[calc(100dvh-7rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] max-w-7xl overflow-y-auto overscroll-contain rounded-2xl border border-border bg-background p-3 shadow-lg shadow-foreground/10 transition-[opacity,translate,visibility] duration-200 ease-out motion-reduce:transition-none lg:hidden',
+                        'absolute top-full right-[max(0.75rem,env(safe-area-inset-right))] left-[max(0.75rem,env(safe-area-inset-left))] mx-auto mt-3 max-h-[calc(100dvh-7rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] max-w-7xl overflow-y-auto overscroll-contain rounded-2xl border border-border bg-background p-3 shadow-lg shadow-foreground/10 transition-[opacity,translate,visibility] duration-200 ease-out motion-reduce:transition-none lg:hidden dark:shadow-background/60',
                         open
                             ? 'visible translate-y-0 opacity-100'
                             : 'invisible -translate-y-2 opacity-0',
