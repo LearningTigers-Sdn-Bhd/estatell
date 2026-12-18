@@ -1,5 +1,6 @@
 import { ArrowUpRight } from 'lucide-react';
 import type { Audience } from './audiences';
+import { LandingAccordion } from './accordion';
 import { Closing } from './closing';
 import { RecommendedServices } from './more-services';
 import { Navbar } from './navbar';
@@ -286,7 +287,7 @@ export function AudiencePage({ audience }: { audience: Audience }) {
                 <section
                     id="faq"
                     aria-labelledby="faq-heading"
-                    className={`scroll-mt-24 ${pad}`}
+                    className="scroll-mt-24 py-20 sm:py-24 lg:py-32"
                 >
                     <Container>
                         <div className="grid gap-10 lg:grid-cols-[0.8fr_1.2fr] lg:gap-20">
@@ -296,31 +297,18 @@ export function AudiencePage({ audience }: { audience: Audience }) {
                             >
                                 Questions from {audienceWord}
                             </h2>
-                            <div className="border-t border-foreground">
-                                {audience.faqs.map((faq, index) => (
-                                    <details
-                                        key={faq.q}
-                                        name="audience-faq"
-                                        open={index === 0}
-                                        className="group border-b border-border"
-                                    >
-                                        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-6 py-6 text-xl font-medium tracking-tight transition-colors group-open:text-primary hover:text-primary focus-visible:outline-ring sm:text-2xl [&::-webkit-details-marker]:hidden">
-                                            <h3 className="text-balance">
-                                                {faq.q}
-                                            </h3>
-                                            <span
-                                                aria-hidden="true"
-                                                className="text-3xl leading-none font-normal transition-transform duration-200 group-open:rotate-45 motion-reduce:transition-none"
-                                            >
-                                                +
-                                            </span>
-                                        </summary>
+                            <LandingAccordion
+                                size="lg"
+                                className="border-t border-border"
+                                items={audience.faqs.map((faq) => ({
+                                    title: faq.q,
+                                    body: (
                                         <p className="max-w-xl pr-10 pb-7 text-base leading-relaxed text-foreground/70">
                                             {faq.a}
                                         </p>
-                                    </details>
-                                ))}
-                            </div>
+                                    ),
+                                }))}
+                            />
                         </div>
                     </Container>
                 </section>
