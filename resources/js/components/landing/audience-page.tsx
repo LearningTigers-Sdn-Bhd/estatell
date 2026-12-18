@@ -247,7 +247,7 @@ export function AudiencePage({ audience }: { audience: Audience }) {
                                                     aria-hidden="true"
                                                 />
                                             </span>
-                                            <p className="absolute top-2.5 right-4 font-heading text-6xl leading-none font-medium tracking-tighter text-transparent tabular-nums [-webkit-text-stroke:1px_color-mix(in_oklch,var(--color-foreground)_30%,transparent)]">
+                                            <p className="absolute top-2.5 right-4 font-heading text-6xl leading-none font-medium tracking-tighter text-transparent tabular-nums [-webkit-text-stroke:1px_color-mix(in_oklch,var(--foreground)_30%,transparent)]">
                                                 {step.time}
                                             </p>
                                             <h3 className="mt-auto pt-12 text-xl font-medium tracking-tight text-balance">
