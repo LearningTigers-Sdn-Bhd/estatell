@@ -143,7 +143,7 @@ export function PlansSteps() {
             <section
                 id="plans"
                 aria-labelledby="plans-heading"
-                className="scroll-mt-24 bg-primary/7 py-10 sm:py-14 dark:bg-footer"
+                className="scroll-mt-24 bg-primary/7 py-20 sm:py-24 lg:py-32 dark:bg-footer"
             >
                 <Container>
                     <div className="grid gap-8 lg:grid-cols-[0.85fr_1.15fr] lg:grid-rows-[auto_1fr] lg:gap-x-16 lg:gap-y-8">
@@ -250,7 +250,7 @@ export function PlansSteps() {
             <section
                 id="start"
                 aria-labelledby="start-heading"
-                className="scroll-mt-24 py-10 sm:py-14"
+                className="scroll-mt-24 py-16 sm:py-20 lg:py-28"
             >
                 <Container>
                     <div className="grid gap-12 lg:grid-cols-[0.9fr_1.1fr] lg:gap-24">
