@@ -1,5 +1,7 @@
 import { Deferred, router } from '@inertiajs/react';
 import {
+    ArrowLeft,
+    ArrowRight,
     ChevronLeft,
     ChevronRight,
     RefreshCw,
@@ -25,6 +27,15 @@ type Room = App.Data.Channels.Dashboard.InventoryRoomData;
 type Plan = App.Data.Channels.Dashboard.InventoryPlanData;
 
 type Row = GridRow & { room: Room; plan: Plan | null };
+
+/** What the admin grid shows, as the channel manager's Show menu: everything, free rooms only, or rooms and prices. */
+type View = 'all' | 'availability' | 'rates';
+
+const VIEWS = [
+    { value: 'all', label: 'All restrictions' },
+    { value: 'availability', label: 'Only availability' },
+    { value: 'rates', label: 'Rate and availability' },
+];
 
 const FIELDS: Record<string, string> = {
     available: 'Free rooms',
@@ -62,7 +73,8 @@ function codes(day: Day): { code: string; name: string }[] {
 
 /**
  * The view-only inventory grid: free rooms for each room type, and the price and restrictions of each rate plan, as
- * estatell sends them. A mark shows a date the channels have not caught up with.
+ * estatell sends them. A mark shows a date the channels have not caught up with. `admin` lays it out as the channel
+ * manager's own grid: Show, Rooms and Rates filters in the toolbar, and the dates picked in the grid's corner.
  */
 export function ManagerInventory({
     grid,
@@ -71,6 +83,7 @@ export function ManagerInventory({
     weekendDays,
     onDateChange,
     actions,
+    admin = false,
 }: {
     grid: Grid;
     check?: Check | null;
@@ -78,8 +91,22 @@ export function ManagerInventory({
     weekendDays: number[];
     onDateChange: (from: string) => void;
     actions?: ReactNode;
+    admin?: boolean;
 }) {
     const [roomId, setRoomId] = useState('');
+    const [planName, setPlanName] = useState('');
+    const [view, setView] = useState<View>('all');
+    const planNames = useMemo(
+        () =>
+            [
+                ...new Set(
+                    grid.rooms.flatMap((room) =>
+                        room.plans.map((plan) => plan.name),
+                    ),
+                ),
+            ].map((name) => ({ value: name, label: name })),
+        [grid.rooms],
+    );
     const columns = useMemo(
         () => buildDateColumns(grid.dates, today, weekendDays),
         [grid.dates, today, weekendDays],
@@ -108,14 +135,18 @@ export function ManagerInventory({
                 .filter((room) => roomId === '' || String(room.id) === roomId)
                 .flatMap((room) => [
                     { key: `room-${room.id}`, kind: 'group', room, plan: null },
-                    ...room.plans.map((plan): Row => ({
-                        key: `plan-${room.id}-${plan.id}`,
-                        kind: 'row',
-                        room,
-                        plan,
-                    })),
+                    ...(view === 'availability' ? [] : room.plans)
+                        .filter(
+                            (plan) => planName === '' || plan.name === planName,
+                        )
+                        .map((plan): Row => ({
+                            key: `plan-${room.id}-${plan.id}`,
+                            kind: 'row',
+                            room,
+                            plan,
+                        })),
                 ]),
-        [grid.rooms, roomId],
+        [grid.rooms, roomId, planName, view],
     );
 
     const mark = (row: Row, date: string) => {
@@ -154,52 +185,93 @@ export function ManagerInventory({
 
     return (
         <div className="flex min-w-0 flex-col gap-3">
-            <div className="flex flex-wrap items-center gap-2">
-                <Button
-                    variant="outline"
-                    size="icon"
-                    aria-label="Earlier dates"
-                    disabled={grid.from <= today}
-                    onClick={() => onDateChange(shiftDay(grid.from, -14))}
-                >
-                    <ChevronLeft />
-                </Button>
-                <div className="w-44">
-                    <DatePicker
-                        value={grid.from}
-                        min={today}
-                        onChange={(date) => onDateChange(date || today)}
+            {admin ? (
+                <div className="flex flex-wrap items-center gap-2">
+                    <EnumSelect
+                        options={VIEWS}
+                        value={view}
+                        onValueChange={(next) => setView(next as View)}
+                        aria-label="Show"
+                        className="w-48"
                     />
+                    <EnumSelect
+                        options={grid.rooms.map((room) => ({
+                            value: String(room.id),
+                            label: room.name,
+                        }))}
+                        value={roomId}
+                        onValueChange={setRoomId}
+                        allLabel="Rooms filter"
+                        aria-label="Rooms"
+                        className="w-48"
+                    />
+                    <EnumSelect
+                        options={planNames}
+                        value={planName}
+                        onValueChange={setPlanName}
+                        allLabel="Rates filter"
+                        aria-label="Rates"
+                        className="w-48"
+                        disabled={view === 'availability'}
+                    />
+                    <div className="ms-auto flex flex-wrap items-center gap-2">
+                        <Deferred
+                            data="check"
+                            fallback={<Skeleton className="h-5 w-52" />}
+                        >
+                            <CheckLine check={check ?? null} />
+                        </Deferred>
+                        {actions}
+                    </div>
                 </div>
-                <Button
-                    variant="outline"
-                    size="icon"
-                    aria-label="Later dates"
-                    onClick={() => onDateChange(shiftDay(grid.from, 14))}
-                >
-                    <ChevronRight />
-                </Button>
-                <EnumSelect
-                    options={grid.rooms.map((room) => ({
-                        value: String(room.id),
-                        label: room.name,
-                    }))}
-                    value={roomId}
-                    onValueChange={setRoomId}
-                    allLabel="All room types"
-                    aria-label="Room type"
-                    className="w-52"
-                />
-                <div className="ms-auto flex flex-wrap items-center gap-2">
-                    <Deferred
-                        data="check"
-                        fallback={<Skeleton className="h-5 w-52" />}
+            ) : (
+                <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                        variant="outline"
+                        size="icon"
+                        aria-label="Earlier dates"
+                        disabled={grid.from <= today}
+                        onClick={() => onDateChange(shiftDay(grid.from, -14))}
                     >
-                        <CheckLine check={check ?? null} />
-                    </Deferred>
-                    {actions}
+                        <ChevronLeft />
+                    </Button>
+                    <div className="w-44">
+                        <DatePicker
+                            value={grid.from}
+                            min={today}
+                            onChange={(date) => onDateChange(date || today)}
+                        />
+                    </div>
+                    <Button
+                        variant="outline"
+                        size="icon"
+                        aria-label="Later dates"
+                        onClick={() => onDateChange(shiftDay(grid.from, 14))}
+                    >
+                        <ChevronRight />
+                    </Button>
+                    <EnumSelect
+                        options={grid.rooms.map((room) => ({
+                            value: String(room.id),
+                            label: room.name,
+                        }))}
+                        value={roomId}
+                        onValueChange={setRoomId}
+                        allLabel="All room types"
+                        aria-label="Room type"
+                        className="w-52"
+                    />
+                    <div className="ms-auto flex flex-wrap items-center gap-2">
+                        <Deferred
+                            data="check"
+                            fallback={<Skeleton className="h-5 w-52" />}
+                        >
+                            <CheckLine check={check ?? null} />
+                        </Deferred>
+                        {actions}
+                    </div>
                 </div>
-            </div>
+            )}
 
             <DateGrid
                 aria-label="Inventory on the channels"
@@ -209,10 +281,53 @@ export function ManagerInventory({
                 columnWidth={80}
                 rowHeight={44}
                 stickyGroups
+                renderCorner={
+                    admin
+                        ? () => (
+                              <span className="flex size-full items-center justify-between gap-1 px-1">
+                                  <Button
+                                      variant="ghost"
+                                      size="icon-sm"
+                                      aria-label="Earlier dates"
+                                      disabled={grid.from <= today}
+                                      onClick={() =>
+                                          onDateChange(shiftDay(grid.from, -14))
+                                      }
+                                  >
+                                      <ArrowLeft />
+                                  </Button>
+                                  <div className="w-36">
+                                      <DatePicker
+                                          value={grid.from}
+                                          min={today}
+                                          onChange={(date) =>
+                                              onDateChange(date || today)
+                                          }
+                                      />
+                                  </div>
+                                  <Button
+                                      variant="ghost"
+                                      size="icon-sm"
+                                      aria-label="Later dates"
+                                      onClick={() =>
+                                          onDateChange(shiftDay(grid.from, 14))
+                                      }
+                                  >
+                                      <ArrowRight />
+                                  </Button>
+                              </span>
+                          )
+                        : undefined
+                }
                 renderLabel={(row) =>
                     row.plan === null ? (
                         <span className="flex w-full min-w-0 items-center justify-between gap-2">
-                            <span className="truncate font-medium">
+                            <span
+                                className={cn(
+                                    'truncate font-medium',
+                                    admin && 'text-primary',
+                                )}
+                            >
                                 {row.room.name}
                             </span>
                             <span className="text-xs text-muted-foreground">
@@ -255,7 +370,7 @@ export function ManagerInventory({
                         return null;
                     }
 
-                    const list = codes(day);
+                    const list = view === 'rates' ? [] : codes(day);
 
                     return (
                         <span className="flex size-full flex-col items-center justify-center">

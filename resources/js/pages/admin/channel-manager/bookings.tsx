@@ -1,4 +1,4 @@
-import { ManagerBookings } from '@/components/pms/channels/manager-bookings';
+import { AdminBookings } from '@/components/pms/channels/admin-bookings';
 import type { ManagerBookingsProps } from '@/components/pms/channels/manager-bookings';
 import {
     AdminManagerShell,
@@ -19,7 +19,7 @@ export default function AdminChannelManagerBookings({
             selected={selected}
             properties={properties}
         >
-            <ManagerBookings {...list} admin showProperty={selected === ''} />
+            <AdminBookings {...list} showProperty={selected === ''} />
         </AdminManagerShell>
     );
 }

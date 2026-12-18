@@ -12,6 +12,7 @@ class AdminOverviewData extends Data
     /**
      * @param  list<AdminPropertyRowData>  $rows
      * @param  list<AdminEventData>  $latest
+     * @param  list<AdminSourceData>  $sources  New bookings by OTA since `$sourcesFrom`, most first.
      */
     public function __construct(
         public int $properties,
@@ -20,5 +21,7 @@ class AdminOverviewData extends Data
         public int $bookingsToday,
         public array $rows,
         public array $latest,
+        public array $sources,
+        public string $sourcesFrom,
     ) {}
 }

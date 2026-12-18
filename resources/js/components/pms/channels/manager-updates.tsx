@@ -1,6 +1,7 @@
 import { router } from '@inertiajs/react';
 import { History } from 'lucide-react';
 import { shortTime } from '@/components/pms/channels/manager-time';
+import { RefreshButton } from '@/components/pms/channels/manager-toolbar';
 import { DataTable, dataTableColumns } from '@/components/pms/data-table';
 import { formatDate } from '@/components/pms/date-text';
 import { EmptyState } from '@/components/pms/empty-state';
@@ -95,40 +96,53 @@ export function ManagerUpdates({
             : []),
     ];
 
+    const filter = (
+        <EnumSelect
+            options={[
+                { value: 'sent', label: 'Sent' },
+                { value: 'waiting', label: 'Waiting' },
+                ...(admin ? [{ value: 'refused', label: 'Refused' }] : []),
+            ]}
+            value={status}
+            onValueChange={(next) => {
+                const url = new URL(window.location.href);
+
+                url.searchParams.delete('page');
+
+                if (next) {
+                    url.searchParams.set('status', next);
+                } else {
+                    url.searchParams.delete('status');
+                }
+
+                router.get(
+                    `${url.pathname}${url.search}`,
+                    {},
+                    {
+                        preserveState: true,
+                        preserveScroll: true,
+                        replace: true,
+                    },
+                );
+            }}
+            allLabel="All updates"
+            aria-label="Status"
+            className="w-44"
+        />
+    );
+
     return (
         <>
-            <EnumSelect
-                options={[
-                    { value: 'sent', label: 'Sent' },
-                    { value: 'waiting', label: 'Waiting' },
-                    ...(admin ? [{ value: 'refused', label: 'Refused' }] : []),
-                ]}
-                value={status}
-                onValueChange={(next) => {
-                    const url = new URL(window.location.href);
-
-                    url.searchParams.delete('page');
-
-                    if (next) {
-                        url.searchParams.set('status', next);
-                    } else {
-                        url.searchParams.delete('status');
-                    }
-
-                    router.get(
-                        `${url.pathname}${url.search}`,
-                        {},
-                        {
-                            preserveState: true,
-                            preserveScroll: true,
-                            replace: true,
-                        },
-                    );
-                }}
-                allLabel="All updates"
-                aria-label="Status"
-                className="w-44"
-            />
+            {admin ? (
+                <div className="flex flex-wrap items-center gap-2">
+                    {filter}
+                    <div className="ms-auto">
+                        <RefreshButton only={['updates', 'alerts']} />
+                    </div>
+                </div>
+            ) : (
+                filter
+            )}
             <DataTable
                 columns={columns}
                 data={updates.data}

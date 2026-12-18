@@ -9,3 +9,23 @@ const formatter = new Intl.DateTimeFormat('en-GB', {
 export function shortTime(at: string | null): string {
     return at === null ? '—' : formatter.format(new Date(at));
 }
+
+const relative = new Intl.RelativeTimeFormat('en-GB', { numeric: 'auto' });
+const STEPS: [Intl.RelativeTimeFormatUnit, number][] = [
+    ['day', 86_400],
+    ['hour', 3_600],
+    ['minute', 60],
+];
+
+/** A past moment as "5 minutes ago", "3 hours ago" or "2 days ago". */
+export function timeAgo(at: string): string {
+    const seconds = Math.round((Date.now() - Date.parse(at)) / 1000);
+
+    for (const [unit, size] of STEPS) {
+        if (seconds >= size) {
+            return relative.format(-Math.floor(seconds / size), unit);
+        }
+    }
+
+    return 'just now';
+}

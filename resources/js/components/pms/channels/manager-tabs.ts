@@ -29,10 +29,11 @@ export function hotelTabs(): TabLink[] {
     return TABS.map((tab) => ({ ...tab, href: hotel[tab.value].url() }));
 }
 
-/** The estatell team's tabs. The picked property goes along to the next tab. */
+/** The estatell team's tabs, named as the channel manager names its menu. The picked property goes along. */
 export function adminTabs(property: string): TabLink[] {
     return TABS.map((tab) => ({
         ...tab,
+        label: tab.value === 'overview' ? 'Dashboard' : tab.label,
         href: adminUrl(tab.value, property),
     }));
 }

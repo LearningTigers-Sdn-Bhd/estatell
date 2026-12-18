@@ -1156,6 +1156,8 @@ needAction: number,
 bookingsToday: number,
 rows: App.Data.Channels.Dashboard.AdminPropertyRowData[],
 latest: App.Data.Channels.Dashboard.AdminEventData[],
+sources: App.Data.Channels.Dashboard.AdminSourceData[],
+sourcesFrom: string,
 };
 export type AdminPropertyRowData = {
 code: string,
@@ -1164,6 +1166,13 @@ live: string[],
 notFinished: number,
 lastSentAt: string | null,
 status: App.Data.Shared.BadgeData,
+};
+export type AdminSourceData = {
+name: string,
+bookings: number,
+amount: string,
+currency: string | null,
+share: number,
 };
 export type BookingRevisionData = {
 id: number,

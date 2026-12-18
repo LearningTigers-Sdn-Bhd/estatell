@@ -1,16 +1,17 @@
 import { Link } from '@inertiajs/react';
-import { Cable, Plug } from 'lucide-react';
-import { useState } from 'react';
-import { ConnectionActions } from '@/components/pms/channels/connection-actions';
-import { ManagerMappings } from '@/components/pms/channels/manager-mappings';
+import { Cable, CirclePlus } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { ConnectionActionsMenu } from '@/components/pms/channels/connection-actions';
 import {
     AdminManagerShell,
     adminManagerLayout,
 } from '@/components/pms/channels/manager-shell';
 import type { AdminManagerProps } from '@/components/pms/channels/manager-shell';
-import { shortTime } from '@/components/pms/channels/manager-time';
+import { adminUrl } from '@/components/pms/channels/manager-tabs';
+import { RefreshButton } from '@/components/pms/channels/manager-toolbar';
 import { formatDate } from '@/components/pms/date-text';
 import { EmptyState } from '@/components/pms/empty-state';
+import { FilterBar } from '@/components/pms/filter-bar';
 import { StatusBadge } from '@/components/pms/status-badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import {
@@ -30,56 +31,82 @@ export default function AdminChannelManagerChannels({
     channels,
     ...shell
 }: Props) {
-    const [open, setOpen] = useState<Channel | null>(null);
+    const [search, setSearch] = useState('');
+    const shown = useMemo(() => {
+        const text = search.trim().toLowerCase();
+
+        return text === ''
+            ? channels
+            : channels.filter((channel) =>
+                  [channel.ota.name, channel.propertyName, channel.ota.hotelId]
+                      .join(' ')
+                      .toLowerCase()
+                      .includes(text),
+              );
+    }, [channels, search]);
 
     return (
         <AdminManagerShell tab="channels" {...shell}>
-            {shell.selected && (
-                <div className="flex justify-end">
+            <FilterBar
+                search={search}
+                onSearchChange={setSearch}
+                searchPlaceholder="Search"
+            >
+                <RefreshButton only={['channels']} />
+                {shell.selected ? (
                     <Link
                         href={propertyChannels(shell.selected)}
                         className={buttonVariants()}
                     >
-                        <Plug data-icon="inline-start" />
-                        Connect a channel
+                        <CirclePlus data-icon="inline-start" />
+                        Create
                     </Link>
-                </div>
-            )}
-            {channels.length === 0 ? (
-                <EmptyState icon={Cable} title="No channel is connected yet" />
+                ) : (
+                    <Button disabled title="Choose a property first">
+                        <CirclePlus data-icon="inline-start" />
+                        Create
+                    </Button>
+                )}
+            </FilterBar>
+
+            {shown.length === 0 ? (
+                <EmptyState
+                    icon={Cable}
+                    title={
+                        search
+                            ? 'No channel matches the search'
+                            : 'No channel is connected yet'
+                    }
+                />
             ) : (
                 <div className="overflow-x-auto rounded-xl border">
                     <Table>
                         <TableHeader>
                             <TableRow>
-                                {!shell.selected && (
-                                    <TableHead>Property</TableHead>
-                                )}
+                                <TableHead>Title</TableHead>
                                 <TableHead>Channel</TableHead>
-                                <TableHead>Hotel ID</TableHead>
                                 <TableHead>Status</TableHead>
-                                <TableHead>Live since</TableHead>
-                                <TableHead>Mapped rates</TableHead>
-                                <TableHead>Bookings (30 days)</TableHead>
-                                <TableHead>
-                                    <span className="sr-only">Actions</span>
+                                <TableHead className="text-right">
+                                    Actions
                                 </TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                            {channels.map((channel) => (
+                            {shown.map((channel) => (
                                 <TableRow key={channel.id}>
-                                    {!shell.selected && (
-                                        <TableCell>
+                                    <TableCell>
+                                        <span className="flex flex-col">
+                                            {channel.ota.name} -{' '}
                                             {channel.propertyName}
-                                        </TableCell>
-                                    )}
-                                    <TableCell className="font-medium">
-                                        {channel.ota.name}
+                                            {channel.ota.hotelId && (
+                                                <span className="text-xs text-muted-foreground tabular-nums">
+                                                    Hotel ID{' '}
+                                                    {channel.ota.hotelId}
+                                                </span>
+                                            )}
+                                        </span>
                                     </TableCell>
-                                    <TableCell className="tabular-nums">
-                                        {channel.ota.hotelId ?? '—'}
-                                    </TableCell>
+                                    <TableCell>{channel.ota.name}</TableCell>
                                     <TableCell className="whitespace-normal">
                                         <div className="flex flex-col items-start gap-1">
                                             {channel.ota.status && (
@@ -103,29 +130,14 @@ export default function AdminChannelManagerChannels({
                                             )}
                                         </div>
                                     </TableCell>
-                                    <TableCell className="tabular-nums">
-                                        {shortTime(channel.since)}
-                                    </TableCell>
                                     <TableCell>
-                                        {channel.mappedRates > 0 ? (
-                                            <Button
-                                                variant="link"
-                                                size="sm"
-                                                onClick={() => setOpen(channel)}
-                                            >
-                                                {channel.mappedRates}
-                                            </Button>
-                                        ) : (
-                                            '—'
-                                        )}
-                                    </TableCell>
-                                    <TableCell className="tabular-nums">
-                                        {channel.bookings}
-                                    </TableCell>
-                                    <TableCell>
-                                        <ConnectionActions
+                                        <ConnectionActionsMenu
                                             code={channel.propertyCode}
                                             ota={channel.ota}
+                                            logsHref={adminUrl(
+                                                'activity',
+                                                channel.propertyCode,
+                                            )}
                                         />
                                     </TableCell>
                                 </TableRow>
@@ -134,15 +146,6 @@ export default function AdminChannelManagerChannels({
                     </Table>
                 </div>
             )}
-            <ManagerMappings
-                channel={
-                    open && {
-                        name: `${open.ota.name} · ${open.propertyName}`,
-                        mappings: open.mappings,
-                    }
-                }
-                onClose={() => setOpen(null)}
-            />
         </AdminManagerShell>
     );
 }

@@ -6,6 +6,7 @@ use App\Data\Channels\ChannelAlertData;
 use App\Data\Channels\Dashboard\AdminEventData;
 use App\Data\Channels\Dashboard\AdminOverviewData;
 use App\Data\Channels\Dashboard\AdminPropertyRowData;
+use App\Data\Channels\Dashboard\AdminSourceData;
 use App\Data\Channels\Dashboard\HotelOverviewData;
 use App\Data\Shared\BadgeData;
 use App\Enums\ChannelConnectionStatus;
@@ -17,6 +18,9 @@ use App\Models\ChannelBookingRevision;
 use App\Models\ChannelConnection;
 use App\Models\ChannelProperty;
 use App\Models\Property;
+use Brick\Math\BigDecimal;
+use Brick\Math\RoundingMode;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Collection;
 
 /**
@@ -27,6 +31,9 @@ class ChannelOverview
     /** How many lines Latest shows. */
     private const LATEST = 10;
 
+    /** How many days Booking sources counts back. */
+    private const SOURCE_DAYS = 30;
+
     public function __construct(private ChannelDashboardChannels $channels, private ChannelNames $names) {}
 
     public function forAdmin(?Property $property): AdminOverviewData
@@ -34,6 +41,7 @@ class ChannelOverview
         $channelProperties = $this->channelProperties($property);
         $ids = $channelProperties->modelKeys();
         $rows = array_values($channelProperties->map($this->propertyRow(...))->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)->all());
+        $sourcesFrom = now('Asia/Kuala_Lumpur')->subDays(self::SOURCE_DAYS)->startOfDay();
 
         return new AdminOverviewData(
             properties: count($rows),
@@ -42,6 +50,8 @@ class ChannelOverview
             bookingsToday: ChannelBookingRevision::query()->whereIn('channel_property_id', $ids)->where('kind', RevisionKind::New)->where('created_at', '>=', now('Asia/Kuala_Lumpur')->startOfDay()->utc())->count(),
             rows: $rows,
             latest: $this->latest($ids),
+            sources: $this->sources($ids, $sourcesFrom),
+            sourcesFrom: $sourcesFrom->toDateString(),
         );
     }
 
@@ -97,6 +107,35 @@ class ChannelOverview
                 default => new BadgeData('ok', __('OK'), Tone::Success),
             },
         );
+    }
+
+    /**
+     * The new OTA bookings since a day, counted and summed by OTA and currency.
+     *
+     * @param  array<int, int>  $ids
+     * @return list<AdminSourceData>
+     */
+    private function sources(array $ids, CarbonInterface $from): array
+    {
+        $names = $this->names->byCode();
+        $groups = ChannelBookingRevision::query()
+            ->whereIn('channel_property_id', $ids)
+            ->where('kind', RevisionKind::New)
+            ->where('created_at', '>=', $from->copy()->utc())
+            ->selectRaw("payload->>'ota_name' as ota_name, payload->>'currency' as currency, count(*) as bookings, coalesce(sum((payload->>'amount')::numeric), 0) as amount")
+            ->groupByRaw("payload->>'ota_name', payload->>'currency'")
+            ->orderByDesc('bookings')
+            ->toBase()
+            ->get();
+        $total = (int) $groups->sum('bookings');
+
+        return array_values($groups->map(fn (object $group): AdminSourceData => new AdminSourceData(
+            name: $names[$group->ota_name ?? ''] ?? ($group->ota_name ?? __('Unknown')),
+            bookings: (int) $group->bookings,
+            amount: (string) BigDecimal::of((string) $group->amount)->toScale(2, RoundingMode::HalfUp),
+            currency: $group->currency,
+            share: (int) round(100 * $group->bookings / $total),
+        ))->all());
     }
 
     /**

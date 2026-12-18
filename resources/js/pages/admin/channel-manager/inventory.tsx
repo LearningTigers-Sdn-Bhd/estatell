@@ -1,5 +1,5 @@
-import { router } from '@inertiajs/react';
-import { Building } from 'lucide-react';
+import { Link, router } from '@inertiajs/react';
+import { Building, ChevronDown, RefreshCw, ScrollText } from 'lucide-react';
 import { ManagerInventory } from '@/components/pms/channels/manager-inventory';
 import {
     AdminManagerShell,
@@ -8,6 +8,14 @@ import {
 import type { AdminManagerProps } from '@/components/pms/channels/manager-shell';
 import { adminUrl } from '@/components/pms/channels/manager-tabs';
 import { EmptyState } from '@/components/pms/empty-state';
+import { Button } from '@/components/ui/button';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { fullRefresh } from '@/routes/admin/properties/channels';
 
 type Props = AdminManagerProps & {
     grid: App.Data.Channels.Dashboard.InventoryGridData | null;
@@ -33,6 +41,7 @@ export default function AdminChannelManagerInventory({
                 />
             ) : (
                 <ManagerInventory
+                    admin
                     grid={grid}
                     check={check}
                     today={today ?? grid.from}
@@ -42,6 +51,46 @@ export default function AdminChannelManagerInventory({
                             adminUrl('inventory', shell.selected, { from }),
                             { preserveState: true, preserveScroll: true },
                         )
+                    }
+                    actions={
+                        <DropdownMenu>
+                            <DropdownMenuTrigger
+                                render={<Button variant="outline" />}
+                            >
+                                Actions
+                                <ChevronDown data-icon="inline-end" />
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent
+                                align="end"
+                                className="w-auto min-w-44"
+                            >
+                                <DropdownMenuItem
+                                    render={
+                                        <Link
+                                            href={adminUrl(
+                                                'activity',
+                                                shell.selected,
+                                            )}
+                                        />
+                                    }
+                                >
+                                    <ScrollText />
+                                    Show logs
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                    onClick={() =>
+                                        router.post(
+                                            fullRefresh(shell.selected).url,
+                                            {},
+                                            { preserveScroll: true },
+                                        )
+                                    }
+                                >
+                                    <RefreshCw />
+                                    Full sync
+                                </DropdownMenuItem>
+                            </DropdownMenuContent>
+                        </DropdownMenu>
                     }
                 />
             )}

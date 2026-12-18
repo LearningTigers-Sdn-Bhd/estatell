@@ -33,7 +33,8 @@ export type ManagerBookingsProps = {
 
 const column = dataTableColumns<Row>();
 
-function money(row: Pick<Row, 'amount' | 'currency'>): string {
+/** An amount with its currency, as "MYR 98.28". */
+export function money(row: Pick<Row, 'amount' | 'currency'>): string {
     return row.amount === null
         ? '—'
         : `${row.currency ?? ''} ${Number(row.amount).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`.trim();

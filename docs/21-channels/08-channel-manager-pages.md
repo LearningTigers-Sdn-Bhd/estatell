@@ -13,17 +13,32 @@ Channex's iframe is not used: it has no read-only mode and shows more than we us
 | estatell team | Admin › Integrations › Channel Manager, `/admin/channel-manager`. `?property=CODE` picks one property; without it every page covers all of them | `can:admin`                                                            |
 | Hotel         | Settings › Distribution › Channel Manager, `/p/{code}/channel-manager`                                                                          | `ChannelManager` on (404 when off) and `channel.view` (Owner, Manager) |
 
-Both have the tabs **Overview**, **Inventory**, **Bookings**, **Channels** and **Activity**. The admin page that lists the OTAs is called **OTA list**.
+Both have the tabs **Overview**, **Inventory**, **Bookings**, **Channels** and **Activity**. On the admin side the first tab is called **Dashboard**. The admin page that lists the OTAs is called **OTA list**.
 
 ## Pages
 
 | Page      | estatell team                                                                                                                                                                                     | Hotel                                                                                              |
 | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| Overview  | Counts (properties, channels live, alerts plus bookings not saved, new bookings today), a line for each property, the latest bookings and alerts                                                  | One sentence: up to date, sending, some updates are waiting, or being connected. Then its channels |
+| Overview  | **Booking sources** (new bookings of the last 30 days by OTA: count, amount, share, as a donut), a line for each property, and **Live feed events** (the latest bookings and alerts)              | One sentence: up to date, sending, some updates are waiting, or being connected. Then its channels |
 | Inventory | 14 days of what estatell sends: free rooms (AVL), price (RATE) and restrictions (SS, CTA, CTD, ≥, ≤). Needs one property. A mark shows a value Channex holds differently, with the value it holds | The same, but the mark says "updating". **Edit rates** opens the rate calendar                     |
-| Bookings  | One row for each booking, as its newest message has it. **Not saved** rows have **Retry**                                                                                                         | The same without Not saved. The panel links to the reservation                                     |
-| Channels  | Each connection: hotel ID, status, mapped rates, bookings in 30 days, last error, deletion date, and the actions of the [admin tab](07-admin-channels-tab.md), **Check readiness** included       | Each connection: status, live since, bookings, and the rooms and rates on it                       |
+| Bookings  | One row for each booking, as its newest message has it, with **View**. The panel has **Info** and **Revisions**. **Not saved** rows have **Retry**                                                | The same without Not saved. The panel links to the reservation                                     |
+| Channels  | Each connection: title, hotel ID, status, last error, deletion date, and an **Actions** menu: Edit, View logs, Activate, Deactivate or Resume, Full sync, Check readiness, Import, Remove         | Each connection: status, live since, bookings, and the rooms and rates on it                       |
 | Activity  | Open alerts (**Close**) and the last 20 closed, then every update with its error, task and failed tries                                                                                           | Every update: what, which room, which dates, Sent or Waiting. A refused update says Waiting        |
+
+## Admin layout
+
+The admin pages copy the channel manager's own screens, so the team finds things where it already knows them (decided 2026-12-18). Only these five pages; the rest of admin keeps the estatell look. No page shows Channex's name or logo.
+
+| Part      | Where                                                                                                                                               |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Frame     | The tabs on the left of one bar, the property picker on its right. No page title                                                                    |
+| Dashboard | Booking sources and Properties on the left, Live feed events on the right                                                                           |
+| Inventory | Show, Rooms filter and Rates filter in the toolbar; Check again and **Actions** (Show logs, Full sync) on the right; the dates in the grid's corner |
+| Bookings  | Search, then **Advanced search** (status, channel) and **Refresh**                                                                                  |
+| Channels  | Search, then **Refresh** and **Create** (needs a property)                                                                                          |
+| Activity  | The filter on the left, **Refresh** on the right                                                                                                    |
+
+Full sync re-sends everything for the property, so it reaches every channel of it, not only the one in the row. View logs opens Activity for the property until channel logs are built.
 
 ## Rules
 

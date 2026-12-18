@@ -6,9 +6,12 @@ import {
     Ellipsis,
     Map,
     Pause,
+    Pencil,
     Play,
     Plug,
     Power,
+    RefreshCw,
+    ScrollText,
     Trash2,
 } from 'lucide-react';
 import { useState } from 'react';
@@ -28,8 +31,9 @@ import {
     DropdownMenuItem,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { ActionsLink } from '@/components/pms/channels/manager-toolbar';
 import { Spinner } from '@/components/ui/spinner';
-import { connect } from '@/routes/admin/properties/channels';
+import { connect, fullRefresh } from '@/routes/admin/properties/channels';
 import {
     activate,
     destroy,
@@ -182,6 +186,143 @@ export function ConnectionActions({
                 description={`${ota.name} stops receiving availability and rates, and the mapping is removed from the Channel Manager and here. Bookings it already sent stay. You can connect it again.`}
                 action={destroy.form(target)}
                 label="Disconnect"
+                destructive
+            />
+        </div>
+    );
+}
+
+/**
+ * One connection's "Actions" menu at the end of its row, in the channel manager's order: Edit, View logs, Activate,
+ * Deactivate or Resume, Full sync, Check readiness, Import future bookings, and Remove. Activate and Remove ask first.
+ */
+export function ConnectionActionsMenu({
+    code,
+    ota,
+    logsHref,
+}: {
+    code: string;
+    ota: OtaRow;
+    logsHref: string;
+}) {
+    const [asking, setAsking] = useState<'activate' | 'disconnect' | null>(
+        null,
+    );
+    const connectionId = ota.connectionId;
+
+    if (connectionId === null) {
+        return null;
+    }
+
+    const target = { property: code, connection: connectionId };
+    const send = (
+        method: 'post' | 'put',
+        url: string,
+        data: Record<string, boolean> = {},
+    ) => router[method](url, data, { preserveScroll: true });
+
+    return (
+        <div className="flex justify-end">
+            <DropdownMenu>
+                <DropdownMenuTrigger
+                    render={<ActionsLink label={`Actions for ${ota.name}`} />}
+                />
+                <DropdownMenuContent align="end" className="w-auto min-w-48">
+                    <DropdownMenuItem render={<Link href={map(target)} />}>
+                        <Pencil />
+                        {ota.status?.value === 'draft'
+                            ? 'Continue setup'
+                            : 'Edit'}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem render={<Link href={logsHref} />}>
+                        <ScrollText />
+                        View logs
+                    </DropdownMenuItem>
+                    {ota.canActivate && (
+                        <DropdownMenuItem onClick={() => setAsking('activate')}>
+                            <Power />
+                            Activate
+                        </DropdownMenuItem>
+                    )}
+                    {ota.canPause && (
+                        <DropdownMenuItem
+                            onClick={() =>
+                                send('put', paused(target).url, {
+                                    paused: true,
+                                })
+                            }
+                        >
+                            <Pause />
+                            Deactivate
+                        </DropdownMenuItem>
+                    )}
+                    {ota.canResume && (
+                        <DropdownMenuItem
+                            onClick={() =>
+                                send('put', paused(target).url, {
+                                    paused: false,
+                                })
+                            }
+                        >
+                            <Play />
+                            Resume
+                        </DropdownMenuItem>
+                    )}
+                    {ota.status?.value !== 'draft' && (
+                        <>
+                            <DropdownMenuItem
+                                onClick={() =>
+                                    send('post', fullRefresh(code).url)
+                                }
+                            >
+                                <RefreshCw />
+                                Full sync
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                                onClick={() =>
+                                    send('post', readiness(target).url)
+                                }
+                            >
+                                <ClipboardCheck />
+                                Check readiness
+                            </DropdownMenuItem>
+                        </>
+                    )}
+                    {ota.canImport && (
+                        <DropdownMenuItem
+                            onClick={() =>
+                                send('post', importMethod(target).url)
+                            }
+                        >
+                            <Download />
+                            Import future bookings
+                        </DropdownMenuItem>
+                    )}
+                    <DropdownMenuItem
+                        variant="destructive"
+                        onClick={() => setAsking('disconnect')}
+                    >
+                        <Trash2 />
+                        Remove
+                    </DropdownMenuItem>
+                </DropdownMenuContent>
+            </DropdownMenu>
+
+            <ConfirmDialog
+                open={asking === 'activate'}
+                onClose={() => setAsking(null)}
+                title={`Activate ${ota.name}?`}
+                description={`${ota.name} starts receiving availability, rates and restrictions for the next 500 days, and bookings start arriving here. Check that ${ota.name}'s own rates and availability are closed or correct. The Channel Manager overwrites them.`}
+                action={activate.form(target)}
+                label="Activate"
+            />
+            <ConfirmDialog
+                open={asking === 'disconnect'}
+                onClose={() => setAsking(null)}
+                title={`Remove ${ota.name}?`}
+                description={`${ota.name} stops receiving availability and rates, and the mapping is removed from the Channel Manager and here. Bookings it already sent stay. You can connect it again.`}
+                action={destroy.form(target)}
+                label="Remove"
                 destructive
             />
         </div>

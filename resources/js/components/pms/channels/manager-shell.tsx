@@ -20,7 +20,10 @@ export type AdminManagerProps = {
     properties: EnumOption[];
 };
 
-/** The frame of the admin Channel Manager pages: the property picker and the tabs. */
+/**
+ * The frame of the admin Channel Manager pages, laid out like the channel manager's own screens: the menu on the
+ * left of one bar and the property picker on its right, then the page with its own toolbar.
+ */
 export function AdminManagerShell({
     tab,
     selected,
@@ -32,27 +35,25 @@ export function AdminManagerShell({
             <Head title="Channel Manager" />
 
             <div className="flex min-w-0 flex-1 flex-col gap-4 p-4">
-                <PageHeader
-                    title="Channel Manager"
-                    description="Rooms, prices and bookings between estatell and the OTAs."
-                    actions={
-                        <EnumSelect
-                            options={properties}
-                            value={selected}
-                            onValueChange={(code) =>
-                                router.visit(adminUrl(tab, code))
-                            }
-                            allLabel="All properties"
-                            aria-label="Property"
-                            className="w-64"
-                        />
-                    }
-                />
                 <TabLinks
                     tabs={adminTabs(selected)}
                     activeTab={tab}
                     panelWidth="full"
-                    panelClassName="flex min-w-0 flex-col gap-4"
+                    panelClassName="flex min-w-0 flex-col gap-4 pt-4"
+                    trailing={
+                        <div className="ms-auto shrink-0 ps-4">
+                            <EnumSelect
+                                options={properties}
+                                value={selected}
+                                onValueChange={(code) =>
+                                    router.visit(adminUrl(tab, code))
+                                }
+                                allLabel="All properties"
+                                aria-label="Property"
+                                className="w-56"
+                            />
+                        </div>
+                    }
                 >
                     {children}
                 </TabLinks>

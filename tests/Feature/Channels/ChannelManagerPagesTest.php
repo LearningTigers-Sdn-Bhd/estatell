@@ -7,6 +7,7 @@ use App\Enums\PermissionEnum;
 use App\Features\ChannelManager;
 use App\Models\ChannelAlert;
 use App\Models\ChannelAriChange;
+use App\Models\ChannelBookingRevision;
 use App\Models\ChannelConnection;
 use App\Models\ChannelOtaMapping;
 use App\Models\OtaChannel;
@@ -114,6 +115,22 @@ test('the admin overview counts live channels, alerts and bookings that are not 
             ->where('overview.bookingsToday', 1)
             ->where('overview.rows.0.status.label', '2 alerts')
             ->has('overview.latest', 2));
+});
+
+test('the admin overview counts and sums the new bookings of the last 30 days by OTA', function () {
+    $setup = channelManagerSetup();
+    storeChannelRevision($setup, ['ota_name' => 'Agoda', 'amount' => '100.50']);
+    storeChannelRevision($setup, ['ota_name' => 'Agoda', 'amount' => '200.00']);
+    storeChannelRevision($setup, ['ota_name' => 'Booking.com', 'amount' => '150.00']);
+    $old = storeChannelRevision($setup, ['ota_name' => 'Agoda', 'amount' => '999.00']);
+    ChannelBookingRevision::query()->whereKey($old->id)->update(['created_at' => now()->subDays(40)]);
+
+    $this->actingAs(User::factory()->admin()->create())->get(route('admin.channel-manager.overview'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('overview.sources.0', ['name' => 'Agoda', 'bookings' => 2, 'amount' => '300.50', 'currency' => 'MYR', 'share' => 67])
+            ->where('overview.sources.1.name', 'Booking.com')
+            ->where('overview.sources.1.share', 33)
+            ->has('overview.sources', 2));
 });
 
 test('the hotel overview says whether the channels are up to date', function () {
