@@ -14,6 +14,7 @@ class ImportBlogPost
         private BlogPostSlug $slugs,
         private BlogMarkdown $markdown,
         private RemoveUnusedBlogPostImages $removeUnusedImages,
+        private SaveBlogPostKeywords $saveKeywords,
     ) {}
 
     /**
@@ -21,7 +22,7 @@ class ImportBlogPost
      * UpdateBlogPost: it changes only while the post has never been published. Inline images neither the old nor the new
      * text uses are deleted after the commit, as on a Content save.
      *
-     * @param  array{title: string, slug: string|null, excerpt: string, blog_category_id: int|null, seo_title: string|null, seo_description: string|null}  $data
+     * @param  array{title: string, slug: string|null, excerpt: string, blog_category_id: int|null, seo_title: string|null, seo_description: string|null, keywords?: list<string>}  $data
      */
     public function __invoke(User $admin, BlogPost $post, array $data, string $markdown): BlogPost
     {
@@ -43,6 +44,10 @@ class ImportBlogPost
                 'body_markdown' => $markdown,
                 'body_html' => $this->markdown->toHtml($markdown),
             ]);
+
+            if (array_key_exists('keywords', $data)) {
+                ($this->saveKeywords)($post, $data['keywords']);
+            }
 
             // Image files cannot roll back, so they go only once the new text is saved.
             DB::afterCommit(fn () => ($this->removeUnusedImages)($post, $oldMarkdown, $markdown));

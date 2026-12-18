@@ -20,6 +20,7 @@ use App\Http\Requests\Admin\UpdateBlogPostContentRequest;
 use App\Http\Requests\Admin\UpdateBlogPostRequest;
 use App\Models\BlogCategory;
 use App\Models\BlogPost;
+use App\Services\Landing\BlogKeywordSuggestions;
 use App\Services\Landing\BlogMarkdown;
 use App\Services\Landing\BlogPostFile;
 use App\Services\Landing\ServicePages;
@@ -55,17 +56,17 @@ class BlogPostController extends Controller
     /**
      * The editor's Details tab: title, excerpt, cover, URL and search fields.
      */
-    public function edit(BlogPost $blogPost): Response
+    public function edit(BlogPost $blogPost, BlogKeywordSuggestions $keywordSuggestions): Response
     {
-        return $this->renderTab($blogPost, 'details');
+        return $this->renderTab($blogPost, 'details', $keywordSuggestions);
     }
 
     /**
      * The editor's Content tab: the text, in Rich text or Markdown.
      */
-    public function content(BlogPost $blogPost): Response
+    public function content(BlogPost $blogPost, BlogKeywordSuggestions $keywordSuggestions): Response
     {
-        return $this->renderTab($blogPost, 'content');
+        return $this->renderTab($blogPost, 'content', $keywordSuggestions);
     }
 
     public function update(UpdateBlogPostRequest $request, BlogPost $blogPost, UpdateBlogPost $updatePost): RedirectResponse
@@ -115,7 +116,7 @@ class BlogPostController extends Controller
     {
         return response()->streamDownload(
             function () use ($blogPost, $file): void {
-                echo $file->write($blogPost->loadMissing('category'));
+                echo $file->write($blogPost->loadMissing(['category', 'keywords']));
             },
             $file->fileName($blogPost),
             ['Content-Type' => 'text/markdown; charset=UTF-8'],
@@ -168,16 +169,17 @@ class BlogPostController extends Controller
 
     /**
      * Both editor tabs share the post and the preview rail; only the Content tab needs the image upload limit, and only
-     * the Details tab needs the category options.
+     * the Details tab needs the category options and the keyword suggestions.
      */
-    private function renderTab(BlogPost $blogPost, string $tab): Response
+    private function renderTab(BlogPost $blogPost, string $tab, BlogKeywordSuggestions $keywordSuggestions): Response
     {
         return Inertia::render('admin/blog/edit', [
             'tab' => $tab,
-            'post' => AdminBlogPostData::fromModel($blogPost),
+            'post' => AdminBlogPostData::fromModel($blogPost->loadMissing('keywords')),
             'blogUrl' => ServicePages::url('/blog'),
             'imageMaxKb' => BlogPost::IMAGE_MAX_KB,
             'categories' => BlogCategoryOptionData::collect(BlogCategory::query()->orderBy('name')->get(['id', 'name'])),
+            'keywordSuggestions' => $keywordSuggestions->all(),
         ]);
     }
 }
