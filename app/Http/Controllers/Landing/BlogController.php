@@ -10,6 +10,7 @@ use App\Http\Controllers\Controller;
 use App\Models\BlogCategory;
 use App\Models\BlogPost;
 use App\Services\Landing\BlogTableOfContents;
+use App\Services\Landing\RelatedBlogPosts;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -42,12 +43,13 @@ class BlogController extends Controller
         ]);
     }
 
-    public function show(string $slug, BlogTableOfContents $contents): Response
+    public function show(string $slug, BlogTableOfContents $contents, RelatedBlogPosts $related): Response
     {
-        $post = BlogPost::query()->published()->with(['media', 'category'])->where('slug', $slug)->firstOrFail();
+        $post = BlogPost::query()->published()->with(['media', 'category', 'keywords'])->where('slug', $slug)->firstOrFail();
 
         return Inertia::render('blog/show', [
             'post' => BlogPostPageData::fromModel($post, $contents),
+            'related' => BlogPostCardData::collect($related->for($post)),
         ]);
     }
 

@@ -29,7 +29,7 @@ export function HeaderPhoto({ src }: { src: string }) {
             />
             <div className="absolute inset-0 bg-background/45" />
             <div className="absolute inset-0 bg-gradient-to-r from-background/95 via-background/70 to-background/25" />
-            <div className="absolute inset-0 bg-gradient-to-t from-background/60 via-transparent to-transparent" />
+            <div className="absolute inset-0 bg-gradient-to-t from-background via-transparent to-transparent" />
         </div>
     );
 }

@@ -11,6 +11,7 @@ export function usePreviewPlayback(count: number) {
     const [reducedMotion, setReducedMotion] = useState(true);
     const [resumeAt, setResumeAt] = useState(0);
     const [manual, setManual] = useState(false);
+    const direction = useRef<1 | -1>(1);
 
     useEffect(() => {
         if (window.matchMedia('(prefers-reduced-motion: reduce)').matches)
@@ -18,9 +19,13 @@ export function usePreviewPlayback(count: number) {
         sectionRef.current
             ?.querySelectorAll('[data-preview-content]')
             .forEach((element) => {
+                const offset =
+                    (element as HTMLElement).dataset.previewContent === 'slide'
+                        ? `translateX(${direction.current * 24}px)`
+                        : 'translateY(12px)';
                 element.animate(
                     [
-                        { opacity: 0, transform: 'translateY(12px)' },
+                        { opacity: 0, transform: offset },
                         { opacity: 1, transform: 'none' },
                     ],
                     { duration: 400, easing: 'ease-out' },
@@ -56,6 +61,7 @@ export function usePreviewPlayback(count: number) {
         if (delay === null) return;
         const timer = window.setTimeout(() => {
             setManual(false);
+            direction.current = 1;
             setSelected((current) => (current + 1) % count);
         }, delay);
         return () => window.clearTimeout(timer);
@@ -72,6 +78,7 @@ export function usePreviewPlayback(count: number) {
 
     function select(index: number) {
         setManual(true);
+        direction.current = index < selected ? -1 : 1;
         setSelected(index);
         setResumeAt(Date.now() + 60_000);
     }

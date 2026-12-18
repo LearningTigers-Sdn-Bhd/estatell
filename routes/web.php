@@ -4,6 +4,7 @@ use App\Http\Controllers\Auth\DeviceVerificationController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\Guests\MykadReaderDownloadController;
 use App\Http\Controllers\HomeRedirectController;
+use App\Http\Controllers\Landing\AudiencePageController;
 use App\Http\Controllers\Landing\BlogController;
 use App\Http\Controllers\Landing\ContactController;
 use App\Http\Controllers\Landing\SearchEngineController;
@@ -16,6 +17,7 @@ use App\Http\Controllers\Pos\RemoveThisTerminalController;
 use App\Http\Controllers\Property\PropertyLogoController;
 use App\Http\Middleware\EnsureGroupAccess;
 use App\Http\Middleware\EnsurePropertyAccess;
+use App\Services\Landing\AudiencePages;
 use App\Services\Landing\ServicePages;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -30,6 +32,8 @@ Route::post('contact', [ContactController::class, 'store'])->middleware('throttl
 
 // One public page per service. The slugs come from resources/js/components/landing/services.json, the same file the pages render.
 Route::get('services/{slug}', [ServicePageController::class, 'show'])->whereIn('slug', ServicePages::slugs())->name('services.show');
+// One public page per kind of property Estatell is built for. The slugs come from resources/js/components/landing/audiences.json.
+Route::get('for/{slug}', [AudiencePageController::class, 'show'])->whereIn('slug', AudiencePages::slugs())->name('for.show');
 // The public blog. Admins write the posts at /admin/blog. See docs/01-platform/11-blog.md.
 Route::get('blog', [BlogController::class, 'index'])->name('blog.index');
 Route::get('blog/category/{slug}', [BlogController::class, 'category'])->where('slug', '[a-z0-9-]+')->name('blog.category');

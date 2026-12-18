@@ -21,7 +21,7 @@ class ImportBlogPostRequest extends FormRequest
     /** The largest file we accept, in kilobytes. */
     public const int FILE_MAX_KB = 1024;
 
-    /** @var array{title: string, slug: string|null, excerpt: string, blog_category_id: int|null, seo_title: string|null, seo_description: string|null} */
+    /** @var array{title: string, slug: string|null, excerpt: string, blog_category_id: int|null, seo_title: string|null, seo_description: string|null, keywords: list<string>} */
     private array $fields;
 
     private string $markdown = '';
@@ -70,7 +70,7 @@ class ImportBlogPostRequest extends FormRequest
     }
 
     /**
-     * @return array{title: string, slug: string|null, excerpt: string, blog_category_id: int|null, seo_title: string|null, seo_description: string|null}
+     * @return array{title: string, slug: string|null, excerpt: string, blog_category_id: int|null, seo_title: string|null, seo_description: string|null, keywords: list<string>}
      */
     public function fields(): array
     {
@@ -145,7 +145,15 @@ class ImportBlogPostRequest extends FormRequest
             'blog_category_id' => $post->blog_category_id,
             'seo_title' => $post->seo_title,
             'seo_description' => $post->seo_description,
+            'keywords' => $post->keywords()->pluck('keyword')->all(),
         ], $fileFields);
+
+        // YAML reads a number as a number; a keyword is always text.
+        if (is_array($data['keywords'])) {
+            $data['keywords'] = array_map(fn (mixed $keyword): mixed => is_scalar($keyword) ? trim((string) $keyword) : $keyword, $data['keywords']);
+        } elseif ($data['keywords'] === null) {
+            $data['keywords'] = [];
+        }
 
         $check = ValidatorFactory::make(
             [...$data, 'body_markdown' => $file['markdown']],
@@ -168,6 +176,7 @@ class ImportBlogPostRequest extends FormRequest
             'blog_category_id' => $data['blog_category_id'] === null ? null : (int) $data['blog_category_id'],
             'seo_title' => filled($data['seo_title']) ? (string) $data['seo_title'] : null,
             'seo_description' => filled($data['seo_description']) ? (string) $data['seo_description'] : null,
+            'keywords' => array_values(array_map(strval(...), (array) $data['keywords'])),
         ];
         $this->markdown = $file['markdown'];
     }

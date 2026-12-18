@@ -22,13 +22,17 @@ type Props = {
     /** Names of the property's existing tags. */
     suggestions: string[];
     invalid?: boolean;
+    /** The longest name that can be typed. */
+    maxLength?: number;
+    placeholder?: string;
+    /** Shown when nothing matches and nothing is typed. */
+    emptyText?: string;
 };
-
-const MAX_LENGTH = 50;
 
 /**
  * A multi-select combobox for a guest's tags. Pick an existing tag, or type a new name and choose
- * "Create". A new name creates the tag when the guest is saved.
+ * "Create". A new name creates the tag when the guest is saved. The blog editor reuses it for a
+ * post's keywords.
  */
 export function TagInput({
     id,
@@ -37,6 +41,9 @@ export function TagInput({
     onChange,
     suggestions,
     invalid,
+    maxLength = 50,
+    placeholder = 'Search or create tags',
+    emptyText = 'Type a name to create a tag.',
 }: Props) {
     const anchor = useComboboxAnchor();
     const [query, setQuery] = useState('');
@@ -44,7 +51,7 @@ export function TagInput({
     const known = new Set(
         [...suggestions, ...value].map((tag) => tag.toLowerCase()),
     );
-    const typed = query.trim().slice(0, MAX_LENGTH);
+    const typed = query.trim().slice(0, maxLength);
     const items: TagOption[] = [
         ...[...new Set([...suggestions, ...value])].map((tag) => ({
             value: tag,
@@ -86,18 +93,16 @@ export function TagInput({
                         ))}
                         <ComboboxChipsInput
                             id={id}
-                            maxLength={MAX_LENGTH}
+                            maxLength={maxLength}
                             placeholder={
-                                selectedItems.length === 0
-                                    ? 'Search or create tags'
-                                    : ''
+                                selectedItems.length === 0 ? placeholder : ''
                             }
                         />
                     </ComboboxChips>
                 )}
             </ComboboxValue>
             <ComboboxContent anchor={anchor}>
-                <ComboboxEmpty>Type a name to create a tag.</ComboboxEmpty>
+                <ComboboxEmpty>{emptyText}</ComboboxEmpty>
                 <ComboboxList>
                     {(item: TagOption) => (
                         <ComboboxItem key={item.value} value={item}>

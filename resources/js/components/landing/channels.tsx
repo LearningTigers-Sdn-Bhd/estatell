@@ -1,5 +1,6 @@
 import { BookingJourney } from './booking-journey';
-import { ArrowRight, ArrowLeftRight } from 'lucide-react';
+import { BrandGrid } from './brand-grid';
+import { ChannelFlow } from './channel-flow';
 import { Container } from './ui';
 import { useScrollReveal } from './use-reveal';
 
@@ -36,9 +37,20 @@ export function Channels() {
     return (
         <>
             {/* Channel Manager */}
+            <style>{`
+.channels-track { animation: channels-marquee 36s linear infinite; }
+.channels-strip { mask-image: linear-gradient(90deg, transparent, black 8%, black 92%, transparent); }
+.channels-strip:hover .channels-track { animation-play-state: paused; }
+.channels-numeral { color: transparent; -webkit-text-stroke: 1px color-mix(in oklch, var(--color-foreground) 22%, transparent); transition: color .3s, -webkit-text-stroke-color .3s; }
+.channels-benefit:hover .channels-numeral { color: var(--color-primary); -webkit-text-stroke-color: var(--color-primary); }
+.dark .channels-benefit:hover .channels-numeral { color: var(--chart-1); -webkit-text-stroke-color: var(--chart-1); }
+@keyframes channels-marquee { to { transform: translateX(-50%); } }
+@media (max-width: 639px) { .channels-track { animation-duration: 26s; } }
+@media (prefers-reduced-motion: reduce) { .channels-track { animation: none; } .channels-strip { mask-image: none; } }
+`}</style>
             <section
                 id="channels"
-                className="scroll-mt-24 border-y border-border bg-muted pt-10 pb-8 sm:pt-14 sm:pb-10 lg:pt-16"
+                className="scroll-mt-24 border-y border-border bg-muted py-16 sm:py-20 lg:py-28 dark:bg-background"
             >
                 <Container>
                     <div
@@ -65,108 +77,87 @@ export function Channels() {
                         </div>
                     </div>
 
-                    <div ref={cmDiagramRef} className="mt-12 bg-muted sm:mt-16">
+                    <div ref={cmDiagramRef} className="mt-12 sm:mt-16">
                         <figure aria-label="Update rates and inventory in Estatell, which synchronizes availability with your connected booking channels.">
-                            <div className="grid items-center gap-4 border-y border-border py-8 text-center sm:grid-cols-[1fr_40px_1fr_40px_1fr] sm:gap-5 sm:py-12 lg:grid-cols-[1fr_72px_1fr_72px_1fr]">
-                                <div>
-                                    <p className="text-xl font-medium tracking-tight sm:text-2xl">
-                                        Your property
-                                    </p>
-                                    <p className="mt-2 text-sm text-foreground/70">
-                                        Rates. Rooms. Availability.
-                                    </p>
-                                </div>
-                                <ArrowRight
-                                    className="text-foreground/70-foreground mx-auto size-6 rotate-90 sm:h-5 sm:w-full sm:rotate-0"
-                                    strokeWidth={1}
-                                    aria-hidden="true"
-                                />
-                                <div>
-                                    <img
-                                        src="/images/landing/estatell-logo.webp"
-                                        alt="Estatell"
-                                        width={809}
-                                        height={159}
-                                        className="mx-auto h-auto w-36"
-                                    />
-                                    <p className="mt-2 text-xs tracking-wide text-foreground/70">
-                                        One place to manage it all
-                                    </p>
-                                </div>
-                                <ArrowLeftRight
-                                    className="mx-auto size-6 rotate-90 text-primary sm:h-5 sm:w-full sm:rotate-0"
-                                    strokeWidth={1}
-                                    aria-hidden="true"
-                                />
-                                <div>
-                                    <p className="text-xl font-medium tracking-tight sm:text-2xl">
-                                        Every channel
-                                    </p>
-                                    <p className="mt-2 text-sm text-foreground/70">
-                                        Connected through two-way sync.
-                                    </p>
-                                </div>
-                            </div>
-
-                            <div className="grid grid-cols-2 items-center gap-x-6 gap-y-7 py-9 sm:grid-cols-4 lg:grid-cols-8 lg:gap-x-6 lg:py-10">
-                                {otas.map((ota) => (
-                                    <div
-                                        key={ota.name}
-                                        className="flex h-9 items-center justify-center"
-                                    >
-                                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                                        <img
-                                            src={ota.src}
-                                            alt={ota.name}
-                                            loading="lazy"
-                                            className="max-h-7 w-auto max-w-[88px] object-contain mix-blend-multiply"
-                                        />
-                                    </div>
-                                ))}
-                            </div>
-                            <figcaption className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-sm text-foreground/70">
-                                <span>Plus your own channels</span>
-                                <span
-                                    aria-hidden="true"
-                                    className="text-foreground/70-foreground"
-                                >
-                                    /
-                                </span>
-                                <span className="text-foreground">
-                                    Direct booking & walk-ins
-                                </span>
-                            </figcaption>
+                            <ChannelFlow />
                         </figure>
                     </div>
+                </Container>
 
-                    <div className="mt-12 grid gap-8 border-t border-border pt-10 lg:grid-cols-[1fr_1.35fr] lg:gap-20">
-                        <div>
-                            <h3 className="max-w-xs text-3xl leading-tight font-medium tracking-tight">
+                <div className="channels-strip mt-12 overflow-hidden border-y border-border bg-background sm:mt-16">
+                    <ul className="channels-track flex w-max bg-background motion-reduce:w-full motion-reduce:flex-wrap motion-reduce:justify-center">
+                        {[...otas, ...otas].map((ota, i) => {
+                            const isCopy = i >= otas.length;
+
+                            return (
+                                <li
+                                    key={`${ota.name}-${i}`}
+                                    aria-hidden={isCopy || undefined}
+                                    className={`group/ota relative grid h-20 w-32 flex-none place-items-center border-r border-border transition-colors duration-300 hover:bg-muted sm:h-26 sm:w-50 ${isCopy ? 'motion-reduce:hidden' : ''}`}
+                                >
+                                    <img
+                                        src={ota.src}
+                                        alt={isCopy ? '' : ota.name}
+                                        loading="lazy"
+                                        className="max-h-7.5 w-auto max-w-24 rounded-md object-contain px-1.5 py-1 transition duration-300 group-hover/ota:-translate-y-1.5 motion-reduce:transition-none sm:max-h-9 sm:max-w-28 dark:mix-blend-screen dark:hue-rotate-180 dark:invert dark:saturate-130"
+                                    />
+                                    <span className="absolute bottom-1.5 flex translate-y-1 items-center gap-1.5 text-xs text-foreground/70 opacity-0 transition duration-300 group-hover/ota:translate-y-0 group-hover/ota:opacity-100 sm:bottom-3">
+                                        <span className="size-1.5 rounded-full bg-primary ring-3 ring-primary/15" />
+                                        Connected
+                                    </span>
+                                </li>
+                            );
+                        })}
+                    </ul>
+                </div>
+                <p className="mt-5 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 px-5 text-sm text-foreground/70">
+                    <span>Plus your own channels</span>
+                    <span aria-hidden="true">/</span>
+                    <span className="text-foreground">
+                        Direct booking & walk-ins
+                    </span>
+                </p>
+
+                <Container>
+                    <div className="mt-12 grid gap-3 sm:mt-16 lg:grid-cols-3">
+                        <div className="dark relative overflow-hidden rounded-2xl bg-background p-6 text-foreground sm:flex sm:items-end sm:justify-between sm:gap-8 sm:p-8 lg:min-h-75 lg:flex-col lg:items-start">
+                            <BrandGrid />
+                            <h3 className="relative text-3xl leading-tight font-medium tracking-tight sm:flex-none sm:text-4xl">
                                 Less admin.
                                 <br />
-                                More control.
+                                <span className="text-chart-1">
+                                    More control.
+                                </span>
                             </h3>
-                            <p className="mt-4 max-w-xs text-sm leading-relaxed text-foreground/70">
+                            <p className="relative mt-7 max-w-xs text-sm leading-relaxed text-foreground/75 sm:mt-0">
                                 Start with Channel Manager on its own. Connect
                                 Estatell PMS when you want your front desk in
                                 sync, too.
                             </p>
                         </div>
-                        <dl className="divide-y divide-border">
-                            {benefits.map((benefit) => (
-                                <div
+                        <ul className="grid gap-3 sm:grid-cols-3 lg:col-span-2">
+                            {benefits.map((benefit, i) => (
+                                <li
                                     key={benefit.title}
-                                    className="grid gap-2 py-5 first:pt-0 last:pb-0 sm:grid-cols-[160px_1fr] sm:gap-6"
+                                    className="channels-benefit flex gap-4 rounded-2xl border border-border bg-background p-5 transition-transform duration-300 hover:-translate-y-1 sm:flex-col sm:gap-0 sm:p-6 lg:p-7 dark:bg-card"
                                 >
-                                    <dt className="text-base font-medium tracking-tight">
-                                        {benefit.title}
-                                    </dt>
-                                    <dd className="text-sm leading-relaxed text-foreground/70">
-                                        {benefit.body}
-                                    </dd>
-                                </div>
+                                    <span
+                                        aria-hidden="true"
+                                        className="channels-numeral text-5xl leading-none font-medium tracking-tighter tabular-nums sm:mb-auto sm:pb-6 sm:text-6xl lg:pb-9 lg:text-7xl"
+                                    >
+                                        0{i + 1}
+                                    </span>
+                                    <div>
+                                        <h4 className="text-lg font-medium tracking-tight">
+                                            {benefit.title}
+                                        </h4>
+                                        <p className="mt-1.5 text-sm leading-relaxed text-foreground/70 lg:min-h-17">
+                                            {benefit.body}
+                                        </p>
+                                    </div>
+                                </li>
                             ))}
-                        </dl>
+                        </ul>
                     </div>
                 </Container>
             </section>
