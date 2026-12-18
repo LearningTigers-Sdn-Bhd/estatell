@@ -1220,6 +1220,7 @@ rooms: App.Data.Channels.Dashboard.BookingRoomData[],
 revisions: App.Data.Channels.Dashboard.BookingRevisionData[],
 services: App.Data.Channels.Dashboard.BookingServiceData[],
 taxes: App.Data.Channels.Dashboard.BookingTaxData[],
+promotions: string[],
 };
 export type BookingServiceData = {
 name: string,

@@ -219,6 +219,22 @@ test('a booking is one row with its newest message, and links to the reservation
             ->has('bookings.data.0.revisions', 2));
 });
 
+test('a booking shows the OTA deals it was sold with, and never a Trip.com rate name', function () {
+    $setup = channelManagerSetup();
+    storeChannelRevision($setup, ['ota_name' => 'BookingCom', 'rooms' => [
+        channelRevisionRoom(['meta' => ['promotion' => ['id' => '', 'title' => 'Late Escape Deal']]]),
+        channelRevisionRoom(['meta' => ['promotion' => ['id' => '', 'title' => 'Late Escape Deal']]]),
+    ]]);
+    storeChannelRevision($setup, ['ota_name' => 'Agoda', 'booking_id' => 'booking-2', 'rooms' => [channelRevisionRoom(['meta' => ['promotion_code' => 'Weekly Promotion 10%']])]]);
+    storeChannelRevision($setup, ['ota_name' => 'CTrip', 'booking_id' => 'booking-3', 'rooms' => [channelRevisionRoom(['meta' => ['promotion_code' => 'Room only']])]]);
+
+    $this->actingAs(User::factory()->admin()->create())->get(route('admin.channel-manager.bookings'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('bookings.data.0.promotions', [])
+            ->where('bookings.data.1.promotions', ['Weekly Promotion 10%'])
+            ->where('bookings.data.2.promotions', ['Late Escape Deal']));
+});
+
 test('a booking shows the OTA commission, arrival time, add-ons and taxes it was sent with', function () {
     $setup = channelManagerSetup();
     storeChannelRevision($setup, [

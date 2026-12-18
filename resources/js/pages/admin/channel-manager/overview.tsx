@@ -236,7 +236,7 @@ export default function AdminChannelManagerOverview({
                                         </span>
                                         <StatusBadge status={event.badge} />
                                         <span
-                                            className="w-16 shrink-0 text-right text-xs text-muted-foreground tabular-nums"
+                                            className="w-24 shrink-0 text-right text-xs whitespace-nowrap text-muted-foreground tabular-nums"
                                             title={shortTime(event.at)}
                                         >
                                             {timeAgo(event.at)}

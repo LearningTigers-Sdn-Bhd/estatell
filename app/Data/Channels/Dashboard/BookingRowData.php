@@ -15,6 +15,7 @@ class BookingRowData extends Data
      * @param  list<BookingRevisionData>  $revisions
      * @param  list<BookingServiceData>  $services
      * @param  list<BookingTaxData>  $taxes
+     * @param  list<string>  $promotions  The OTA deals the booking was sold with.
      */
     public function __construct(
         public int $id,
@@ -40,5 +41,6 @@ class BookingRowData extends Data
         public array $revisions,
         public array $services,
         public array $taxes,
+        public array $promotions = [],
     ) {}
 }

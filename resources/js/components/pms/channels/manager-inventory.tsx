@@ -400,7 +400,7 @@ export function ManagerInventory({
                             type="search"
                             value={search}
                             onChange={(event) => setSearch(event.target.value)}
-                            placeholder="Search room, rate or channel"
+                            placeholder="Search"
                             aria-label="Search room, rate or channel"
                         />
                         <InputGroupAddon>

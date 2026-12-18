@@ -416,6 +416,11 @@ function BookingPanel({ row }: { row: Row }) {
                     <Section title="Payment">
                         <Details>
                             <Line label="Total">{money(row)}</Line>
+                            <Line label="OTA promotion">
+                                {row.promotions.length === 0
+                                    ? '—'
+                                    : row.promotions.join(' · ')}
+                            </Line>
                             <Line label="Paid to">
                                 {row.collectedBy ?? '—'}
                             </Line>

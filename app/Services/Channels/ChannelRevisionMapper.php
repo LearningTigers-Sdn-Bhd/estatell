@@ -326,6 +326,27 @@ class ChannelRevisionMapper
     }
 
     /**
+     * The OTA deals the booking was sold with, each named once: Booking.com's `meta.promotion.title` (for example
+     * "Mobile(App) Rate"), and Agoda's `meta.promotion_code`. Trip.com puts its rate's name in `promotion_code` ("Room
+     * only"), so only Agoda's is read. OTAs never send these before a booking.
+     *
+     * @param  array<string, mixed>  $payload
+     * @return list<string>
+     */
+    public function promotions(array $payload): array
+    {
+        $names = [];
+
+        foreach (is_array($payload['rooms'] ?? null) ? array_filter($payload['rooms'], is_array(...)) : [] as $room) {
+            $meta = is_array($room['meta'] ?? null) ? $room['meta'] : [];
+            $names[] = is_array($meta['promotion'] ?? null) ? ($meta['promotion']['title'] ?? null) : null;
+            $names[] = ($payload['ota_name'] ?? null) === 'Agoda' ? ($meta['promotion_code'] ?? null) : null;
+        }
+
+        return array_values(array_unique(array_filter(array_map(fn (mixed $name): string => is_string($name) ? trim($name) : '', $names))));
+    }
+
+    /**
      * The add-ons as a line for the reservation notes, as "OTA add-ons: Breakfast (2 persons, 1 night) MYR 20.00", or
      * null when there are none.
      *

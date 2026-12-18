@@ -189,6 +189,7 @@ class ChannelBookingList
                 ->all()),
             services: array_map(fn (array $service): BookingServiceData => new BookingServiceData(...$service), $this->mapper->services($payload)),
             taxes: array_map(fn (array $tax): BookingTaxData => new BookingTaxData(...$tax), $this->mapper->taxes($payload)),
+            promotions: $this->mapper->promotions($payload),
         );
     }
 
