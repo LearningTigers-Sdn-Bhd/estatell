@@ -1,4 +1,4 @@
-import { ArrowUpRight } from 'lucide-react';
+import { ArrowUpRight, Moon, Sun, Sunrise, Sunset } from 'lucide-react';
 import type { Audience } from './audiences';
 import { LandingAccordion } from './accordion';
 import { Closing } from './closing';
@@ -71,6 +71,21 @@ function ServiceLink({
 }
 
 const pad = 'py-12 sm:py-16 lg:py-24';
+
+/** The icon on an "A day at" card, from the hour of its "HH:MM" time. */
+function timeIcon(time: string) {
+    const hour = Number(time.slice(0, 2));
+
+    if (hour < 10) {
+        return Sunrise;
+    }
+
+    if (hour < 18) {
+        return Sun;
+    }
+
+    return hour < 20 ? Sunset : Moon;
+}
 
 export function AudiencePage({ audience }: { audience: Audience }) {
     const siteUrl = useSiteUrl();
@@ -205,7 +220,7 @@ export function AudiencePage({ audience }: { audience: Audience }) {
 
                 <section
                     aria-labelledby="day-heading"
-                    className={`dark bg-brand-forest text-foreground ${pad}`}
+                    className={`dark bg-background text-foreground ${pad}`}
                 >
                     <Container>
                         <h2
@@ -215,30 +230,41 @@ export function AudiencePage({ audience }: { audience: Audience }) {
                             {audience.day.title}
                         </h2>
                         <div ref={dayRef} className="mt-12">
-                            <ol className="grid gap-10 sm:grid-cols-2 lg:grid-cols-4 lg:gap-8">
-                                {audience.day.steps.map((step) => (
-                                    <li
-                                        key={step.time}
-                                        data-stagger
-                                        className="border-t border-foreground/40 pt-6"
-                                    >
-                                        <p className="font-heading text-5xl leading-none font-medium text-chart-1 tabular-nums">
-                                            {step.time}
-                                        </p>
-                                        <h3 className="mt-6 text-2xl font-medium tracking-tight text-balance">
-                                            {step.title}
-                                        </h3>
-                                        <p className="mt-3 max-w-xs text-base leading-relaxed text-foreground/75">
-                                            {step.body}
-                                        </p>
-                                        {step.link && (
-                                            <ServiceLink
-                                                link={step.link}
-                                                onDark
-                                            />
-                                        )}
-                                    </li>
-                                ))}
+                            {/* Below lg the cards swipe sideways, so the section stays one card tall. */}
+                            <ol className="-mr-5 flex snap-x snap-mandatory gap-4 overflow-x-auto pr-5 pb-2 sm:-mr-8 sm:pr-8 lg:mr-0 lg:grid lg:grid-cols-4 lg:overflow-visible lg:pr-0 lg:pb-0">
+                                {audience.day.steps.map((step, index) => {
+                                    const TimeIcon = timeIcon(step.time);
+
+                                    return (
+                                        <li
+                                            key={step.time}
+                                            data-stagger
+                                            className={`relative flex min-h-80 shrink-0 basis-4/5 snap-start flex-col overflow-hidden rounded-3xl border p-6 sm:basis-2/5 lg:basis-auto ${index === 0 ? 'border-chart-1/35 bg-chart-1/12' : 'border-foreground/10 bg-foreground/5'}`}
+                                        >
+                                            <span className="inline-flex size-10 items-center justify-center rounded-full bg-foreground/10 text-chart-1">
+                                                <TimeIcon
+                                                    className="size-5"
+                                                    aria-hidden="true"
+                                                />
+                                            </span>
+                                            <p className="absolute top-2.5 right-4 font-heading text-6xl leading-none font-medium tracking-tighter text-transparent tabular-nums [-webkit-text-stroke:1px_color-mix(in_oklch,var(--color-foreground)_30%,transparent)]">
+                                                {step.time}
+                                            </p>
+                                            <h3 className="mt-auto pt-12 text-xl font-medium tracking-tight text-balance">
+                                                {step.title}
+                                            </h3>
+                                            <p className="mt-3 text-sm leading-relaxed text-foreground/75">
+                                                {step.body}
+                                            </p>
+                                            {step.link && (
+                                                <ServiceLink
+                                                    link={step.link}
+                                                    onDark
+                                                />
+                                            )}
+                                        </li>
+                                    );
+                                })}
                             </ol>
                         </div>
                     </Container>
