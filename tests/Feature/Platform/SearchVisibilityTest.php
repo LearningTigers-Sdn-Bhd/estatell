@@ -63,6 +63,14 @@ test('an unknown audience slug is a 404', function () {
     $this->get('/for/does-not-exist')->assertNotFound();
 });
 
+test('the old audience URLs without the -pms ending redirect for good to the new ones', function () {
+    foreach (['boutique-hotels', 'hostels', 'capsule-hotels', 'lodges', 'budget-hotels'] as $oldSlug) {
+        $this->get("/for/{$oldSlug}")->assertStatus(301)->assertRedirect("/for/{$oldSlug}-pms");
+    }
+
+    expect(AudiencePages::slugs())->toBe(['boutique-hotels-pms', 'hostels-pms', 'capsule-hotels-pms', 'lodges-pms', 'budget-hotels-pms']);
+});
+
 test('the contact page is indexable', function () {
     $this->withoutVite();
 
@@ -209,7 +217,7 @@ test('the public pages, the blog included, are rendered on the server and the st
     $category = BlogCategory::factory()->create(['slug' => 'pricing']);
     $post = BlogPost::factory()->published()->for($category, 'category')->create();
 
-    foreach (['/', '/for/hostels', '/blog', '/blog/category/pricing', "/blog/{$post->slug}"] as $path) {
+    foreach (['/', '/for/hostels-pms', '/blog', '/blog/category/pricing', "/blog/{$post->slug}"] as $path) {
         $this->get($path)->assertOk()->assertSee('Rendered on the server');
     }
 

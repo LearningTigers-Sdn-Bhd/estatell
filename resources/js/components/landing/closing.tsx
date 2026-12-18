@@ -60,7 +60,7 @@ export function Closing() {
                 className="dark relative isolate flex min-h-112 scroll-mt-24 items-center overflow-hidden bg-background text-foreground lg:min-h-128"
             >
                 <img
-                    src="/images/landing/for-boutique-hotels.webp"
+                    src="/images/landing/for-boutique-hotels-pms.webp"
                     alt=""
                     width={1374}
                     height={1145}
