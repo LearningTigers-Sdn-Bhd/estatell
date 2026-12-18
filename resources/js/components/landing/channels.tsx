@@ -50,7 +50,7 @@ export function Channels() {
 `}</style>
             <section
                 id="channels"
-                className="scroll-mt-24 border-y border-border bg-muted pt-10 pb-12 sm:pt-14 sm:pb-16 lg:pt-16 dark:bg-background"
+                className="scroll-mt-24 border-y border-border bg-muted py-16 sm:py-20 lg:py-28 dark:bg-background"
             >
                 <Container>
                     <div
