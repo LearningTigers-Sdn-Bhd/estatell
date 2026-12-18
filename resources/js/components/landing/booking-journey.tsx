@@ -94,7 +94,7 @@ export function BookingJourney() {
             ref={sectionRef}
             id="direct"
             aria-labelledby="booking-heading"
-            className="scroll-mt-24 py-10 sm:py-14"
+            className="scroll-mt-24 py-16 sm:py-20 lg:py-28"
             onPointerDownCapture={() => setFocused(false)}
             onKeyDownCapture={() => setFocused(true)}
             onFocusCapture={(event) =>
