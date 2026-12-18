@@ -41,29 +41,24 @@ export function PricingEngine() {
         <section
             id="pricing-engine"
             aria-labelledby="pricing-engine-heading"
-            className="scroll-mt-24 py-10 sm:py-14"
+            className="scroll-mt-24 py-16 sm:py-24"
         >
             <Container>
-                <div
-                    ref={copyRef}
-                    className="grid gap-6 lg:grid-cols-[1.1fr_0.9fr] lg:items-end lg:gap-20"
-                >
-                    <div>
-                        <p className="text-xs font-medium tracking-widest text-primary uppercase">
-                            Dynamic pricing
-                        </p>
-                        <h2
-                            id="pricing-engine-heading"
-                            className="mt-5 text-4xl leading-none font-medium tracking-tighter sm:text-5xl xl:text-6xl"
-                        >
-                            Demand changes.
-                            <br />
-                            <span className="text-primary">
-                                Your rates keep up.
-                            </span>
-                        </h2>
-                    </div>
-                    <p className="max-w-md text-base leading-relaxed text-foreground/70">
+                <div ref={copyRef} className="max-w-3xl">
+                    <p className="text-xs font-medium tracking-widest text-primary uppercase dark:text-chart-1">
+                        Dynamic pricing
+                    </p>
+                    <h2
+                        id="pricing-engine-heading"
+                        className="mt-5 text-4xl leading-none font-medium tracking-tighter sm:text-5xl xl:text-6xl"
+                    >
+                        Demand changes.
+                        <br />
+                        <span className="text-primary dark:text-chart-1">
+                            Your rates keep up.
+                        </span>
+                    </h2>
+                    <p className="mt-6 max-w-2xl text-base leading-relaxed text-foreground/70">
                         Set occupancy-based rate tiers once. The engine adjusts
                         pricing automatically as occupancy changes, then pushes
                         the new rate to every connected channel.
@@ -72,7 +67,7 @@ export function PricingEngine() {
 
                 <div
                     ref={demoRef}
-                    className="mt-12 grid gap-8 border-y border-border py-8 sm:py-10 lg:grid-cols-[1.1fr_0.9fr] lg:gap-20"
+                    className="mt-12 grid items-center gap-10 sm:mt-16 lg:grid-cols-[1.1fr_0.9fr] lg:gap-20"
                 >
                     <div>
                         <p className="text-xs font-medium tracking-widest text-foreground/70 uppercase">
@@ -83,7 +78,7 @@ export function PricingEngine() {
                             className="mt-5 flex flex-wrap items-baseline gap-x-4 gap-y-2"
                             aria-live="off"
                         >
-                            <span className="text-5xl leading-none font-medium tracking-tighter text-primary tabular-nums sm:text-7xl">
+                            <span className="text-5xl leading-none font-medium tracking-tighter text-primary tabular-nums sm:text-7xl dark:text-chart-1">
                                 RM {activeRate}
                             </span>
                             <span className="text-sm text-foreground/70">
@@ -129,64 +124,93 @@ export function PricingEngine() {
                         </p>
                     </div>
 
-                    <table className="w-full self-center text-left text-sm">
-                        <caption className="sr-only">
-                            Example occupancy-based rate tiers
-                        </caption>
-                        <thead>
-                            <tr className="border-b border-border text-xs text-foreground/70">
-                                <th
-                                    scope="col"
-                                    className="px-3 pb-4 font-normal"
-                                >
-                                    Occupancy band
-                                </th>
-                                <th
-                                    scope="col"
-                                    className="px-3 pb-4 text-right font-normal"
-                                >
-                                    Room rate
-                                </th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {tiers.map((tier, index) => (
-                                <tr
-                                    key={tier.band}
-                                    aria-current={
-                                        index === activeIndex
-                                            ? 'true'
-                                            : undefined
-                                    }
-                                    className={`border-b border-border transition-colors last:border-b-0 motion-reduce:transition-none ${index === activeIndex ? 'bg-primary/5 text-primary' : 'text-foreground/70'}`}
-                                >
+                    <div className="overflow-hidden rounded-2xl border border-foreground/10 bg-background shadow-2xl">
+                        <div
+                            className="flex h-11 items-center gap-2 border-b border-border bg-muted px-3.5"
+                            aria-hidden="true"
+                        >
+                            <span className="size-3 rounded-full bg-destructive" />
+                            <span className="size-3 rounded-full bg-warning" />
+                            <span className="size-3 rounded-full bg-success" />
+                        </div>
+                        <table className="w-full table-fixed border-collapse text-left text-sm">
+                            <caption className="sr-only">
+                                Example occupancy-based rate tiers
+                            </caption>
+                            <thead>
+                                <tr className="border-b border-border bg-muted/50 text-xs font-medium tracking-wider text-foreground/55 uppercase">
                                     <th
-                                        scope="row"
-                                        className="px-3 py-4 font-normal"
+                                        scope="col"
+                                        className="w-11 border-r border-border px-2 py-2.5 text-right font-mono font-normal max-sm:hidden"
                                     >
-                                        <span className="inline-flex flex-wrap items-center gap-2">
-                                            {tier.band}
-                                            {index === activeIndex && (
-                                                <span className="text-xs font-medium tracking-wide uppercase">
-                                                    Active
-                                                </span>
-                                            )}
-                                        </span>
+                                        #
                                     </th>
-                                    <td className="px-3 py-4 text-right font-medium whitespace-nowrap tabular-nums">
-                                        RM {tier.rate}
-                                    </td>
+                                    <th
+                                        scope="col"
+                                        className="px-4 py-2.5 font-medium"
+                                    >
+                                        Occupancy band
+                                    </th>
+                                    <th
+                                        scope="col"
+                                        className="w-32 px-4 py-2.5 text-right font-mono font-medium"
+                                    >
+                                        Rate (RM)
+                                    </th>
                                 </tr>
-                            ))}
-                        </tbody>
-                    </table>
+                            </thead>
+                            <tbody>
+                                {tiers.map((tier, index) => (
+                                    <tr
+                                        key={tier.band}
+                                        aria-current={
+                                            index === activeIndex
+                                                ? 'true'
+                                                : undefined
+                                        }
+                                        className={`border-b border-border transition-colors last:border-b-0 motion-reduce:transition-none ${index === activeIndex ? 'bg-primary/6 text-primary dark:bg-chart-1/8 dark:text-chart-1' : 'text-foreground/70'}`}
+                                    >
+                                        <td
+                                            className="border-r border-border px-2 py-3.5 text-right font-mono text-xs text-foreground/40 max-sm:hidden"
+                                            aria-hidden="true"
+                                        >
+                                            {index + 1}
+                                        </td>
+                                        <th
+                                            scope="row"
+                                            className="px-4 py-3.5 font-normal"
+                                        >
+                                            <span className="inline-flex flex-wrap items-center gap-2">
+                                                {tier.band}
+                                                {index === activeIndex && (
+                                                    <span className="text-xs font-medium tracking-wide uppercase">
+                                                        Active
+                                                    </span>
+                                                )}
+                                            </span>
+                                        </th>
+                                        <td className="px-4 py-3.5 text-right font-mono whitespace-nowrap tabular-nums">
+                                            {tier.rate.toFixed(2)}
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
+            </Container>
 
-                <div className="mt-9 grid gap-8 sm:grid-cols-3 sm:gap-6 lg:gap-12">
+            <div
+                className="mt-16 border-t border-dashed border-border sm:mt-20"
+                aria-hidden="true"
+            />
+
+            <Container>
+                <div className="grid gap-8 pt-12 sm:grid-cols-3 sm:gap-6 sm:pt-16 lg:gap-12">
                     {points.map((point) => (
                         <div key={point.title}>
                             <point.icon
-                                className="size-5 text-primary"
+                                className="size-5 text-primary dark:text-chart-1"
                                 strokeWidth={1.5}
                                 aria-hidden="true"
                             />
