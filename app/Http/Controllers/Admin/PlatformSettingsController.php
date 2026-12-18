@@ -9,6 +9,7 @@ use App\Enums\DormStrategy;
 use App\Enums\MediaDisk;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\UpdatePlatformSettingsRequest;
+use App\Services\Commissions\ChannelManagerPrices;
 use App\Services\Commissions\CommissionRates;
 use App\Services\Notifications\MillionSendDeliverability;
 use App\Services\Platform\PlatformSettings;
@@ -47,11 +48,12 @@ class PlatformSettingsController extends Controller
     /**
      * The commission rates. See docs/30-commission-fees/05-platform-pages.md#commission-rates.
      */
-    public function commissions(PlatformSettings $platformSettings, CommissionRates $commissionRates): Response
+    public function commissions(PlatformSettings $platformSettings, CommissionRates $commissionRates, ChannelManagerPrices $channelManagerPrices): Response
     {
         return $this->renderTab($platformSettings, 'commissions', [
             'commissionRates' => $commissionRates->all(),
             'commissionServices' => CommissionService::options(),
+            'channelManagerPrices' => $channelManagerPrices->history(null),
         ]);
     }
 

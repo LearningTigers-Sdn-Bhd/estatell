@@ -16,6 +16,8 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { fullRefresh } from '@/routes/admin/properties/channels';
+import { bulk } from '@/routes/rates/calendar';
+import { show as viewAs } from '@/routes/view-as';
 
 type Props = AdminManagerProps & {
     grid: App.Data.Channels.Dashboard.InventoryGridData | null;
@@ -46,6 +48,15 @@ export default function AdminChannelManagerInventory({
                     check={check}
                     today={today ?? grid.from}
                     weekendDays={weekendDays ?? []}
+                    editUrl={(plan, date) =>
+                        viewAs.url(shell.selected, {
+                            query: {
+                                to: bulk.url(shell.selected, {
+                                    query: { plan, from: date, to: date },
+                                }),
+                            },
+                        })
+                    }
                     onDateChange={(from) =>
                         router.visit(
                             adminUrl('inventory', shell.selected, { from }),

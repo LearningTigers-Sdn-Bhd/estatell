@@ -12,7 +12,9 @@ import {
     Users,
 } from 'lucide-react';
 import { useState } from 'react';
+import { PropertyChannelManagerPrice } from '@/components/pms/commissions/channel-manager-prices';
 import { PropertyCommissions } from '@/components/pms/commissions/property-commissions';
+import { store as storeChannelManagerPrice } from '@/routes/admin/properties/commissions/channel-manager-prices';
 import type { EnumOption } from '@/components/pms/enum-select';
 import { PageHeader } from '@/components/pms/page-header';
 import { PropertyAiRules } from '@/components/pms/ai-templates/property-ai-rules';
@@ -25,6 +27,7 @@ import {
     useChannelSection,
 } from '@/components/pms/properties/property-channels';
 import { PropertyFeatures } from '@/components/pms/properties/property-features';
+import { PropertyProduct as PropertyProductPicker } from '@/components/pms/properties/property-product';
 import { PropertyOtaLists } from '@/components/pms/properties/property-ota-lists';
 import { PropertyOverview } from '@/components/pms/properties/property-overview';
 import { PropertyStaff } from '@/components/pms/properties/property-staff';
@@ -180,6 +183,9 @@ export default function PropertyShow({
     partnerOptions,
     commissionServices = [],
     commissionHistory = [],
+    channelManagerOnly,
+    product,
+    products = [],
     overview,
     emailCounts,
 }: {
@@ -200,6 +206,9 @@ export default function PropertyShow({
     partnerOptions: EnumOption[];
     commissionServices?: App.Data.Commissions.PropertyCommissionServiceData[];
     commissionHistory?: App.Data.Commissions.PropertyCommissionPeriodData[];
+    channelManagerOnly?: App.Data.Commissions.ChannelManagerOnlySummaryData | null;
+    product?: string;
+    products?: { value: string; label: string; description: string }[];
     overview?: App.Data.Platform.AdminPropertyOverviewData;
     emailCounts?: App.Data.Platform.AdminGuestEmailCountsData;
 }) {
@@ -365,6 +374,13 @@ export default function PropertyShow({
                         {tab === 'staff' && (
                             <PropertyStaff code={property.code} staff={staff} />
                         )}
+                        {tab === 'features' && product && (
+                            <PropertyProductPicker
+                                code={property.code}
+                                product={product}
+                                products={products}
+                            />
+                        )}
                         {tab === 'features' && (
                             <PropertyFeatures
                                 code={property.code}
@@ -381,11 +397,21 @@ export default function PropertyShow({
                             />
                         )}
                         {tab === 'commissions' && (
-                            <PropertyCommissions
-                                code={property.code}
-                                services={commissionServices}
-                                history={commissionHistory}
-                            />
+                            <div className="flex flex-col gap-8">
+                                {channelManagerOnly && (
+                                    <PropertyChannelManagerPrice
+                                        summary={channelManagerOnly}
+                                        url={storeChannelManagerPrice.url(
+                                            property.code,
+                                        )}
+                                    />
+                                )}
+                                <PropertyCommissions
+                                    code={property.code}
+                                    services={commissionServices}
+                                    history={commissionHistory}
+                                />
+                            </div>
                         )}
                         {tab === 'emails' && emailCounts && (
                             <PropertyEmails counts={emailCounts} />

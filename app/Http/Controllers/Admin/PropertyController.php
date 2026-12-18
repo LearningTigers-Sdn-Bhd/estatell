@@ -14,6 +14,7 @@ use App\Data\Platform\BookingEngineModeData;
 use App\Data\Platform\PropertyFeatureData;
 use App\Enums\AiScope;
 use App\Enums\OwnerSetupMethod;
+use App\Enums\PropertyProduct;
 use App\Enums\PropertyStatus;
 use App\Enums\PropertyType;
 use App\Features\AiAssistant;
@@ -27,6 +28,7 @@ use App\Services\AiAssistant\PropertyAiRulesCanvas;
 use App\Services\Channels\ChannelOtaOverview;
 use App\Services\Channels\ChannelStructurePreview;
 use App\Services\Channels\ChannelSyncProgress;
+use App\Services\Commissions\ChannelManagerPrices;
 use App\Services\Commissions\PropertyCommissionPeriods;
 use App\Services\Guests\CountryOptions;
 use App\Services\Notifications\GuestEmailCounts;
@@ -125,6 +127,8 @@ class PropertyController extends Controller
     {
         return $this->renderTab($property, 'features', [
             'features' => PropertyFeatureData::forProperty($property),
+            'product' => $property->product,
+            'products' => PropertyProduct::options(),
             'bookingEngineMode' => BookingEngineModeData::forProperty($property),
             'aiAssistant' => AiAssistantAdminData::forProperty($property->loadMissing('settings')),
         ]);
@@ -183,11 +187,12 @@ class PropertyController extends Controller
      * Property page, Commissions tab: each service's charging period and the history.
      * See docs/30-commission-fees/05-platform-pages.md#property-commissions-tab.
      */
-    public function commissions(Property $property, PropertyCommissionPeriods $commissionPeriods): Response
+    public function commissions(Property $property, PropertyCommissionPeriods $commissionPeriods, ChannelManagerPrices $channelManagerPrices): Response
     {
         return $this->renderTab($property, 'commissions', [
             'commissionServices' => $commissionPeriods->servicesFor($property),
             'commissionHistory' => $commissionPeriods->historyFor($property),
+            'channelManagerOnly' => $property->product === PropertyProduct::ChannelManagerOnly ? $channelManagerPrices->summary($property) : null,
         ]);
     }
 

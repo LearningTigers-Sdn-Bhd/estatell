@@ -1582,6 +1582,25 @@ balance: string,
 };
 }
 namespace Commissions {
+export type ChannelManagerOnlySummaryData = {
+product: App.Enums.PropertyProduct,
+current: App.Data.Commissions.ChannelManagerPriceData | null,
+isOwn: boolean,
+rooms: number,
+extraRooms: number,
+monthlyFee: string | null,
+currency: string,
+ownPrices: App.Data.Commissions.ChannelManagerPriceData[],
+};
+export type ChannelManagerPriceData = {
+id: number,
+effectiveFrom: string,
+monthlyFee: string,
+includedRooms: number | null,
+extraRoomFee: string,
+bookingPercent: string,
+status: App.Data.Shared.BadgeData,
+};
 export type CommissionBookingFilters = {
 period: App.Enums.CommissionPeriod,
 date: string,
@@ -8783,7 +8802,7 @@ export type ChargingUnit = 'per_item' | 'per_night' | 'per_stay' | 'per_guest_ni
 export type CheckInRoomState = 'assigned' | 'auto' | 'none';
 export type CollectedTaxesPayer = 'company' | 'guest';
 export type ColumnAlign = 'left' | 'center' | 'right';
-export type CommissionEntryType = 'collected' | 'refunded' | 'refund_fee' | 'commission' | 'adjustment' | 'carried_forward';
+export type CommissionEntryType = 'collected' | 'refunded' | 'refund_fee' | 'commission' | 'adjustment' | 'carried_forward' | 'plan_fee';
 export type CommissionPeriod = 'day' | 'week' | 'month' | 'quarter' | 'year';
 export type CommissionRateStatus = 'scheduled' | 'current' | 'past';
 export type CommissionService = 'booking_engine' | 'channel_manager';
@@ -8962,6 +8981,7 @@ export type PosTableShape = 'square' | 'round' | 'rect';
 export type PosTenderType = 'cash' | 'card' | 'e_wallet' | 'duitnow_qr' | 'payment_voucher' | 'room_charge';
 export type PricingBasis = 'per_room' | 'per_guest' | 'per_bed' | 'package' | 'day_use';
 export type PropertyCostCategory = 'cleaning' | 'laundry' | 'electricity' | 'water' | 'internet' | 'service' | 'check_in' | 'check_out' | 'utilities' | 'maintenance' | 'supplies' | 'insurance' | 'management' | 'other';
+export type PropertyProduct = 'full_pms' | 'channel_manager_only';
 export type PropertyStatus = 'onboarding' | 'pending_approval' | 'live' | 'suspended';
 export type PropertyType = 'hotel' | 'hostel' | 'resort' | 'serviced_apartment' | 'homestay';
 export type RateDerivation = 'percent' | 'amount';

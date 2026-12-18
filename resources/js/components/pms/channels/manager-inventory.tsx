@@ -1,4 +1,4 @@
-import { Deferred, router } from '@inertiajs/react';
+import { Deferred, Link, router } from '@inertiajs/react';
 import {
     ArrowLeft,
     ArrowRight,
@@ -183,6 +183,7 @@ export function ManagerInventory({
     onDateChange,
     actions,
     admin = false,
+    editUrl,
 }: {
     grid: Grid;
     check?: Check | null;
@@ -191,6 +192,8 @@ export function ManagerInventory({
     onDateChange: (from: string) => void;
     actions?: ReactNode;
     admin?: boolean;
+    /** Where a rate plan's date is changed: the hotel's rate calendar. Each plan cell links there when given. */
+    editUrl?: (planId: number, date: string) => string;
 }) {
     const [roomId, setRoomId] = useState('');
     const [planName, setPlanName] = useState('');
@@ -620,8 +623,9 @@ export function ManagerInventory({
                         }
 
                         const list = view === 'all' ? codes(day) : [];
+                        const edit = editUrl?.(row.plan!.id, column.date);
 
-                        return (
+                        const content = (
                             <span className="flex size-full flex-col items-center justify-center">
                                 <span
                                     className={cn(
@@ -651,6 +655,18 @@ export function ManagerInventory({
                                     </span>
                                 )}
                             </span>
+                        );
+
+                        return edit ? (
+                            <Link
+                                href={edit}
+                                title="Edit in the rate calendar"
+                                className="flex size-full hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
+                            >
+                                {content}
+                            </Link>
+                        ) : (
+                            content
                         );
                     }}
                 />
