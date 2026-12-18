@@ -1,11 +1,12 @@
-import { ArrowUpRight } from 'lucide-react';
+import { ArrowUpRight, Moon, Sun, Sunrise, Sunset } from 'lucide-react';
 import type { Audience } from './audiences';
+import { LandingAccordion } from './accordion';
 import { Closing } from './closing';
+import { RecommendedServices } from './more-services';
 import { Navbar } from './navbar';
 import { PageMeta, useSiteUrl } from './seo';
-import { SavingsEstimate } from './savings-calculator';
+import { SavingsLedger } from './savings-calculator';
 import { Numeral } from './service-page';
-import { ServiceVisual } from './service-visuals';
 import { findService, type Service } from './services';
 import { Container } from './ui';
 import { useHeroTimeline, useStaggerReveal } from './use-reveal';
@@ -71,6 +72,21 @@ function ServiceLink({
 
 const pad = 'py-12 sm:py-16 lg:py-24';
 
+/** The icon on an "A day at" card, from the hour of its "HH:MM" time. */
+function timeIcon(time: string) {
+    const hour = Number(time.slice(0, 2));
+
+    if (hour < 10) {
+        return Sunrise;
+    }
+
+    if (hour < 18) {
+        return Sun;
+    }
+
+    return hour < 20 ? Sunset : Moon;
+}
+
 export function AudiencePage({ audience }: { audience: Audience }) {
     const siteUrl = useSiteUrl();
     const path = `/for/${audience.slug}`;
@@ -97,13 +113,45 @@ export function AudiencePage({ audience }: { audience: Audience }) {
             />
             <Navbar />
             <main id="top" tabIndex={-1}>
+                {/* Dark in both modes, like the home hero. The photo starts under the navbar (top-18): full width below lg, the right 7/12 from lg. */}
                 <section
                     aria-labelledby="audience-heading"
-                    className="dark relative bg-brand-forest pt-28 pb-14 text-foreground sm:pt-36 sm:pb-20"
+                    className="dark relative isolate h-150 overflow-hidden bg-background text-foreground sm:h-140 lg:h-150"
                 >
+                    <div className="absolute inset-x-0 top-18 bottom-0 lg:left-auto lg:w-7/12">
+                        <img
+                            src={audience.visual.src}
+                            alt={audience.visual.alt}
+                            width={audience.visual.width}
+                            height={audience.visual.height}
+                            loading="eager"
+                            fetchPriority="high"
+                            className="size-full object-cover"
+                        />
+                        <div
+                            aria-hidden="true"
+                            className="absolute inset-0 bg-gradient-to-t from-background from-28% via-background/65 via-52% to-background/20 sm:hidden"
+                        />
+                        <div
+                            aria-hidden="true"
+                            className="absolute inset-0 hidden bg-gradient-to-r from-background/95 via-background/65 to-background/15 sm:block lg:hidden"
+                        />
+                        <div
+                            aria-hidden="true"
+                            className="absolute inset-0 hidden bg-gradient-to-t from-background via-transparent to-background/20 sm:block lg:hidden"
+                        />
+                        <div
+                            aria-hidden="true"
+                            className="absolute inset-0 hidden bg-gradient-to-r from-background via-background/65 via-30% to-background/5 lg:block"
+                        />
+                        <div
+                            aria-hidden="true"
+                            className="absolute inset-0 hidden bg-gradient-to-t from-background/70 to-transparent to-45% lg:block"
+                        />
+                    </div>
                     <div
                         ref={heroRef}
-                        className="relative mx-auto grid w-full max-w-6xl items-center gap-12 px-5 sm:px-8 lg:grid-cols-[1.05fr_0.95fr] lg:gap-16"
+                        className="relative mx-auto flex h-full w-full max-w-6xl flex-col justify-end px-5 pt-18 pb-18 sm:px-8 sm:pb-22 lg:grid lg:grid-cols-2 lg:items-center lg:pb-8"
                     >
                         <div className="min-w-0">
                             <nav
@@ -142,18 +190,19 @@ export function AudiencePage({ audience }: { audience: Audience }) {
                             </h1>
                             <p
                                 data-hero-lede
-                                className="mt-6 max-w-md text-lg leading-relaxed text-foreground/80"
+                                className="mt-6 max-w-md text-base leading-relaxed text-foreground/80 sm:text-lg"
                             >
                                 {audience.blurb}
                             </p>
                         </div>
-                        <div className="min-w-0">
-                            <ServiceVisual visual={audience.visual} />
-                        </div>
                     </div>
                 </section>
 
-                <section aria-labelledby="answer-heading" className={pad}>
+                {/* Dark mode: a card pulled 2rem over the banner, like the home page Platform section. The banner's bottom padding leaves room for it. */}
+                <section
+                    aria-labelledby="answer-heading"
+                    className={`${pad} dark:relative dark:-mt-8 dark:rounded-t-4xl dark:border-t dark:border-border dark:bg-card`}
+                >
                     <Container>
                         <div className="grid gap-6 lg:grid-cols-[0.35fr_1fr] lg:gap-16">
                             <h2
@@ -171,7 +220,7 @@ export function AudiencePage({ audience }: { audience: Audience }) {
 
                 <section
                     aria-labelledby="day-heading"
-                    className={`dark bg-brand-forest text-foreground ${pad}`}
+                    className="dark bg-background py-16 text-foreground sm:py-20 lg:py-28"
                 >
                     <Container>
                         <h2
@@ -181,30 +230,41 @@ export function AudiencePage({ audience }: { audience: Audience }) {
                             {audience.day.title}
                         </h2>
                         <div ref={dayRef} className="mt-12">
-                            <ol className="grid gap-10 sm:grid-cols-2 lg:grid-cols-4 lg:gap-8">
-                                {audience.day.steps.map((step) => (
-                                    <li
-                                        key={step.time}
-                                        data-stagger
-                                        className="border-t border-foreground/40 pt-6"
-                                    >
-                                        <p className="font-heading text-5xl leading-none font-medium text-chart-1 tabular-nums">
-                                            {step.time}
-                                        </p>
-                                        <h3 className="mt-6 text-2xl font-medium tracking-tight text-balance">
-                                            {step.title}
-                                        </h3>
-                                        <p className="mt-3 max-w-xs text-base leading-relaxed text-foreground/75">
-                                            {step.body}
-                                        </p>
-                                        {step.link && (
-                                            <ServiceLink
-                                                link={step.link}
-                                                onDark
-                                            />
-                                        )}
-                                    </li>
-                                ))}
+                            {/* Below lg the cards swipe sideways, so the section stays one card tall. */}
+                            <ol className="-mr-5 flex snap-x snap-mandatory gap-4 overflow-x-auto pr-5 pb-2 sm:-mr-8 sm:pr-8 lg:mr-0 lg:grid lg:grid-cols-4 lg:overflow-visible lg:pr-0 lg:pb-0">
+                                {audience.day.steps.map((step, index) => {
+                                    const TimeIcon = timeIcon(step.time);
+
+                                    return (
+                                        <li
+                                            key={step.time}
+                                            data-stagger
+                                            className={`relative flex min-h-80 shrink-0 basis-4/5 snap-start flex-col overflow-hidden rounded-3xl border p-6 sm:basis-2/5 lg:basis-auto ${index === 0 ? 'border-chart-1/35 bg-chart-1/12' : 'border-foreground/10 bg-foreground/5'}`}
+                                        >
+                                            <span className="inline-flex size-10 items-center justify-center rounded-full bg-foreground/10 text-chart-1">
+                                                <TimeIcon
+                                                    className="size-5"
+                                                    aria-hidden="true"
+                                                />
+                                            </span>
+                                            <p className="absolute top-2.5 right-4 font-heading text-6xl leading-none font-medium tracking-tighter text-transparent tabular-nums [-webkit-text-stroke:1px_color-mix(in_oklch,var(--foreground)_30%,transparent)]">
+                                                {step.time}
+                                            </p>
+                                            <h3 className="mt-auto pt-12 text-xl font-medium tracking-tight text-balance">
+                                                {step.title}
+                                            </h3>
+                                            <p className="mt-3 text-sm leading-relaxed text-foreground/75">
+                                                {step.body}
+                                            </p>
+                                            {step.link && (
+                                                <ServiceLink
+                                                    link={step.link}
+                                                    onDark
+                                                />
+                                            )}
+                                        </li>
+                                    );
+                                })}
                             </ol>
                         </div>
                     </Container>
@@ -256,36 +316,39 @@ export function AudiencePage({ audience }: { audience: Audience }) {
                     </Container>
                 </section>
 
+                {/* Near-black in light mode, card in dark mode, so it differs from the grey special part above and the FAQ below. The window inside follows the mode. */}
                 <section
                     id="savings"
                     aria-labelledby="savings-heading"
-                    className={`dark scroll-mt-24 bg-background text-foreground ${pad}`}
+                    className="relative isolate scroll-mt-24 overflow-hidden bg-foreground py-16 text-background sm:py-20 lg:py-28 dark:bg-card dark:text-foreground"
                 >
+                    <div
+                        aria-hidden="true"
+                        className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_55%_50%_at_50%_100%,var(--chart-1),transparent_70%)] opacity-20"
+                    />
                     <Container>
-                        <div className="grid items-center gap-10 lg:grid-cols-[0.85fr_1.15fr] lg:gap-16">
-                            <div>
-                                <h2
-                                    id="savings-heading"
-                                    className="text-4xl leading-none font-medium tracking-tighter text-balance sm:text-6xl"
-                                >
-                                    {audience.savings.title}
-                                </h2>
-                                <p className="mt-6 max-w-md text-base leading-relaxed text-foreground/75">
-                                    {audience.savings.intro}
-                                </p>
-                            </div>
-                            <SavingsEstimate
-                                key={audience.slug}
-                                defaultRevenue={audience.savings.revenue}
-                            />
+                        <div className="text-center">
+                            <h2
+                                id="savings-heading"
+                                className="mx-auto max-w-3xl text-4xl leading-none font-medium tracking-tighter text-balance sm:text-6xl"
+                            >
+                                {audience.savings.title}
+                            </h2>
+                            <p className="mx-auto mt-6 max-w-md text-base leading-relaxed opacity-75">
+                                {audience.savings.intro}
+                            </p>
                         </div>
+                        <SavingsLedger
+                            key={audience.slug}
+                            defaultRevenue={audience.savings.revenue}
+                        />
                     </Container>
                 </section>
 
                 <section
                     id="faq"
                     aria-labelledby="faq-heading"
-                    className={`scroll-mt-24 ${pad}`}
+                    className="scroll-mt-24 py-20 sm:py-24 lg:py-32"
                 >
                     <Container>
                         <div className="grid gap-10 lg:grid-cols-[0.8fr_1.2fr] lg:gap-20">
@@ -295,72 +358,26 @@ export function AudiencePage({ audience }: { audience: Audience }) {
                             >
                                 Questions from {audienceWord}
                             </h2>
-                            <div className="border-t border-foreground">
-                                {audience.faqs.map((faq, index) => (
-                                    <details
-                                        key={faq.q}
-                                        name="audience-faq"
-                                        open={index === 0}
-                                        className="group border-b border-border"
-                                    >
-                                        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-6 py-6 text-xl font-medium tracking-tight transition-colors group-open:text-primary hover:text-primary focus-visible:outline-ring sm:text-2xl [&::-webkit-details-marker]:hidden">
-                                            <h3 className="text-balance">
-                                                {faq.q}
-                                            </h3>
-                                            <span
-                                                aria-hidden="true"
-                                                className="text-3xl leading-none font-normal transition-transform duration-200 group-open:rotate-45 motion-reduce:transition-none"
-                                            >
-                                                +
-                                            </span>
-                                        </summary>
+                            <LandingAccordion
+                                size="lg"
+                                className="border-t border-border"
+                                items={audience.faqs.map((faq) => ({
+                                    title: faq.q,
+                                    body: (
                                         <p className="max-w-xl pr-10 pb-7 text-base leading-relaxed text-foreground/70">
                                             {faq.a}
                                         </p>
-                                    </details>
-                                ))}
-                            </div>
+                                    ),
+                                }))}
+                            />
                         </div>
                     </Container>
                 </section>
 
-                <section
-                    aria-labelledby="services-heading"
-                    className={`bg-muted ${pad}`}
-                >
-                    <Container>
-                        <h2
-                            id="services-heading"
-                            className="text-sm font-medium text-foreground/70"
-                        >
-                            Estatell recommended services for {audienceWord}
-                        </h2>
-                        <ul className="mt-6 border-b border-foreground">
-                            {services.map((item) => (
-                                <li
-                                    key={item.slug}
-                                    className="border-t border-foreground"
-                                >
-                                    <a
-                                        href={`/services/${item.slug}`}
-                                        className="group grid min-h-11 grid-cols-[1fr_auto] items-center gap-x-6 py-6 focus-visible:outline-ring sm:py-8 md:grid-cols-[1.3fr_1fr_auto]"
-                                    >
-                                        <span className="text-4xl leading-none font-medium tracking-tighter transition-colors group-hover:text-primary sm:text-6xl">
-                                            {item.name}
-                                        </span>
-                                        <span className="hidden max-w-xs text-sm leading-relaxed text-foreground/70 md:block">
-                                            {item.blurb}
-                                        </span>
-                                        <ArrowUpRight
-                                            className="size-7 shrink-0 transition-transform duration-300 group-hover:translate-x-1 group-hover:-translate-y-1 motion-reduce:transition-none sm:size-10"
-                                            aria-hidden="true"
-                                        />
-                                    </a>
-                                </li>
-                            ))}
-                        </ul>
-                    </Container>
-                </section>
+                <RecommendedServices
+                    title={`Estatell recommended services for ${audienceWord}`}
+                    services={services}
+                />
 
                 <Closing />
             </main>

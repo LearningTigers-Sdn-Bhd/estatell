@@ -25,7 +25,7 @@ export type MenuGroup = (typeof menuGroups)[number]['key'];
 export type Service = {
     visual: Visual;
     slug: string;
-    /** Where the service sits in the navbar's Services menu. `icon` names an icon in navbar.tsx. */
+    /** Where the service sits in the navbar's Services menu. `icon` names an icon in menu-icons.ts. */
     menu: { group: MenuGroup; icon: string; line: string };
     name: string;
     metaTitle: string;
@@ -51,7 +51,7 @@ export type Service = {
     };
     faqs: { q: string; a: string }[];
     blurb: string;
-    /** Slugs shown first under "More Estatell services", closest match first. */
+    /** Slugs shown first in their group under "More Estatell services", closest match first. */
     related: string[];
 };
 

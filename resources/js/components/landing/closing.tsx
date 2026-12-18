@@ -1,18 +1,21 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
 import { Link } from '@inertiajs/react';
-import { ArrowRight, MessageCircle, Copy, Check, Mail } from 'lucide-react';
-import { services } from './services';
-import { Container } from './ui';
-import { useScrollReveal, useStaggerReveal } from './use-reveal';
+import { ArrowRight, MessageCircle, Copy, Check } from 'lucide-react';
+import { audiences } from './audiences';
+import { menuGroups, servicesInGroup } from './services';
+import { useScrollReveal, useScrollRise } from './use-reveal';
 import { contact, privacy, terms } from '@/routes';
 import { index as blog } from '@/routes/blog';
+
+const whatsappUrl =
+    'https://wa.me/601162023988?text=%5Bweb%5D-Hi-I-would-like-to-know-more-about-Estatell';
 
 const contacts = [
     {
         label: 'WhatsApp',
         value: '+6011-6202 3988',
         copy: '+601162023988',
-        href: 'https://wa.me/601162023988?text=%5Bweb%5D-Hi-I-would-like-to-know-more-about-Estatell',
+        href: whatsappUrl,
     },
     {
         label: 'Email',
@@ -28,15 +31,25 @@ const contacts = [
     },
 ];
 
+const serviceColumns = menuGroups.map((group) => ({
+    label: group.label,
+    links: servicesInGroup(group.key).map((service) => ({
+        label: service.name,
+        href: `/services/${service.slug}`,
+    })),
+}));
+
+const audienceLinks = audiences.map((audience) => ({
+    label: audience.name,
+    href: `/for/${audience.slug}`,
+}));
+
+const footerLink =
+    'inline-flex min-h-11 items-center text-foreground/80 transition-colors hover:text-foreground motion-reduce:transition-none xl:min-h-9';
+
 export function Closing() {
     const copyRef = useScrollReveal();
-    const contactsRef = useScrollReveal(120);
-    const wordmarkRef = useStaggerReveal(
-        0.09,
-        '[data-wordmark-letter]',
-        'translate-y-full',
-        true,
-    );
+    const wordmarkRef = useScrollRise();
 
     return (
         <>
@@ -44,37 +57,46 @@ export function Closing() {
             <section
                 id="contact"
                 aria-labelledby="contact-heading"
-                className="dark scroll-mt-24 bg-brand-forest pt-10 pb-8 text-foreground sm:pt-14 sm:pb-10"
+                className="dark relative isolate flex min-h-112 scroll-mt-24 items-center overflow-hidden bg-background text-foreground lg:min-h-128"
             >
-                <Container>
-                    <div ref={copyRef}>
-                        <p className="text-xs font-medium tracking-widest text-chart-1 uppercase">
-                            Ready when you are
+                <img
+                    src="/images/landing/for-boutique-hotels.webp"
+                    alt=""
+                    width={1374}
+                    height={1145}
+                    loading="lazy"
+                    className="absolute inset-0 -z-10 size-full object-cover object-[60%_center]"
+                />
+                <div
+                    aria-hidden="true"
+                    className="absolute inset-0 -z-10 bg-background/45"
+                />
+                <div
+                    aria-hidden="true"
+                    className="absolute inset-0 -z-10 bg-gradient-to-b from-background via-background/40 to-background"
+                />
+
+                <div className="mx-auto w-full max-w-7xl px-5 py-14 text-center sm:px-8 sm:py-16 lg:py-20">
+                    <div ref={copyRef} className="mx-auto max-w-xl">
+                        <h2
+                            id="contact-heading"
+                            className="text-[clamp(2.5rem,5vw,4.5rem)] leading-none font-medium tracking-tighter"
+                        >
+                            Less OTA.
+                            <br />
+                            <span className="text-chart-1">More direct.</span>
+                        </h2>
+                        <p className="mx-auto mt-6 max-w-md text-base leading-relaxed text-foreground/75">
+                            Lower your OTA dependency. Grow your net revenue
+                            with a core built for independent and boutique
+                            hotels, and architected to scale to hotel groups.
                         </p>
-                        <div className="mt-6 grid gap-8 lg:grid-cols-[1.2fr_0.8fr] lg:items-end lg:gap-16">
-                            <h2
-                                id="contact-heading"
-                                className="text-[clamp(2.5rem,12vw,3rem)] leading-none font-medium tracking-tighter sm:text-7xl lg:text-8xl"
-                            >
-                                Less OTA.
-                                <br />
-                                <span className="text-chart-1">
-                                    More direct.
-                                </span>
-                            </h2>
-                            <p className="max-w-sm text-base leading-relaxed text-foreground/80 lg:pb-2">
-                                Lower your OTA dependency. Grow your net revenue
-                                with a core built for independent and boutique
-                                hotels, and architected to scale to hotel
-                                groups.
-                            </p>
-                        </div>
-                        <div className="mt-10 flex flex-wrap items-center gap-4 sm:gap-6">
+                        <div className="mt-7 flex flex-wrap items-center justify-center gap-x-6 gap-y-3">
                             <a
                                 href="https://estatell.com/register"
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="inline-flex min-h-14 w-full items-center justify-center gap-8 rounded-full bg-chart-1 px-7 py-4 text-sm font-medium text-background transition-colors hover:bg-foreground motion-reduce:transition-none sm:w-auto"
+                                className="inline-flex min-h-12 w-full items-center justify-center gap-3 rounded-full bg-chart-1 px-4 py-3 text-sm font-medium text-background transition-colors hover:bg-foreground motion-reduce:transition-none sm:w-auto sm:gap-4 sm:px-5"
                             >
                                 Register today
                                 <span className="sr-only">
@@ -82,15 +104,15 @@ export function Closing() {
                                     (opens in a new tab)
                                 </span>
                                 <ArrowRight
-                                    className="size-4"
+                                    className="size-4 shrink-0"
                                     aria-hidden="true"
                                 />
                             </a>
                             <a
-                                href="https://wa.me/601162023988?text=%5Bweb%5D-Hi-I-would-like-to-know-more-about-Estatell"
+                                href={whatsappUrl}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="inline-flex min-h-12 w-full items-center justify-center gap-3 px-1 py-3 text-sm font-medium text-foreground underline decoration-border underline-offset-8 transition-colors hover:text-chart-1 hover:decoration-chart-1 motion-reduce:transition-none sm:w-auto"
+                                className="inline-flex min-h-12 w-full items-center justify-center gap-3 px-1 py-3 text-sm font-medium underline decoration-foreground/25 underline-offset-8 transition-colors hover:text-chart-1 hover:decoration-chart-1 motion-reduce:transition-none sm:w-auto"
                             >
                                 <MessageCircle
                                     className="size-4"
@@ -102,133 +124,162 @@ export function Closing() {
                                     (opens in a new tab)
                                 </span>
                             </a>
-                            <Link
-                                href={contact()}
-                                className="inline-flex min-h-12 w-full items-center justify-center gap-3 px-1 py-3 text-sm font-medium text-foreground underline decoration-border underline-offset-8 transition-colors hover:text-chart-1 hover:decoration-chart-1 motion-reduce:transition-none sm:w-auto"
-                            >
-                                <Mail className="size-4" aria-hidden="true" />
-                                Contact Us
-                            </Link>
                         </div>
                     </div>
-
-                    <div
-                        ref={contactsRef}
-                        className="mt-12 grid border-t border-border sm:mt-16 lg:mt-20 lg:grid-cols-3"
-                    >
-                        {contacts.map((contact) => (
-                            <div
-                                key={contact.label}
-                                className="flex min-w-0 items-center justify-between gap-3 border-b border-border py-5 last:border-b-0 sm:py-6 lg:border-r lg:border-b-0 lg:px-6 lg:first:pl-0 lg:last:border-r-0 lg:last:pr-0"
-                            >
-                                <a
-                                    href={contact.href}
-                                    target={
-                                        contact.href.startsWith('http')
-                                            ? '_blank'
-                                            : undefined
-                                    }
-                                    rel="noopener noreferrer"
-                                    className="flex min-h-11 min-w-0 flex-col justify-center py-1 transition-colors hover:text-chart-1 motion-reduce:transition-none"
-                                >
-                                    <span className="block text-xs text-foreground/80">
-                                        {contact.label}
-                                    </span>
-                                    <span className="mt-2 block text-sm font-medium [overflow-wrap:anywhere]">
-                                        {contact.value}
-                                    </span>
-                                    {contact.href.startsWith('http') && (
-                                        <span className="sr-only">
-                                            {' '}
-                                            (opens in a new tab)
-                                        </span>
-                                    )}
-                                </a>
-                                <CopyButton
-                                    text={contact.copy}
-                                    label={contact.label}
-                                />
-                            </div>
-                        ))}
-                    </div>
-                </Container>
+                </div>
             </section>
 
             {/* Footer */}
-            <footer className="dark bg-brand-forest pb-[calc(2rem+env(safe-area-inset-bottom))] text-sm text-foreground/80 sm:text-xs">
-                <Container>
-                    <div
-                        ref={wordmarkRef}
-                        className="[container-type:inline-size] pt-8 pb-8 sm:pt-12 sm:pb-10"
-                    >
-                        <p
-                            className={`text-center font-archivo-black text-[21cqw] leading-none font-normal tracking-tighter text-brand-forest [-webkit-text-stroke:2px_var(--foreground)] sm:[-webkit-text-stroke:4px_var(--foreground)]`}
-                        >
-                            <span className="sr-only">Estatell</span>
-                            <span
-                                aria-hidden="true"
-                                className="inline-block overflow-hidden px-1 align-top"
-                            >
-                                {Array.from('Estatell', (letter, index) => (
-                                    <span
-                                        key={index}
-                                        data-wordmark-letter
-                                        className="inline-block"
+            <footer className="dark overflow-hidden bg-footer pb-[env(safe-area-inset-bottom)] text-sm text-foreground">
+                <div className="px-5 pt-14 sm:px-8 lg:px-12 lg:pt-18">
+                    <div className="grid grid-cols-2 gap-x-5 gap-y-9 md:grid-cols-3 xl:grid-cols-[1.7fr_repeat(5,1fr)] xl:gap-x-10">
+                        <div className="col-span-full md:grid md:grid-cols-subgrid xl:col-span-1 xl:block">
+                            <h2 className="col-span-full mb-2 font-medium text-chart-1">
+                                Talk to us
+                            </h2>
+                            {contacts.map((contact) => (
+                                <div
+                                    key={contact.label}
+                                    className="flex min-w-0 items-center justify-between gap-3 py-1 xl:max-w-xs"
+                                >
+                                    <a
+                                        href={contact.href}
+                                        target={
+                                            contact.href.startsWith('http')
+                                                ? '_blank'
+                                                : undefined
+                                        }
+                                        rel="noopener noreferrer"
+                                        className="flex min-h-11 min-w-0 flex-col justify-center transition-colors hover:text-chart-1 motion-reduce:transition-none"
                                     >
-                                        {letter}
-                                    </span>
+                                        <span className="text-xs text-foreground/80">
+                                            {contact.label}
+                                        </span>
+                                        <span className="mt-0.5 text-base font-medium [overflow-wrap:anywhere]">
+                                            {contact.value}
+                                        </span>
+                                        {contact.href.startsWith('http') && (
+                                            <span className="sr-only">
+                                                {' '}
+                                                (opens in a new tab)
+                                            </span>
+                                        )}
+                                    </a>
+                                    <CopyButton
+                                        text={contact.copy}
+                                        label={contact.label}
+                                    />
+                                </div>
+                            ))}
+                        </div>
+                        {serviceColumns.map((column) => (
+                            <FooterColumn
+                                key={column.label}
+                                label={column.label}
+                            >
+                                {column.links.map((link) => (
+                                    <li key={link.href}>
+                                        <a
+                                            href={link.href}
+                                            className={footerLink}
+                                        >
+                                            {link.label}
+                                        </a>
+                                    </li>
                                 ))}
-                            </span>
+                            </FooterColumn>
+                        ))}
+                        <FooterColumn label="Who it’s for">
+                            {audienceLinks.map((link) => (
+                                <li key={link.href}>
+                                    <a href={link.href} className={footerLink}>
+                                        {link.label}
+                                    </a>
+                                </li>
+                            ))}
+                        </FooterColumn>
+                        <FooterColumn label="Company">
+                            <li>
+                                <Link href={blog()} className={footerLink}>
+                                    Blog
+                                </Link>
+                            </li>
+                            <li>
+                                <Link href={contact()} className={footerLink}>
+                                    Contact Us
+                                </Link>
+                            </li>
+                        </FooterColumn>
+                        {/* Beside Company on a phone, its own row from md up. */}
+                        <div className="text-foreground/80 md:col-span-full md:mt-3 md:flex md:flex-row-reverse md:items-center md:justify-between md:text-xs lg:mt-7">
+                            <nav aria-labelledby="footer-legal">
+                                <h2
+                                    id="footer-legal"
+                                    className="mb-2 font-medium text-chart-1 md:sr-only"
+                                >
+                                    Legal
+                                </h2>
+                                <ul className="md:flex md:gap-6">
+                                    <li>
+                                        <Link
+                                            href={terms()}
+                                            className={footerLink}
+                                        >
+                                            Terms and Conditions
+                                        </Link>
+                                    </li>
+                                    <li>
+                                        <Link
+                                            href={privacy()}
+                                            className={footerLink}
+                                        >
+                                            Privacy Policy
+                                        </Link>
+                                    </li>
+                                </ul>
+                            </nav>
+                            <p className="flex min-h-11 items-center">
+                                © {new Date().getFullYear()} Estatell
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <div
+                    ref={wordmarkRef}
+                    className="mt-4 overflow-hidden px-5 pb-4 sm:px-8 sm:pb-6 lg:px-12 lg:pb-8"
+                >
+                    <div
+                        data-rise
+                        className="[container-type:inline-size] pt-4"
+                    >
+                        {/* 26.8cqw makes the letters reach both content edges; the shift cancels the font's uneven side gaps. */}
+                        <p className="flex -translate-x-[0.028em] justify-center font-archivo-black text-[26.8cqw] leading-[0.78] font-normal tracking-tighter whitespace-nowrap text-footer [-webkit-text-stroke:2px_var(--foreground)] sm:[-webkit-text-stroke:4px_var(--foreground)]">
+                            Estatell
                         </p>
                     </div>
-                </Container>
-                <Container className="flex flex-col gap-2 border-t border-border pt-6 lg:flex-row lg:items-center lg:justify-between lg:gap-10">
-                    <nav
-                        className="grid grid-cols-2 gap-x-5 sm:flex sm:flex-wrap"
-                        aria-label="Services"
-                    >
-                        {services.map((service) => (
-                            <a
-                                key={service.slug}
-                                href={`/services/${service.slug}`}
-                                className="inline-flex min-h-11 items-center transition-colors hover:text-foreground"
-                            >
-                                {service.name}
-                            </a>
-                        ))}
-                    </nav>
-                    <nav
-                        className="mt-2 flex flex-wrap gap-x-5 border-t border-border pt-2 lg:mt-0 lg:border-0 lg:pt-0"
-                        aria-label="Legal"
-                    >
-                        <Link
-                            href={blog()}
-                            className="inline-flex min-h-11 items-center transition-colors hover:text-foreground"
-                        >
-                            Blog
-                        </Link>
-                        <Link
-                            href={contact()}
-                            className="inline-flex min-h-11 items-center transition-colors hover:text-foreground"
-                        >
-                            Contact Us
-                        </Link>
-                        <Link
-                            href={terms()}
-                            className="inline-flex min-h-11 items-center transition-colors hover:text-foreground"
-                        >
-                            Terms and Conditions
-                        </Link>
-                        <Link
-                            href={privacy()}
-                            className="inline-flex min-h-11 items-center transition-colors hover:text-foreground"
-                        >
-                            Privacy Policy
-                        </Link>
-                    </nav>
-                </Container>
+                </div>
             </footer>
         </>
+    );
+}
+
+function FooterColumn({
+    label,
+    children,
+}: {
+    label: string;
+    children: ReactNode;
+}) {
+    const id = useId();
+
+    return (
+        <nav aria-labelledby={id}>
+            <h2 id={id} className="mb-2 font-medium text-chart-1">
+                {label}
+            </h2>
+            <ul>{children}</ul>
+        </nav>
     );
 }
 

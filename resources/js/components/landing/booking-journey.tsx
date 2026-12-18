@@ -89,13 +89,12 @@ export function BookingJourney() {
         togglePaused,
     } = usePreviewPlayback(steps.length);
     const active = steps[stage];
-    const activeImage = stepImages[stage];
     return (
         <section
             ref={sectionRef}
             id="direct"
             aria-labelledby="booking-heading"
-            className="scroll-mt-24 py-10 sm:py-14"
+            className="scroll-mt-24 py-16 sm:py-20 lg:py-28"
             onPointerDownCapture={() => setFocused(false)}
             onKeyDownCapture={() => setFocused(true)}
             onFocusCapture={(event) =>
@@ -109,7 +108,7 @@ export function BookingJourney() {
             <div ref={headRef} className="mx-auto max-w-6xl px-5 sm:px-8">
                 <div className="grid gap-6 lg:grid-cols-[1.1fr_0.9fr] lg:items-end lg:gap-20">
                     <div>
-                        <p className="text-xs font-medium tracking-widest text-primary uppercase">
+                        <p className="text-xs font-medium tracking-widest text-primary uppercase dark:text-chart-1">
                             Booking Engine
                         </p>
                         <h2
@@ -118,7 +117,7 @@ export function BookingJourney() {
                         >
                             Your hotel.
                             <br />
-                            <span className="text-primary">
+                            <span className="text-primary dark:text-chart-1">
                                 Their next great stay.
                             </span>
                         </h2>
@@ -144,7 +143,7 @@ export function BookingJourney() {
                             aria-pressed={stage === index}
                             aria-controls="booking-preview"
                             onClick={() => select(index)}
-                            className={`flex min-h-16 cursor-pointer items-start gap-2 border-t-2 pt-4 pb-3 text-left transition-colors motion-reduce:transition-none sm:gap-3 ${stage === index ? 'border-primary text-primary' : 'border-border text-foreground/70 hover:border-border hover:text-foreground'}`}
+                            className={`flex min-h-16 cursor-pointer items-start gap-2 border-t-2 pt-4 pb-3 text-left transition-colors motion-reduce:transition-none sm:gap-3 ${stage === index ? 'border-primary text-primary dark:border-chart-1 dark:text-chart-1' : 'border-border text-foreground/70 hover:border-border hover:text-foreground'}`}
                         >
                             <span
                                 aria-hidden="true"
@@ -161,20 +160,34 @@ export function BookingJourney() {
 
                 <div className="mt-6 grid gap-8 lg:grid-cols-[1.1fr_0.9fr] lg:items-center lg:gap-20">
                     <figure className="dark relative isolate min-h-72 overflow-hidden rounded-sm bg-card sm:min-h-[420px] lg:h-full lg:min-h-[480px]">
-                        <img
-                            src={activeImage.src}
-                            alt={activeImage.alt}
-                            className="absolute inset-0 size-full object-cover object-center"
-                        />
+                        {stepImages.map((image, index) => (
+                            <img
+                                key={image.src}
+                                src={image.src}
+                                alt={stage === index ? image.alt : ''}
+                                aria-hidden={stage !== index}
+                                className={`absolute inset-0 size-full object-cover object-center transition-opacity duration-700 ease-out motion-reduce:transition-none ${stage === index ? 'opacity-100' : 'opacity-0'}`}
+                            />
+                        ))}
                         <div className="absolute inset-0 bg-gradient-to-t from-background/85 via-background/10 to-transparent" />
-                        <figcaption className="absolute inset-x-0 bottom-0 p-5 text-foreground sm:p-8">
-                            <p className="text-xs tracking-wide">{active[0]}</p>
-                            <p className="mt-3 font-serif text-4xl sm:text-5xl">
-                                {activeImage.title}
-                            </p>
-                            <p className="mt-3 text-sm text-foreground">
-                                {activeImage.caption}
-                            </p>
+                        <figcaption className="absolute inset-x-0 bottom-0 grid p-5 text-foreground sm:p-8">
+                            {stepImages.map((image, index) => (
+                                <div
+                                    key={image.src}
+                                    aria-hidden={stage !== index}
+                                    className={`col-start-1 row-start-1 self-end transition-opacity duration-700 ease-out motion-reduce:transition-none ${stage === index ? 'opacity-100' : 'opacity-0'}`}
+                                >
+                                    <p className="text-xs tracking-wide">
+                                        {steps[index][0]}
+                                    </p>
+                                    <p className="mt-3 font-serif text-4xl text-balance sm:text-5xl">
+                                        {image.title}
+                                    </p>
+                                    <p className="mt-3 text-sm text-foreground">
+                                        {image.caption}
+                                    </p>
+                                </div>
+                            ))}
                         </figcaption>
                     </figure>
 
@@ -186,9 +199,9 @@ export function BookingJourney() {
                         aria-atomic="true"
                         className="min-w-0 lg:py-6"
                     >
-                        <div data-preview-content>
+                        <div data-preview-content="slide">
                             <div className="flex items-center justify-between gap-4">
-                                <p className="text-xs font-medium tracking-widest text-primary uppercase">
+                                <p className="text-xs font-medium tracking-widest text-primary uppercase dark:text-chart-1">
                                     {active[1]}
                                 </p>
                                 <span className="shrink-0 text-xs text-foreground/70 tabular-nums">
@@ -217,7 +230,7 @@ export function BookingJourney() {
                                 {active[4]}
                             </p>
                         </div>
-                        <p className="mt-5 flex items-center gap-2 text-xs font-medium text-primary">
+                        <p className="mt-5 flex items-center gap-2 text-xs font-medium text-primary dark:text-chart-1">
                             <Check
                                 className="size-4 shrink-0"
                                 aria-hidden="true"

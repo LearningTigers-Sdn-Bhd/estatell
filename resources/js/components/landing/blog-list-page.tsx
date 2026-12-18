@@ -94,7 +94,7 @@ function CategoryPills({
     const pill = (current: boolean) =>
         `inline-flex min-h-11 items-center rounded-full border px-4 text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-ring motion-reduce:transition-none ${
             current
-                ? 'border-foreground bg-foreground text-background'
+                ? 'border-primary bg-primary/10 text-primary dark:border-chart-1 dark:bg-chart-1/10 dark:text-chart-1'
                 : 'border-border text-foreground/70 hover:bg-muted hover:text-foreground'
         }`;
 

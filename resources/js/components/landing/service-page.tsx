@@ -1,9 +1,11 @@
 import { ArrowUpRight } from 'lucide-react';
+import { LandingAccordion } from './accordion';
 import { Closing } from './closing';
+import { MoreServices } from './more-services';
 import { Navbar } from './navbar';
 import { PageMeta, useSiteUrl } from './seo';
 import { ServiceVisual } from './service-visuals';
-import { otherServices, type Service } from './services';
+import type { Service } from './services';
 import { Container } from './ui';
 import { useHeroTimeline, useStaggerReveal } from './use-reveal';
 
@@ -70,7 +72,6 @@ const pad = 'py-12 sm:py-16 lg:py-24';
 export function ServicePage({ service }: { service: Service }) {
     const siteUrl = useSiteUrl();
     const path = `/services/${service.slug}`;
-    const others = otherServices(service);
     const heroRef = useHeroTimeline();
     const featuresRef = useStaggerReveal(0.08);
     const flowRef = useStaggerReveal(0.15);
@@ -329,7 +330,7 @@ export function ServicePage({ service }: { service: Service }) {
                 <section
                     id="faq"
                     aria-labelledby="faq-heading"
-                    className={`scroll-mt-24 ${pad}`}
+                    className="scroll-mt-24 py-20 sm:py-24 lg:py-32"
                 >
                     <Container>
                         <div className="grid gap-10 lg:grid-cols-[0.8fr_1.2fr] lg:gap-20">
@@ -339,72 +340,23 @@ export function ServicePage({ service }: { service: Service }) {
                             >
                                 {service.name} questions
                             </h2>
-                            <div className="border-t border-foreground">
-                                {service.faqs.map((faq, index) => (
-                                    <details
-                                        key={faq.q}
-                                        name="service-faq"
-                                        open={index === 0}
-                                        className="group border-b border-border"
-                                    >
-                                        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-6 py-6 text-xl font-medium tracking-tight transition-colors group-open:text-primary hover:text-primary focus-visible:outline-ring sm:text-2xl [&::-webkit-details-marker]:hidden">
-                                            <h3 className="text-balance">
-                                                {faq.q}
-                                            </h3>
-                                            <span
-                                                aria-hidden="true"
-                                                className="text-3xl leading-none font-normal transition-transform duration-200 group-open:rotate-45 motion-reduce:transition-none"
-                                            >
-                                                +
-                                            </span>
-                                        </summary>
+                            <LandingAccordion
+                                size="lg"
+                                className="border-t border-border"
+                                items={service.faqs.map((faq) => ({
+                                    title: faq.q,
+                                    body: (
                                         <p className="max-w-xl pr-10 pb-7 text-base leading-relaxed text-foreground/70">
                                             {faq.a}
                                         </p>
-                                    </details>
-                                ))}
-                            </div>
+                                    ),
+                                }))}
+                            />
                         </div>
                     </Container>
                 </section>
 
-                <section
-                    aria-labelledby="more-heading"
-                    className={`bg-muted ${pad}`}
-                >
-                    <Container>
-                        <h2
-                            id="more-heading"
-                            className="text-sm font-medium text-foreground/70"
-                        >
-                            More Estatell services
-                        </h2>
-                        <ul className="mt-6 border-b border-foreground">
-                            {others.map((item) => (
-                                <li
-                                    key={item.slug}
-                                    className="border-t border-foreground"
-                                >
-                                    <a
-                                        href={`/services/${item.slug}`}
-                                        className="group grid min-h-11 grid-cols-[1fr_auto] items-center gap-x-6 py-6 focus-visible:outline-ring sm:py-8 md:grid-cols-[1.3fr_1fr_auto]"
-                                    >
-                                        <span className="text-4xl leading-none font-medium tracking-tighter transition-colors group-hover:text-primary sm:text-6xl">
-                                            {item.name}
-                                        </span>
-                                        <span className="hidden max-w-xs text-sm leading-relaxed text-foreground/70 md:block">
-                                            {item.blurb}
-                                        </span>
-                                        <ArrowUpRight
-                                            className="size-7 shrink-0 transition-transform duration-300 group-hover:translate-x-1 group-hover:-translate-y-1 motion-reduce:transition-none sm:size-10"
-                                            aria-hidden="true"
-                                        />
-                                    </a>
-                                </li>
-                            ))}
-                        </ul>
-                    </Container>
-                </section>
+                <MoreServices service={service} />
 
                 <Closing />
             </main>

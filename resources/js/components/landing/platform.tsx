@@ -1,4 +1,4 @@
-import { Plus } from 'lucide-react';
+import { LandingAccordion } from './accordion';
 import { Container } from './ui';
 import { useScrollReveal } from './use-reveal';
 
@@ -59,7 +59,10 @@ export function Platform() {
     const sectionRef = useScrollReveal();
 
     return (
-        <section id="platform" className="scroll-mt-24 py-10 sm:py-14 lg:py-16">
+        <section
+            id="platform"
+            className="scroll-mt-24 py-10 sm:py-14 lg:py-16 dark:relative dark:-mt-8 dark:rounded-t-4xl dark:border-t dark:border-border dark:bg-card"
+        >
             <Container>
                 <div
                     ref={sectionRef}
@@ -80,30 +83,19 @@ export function Platform() {
                             your guests.
                         </p>
 
-                        <div className="mt-10 border-t border-border">
-                            {modules.map((module, index) => (
-                                <details
-                                    key={module.title}
-                                    name="platform-features"
-                                    open={index === 0}
-                                    className="group border-b border-border"
-                                >
-                                    <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-5 text-lg font-medium tracking-tight transition-colors group-open:text-primary hover:text-primary [&::-webkit-details-marker]:hidden">
-                                        <h3>{module.title}</h3>
-                                        <Plus
-                                            className="size-4 shrink-0 transition-transform duration-200 group-open:rotate-45 motion-reduce:transition-none"
-                                            strokeWidth={1.5}
-                                            aria-hidden="true"
-                                        />
-                                    </summary>
+                        <LandingAccordion
+                            className="mt-10 border-t border-border"
+                            items={modules.map((module) => ({
+                                title: module.title,
+                                body: (
                                     <ul className="grid gap-2 pr-7 pb-6 text-sm leading-relaxed text-foreground/70">
                                         {module.points.map((point) => (
                                             <li key={point}>{point}</li>
                                         ))}
                                     </ul>
-                                </details>
-                            ))}
-                        </div>
+                                ),
+                            }))}
+                        />
                     </div>
 
                     <figure className="self-start lg:sticky lg:top-28">
