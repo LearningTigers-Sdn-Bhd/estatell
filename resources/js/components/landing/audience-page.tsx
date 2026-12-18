@@ -5,7 +5,7 @@ import { Closing } from './closing';
 import { RecommendedServices } from './more-services';
 import { Navbar } from './navbar';
 import { PageMeta, useSiteUrl } from './seo';
-import { SavingsEstimate } from './savings-calculator';
+import { SavingsLedger } from './savings-calculator';
 import { Numeral } from './service-page';
 import { findService, type Service } from './services';
 import { Container } from './ui';
@@ -316,29 +316,32 @@ export function AudiencePage({ audience }: { audience: Audience }) {
                     </Container>
                 </section>
 
+                {/* Near-black in light mode, card in dark mode, so it differs from the grey special part above and the FAQ below. The window inside follows the mode. */}
                 <section
                     id="savings"
                     aria-labelledby="savings-heading"
-                    className={`dark scroll-mt-24 bg-background text-foreground ${pad}`}
+                    className="relative isolate scroll-mt-24 overflow-hidden bg-foreground py-16 text-background sm:py-20 lg:py-28 dark:bg-card dark:text-foreground"
                 >
+                    <div
+                        aria-hidden="true"
+                        className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_55%_50%_at_50%_100%,var(--chart-1),transparent_70%)] opacity-20"
+                    />
                     <Container>
-                        <div className="grid items-center gap-10 lg:grid-cols-[0.85fr_1.15fr] lg:gap-16">
-                            <div>
-                                <h2
-                                    id="savings-heading"
-                                    className="text-4xl leading-none font-medium tracking-tighter text-balance sm:text-6xl"
-                                >
-                                    {audience.savings.title}
-                                </h2>
-                                <p className="mt-6 max-w-md text-base leading-relaxed text-foreground/75">
-                                    {audience.savings.intro}
-                                </p>
-                            </div>
-                            <SavingsEstimate
-                                key={audience.slug}
-                                defaultRevenue={audience.savings.revenue}
-                            />
+                        <div className="text-center">
+                            <h2
+                                id="savings-heading"
+                                className="mx-auto max-w-3xl text-4xl leading-none font-medium tracking-tighter text-balance sm:text-6xl"
+                            >
+                                {audience.savings.title}
+                            </h2>
+                            <p className="mx-auto mt-6 max-w-md text-base leading-relaxed opacity-75">
+                                {audience.savings.intro}
+                            </p>
                         </div>
+                        <SavingsLedger
+                            key={audience.slug}
+                            defaultRevenue={audience.savings.revenue}
+                        />
                     </Container>
                 </section>
 

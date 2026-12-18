@@ -1,6 +1,6 @@
-import { useState } from 'react';
 import { Container } from './ui';
 import { useScrollReveal } from './use-reveal';
+import { savingsLimits, useSavingsEstimate } from './use-savings-estimate';
 
 export function SavingsCalculator() {
     const copyRef = useScrollReveal();
@@ -90,15 +90,11 @@ export function SavingsEstimate({
     defaultRevenue?: number;
     idPrefix?: string;
 }) {
-    const [revenue, setRevenue] = useState(defaultRevenue);
-    const [share, setShare] = useState(20);
+    const { revenue, setRevenue, share, setShare, saveLow, saveHigh } =
+        useSavingsEstimate(defaultRevenue);
     const calcRef = useScrollReveal(120);
     const revenueId = `${idPrefix}revenue`;
     const shareId = `${idPrefix}share`;
-
-    const moved = revenue * (share / 100);
-    const saveLow = moved * 0.18;
-    const saveHigh = moved * 0.25;
 
     return (
         <div
@@ -183,6 +179,213 @@ export function SavingsEstimate({
                 </div>
             </div>
             <p className="mt-7 border-t border-border pt-5 text-xs leading-relaxed text-foreground/75">
+                Example based on moving {share}% of OTA revenue to direct
+                bookings, compared with 18–25% OTA commission. Direct channel
+                fees apply. Final pricing may differ.
+            </p>
+        </div>
+    );
+}
+
+const ledgerMoney = (amount: number) =>
+    Math.round(amount).toLocaleString('en-MY', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+    });
+
+/**
+ * The /for/* savings calculator drawn as an accounting app in a desktop window: numbered ledger lines, the sliders in
+ * the Basis column and the kept commission as the double-underlined total. The window follows the light or dark mode.
+ * Below `sm` each line stacks: the item and amount on top, the slider or basis under them.
+ */
+export function SavingsLedger({
+    defaultRevenue = 100_000,
+    idPrefix = '',
+}: {
+    defaultRevenue?: number;
+    idPrefix?: string;
+}) {
+    const { revenue, setRevenue, share, setShare, moved, saveLow, saveHigh } =
+        useSavingsEstimate(defaultRevenue);
+    const windowRef = useScrollReveal(120);
+    const revenueId = `${idPrefix}revenue`;
+    const shareId = `${idPrefix}share`;
+    const { revenue: revenueLimits, share: shareLimits } = savingsLimits;
+
+    const row =
+        'border-b border-border max-sm:grid max-sm:grid-cols-[1fr_auto] max-sm:gap-x-4';
+    const numberCell =
+        'border-r border-border px-2 py-3.5 text-right font-mono text-xs text-foreground/40 max-sm:hidden';
+    const itemCell = 'px-4 py-3.5 whitespace-nowrap max-sm:pb-1.5';
+    const basisCell =
+        'w-2/5 px-4 py-3.5 max-sm:col-span-2 max-sm:w-auto max-sm:pt-0';
+    const amountCell =
+        'px-4 py-3.5 text-right font-mono whitespace-nowrap tabular-nums max-sm:col-start-2 max-sm:row-start-1 max-sm:pb-1.5';
+    const slider =
+        'h-7 min-w-0 flex-1 cursor-pointer accent-primary dark:accent-chart-1 dark:[color-scheme:dark]';
+
+    return (
+        <div>
+            <div
+                ref={windowRef}
+                className="mx-auto mt-12 max-w-4xl overflow-hidden rounded-2xl border border-foreground/10 bg-background text-left text-foreground shadow-2xl"
+            >
+                <div
+                    className="flex h-11 items-center gap-2 border-b border-border bg-muted px-3.5"
+                    aria-hidden="true"
+                >
+                    <span className="size-3 rounded-full bg-destructive" />
+                    <span className="size-3 rounded-full bg-warning" />
+                    <span className="size-3 rounded-full bg-success" />
+                </div>
+                <div className="flex items-center justify-between gap-3 border-b border-border px-3.5 py-2.5 text-xs text-foreground/70">
+                    <span className="rounded-md border border-primary/35 bg-primary/10 px-2.5 py-1 font-medium text-primary dark:border-chart-1/35 dark:bg-chart-1/10 dark:text-chart-1">
+                        Monthly
+                    </span>
+                    <span>OTA commission 18–25%</span>
+                </div>
+                <table className="w-full border-collapse text-sm max-sm:block">
+                    <thead className="max-sm:block">
+                        <tr className="border-b border-border bg-muted/50 text-left text-xs font-medium tracking-wider text-foreground/55 uppercase max-sm:grid max-sm:grid-cols-[1fr_auto]">
+                            <th
+                                scope="col"
+                                className="w-11 border-r border-border px-2 py-2.5 text-right font-mono font-normal max-sm:hidden"
+                            >
+                                #
+                            </th>
+                            <th scope="col" className="px-4 py-2.5 font-medium">
+                                Item
+                            </th>
+                            <th
+                                scope="col"
+                                className="px-4 py-2.5 font-medium max-sm:hidden"
+                            >
+                                Basis
+                            </th>
+                            <th
+                                scope="col"
+                                className="px-4 py-2.5 text-right font-mono font-medium"
+                            >
+                                Amount (RM)
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody className="max-sm:block">
+                        <tr className={row}>
+                            <td className={numberCell}>1</td>
+                            <td className={itemCell}>
+                                <label htmlFor={revenueId}>
+                                    Monthly OTA revenue
+                                </label>
+                            </td>
+                            <td className={basisCell}>
+                                <div className="flex items-center gap-3">
+                                    <input
+                                        id={revenueId}
+                                        type="range"
+                                        min={revenueLimits.min}
+                                        max={revenueLimits.max}
+                                        step={revenueLimits.step}
+                                        value={revenue}
+                                        onChange={(event) =>
+                                            setRevenue(
+                                                Number(event.target.value),
+                                            )
+                                        }
+                                        aria-valuetext={`RM ${revenue.toLocaleString('en-MY')}`}
+                                        className={slider}
+                                    />
+                                    <span
+                                        className="w-12 text-right font-mono text-xs font-medium"
+                                        aria-hidden="true"
+                                    >
+                                        {revenue / 1000}k
+                                    </span>
+                                </div>
+                            </td>
+                            <td className={amountCell}>
+                                {ledgerMoney(revenue)}
+                            </td>
+                        </tr>
+                        <tr className={row}>
+                            <td className={numberCell}>2</td>
+                            <td className={itemCell}>
+                                <label htmlFor={shareId}>Moved to direct</label>
+                            </td>
+                            <td className={basisCell}>
+                                <div className="flex items-center gap-3">
+                                    <input
+                                        id={shareId}
+                                        type="range"
+                                        min={shareLimits.min}
+                                        max={shareLimits.max}
+                                        step={shareLimits.step}
+                                        value={share}
+                                        onChange={(event) =>
+                                            setShare(Number(event.target.value))
+                                        }
+                                        aria-valuetext={`${share}% moved to direct`}
+                                        className={slider}
+                                    />
+                                    <span
+                                        className="w-12 text-right font-mono text-xs font-medium"
+                                        aria-hidden="true"
+                                    >
+                                        {share}%
+                                    </span>
+                                </div>
+                            </td>
+                            <td className={amountCell}>{ledgerMoney(moved)}</td>
+                        </tr>
+                        <tr className={row}>
+                            <td className={numberCell}>3</td>
+                            <td className={itemCell}>OTA commission, low</td>
+                            <td className={`${basisCell} text-foreground/60`}>
+                                18% of line 2
+                            </td>
+                            <td className={amountCell}>
+                                {ledgerMoney(saveLow)}
+                            </td>
+                        </tr>
+                        <tr className={row}>
+                            <td className={numberCell}>4</td>
+                            <td className={itemCell}>OTA commission, high</td>
+                            <td className={`${basisCell} text-foreground/60`}>
+                                25% of line 2
+                            </td>
+                            <td className={amountCell}>
+                                {ledgerMoney(saveHigh)}
+                            </td>
+                        </tr>
+                        <tr className="bg-primary/6 max-sm:block dark:bg-chart-1/8">
+                            <td className="border-r border-border max-sm:hidden" />
+                            <td
+                                colSpan={2}
+                                className="px-4 pt-5 pb-1.5 font-medium max-sm:block sm:pb-5"
+                            >
+                                OTA commission you keep each month
+                            </td>
+                            <td className="px-4 pt-1.5 pb-5 text-right max-sm:block max-sm:text-left sm:pt-5">
+                                <output
+                                    htmlFor={`${revenueId} ${shareId}`}
+                                    aria-live="off"
+                                    className="inline-block border-b-3 border-double border-current pb-1 font-heading text-2xl font-medium tracking-tight whitespace-nowrap text-primary tabular-nums sm:text-4xl dark:text-chart-1"
+                                >
+                                    RM{' '}
+                                    {Math.round(saveLow).toLocaleString(
+                                        'en-MY',
+                                    )}{' '}
+                                    –{' '}
+                                    {Math.round(saveHigh).toLocaleString(
+                                        'en-MY',
+                                    )}
+                                </output>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <p className="mx-auto mt-5 max-w-2xl text-center text-xs leading-relaxed opacity-65">
                 Example based on moving {share}% of OTA revenue to direct
                 bookings, compared with 18–25% OTA commission. Direct channel
                 fees apply. Final pricing may differ.
