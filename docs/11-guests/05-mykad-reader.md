@@ -37,7 +37,7 @@ API fields, error codes and security: see the reader repo, [HTTP API](https://gi
 ### Feature flag
 
 - The `MykadReader` feature (`mykad-reader`) turns the reader on per property. It is off for new properties. A platform admin turns it on in Admin › Property › Features. See [Feature flags](../01-platform/03-feature-flags.md).
-- Every property that existed on 2026-12-21 was turned on by migration, because the reader was always on before the flag.
+- Every property that existed on 2026-12-21 was turned on by migration, because the reader was always on before the flag. The demo property seeders turn it on too.
 - Pages get the shared prop `mykadReaderOn`. While it is false, `useMykadReader` does not poll `127.0.0.1:9292`, `MyKadScanner` shows nothing and the guest rows have no MyKad toggle.
 - Only the UI changes. The server saves a typed IC the same way, and the download route stays open.
 
