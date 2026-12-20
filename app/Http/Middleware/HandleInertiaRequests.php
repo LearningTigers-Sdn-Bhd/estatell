@@ -14,6 +14,7 @@ use App\Enums\PermissionEnum;
 use App\Enums\PropertyStatus;
 use App\Enums\ThemePackage;
 use App\Features\AiAssistant;
+use App\Features\MykadReader;
 use App\Models\CompanyUser;
 use App\Models\Property;
 use App\Models\PropertyGroup;
@@ -122,6 +123,7 @@ class HandleInertiaRequests extends Middleware
             'channelRemovals' => fn () => app(ChannelRemovalProgress::class)->forUser($request->user()),
             'commandShortcuts' => fn () => $this->commandShortcuts($request),
             'showChatHandovers' => fn () => $this->showChatHandovers($request),
+            'mykadReaderOn' => fn () => $this->mykadReaderOn($request),
             ...($this->isOnboardingPage($request) ? ['onboarding' => fn () => $this->onboardingProgress($request)] : []),
         ];
     }
@@ -137,6 +139,17 @@ class HandleInertiaRequests extends Middleware
         return $property instanceof Property
             && $request->user()?->can(PermissionEnum::FrontDeskView->value) === true
             && Feature::for($property)->active(AiAssistant::class);
+    }
+
+    /**
+     * Whether the MyKad Reader chip and guest-row toggles show: on a property page with the MykadReader feature on.
+     * See docs/11-guests/05-mykad-reader.md#feature-flag.
+     */
+    private function mykadReaderOn(Request $request): bool
+    {
+        $property = $request->route('property');
+
+        return $property instanceof Property && Feature::for($property)->active(MykadReader::class);
     }
 
     /**

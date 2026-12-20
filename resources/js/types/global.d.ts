@@ -44,6 +44,8 @@ declare module '@inertiajs/core' {
             commandShortcuts: App.Data.Navigation.NavItemData[];
             /** Whether the navbar shows the Chat handovers button (property pages with the AI assistant and `front-desk.view`). */
             showChatHandovers: boolean;
+            /** Whether the MyKad Reader chip and guest-row toggles show (property pages with the MyKad Reader feature). */
+            mykadReaderOn: boolean;
             sidebarOpen: boolean;
             onboarding?: App.Data.Onboarding.OnboardingProgressData | null;
             csrfToken: string;

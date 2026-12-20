@@ -34,6 +34,13 @@ API fields, error codes and security: see the reader repo, [HTTP API](https://gi
 - The chip is on every screen that reads a MyKad: the check-in dialog, the Guests section on New reservation and Walk-in, the reservation Guests tab, the registration card, and the guest document sheet. A screen with guest rows shows one chip above the table.
 - When staff add a document from a scan, the portrait becomes the `id_front` file. See [Identity documents](02-identity-documents.md).
 
+### Feature flag
+
+- The `MykadReader` feature (`mykad-reader`) turns the reader on per property. It is off for new properties. A platform admin turns it on in Admin › Property › Features. See [Feature flags](../01-platform/03-feature-flags.md).
+- Every property that existed on 2026-12-21 was turned on by migration, because the reader was always on before the flag.
+- Pages get the shared prop `mykadReaderOn`. While it is false, `useMykadReader` does not poll `127.0.0.1:9292`, `MyKadScanner` shows nothing and the guest rows have no MyKad toggle.
+- Only the UI changes. The server saves a typed IC the same way, and the download route stays open.
+
 ### Guest rows
 
 New reservation, Walk-in and the reservation Guests tab have many guest rows. Each row has a MyKad toggle beside its chevron, so it shows when the row is collapsed.
