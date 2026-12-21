@@ -30,7 +30,7 @@ Planned on 2026-11-03. **Live since 2026-11-12** on Estatell's Curlec account, a
 Planned on 2026-12-21. Guests see the driving distance to a nearby place in place of the straight-line one. One branch, `feat/nearby-road-distance`. Docs: [Road distance](29-booking-engine/06-content-registries.md#road-distance).
 
 - [x] `docs(nearby): plan road distance with Geoapify` — the decision, the accuracy check and these items.
-- [ ] `feat(nearby): add road distance to property nearby places` — `property_nearby_places.road_distance_km` and the pivot on the models.
+- [x] `feat(nearby): add road distance to property nearby places` — `property_nearby_places.road_distance_km` and the pivot on the models.
 - [ ] `feat(nearby): look up road distance with Geoapify` — the config and `GEOAPIFY_API_KEY`, the service, and the queued job with retries that ignores a result for an old location. Needs: the column.
 - [ ] `feat(nearby): refresh road distance when a location changes` — queue the job when an owner adds a place or a suggestion; clear and queue again when the property's coordinates change. Needs: the lookup.
 - [ ] `feat(nearby): add command to fill in missing road distances` — for places properties already have, safe to run again. Needs: the lookup.
@@ -878,6 +878,7 @@ Topics on hold. Each one needs a planning session and its docs before it gets co
 | `f5358723` | docs(printing): plan document settings and the confirmation letter                   |
 | `9c6348d1` | feat(settings): split document settings into their own pages                         |
 | `76a26184` | feat(booking-summary): choose the document title                                     |
+| `474b7e6c` | docs(nearby): plan road distance with Geoapify                                       |
 
 Smaller fixes and reverts are in `git log`.
 

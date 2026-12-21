@@ -43,7 +43,7 @@ nearby_places           id, name, latitude, longitude, google_maps_url,
                         created_by_property_id (nullable), timestamps
 property_nearby_places  id, property_id, nearby_place_id, display_name (nullable),
                         description (nullable), position, active (default true),
-                        timestamps
+                        road_distance_km (nullable), timestamps
                         unique (property_id, nearby_place_id)
 ```
 

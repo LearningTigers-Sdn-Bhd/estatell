@@ -565,3 +565,13 @@ describe('admin review', function () {
             ->and(NearbyPlace::query()->count())->toBe(1);
     });
 });
+
+it('keeps a road distance for each property that has the place', function () {
+    $place = NearbyPlace::factory()->create();
+    [$near, $far] = Property::factory()->count(2)->create();
+    $near->nearbyPlaces()->attach($place, ['position' => 1, 'road_distance_km' => 5.82]);
+    $far->nearbyPlaces()->attach($place, ['position' => 1]);
+
+    expect($near->nearbyPlaces()->sole()->pivot->road_distance_km)->toBe('5.82')
+        ->and($far->nearbyPlaces()->sole()->pivot->road_distance_km)->toBeNull();
+});
