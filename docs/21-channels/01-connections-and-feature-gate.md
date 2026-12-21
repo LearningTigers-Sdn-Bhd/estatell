@@ -87,6 +87,28 @@ ota_channels   id, code (unique, lower), name, channex_code (nullable), sort_ord
 - Admins manage the list on the admin **Channels** page: add, rename, reorder, deactivate and set the Channex code. A channel used by a credential or a connection is never deleted. A deactivated channel stays on existing rows and leaves the owner's select.
 - Other keeps owners unblocked: the row asks for a **Channel name**. An admin can add a common one as a real channel later and move rows to it by hand.
 
+### Channel logo
+
+**Status: planned on 2026-12-21, not built.** Each channel except Other can have one logo. OTA booking sources use it in every property that has not chosen its own badge ([Booking sources](../12-reservations/11-booking-sources.md#channel-logo)).
+
+- A single-file `ota_channel_logo` media collection on the public media disk, with the same file types, limits, square crop and 128 × 128 WebP `thumb` as the booking source logo. No column holds it.
+- The row's ⋯ menu shows **Edit** in place of Rename. The Dialog has **Channel name** and **Logo**, and **Add channel** has both too.
+- The list shows the logo before the name, or the first letter while there is none.
+- The write needs `support.2fa`, like the other channel writes, and is logged.
+- A deactivated channel keeps its logo, because existing sources still use it.
+
+```
+┌ Edit Booking.com ────────────────────────────┐
+│ Channel name  [Booking.com                 ] │
+│ Logo          ┌──────┐                       │
+│               │  B.  │  [Edit]  [Delete]     │
+│               └──────┘                       │
+│ Properties show this logo unless they        │
+│ choose their own badge.                      │
+│                         [Cancel]   [Save]    │
+└──────────────────────────────────────────────┘
+```
+
 ## Rules
 
 - One platform Channex account and one Channex group ("User Group" on staging). Config: `CHANNEX_BASE_URL`, `CHANNEX_API_KEY`, `CHANNEX_GROUP_ID`, and `CHANNEX_WEBHOOK_SECRET` (the HMAC secret of the webhook). Never per property.

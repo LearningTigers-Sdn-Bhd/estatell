@@ -75,9 +75,41 @@ gray, icon          blue, letter           amber, icon
 - A new Direct source starts with the Globe icon on Gray. A new OTA source starts with the first letter of its name on `SwatchColor::forOtaChannelCode()`.
 - **Logo:** any source, also a system row, can have one. It is a single-file `booking_source_logo` media collection on the public media disk (PNG or JPEG, at most 1 MB and 2000 × 2000 after the crop), with a 128 × 128 WebP `thumb` for the badge. No column holds it.
 - The icon or letters and the color stay saved under a logo, so the check on `badge_icon` and `badge_letters` still holds. They show again when the logo is deleted. Channel mix still uses the color, and shows it as a swatch beside the logo.
-- Each property uploads its own logos. A source made by onboarding or ingestion starts with a letter.
+- Each property uploads its own logos. A source made by onboarding or ingestion starts with a letter. This changes with the planned [channel logo](#channel-logo).
 - Color never carries meaning alone: the badge always has the source name as its accessible name and tooltip, and the List view shows the name beside it.
 - `components/pms/booking-source-badge.tsx` (`BookingSourceBadge`, sizes `sm` and `default`) draws it from `BookingSourceBadgeData` (name, type, icon, letters, color, `logoUrl`). A list must eager load the source's `media`. The settings page and the reservations list use the same component.
+
+### Channel logo
+
+**Status: planned on 2026-12-21, not built.** A platform admin uploads one logo per [OTA channel](../21-channels/01-connections-and-feature-gate.md#channel-logo). An OTA source shows it unless the property chooses its own badge.
+
+```
+booking_sources   + uses_channel_logo (bool, default false)
+                  CHECK NOT uses_channel_logo OR type = 'ota'
+```
+
+| `uses_channel_logo` | The badge shows                                                       |
+| ------------------- | --------------------------------------------------------------------- |
+| true                | The channel's logo, or the icon or letters while the channel has none |
+| false               | The property's own logo, or else its icon or letters                  |
+
+- The source reads the channel's logo and never copies it, so a new channel logo shows in every property that uses it.
+- The column is needed because every OTA source has a letter saved. Without it, a default letter and a letter the property chose look the same.
+- **Other** never has a channel logo, because it covers many OTAs. The Actions keep the column false for a source on Other.
+- `EnsureOtaBookingSource` and a new OTA source in the Dialog start with it on, except on Other. The letter and color are still saved, as the fallback.
+- **Existing sources:** the migration turns it on for an OTA source on a real channel, unless the property uploaded a logo, chose an icon or changed the default letter (the first letter or digit of the name).
+- **Override:** the Dialog gets a fourth Badge choice, **Channel logo**, first in the group and only for an OTA source on a real channel. Icon, Letter or Logo turns the column off. Channel logo turns it on again and removes the property's own logo, as Icon and Letter do.
+- While the channel has no logo, the choice stays and says "No channel logo yet. The letter shows until one is added.", or "The icon shows" when the source has an icon.
+- Changing an unused source to Direct or to Other turns the column off.
+- The color stays with the property, because Channel mix uses it.
+- `BookingSource::logoUrl()` makes the choice, so `BookingSourceBadgeData` and the badge component do not change. A list must also eager load `otaChannel.media`, and a query that selects columns must include `ota_channel_id` and `uses_channel_logo` (the stay view does).
+
+```
+│ Badge    [●Channel logo | Icon | Letter | Logo ] │
+│          ┌──────┐                                │
+│          │  B.  │  From Estatell. Updates        │
+│          └──────┘  automatically.                │
+```
 
 ### Where it shows
 
