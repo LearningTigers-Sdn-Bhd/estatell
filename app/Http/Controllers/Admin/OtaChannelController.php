@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Actions\Channels\CreateOtaChannel;
+use App\Actions\Channels\OtaChannelLogoFailedException;
 use App\Actions\Channels\ReorderOtaChannels;
 use App\Actions\Channels\SetOtaChannelActive;
 use App\Actions\Channels\UpdateOtaChannel;
@@ -24,14 +25,21 @@ class OtaChannelController extends Controller
     public function index(): Response
     {
         return Inertia::render('admin/channels/index', [
-            'channels' => OtaChannel::query()->ordered()->get()
+            'channels' => OtaChannel::query()->with('media')->ordered()->get()
                 ->map(fn (OtaChannel $channel): OtaChannelData => OtaChannelData::fromModel($channel)),
         ]);
     }
 
     public function store(OtaChannelRequest $request, CreateOtaChannel $createOtaChannel): RedirectResponse
     {
-        $channel = $createOtaChannel($request->user(), $request->string('name')->toString());
+        try {
+            $channel = $createOtaChannel($request->user(), $request->string('name')->toString(), $request->file('logo'));
+        } catch (OtaChannelLogoFailedException $exception) {
+            report($exception);
+            Inertia::flash('toast', ['type' => 'warning', 'message' => __(':name added, but its logo could not be saved. Edit it to try again.', ['name' => $exception->channel->name])]);
+
+            return to_route('admin.channels.index');
+        }
 
         if ($channel === null) {
             Inertia::flash('toast', ['type' => 'error', 'message' => __('A channel with this name already exists.')]);
@@ -46,13 +54,24 @@ class OtaChannelController extends Controller
 
     public function update(OtaChannelRequest $request, OtaChannel $channel, UpdateOtaChannel $updateOtaChannel): RedirectResponse
     {
-        if (! $updateOtaChannel($request->user(), $channel, $request->string('name')->toString())) {
-            Inertia::flash('toast', ['type' => 'error', 'message' => __('This channel cannot be renamed.')]);
+        $name = $request->string('name')->toString();
+
+        try {
+            $saved = $updateOtaChannel($request->user(), $channel, $name, $request->file('logo'), $request->boolean('remove_logo'));
+        } catch (OtaChannelLogoFailedException $exception) {
+            report($exception);
+            Inertia::flash('toast', ['type' => 'warning', 'message' => __(':name saved, but its logo could not be changed. Edit it to try again.', ['name' => $name])]);
 
             return to_route('admin.channels.index');
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Channel renamed.')]);
+        if (! $saved) {
+            Inertia::flash('toast', ['type' => 'error', 'message' => __('This channel cannot be changed.')]);
+
+            return to_route('admin.channels.index');
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __(':name saved.', ['name' => $name])]);
 
         return to_route('admin.channels.index');
     }

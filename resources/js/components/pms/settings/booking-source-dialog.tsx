@@ -1,13 +1,16 @@
 import { useForm } from '@inertiajs/react';
 import { ImagePlus, Lock } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import { BookingSourceBadge } from '@/components/pms/booking-source-badge';
+import { useState } from 'react';
+import {
+    BookingSourceBadge,
+    firstBadgeLetter,
+} from '@/components/pms/booking-source-badge';
 import { EnumSelect } from '@/components/pms/enum-select';
 import { FormOverlay } from '@/components/pms/form-overlay';
 import { ImageCropArea } from '@/components/pms/image-crop-area';
 import { LogoTile } from '@/components/pms/logo-tile';
 import { useFreshOnOpen } from '@/components/pms/use-fresh-on-open';
-import { useLogoPicker } from '@/components/pms/use-logo-picker';
+import { useLogoCropStep } from '@/components/pms/use-logo-crop-step';
 import { useRetainedValue } from '@/components/pms/use-retained-value';
 import { BookingSourceBadgeFields } from '@/components/pms/settings/booking-source-badge-fields';
 import type { BadgeMode } from '@/components/pms/settings/booking-source-badge-fields';
@@ -19,8 +22,6 @@ import {
     FieldLabel,
 } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import { cropImageFile } from '@/lib/crop-image';
-import type { CropArea } from '@/lib/crop-image';
 import { store, update } from '@/routes/settings/booking-sources';
 
 type Source = App.Data.Reservations.BookingSourceRowData;
@@ -38,10 +39,6 @@ type Props = {
     colors: Option[];
     /** Closes this Dialog and asks the page to confirm the delete, so only one overlay is open at a time. */
 };
-
-function firstLetter(name: string): string {
-    return name.match(/[A-Za-z0-9]/)?.[0]?.toUpperCase() ?? '';
-}
 
 function BookingSourceForm({
     open,
@@ -71,28 +68,13 @@ function BookingSourceForm({
     const [logoMode, setLogoMode] = useState(!!source?.badge.logoUrl);
     const mode: BadgeMode = logoMode ? 'logo' : plainMode;
     const savedLogoUrl = source?.logoOriginalUrl ?? null;
-    /** The saved logo, a preview of a new one, or null when there is none or it was deleted here. */
-    const [logoUrl, setLogoUrl] = useState(savedLogoUrl);
-    const [cropping, setCropping] = useState(false);
-    const [area, setArea] = useState<CropArea>();
-    const [cropError, setCropError] = useState<string>();
-    const picker = useLogoPicker({
-        currentUrl: logoUrl,
-        onSource: () => {
-            setArea(undefined);
-            setCropError(undefined);
-            setCropping(true);
+    const logo = useLogoCropStep({
+        savedUrl: savedLogoUrl,
+        onChange: (file) => {
+            form.setData('badge_logo', file);
+            form.clearErrors('badge_logo');
         },
     });
-
-    // A preview holds the file in memory until its URL is released.
-    useEffect(() => {
-        return () => {
-            if (logoUrl?.startsWith('blob:')) {
-                URL.revokeObjectURL(logoUrl);
-            }
-        };
-    }, [logoUrl]);
 
     const [badgeTouched, setBadgeTouched] = useState(source !== null);
 
@@ -121,7 +103,7 @@ function BookingSourceForm({
             setPlainMode('letters');
             form.setData({
                 ...data,
-                badge_letters: firstLetter(
+                badge_letters: firstBadgeLetter(
                     picked && !picked.isOther ? picked.name : name,
                 ),
                 badge_color: picked?.defaultColor ?? 'gray',
@@ -132,27 +114,6 @@ function BookingSourceForm({
 
         setPlainMode('icon');
         form.setData({ ...data, badge_icon: 'globe', badge_color: 'gray' });
-    };
-
-    const applyCrop = async () => {
-        if (!picker.source || !area) {
-            return;
-        }
-
-        try {
-            const file = await cropImageFile(picker.source, area, 'logo');
-
-            form.setData('badge_logo', file);
-            form.clearErrors('badge_logo');
-            setLogoUrl(URL.createObjectURL(file));
-            setCropping(false);
-        } catch (exception) {
-            setCropError(
-                exception instanceof Error
-                    ? exception.message
-                    : 'The image could not be cropped.',
-            );
-        }
     };
 
     const submit = () => {
@@ -174,7 +135,8 @@ function BookingSourceForm({
             ...(source && {
                 _method: 'put',
                 remove_badge_logo:
-                    savedLogoUrl !== null && (!logoMode || logoUrl === null),
+                    savedLogoUrl !== null &&
+                    (!logoMode || logo.logoUrl === null),
             }),
         }));
 
@@ -191,21 +153,21 @@ function BookingSourceForm({
             open={open}
             onOpenChange={(next) => {
                 // Closing the crop step goes back to the form, so what was typed is kept.
-                if (!next && cropping) {
-                    setCropping(false);
+                if (!next && logo.cropping) {
+                    logo.cancelCrop();
                 } else {
                     onOpenChange(next);
                 }
             }}
             title={
-                cropping
+                logo.cropping
                     ? 'Crop logo'
                     : source
                       ? 'Edit booking source'
                       : 'New booking source'
             }
             description={
-                cropping
+                logo.cropping
                     ? 'Drag to move. Zoom to fit.'
                     : source
                       ? undefined
@@ -214,13 +176,13 @@ function BookingSourceForm({
             errors={form.errors}
             processing={form.processing}
             submitLabel={source ? 'Save changes' : 'Create booking source'}
-            onSubmit={cropping ? applyCrop : submit}
+            onSubmit={logo.cropping ? logo.applyCrop : submit}
             footerStart={
-                cropping && (
+                logo.cropping && (
                     <Button
                         type="button"
                         variant="outline"
-                        onClick={picker.pickFile}
+                        onClick={logo.picker.pickFile}
                     >
                         <ImagePlus data-icon="inline-start" />
                         Choose another image
@@ -228,18 +190,18 @@ function BookingSourceForm({
                 )
             }
             footer={
-                cropping ? (
+                logo.cropping ? (
                     <>
                         <Button
                             type="button"
                             variant="outline"
-                            onClick={() => setCropping(false)}
+                            onClick={logo.cancelCrop}
                         >
                             Back
                         </Button>
                         <Button
                             type="submit"
-                            disabled={!area}
+                            disabled={!logo.canApply}
                             focusableWhenDisabled
                         >
                             Use logo
@@ -248,17 +210,19 @@ function BookingSourceForm({
                 ) : undefined
             }
         >
-            <input {...picker.inputProps} />
-            {cropping && picker.source ? (
+            <input {...logo.picker.inputProps} />
+            {logo.cropping && logo.picker.source ? (
                 <>
                     <ImageCropArea
-                        key={picker.source.url}
-                        url={picker.source.url}
+                        key={logo.picker.source.url}
+                        url={logo.picker.source.url}
                         aspect={1}
                         cropAreaClassName="rounded-2xl"
-                        onAreaChange={setArea}
+                        onAreaChange={logo.setArea}
                     />
-                    <FieldError>{cropError ?? picker.error}</FieldError>
+                    <FieldError>
+                        {logo.cropError ?? logo.picker.error}
+                    </FieldError>
                 </>
             ) : (
                 <>
@@ -470,23 +434,20 @@ function BookingSourceForm({
                                 {/* Field stretches its direct children to full width, so the tile sits in a div to stay square. */}
                                 <div>
                                     <LogoTile
-                                        url={logoUrl}
+                                        url={logo.logoUrl}
                                         alt="Booking source logo"
                                         className="border shadow-none ring-0"
-                                        loading={picker.loadingCurrent}
-                                        onPick={picker.pickFile}
-                                        onEdit={picker.editCurrent}
-                                        onDelete={() => {
-                                            form.setData('badge_logo', null);
-                                            setLogoUrl(null);
-                                        }}
+                                        loading={logo.picker.loadingCurrent}
+                                        onPick={logo.picker.pickFile}
+                                        onEdit={logo.picker.editCurrent}
+                                        onDelete={logo.remove}
                                     />
                                 </div>
                                 <FieldDescription>
                                     PNG or JPEG, up to 10 MB. You crop it to a
                                     square.
                                 </FieldDescription>
-                                <FieldError>{picker.error}</FieldError>
+                                <FieldError>{logo.picker.error}</FieldError>
                             </>
                         }
                         errors={form.errors}
@@ -506,7 +467,7 @@ function BookingSourceForm({
                                         ? form.data.badge_letters
                                         : null,
                                 color: form.data.badge_color,
-                                logoUrl: logoMode ? logoUrl : null,
+                                logoUrl: logoMode ? logo.logoUrl : null,
                             }}
                         />
                         <span className="text-sm">{previewName}</span>

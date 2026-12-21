@@ -84,17 +84,19 @@ ota_channels   id, code (unique, lower), name, channex_code (nullable), sort_ord
 
 - Seeded: Agoda (`Agoda`), Booking.com (`BookingCom`), Hostelworld (`Hostelworld`), Expedia (`Expedia`), Airbnb (`AirBNB`) and **Other** (no code; `is_other`, cannot be renamed or deactivated).
 - `channex_code` is the Channex adapter code from `GET /channels/list`. A channel without one shows "No Channex adapter. Connect in Channex by hand." Airbnb shows "Connect in Channex by hand (coming later)" until it is built.
-- Admins manage the list on the admin **Channels** page: add, rename, reorder, deactivate and set the Channex code. A channel used by a credential or a connection is never deleted. A deactivated channel stays on existing rows and leaves the owner's select.
+- Admins manage the list on the admin **Channels** page: add, edit (name and [logo](#channel-logo)), reorder, deactivate and set the Channex code. A channel used by a credential or a connection is never deleted. A deactivated channel stays on existing rows and leaves the owner's select.
 - Other keeps owners unblocked: the row asks for a **Channel name**. An admin can add a common one as a real channel later and move rows to it by hand.
 
 ### Channel logo
 
-**Status: planned on 2026-12-21, not built.** Each channel except Other can have one logo. OTA booking sources use it in every property that has not chosen its own badge ([Booking sources](../12-reservations/11-booking-sources.md#channel-logo)).
+Each channel except Other can have one logo. **Built:** the upload on the admin Channels page. **Not built yet:** OTA booking sources use it in every property that has not chosen its own badge ([Booking sources](../12-reservations/11-booking-sources.md#channel-logo)).
 
 - A single-file `ota_channel_logo` media collection on the public media disk, with the same file types, limits, square crop and 128 × 128 WebP `thumb` as the booking source logo. No column holds it.
 - The row's ⋯ menu shows **Edit** in place of Rename. The Dialog has **Channel name** and **Logo**, and **Add channel** has both too.
-- The list shows the logo before the name, or the first letter while there is none.
-- The write needs `support.2fa`, like the other channel writes, and is logged.
+- The crop is a step inside the Dialog (`useLogoCropStep`, shared with the booking source Dialog), and the logo is saved with the form.
+- The list shows the logo before the name, or the first letter on the channel's default color while there is none.
+- `SaveOtaChannelLogo` stores, replaces or removes it. `CreateOtaChannel` and `UpdateOtaChannel` call it after their transaction. When it fails, the channel stays saved with its old logo and the admin gets a warning toast.
+- The write needs `support.2fa`, like the other channel writes, and is logged (`ota_channel.logo_uploaded`, `ota_channel.logo_removed`).
 - A deactivated channel keeps its logo, because existing sources still use it.
 
 ```

@@ -1109,6 +1109,9 @@ name: string,
 sortOrder: number,
 isActive: boolean,
 isOther: boolean,
+defaultColor: App.Enums.SwatchColor,
+logoUrl: string | null,
+logoOriginalUrl: string | null,
 };
 }
 namespace CityLedger {

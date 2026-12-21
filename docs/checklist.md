@@ -44,7 +44,7 @@ Planned on 2026-12-21. Guests see the driving distance to a nearby place in plac
 Planned on 2026-12-21. A platform admin uploads one logo per OTA channel, and OTA booking sources use it unless the property chooses its own badge. One branch, `feat/channel-logos`; merge the items together. Docs: [Channel logo](21-channels/01-connections-and-feature-gate.md#channel-logo), [Booking source badge](12-reservations/11-booking-sources.md#channel-logo).
 
 - [x] `docs(channels): plan channel logos for booking sources` — the decision and these items.
-- [ ] `feat(channels): upload a logo for an OTA channel` — the logo on `OtaChannel`, **Edit** in place of Rename on the admin Channels page, with upload, replace and delete.
+- [x] `feat(channels): upload a logo for an OTA channel` — the logo on `OtaChannel`, **Edit** in place of Rename on the admin Channels page, with upload, replace and delete.
 - [ ] `feat(reservations): use the channel logo on OTA booking sources` — `booking_sources.uses_channel_logo` with the update for existing sources, `EnsureOtaBookingSource`, `BookingSource::logoUrl()` and the eager loads in the lists, stay view, dashboard and reports. Needs: the channel logo.
 - [ ] `feat(reservations): choose the channel logo or override it` — the **Channel logo** choice in the booking source Dialog. Needs: the column.
 
