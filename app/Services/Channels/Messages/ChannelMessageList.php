@@ -58,10 +58,9 @@ class ChannelMessageList
 
         return new ChannelThreadData(
             row: ChannelThreadRowData::fromModel($thread, $this->names->byCode(), $withLinks),
-            messages: $thread->messages()->with('sentBy')->orderBy('sent_at')->orderBy('id')->get()
+            messages: array_values($thread->messages()->with('sentBy')->orderBy('sent_at')->orderBy('id')->get()
                 ->map(fn (ChannelMessage $message): ChannelMessageData => ChannelMessageData::fromModel($message))
-                ->values()
-                ->all(),
+                ->all()),
             purged: $thread->text_purged_at !== null,
             canReply: $canReply && ! $thread->is_closed,
         );

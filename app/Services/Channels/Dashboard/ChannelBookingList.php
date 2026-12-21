@@ -120,6 +120,8 @@ class ChannelBookingList
     /**
      * Bookings whose arrival, or first message, falls on the days from `$from` to `$to` (both included; either may be
      * empty). A hotel counts only saved messages, as its Booked column does.
+     *
+     * @param  Builder<ChannelBookingRevision>  $query
      */
     private function between(Builder $query, ChannelBookingDate $date, string $from, string $to, bool $forHotel): void
     {

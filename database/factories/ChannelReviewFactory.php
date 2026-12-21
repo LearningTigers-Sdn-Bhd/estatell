@@ -18,7 +18,7 @@ class ChannelReviewFactory extends Factory
     {
         return [
             'channel_property_id' => ChannelProperty::factory(),
-            'property_id' => fn (array $attributes): int => ChannelProperty::query()->findOrFail($attributes['channel_property_id'])->property_id,
+            'property_id' => fn (array $attributes): int => (int) ChannelProperty::query()->whereKey($attributes['channel_property_id'])->value('property_id'),
             'external_review_id' => fake()->unique()->uuid(),
             'ota' => 'BookingCom',
             'overall_score' => '9.0',

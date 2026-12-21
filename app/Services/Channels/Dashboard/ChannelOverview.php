@@ -112,25 +112,25 @@ class ChannelOverview
         $groups = $this->sourceGroups($ids, $from, $to);
         $lastYear = $compare ? $this->sourceGroups($ids, $from->subYear(), $to->subYear()) : collect();
         $total = (int) $groups->sum('bookings');
-        $key = fn (object $group): string => ($group->ota_name ?? '').'|'.($group->currency ?? '');
+        $key = fn (array $group): string => ($group['ota_name'] ?? '').'|'.($group['currency'] ?? '');
         $earlier = $lastYear->keyBy($key);
-        $onlyLastYear = $lastYear->reject(fn (object $group): bool => $groups->contains(fn (object $now): bool => $key($now) === $key($group)))
-            ->map(fn (object $group): object => (object) ['ota_name' => $group->ota_name, 'currency' => $group->currency, 'bookings' => 0, 'amount' => '0']);
+        $onlyLastYear = $lastYear->reject(fn (array $group): bool => $groups->contains(fn (array $now): bool => $key($now) === $key($group)))
+            ->map(fn (array $group): array => [...$group, 'bookings' => 0, 'amount' => '0']);
 
-        return array_values($groups->concat($onlyLastYear)->map(fn (object $group): AdminSourceData => new AdminSourceData(
-            name: $names[$group->ota_name ?? ''] ?? ($group->ota_name ?? __('Unknown')),
-            bookings: (int) $group->bookings,
-            amount: $this->money($group->amount),
-            currency: $group->currency,
-            share: $total === 0 ? 0 : (int) round(100 * $group->bookings / $total),
-            lastYearBookings: $compare ? (int) ($earlier[$key($group)]->bookings ?? 0) : null,
-            lastYearAmount: $compare ? $this->money($earlier[$key($group)]->amount ?? '0') : null,
+        return array_values($groups->concat($onlyLastYear)->map(fn (array $group): AdminSourceData => new AdminSourceData(
+            name: $names[$group['ota_name'] ?? ''] ?? ($group['ota_name'] ?? __('Unknown')),
+            bookings: $group['bookings'],
+            amount: $this->money($group['amount']),
+            currency: $group['currency'],
+            share: $total === 0 ? 0 : (int) round(100 * $group['bookings'] / $total),
+            lastYearBookings: $compare ? ($earlier->get($key($group))['bookings'] ?? 0) : null,
+            lastYearAmount: $compare ? $this->money($earlier->get($key($group))['amount'] ?? '0') : null,
         ))->all());
     }
 
     /**
      * @param  array<int, int>  $ids
-     * @return BaseCollection<int, object{ota_name: ?string, currency: ?string, bookings: int, amount: string}>
+     * @return BaseCollection<int, array{ota_name: ?string, currency: ?string, bookings: int, amount: string}>
      */
     private function sourceGroups(array $ids, CarbonImmutable $from, CarbonImmutable $to): BaseCollection
     {
@@ -142,7 +142,14 @@ class ChannelOverview
             ->groupByRaw("payload->>'ota_name', payload->>'currency'")
             ->orderByDesc('bookings')
             ->toBase()
-            ->get();
+            ->get()
+            ->map(fn (object $row): array => [
+                'ota_name' => is_string($row->ota_name ?? null) ? $row->ota_name : null,
+                'currency' => is_string($row->currency ?? null) ? $row->currency : null,
+                'bookings' => (int) ($row->bookings ?? 0),
+                'amount' => (string) ($row->amount ?? '0'),
+            ])
+            ->values();
     }
 
     private function money(string|int|float $amount): string

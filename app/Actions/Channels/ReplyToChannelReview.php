@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\DB;
 
 class ReplyToChannelReview
 {
-    public function __construct(private ChannelDriverManager $drivers, private StoreChannelReview $store) {}
+    public function __construct(private ChannelDriverManager $drivers) {}
 
     /**
      * Send the hotel's public reply to an OTA review through the channel manager and keep it with the staff member.

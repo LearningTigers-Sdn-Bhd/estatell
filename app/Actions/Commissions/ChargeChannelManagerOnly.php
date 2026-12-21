@@ -172,10 +172,15 @@ class ChargeChannelManagerOnly
             return [];
         }
 
-        return ChannelBookingRevision::query()
+        $payloads = [];
+        $revisions = ChannelBookingRevision::query()
             ->whereIn('id', ChannelBookingRevision::query()->selectRaw('max(id)')->whereIn('reservation_id', $reservationIds)->groupBy('reservation_id'))
-            ->get(['reservation_id', 'payload'])
-            ->mapWithKeys(fn (ChannelBookingRevision $revision): array => [$revision->reservation_id => $revision->payload ?? []])
-            ->all();
+            ->get(['reservation_id', 'payload']);
+
+        foreach ($revisions as $revision) {
+            $payloads[(int) $revision->reservation_id] = $revision->payload ?? [];
+        }
+
+        return $payloads;
     }
 }

@@ -19,7 +19,7 @@ class ChannelMessageThreadFactory extends Factory
     {
         return [
             'channel_property_id' => ChannelProperty::factory(),
-            'property_id' => fn (array $attributes): int => ChannelProperty::query()->findOrFail($attributes['channel_property_id'])->property_id,
+            'property_id' => fn (array $attributes): int => (int) ChannelProperty::query()->whereKey($attributes['channel_property_id'])->value('property_id'),
             'external_thread_id' => fake()->unique()->uuid(),
             'external_booking_id' => fake()->uuid(),
             'provider' => 'BookingCom',

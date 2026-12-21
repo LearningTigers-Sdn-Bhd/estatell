@@ -60,11 +60,10 @@ class ChannelReviewList
             count: (int) $totals?->getAttribute('reviews'),
             average: $totals?->getAttribute('average') === null ? null : number_format((float) $totals->getAttribute('average'), 1, '.', ''),
             unanswered: $this->unanswered(ChannelReview::query()->whereBelongsTo($property))->count(),
-            categories: $categories
+            categories: array_values($categories
                 ->filter(fn (object $row): bool => is_string($row->category) && $row->average !== null)
                 ->map(fn (object $row): ChannelReviewScoreData => new ChannelReviewScoreData($row->category, ChannelReviewCategory::labelFor($row->category), number_format((float) $row->average, 1, '.', '')))
-                ->values()
-                ->all(),
+                ->all()),
         );
     }
 
