@@ -25,6 +25,8 @@ class UpdateBookingSource
      * A save that changes nothing returns true and is not logged.
      *
      * @param  array<string, mixed>  $attributes  `name`, `type`, `ota_channel_id`, `is_active`, `badge_icon`, `badge_letters`, `badge_color`, the `badge_logo` file, `remove_badge_logo`.
+     *
+     * @throws BookingSourceLogoFailedException When the other changes are saved but the logo is not.
      */
     public function __invoke(User $actor, BookingSource $source, array $attributes): bool
     {

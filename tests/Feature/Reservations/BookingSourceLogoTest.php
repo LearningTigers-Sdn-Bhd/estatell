@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Reservations\BookingSourceLogoFailedException;
 use App\Data\Reservations\BookingSourceBadgeData;
 use App\Enums\DefaultRoleEnum;
 use App\Models\BookingSource;
@@ -10,6 +11,7 @@ use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Activitylog\Models\Activity;
@@ -33,6 +35,12 @@ beforeEach(function () {
         $source->addMedia(UploadedFile::fake()->image('logo.png', 200, 200))->toMediaCollection(BookingSource::LOGO);
 
         return $source->refresh();
+    };
+    /** A PNG with a good header, so validation passes, but no image data to decode. */
+    $this->brokenLogo = function (): UploadedFile {
+        $whole = UploadedFile::fake()->image('logo.png', 200, 200);
+
+        return UploadedFile::fake()->createWithContent('logo.png', substr((string) $whole->getContent(), 0, 40));
     };
 });
 
@@ -99,6 +107,36 @@ test('a file that is not a small PNG or JPEG is refused and nothing is saved', f
     'over 1 MB' => [fn () => UploadedFile::fake()->image('logo.png', 100, 100)->size(1025)],
     'over 2000 pixels' => [fn () => UploadedFile::fake()->image('logo.png', 2001, 10)],
 ]);
+
+test('a new source stays created when its logo cannot be read, and staff are told', function () {
+    Exceptions::fake();
+
+    $this->actingAs($this->owner)
+        ->post(($this->url)('store'), ($this->payload)(['badge_logo' => ($this->brokenLogo)()]))
+        ->assertRedirect(($this->url)('index'))
+        ->assertInertiaFlash('toast', ['type' => 'warning', 'message' => 'Agoda created, but its logo could not be saved. Edit it to try again.']);
+
+    Exceptions::assertReported(BookingSourceLogoFailedException::class);
+    $source = BookingSource::query()->where('name', 'Agoda')->sole();
+    expect($source->getMedia(BookingSource::LOGO))->toHaveCount(0);
+});
+
+test('an edit whose logo cannot be read saves the other fields and keeps the old logo', function () {
+    Exceptions::fake();
+    $source = ($this->withLogo)();
+    $before = $source->logoUrl();
+
+    $this->actingAs($this->owner)
+        ->post(($this->url)('update', $source), ($this->payload)(['_method' => 'put', 'name' => 'Trip', 'badge_logo' => ($this->brokenLogo)()]))
+        ->assertRedirect(($this->url)('index'))
+        ->assertInertiaFlash('toast', ['type' => 'warning', 'message' => 'Trip saved, but its logo could not be changed. Edit it to try again.']);
+
+    Exceptions::assertReported(BookingSourceLogoFailedException::class);
+    expect($source->refresh()->name)->toBe('Trip')
+        ->and($source->getMedia(BookingSource::LOGO))->toHaveCount(1)
+        ->and($source->logoUrl())->toBe($before)
+        ->and(Activity::query()->where('properties->changed', '["badge_logo"]')->count())->toBe(0);
+});
 
 test('a logo needs settings.manage and a source of the same property', function () {
     $theirs = BookingSource::factory()->create();

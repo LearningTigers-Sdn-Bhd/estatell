@@ -24,6 +24,8 @@ class CreateBookingSource
      * row, or the name is taken ignoring case. Nothing is written or logged then.
      *
      * @param  array<string, mixed>  $attributes  `name` and `type` are required; `ota_channel_id`, the badge fields and the `badge_logo` file are optional.
+     *
+     * @throws BookingSourceLogoFailedException When the source is created but its logo is not.
      */
     public function __invoke(Property $property, User $actor, array $attributes): ?BookingSource
     {

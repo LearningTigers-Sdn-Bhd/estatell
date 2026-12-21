@@ -6,7 +6,12 @@ import {
     bookingSourceIcons,
     swatchClasses,
 } from '@/components/pms/booking-source-badge';
-import { Field, FieldError, FieldLabel } from '@/components/ui/field';
+import {
+    Field,
+    FieldDescription,
+    FieldError,
+    FieldLabel,
+} from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { cn } from '@/lib/utils';
@@ -16,8 +21,8 @@ export type BadgeMode = 'icon' | 'letters' | 'logo';
 
 /**
  * The Badge and Color fields of the booking source Dialog: Icon, Letter or Logo, the icon grid, the letters input
- * or the logo input, and the ten swatches (not for a logo, which fills the badge). The icon and the letters stay in the
- * form until Save; the Dialog sends only the chosen one.
+ * or the logo input, and the ten swatches (also for a logo, because Channel mix uses the color). The icon and the letters
+ * stay in the form until Save; the Dialog sends only the chosen one.
  */
 export function BookingSourceBadgeFields({
     mode,
@@ -137,41 +142,41 @@ export function BookingSourceBadgeFields({
                         errors.badge_letters}
                 </FieldError>
             </Field>
-            {mode !== 'logo' && (
-                <Field data-invalid={!!errors.badge_color}>
-                    <FieldLabel id="booking-source-color-label">
-                        Color
-                    </FieldLabel>
-                    <RadioGroup
-                        value={color}
-                        onValueChange={(value) =>
-                            onColorChange(value as string)
-                        }
-                        aria-labelledby="booking-source-color-label"
-                        className="flex flex-wrap gap-2"
-                    >
-                        {colors.map((option) => (
-                            <Radio.Root
-                                key={option.value}
-                                value={option.value}
-                                aria-label={option.label}
-                                title={option.label}
-                                className={cn(
-                                    'flex size-7 items-center justify-center rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
-                                    swatchClasses[
-                                        option.value as App.Enums.SwatchColor
-                                    ],
-                                )}
-                            >
-                                <Radio.Indicator className="flex items-center justify-center">
-                                    <Check aria-hidden className="size-4" />
-                                </Radio.Indicator>
-                            </Radio.Root>
-                        ))}
-                    </RadioGroup>
-                    <FieldError>{errors.badge_color}</FieldError>
-                </Field>
-            )}
+            <Field data-invalid={!!errors.badge_color}>
+                <FieldLabel id="booking-source-color-label">Color</FieldLabel>
+                <RadioGroup
+                    value={color}
+                    onValueChange={(value) => onColorChange(value as string)}
+                    aria-labelledby="booking-source-color-label"
+                    className="flex flex-wrap gap-2"
+                >
+                    {colors.map((option) => (
+                        <Radio.Root
+                            key={option.value}
+                            value={option.value}
+                            aria-label={option.label}
+                            title={option.label}
+                            className={cn(
+                                'flex size-7 items-center justify-center rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+                                swatchClasses[
+                                    option.value as App.Enums.SwatchColor
+                                ],
+                            )}
+                        >
+                            <Radio.Indicator className="flex items-center justify-center">
+                                <Check aria-hidden className="size-4" />
+                            </Radio.Indicator>
+                        </Radio.Root>
+                    ))}
+                </RadioGroup>
+                {mode === 'logo' && (
+                    <FieldDescription>
+                        The logo covers it. Channel mix on the dashboard uses
+                        it.
+                    </FieldDescription>
+                )}
+                <FieldError>{errors.badge_color}</FieldError>
+            </Field>
         </>
     );
 }
