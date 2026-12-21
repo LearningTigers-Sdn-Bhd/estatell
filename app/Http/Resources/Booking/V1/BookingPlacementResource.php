@@ -40,6 +40,7 @@ class BookingPlacementResource extends JsonResource
                 fn (array $next): array => ['guests' => $this->guests($next['guests']), ...(new BookingOfferResource($next['offer']))->resolve($request)],
                 $placement->offers,
             ),
+            'rooms_allowed' => $placement->roomsAllowed,
         ];
     }
 

@@ -7,6 +7,7 @@ use App\Models\Amenity;
 use App\Models\NearbyPlace;
 use App\Models\Property;
 use App\Models\RoomRevenuePolicy;
+use App\Services\Property\GuestAges;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
@@ -63,6 +64,7 @@ class BookingPropertyResource extends JsonResource
             ])->values()->all(),
             'check_in_time' => $this->stayTime($property->settings?->check_in_time),
             'check_out_time' => $this->stayTime($property->settings?->check_out_time),
+            'adults_from_age' => app(GuestAges::class)->adultsFrom($property),
             'currency' => $property->settings?->currency->getCurrencyCode(),
             'policies' => [
                 'cancellation' => $this->policy(SystemTransactionCode::CancellationRevenue),

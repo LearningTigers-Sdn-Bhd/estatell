@@ -24,6 +24,7 @@ class BookingPlacement
         private BookingBasket $basket,
         private PartyPlacement $placement,
         private GuestAges $guestAges,
+        private BookingHoldLimits $limits,
     ) {}
 
     /**
@@ -69,6 +70,7 @@ class BookingPlacement
             $party,
             $lines === [] ? null : $this->basket->price($property, $arrival, $departure, $lines, $nationality),
             $this->offersForNextRoom($property, $arrival, $departure, $plans, fn (RoomType $roomType): array => $this->placement->place([...$before, $roomType], $adults, $split['countedAsAdults'], $split['childAges'])->rooms[count($before)], $nationality),
+            min($adults, $this->limits->linesLeft($property)),
         );
     }
 

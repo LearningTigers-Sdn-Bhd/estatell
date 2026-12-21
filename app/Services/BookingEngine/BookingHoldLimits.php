@@ -27,11 +27,19 @@ class BookingHoldLimits
      */
     public function propertyAllows(Property $property, int $newLines): bool
     {
+        return $newLines <= $this->linesLeft($property);
+    }
+
+    /**
+     * How many more rooms and beds the property can have on hold now, never below 0.
+     */
+    public function linesLeft(Property $property): int
+    {
         $open = BookingHoldLine::query()
             ->whereHas('hold', fn (Builder $hold) => $hold->where('property_id', $property->id)->open())
             ->count();
 
-        return $open + $newLines <= max(self::MINIMUM_PROPERTY_LINES, (int) ceil($this->sellableUnits($property) / 2));
+        return max(0, max(self::MINIMUM_PROPERTY_LINES, (int) ceil($this->sellableUnits($property) / 2)) - $open);
     }
 
     public function guestIpAllows(Property $property, string $guestIpHash): bool

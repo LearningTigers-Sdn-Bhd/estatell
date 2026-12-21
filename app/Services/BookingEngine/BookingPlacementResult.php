@@ -16,6 +16,7 @@ class BookingPlacementResult
      * @param  list<NewBookingHoldLineData>  $lines
      * @param  list<int>  $unplacedChildAges
      * @param  list<array{guests: NewBookingHoldLineData, offer: BookingOffer}>  $offers
+     * @param  int  $roomsAllowed  The most rooms this booking can have now, the chosen ones included.
      */
     private function __construct(
         public readonly array $lines,
@@ -23,6 +24,7 @@ class BookingPlacementResult
         public readonly array $unplacedChildAges,
         public readonly ?BookingBasketPrice $price,
         public readonly array $offers,
+        public readonly int $roomsAllowed,
         public readonly ?string $refusal,
         public readonly ?string $message,
     ) {}
@@ -31,13 +33,13 @@ class BookingPlacementResult
      * @param  list<NewBookingHoldLineData>  $lines
      * @param  list<array{guests: NewBookingHoldLineData, offer: BookingOffer}>  $offers
      */
-    public static function placed(array $lines, PlacedParty $party, ?BookingBasketPrice $price, array $offers): self
+    public static function placed(array $lines, PlacedParty $party, ?BookingBasketPrice $price, array $offers, int $roomsAllowed): self
     {
-        return new self($lines, $party->unplacedAdults, $party->unplacedChildAges, $price, $offers, null, null);
+        return new self($lines, $party->unplacedAdults, $party->unplacedChildAges, $price, $offers, $roomsAllowed, null, null);
     }
 
     public static function refused(string $refusal, string $message): self
     {
-        return new self([], 0, [], null, [], $refusal, $message);
+        return new self([], 0, [], null, [], 0, $refusal, $message);
     }
 }

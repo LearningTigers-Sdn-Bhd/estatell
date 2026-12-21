@@ -37,7 +37,7 @@ The marketplace endpoints are built and tested now, and nothing calls them until
 | `properties`             | Code, slug, name and city of the properties the token can reach                                                                                                                                                                                                                                                                                                                                                              |
 | `search`                 | The lowest price per property for the dates and party                                                                                                                                                                                                                                                                                                                                                                        |
 | `sites/{slug}`           | Property code, template key, image slots, main colour, currency, SEO title and description                                                                                                                                                                                                                                                                                                                                   |
-| `properties/{code}`      | Name, address, coordinates, Maps link, contact phone and email, album photos (cover first), about text (`properties.about`), amenities, nearby places, check-in and check-out times as `15:00`, policies                                                                                                                                                                                                                     |
+| `properties/{code}`      | Name, address, coordinates, Maps link, contact phone and email, album photos (cover first), about text (`properties.about`), amenities, nearby places, check-in and check-out times as `15:00`, `adults_from_age` (the age from which a guest [counts as an adult](#child-ages), null when every child does), policies                                                                                                       |
 | `room-types`             | Name, description, photos, amenities, guest limits, how it is sold                                                                                                                                                                                                                                                                                                                                                           |
 | `calendar`               | Lowest one-night price before tax and closed dates for each date, at most 62 days at a time                                                                                                                                                                                                                                                                                                                                  |
 | `pricing`                | Currency, `online_total`, `pay_at_property` and one offer per line. See [Pricing](#pricing)                                                                                                                                                                                                                                                                                                                                  |
@@ -94,14 +94,14 @@ A child whose age is past the property's last [age group](../02-property/04-age-
 | `rooms.*.room_type_id`, `rooms.*.rate_plan_id` | Required, from an offer                                    |
 | `rooms.*.quantity`                             | Required, 1 or more                                        |
 
-| Answer          | What it holds                                                                                                                         |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `lines`         | Who sleeps in each chosen room, in the shape `pricing` and a hold take                                                                |
-| `unplaced`      | The `adults` and `child_ages` with no room yet. Both empty, and no `blocked`, means the guest can continue                            |
-| `pricing`       | The price of `lines`, as `pricing` answers it. Null with no rooms, or when `blocked` is set                                           |
-| `blocked`       | Why the chosen rooms cannot be booked as they are, with a `code` and a `message`, or null                                             |
-| `offers`        | Each room type and rate, priced for the guests that one more such room would take, with those `guests`, so a price says who it covers |
-| `rooms_allowed` | **Planned.** The most rooms this booking can have now, from the [open hold limits](03-checkout-and-hold.md#open-hold-limits)          |
+| Answer          | What it holds                                                                                                                                                                 |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `lines`         | Who sleeps in each chosen room, in the shape `pricing` and a hold take                                                                                                        |
+| `unplaced`      | The `adults` and `child_ages` with no room yet. Both empty, and no `blocked`, means the guest can continue                                                                    |
+| `pricing`       | The price of `lines`, as `pricing` answers it. Null with no rooms, or when `blocked` is set                                                                                   |
+| `blocked`       | Why the chosen rooms cannot be booked as they are, with a `code` and a `message`, or null                                                                                     |
+| `offers`        | Each room type and rate, priced for the guests that one more such room would take, with those `guests`, so a price says who it covers                                         |
+| `rooms_allowed` | The most rooms this booking can have now, the chosen ones included: what the [open hold limits](03-checkout-and-hold.md#open-hold-limits) leave, and never more than `adults` |
 
 - **Every room has a real adult.** A child counted as an adult never sleeps alone, because a line needs `adults` of 1 or more. `ConciergeRoomSets` places guests for the AI assistant and does not check this, so the code cannot be reused as it is.
 - **Order:** one real adult in every room, then the rooms fill in the order they were sent: adults, children who count as adults, and children in the child places. Adding a room can move an adult, so the price of the other rooms can change. `pricing` has the right total.
@@ -111,7 +111,7 @@ A child whose age is past the property's last [age group](../02-property/04-age-
 - Only the server decides who sleeps where. The client shows it and sends `lines` back in the hold.
 - It refuses with 422: `too_many_rooms` (more rooms than adults, so a room would have no adult), `plan_not_available` and `outside_window`.
 - A dorm bed takes one adult and no children, as in `pricing`.
-- `rooms_allowed` is a guide. Another guest's hold can lower it, so the hold still checks and can refuse with `hold_limit_reached`.
+- `rooms_allowed` is a guide. It is 0 when other guests hold the full limit. Another guest's hold can lower it, and the limit of holds per guest IP is not in it, so the hold still checks and can refuse with `hold_limit_reached`.
 
 ## Pricing
 

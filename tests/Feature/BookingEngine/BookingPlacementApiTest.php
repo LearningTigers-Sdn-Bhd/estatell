@@ -2,7 +2,9 @@
 
 require_once __DIR__.'/../Support/BookingApiSetup.php';
 
+use App\Models\BookingClient;
 use App\Models\BookingHold;
+use App\Models\BookingHoldLine;
 use App\Models\PropertyAgeGroup;
 use App\Models\RatePlan;
 use App\Models\RoomBlock;
@@ -172,6 +174,26 @@ it('answers lines and a total that a hold accepts, and keeps no rooms itself', f
         'lines' => $placed->json('lines'),
     ], ['Authorization' => 'Bearer '.BOOKING_API_TOKEN, 'X-Guest-IP' => '203.0.113.10', 'Idempotency-Key' => 'placement-test'])->assertCreated();
 });
+
+it('answers the most rooms the booking can have now', function (int $adults, int $openLines, int $expiredLines, int $allowed) {
+    $setup = placementSetup();
+    $client = BookingClient::query()->sole();
+
+    foreach (['open' => $openLines, 'expired' => $expiredLines] as $state => $lines) {
+        $factory = BookingHold::factory()->for($setup['property'])->state(['booking_client_id' => $client->id]);
+        $hold = ($state === 'open' ? $factory : $factory->pastExpiry())->create();
+        BookingHoldLine::factory()->count($lines)->sequence(fn ($sequence) => ['position' => $sequence->index])->create(['booking_hold_id' => $hold->id, 'room_type_id' => $setup['roomType']->id, 'rate_plan_id' => $setup['plan']->id]);
+    }
+
+    // 2 rooms and 3 beds: at most 3 on hold.
+    postPlacement($setup, ['adults' => $adults])->assertOk()->assertJsonPath('rooms_allowed', $allowed);
+})->with([
+    'nothing on hold' => [5, 0, 0, 3],
+    'a room on hold for another guest' => [5, 1, 0, 2],
+    'a hold past its time does not count' => [5, 0, 2, 3],
+    'never more rooms than adults' => [2, 0, 0, 2],
+    'never below 0' => [5, 4, 0, 0],
+]);
 
 it('refuses a choice it cannot place', function (string $code, Closure $body) {
     $setup = placementSetup();
