@@ -48,7 +48,7 @@ Planned on 2026-12-21. The booking API's part of the microsite's `boutique-hotel
 - [x] `fix(booking-engine): count over-age children as adults in room fit` — `BookingOffers` checks the room's limits with `GuestAges`, as the price already does. It affects every live site, so tell the live hotels before the deploy. Docs: [Child ages](29-booking-engine/02-api.md#child-ages).
 - [x] `feat(booking-engine): place a party across the chosen rooms` — `POST properties/{code}/placement`. Rooms that cannot be booked yet come back with `blocked` instead of a refusal, so a guest can reach a rate's minimum rooms. Docs: [Party placement](29-booking-engine/02-api.md#party-placement).
 - [x] `feat(booking-engine): send the room limit and adult age` — `rooms_allowed` in the placement answer, never more than the adults, and `adults_from_age` in the property content. Docs: [Party placement](29-booking-engine/02-api.md#party-placement).
-- [ ] `feat(booking-engine): send nearby place distances` — `distance_text` on each nearby place, from `PlaceDistance`. Docs: [Road distance](29-booking-engine/06-content-registries.md#road-distance).
+- [x] `feat(booking-engine): send nearby place distances` — `distance_text` and `distance_kind` on each nearby place, from `PlaceDistance`. Docs: [Road distance](29-booking-engine/06-content-registries.md#road-distance).
 
 ### Channel logos
 

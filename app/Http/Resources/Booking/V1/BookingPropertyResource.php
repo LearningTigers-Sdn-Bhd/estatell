@@ -7,6 +7,7 @@ use App\Models\Amenity;
 use App\Models\NearbyPlace;
 use App\Models\Property;
 use App\Models\RoomRevenuePolicy;
+use App\Services\BookingEngine\PlaceDistance;
 use App\Services\Property\GuestAges;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -55,13 +56,7 @@ class BookingPropertyResource extends JsonResource
                 'category' => $amenity->category->name,
                 'icon' => $amenity->icon,
             ])->values()->all(),
-            'nearby_places' => $property->nearbyPlaces->map(fn (NearbyPlace $place): array => [
-                'name' => $place->pivot->display_name ?? $place->name,
-                'description' => $place->pivot->description,
-                'latitude' => $place->latitude,
-                'longitude' => $place->longitude,
-                'google_maps_url' => $place->google_maps_url,
-            ])->values()->all(),
+            'nearby_places' => $property->nearbyPlaces->map($this->nearbyPlace(...))->values()->all(),
             'check_in_time' => $this->stayTime($property->settings?->check_in_time),
             'check_out_time' => $this->stayTime($property->settings?->check_out_time),
             'adults_from_age' => app(GuestAges::class)->adultsFrom($property),
@@ -70,6 +65,26 @@ class BookingPropertyResource extends JsonResource
                 'cancellation' => $this->policy(SystemTransactionCode::CancellationRevenue),
                 'no_show' => $this->policy(SystemTransactionCode::NoShowRevenue),
             ],
+        ];
+    }
+
+    /**
+     * `distance_kind` says how the distance was measured, because a walk or road distance needs Geoapify's credit line.
+     *
+     * @return array<string, mixed>
+     */
+    private function nearbyPlace(NearbyPlace $place): array
+    {
+        $distance = PlaceDistance::of($place);
+
+        return [
+            'name' => $place->pivot->display_name ?? $place->name,
+            'description' => $place->pivot->description,
+            'latitude' => $place->latitude,
+            'longitude' => $place->longitude,
+            'google_maps_url' => $place->google_maps_url,
+            'distance_text' => $distance?->label(),
+            'distance_kind' => $distance?->kind->value,
         ];
     }
 
