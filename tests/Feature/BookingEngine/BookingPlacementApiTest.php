@@ -221,3 +221,44 @@ it('answers 404 for a property out of reach', function () {
 
     postPlacement($setup, ['adults' => 2])->assertNotFound()->assertJsonPath('error.code', 'property_not_found');
 });
+
+it('has its own rate limit, so placing a party still works when the site has used up its calls', function () {
+    $setup = placementSetup();
+
+    foreach (range(1, 120) as $request) {
+        bookingApiGet('properties/'.$setup['property']->code)->assertOk();
+    }
+
+    bookingApiGet('properties/'.$setup['property']->code)->assertTooManyRequests();
+    postPlacement($setup, ['adults' => 2])->assertOk();
+});
+
+it('limits how often one guest places a party, and no one else', function () {
+    $setup = placementSetup();
+    $post = fn (string $guestIp): TestResponse => test()->postJson('/api/booking/v1/properties/'.$setup['property']->code.'/placement', [], ['Authorization' => 'Bearer '.BOOKING_API_TOKEN, 'X-Guest-IP' => $guestIp]);
+
+    foreach (range(1, 60) as $request) {
+        $post('203.0.113.10')->assertUnprocessable();
+    }
+
+    $post('203.0.113.10')->assertTooManyRequests()->assertJsonPath('error.code', 'rate_limited');
+    $post('203.0.113.11')->assertUnprocessable();
+    bookingApiGet('properties/'.$setup['property']->code)->assertOk();
+});
+
+it('limits how often a property places parties when no guest IP is sent', function () {
+    $setup = placementSetup();
+
+    foreach (range(1, 600) as $request) {
+        postPlacement($setup, [])->assertUnprocessable();
+    }
+
+    postPlacement($setup, [])->assertTooManyRequests()->assertJsonPath('error.code', 'rate_limited');
+});
+
+it('refuses a stay of more than 365 nights', function () {
+    $setup = placementSetup();
+
+    postPlacement($setup, ['adults' => 2, 'departure' => '2027-10-20'])->assertOk();
+    postPlacement($setup, ['adults' => 2, 'departure' => '2027-10-21'])->assertUnprocessable()->assertJsonValidationErrors('departure', 'error.fields');
+});

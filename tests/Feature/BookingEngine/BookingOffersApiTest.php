@@ -2,6 +2,7 @@
 
 require_once __DIR__.'/../Support/BookingApiSetup.php';
 
+use App\Data\BookingEngine\NewBookingHoldLineData;
 use App\Enums\PolicyScope;
 use App\Enums\SystemTransactionCode;
 use App\Models\BookingClient;
@@ -12,6 +13,11 @@ use App\Models\RatePlan;
 use App\Models\RoomBlock;
 use App\Models\RoomRevenuePolicy;
 use App\Models\Tax;
+use App\Services\BookingEngine\BookingOffer;
+use App\Services\BookingEngine\BookingOffers;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Support\Facades\DB;
 
 /**
  * @param  array<string, mixed>  $setup
@@ -253,4 +259,29 @@ it('searches the lowest online price per property, leaving out those with nothin
         'currency' => 'MYR',
         'lowest_price' => '80.00',
     ]]);
+});
+
+it('reads the age groups once for all the chosen rooms', function () {
+    $setup = bookingApiProperty();
+    PropertyAgeGroup::factory()->for($setup['property'])->create(['min_age' => 0, 'max_age' => 11]);
+    $setup['roomType']->update(['max_adults' => 2]);
+    // Too many adults, so no line reaches the rate quote, which reads the age groups itself.
+    $line = new NewBookingHoldLineData($setup['roomType']->id, $setup['plan']->id, 2, [15]);
+    $reads = 0;
+    DB::listen(function (QueryExecuted $query) use (&$reads): void {
+        $reads += str_contains($query->sql, 'property_age_groups') ? 1 : 0;
+    });
+
+    $offers = app(BookingOffers::class)->forLines($setup['property'], CarbonImmutable::parse('2026-10-20'), CarbonImmutable::parse('2026-10-22'), [$line, $line, $line], 'MY');
+
+    expect(array_map(fn (?BookingOffer $offer): ?string => $offer?->blockedCode, $offers))->toBe(array_fill(0, 3, 'too_many_adults'))
+        ->and($reads)->toBe(1);
+});
+
+it('refuses a stay of more than 365 nights', function () {
+    $setup = bookingApiProperty();
+    bookingMicrositeClient();
+
+    bookingApiPost('properties/'.$setup['property']->code.'/offers', bookingApiStay(['departure' => '2027-10-21']))
+        ->assertUnprocessable()->assertJsonValidationErrors('departure', 'error.fields');
 });

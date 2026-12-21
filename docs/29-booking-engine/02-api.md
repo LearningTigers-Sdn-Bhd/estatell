@@ -58,7 +58,7 @@ The body of `offers` and `search` is the stay and the party of one room.
 | Field         | Rule                                                                     |
 | ------------- | ------------------------------------------------------------------------ |
 | `arrival`     | Required, `YYYY-MM-DD`. Outside the booking window: 422 `outside_window` |
-| `departure`   | Required, after the arrival                                              |
+| `departure`   | Required, after the arrival, at most 365 nights                          |
 | `adults`      | Required, 1 to 50                                                        |
 | `child_ages`  | Optional, each from 0 to 17                                              |
 | `nationality` | Optional in `offers`, a 2-letter country code. `search` ignores it       |
@@ -111,6 +111,7 @@ A child whose age is past the property's last [age group](../02-property/04-age-
 - Only the server decides who sleeps where. The client shows it and sends `lines` back in the hold.
 - It refuses with 422: `too_many_rooms` (more rooms than adults, so a room would have no adult), `plan_not_available` and `outside_window`.
 - A dorm bed takes one adult and no children, as in `pricing`.
+- It has its own [rate limits](../28-api-access/04-booking-engine-microsite.md#limits), so guests who change rooms often cannot block searches and holds. Send `X-Guest-IP`, so one guest cannot use up the property's limit.
 - `rooms_allowed` is a guide. It is 0 when other guests hold the full limit. Another guest's hold can lower it, and the limit of holds per guest IP is not in it, so the hold still checks and can refuse with `hold_limit_reached`.
 
 ## Pricing
@@ -120,7 +121,7 @@ A child whose age is past the property's last [age group](../02-property/04-age-
 | Field         | Rule                                                                    |
 | ------------- | ----------------------------------------------------------------------- |
 | `arrival`     | Required. One stay for all lines                                        |
-| `departure`   | Required, after the arrival                                             |
+| `departure`   | Required, after the arrival, at most 365 nights                         |
 | `nationality` | Optional, a 2-letter country code in capitals. With none, a local guest |
 | `lines`       | Required, 1 to 50, the same shape as a hold's lines                     |
 

@@ -7,6 +7,7 @@ use App\Data\BookingEngine\NewBookingHoldLineData;
 use App\Enums\SellUnit;
 use App\Enums\SystemTransactionCode;
 use App\Models\Property;
+use App\Models\PropertyAgeGroup;
 use App\Models\RatePlan;
 use App\Models\RoomRevenuePolicy;
 use App\Models\RoomType;
@@ -54,12 +55,12 @@ class BookingOffers
         $policy = $this->cancellationPolicy($property);
         $context = $this->onlineStayPrice->context($property);
         $nationality = filled($nationality) ? $nationality : $property->country_code;
-        $party = $this->partyForLimits($property, $adults, $childAges);
+        $party = $this->partyForLimits($property, $adults, $childAges, $this->ageGroups($property, $childAges));
         $offers = [];
 
         foreach ($plans as $plan) {
             foreach ($plan->roomTypes as $roomType) {
-                $offers[] = $this->offer($property, $context, $plan, $roomType, $nights[$roomType->id] ?? [], $policy, $arrival, $departure, $adults, $childAges, $party, $nationality);
+                $offers[] = $this->offer($context, $plan, $roomType, $nights[$roomType->id] ?? [], $policy, $arrival, $departure, $adults, $childAges, $party, $nationality);
             }
         }
 
@@ -81,13 +82,15 @@ class BookingOffers
         $policy = $this->cancellationPolicy($property);
         $context = $this->onlineStayPrice->context($property);
 
-        return array_map(function (NewBookingHoldLineData $line) use ($property, $plans, $nights, $policy, $context, $arrival, $departure, $nationality): ?BookingOffer {
+        $ageGroups = $this->ageGroups($property, array_merge(...array_map(fn (NewBookingHoldLineData $line): array => $line->childAges, $lines)));
+
+        return array_map(function (NewBookingHoldLineData $line) use ($property, $ageGroups, $plans, $nights, $policy, $context, $arrival, $departure, $nationality): ?BookingOffer {
             $plan = $plans->get($line->ratePlanId);
             $roomType = $plan?->roomTypes->firstWhere('id', $line->roomTypeId);
 
             return $plan === null || $roomType === null
                 ? null
-                : $this->offer($property, $context, $plan, $roomType, $nights[$roomType->id] ?? [], $policy, $arrival, $departure, $line->adults, $line->childAges, $this->partyForLimits($property, $line->adults, $line->childAges), $nationality, oneBedPerLine: true);
+                : $this->offer($context, $plan, $roomType, $nights[$roomType->id] ?? [], $policy, $arrival, $departure, $line->adults, $line->childAges, $this->partyForLimits($property, $line->adults, $line->childAges, $ageGroups), $nationality, oneBedPerLine: true);
         }, $lines);
     }
 
@@ -119,24 +122,34 @@ class BookingOffers
     }
 
     /**
+     * The property's age groups, read once for all the offers. A party with no children needs none.
+     *
+     * @param  list<int>  $childAges
+     * @return Collection<int, PropertyAgeGroup>
+     */
+    private function ageGroups(Property $property, array $childAges): Collection
+    {
+        return $childAges === [] ? new Collection : $this->guestAges->groups($property);
+    }
+
+    /**
      * The party as a room's limits count it: a child past the property's age groups is an adult, as in the price.
      *
      * @param  list<int>  $childAges
-     * @return array{adults: int, childAges: list<int>, countedAsAdults: list<int>}
+     * @param  Collection<int, PropertyAgeGroup>  $ageGroups
+     * @return array{adults: int, childAges: list<int>, countedAsAdults: list<int>, adultsFrom: int|null}
      */
-    private function partyForLimits(Property $property, int $adults, array $childAges): array
+    private function partyForLimits(Property $property, int $adults, array $childAges, Collection $ageGroups): array
     {
-        return $childAges === []
-            ? ['adults' => $adults, 'childAges' => [], 'countedAsAdults' => []]
-            : $this->guestAges->split($property, $adults, $childAges);
+        return [...$this->guestAges->split($property, $adults, $childAges, $ageGroups), 'adultsFrom' => $this->guestAges->adultsFrom($property, $ageGroups)];
     }
 
     /**
      * Says why a guest entered as a child took an adult's place, so the limit makes sense to them.
      *
-     * @param  array{adults: int, childAges: list<int>, countedAsAdults: list<int>}  $party
+     * @param  array{adults: int, childAges: list<int>, countedAsAdults: list<int>, adultsFrom: int|null}  $party
      */
-    private function tooManyAdultsMessage(Property $property, RoomType $roomType, array $party): string
+    private function tooManyAdultsMessage(RoomType $roomType, array $party): string
     {
         $message = __('This room takes at most :count adults.', ['count' => $roomType->max_adults]);
 
@@ -144,11 +157,9 @@ class BookingOffers
             return $message;
         }
 
-        $adultsFrom = $this->guestAges->adultsFrom($property);
-
-        return $message.' '.($adultsFrom === null
+        return $message.' '.($party['adultsFrom'] === null
             ? __('Children count as adults at this property.')
-            : __('Guests aged :age and over count as adults.', ['age' => $adultsFrom]));
+            : __('Guests aged :age and over count as adults.', ['age' => $party['adultsFrom']]));
     }
 
     /**
@@ -157,9 +168,9 @@ class BookingOffers
      *
      * @param  list<NightAvailability>  $nights
      * @param  list<int>  $childAges
-     * @param  array{adults: int, childAges: list<int>, countedAsAdults: list<int>}  $party
+     * @param  array{adults: int, childAges: list<int>, countedAsAdults: list<int>, adultsFrom: int|null}  $party
      */
-    private function offer(Property $property, OnlinePriceContext $context, RatePlan $plan, RoomType $roomType, array $nights, ?RoomRevenuePolicy $policy, CarbonImmutable $arrival, CarbonImmutable $departure, int $adults, array $childAges, array $party, ?string $nationality, bool $oneBedPerLine = false): BookingOffer
+    private function offer(OnlinePriceContext $context, RatePlan $plan, RoomType $roomType, array $nights, ?RoomRevenuePolicy $policy, CarbonImmutable $arrival, CarbonImmutable $departure, int $adults, array $childAges, array $party, ?string $nationality, bool $oneBedPerLine = false): BookingOffer
     {
         $left = $nights === [] ? 0 : min(array_map(fn (NightAvailability $night): int => $night->available, $nights));
         $blocked = fn (string $code, string $message): BookingOffer => new BookingOffer($roomType, $plan, $left, null, $policy, $code, $message);
@@ -174,7 +185,7 @@ class BookingOffers
         }
 
         if (! $isBed && $party['adults'] > $roomType->max_adults) {
-            return $blocked(self::REFUSAL_TOO_MANY_ADULTS, $this->tooManyAdultsMessage($property, $roomType, $party));
+            return $blocked(self::REFUSAL_TOO_MANY_ADULTS, $this->tooManyAdultsMessage($roomType, $party));
         }
 
         if (! $isBed && count($party['childAges']) > $roomType->max_children) {

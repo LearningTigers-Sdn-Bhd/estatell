@@ -170,3 +170,7 @@ it('closes pricing to a token without the ability and to properties out of reach
 
     postPricing($setup)->assertNotFound()->assertJsonPath('error.code', 'property_not_found');
 });
+
+it('refuses a stay of more than 365 nights', function () {
+    postPricing(pricingSetup(), ['departure' => '2027-10-21'])->assertUnprocessable()->assertJsonValidationErrors('departure', 'error.fields');
+});

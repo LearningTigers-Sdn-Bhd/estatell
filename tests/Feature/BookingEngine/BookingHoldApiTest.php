@@ -501,3 +501,11 @@ it('purges guest details 30 days after a hold ended, and keeps the rest', functi
     expect($recent->refresh()->guest_email)->toBe('aisyah@example.com')
         ->and($paid->refresh()->guest_email)->toBe('aisyah@example.com');
 });
+
+it('refuses a stay of more than 365 nights', function () {
+    $setup = bookingApiProperty();
+    bookingMicrositeClient();
+
+    postHold($setup, ['departure' => '2027-10-21'])->assertUnprocessable()->assertJsonValidationErrors('departure', 'error.fields');
+    expect(BookingHold::query()->count())->toBe(0);
+});
