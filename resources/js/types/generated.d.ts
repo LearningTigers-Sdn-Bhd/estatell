@@ -8771,6 +8771,7 @@ export type BookingSummaryTitle = 'proforma_invoice' | 'booking_summary' | 'rese
 export type BuiltinReservationView = 'all' | 'arrivals' | 'departures' | 'in_house' | 'diet';
 export type BusinessDateStatus = 'open' | 'auditing' | 'closed';
 export type ChannelAlertEvent = 'non_acked_booking' | 'booking_unmapped_room' | 'booking_unmapped_rate' | 'sync_error' | 'rate_error' | 'channel_removal_warning' | 'property_removal_warning' | 'connection_changed' | 'structure_sync_failed' | 'removal_blocked' | 'cancellation_not_applied' | 'ota_payment_not_posted';
+export type ChannelBookingDate = 'arrival' | 'booked';
 export type ChannelConnectionStatus = 'draft' | 'mapped' | 'active' | 'paused' | 'error';
 export type ChannelDashboardPeriod = '7d' | '14d' | '30d' | '90d' | 'q1' | 'q2' | 'q3' | 'q4' | 'year';
 export type ChannelMessageSender = 'guest' | 'property' | 'system';

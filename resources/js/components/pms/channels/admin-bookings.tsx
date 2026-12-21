@@ -10,7 +10,11 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import { money } from '@/components/pms/channels/manager-bookings';
+import {
+    BookingDateFilter,
+    isFiltered,
+    money,
+} from '@/components/pms/channels/manager-bookings';
 import type { ManagerBookingsProps } from '@/components/pms/channels/manager-bookings';
 import { shortTime } from '@/components/pms/channels/manager-time';
 import { RefreshButton } from '@/components/pms/channels/manager-toolbar';
@@ -45,12 +49,16 @@ const column = dataTableColumns<Row>();
 export function AdminBookings({
     bookings,
     channels,
+    dates,
     filters,
     showProperty,
 }: ManagerBookingsProps & { showProperty: boolean }) {
     const [open, setOpen] = useState<Row | null>(null);
     const [advanced, setAdvanced] = useState(
-        filters.status !== '' || filters.channel !== '',
+        filters.status !== '' ||
+            filters.channel !== '' ||
+            filters.from !== '' ||
+            filters.to !== '',
     );
 
     const visit = (changes: Partial<ManagerBookingsProps['filters']>) => {
@@ -196,6 +204,11 @@ export function AdminBookings({
                             aria-label="Channel"
                             className="w-44"
                         />
+                        <BookingDateFilter
+                            dates={dates}
+                            filters={filters}
+                            visit={visit}
+                        />
                     </div>
                 )}
             </div>
@@ -213,7 +226,7 @@ export function AdminBookings({
                     <EmptyState
                         icon={CalendarRange}
                         title={
-                            filters.search || filters.status || filters.channel
+                            isFiltered(filters)
                                 ? 'No bookings match these filters'
                                 : 'No channel bookings yet'
                         }

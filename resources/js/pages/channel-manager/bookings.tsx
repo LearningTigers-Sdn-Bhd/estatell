@@ -12,6 +12,7 @@ export default function ChannelManagerBookings(props: ManagerBookingsProps) {
             <ManagerBookings
                 bookings={props.bookings}
                 channels={props.channels}
+                dates={props.dates}
                 filters={props.filters}
             />
         </HotelManagerShell>

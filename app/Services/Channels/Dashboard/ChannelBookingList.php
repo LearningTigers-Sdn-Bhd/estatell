@@ -8,6 +8,7 @@ use App\Data\Channels\Dashboard\BookingRowData;
 use App\Data\Channels\Dashboard\BookingServiceData;
 use App\Data\Channels\Dashboard\BookingTaxData;
 use App\Data\Shared\BadgeData;
+use App\Enums\ChannelBookingDate;
 use App\Enums\RevisionKind;
 use App\Enums\Tone;
 use App\Models\ChannelBookingRevision;
@@ -28,10 +29,15 @@ class ChannelBookingList
     /** Bookings on one page. */
     private const PER_PAGE = 25;
 
+    /** The time zone the Booked date is counted in. */
+    private const TIME_ZONE = 'Asia/Kuala_Lumpur';
+
     public function __construct(private ChannelNames $names, private ChannelRevisionMapper $mapper) {}
 
     /**
-     * @param  array{search: string, status: string, channel: string}  $filters
+     * `date` picks the date `from` and `to` read: the arrival, or the day the first message came in, in Malaysia time.
+     *
+     * @param  array{search: string, status: string, channel: string, date: string, from: string, to: string}  $filters
      * @return PaginatedDataCollection<int, BookingRowData>
      */
     public function paginate(?Property $property, bool $forHotel, bool $withLinks, array $filters): PaginatedDataCollection
@@ -42,6 +48,7 @@ class ChannelBookingList
             ->when($filters['status'] === 'not_saved', fn (Builder $query) => $query->failed())
             ->when(RevisionKind::tryFrom($filters['status']) !== null, fn (Builder $query) => $query->where('kind', $filters['status']))
             ->when($filters['search'] !== '', fn (Builder $query) => $query->where(fn (Builder $query) => $this->search($query, $filters['search'])))
+            ->when($filters['from'] !== '' || $filters['to'] !== '', fn (Builder $query) => $this->between($query, ChannelBookingDate::tryFrom($filters['date']) ?? ChannelBookingDate::Arrival, $filters['from'], $filters['to']))
             ->latest('id')
             ->paginate(self::PER_PAGE)
             ->withQueryString();
@@ -108,6 +115,21 @@ class ChannelBookingList
             ->orWhereRaw("payload->>'ota_reservation_code' ilike ?", [$like])
             ->orWhereRaw("concat_ws(' ', payload->'customer'->>'name', payload->'customer'->>'surname') ilike ?", [$like])
             ->orWhereHas('reservation', fn (Builder $query) => $query->where('reference', 'ilike', $like));
+    }
+
+    /**
+     * Bookings whose arrival, or first message, falls on the days from `$from` to `$to` (both included; either may be
+     * empty).
+     */
+    private function between(Builder $query, ChannelBookingDate $date, string $from, string $to): void
+    {
+        $day = match ($date) {
+            ChannelBookingDate::Arrival => "payload->>'arrival_date'",
+            ChannelBookingDate::Booked => "(select min(first.created_at) at time zone 'UTC' at time zone '".self::TIME_ZONE."' from channel_booking_revisions as first where first.channel_property_id = channel_booking_revisions.channel_property_id and first.external_booking_id = channel_booking_revisions.external_booking_id)::date::text",
+        };
+
+        $query->when($from !== '', fn (Builder $query) => $query->whereRaw("{$day} >= ?", [$from]))
+            ->when($to !== '', fn (Builder $query) => $query->whereRaw("{$day} <= ?", [$to]));
     }
 
     /**

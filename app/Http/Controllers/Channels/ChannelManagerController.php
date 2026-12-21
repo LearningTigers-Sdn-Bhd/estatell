@@ -2,13 +2,14 @@
 
 namespace App\Http\Controllers\Channels;
 
+use App\Enums\ChannelBookingDate;
 use App\Enums\PermissionEnum;
 use App\Enums\PropertyProduct;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Channels\ChannelBookingsRequest;
 use App\Models\Property;
 use App\Services\Channels\Dashboard\ChannelBookingList;
 use App\Services\Channels\Dashboard\ChannelDashboardChannels;
-use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -23,19 +24,16 @@ class ChannelManagerController extends Controller
         return Inertia::render('channel-manager/overview', ['otas' => $channels->otas($property)]);
     }
 
-    public function bookings(Request $request, Property $property, ChannelBookingList $bookings): Response
+    public function bookings(ChannelBookingsRequest $request, Property $property, ChannelBookingList $bookings): Response
     {
-        $filters = [
-            'search' => $request->string('search')->trim()->toString(),
-            'status' => $request->string('status')->toString(),
-            'channel' => $request->string('channel')->toString(),
-        ];
+        $filters = $request->filters();
         $withLinks = $property->product === PropertyProduct::FullPms && $request->user()->can(PermissionEnum::ReservationsView->value);
 
         return Inertia::render('channel-manager/bookings', [
             'bookings' => $bookings->paginate($property, forHotel: true, withLinks: $withLinks, filters: $filters),
             'channels' => $bookings->channels($property),
             'filters' => $filters,
+            'dates' => ChannelBookingDate::options(),
         ]);
     }
 }

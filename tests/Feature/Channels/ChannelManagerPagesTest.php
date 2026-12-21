@@ -278,6 +278,29 @@ test('bookings are found by number, guest and channel', function (array $query, 
     'other status' => [['status' => 'cancelled'], 0],
 ]);
 
+test('bookings are found by arrival or by the day they were booked, in Malaysia time', function (array $query, int $found) {
+    $setup = channelManagerSetup();
+    storeChannelRevision($setup)->update(['processed_at' => now()]);
+    // Booked at 01:00 on 14 October in Malaysia, still the 13th in UTC.
+    storeChannelRevision($setup, ['booking_id' => 'booking-2', 'unique_id' => 'BDC-2', 'arrival_date' => '2026-11-05', 'departure_date' => '2026-11-07'])
+        ->update(['processed_at' => now(), 'created_at' => '2026-10-13 17:00:00']);
+
+    $this->actingAs($setup['user'])->get(route('channel-manager.bookings', [$setup['property']->code, ...$query]))
+        ->assertInertia(fn (Assert $page) => $page->has('bookings.data', $found));
+})->with([
+    'arrival on one day' => [['from' => '2026-10-20', 'to' => '2026-10-20'], 1],
+    'arrival from a day on' => [['from' => '2026-10-21'], 1],
+    'booked on the 14th' => [['date' => 'booked', 'from' => '2026-10-14', 'to' => '2026-10-14'], 2],
+    'booked on the 13th' => [['date' => 'booked', 'from' => '2026-10-13', 'to' => '2026-10-13'], 0],
+]);
+
+test('a booking date range that ends before it starts is refused', function () {
+    $setup = channelManagerSetup();
+
+    $this->actingAs($setup['user'])->get(route('channel-manager.bookings', [$setup['property']->code, 'from' => '2026-10-20', 'to' => '2026-10-19']))
+        ->assertSessionHasErrors('to');
+});
+
 test('the inventory grid shows what estatell sends and marks what the channels hold differently', function () {
     $setup = channelManagerSetup();
     $dates = $available = $rates = [];

@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { shortTime } from '@/components/pms/channels/manager-time';
 import { OtaLogo, OtaName } from '@/components/pms/channels/ota-logo';
 import { DataTable, dataTableColumns } from '@/components/pms/data-table';
+import { DateRangePicker } from '@/components/pms/date-range-picker';
 import { DateText, formatDate } from '@/components/pms/date-text';
 import { EmptyState } from '@/components/pms/empty-state';
 import { EnumSelect } from '@/components/pms/enum-select';
@@ -29,8 +30,63 @@ type Row = App.Data.Channels.Dashboard.BookingRowData;
 export type ManagerBookingsProps = {
     bookings: Illuminate.LengthAwarePaginator<number, Row>;
     channels: EnumOption[];
-    filters: { search: string; status: string; channel: string };
+    /** Which date the date filter reads: Arrival or Booked. */
+    dates: EnumOption[];
+    filters: {
+        search: string;
+        status: string;
+        channel: string;
+        date: string;
+        from: string;
+        to: string;
+    };
 };
+
+type Filters = ManagerBookingsProps['filters'];
+
+/** Whether any filter narrows the list. The date kind alone does not. */
+export function isFiltered(filters: Filters): boolean {
+    return [
+        filters.search,
+        filters.status,
+        filters.channel,
+        filters.from,
+        filters.to,
+    ].some((value) => value !== '');
+}
+
+/** The date filter: which date (Arrival or Booked), then the days. */
+export function BookingDateFilter({
+    dates,
+    filters,
+    visit,
+}: {
+    dates: EnumOption[];
+    filters: Filters;
+    visit: (changes: Partial<Filters>) => void;
+}) {
+    return (
+        <>
+            <EnumSelect
+                options={dates}
+                value={filters.date}
+                onValueChange={(date) => visit({ date })}
+                aria-label="Date"
+                className="w-32"
+            />
+            <DateRangePicker
+                from={filters.from}
+                to={filters.to}
+                onChange={(from, to) => visit({ from, to })}
+                onClear={() => visit({ from: '', to: '' })}
+                clearLabel="All dates"
+                placeholder="All dates"
+                weekStartsOn={1}
+                className="w-auto"
+            />
+        </>
+    );
+}
 
 const column = dataTableColumns<Row>();
 
@@ -45,6 +101,7 @@ export function money(row: Pick<Row, 'amount' | 'currency'>): string {
 export function ManagerBookings({
     bookings,
     channels,
+    dates,
     filters,
     admin = false,
     showProperty = false,
@@ -163,6 +220,11 @@ export function ManagerBookings({
                     aria-label="Channel"
                     className="w-44"
                 />
+                <BookingDateFilter
+                    dates={dates}
+                    filters={filters}
+                    visit={visit}
+                />
             </FilterBar>
 
             <DataTable
@@ -178,7 +240,7 @@ export function ManagerBookings({
                     <EmptyState
                         icon={CalendarRange}
                         title={
-                            filters.search || filters.status || filters.channel
+                            isFiltered(filters)
                                 ? 'No bookings match these filters'
                                 : 'No channel bookings yet'
                         }

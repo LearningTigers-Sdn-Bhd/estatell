@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Enums\ChannelBookingDate;
 use App\Enums\ChannelDashboardPeriod;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Channels\ChannelActivityRequest;
+use App\Http\Requests\Channels\ChannelBookingsRequest;
 use App\Http\Requests\Channels\ChannelInventoryRequest;
 use App\Models\Property;
 use App\Services\Channels\Dashboard\ChannelActivity;
@@ -54,15 +56,16 @@ class ChannelManagerController extends Controller
         ]);
     }
 
-    public function bookings(Request $request, ChannelBookingList $bookings): Response
+    public function bookings(ChannelBookingsRequest $request, ChannelBookingList $bookings): Response
     {
         $property = $this->property($request);
-        $filters = $this->bookingFilters($request);
+        $filters = $request->filters();
 
         return $this->page('bookings', $property, [
             'bookings' => $bookings->paginate($property, forHotel: false, withLinks: false, filters: $filters),
             'channels' => $bookings->channels($property),
             'filters' => $filters,
+            'dates' => ChannelBookingDate::options(),
         ]);
     }
 
@@ -104,17 +107,5 @@ class ChannelManagerController extends Controller
             'properties' => Property::query()->whereHas('channelProperty')->orderBy('name')->get(['code', 'name'])->map(fn (Property $property): array => ['value' => $property->code, 'label' => $property->name]),
             ...$props,
         ]);
-    }
-
-    /**
-     * @return array{search: string, status: string, channel: string}
-     */
-    private function bookingFilters(Request $request): array
-    {
-        return [
-            'search' => $request->string('search')->trim()->toString(),
-            'status' => $request->string('status')->toString(),
-            'channel' => $request->string('channel')->toString(),
-        ];
     }
 }
