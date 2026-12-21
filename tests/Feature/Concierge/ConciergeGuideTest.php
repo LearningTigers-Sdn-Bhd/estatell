@@ -135,7 +135,7 @@ it('shows the public places nearby, with the distance when the property has a lo
     $this->get("/stay/{$property->code}/nearby")->assertOk()->assertInertia(fn (Assert $page) => $page
         ->component('concierge/nearby')
         ->where('places.0.name', 'Night market')
-        ->where('places.0.distance', '1.1 km direct')
+        ->where('places.0.distance', '1.1 km in a straight line')
         ->where('places.0.byRoad', false)
         ->where('back.href', "/stay/{$property->code}"));
 

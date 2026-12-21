@@ -29,12 +29,12 @@ readonly class PlaceDistance
     }
 
     /**
-     * "About 5.8 km by road" or "2.5 km direct". A place next door reads 0.1 km, never 0.0 km.
+     * "About 5.8 km by road" or "2.5 km in a straight line". A place next door reads 0.1 km, never 0.0 km.
      */
     public function label(): string
     {
         $km = number_format(max($this->km, 0.1), 1);
 
-        return $this->byRoad ? __('About :km km by road', ['km' => $km]) : __(':km km direct', ['km' => $km]);
+        return $this->byRoad ? __('About :km km by road', ['km' => $km]) : __(':km km in a straight line', ['km' => $km]);
     }
 }

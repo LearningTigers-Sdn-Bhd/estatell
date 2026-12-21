@@ -70,24 +70,24 @@ Read name and coordinates from the link
 - "On the property's own site" applies only while the owner's switch is on. The switch sets `active`: an off place keeps its row and description, and the guest API must return only on places. A rejected place leaves the property even when it is off.
 - Owners and guests never see the status.
 - Suggestions are Approved places within 25 km of the property, nearest first, at most 10.
-- Suggestions show a direct distance, such as "3.8 km direct". The property's own places show the [road distance](#road-distance).
+- Suggestions show a direct distance, such as "3.8 km in a straight line". The property's own places show the [road distance](#road-distance).
 - The notice is an in-app notification, `NearbyPlaceRemoved`, sent to the property's first active Owner. It reads: "Pangkor Jetty was removed from your nearby places." It stays in the notification list until read. See [Notification types](../04-notifications/01-notification-types.md).
 
 ### Road distance
 
 **Built (2026-12-21).** A property's own places show the driving distance, such as "About 5.8 km by road". Owners fill in nothing: the system looks it up and saves it.
 
-| Topic                    | Decision                                                                                   |
-| ------------------------ | ------------------------------------------------------------------------------------------ |
-| Service                  | Geoapify Routing API, free plan, `mode=drive`. The key is `GEOAPIFY_API_KEY`, server only  |
-| Direction                | From the property to the place. The way back can differ a lot on one-way and divided roads |
-| Storage                  | `property_nearby_places.road_distance_km` (nullable), because each property has its own    |
-| Lookup                   | A queued job, one request for each property and place, with retries                        |
-| When                     | The owner adds a place or a suggestion, or the property's coordinates change               |
-| No road distance yet     | "2.5 km direct", from the same straight-line sum as today                                  |
-| Property has no location | No distance, as today                                                                      |
-| Suggestions              | Straight-line only, labelled "direct", so no credit is spent on places nobody adds         |
-| Credit line              | "Powered by Geoapify" and "© OpenStreetMap contributors", wherever a road distance shows   |
+| Topic                    | Decision                                                                                       |
+| ------------------------ | ---------------------------------------------------------------------------------------------- |
+| Service                  | Geoapify Routing API, free plan, `mode=drive`. The key is `GEOAPIFY_API_KEY`, server only      |
+| Direction                | From the property to the place. The way back can differ a lot on one-way and divided roads     |
+| Storage                  | `property_nearby_places.road_distance_km` (nullable), because each property has its own        |
+| Lookup                   | A queued job, one request for each property and place, with retries                            |
+| When                     | The owner adds a place or a suggestion, or the property's coordinates change                   |
+| No road distance yet     | "2.5 km in a straight line", from the same straight-line sum as today                          |
+| Property has no location | No distance, as today                                                                          |
+| Suggestions              | Straight-line only, labelled "in a straight line", so no credit is spent on places nobody adds |
+| Credit line              | "Powered by Geoapify" and "© OpenStreetMap contributors", wherever a road distance shows       |
 
 - A route that needs a ferry counts as no road, so island properties show the direct distance. Geoapify adds the sea crossing to its distance (Mabul to Semporna gave 34 km), so the request avoids ferries and any answer that still has one is ignored.
 - Code: `RoadDistance` (the Geoapify call), `SaveRoadDistance`, `SaveRoadDistanceJob`, `RefreshRoadDistances` (the property moved) and `PlaceDistance` (the text, on the guest page, both settings pages and in the AI assistant's facts). A timeout, a refused key, a limit or a server error is tried 4 times over about an hour. With no key, nothing is asked. Error messages never hold the request URL, because it holds the key.
