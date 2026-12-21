@@ -33,9 +33,9 @@ Planned on 2026-12-21. Guests see the driving distance to a nearby place in plac
 - [x] `feat(nearby): add road distance to property nearby places` — `property_nearby_places.road_distance_km` and the pivot on the models.
 - [x] `feat(nearby): look up road distance with Geoapify` — the config and `GEOAPIFY_API_KEY`, the service, and the queued job with retries that ignores a result for an old location. Needs: the column.
 - [x] `feat(nearby): refresh road distance when a location changes` — queue the job when an owner adds a place or a suggestion; clear and queue again when the property's coordinates change. Needs: the lookup.
-- [ ] `feat(nearby): add command to fill in missing road distances` — for places properties already have, safe to run again. Needs: the lookup.
+- [x] `feat(nearby): add command to fill in missing road distances` — `nearby-places:fill-road-distances`, for places properties already have, safe to run again. Needs: the lookup.
 - [ ] `feat(nearby): show road distance to guests and staff` — "About 5.8 km by road", or "2.5 km direct", on the guest page and both settings pages, with the credit line. Needs: the lookup.
-- [ ] Release: get Geoapify's written OK to keep distances, set the key on the server, deploy, restart Horizon, then run the command.
+- [ ] Release: get Geoapify's written OK to keep distances, set the key on the server, deploy, restart Horizon, then run `php artisan nearby-places:fill-road-distances`.
 
 ### 18 Front desk
 
@@ -881,6 +881,7 @@ Topics on hold. Each one needs a planning session and its docs before it gets co
 | `474b7e6c` | docs(nearby): plan road distance with Geoapify                                       |
 | `ce0490a5` | feat(nearby): add road distance to property nearby places                            |
 | `91179f9b` | feat(nearby): look up road distance with Geoapify                                    |
+| `f04165b9` | feat(nearby): refresh road distance when a location changes                          |
 
 Smaller fixes and reverts are in `git log`.
 

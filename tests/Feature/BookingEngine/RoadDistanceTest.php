@@ -6,6 +6,7 @@ use App\Models\Property;
 use App\Services\BookingEngine\RoadDistanceUnavailable;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
 
 beforeEach(function () {
     Http::preventStrayRequests();
@@ -95,3 +96,51 @@ it('asks Geoapify nothing when there is nothing to look up', function (Closure $
     'a property with no location' => fn (Property $property) => $property->forceFill(['latitude' => null, 'longitude' => null])->save(),
     'a place the property removed' => fn (Property $property) => $property->nearbyPlaces()->detach(),
 ]);
+
+describe('nearby-places:fill-road-distances', function () {
+    it('queues only places with no road distance, at properties with a location', function () {
+        Queue::fake();
+        $this->property->nearbyPlaces()->attach(NearbyPlace::factory()->create(), ['position' => 2, 'road_distance_km' => 5.82]);
+        Property::factory()->create(['latitude' => null, 'longitude' => null])->nearbyPlaces()->attach($this->place, ['position' => 1]);
+
+        $this->artisan('nearby-places:fill-road-distances')->expectsOutputToContain('Queued 1 of 1')->assertSuccessful();
+
+        expect(Queue::pushed(SaveRoadDistanceJob::class)->map(fn (SaveRoadDistanceJob $job): array => [$job->propertyId, $job->nearbyPlaceId])->all())
+            ->toBe([[$this->property->id, $this->place->id]]);
+    });
+
+    it('spreads the lookups to stay under the limit per second', function () {
+        Queue::fake();
+        foreach (NearbyPlace::factory()->count(3)->create() as $index => $place) {
+            $this->property->nearbyPlaces()->attach($place, ['position' => $index + 2]);
+        }
+
+        $this->artisan('nearby-places:fill-road-distances')->assertSuccessful();
+
+        expect(Queue::pushed(SaveRoadDistanceJob::class)->map(fn (SaveRoadDistanceJob $job): int => (int) now()->diffInSeconds($job->delay))->all())
+            ->toBe([0, 0, 0, 1]);
+    });
+
+    it('asks a place that no road reaches after the places still waiting', function () {
+        Http::fake(['api.geoapify.com/*' => Http::response([], 400)]);
+        $waiting = NearbyPlace::factory()->create();
+        $this->property->nearbyPlaces()->attach($waiting, ['position' => 2]);
+        $this->travel(1)->minutes();
+        SaveRoadDistanceJob::dispatchSync($this->property->id, $this->place->id);
+        Queue::fake();
+
+        $this->artisan('nearby-places:fill-road-distances')->assertSuccessful();
+
+        expect(Queue::pushed(SaveRoadDistanceJob::class)->map(fn (SaveRoadDistanceJob $job): int => $job->nearbyPlaceId)->all())
+            ->toBe([$waiting->id, $this->place->id]);
+    });
+
+    it('stops when there is no API key', function () {
+        Queue::fake();
+        config(['services.geoapify.api_key' => null]);
+
+        $this->artisan('nearby-places:fill-road-distances')->expectsOutputToContain('Set GEOAPIFY_API_KEY first.')->assertFailed();
+
+        Queue::assertNothingPushed();
+    });
+});

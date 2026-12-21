@@ -93,7 +93,7 @@ Read name and coordinates from the link
 - Built so far: `RoadDistance` (the Geoapify call), `SaveRoadDistance`, `SaveRoadDistanceJob` and `RefreshRoadDistances` (the property moved). A timeout, a refused key, a limit or a server error is tried 4 times over about an hour. With no key, nothing is asked. Error messages never hold the request URL, because it holds the key.
 - A changed property location clears the saved distances first, so guests never see one from the old location. A late result for the old location is ignored.
 - A place's coordinates never change after it is added, so a place needs no refresh.
-- A one-time command fills in the places properties already have. It is safe to run again.
+- `php artisan nearby-places:fill-road-distances` fills in the places properties already have. Run it once after the release. It queues 3 lookups a second and at most 2,000 a run, under the free limits of 5 a second and 3,000 a day. It is safe to run again: it only takes places with no road distance.
 - Tests fake Geoapify. No test calls the real service.
 - Left out: drive and walk times, a manual override, the typed distances in Getting here, and distances on the booking microsite.
 
