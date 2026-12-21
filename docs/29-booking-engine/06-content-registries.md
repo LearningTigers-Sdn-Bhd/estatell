@@ -89,6 +89,8 @@ Read name and coordinates from the link
 | Suggestions              | Straight-line only, labelled "direct", so no credit is spent on places nobody adds         |
 | Credit line              | "Powered by Geoapify" and "© OpenStreetMap contributors", wherever a road distance shows   |
 
+- A route that needs a ferry counts as no road, so island properties show the direct distance. Geoapify adds the sea crossing to its distance (Mabul to Semporna gave 34 km), so the request avoids ferries and any answer that still has one is ignored.
+- Built so far: `RoadDistance` (the Geoapify call), `SaveRoadDistance` and `SaveRoadDistanceJob`. A timeout, a refused key, a limit or a server error is tried 4 times over about an hour. With no key, nothing is asked. Error messages never hold the request URL, because it holds the key.
 - A changed property location clears the saved distances first, so guests never see one from the old location. A late result for the old location is ignored.
 - A place's coordinates never change after it is added, so a place needs no refresh.
 - A one-time command fills in the places properties already have. It is safe to run again.
