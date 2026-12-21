@@ -57,6 +57,7 @@ use App\Enums\PropertyStatus;
 use App\Enums\PropertyType;
 use App\Enums\SellUnit;
 use App\Enums\TransactionCategory;
+use App\Features\MykadReader;
 use App\Models\ArInvoice;
 use App\Models\BookingSource;
 use App\Models\ChargeItem;
@@ -81,6 +82,7 @@ use Database\Seeders\Concerns\SeedsThroughActions;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Laravel\Pennant\Feature;
 use RuntimeException;
 
 /**
@@ -177,6 +179,7 @@ class BorenoSeeder extends Seeder
 
         app(GenerateDocumentPrefix::class)($property);
         app(SeedPropertyDefaults::class)($property, PropertyType::Hotel, 'MY');
+        Feature::for($property)->activate(MykadReader::class);
         $property->forceFill(['status' => PropertyStatus::Live, 'went_live_at' => now()])->save();
 
         return $property->refresh();

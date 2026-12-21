@@ -30,6 +30,7 @@ import {
 import { MyKadScanner } from '@/components/pms/mykad-scanner';
 import { isEmptyGuest } from '@/components/pms/reservations/guest-mykad';
 import { useMykadTarget } from '@/components/pms/reservations/use-guest-mykad';
+import { useMykadReaderOn } from '@/hooks/use-mykad-reader';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -151,6 +152,7 @@ export function GuestsTab({
                 replacements[draft.key]?.rowKey === rowKey(row, index),
         ),
     );
+    const mykadReaderOn = useMykadReaderOn();
     const mykadTarget = useMykadTarget(
         canManage && canManageGuests && !cardOpen
             ? [
@@ -165,6 +167,8 @@ export function GuestsTab({
               ]
             : [],
     );
+    /** The rows have a MyKad toggle when the chip above them shows. */
+    const withMykad = mykadReaderOn && canManage && canManageGuests;
     const empty = unitsWithoutGuest(guests, drafts);
     const inUnit = shownRows.filter((row) => row.name !== null).length;
     /** The units a new draft can go to here: the open unit in the rail, or every open unit. */
@@ -320,7 +324,7 @@ export function GuestsTab({
                 </div>
             </div>
             <div className="rounded-lg border text-sm">
-                <GuestsHeader showUnit={showUnit} />
+                <GuestsHeader showUnit={showUnit} withMykad={withMykad} />
                 <div className="divide-y">
                     {shownRows.map((row, index) => {
                         const key = rowKey(row, index);
@@ -344,6 +348,7 @@ export function GuestsTab({
                                     replacing={replacements[replacing.key]}
                                     canManageGuests={canManageGuests}
                                     mykadTarget={mykadTarget}
+                                    withMykad={withMykad}
                                     countries={countries}
                                     genders={genders}
                                     locales={locales}
@@ -394,6 +399,7 @@ export function GuestsTab({
                                           ))
                                 }
                                 mykadTarget={mykadTarget}
+                                withMykad={withMykad}
                                 countries={countries}
                                 genders={genders}
                                 locales={locales}
@@ -422,6 +428,7 @@ export function GuestsTab({
                             full={fullUnitIds(guests, drafts, units, draft.key)}
                             canManageGuests={canManageGuests}
                             mykadTarget={mykadTarget}
+                            withMykad={withMykad}
                             countries={countries}
                             genders={genders}
                             locales={locales}

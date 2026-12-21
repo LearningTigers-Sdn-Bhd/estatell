@@ -84,17 +84,35 @@ const COLUMNS =
 const COLUMNS_NO_UNIT =
     'lg:grid-cols-[4.25rem_minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_2rem]';
 
-function columns(showUnit: boolean): string {
-    return showUnit ? COLUMNS : COLUMNS_NO_UNIT;
+/** The columns of a table with no MyKad toggles: the first column holds only the chevron. */
+const COLUMNS_NO_MYKAD =
+    'lg:grid-cols-[2rem_minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,1fr)_2rem]';
+
+const COLUMNS_NO_UNIT_NO_MYKAD =
+    'lg:grid-cols-[2rem_minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_2rem]';
+
+function columns(showUnit: boolean, withMykad: boolean): string {
+    if (withMykad) {
+        return showUnit ? COLUMNS : COLUMNS_NO_UNIT;
+    }
+
+    return showUnit ? COLUMNS_NO_MYKAD : COLUMNS_NO_UNIT_NO_MYKAD;
 }
 
 /** The fields of a draft row that sit in the main row. An error elsewhere opens the row. */
 const MAIN_ROW_FIELDS = ['full_name', 'phone', 'stays_in', 'form', 'guest_id'];
 
-export function GuestsHeader({ showUnit = true }: { showUnit?: boolean }) {
+export function GuestsHeader({
+    showUnit = true,
+    withMykad,
+}: {
+    showUnit?: boolean;
+    /** Whether the rows have a MyKad toggle beside the chevron. */
+    withMykad: boolean;
+}) {
     return (
         <div
-            className={`hidden gap-3 rounded-t-lg border-b bg-muted px-3 py-2 text-xs font-medium text-muted-foreground lg:grid ${columns(showUnit)}`}
+            className={`hidden gap-3 rounded-t-lg border-b bg-muted px-3 py-2 text-xs font-medium text-muted-foreground lg:grid ${columns(showUnit, withMykad)}`}
         >
             <span />
             <span>Guest</span>
@@ -263,6 +281,7 @@ export function SavedGuestRow({
     canChange,
     canMove,
     mykadTarget,
+    withMykad,
     countries,
     genders,
     locales,
@@ -288,6 +307,8 @@ export function SavedGuestRow({
     /** Move to unit, or Add to a unit for the booker who does not stay: another open unit to go to. */
     canMove: boolean;
     mykadTarget: MykadTargetControls;
+    /** Whether the table has MyKad toggles, so the first column fits one. The same for every row of a table. */
+    withMykad: boolean;
     countries: EnumOption[];
     genders: EnumOption[];
     locales: EnumOption[];
@@ -356,7 +377,7 @@ export function SavedGuestRow({
 
         return (
             <div
-                className={`grid items-center gap-3 p-3 text-muted-foreground ${columns(showUnit)}`}
+                className={`grid items-center gap-3 p-3 text-muted-foreground ${columns(showUnit, withMykad)}`}
             >
                 <span />
                 <span>No guest yet</span>
@@ -392,7 +413,9 @@ export function SavedGuestRow({
     // Read only: no guests.manage, no guest data, or the booker who does not stay.
     if (!canEdit || values === null || base === null) {
         return (
-            <div className={`grid items-start gap-3 p-3 ${columns(showUnit)}`}>
+            <div
+                className={`grid items-start gap-3 p-3 ${columns(showUnit, withMykad)}`}
+            >
                 <span />
                 <span>
                     {row.guestId !== null ? (
@@ -516,7 +539,7 @@ export function SavedGuestRow({
                     className="flex flex-col"
                 >
                     <div
-                        className={`grid items-start gap-3 p-3 ${columns(showUnit)}`}
+                        className={`grid items-start gap-3 p-3 ${columns(showUnit, withMykad)}`}
                     >
                         <div className="flex items-start gap-1">
                             <CollapsibleTrigger
@@ -653,6 +676,7 @@ export function DraftGuestRow({
     replacing,
     canManageGuests,
     mykadTarget,
+    withMykad,
     countries,
     genders,
     locales,
@@ -676,6 +700,8 @@ export function DraftGuestRow({
     };
     canManageGuests: boolean;
     mykadTarget: MykadTargetControls;
+    /** Whether the table has MyKad toggles, so the first column fits one. The same for every row of a table. */
+    withMykad: boolean;
     countries: EnumOption[];
     genders: EnumOption[];
     locales: EnumOption[];
@@ -795,7 +821,7 @@ export function DraftGuestRow({
                     className="flex flex-col bg-muted/20"
                 >
                     <div
-                        className={`grid items-start gap-3 p-3 ${columns(showUnit)}`}
+                        className={`grid items-start gap-3 p-3 ${columns(showUnit, withMykad)}`}
                     >
                         <div className="flex items-start gap-1">
                             <CollapsibleTrigger

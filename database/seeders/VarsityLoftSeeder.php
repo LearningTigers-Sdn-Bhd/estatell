@@ -68,6 +68,7 @@ use App\Enums\StayDiscountType;
 use App\Enums\TransactionCategory;
 use App\Features\BedRoomTypes;
 use App\Features\BookingEngine;
+use App\Features\MykadReader;
 use App\Models\Amenity;
 use App\Models\ArInvoice;
 use App\Models\Bed;
@@ -248,6 +249,7 @@ class VarsityLoftSeeder extends Seeder
 
         app(GenerateDocumentPrefix::class)($property);
         app(SeedPropertyDefaults::class)($property, PropertyType::Hostel, 'MY');
+        Feature::for($property)->activate(MykadReader::class);
         Feature::for($property)->activate(BedRoomTypes::class);
         $property->forceFill(['status' => PropertyStatus::Live, 'went_live_at' => now()])->save();
 

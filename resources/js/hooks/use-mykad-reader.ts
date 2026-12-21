@@ -1,3 +1,4 @@
+import { usePage } from '@inertiajs/react';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { download } from '@/routes/mykad-reader';
 
@@ -472,26 +473,38 @@ export type UseMykadReaderOptions = {
     priority?: ReaderClaimPriority;
 };
 
+/** Stands in for the reader while the property has the MyKad Reader feature off: no poll, no card. */
+const subscribeNowhere = () => () => {};
+const offSnapshot = () => INITIAL_SNAPSHOT;
+
+/**
+ * Whether the property has the MyKad Reader feature on. While it is off, the chip and the guest-row toggles hide.
+ */
+export function useMykadReaderOn(): boolean {
+    return usePage().props.mykadReaderOn === true;
+}
+
 export function useMykadReader({
     onScan,
     listening = onScan !== undefined,
     priority = 'screen',
 }: UseMykadReaderOptions = {}) {
+    const isOn = useMykadReaderOn();
     const snapshot = useSyncExternalStore(
-        reader.subscribe,
-        reader.getSnapshot,
-        reader.getSnapshot,
+        isOn ? reader.subscribe : subscribeNowhere,
+        isOn ? reader.getSnapshot : offSnapshot,
+        isOn ? reader.getSnapshot : offSnapshot,
     );
     const onScanRef = useRef(onScan);
     onScanRef.current = onScan;
 
     useEffect(() => {
-        if (!listening) {
+        if (!isOn || !listening) {
             return;
         }
 
         return reader.claim((card) => onScanRef.current?.(card), priority);
-    }, [listening, priority]);
+    }, [isOn, listening, priority]);
 
     return {
         ...snapshot,
