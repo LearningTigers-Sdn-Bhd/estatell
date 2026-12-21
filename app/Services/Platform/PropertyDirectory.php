@@ -38,6 +38,7 @@ class PropertyDirectory
             ->allowedSorts('code', 'name', 'created_at')
             ->defaultSort('-created_at')
             ->select('properties.*')
+            ->withCount(['rooms' => fn ($query) => $query->active()])
             ->with('partner:id,name')
             ->tap(fn (Builder $query) => $this->propertyOwners->addOwnerColumns($query))
             ->paginate(self::PER_PAGE)

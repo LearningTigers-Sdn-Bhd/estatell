@@ -13,6 +13,7 @@ class AdminPropertyRowData extends Data
         public string $name,
         public BadgeData $status,
         public ?string $type,
+        public int $roomCount,
         public ?string $city,
         public ?string $ownerName,
         public ?string $ownerEmail,
@@ -21,7 +22,8 @@ class AdminPropertyRowData extends Data
     ) {}
 
     /**
-     * Expects `owner_name` and `owner_email` from `PropertyOwners::addOwnerColumns()` and the `partner` relation loaded.
+     * Expects `owner_name` and `owner_email` from `PropertyOwners::addOwnerColumns()`, `rooms_count` from
+     * `withCount(['rooms' => active])` and the `partner` relation loaded.
      */
     public static function fromModel(Property $property): self
     {
@@ -30,6 +32,7 @@ class AdminPropertyRowData extends Data
             name: $property->name,
             status: BadgeData::fromStatus($property->status),
             type: $property->type?->label(),
+            roomCount: $property->rooms_count,
             city: $property->city,
             ownerName: $property->getAttribute('owner_name'),
             ownerEmail: $property->getAttribute('owner_email'),
