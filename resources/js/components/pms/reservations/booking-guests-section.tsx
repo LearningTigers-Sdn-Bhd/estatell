@@ -46,6 +46,7 @@ import {
 } from '@/components/ui/field';
 import { Switch } from '@/components/ui/switch';
 import type { GuestMatchCriteria } from '@/hooks/use-guest-matches';
+import { useMykadReaderOn } from '@/hooks/use-mykad-reader';
 
 type Errors = Record<string, string | undefined>;
 
@@ -59,13 +60,30 @@ const GUEST_COLUMNS =
 const SINGLE_GUEST_COLUMNS =
     'lg:grid-cols-[4.25rem_minmax(0,1.4fr)_minmax(0,1fr)]';
 
+/** The same two while the MyKad Reader feature is off: the first column holds only the chevron. */
+const GUEST_COLUMNS_NO_MYKAD =
+    'lg:grid-cols-[2rem_minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1.2fr)_2rem]';
+
+const SINGLE_GUEST_COLUMNS_NO_MYKAD =
+    'lg:grid-cols-[2rem_minmax(0,1.4fr)_minmax(0,1fr)]';
+
+function guestColumns(single: boolean, mykadOn: boolean): string {
+    if (mykadOn) {
+        return single ? SINGLE_GUEST_COLUMNS : GUEST_COLUMNS;
+    }
+
+    return single ? SINGLE_GUEST_COLUMNS_NO_MYKAD : GUEST_COLUMNS_NO_MYKAD;
+}
+
 /** The fields of a guest row that sit in the main row. An error elsewhere opens the row. */
 const MAIN_ROW_FIELDS = ['full_name', 'phone', 'stays_in'];
 
 function GuestsHeader({ single }: { single: boolean }) {
+    const mykadOn = useMykadReaderOn();
+
     return (
         <div
-            className={`hidden gap-3 rounded-t-lg border-b bg-muted px-3 py-2 text-xs font-medium text-muted-foreground lg:grid ${single ? SINGLE_GUEST_COLUMNS : GUEST_COLUMNS}`}
+            className={`hidden gap-3 rounded-t-lg border-b bg-muted px-3 py-2 text-xs font-medium text-muted-foreground lg:grid ${guestColumns(single, mykadOn)}`}
         >
             <span />
             <span>Guest</span>
@@ -126,6 +144,7 @@ function GuestRow({
             !MAIN_ROW_FIELDS.includes(key.slice(prefix.length)),
     );
     const label = guestLabel(guest, index);
+    const mykadOn = useMykadReaderOn();
     const mykad = useGuestMykadRow({
         rowKey: guest.key,
         values: guest,
@@ -194,7 +213,7 @@ function GuestRow({
                     className="flex flex-col"
                 >
                     <div
-                        className={`grid gap-3 p-3 ${single ? SINGLE_GUEST_COLUMNS : GUEST_COLUMNS}`}
+                        className={`grid gap-3 p-3 ${guestColumns(single, mykadOn)}`}
                     >
                         <div className="flex items-start gap-1">
                             <CollapsibleTrigger

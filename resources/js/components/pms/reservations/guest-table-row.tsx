@@ -64,6 +64,7 @@ import {
 import { Spinner } from '@/components/ui/spinner';
 import { Switch } from '@/components/ui/switch';
 import type { GuestMatchCriteria } from '@/hooks/use-guest-matches';
+import { useMykadReaderOn } from '@/hooks/use-mykad-reader';
 import { show as showGuest } from '@/routes/guests';
 import { update as updateBooker } from '@/routes/reservations/booker';
 import {
@@ -84,17 +85,30 @@ const COLUMNS =
 const COLUMNS_NO_UNIT =
     'lg:grid-cols-[4.25rem_minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_2rem]';
 
-function columns(showUnit: boolean): string {
-    return showUnit ? COLUMNS : COLUMNS_NO_UNIT;
+/** The columns while the MyKad Reader feature is off: the first column holds only the chevron. */
+const COLUMNS_NO_MYKAD =
+    'lg:grid-cols-[2rem_minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,1fr)_2rem]';
+
+const COLUMNS_NO_UNIT_NO_MYKAD =
+    'lg:grid-cols-[2rem_minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_2rem]';
+
+function columns(showUnit: boolean, mykadOn: boolean): string {
+    if (mykadOn) {
+        return showUnit ? COLUMNS : COLUMNS_NO_UNIT;
+    }
+
+    return showUnit ? COLUMNS_NO_MYKAD : COLUMNS_NO_UNIT_NO_MYKAD;
 }
 
 /** The fields of a draft row that sit in the main row. An error elsewhere opens the row. */
 const MAIN_ROW_FIELDS = ['full_name', 'phone', 'stays_in', 'form', 'guest_id'];
 
 export function GuestsHeader({ showUnit = true }: { showUnit?: boolean }) {
+    const mykadOn = useMykadReaderOn();
+
     return (
         <div
-            className={`hidden gap-3 rounded-t-lg border-b bg-muted px-3 py-2 text-xs font-medium text-muted-foreground lg:grid ${columns(showUnit)}`}
+            className={`hidden gap-3 rounded-t-lg border-b bg-muted px-3 py-2 text-xs font-medium text-muted-foreground lg:grid ${columns(showUnit, mykadOn)}`}
         >
             <span />
             <span>Guest</span>
@@ -324,6 +338,7 @@ export function SavedGuestRow({
     const hiddenError = Object.keys(errors).some(
         (field) => !['full_name', 'phone'].includes(field),
     );
+    const mykadOn = useMykadReaderOn();
     const mykad = useGuestMykadRow({
         rowKey: rowId,
         values: values === null ? null : { ...values, identity },
@@ -356,7 +371,7 @@ export function SavedGuestRow({
 
         return (
             <div
-                className={`grid items-center gap-3 p-3 text-muted-foreground ${columns(showUnit)}`}
+                className={`grid items-center gap-3 p-3 text-muted-foreground ${columns(showUnit, mykadOn)}`}
             >
                 <span />
                 <span>No guest yet</span>
@@ -392,7 +407,9 @@ export function SavedGuestRow({
     // Read only: no guests.manage, no guest data, or the booker who does not stay.
     if (!canEdit || values === null || base === null) {
         return (
-            <div className={`grid items-start gap-3 p-3 ${columns(showUnit)}`}>
+            <div
+                className={`grid items-start gap-3 p-3 ${columns(showUnit, mykadOn)}`}
+            >
                 <span />
                 <span>
                     {row.guestId !== null ? (
@@ -516,7 +533,7 @@ export function SavedGuestRow({
                     className="flex flex-col"
                 >
                     <div
-                        className={`grid items-start gap-3 p-3 ${columns(showUnit)}`}
+                        className={`grid items-start gap-3 p-3 ${columns(showUnit, mykadOn)}`}
                     >
                         <div className="flex items-start gap-1">
                             <CollapsibleTrigger
@@ -693,6 +710,7 @@ export function DraftGuestRow({
     );
     const picked = units.find((unit) => String(unit.id) === draft.stays_in);
     const label = draft.full_name.trim() || 'new guest';
+    const mykadOn = useMykadReaderOn();
     const mykad = useGuestMykadRow({
         rowKey: draft.key,
         values: draft,
@@ -795,7 +813,7 @@ export function DraftGuestRow({
                     className="flex flex-col bg-muted/20"
                 >
                     <div
-                        className={`grid items-start gap-3 p-3 ${columns(showUnit)}`}
+                        className={`grid items-start gap-3 p-3 ${columns(showUnit, mykadOn)}`}
                     >
                         <div className="flex items-start gap-1">
                             <CollapsibleTrigger
