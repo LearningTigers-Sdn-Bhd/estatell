@@ -394,7 +394,7 @@ export function NearbyPlacesSection({
             )}
 
             {places.some((place) => place.byRoad) && (
-                <RoadDistanceCredit className="ps-3" />
+                <RoadDistanceCredit className="pe-3 text-end" />
             )}
 
             <NearbyPlaceLinkDialog

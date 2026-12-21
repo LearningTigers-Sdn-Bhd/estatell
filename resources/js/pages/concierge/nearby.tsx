@@ -97,7 +97,7 @@ export default function ConciergeNearby({
                         ))}
                     </ul>
                     {places.some((place) => place.byRoad) && (
-                        <RoadDistanceCredit />
+                        <RoadDistanceCredit className="text-center" />
                     )}
                 </section>
             )}
