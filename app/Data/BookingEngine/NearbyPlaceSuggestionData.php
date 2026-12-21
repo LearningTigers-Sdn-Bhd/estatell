@@ -3,6 +3,7 @@
 namespace App\Data\BookingEngine;
 
 use App\Models\NearbyPlace;
+use App\Services\BookingEngine\PlaceDistance;
 use Spatie\LaravelData\Data;
 
 /**
@@ -10,11 +11,15 @@ use Spatie\LaravelData\Data;
  */
 class NearbyPlaceSuggestionData extends Data
 {
+    /**
+     * @param  list<PlaceDistanceNoteData>  $distanceNotes
+     */
     public function __construct(
         public int $id,
         public string $name,
         public string $googleMapsUrl,
         public string $distance,
+        public array $distanceNotes,
         public float $distanceKm,
     ) {}
 
@@ -26,7 +31,8 @@ class NearbyPlaceSuggestionData extends Data
             id: $place->id,
             name: $place->name,
             googleMapsUrl: $place->google_maps_url,
-            distance: __(':km km', ['km' => number_format($distanceKm, 1)]),
+            distance: PlaceDistance::km($distanceKm),
+            distanceNotes: PlaceDistanceNoteData::listFor(hasRoad: false, walkMinutes: null),
             distanceKm: $distanceKm,
         );
     }

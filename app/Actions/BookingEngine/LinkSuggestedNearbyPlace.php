@@ -2,6 +2,7 @@
 
 namespace App\Actions\BookingEngine;
 
+use App\Jobs\SaveRoadDistanceJob;
 use App\Models\NearbyPlace;
 use App\Models\Property;
 use App\Models\User;
@@ -24,6 +25,7 @@ class LinkSuggestedNearbyPlace
 
             $position = (int) $property->nearbyPlaces()->max('property_nearby_places.position') + 1;
             $property->nearbyPlaces()->attach($place->id, ['position' => $position]);
+            SaveRoadDistanceJob::dispatch($property->id, $place->id);
 
             activity()
                 ->performedOn($property)

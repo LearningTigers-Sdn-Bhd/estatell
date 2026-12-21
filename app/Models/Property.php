@@ -609,7 +609,7 @@ class Property extends Model implements FeatureScopeSerializeable, HasMedia
     /** @return BelongsToMany<NearbyPlace, $this> */
     public function nearbyPlaces(): BelongsToMany
     {
-        return $this->belongsToMany(NearbyPlace::class, 'property_nearby_places')->withPivot(['display_name', 'description', 'position', 'active'])->withTimestamps()->orderByPivot('position');
+        return $this->belongsToMany(NearbyPlace::class, 'property_nearby_places')->withPivot(['display_name', 'description', 'position', 'active', 'road_distance_km', 'walk_minutes'])->withTimestamps()->orderByPivot('position');
     }
 
     /** @return BelongsToMany<Amenity, $this> */

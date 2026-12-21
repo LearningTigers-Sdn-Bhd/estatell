@@ -43,6 +43,7 @@ nearby_places           id, name, latitude, longitude, google_maps_url,
                         created_by_property_id (nullable), timestamps
 property_nearby_places  id, property_id, nearby_place_id, display_name (nullable),
                         description (nullable), position, active (default true),
+                        road_distance_km (nullable), walk_minutes (nullable),
                         timestamps
                         unique (property_id, nearby_place_id)
 ```
@@ -70,8 +71,43 @@ Read name and coordinates from the link
 - "On the property's own site" applies only while the owner's switch is on. The switch sets `active`: an off place keeps its row and description, and the guest API must return only on places. A rejected place leaves the property even when it is off.
 - Owners and guests never see the status.
 - Suggestions are Approved places within 25 km of the property, nearest first, at most 10.
-- Distance is straight-line km, such as "3.8 km". Travel times would need a paid Google API.
+- Suggestions show a straight-line distance, such as "3.8 km" with a "Straight line" badge. The property's own places show the [road distance](#road-distance).
 - The notice is an in-app notification, `NearbyPlaceRemoved`, sent to the property's first active Owner. It reads: "Pangkor Jetty was removed from your nearby places." It stays in the notification list until read. See [Notification types](../04-notifications/01-notification-types.md).
+
+### Road distance
+
+**Built (2026-12-21).** A property's own places show the driving distance, such as "About 5.8 km by road". Owners fill in nothing: the system looks it up and saves it.
+
+| Topic                    | Decision                                                                                       |
+| ------------------------ | ---------------------------------------------------------------------------------------------- |
+| Service                  | Geoapify Routing API, free plan, `mode=drive`. The key is `GEOAPIFY_API_KEY`, server only      |
+| Direction                | From the property to the place. The way back can differ a lot on one-way and divided roads     |
+| Storage                  | `property_nearby_places.road_distance_km` (nullable), because each property has its own        |
+| Lookup                   | A queued job, one request for each property and place, with retries                            |
+| When                     | The owner adds a place or a suggestion, or the property's coordinates change                   |
+| No road distance yet     | "2.5 km in a straight line", from the same straight-line sum as today                          |
+| Property has no location | No distance, as today                                                                          |
+| Suggestions              | Straight-line only, labelled "in a straight line", so no credit is spent on places nobody adds |
+| Credit line              | "Powered by Geoapify" and "© OpenStreetMap contributors", wherever a road distance shows       |
+
+- A route that needs a ferry counts as no road, so island properties show the direct distance. Geoapify adds the sea crossing to its distance (Mabul to Semporna gave 34 km), so the request avoids ferries and any answer that still has one is ignored.
+- Code: `RoadDistance` (the Geoapify call), `SaveRoadDistance`, `SaveRoadDistanceJob`, `RefreshRoadDistances` (the property moved) and `PlaceDistance` (the text, on the guest page, both settings pages and in the AI assistant's facts). A timeout, a refused key, a limit or a server error is tried 4 times over about an hour. With no key, nothing is asked. When only the walk gets no answer, the road distance is saved and the walk is tried again. Error messages never hold the request URL, because it holds the key.
+- A changed property location clears the saved distances first, so guests never see one from the old location. A late result for the old location is ignored. The new lookups start 2 places a second, like the command below.
+- A place's coordinates never change after it is added, so a place needs no refresh.
+- `php artisan nearby-places:fill-road-distances` fills in the places properties already have. Run it once after the release. It queues 2 places a second and at most 1,200 a run, because a close place takes two requests. That is under the free limits of 5 a second and 3,000 a day. It is safe to run again: it only takes places with no road distance, and a place that already waits in the queue is not queued twice (`SaveRoadDistanceJob` is unique for a property and place until it starts).
+- Tests fake Geoapify. No test calls the real service.
+- **Walking (added 2026-12-21).** A place within 2 km in a straight line also gets `walk_minutes`, from a second request with `mode=walk`. Farther places cost no second request. A place with a path but no road can have a walking time only. Grand Eastern Hotel to ITCC gave 54 minutes, the same as Google Maps.
+- A walk of 20 minutes or less replaces the road distance for guests: "About 9 min walk". The staff table shows the km, with outline badges below: "By road" or "Straight line", then "9 min walk" for a short walk. A longer walk is not offered, because we cannot tell whether it is pleasant, lit or has a pavement.
+- Badge icons (`DistanceBadge`): footprints for a walk, a car for a road distance and a ruler for a straight line. Staff badges are all outlined; for guests only the straight line is.
+- Left out: drive times, a manual override, the typed distances in Getting here, and distances on the booking microsite.
+
+**Why Geoapify.** The free plan allows commercial use and gives 3,000 credits a day; a short route costs 1 credit. Google Routes does not allow distance results to be stored, so it would need repeated lookups. Our own OSRM server is more upkeep than this needs.
+
+**Accuracy, checked 2026-12-21.** On six drives in Kota Kinabalu, Geoapify was 2% to 6% below Google Maps' first route. Google picks its route by current traffic, so the two never match exactly. That is why the text says "About".
+
+**Keeping saved distances (decided 2026-12-21).** We rely on Geoapify's homepage, which says results can be stored. Its terms do not mention it. We chose not to ask for written confirmation.
+
+Sources: [Geoapify pricing](https://www.geoapify.com/pricing), [Geoapify credits](https://www.geoapify.com/pricing-details), [Geoapify terms](https://www.geoapify.com/terms-and-conditions), [Google Routes policies](https://developers.google.com/maps/documentation/routes/policies).
 
 ### Admin adds a place
 

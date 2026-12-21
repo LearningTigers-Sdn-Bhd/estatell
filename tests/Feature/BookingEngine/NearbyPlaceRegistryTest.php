@@ -4,6 +4,7 @@ use App\Actions\BookingEngine\RejectNearbyPlace;
 use App\Enums\NearbyPlaceStatus;
 use App\Enums\PermissionEnum;
 use App\Features\BookingEngine;
+use App\Jobs\SaveRoadDistanceJob;
 use App\Models\NearbyPlace;
 use App\Models\Property;
 use App\Models\User;
@@ -13,6 +14,7 @@ use App\Services\BookingEngine\InvalidMapsLink;
 use App\Services\BookingEngine\NearbyPlaceSuggestions;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Queue;
 use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Pennant\Feature;
 use Spatie\Activitylog\Models\Activity;
@@ -131,6 +133,21 @@ describe('owner Nearby places tab', function () {
             ->and($property->nearbyPlaces()->count())->toBe(1)
             ->and($otherProperty->nearbyPlaces()->count())->toBe(1)
             ->and(Activity::query()->where('event', 'property.nearby_place_added')->count())->toBe(2);
+    });
+
+    it('looks up the road distance once when a place is added', function () {
+        Queue::fake([SaveRoadDistanceJob::class]);
+        ['owner' => $owner, 'property' => $property] = nearbyOwner();
+        $suggested = NearbyPlace::factory()->create();
+
+        $this->actingAs($owner)->post(route('settings.booking-website.nearby-places.store', $property), ['google_maps_url' => PANGKOR_JETTY]);
+        $this->post(route('settings.booking-website.nearby-places.store', $property), ['google_maps_url' => PANGKOR_JETTY]);
+        $this->post(route('settings.booking-website.nearby-places.suggested', [$property, $suggested]));
+        $this->post(route('settings.booking-website.nearby-places.suggested', [$property, $suggested]));
+
+        $pasted = NearbyPlace::query()->where('name', 'Pangkor Jetty')->sole();
+        expect(Queue::pushed(SaveRoadDistanceJob::class)->map(fn (SaveRoadDistanceJob $job): array => [$job->propertyId, $job->nearbyPlaceId])->all())
+            ->toBe([[$property->id, $pasted->id], [$property->id, $suggested->id]]);
     });
 
     it('does not add the same place twice', function () {
@@ -289,7 +306,19 @@ describe('owner Nearby places tab', function () {
         $property->nearbyPlaces()->attach($place->id, ['position' => 1]);
 
         $this->actingAs($owner)->get(route('settings.booking-website.nearby-places', $property))
-            ->assertInertia(fn (Assert $page) => $page->where('nearbyPlaces.0.distance', '2.2 km'));
+            ->assertInertia(fn (Assert $page) => $page->where('nearbyPlaces.0.distance', '2.2 km')->where('nearbyPlaces.0.distanceNotes', [['kind' => 'straight_line', 'label' => 'Straight line']])->where('nearbyPlaces.0.distanceKind', 'straight_line'));
+
+        $property->nearbyPlaces()->updateExistingPivot($place->id, ['road_distance_km' => 0.04]);
+
+        $this->get(route('settings.booking-website.nearby-places', $property))
+            ->assertInertia(fn (Assert $page) => $page->where('nearbyPlaces.0.distance', '0.1 km')->where('nearbyPlaces.0.distanceNotes', [['kind' => 'road', 'label' => 'By road']])->where('nearbyPlaces.0.distanceKm', 0.04)->where('nearbyPlaces.0.distanceKind', 'road'));
+
+        $property->nearbyPlaces()->updateExistingPivot($place->id, ['road_distance_km' => 0.94, 'walk_minutes' => 9]);
+
+        $this->get(route('settings.booking-website.nearby-places', $property))
+            ->assertInertia(fn (Assert $page) => $page->where('nearbyPlaces.0.distance', '0.9 km')->where('nearbyPlaces.0.distanceNotes', [['kind' => 'road', 'label' => 'By road'], ['kind' => 'walk', 'label' => '9 min walk']])->where('nearbyPlaces.0.distanceKind', 'walk'));
+
+        $property->nearbyPlaces()->updateExistingPivot($place->id, ['road_distance_km' => null, 'walk_minutes' => null]);
 
         $property->forceFill(['latitude' => null, 'longitude' => null])->save();
 
@@ -343,7 +372,7 @@ describe('suggestions', function () {
         expect($suggestions->pluck('name')->all())->toBe(['Nearer', 'Near']);
 
         $this->actingAs($owner)->get(route('settings.booking-website.nearby-places', $property))
-            ->assertInertia(fn (Assert $page) => $page->where('suggestions.0.name', 'Nearer')->where('suggestions.0.distance', '0.1 km')->where('suggestions.1.distance', '2.2 km'));
+            ->assertInertia(fn (Assert $page) => $page->where('suggestions.0.name', 'Nearer')->where('suggestions.0.distance', '0.1 km')->where('suggestions.0.distanceNotes', [['kind' => 'straight_line', 'label' => 'Straight line']])->where('suggestions.1.distance', '2.2 km'));
     });
 
     it('caps the list at 10 and is empty without a property location', function () {
@@ -564,4 +593,14 @@ describe('admin review', function () {
         expect($place->refresh()->status)->toBe(NearbyPlaceStatus::Pending)
             ->and(NearbyPlace::query()->count())->toBe(1);
     });
+});
+
+it('keeps a road distance for each property that has the place', function () {
+    $place = NearbyPlace::factory()->create();
+    [$near, $far] = Property::factory()->count(2)->create();
+    $near->nearbyPlaces()->attach($place, ['position' => 1, 'road_distance_km' => 5.82]);
+    $far->nearbyPlaces()->attach($place, ['position' => 1]);
+
+    expect($near->nearbyPlaces()->sole()->pivot->road_distance_km)->toBe('5.82')
+        ->and($far->nearbyPlaces()->sole()->pivot->road_distance_km)->toBeNull();
 });
