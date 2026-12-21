@@ -4,6 +4,7 @@ use App\Actions\BookingEngine\RejectNearbyPlace;
 use App\Enums\NearbyPlaceStatus;
 use App\Enums\PermissionEnum;
 use App\Features\BookingEngine;
+use App\Jobs\SaveRoadDistanceJob;
 use App\Models\NearbyPlace;
 use App\Models\Property;
 use App\Models\User;
@@ -13,6 +14,7 @@ use App\Services\BookingEngine\InvalidMapsLink;
 use App\Services\BookingEngine\NearbyPlaceSuggestions;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Queue;
 use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Pennant\Feature;
 use Spatie\Activitylog\Models\Activity;
@@ -131,6 +133,21 @@ describe('owner Nearby places tab', function () {
             ->and($property->nearbyPlaces()->count())->toBe(1)
             ->and($otherProperty->nearbyPlaces()->count())->toBe(1)
             ->and(Activity::query()->where('event', 'property.nearby_place_added')->count())->toBe(2);
+    });
+
+    it('looks up the road distance once when a place is added', function () {
+        Queue::fake([SaveRoadDistanceJob::class]);
+        ['owner' => $owner, 'property' => $property] = nearbyOwner();
+        $suggested = NearbyPlace::factory()->create();
+
+        $this->actingAs($owner)->post(route('settings.booking-website.nearby-places.store', $property), ['google_maps_url' => PANGKOR_JETTY]);
+        $this->post(route('settings.booking-website.nearby-places.store', $property), ['google_maps_url' => PANGKOR_JETTY]);
+        $this->post(route('settings.booking-website.nearby-places.suggested', [$property, $suggested]));
+        $this->post(route('settings.booking-website.nearby-places.suggested', [$property, $suggested]));
+
+        $pasted = NearbyPlace::query()->where('name', 'Pangkor Jetty')->sole();
+        expect(Queue::pushed(SaveRoadDistanceJob::class)->map(fn (SaveRoadDistanceJob $job): array => [$job->propertyId, $job->nearbyPlaceId])->all())
+            ->toBe([[$property->id, $pasted->id], [$property->id, $suggested->id]]);
     });
 
     it('does not add the same place twice', function () {
