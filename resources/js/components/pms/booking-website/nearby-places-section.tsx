@@ -361,6 +361,10 @@ export function NearbyPlacesSection({
                 {!readOnly && addButton}
             </div>
 
+            {places.some((place) => place.byRoad) && (
+                <RoadDistanceCredit className="pe-3 text-end" />
+            )}
+
             {places.length === 0 && suggestions.length === 0 ? (
                 <EmptyState
                     icon={MapPin}
@@ -391,10 +395,6 @@ export function NearbyPlacesSection({
                         </TableBody>
                     </Table>
                 </div>
-            )}
-
-            {places.some((place) => place.byRoad) && (
-                <RoadDistanceCredit className="pe-3 text-end" />
             )}
 
             <NearbyPlaceLinkDialog
