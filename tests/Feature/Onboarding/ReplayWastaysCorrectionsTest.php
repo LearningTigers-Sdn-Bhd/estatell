@@ -331,7 +331,7 @@ it('undoes a check-out before reversing its early departure fee and gives the re
     expect($second->counts)->toMatchArray(['early check-outs' => 1, 'check-outs undone' => 1, 'lines reversed' => 1, 'tax lines reversed with their charge' => 1])
         ->and($unit->status)->toBe(UnitStatus::CheckedIn)
         ->and($unit->departure_date->toDateString())->toBe('2026-08-16')
-        ->and(FolioLine::query()->where('description', 'Early departure fee')->pluck('amount')->all())->toBe(['240.00', '-240.00'])
+        ->and(FolioLine::query()->where('description', 'Early departure fee')->orderBy('id')->pluck('amount')->all())->toBe(['240.00', '-240.00'])
         ->and($folio->status)->toBe(FolioStatus::Open)
         ->and($folio->invoice_number)->toBe("{$prefix}-26700009");
 });
