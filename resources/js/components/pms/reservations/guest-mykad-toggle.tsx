@@ -6,6 +6,7 @@ import {
     TooltipContent,
     TooltipTrigger,
 } from '@/components/ui/tooltip';
+import { useMykadReaderOn } from '@/hooks/use-mykad-reader';
 
 const TOOLTIP: Record<MykadToggleState, string> = {
     off: 'Read MyKad for this guest',
@@ -25,6 +26,7 @@ function ariaLabel(state: MykadToggleState, label: string): string {
 
 /**
  * Picks the guest row the next MyKad fills. One row is on at a time. A filled row clears its scan on click and turns on.
+ * Shows nothing while the property has the MyKad Reader feature off.
  */
 export function GuestMykadToggle({
     label,
@@ -35,6 +37,10 @@ export function GuestMykadToggle({
     state: MykadToggleState;
     onPress: () => void;
 }) {
+    if (!useMykadReaderOn()) {
+        return null;
+    }
+
     return (
         <Tooltip>
             <TooltipTrigger

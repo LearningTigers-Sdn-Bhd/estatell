@@ -8,6 +8,7 @@ use App\Enums\PropertyStatus;
 use App\Enums\PropertyType;
 use App\Enums\UnitStatus;
 use App\Features\BookingEngine;
+use App\Features\MykadReader;
 use App\Models\ArInvoice;
 use App\Models\BookingClient;
 use App\Models\Property;
@@ -40,6 +41,15 @@ test('the demo seeder builds Pearlside View Resort and Boreno Hotel as live prop
         ->and(Reservation::query()->where('property_id', $boreno->id)->count())->toBe(18)
         ->and(ReservationUnit::query()->where('property_id', $boreno->id)->where('status', UnitStatus::CheckedIn)->count())->toBe(2)
         ->and(Property::query()->where('name', 'Sandbay Resort')->exists())->toBeFalse();
+});
+
+test('every demo property has the MyKad Reader on', function () {
+    $this->seed(DemoSeeder::class);
+
+    $properties = Property::query()->get();
+
+    expect($properties)->not->toBeEmpty()
+        ->and($properties->reject(fn (Property $property): bool => Feature::for($property)->active(MykadReader::class))->pluck('name')->all())->toBe([]);
 });
 
 test('each demo property has an Owner login that uses the demo password', function (string $email, string $property) {

@@ -12,6 +12,7 @@ import {
     CornerDownRight,
     FileText,
     Globe,
+    IdCard,
     Lock,
     Ship,
     Tablet,
@@ -74,6 +75,7 @@ const featureIcons: Record<App.Enums.PlatformFeature, LucideIcon> = {
     facilities: Tent,
     'ai-assistant': Bot,
     'unit-owners': Users,
+    'mykad-reader': IdCard,
 };
 
 /** On and Off for the partner's read-only rows. */

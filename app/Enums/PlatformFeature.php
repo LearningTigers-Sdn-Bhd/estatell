@@ -12,6 +12,7 @@ use App\Features\DoorLocks;
 use App\Features\EInvoicing;
 use App\Features\Facilities;
 use App\Features\Kiosks;
+use App\Features\MykadReader;
 use App\Features\Pos;
 use App\Features\Transportation;
 use App\Features\UnitOwners;
@@ -34,6 +35,7 @@ enum PlatformFeature: string
     case Facilities = 'facilities';
     case AiAssistant = 'ai-assistant';
     case UnitOwners = 'unit-owners';
+    case MykadReader = 'mykad-reader';
 
     public function label(): string
     {
@@ -51,6 +53,7 @@ enum PlatformFeature: string
             self::Facilities => __('Facilities and events'),
             self::AiAssistant => __('AI assistant'),
             self::UnitOwners => __('Unit owners'),
+            self::MykadReader => __('MyKad Reader'),
         };
     }
 
@@ -70,6 +73,7 @@ enum PlatformFeature: string
             self::Facilities => __('Halls, equipment and activities staff book by date and time, and event folios for guests who do not stay.'),
             self::AiAssistant => __('A chat that answers guests and staff, and hands over to staff when it cannot help. Choose its places and capabilities below.'),
             self::UnitOwners => __('The owners of the units a property runs as one hotel: ownership dates and a read-only portal where each owner sees only their own units.'),
+            self::MykadReader => __('Fill guest details from a MyKad in a USB card reader at the front desk. Staff can still type IC numbers while this is off.'),
         };
     }
 
@@ -121,6 +125,7 @@ enum PlatformFeature: string
             self::Facilities => Facilities::class,
             self::AiAssistant => AiAssistant::class,
             self::UnitOwners => UnitOwners::class,
+            self::MykadReader => MykadReader::class,
         };
     }
 }

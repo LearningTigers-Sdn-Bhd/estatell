@@ -5,6 +5,7 @@ import {
     bridgeDownload,
     readerChip,
     useMykadReader,
+    useMykadReaderOn,
     type MyKadData,
 } from '@/hooks/use-mykad-reader';
 import { cn } from '@/lib/utils';
@@ -23,16 +24,18 @@ const dotClass = {
 } as const;
 
 /**
- * One status chip for MyKad Reader. The form fills itself when a card goes in.
+ * One status chip for MyKad Reader. The form fills itself when a card goes in. Shows nothing while the property has the
+ * MyKad Reader feature off.
  */
 export function MyKadScanner({ onScan, className }: MyKadScannerProps) {
+    const isOn = useMykadReaderOn();
     const { status, isBridgeOutdated, error, errorCode } = useMykadReader({
         onScan,
     });
 
     const chip = readerChip(status, isBridgeOutdated, bridgeDownload());
 
-    if (chip === null) {
+    if (!isOn || chip === null) {
         return null;
     }
 

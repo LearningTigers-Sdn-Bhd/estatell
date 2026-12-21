@@ -57,6 +57,7 @@ use App\Enums\StayType;
 use App\Enums\TaxRateType;
 use App\Enums\TransactionCategory;
 use App\Enums\UnitStatus;
+use App\Features\MykadReader;
 use App\Models\BookingSource;
 use App\Models\ChargeItem;
 use App\Models\Discount;
@@ -88,6 +89,7 @@ use Database\Seeders\Concerns\SeedsThroughActions;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Laravel\Pennant\Feature;
 use RuntimeException;
 
 /**
@@ -247,6 +249,7 @@ class SandbaySeeder extends Seeder
 
         app(GenerateDocumentPrefix::class)($property);
         app(SeedPropertyDefaults::class)($property, PropertyType::Resort, 'MY');
+        Feature::for($property)->activate(MykadReader::class);
         $property->settings()->update(['check_out_time' => '12:00']);
         $property->forceFill(['status' => PropertyStatus::Live, 'went_live_at' => now()])->save();
 

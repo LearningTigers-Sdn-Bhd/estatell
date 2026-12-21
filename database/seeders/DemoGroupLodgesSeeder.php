@@ -24,6 +24,7 @@ use App\Enums\PropertyStatus;
 use App\Enums\PropertyType;
 use App\Enums\SellUnit;
 use App\Enums\TransactionCategory;
+use App\Features\MykadReader;
 use App\Models\Property;
 use App\Models\PropertyGroup;
 use App\Models\RatePlan;
@@ -35,6 +36,7 @@ use Brick\Math\BigDecimal;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
+use Laravel\Pennant\Feature;
 use RuntimeException;
 
 /**
@@ -184,6 +186,7 @@ class DemoGroupLodgesSeeder extends Seeder
 
         app(GenerateDocumentPrefix::class)($property);
         app(SeedPropertyDefaults::class)($property, $lodge['type'], 'MY');
+        Feature::for($property)->activate(MykadReader::class);
         $property->forceFill(['status' => PropertyStatus::Live, 'went_live_at' => now()])->save();
         $property->refresh();
 
