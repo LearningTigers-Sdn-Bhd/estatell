@@ -66,6 +66,7 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
  * @property-read PropertySetting|null $settings
  * @property-read (Pivot&object{display_name: string|null})|null $pivot Set when loaded through NearbyPlace::properties(); holds this property's name for the place.
  * @property-read PropertyEInvoiceSetting|null $eInvoiceSetting
+ * @property-read int $rooms_count Set by withCount('rooms').
  */
 #[Fillable([
     'name', 'type', 'status',

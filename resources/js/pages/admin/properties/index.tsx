@@ -73,6 +73,11 @@ const columns = [
         enableSorting: false,
         cell: (info) => info.getValue() ?? '—',
     }),
+    column.accessor('roomCount', {
+        header: 'Rooms',
+        enableSorting: false,
+        cell: (info) => <span className="tabular-nums">{info.getValue()}</span>,
+    }),
     column.accessor('city', {
         header: 'City',
         enableSorting: false,
@@ -411,6 +416,7 @@ export default function PropertiesIndex({
 
                     <DataTable
                         columns={tableColumns}
+                        columnAlign={{ roomCount: 'center' }}
                         data={properties.data}
                         getRowId={(row) => String(row.code)}
                         sort={sort}
