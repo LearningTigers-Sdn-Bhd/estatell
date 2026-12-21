@@ -64,7 +64,6 @@ import {
 import { Spinner } from '@/components/ui/spinner';
 import { Switch } from '@/components/ui/switch';
 import type { GuestMatchCriteria } from '@/hooks/use-guest-matches';
-import { useMykadReaderOn } from '@/hooks/use-mykad-reader';
 import { show as showGuest } from '@/routes/guests';
 import { update as updateBooker } from '@/routes/reservations/booker';
 import {
@@ -85,15 +84,15 @@ const COLUMNS =
 const COLUMNS_NO_UNIT =
     'lg:grid-cols-[4.25rem_minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_2rem]';
 
-/** The columns while the MyKad Reader feature is off: the first column holds only the chevron. */
+/** The columns of a table with no MyKad toggles: the first column holds only the chevron. */
 const COLUMNS_NO_MYKAD =
     'lg:grid-cols-[2rem_minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,1fr)_2rem]';
 
 const COLUMNS_NO_UNIT_NO_MYKAD =
     'lg:grid-cols-[2rem_minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_2rem]';
 
-function columns(showUnit: boolean, mykadOn: boolean): string {
-    if (mykadOn) {
+function columns(showUnit: boolean, withMykad: boolean): string {
+    if (withMykad) {
         return showUnit ? COLUMNS : COLUMNS_NO_UNIT;
     }
 
@@ -103,12 +102,17 @@ function columns(showUnit: boolean, mykadOn: boolean): string {
 /** The fields of a draft row that sit in the main row. An error elsewhere opens the row. */
 const MAIN_ROW_FIELDS = ['full_name', 'phone', 'stays_in', 'form', 'guest_id'];
 
-export function GuestsHeader({ showUnit = true }: { showUnit?: boolean }) {
-    const mykadOn = useMykadReaderOn();
-
+export function GuestsHeader({
+    showUnit = true,
+    withMykad,
+}: {
+    showUnit?: boolean;
+    /** Whether the rows have a MyKad toggle beside the chevron. */
+    withMykad: boolean;
+}) {
     return (
         <div
-            className={`hidden gap-3 rounded-t-lg border-b bg-muted px-3 py-2 text-xs font-medium text-muted-foreground lg:grid ${columns(showUnit, mykadOn)}`}
+            className={`hidden gap-3 rounded-t-lg border-b bg-muted px-3 py-2 text-xs font-medium text-muted-foreground lg:grid ${columns(showUnit, withMykad)}`}
         >
             <span />
             <span>Guest</span>
@@ -277,6 +281,7 @@ export function SavedGuestRow({
     canChange,
     canMove,
     mykadTarget,
+    withMykad,
     countries,
     genders,
     locales,
@@ -302,6 +307,8 @@ export function SavedGuestRow({
     /** Move to unit, or Add to a unit for the booker who does not stay: another open unit to go to. */
     canMove: boolean;
     mykadTarget: MykadTargetControls;
+    /** Whether the table has MyKad toggles, so the first column fits one. The same for every row of a table. */
+    withMykad: boolean;
     countries: EnumOption[];
     genders: EnumOption[];
     locales: EnumOption[];
@@ -338,7 +345,6 @@ export function SavedGuestRow({
     const hiddenError = Object.keys(errors).some(
         (field) => !['full_name', 'phone'].includes(field),
     );
-    const mykadOn = useMykadReaderOn();
     const mykad = useGuestMykadRow({
         rowKey: rowId,
         values: values === null ? null : { ...values, identity },
@@ -371,7 +377,7 @@ export function SavedGuestRow({
 
         return (
             <div
-                className={`grid items-center gap-3 p-3 text-muted-foreground ${columns(showUnit, mykadOn)}`}
+                className={`grid items-center gap-3 p-3 text-muted-foreground ${columns(showUnit, withMykad)}`}
             >
                 <span />
                 <span>No guest yet</span>
@@ -408,7 +414,7 @@ export function SavedGuestRow({
     if (!canEdit || values === null || base === null) {
         return (
             <div
-                className={`grid items-start gap-3 p-3 ${columns(showUnit, mykadOn)}`}
+                className={`grid items-start gap-3 p-3 ${columns(showUnit, withMykad)}`}
             >
                 <span />
                 <span>
@@ -533,7 +539,7 @@ export function SavedGuestRow({
                     className="flex flex-col"
                 >
                     <div
-                        className={`grid items-start gap-3 p-3 ${columns(showUnit, mykadOn)}`}
+                        className={`grid items-start gap-3 p-3 ${columns(showUnit, withMykad)}`}
                     >
                         <div className="flex items-start gap-1">
                             <CollapsibleTrigger
@@ -670,6 +676,7 @@ export function DraftGuestRow({
     replacing,
     canManageGuests,
     mykadTarget,
+    withMykad,
     countries,
     genders,
     locales,
@@ -693,6 +700,8 @@ export function DraftGuestRow({
     };
     canManageGuests: boolean;
     mykadTarget: MykadTargetControls;
+    /** Whether the table has MyKad toggles, so the first column fits one. The same for every row of a table. */
+    withMykad: boolean;
     countries: EnumOption[];
     genders: EnumOption[];
     locales: EnumOption[];
@@ -710,7 +719,6 @@ export function DraftGuestRow({
     );
     const picked = units.find((unit) => String(unit.id) === draft.stays_in);
     const label = draft.full_name.trim() || 'new guest';
-    const mykadOn = useMykadReaderOn();
     const mykad = useGuestMykadRow({
         rowKey: draft.key,
         values: draft,
@@ -813,7 +821,7 @@ export function DraftGuestRow({
                     className="flex flex-col bg-muted/20"
                 >
                     <div
-                        className={`grid items-start gap-3 p-3 ${columns(showUnit, mykadOn)}`}
+                        className={`grid items-start gap-3 p-3 ${columns(showUnit, withMykad)}`}
                     >
                         <div className="flex items-start gap-1">
                             <CollapsibleTrigger
