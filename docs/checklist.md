@@ -45,7 +45,7 @@ Planned on 2026-12-21. A platform admin uploads one logo per OTA channel, and OT
 
 - [x] `docs(channels): plan channel logos for booking sources` — the decision and these items.
 - [x] `feat(channels): upload a logo for an OTA channel` — the logo on `OtaChannel`, **Edit** in place of Rename on the admin Channels page, with upload, replace and delete.
-- [ ] `feat(reservations): use the channel logo on OTA booking sources` — `booking_sources.uses_channel_logo` with the update for existing sources, `EnsureOtaBookingSource`, `BookingSource::logoUrl()` and the eager loads in the lists, stay view, dashboard and reports. Needs: the channel logo.
+- [x] `feat(reservations): use the channel logo on OTA booking sources` — `booking_sources.uses_channel_logo` with the update for existing sources, `EnsureOtaBookingSource`, `BookingSource::logoUrl()` and the eager loads in the lists, stay view, dashboard and reports. Needs: the channel logo.
 - [ ] `feat(reservations): choose the channel logo or override it` — the **Channel logo** choice in the booking source Dialog. Needs: the column.
 
 ### 18 Front desk

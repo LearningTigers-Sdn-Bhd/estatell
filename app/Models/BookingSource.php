@@ -22,7 +22,7 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
 /**
  * Where a property's bookings come from, in the property's own words (Phone, WhatsApp, Booking.com). The type carries
  * the rules. `is_system` rows (Company / Travel agent, Walk-in, Booking Engine) cannot be renamed or turned off. The badge
- * is an uploaded logo, or else an icon or one or two letters on a swatch color. See docs/12-reservations/11-booking-sources.md.
+ * is the OTA channel's logo (`uses_channel_logo`), the property's own logo, or else an icon or one or two letters on a swatch color. See docs/12-reservations/11-booking-sources.md.
  *
  * @property int $id
  * @property int $property_id
@@ -30,6 +30,7 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
  * @property BookingSourceType $type
  * @property string $ota_commission_percent
  * @property int|null $ota_channel_id
+ * @property bool $uses_channel_logo
  * @property bool $is_system
  * @property bool $is_active
  * @property int $sort_order
@@ -41,7 +42,7 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
  * @property CarbonImmutable|null $deleted_at
  */
 #[Fillable([
-    'name', 'type', 'ota_commission_percent', 'ota_channel_id', 'is_active', 'sort_order', 'badge_icon', 'badge_letters', 'badge_color',
+    'name', 'type', 'ota_commission_percent', 'ota_channel_id', 'uses_channel_logo', 'is_active', 'sort_order', 'badge_icon', 'badge_letters', 'badge_color',
 ])]
 class BookingSource extends Model implements HasMedia
 {
@@ -61,6 +62,7 @@ class BookingSource extends Model implements HasMedia
         return [
             'type' => BookingSourceType::class,
             'ota_commission_percent' => 'decimal:2',
+            'uses_channel_logo' => 'boolean',
             'is_system' => 'boolean',
             'is_active' => 'boolean',
             'sort_order' => 'integer',
@@ -106,13 +108,20 @@ class BookingSource extends Model implements HasMedia
         $this->addMediaConversion('thumb')->performOnCollections(self::LOGO)->nonQueued()->fit(Fit::Crop, 128, 128)->format('webp');
     }
 
-    /** The small square logo for the badge, or null. Eager load `media` for a list. */
+    /**
+     * The small square logo for the badge, or null: the OTA channel's logo when the source uses it, or else the
+     * property's own. Eager load `media` and `otaChannel.media` for a list.
+     */
     public function logoUrl(): ?string
     {
+        if ($this->uses_channel_logo) {
+            return $this->otaChannel?->logoUrl();
+        }
+
         return $this->getFirstMediaUrl(self::LOGO, 'thumb') ?: null;
     }
 
-    /** The saved logo file, for cropping it again, or null. */
+    /** The property's own saved logo file, for cropping it again, or null. */
     public function logoOriginalUrl(): ?string
     {
         return $this->getFirstMediaUrl(self::LOGO) ?: null;

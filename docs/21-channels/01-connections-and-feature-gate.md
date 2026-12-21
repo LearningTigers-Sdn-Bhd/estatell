@@ -89,7 +89,7 @@ ota_channels   id, code (unique, lower), name, channex_code (nullable), sort_ord
 
 ### Channel logo
 
-Each channel except Other can have one logo. **Built:** the upload on the admin Channels page. **Not built yet:** OTA booking sources use it in every property that has not chosen its own badge ([Booking sources](../12-reservations/11-booking-sources.md#channel-logo)).
+Each channel except Other can have one logo. OTA booking sources use it in every property that has not chosen its own badge ([Booking sources](../12-reservations/11-booking-sources.md#channel-logo)).
 
 - A single-file `ota_channel_logo` media collection on the public media disk, with the same file types, limits, square crop and 128 × 128 WebP `thumb` as the booking source logo. No column holds it.
 - The row's ⋯ menu shows **Edit** in place of Rename. The Dialog has **Channel name** and **Logo**, and **Add channel** has both too.

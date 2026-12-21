@@ -6,7 +6,7 @@ use App\Models\BookingSource;
 use Spatie\LaravelData\Data;
 
 /**
- * One row of Settings → Booking sources. Expects the `otaChannel` and `media` relations to be loaded.
+ * One row of Settings → Booking sources. Expects the `otaChannel.media` and `media` relations to be loaded.
  */
 class BookingSourceRowData extends Data
 {
