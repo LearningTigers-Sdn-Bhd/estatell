@@ -76,7 +76,7 @@ return new class extends Migration
     }
 
     /** Owner statements deduct the commission of a booking's source, so a commission the property set is never replaced. */
-    private function copyCommission(object $from, object $to): void
+    private function copyCommission(stdClass $from, stdClass $to): void
     {
         if ((string) $to->ota_commission_percent !== '0.00' || (string) $from->ota_commission_percent === '0.00') {
             return;
