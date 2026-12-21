@@ -11,7 +11,7 @@ use Spatie\LaravelData\Data;
 /**
  * What `BookingSourceBadge` draws: the source name (the badge's accessible name), its type, and the uploaded logo, or
  * else an icon or one or two letters on a swatch color. Exactly one of `icon` and `letters` is set, also with a logo.
- * Eager load the source's `media` for a list.
+ * Eager load the source's `media` and `otaChannel.media` for a list.
  */
 class BookingSourceBadgeData extends Data
 {

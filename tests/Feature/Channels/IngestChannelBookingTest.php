@@ -58,6 +58,22 @@ test('a new revision becomes a reservation with the OTA source and price, and is
     Notification::assertSentTo($setup['user'], ChannelBookingReceived::class);
 });
 
+test('a booking is matched to its channel by name, or by Channex code when the name differs', function (string $otaName, string $channelName, string $expected) {
+    $setup = channelBookingSetup();
+    OtaChannel::query()->where('code', 'booking_com')->update(['name' => $channelName, 'channex_code' => 'BookingCom']);
+    OtaChannel::query()->firstOrCreate(['code' => 'other'], ['name' => 'Other', 'sort_order' => 99, 'is_other' => true]);
+    fakeChannexAck();
+
+    ingest($setup, ['ota_name' => $otaName]);
+
+    expect(Reservation::query()->sole()->bookingSource->otaChannel->code)->toBe($expected);
+})->with([
+    'the name' => ['Booking.com', 'Booking.com', 'booking_com'],
+    'the code' => ['BookingCom', 'Booking.com', 'booking_com'],
+    'the code in another case, after a rename' => ['bookingcom', 'BDC Partners', 'booking_com'],
+    'neither' => ['Traveloka', 'Booking.com', 'other'],
+]);
+
 test('one booking with two rooms is one reservation with two units', function () {
     $setup = channelBookingSetup();
     fakeChannexAck();

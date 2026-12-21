@@ -22,9 +22,10 @@ class UpdateBookingSource
      * A system row accepts only the badge. A used source keeps its type and OTA channel. A source turned on again goes
      * to the end of the active list. Returns false, without writing or logging, when a locked field would change, the
      * name is taken ignoring case, the channel is missing, off or already has a row, or the type is not one staff can set.
-     * A save that changes nothing returns true and is not logged.
+     * `uses_channel_logo` turns on only for a real channel, and then the property's own logo is removed. A new
+     * `badge_logo` turns it off once it is stored, so a failed upload keeps the badge as it was. A save that changes nothing returns true and is not logged.
      *
-     * @param  array<string, mixed>  $attributes  `name`, `type`, `ota_channel_id`, `is_active`, `badge_icon`, `badge_letters`, `badge_color`, the `badge_logo` file, `remove_badge_logo`.
+     * @param  array<string, mixed>  $attributes  `name`, `type`, `ota_channel_id`, `is_active`, `badge_icon`, `badge_letters`, `badge_color`, `uses_channel_logo`, the `badge_logo` file, `remove_badge_logo`.
      *
      * @throws BookingSourceLogoFailedException When the other changes are saved but the logo is not.
      */
@@ -89,6 +90,8 @@ class UpdateBookingSource
             $source->ota_channel_id = $channelId;
             $source->is_active = $active;
 
+            $source->uses_channel_logo = $this->usesChannelLogo($source, $attributes);
+
             $this->applyBadge($source, $attributes);
 
             $changes = array_values(array_unique([...$changes, ...array_keys($source->getDirty())]));
@@ -114,13 +117,34 @@ class UpdateBookingSource
             return false;
         }
 
+        $source->refresh();
+
         if (($attributes['badge_logo'] ?? null) instanceof UploadedFile) {
             ($this->saveLogo)($actor, $source, $attributes['badge_logo']);
-        } elseif ((bool) ($attributes['remove_badge_logo'] ?? false)) {
+            $source->update(['uses_channel_logo' => false]);
+        } elseif ($source->uses_channel_logo || (bool) ($attributes['remove_badge_logo'] ?? false)) {
             ($this->saveLogo)($actor, $source, null);
         }
 
         return true;
+    }
+
+    /**
+     * Expects the new type and channel to be set on the source already. With a new logo file the choice stays for now,
+     * and is turned off after the file is stored.
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    private function usesChannelLogo(BookingSource $source, array $attributes): bool
+    {
+        $hasNewLogo = ($attributes['badge_logo'] ?? null) instanceof UploadedFile;
+        $wanted = $hasNewLogo ? $source->uses_channel_logo : (bool) ($attributes['uses_channel_logo'] ?? $source->uses_channel_logo);
+
+        if (! $wanted) {
+            return false;
+        }
+
+        return OtaChannel::query()->whereKey($source->ota_channel_id)->where('is_other', false)->exists();
     }
 
     /**

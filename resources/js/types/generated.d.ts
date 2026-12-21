@@ -1109,6 +1109,9 @@ name: string,
 sortOrder: number,
 isActive: boolean,
 isOther: boolean,
+defaultColor: App.Enums.SwatchColor,
+logoUrl: string | null,
+logoOriginalUrl: string | null,
 };
 }
 namespace CityLedger {
@@ -6699,6 +6702,7 @@ code: string,
 name: string,
 isOther: boolean,
 defaultColor: App.Enums.SwatchColor,
+logoUrl: string | null,
 };
 export type BookingSourceOptionData = {
 id: number,
@@ -6718,6 +6722,9 @@ isActive: boolean,
 usedCount: number,
 openCount: number,
 logoOriginalUrl: string | null,
+canUseChannelLogo: boolean,
+usesChannelLogo: boolean,
+channelLogoUrl: string | null,
 };
 export type CancelAllPreviewData = {
 rows: {

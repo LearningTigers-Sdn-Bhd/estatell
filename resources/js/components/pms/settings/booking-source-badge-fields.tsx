@@ -1,6 +1,6 @@
 import { Radio } from '@base-ui/react/radio';
 import { RadioGroup } from '@base-ui/react/radio-group';
-import { Check, ImageIcon, Shapes, Type } from 'lucide-react';
+import { Check, Globe, ImageIcon, Shapes, Type } from 'lucide-react';
 import type { ReactNode } from 'react';
 import {
     bookingSourceIcons,
@@ -17,11 +17,11 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { cn } from '@/lib/utils';
 
 type Option = { value: string; label: string };
-export type BadgeMode = 'icon' | 'letters' | 'logo';
+export type BadgeMode = 'channel' | 'icon' | 'letters' | 'logo';
 
 /**
- * The Badge and Color fields of the booking source Dialog: Icon, Letter or Logo, the icon grid, the letters input
- * or the logo input, and the ten swatches (also for a logo, because Channel mix uses the color). The icon and the letters
+ * The Badge and Color fields of the booking source Dialog: Channel logo (only with a real OTA channel), Icon, Letter or Logo,
+ * the icon grid, the letters input or the logo input, and the ten swatches (also for a logo, because Channel mix uses the color). The icon and the letters
  * stay in the form until Save; the Dialog sends only the chosen one.
  */
 export function BookingSourceBadgeFields({
@@ -35,6 +35,8 @@ export function BookingSourceBadgeFields({
     onColorChange,
     icons,
     colors,
+    channelLogo,
+    plainMode,
     logoInput,
     errors,
 }: {
@@ -48,6 +50,10 @@ export function BookingSourceBadgeFields({
     onColorChange: (color: string) => void;
     icons: Option[];
     colors: Option[];
+    /** The logo of the source's OTA channel, or null when it has no real channel. */
+    channelLogo: { url: string | null } | null;
+    /** What shows while the channel has no logo. */
+    plainMode: 'icon' | 'letters';
     logoInput: ReactNode;
     errors: Partial<Record<string, string>>;
 }) {
@@ -72,19 +78,57 @@ export function BookingSourceBadgeFields({
                     }
                     aria-labelledby="booking-source-badge-label"
                 >
+                    {channelLogo && (
+                        <ToggleGroupItem value="channel">
+                            <Globe
+                                aria-hidden
+                                data-icon="inline-start"
+                                className="max-sm:hidden"
+                            />
+                            Channel logo
+                        </ToggleGroupItem>
+                    )}
                     <ToggleGroupItem value="icon">
-                        <Shapes aria-hidden data-icon="inline-start" />
+                        <Shapes
+                            aria-hidden
+                            data-icon="inline-start"
+                            className="max-sm:hidden"
+                        />
                         Icon
                     </ToggleGroupItem>
                     <ToggleGroupItem value="letters">
-                        <Type aria-hidden data-icon="inline-start" />
+                        <Type
+                            aria-hidden
+                            data-icon="inline-start"
+                            className="max-sm:hidden"
+                        />
                         Letter
                     </ToggleGroupItem>
                     <ToggleGroupItem value="logo">
-                        <ImageIcon aria-hidden data-icon="inline-start" />
+                        <ImageIcon
+                            aria-hidden
+                            data-icon="inline-start"
+                            className="max-sm:hidden"
+                        />
                         Logo
                     </ToggleGroupItem>
                 </ToggleGroup>
+                {mode === 'channel' && channelLogo && (
+                    <div className="flex items-center gap-3">
+                        {channelLogo.url && (
+                            <img
+                                src={channelLogo.url}
+                                alt="Channel logo"
+                                className="size-16 shrink-0 rounded-lg border bg-muted object-cover"
+                            />
+                        )}
+                        <FieldDescription>
+                            {channelLogo.url
+                                ? 'From Estatell. Updates automatically.'
+                                : `No channel logo yet. The ${plainMode === 'icon' ? 'icon' : 'letter'} shows until one is added.`}
+                        </FieldDescription>
+                    </div>
+                )}
                 {mode === 'logo' && logoInput}
                 {mode === 'icon' && (
                     <ToggleGroup
@@ -169,7 +213,8 @@ export function BookingSourceBadgeFields({
                         </Radio.Root>
                     ))}
                 </RadioGroup>
-                {mode === 'logo' && (
+                {(mode === 'logo' ||
+                    (mode === 'channel' && channelLogo?.url)) && (
                     <FieldDescription>
                         The logo covers it. Channel mix on the dashboard uses
                         it.

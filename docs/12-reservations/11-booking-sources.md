@@ -10,7 +10,7 @@ Record where every booking came from, in the property's own words (Phone, WhatsA
 
 ```
 booking_sources   id, property_id (FK, cascade), name (string 60), type (BookingSourceType),
-                  ota_channel_id (FK ota_channels, restrict, nullable), is_system (bool, default false),
+                  ota_channel_id (FK ota_channels, restrict, nullable), uses_channel_logo (bool, default false), is_system (bool, default false),
                   is_active (bool, default true), sort_order (int),
                   badge_icon (BookingSourceIcon, nullable), badge_letters (string 2, nullable),
                   badge_color (SwatchColor), timestamps
@@ -18,6 +18,7 @@ booking_sources   id, property_id (FK, cascade), name (string 60), type (Booking
                   UNIQUE (property_id, type) WHERE is_system
                   CHECK (type = 'ota') = (ota_channel_id IS NOT NULL)
                   CHECK type NOT IN ('company', 'walk_in', 'booking_engine') OR is_system
+                  CHECK NOT uses_channel_logo OR type = 'ota'
                   CHECK (badge_icon IS NULL) <> (badge_letters IS NULL)
 reservations      + booking_source_id (FK booking_sources, restrict, not null), indexed
                   − source, − channel_name
@@ -75,9 +76,36 @@ gray, icon          blue, letter           amber, icon
 - A new Direct source starts with the Globe icon on Gray. A new OTA source starts with the first letter of its name on `SwatchColor::forOtaChannelCode()`.
 - **Logo:** any source, also a system row, can have one. It is a single-file `booking_source_logo` media collection on the public media disk (PNG or JPEG, at most 1 MB and 2000 × 2000 after the crop), with a 128 × 128 WebP `thumb` for the badge. No column holds it.
 - The icon or letters and the color stay saved under a logo, so the check on `badge_icon` and `badge_letters` still holds. They show again when the logo is deleted. Channel mix still uses the color, and shows it as a swatch beside the logo.
-- Each property uploads its own logos. A source made by onboarding or ingestion starts with a letter.
+- Each property uploads its own logos. An OTA source on a real channel starts with the [channel logo](#channel-logo), over its letter.
 - Color never carries meaning alone: the badge always has the source name as its accessible name and tooltip, and the List view shows the name beside it.
-- `components/pms/booking-source-badge.tsx` (`BookingSourceBadge`, sizes `sm` and `default`) draws it from `BookingSourceBadgeData` (name, type, icon, letters, color, `logoUrl`). A list must eager load the source's `media`. The settings page and the reservations list use the same component.
+- `components/pms/booking-source-badge.tsx` (`BookingSourceBadge`, sizes `sm` and `default`) draws it from `BookingSourceBadgeData` (name, type, icon, letters, color, `logoUrl`). A list must eager load the source's `media` and `otaChannel.media`. The settings page and the reservations list use the same component.
+
+### Channel logo
+
+A platform admin uploads one logo per [OTA channel](../21-channels/01-connections-and-feature-gate.md#channel-logo). An OTA source shows it unless the property chooses its own badge.
+
+| `uses_channel_logo` | The badge shows                                                       |
+| ------------------- | --------------------------------------------------------------------- |
+| true                | The channel's logo, or the icon or letters while the channel has none |
+| false               | The property's own logo, or else its icon or letters                  |
+
+- The source reads the channel's logo and never copies it, so a new channel logo shows in every property that uses it.
+- The column is needed because every OTA source has a letter saved. Without it, a default letter and a letter the property chose look the same.
+- **Other** never has a channel logo, because it covers many OTAs. The Actions keep the column false for a source on Other.
+- `EnsureOtaBookingSource` and a new OTA source in the Dialog start with it on, except on Other. The letter and color are still saved, as the fallback.
+- **Existing sources:** the migration turns it on for an OTA source on a real channel, unless the property uploaded a logo, chose an icon or changed the default letter (the first letter or digit of the source's name, or of the channel's name).
+- **Override:** the Dialog has a fourth Badge choice, **Channel logo**, first in the group and only for an OTA source on a real channel. Icon, Letter or Logo turns the column off. Channel logo turns it on again and removes the property's own logo, as Icon and Letter do.
+- While the channel has no logo, the choice stays and says "No channel logo yet. The letter shows until one is added.", or "The icon shows" when the source has an icon.
+- Changing an unused source to Direct or to Other turns the column off. A new `badge_logo` file turns it off too, once it is stored. When the upload fails, the source keeps the channel logo.
+- The color stays with the property, because Channel mix uses it.
+- `BookingSource::logoUrl()` makes the choice, so `BookingSourceBadgeData` and the badge component do not change. A list must also eager load `otaChannel.media`, and a query that selects columns must include `ota_channel_id` and `uses_channel_logo` (the stay view does).
+
+```
+│ Badge    [●Channel logo | Icon | Letter | Logo ] │
+│          ┌──────┐                                │
+│          │  B.  │  From Estatell. Updates        │
+│          └──────┘  automatically.                │
+```
 
 ### Where it shows
 
@@ -110,6 +138,7 @@ OTA rows come from the onboarding [OTA lists](../17-onboarding/02-wizard-steps.m
 - Staff and the [company portal](../23-company-portal/01-company-portal.md) both use the one Company / Travel agent row. A portal booking is the one whose `created_by` is a company user.
 - An OTA booking needs `external_reference`, whether staff type it in or [ingestion](../21-channels/05-booking-ingestion.md) creates it.
 - Ingestion puts each booking on the OTA row of its channel and creates the row when it is missing. Manual and automatic bookings for the same OTA share one row.
+- A source on Other whose name was a real channel's name or Channex code ("BookingCom") was moved to that channel once, by a migration on 2026-12-21. When the property already had a source on the real channel with no bookings and no changes, that one was soft deleted and the used one took its place, turned on when either one was on. Otherwise the property keeps both, because merging them would change bookings. New bookings go to the real one, so it took the OTA commission of the other when its own was 0. A channel an admin adds later does not move sources from Other.
 - Renaming an OTA channel on the admin Channels page does not rename the property's source.
 - **Delete** is a soft delete ([Soft delete](../soft-delete.md)), from the row's ⋯ menu with a confirm. It is off while a Confirmed or In house booking has the source (`BookingSourceUsage::isUsedByOpenBooking()`); staff turn such a source off instead. A deleted source leaves Settings and the booking form, stays on its bookings (`Reservation::bookingSource()` includes deleted rows), stays in the reservations and guests list filters while a booking has it, and frees its name. An inactive source leaves the booking form and stays on its bookings and in the list filter.
 - A deleted OTA source is not found by ingestion, so the next booking from that channel makes a new row.
@@ -157,19 +186,19 @@ New or Edit booking source Dialog:
 └──────────────────────────────────────────────────┘
 ```
 
-| Part                   | Behaviour                                                                                                                                                                                                                                                                                                                                                              |
-| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Available** switch   | First column. Saves at once with an optimistic update, and rolls back with an error toast when refused. Disabled while it saves.                                                                                                                                                                                                                                       |
-| Order                  | Active staff rows first, in `sort_order`, with ↑ ↓. Then inactive staff rows with an **Inactive** badge and no arrows. System rows are always last. Turning a row back on puts it at the end of the active list.                                                                                                                                                       |
-| Search                 | Name, type and OTA channel.                                                                                                                                                                                                                                                                                                                                            |
-| Used                   | The number of reservations on the source (`BookingSourceUsage`).                                                                                                                                                                                                                                                                                                       |
-| **New booking source** | A Dialog: **Name** ("e.g. WhatsApp"), **Type** (Direct or OTA), and for OTA an **OTA channel** select of the active channels. Other also asks for a **Channel name**, which becomes the name. Toast: "WhatsApp created."                                                                                                                                               |
-| Badge                  | **Icon**, **Letter** or **Logo**, a `ToggleGroup`. Icon shows a grid of the `BookingSourceIcon` cases (one `ToggleGroup`, each item with its label as `aria-label`). Letter shows **Letters** (max 2, "e.g. B"). Switching keeps the other value until Save, which sends only the chosen one.                                                                          |
-| Color                  | A radio group of the ten `SwatchColor` swatches, each with its label as accessible name and a check on the chosen one. Also shown for a logo, because Channel mix uses it.                                                                                                                                                                                             |
-| Logo                   | The third choice of Badge. It uses the property logo's input ([Logo](../02-property/01-properties.md#logo)): `useLogoPicker`, `LogoTile` with Edit and Delete, and the same square crop. Unlike the property logo, the crop is a step inside the Dialog (**Back**, **Use logo**), and the logo is saved with the form. ✕ and Esc on the crop step go back to the form. |
-| **Edit**               | The same Dialog for the row. Type and OTA channel are locked once the source is used. **Delete** shows only while no booking uses it. It closes the Dialog and opens an AlertDialog on the page, so only one overlay is open at a time. A used source says "In use by N bookings. Turn it off with Available."                                                         |
-| System rows            | **System** badge, switch locked on with the tooltip "Always available", no arrows. **Edit** opens the Dialog with only Badge and Color editable. They sit at the end.                                                                                                                                                                                                  |
-| Empty search           | "No matching booking sources", with "Change the search or add a new booking source."                                                                                                                                                                                                                                                                                   |
+| Part                   | Behaviour                                                                                                                                                                                                                                                                                                                                                                                     |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Available** switch   | First column. Saves at once with an optimistic update, and rolls back with an error toast when refused. Disabled while it saves.                                                                                                                                                                                                                                                              |
+| Order                  | Active staff rows first, in `sort_order`, with ↑ ↓. Then inactive staff rows with an **Inactive** badge and no arrows. System rows are always last. Turning a row back on puts it at the end of the active list.                                                                                                                                                                              |
+| Search                 | Name, type and OTA channel.                                                                                                                                                                                                                                                                                                                                                                   |
+| Used                   | The number of reservations on the source (`BookingSourceUsage`).                                                                                                                                                                                                                                                                                                                              |
+| **New booking source** | A Dialog: **Name** ("e.g. WhatsApp"), **Type** (Direct or OTA), and for OTA an **OTA channel** select of the active channels. Other also asks for a **Channel name**, which becomes the name. Toast: "WhatsApp created."                                                                                                                                                                      |
+| Badge                  | **Channel logo** (only for an OTA source on a real channel, see [Channel logo](#channel-logo)), **Icon**, **Letter** or **Logo**, a `ToggleGroup`. Icon shows a grid of the `BookingSourceIcon` cases (one `ToggleGroup`, each item with its label as `aria-label`). Letter shows **Letters** (max 2, "e.g. B"). Switching keeps the other value until Save, which sends only the chosen one. |
+| Color                  | A radio group of the ten `SwatchColor` swatches, each with its label as accessible name and a check on the chosen one. Also shown for a logo, because Channel mix uses it.                                                                                                                                                                                                                    |
+| Logo                   | The last choice of Badge. It uses the property logo's input ([Logo](../02-property/01-properties.md#logo)): `useLogoPicker`, `LogoTile` with Edit and Delete, and the same square crop. Unlike the property logo, the crop is a step inside the Dialog (**Back**, **Use logo**), and the logo is saved with the form. ✕ and Esc on the crop step go back to the form.                         |
+| **Edit**               | The same Dialog for the row. Type and OTA channel are locked once the source is used. **Delete** shows only while no booking uses it. It closes the Dialog and opens an AlertDialog on the page, so only one overlay is open at a time. A used source says "In use by N bookings. Turn it off with Available."                                                                                |
+| System rows            | **System** badge, switch locked on with the tooltip "Always available", no arrows. **Edit** opens the Dialog with only Badge and Color editable. They sit at the end.                                                                                                                                                                                                                         |
+| Empty search           | "No matching booking sources", with "Change the search or add a new booking source."                                                                                                                                                                                                                                                                                                          |
 
 | Route                                               | Name                               |
 | --------------------------------------------------- | ---------------------------------- |

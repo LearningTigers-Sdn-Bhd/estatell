@@ -1,7 +1,11 @@
 import { Head, router } from '@inertiajs/react';
 import { ArrowDown, ArrowUp, Ellipsis, Lock, Pencil, Plus } from 'lucide-react';
 import { useState } from 'react';
-import { ChannelNameDialog } from '@/components/pms/channels/channel-name-dialog';
+import {
+    BookingSourceBadge,
+    firstBadgeLetter,
+} from '@/components/pms/booking-source-badge';
+import { ChannelDialog } from '@/components/pms/channels/channel-dialog';
 import { PageHeader } from '@/components/pms/page-header';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -41,7 +45,7 @@ function moveChannel(channels: Channel[], position: number, step: -1 | 1) {
 
 export default function ChannelsIndex({ channels }: { channels: Channel[] }) {
     const [adding, setAdding] = useState(false);
-    const [renaming, setRenaming] = useState<Channel | null>(null);
+    const [editing, setEditing] = useState<Channel | null>(null);
     const [togglingIds, setTogglingIds] = useState<Set<number>>(new Set());
 
     const toggleActive = (channel: Channel, active: boolean) => {
@@ -130,21 +134,35 @@ export default function ChannelsIndex({ channels }: { channels: Channel[] }) {
                                         />
                                     </TableCell>
                                     <TableCell>
-                                        <div className="flex min-w-0 flex-col gap-0.5">
-                                            <span className="flex items-center gap-2 font-medium">
-                                                {channel.name}
-                                                {channel.isOther && (
-                                                    <Badge variant="secondary">
-                                                        <Lock aria-hidden />
-                                                        Locked
-                                                    </Badge>
-                                                )}
-                                            </span>
-                                            {channel.code && (
-                                                <span className="font-mono text-xs text-muted-foreground">
-                                                    {channel.code}
+                                        <div className="flex items-center gap-3">
+                                            <BookingSourceBadge
+                                                source={{
+                                                    name: channel.name,
+                                                    icon: null,
+                                                    letters: firstBadgeLetter(
+                                                        channel.name,
+                                                    ),
+                                                    color: channel.defaultColor,
+                                                    logoUrl: channel.logoUrl,
+                                                }}
+                                                tooltip={false}
+                                            />
+                                            <div className="flex min-w-0 flex-col gap-0.5">
+                                                <span className="flex items-center gap-2 font-medium">
+                                                    {channel.name}
+                                                    {channel.isOther && (
+                                                        <Badge variant="secondary">
+                                                            <Lock aria-hidden />
+                                                            Locked
+                                                        </Badge>
+                                                    )}
                                                 </span>
-                                            )}
+                                                {channel.code && (
+                                                    <span className="font-mono text-xs text-muted-foreground">
+                                                        {channel.code}
+                                                    </span>
+                                                )}
+                                            </div>
                                         </div>
                                     </TableCell>
                                     <TableCell>
@@ -198,11 +216,11 @@ export default function ChannelsIndex({ channels }: { channels: Channel[] }) {
                                                 <DropdownMenuContent align="end">
                                                     <DropdownMenuItem
                                                         onClick={() =>
-                                                            setRenaming(channel)
+                                                            setEditing(channel)
                                                         }
                                                     >
                                                         <Pencil />
-                                                        Rename
+                                                        Edit
                                                     </DropdownMenuItem>
                                                 </DropdownMenuContent>
                                             </DropdownMenu>
@@ -215,14 +233,16 @@ export default function ChannelsIndex({ channels }: { channels: Channel[] }) {
                 </div>
             </div>
 
-            <ChannelNameDialog open={adding} onOpenChange={setAdding} />
-            {renaming && (
-                <ChannelNameDialog
-                    channel={renaming}
-                    open
-                    onOpenChange={(open) => !open && setRenaming(null)}
-                />
-            )}
+            <ChannelDialog
+                channel={null}
+                open={adding}
+                onOpenChange={setAdding}
+            />
+            <ChannelDialog
+                channel={editing}
+                open={editing !== null}
+                onOpenChange={(open) => !open && setEditing(null)}
+            />
         </>
     );
 }

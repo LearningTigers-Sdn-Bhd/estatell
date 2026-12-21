@@ -114,6 +114,7 @@ class BookingSourceRequest extends FormRequest
             'badge_letters' => ['nullable', 'regex:/^[A-Z0-9]{1,2}$/', 'required_without:badge_icon', 'prohibits:badge_icon'],
             'badge_color' => ['required', Rule::enum(SwatchColor::class)],
             'badge_logo' => ['nullable', 'file', 'mimetypes:'.implode(',', BookingSource::LOGO_MIME_TYPES), 'max:1024', 'dimensions:max_width=2000,max_height=2000'],
+            'uses_channel_logo' => ['sometimes', 'boolean'],
             'remove_badge_logo' => $source === null ? ['exclude'] : ['sometimes', 'boolean'],
             'is_active' => $source === null || $isSystem ? ['exclude'] : ['required', 'boolean'],
         ];

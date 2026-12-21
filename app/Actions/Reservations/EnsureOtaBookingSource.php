@@ -15,7 +15,7 @@ class EnsureOtaBookingSource
      * Find or create the property's OTA source for a channel. A real channel has one row, found by its channel and named
      * after the channel. Other has one row per name, found ignoring case. A name taken by another row gets " (OTA)" and
      * then " (OTA 2)" to " (OTA 9)". A row that exists is returned as it is, so staff's choices are kept. Only a new row
-     * is logged. See docs/12-reservations/11-booking-sources.md#defaults.
+     * is logged. A new row on a real channel shows the channel's logo. See docs/12-reservations/11-booking-sources.md#defaults.
      */
     public function __invoke(Property $property, OtaChannel $channel, ?string $name = null): BookingSource
     {
@@ -34,6 +34,7 @@ class EnsureOtaBookingSource
                 'name' => $name,
                 'type' => BookingSourceType::Ota,
                 'ota_channel_id' => $channel->id,
+                'uses_channel_logo' => ! $channel->is_other,
                 'is_active' => true,
                 'sort_order' => $this->nextSortOrder($property),
                 'badge_icon' => null,

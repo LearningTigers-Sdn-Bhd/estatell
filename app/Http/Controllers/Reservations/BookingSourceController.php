@@ -36,13 +36,14 @@ class BookingSourceController extends Controller
 
         return Inertia::render('settings/booking-sources/index', [
             'sources' => $property->bookingSources()
-                ->with(['otaChannel', 'media'])
+                ->with(['otaChannel.media', 'media'])
                 ->ordered()
                 ->get()
                 ->map(fn (BookingSource $source): BookingSourceRowData => BookingSourceRowData::fromModel($source, $counts[$source->id] ?? 0, $openCounts[$source->id] ?? 0))
                 ->all(),
             'types' => BookingSourceType::options(),
             'channels' => OtaChannel::query()
+                ->with('media')
                 ->active()
                 ->orderBy('sort_order')
                 ->orderBy('name')

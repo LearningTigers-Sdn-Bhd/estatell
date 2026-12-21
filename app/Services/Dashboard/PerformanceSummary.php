@@ -367,7 +367,7 @@ class PerformanceSummary
             $sources[$id] = $source;
         }
 
-        $badges = BookingSource::query()->withTrashed()->with('media')->where('property_id', $property->id)->whereKey(array_keys($sources))->get()
+        $badges = BookingSource::query()->withTrashed()->with(['media', 'otaChannel.media'])->where('property_id', $property->id)->whereKey(array_keys($sources))->get()
             ->mapWithKeys(fn (BookingSource $source): array => [$source->id => BookingSourceBadgeData::fromModel($source)]);
 
         $sourceRows = array_map(function (array $source) use ($badges): ChannelMixRowData {

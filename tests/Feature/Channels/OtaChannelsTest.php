@@ -83,7 +83,7 @@ test('renaming a channel keeps its code', function () {
     $this->actingAs(User::factory()->admin()->withTwoFactor()->create())
         ->put(route('admin.channels.update', $agoda), ['name' => 'Agoda Partners'])
         ->assertRedirect(route('admin.channels.index'))
-        ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Channel renamed.']);
+        ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Agoda Partners saved.']);
 
     expect($agoda->refresh())
         ->name->toBe('Agoda Partners')
@@ -108,7 +108,7 @@ test('the Other row cannot be renamed', function () {
     $this->actingAs(User::factory()->admin()->withTwoFactor()->create())
         ->put(route('admin.channels.update', $other), ['name' => 'Something else'])
         ->assertRedirect(route('admin.channels.index'))
-        ->assertInertiaFlash('toast', ['type' => 'error', 'message' => 'This channel cannot be renamed.']);
+        ->assertInertiaFlash('toast', ['type' => 'error', 'message' => 'This channel cannot be changed.']);
 
     expect($other->refresh())
         ->name->toBe('Other')

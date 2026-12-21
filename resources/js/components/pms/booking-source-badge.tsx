@@ -59,6 +59,11 @@ export function swatchColorClass(color: App.Enums.SwatchColor): string {
     return swatchClasses[color];
 }
 
+/** The first letter or digit of a name, upper case, as the server picks it for a new OTA source. */
+export function firstBadgeLetter(name: string): string {
+    return name.match(/[A-Za-z0-9]/)?.[0]?.toUpperCase() ?? '';
+}
+
 const sizeClasses = {
     sm: { box: 'size-5', icon: 'size-3' },
     default: { box: 'size-6', icon: 'size-3.5' },
