@@ -20,7 +20,7 @@ class SourceGrouping implements BookingPerformanceGrouping
     {
         return BookingSource::query()
             ->withTrashed()
-            ->with('media')
+            ->with(['media', 'otaChannel.media'])
             ->where('property_id', $property->id)
             ->whereIn('id', $ids)
             ->get()

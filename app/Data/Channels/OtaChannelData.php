@@ -2,6 +2,7 @@
 
 namespace App\Data\Channels;
 
+use App\Enums\SwatchColor;
 use App\Models\OtaChannel;
 use Spatie\LaravelData\Data;
 
@@ -14,8 +15,12 @@ class OtaChannelData extends Data
         public int $sortOrder,
         public bool $isActive,
         public bool $isOther,
+        public SwatchColor $defaultColor,
+        public ?string $logoUrl,
+        public ?string $logoOriginalUrl,
     ) {}
 
+    /** Eager load `media` for a list. */
     public static function fromModel(OtaChannel $channel): self
     {
         return new self(
@@ -25,6 +30,9 @@ class OtaChannelData extends Data
             sortOrder: $channel->sort_order,
             isActive: $channel->is_active,
             isOther: $channel->is_other,
+            defaultColor: SwatchColor::forOtaChannelCode($channel->code),
+            logoUrl: $channel->logoUrl(),
+            logoOriginalUrl: $channel->logoOriginalUrl(),
         );
     }
 }

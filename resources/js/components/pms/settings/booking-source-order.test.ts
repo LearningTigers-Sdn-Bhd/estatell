@@ -26,6 +26,9 @@ function row(id: number, name: string, overrides: Partial<Row> = {}): Row {
         usedCount: 0,
         openCount: 0,
         logoOriginalUrl: null,
+        canUseChannelLogo: false,
+        usesChannelLogo: false,
+        channelLogoUrl: null,
         ...overrides,
     };
 }

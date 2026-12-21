@@ -1,13 +1,16 @@
 import { useForm } from '@inertiajs/react';
 import { ImagePlus, Lock } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import { BookingSourceBadge } from '@/components/pms/booking-source-badge';
+import { useState } from 'react';
+import {
+    BookingSourceBadge,
+    firstBadgeLetter,
+} from '@/components/pms/booking-source-badge';
 import { EnumSelect } from '@/components/pms/enum-select';
 import { FormOverlay } from '@/components/pms/form-overlay';
 import { ImageCropArea } from '@/components/pms/image-crop-area';
 import { LogoTile } from '@/components/pms/logo-tile';
 import { useFreshOnOpen } from '@/components/pms/use-fresh-on-open';
-import { useLogoPicker } from '@/components/pms/use-logo-picker';
+import { useLogoCropStep } from '@/components/pms/use-logo-crop-step';
 import { useRetainedValue } from '@/components/pms/use-retained-value';
 import { BookingSourceBadgeFields } from '@/components/pms/settings/booking-source-badge-fields';
 import type { BadgeMode } from '@/components/pms/settings/booking-source-badge-fields';
@@ -19,8 +22,6 @@ import {
     FieldLabel,
 } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import { cropImageFile } from '@/lib/crop-image';
-import type { CropArea } from '@/lib/crop-image';
 import { store, update } from '@/routes/settings/booking-sources';
 
 type Source = App.Data.Reservations.BookingSourceRowData;
@@ -39,8 +40,20 @@ type Props = {
     /** Closes this Dialog and asks the page to confirm the delete, so only one overlay is open at a time. */
 };
 
-function firstLetter(name: string): string {
-    return name.match(/[A-Za-z0-9]/)?.[0]?.toUpperCase() ?? '';
+/**
+ * The logo of the chosen OTA channel, or null when the source has no real channel. The row knows its own channel, which
+ * may be turned off and so missing from the options.
+ */
+function channelLogoOf(
+    source: Source | null,
+    channel: Channel | undefined,
+    channelId: string,
+): { url: string | null } | null {
+    if (source && String(source.otaChannelId) === channelId) {
+        return source.canUseChannelLogo ? { url: source.channelLogoUrl } : null;
+    }
+
+    return channel && !channel.isOther ? { url: channel.logoUrl } : null;
 }
 
 function BookingSourceForm({
@@ -68,31 +81,22 @@ function BookingSourceForm({
     const [plainMode, setPlainMode] = useState<'icon' | 'letters'>(
         source && !source.badge.icon ? 'letters' : 'icon',
     );
-    const [logoMode, setLogoMode] = useState(!!source?.badge.logoUrl);
-    const mode: BadgeMode = logoMode ? 'logo' : plainMode;
+    /** What covers the icon or the letters. A new source starts with its channel's logo, once it has a real channel. */
+    const [cover, setCover] = useState<'channel' | 'logo' | null>(
+        source === null || source.usesChannelLogo
+            ? 'channel'
+            : source.logoOriginalUrl
+              ? 'logo'
+              : null,
+    );
     const savedLogoUrl = source?.logoOriginalUrl ?? null;
-    /** The saved logo, a preview of a new one, or null when there is none or it was deleted here. */
-    const [logoUrl, setLogoUrl] = useState(savedLogoUrl);
-    const [cropping, setCropping] = useState(false);
-    const [area, setArea] = useState<CropArea>();
-    const [cropError, setCropError] = useState<string>();
-    const picker = useLogoPicker({
-        currentUrl: logoUrl,
-        onSource: () => {
-            setArea(undefined);
-            setCropError(undefined);
-            setCropping(true);
+    const logo = useLogoCropStep({
+        savedUrl: savedLogoUrl,
+        onChange: (file) => {
+            form.setData('badge_logo', file);
+            form.clearErrors('badge_logo');
         },
     });
-
-    // A preview holds the file in memory until its URL is released.
-    useEffect(() => {
-        return () => {
-            if (logoUrl?.startsWith('blob:')) {
-                URL.revokeObjectURL(logoUrl);
-            }
-        };
-    }, [logoUrl]);
 
     const [badgeTouched, setBadgeTouched] = useState(source !== null);
 
@@ -101,6 +105,15 @@ function BookingSourceForm({
     );
     const isOtherChannel = source === null && !!channel?.isOther;
     const isOta = form.data.type === 'ota';
+    const channelLogo = isOta
+        ? channelLogoOf(source, channel, form.data.ota_channel_id)
+        : null;
+    const mode: BadgeMode =
+        cover === 'logo'
+            ? 'logo'
+            : cover === 'channel' && channelLogo
+              ? 'channel'
+              : plainMode;
     const previewName =
         (isOtherChannel ? form.data.channel_name : form.data.name).trim() ||
         'New booking source';
@@ -121,7 +134,7 @@ function BookingSourceForm({
             setPlainMode('letters');
             form.setData({
                 ...data,
-                badge_letters: firstLetter(
+                badge_letters: firstBadgeLetter(
                     picked && !picked.isOther ? picked.name : name,
                 ),
                 badge_color: picked?.defaultColor ?? 'gray',
@@ -134,27 +147,6 @@ function BookingSourceForm({
         form.setData({ ...data, badge_icon: 'globe', badge_color: 'gray' });
     };
 
-    const applyCrop = async () => {
-        if (!picker.source || !area) {
-            return;
-        }
-
-        try {
-            const file = await cropImageFile(picker.source, area, 'logo');
-
-            form.setData('badge_logo', file);
-            form.clearErrors('badge_logo');
-            setLogoUrl(URL.createObjectURL(file));
-            setCropping(false);
-        } catch (exception) {
-            setCropError(
-                exception instanceof Error
-                    ? exception.message
-                    : 'The image could not be cropped.',
-            );
-        }
-    };
-
     const submit = () => {
         const options = {
             preserveScroll: true,
@@ -164,17 +156,19 @@ function BookingSourceForm({
         form.transform((data) => ({
             ...data,
             badge_icon: plainMode === 'icon' ? data.badge_icon : null,
+            uses_channel_logo: mode === 'channel',
             // A logo can hide an empty letter, so it falls back to "O", as the server does for a name with no letter.
             badge_letters:
                 plainMode === 'letters'
-                    ? data.badge_letters || (logoMode ? 'O' : '')
+                    ? data.badge_letters || (mode === 'letters' ? '' : 'O')
                     : null,
-            badge_logo: logoMode ? data.badge_logo : null,
+            badge_logo: mode === 'logo' ? data.badge_logo : null,
             // PHP reads an uploaded file only from a POST, so an edit is a POST that Laravel handles as a PUT.
             ...(source && {
                 _method: 'put',
                 remove_badge_logo:
-                    savedLogoUrl !== null && (!logoMode || logoUrl === null),
+                    savedLogoUrl !== null &&
+                    (mode !== 'logo' || logo.logoUrl === null),
             }),
         }));
 
@@ -191,21 +185,21 @@ function BookingSourceForm({
             open={open}
             onOpenChange={(next) => {
                 // Closing the crop step goes back to the form, so what was typed is kept.
-                if (!next && cropping) {
-                    setCropping(false);
+                if (!next && logo.cropping) {
+                    logo.cancelCrop();
                 } else {
                     onOpenChange(next);
                 }
             }}
             title={
-                cropping
+                logo.cropping
                     ? 'Crop logo'
                     : source
                       ? 'Edit booking source'
                       : 'New booking source'
             }
             description={
-                cropping
+                logo.cropping
                     ? 'Drag to move. Zoom to fit.'
                     : source
                       ? undefined
@@ -214,13 +208,13 @@ function BookingSourceForm({
             errors={form.errors}
             processing={form.processing}
             submitLabel={source ? 'Save changes' : 'Create booking source'}
-            onSubmit={cropping ? applyCrop : submit}
+            onSubmit={logo.cropping ? logo.applyCrop : submit}
             footerStart={
-                cropping && (
+                logo.cropping && (
                     <Button
                         type="button"
                         variant="outline"
-                        onClick={picker.pickFile}
+                        onClick={logo.picker.pickFile}
                     >
                         <ImagePlus data-icon="inline-start" />
                         Choose another image
@@ -228,18 +222,18 @@ function BookingSourceForm({
                 )
             }
             footer={
-                cropping ? (
+                logo.cropping ? (
                     <>
                         <Button
                             type="button"
                             variant="outline"
-                            onClick={() => setCropping(false)}
+                            onClick={logo.cancelCrop}
                         >
                             Back
                         </Button>
                         <Button
                             type="submit"
-                            disabled={!area}
+                            disabled={!logo.canApply}
                             focusableWhenDisabled
                         >
                             Use logo
@@ -248,17 +242,19 @@ function BookingSourceForm({
                 ) : undefined
             }
         >
-            <input {...picker.inputProps} />
-            {cropping && picker.source ? (
+            <input {...logo.picker.inputProps} />
+            {logo.cropping && logo.picker.source ? (
                 <>
                     <ImageCropArea
-                        key={picker.source.url}
-                        url={picker.source.url}
+                        key={logo.picker.source.url}
+                        url={logo.picker.source.url}
                         aspect={1}
                         cropAreaClassName="rounded-2xl"
-                        onAreaChange={setArea}
+                        onAreaChange={logo.setArea}
                     />
-                    <FieldError>{cropError ?? picker.error}</FieldError>
+                    <FieldError>
+                        {logo.cropError ?? logo.picker.error}
+                    </FieldError>
                 </>
             ) : (
                 <>
@@ -432,14 +428,14 @@ function BookingSourceForm({
                     <BookingSourceBadgeFields
                         mode={mode}
                         onModeChange={(next) => {
-                            if (next === 'logo') {
-                                setLogoMode(true);
+                            if (next === 'logo' || next === 'channel') {
+                                setCover(next);
 
                                 return;
                             }
 
                             setBadgeTouched(true);
-                            setLogoMode(false);
+                            setCover(null);
                             setPlainMode(next);
                         }}
                         icon={form.data.badge_icon}
@@ -465,28 +461,27 @@ function BookingSourceForm({
                         }}
                         icons={icons}
                         colors={colors}
+                        channelLogo={channelLogo}
+                        plainMode={plainMode}
                         logoInput={
                             <>
                                 {/* Field stretches its direct children to full width, so the tile sits in a div to stay square. */}
                                 <div>
                                     <LogoTile
-                                        url={logoUrl}
+                                        url={logo.logoUrl}
                                         alt="Booking source logo"
                                         className="border shadow-none ring-0"
-                                        loading={picker.loadingCurrent}
-                                        onPick={picker.pickFile}
-                                        onEdit={picker.editCurrent}
-                                        onDelete={() => {
-                                            form.setData('badge_logo', null);
-                                            setLogoUrl(null);
-                                        }}
+                                        loading={logo.picker.loadingCurrent}
+                                        onPick={logo.picker.pickFile}
+                                        onEdit={logo.picker.editCurrent}
+                                        onDelete={logo.remove}
                                     />
                                 </div>
                                 <FieldDescription>
                                     PNG or JPEG, up to 10 MB. You crop it to a
                                     square.
                                 </FieldDescription>
-                                <FieldError>{picker.error}</FieldError>
+                                <FieldError>{logo.picker.error}</FieldError>
                             </>
                         }
                         errors={form.errors}
@@ -506,7 +501,12 @@ function BookingSourceForm({
                                         ? form.data.badge_letters
                                         : null,
                                 color: form.data.badge_color,
-                                logoUrl: logoMode ? logoUrl : null,
+                                logoUrl:
+                                    mode === 'logo'
+                                        ? logo.logoUrl
+                                        : mode === 'channel'
+                                          ? (channelLogo?.url ?? null)
+                                          : null,
                             }}
                         />
                         <span className="text-sm">{previewName}</span>
