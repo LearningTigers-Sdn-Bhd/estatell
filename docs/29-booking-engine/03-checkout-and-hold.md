@@ -54,6 +54,7 @@ booking_hold_line_children  id, booking_hold_line_id, age
 | The [open hold limits](#open-hold-limits) allow it                           | `hold_limit_reached`                  |
 | The total equals the total now                                               | `price_changed`, with `current_total` |
 
+- **Planned (2026-12-21):** a rate's [Rooms per booking](../08-rates/01-rate-plans.md#rooms-per-booking) is checked here and in `pricing`, with the codes `rooms_below_min` and `rooms_above_max`. Today only `AddUnit` checks it, when the paid hold becomes a booking, so a guest could pay and get no booking.
 - From the plan check on, the checks run under the room type lock. They use `BookingBasket` and `BookingOffers`, so offers, [pricing](02-api.md#pricing) and holds follow the same rules.
 - The room type rows are locked together, in id order, so holds and staff bookings cannot sell the same room twice.
 - `AddUnit` locks one room type per line, in line order, so a booking with several room types can rarely deadlock with a hold. The hold's transaction retries, so the guest does not see an error.

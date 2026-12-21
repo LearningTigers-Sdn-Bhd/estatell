@@ -71,6 +71,40 @@ The body of `offers` and `search` is the stay and the party of one room.
 - `calendar` is a guide, one night at a time. A package plan opens a date but gives no nightly price. `offers` decides whether a stay can be booked.
 - `search` returns the lowest `pay_online` total, and leaves out a property with nothing to sell.
 
+### Child ages
+
+**Planned (2026-12-21).** A child whose age is past the property's last [age group](../02-property/04-age-groups.md) counts as an adult when a room's limits are checked, as they already do in the price. Today they take a child's place but pay the adult price. `GuestAges` splits the party, as it does for the AI assistant.
+
+- With the default groups, 3 adults and children aged 8 and 15 are 4 adults and 1 child. A room for 2 adults and 1 child no longer takes 2 adults and a 15-year-old.
+- The client still sends the age in `child_ages`, and the booking keeps it as a child's age.
+- The rule covers `offers`, `search`, `pricing` and holds. Bookings already made do not change.
+
+## Party placement
+
+**Planned (2026-12-21).** `POST properties/{code}/placement` places a whole party in the rooms the guest chose, so the guest enters the party once. It reads only, keeps no rooms and needs no key. The microsite's `boutique-hotel` template uses it.
+
+| Field                                          | Rule                                                       |
+| ---------------------------------------------- | ---------------------------------------------------------- |
+| `arrival`, `departure`, `nationality`          | As in `pricing`                                            |
+| `adults`, `child_ages`                         | The whole party, not one room                              |
+| `rooms`                                        | Optional. The rooms chosen so far; empty at the first load |
+| `rooms.*.room_type_id`, `rooms.*.rate_plan_id` | Required, from an offer                                    |
+| `rooms.*.quantity`                             | Required, 1 or more                                        |
+
+| Answer          | What it holds                                                                                                                       |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `lines`         | Who sleeps in each chosen room, in the shape `pricing` and a hold take                                                              |
+| `unplaced`      | The `adults` and `child_ages` with no room yet. Both empty means the guest can continue                                             |
+| `pricing`       | The price of `lines`, as `pricing` answers it. Null with no rooms                                                                   |
+| `offers`        | Each room type and rate, priced for the guests that one more such room would take, with those guests, so a price says who it covers |
+| `rooms_allowed` | The most rooms this booking can have now, from the [open hold limits](03-checkout-and-hold.md#open-hold-limits)                     |
+
+- **Every room has a real adult.** A child counted as an adult never sleeps alone, because a line needs `adults` of 1 or more. `ConciergeRoomSets` places guests for the AI assistant and does not check this, so the code cannot be reused as it is.
+- Only the server decides who sleeps where. The client shows it and sends `lines` back in the hold.
+- More rooms than adults refuse, because a room would have no adult.
+- A dorm bed takes one adult and no children, as in `pricing`.
+- `rooms_allowed` is a guide. Another guest's hold can lower it, so the hold still checks and can refuse with `hold_limit_reached`.
+
 ## Pricing
 
 `POST properties/{code}/pricing` prices the rooms a guest chose, before a hold. It reads only and needs no key. It uses the same rules as a hold (`BookingBasket`), so its `online_total` is the `total` a hold accepts until prices or availability change.

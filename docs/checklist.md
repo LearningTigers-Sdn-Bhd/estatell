@@ -39,6 +39,17 @@ Planned on 2026-12-21. Guests see the driving distance to a nearby place in plac
 - [x] `feat(nearby): show walking time for a short walk` — a walk of 20 minutes or less replaces the road distance for guests; staff see both. Needs: the walking time.
 - [ ] Release: set the key on the server, deploy, restart Horizon, then run `php artisan nearby-places:fill-road-distances`.
 
+### Boutique hotel template
+
+Planned on 2026-12-21. The booking API's part of the microsite's `boutique-hotel` template, where a guest enters the whole party once and then adds rooms. One branch, `feat/boutique-booking-api`; merge the items together, and deploy before the microsite branch `feat/boutique-hotel-template`. The template's own items are in that repo's `docs/checklist.md`. Docs: [Party placement](29-booking-engine/02-api.md#party-placement).
+
+- [x] `docs(booking-engine): plan the boutique hotel booking API` — the decisions, the map choice and these items.
+- [ ] `fix(booking-engine): check rooms per booking before payment` — `pricing` and a hold refuse a rate whose `min_rooms` or `max_rooms` does not allow the booking. Today only `AddUnit` checks, after the guest has paid. Docs: [Create a hold](29-booking-engine/03-checkout-and-hold.md#create-a-hold).
+- [ ] `fix(booking-engine): count over-age children as adults in room fit` — `BookingOffers` checks the room's limits with `GuestAges`, as the price already does. It affects every live site. Docs: [Child ages](29-booking-engine/02-api.md#child-ages).
+- [ ] `feat(booking-engine): place a party across the chosen rooms` — `POST properties/{code}/placement`. Needs: both fixes. Docs: [Party placement](29-booking-engine/02-api.md#party-placement).
+- [ ] `feat(booking-engine): send the room limit and adult age` — `rooms_allowed` in the placement answer, and `adults_from_age` in the property content. Needs: the placement.
+- [ ] `feat(booking-engine): send nearby place distances` — `distance_text` on each nearby place, from `PlaceDistance`. Docs: [Road distance](29-booking-engine/06-content-registries.md#road-distance).
+
 ### Channel logos
 
 Planned on 2026-12-21. A platform admin uploads one logo per OTA channel, and OTA booking sources use it unless the property chooses its own badge. One branch, `feat/channel-logos`; merge the items together. Docs: [Channel logo](21-channels/01-connections-and-feature-gate.md#channel-logo), [Booking source badge](12-reservations/11-booking-sources.md#channel-logo).
