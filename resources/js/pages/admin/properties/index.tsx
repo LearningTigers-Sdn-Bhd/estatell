@@ -416,6 +416,7 @@ export default function PropertiesIndex({
 
                     <DataTable
                         columns={tableColumns}
+                        columnAlign={{ roomCount: 'center' }}
                         data={properties.data}
                         getRowId={(row) => String(row.code)}
                         sort={sort}
