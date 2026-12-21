@@ -68,6 +68,16 @@ it('saves the walking time when only a path joins the two', function () {
         ->walk_minutes->toBe(1);
 });
 
+it('keeps the road distance when only the walk gets no answer', function () {
+    $this->place->update(['latitude' => '5.9330000', 'longitude' => '116.0981747']);
+    Http::fake(fn (Request $request) => $request['mode'] === 'walk' ? Http::response([], 429) : Http::response(geoapifyRoute(['distance' => 940, 'time' => 80])));
+
+    expect(fn () => SaveRoadDistanceJob::dispatchSync($this->property->id, $this->place->id))->toThrow(RoadDistanceUnavailable::class)
+        ->and($this->property->nearbyPlaces()->sole()->pivot)
+        ->road_distance_km->toBe('0.94')
+        ->walk_minutes->toBeNull();
+});
+
 it('saves no distance when no road joins the two', function (int $status, array $body) {
     $this->property->nearbyPlaces()->updateExistingPivot($this->place->id, ['road_distance_km' => 9]);
     Http::fake(['api.geoapify.com/*' => Http::response($body, $status)]);
@@ -129,7 +139,7 @@ describe('nearby-places:fill-road-distances', function () {
         $this->property->nearbyPlaces()->attach(NearbyPlace::factory()->create(), ['position' => 2, 'road_distance_km' => 5.82]);
         Property::factory()->create(['latitude' => null, 'longitude' => null])->nearbyPlaces()->attach($this->place, ['position' => 1]);
 
-        $this->artisan('nearby-places:fill-road-distances')->expectsOutputToContain('Queued 1 of 1')->assertSuccessful();
+        $this->artisan('nearby-places:fill-road-distances')->expectsOutputToContain('1 of 1 missing road distances are in the queue.')->assertSuccessful();
 
         expect(Queue::pushed(SaveRoadDistanceJob::class)->map(fn (SaveRoadDistanceJob $job): array => [$job->propertyId, $job->nearbyPlaceId])->all())
             ->toBe([[$this->property->id, $this->place->id]]);
@@ -145,6 +155,15 @@ describe('nearby-places:fill-road-distances', function () {
 
         expect(Queue::pushed(SaveRoadDistanceJob::class)->map(fn (SaveRoadDistanceJob $job): int => (int) now()->diffInSeconds($job->delay))->all())
             ->toBe([0, 0, 1, 1]);
+    });
+
+    it('does not queue a place that already waits when it runs again', function () {
+        Queue::fake();
+
+        $this->artisan('nearby-places:fill-road-distances')->assertSuccessful();
+        $this->artisan('nearby-places:fill-road-distances')->assertSuccessful();
+
+        Queue::assertPushedTimes(SaveRoadDistanceJob::class, 1);
     });
 
     it('asks a place that no road reaches after the places still waiting', function () {

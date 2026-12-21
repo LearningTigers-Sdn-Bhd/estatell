@@ -10,8 +10,9 @@ use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 
 /**
- * Safe to run again: it only takes places with no road distance. A place that no road reaches is asked again each time,
- * after the places that have waited longer. See docs/29-booking-engine/06-content-registries.md#road-distance.
+ * Safe to run again: it only takes places with no road distance, and a place already waiting is not queued twice. A
+ * place that no road reaches is asked again each time, after the places that have waited longer. See
+ * docs/29-booking-engine/06-content-registries.md#road-distance.
  */
 #[Signature('nearby-places:fill-road-distances')]
 #[Description('Queue a road distance lookup for every nearby place that has none')]
@@ -19,9 +20,6 @@ class FillRoadDistancesCommand extends Command
 {
     /** A place takes up to two requests (drive and walk), so this stays below Geoapify's free 3,000 a day. */
     public const int LIMIT = 1200;
-
-    /** Places, so up to 4 requests: below Geoapify's free 5 a second. */
-    public const int PER_SECOND = 2;
 
     public function handle(RoadDistance $roadDistance): int
     {
@@ -43,10 +41,10 @@ class FillRoadDistancesCommand extends Command
         $rows = $missing->limit(self::LIMIT)->get(['property_nearby_places.property_id', 'property_nearby_places.nearby_place_id']);
 
         foreach ($rows as $index => $row) {
-            SaveRoadDistanceJob::dispatch($row->property_id, $row->nearby_place_id)->delay(now()->addSeconds(intdiv($index, self::PER_SECOND)));
+            SaveRoadDistanceJob::dispatch($row->property_id, $row->nearby_place_id)->delay(SaveRoadDistanceJob::startTime($index));
         }
 
-        $this->components->info("Queued {$rows->count()} of {$total} missing road distances.");
+        $this->components->info("{$rows->count()} of {$total} missing road distances are in the queue.");
 
         if ($total > $rows->count()) {
             $this->components->warn('Run this again tomorrow for the rest.');
