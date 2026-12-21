@@ -290,11 +290,15 @@ export function NearbyPlacesSection({
                 </TableCell>
                 <TableCell className="text-right">
                     {row.distance && (
-                        <div className="flex flex-col gap-0.5">
+                        <div className="flex flex-col items-end gap-1">
                             <span className="tabular-nums">{row.distance}</span>
-                            <span className="text-xs text-muted-foreground tabular-nums">
-                                {row.distanceNote}
-                            </span>
+                            <div className="flex justify-end gap-1 tabular-nums">
+                                {row.distanceNotes.map((note) => (
+                                    <Badge key={note} variant="outline">
+                                        {note}
+                                    </Badge>
+                                ))}
+                            </div>
                         </div>
                     )}
                 </TableCell>

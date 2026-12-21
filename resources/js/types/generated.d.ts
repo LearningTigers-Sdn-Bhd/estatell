@@ -713,7 +713,7 @@ id: number,
 name: string,
 googleMapsUrl: string,
 distance: string,
-distanceNote: string,
+distanceNotes: string[],
 distanceKm: number,
 };
 export type NewBookingHoldData = {
@@ -743,7 +743,7 @@ description: string | null,
 googleMapsUrl: string,
 active: boolean,
 distance: string | null,
-distanceNote: string | null,
+distanceNotes: string[],
 distanceKm: number | null,
 distanceKind: App.Enums.PlaceDistanceKind | null,
 };

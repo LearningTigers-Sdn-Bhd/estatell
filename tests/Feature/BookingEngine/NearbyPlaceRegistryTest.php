@@ -306,17 +306,17 @@ describe('owner Nearby places tab', function () {
         $property->nearbyPlaces()->attach($place->id, ['position' => 1]);
 
         $this->actingAs($owner)->get(route('settings.booking-website.nearby-places', $property))
-            ->assertInertia(fn (Assert $page) => $page->where('nearbyPlaces.0.distance', '2.2 km')->where('nearbyPlaces.0.distanceNote', 'Straight line')->where('nearbyPlaces.0.distanceKind', 'straight_line'));
+            ->assertInertia(fn (Assert $page) => $page->where('nearbyPlaces.0.distance', '2.2 km')->where('nearbyPlaces.0.distanceNotes', ['Straight line'])->where('nearbyPlaces.0.distanceKind', 'straight_line'));
 
         $property->nearbyPlaces()->updateExistingPivot($place->id, ['road_distance_km' => 0.04]);
 
         $this->get(route('settings.booking-website.nearby-places', $property))
-            ->assertInertia(fn (Assert $page) => $page->where('nearbyPlaces.0.distance', '0.1 km')->where('nearbyPlaces.0.distanceNote', 'By road')->where('nearbyPlaces.0.distanceKm', 0.04)->where('nearbyPlaces.0.distanceKind', 'road'));
+            ->assertInertia(fn (Assert $page) => $page->where('nearbyPlaces.0.distance', '0.1 km')->where('nearbyPlaces.0.distanceNotes', ['By road'])->where('nearbyPlaces.0.distanceKm', 0.04)->where('nearbyPlaces.0.distanceKind', 'road'));
 
         $property->nearbyPlaces()->updateExistingPivot($place->id, ['road_distance_km' => 0.94, 'walk_minutes' => 9]);
 
         $this->get(route('settings.booking-website.nearby-places', $property))
-            ->assertInertia(fn (Assert $page) => $page->where('nearbyPlaces.0.distance', '0.9 km')->where('nearbyPlaces.0.distanceNote', 'By road · 9 min walk')->where('nearbyPlaces.0.distanceKind', 'walk'));
+            ->assertInertia(fn (Assert $page) => $page->where('nearbyPlaces.0.distance', '0.9 km')->where('nearbyPlaces.0.distanceNotes', ['By road', '9 min walk'])->where('nearbyPlaces.0.distanceKind', 'walk'));
 
         $property->nearbyPlaces()->updateExistingPivot($place->id, ['road_distance_km' => null, 'walk_minutes' => null]);
 
@@ -372,7 +372,7 @@ describe('suggestions', function () {
         expect($suggestions->pluck('name')->all())->toBe(['Nearer', 'Near']);
 
         $this->actingAs($owner)->get(route('settings.booking-website.nearby-places', $property))
-            ->assertInertia(fn (Assert $page) => $page->where('suggestions.0.name', 'Nearer')->where('suggestions.0.distance', '0.1 km')->where('suggestions.0.distanceNote', 'Straight line')->where('suggestions.1.distance', '2.2 km'));
+            ->assertInertia(fn (Assert $page) => $page->where('suggestions.0.name', 'Nearer')->where('suggestions.0.distance', '0.1 km')->where('suggestions.0.distanceNotes', ['Straight line'])->where('suggestions.1.distance', '2.2 km'));
     });
 
     it('caps the list at 10 and is empty without a property location', function () {

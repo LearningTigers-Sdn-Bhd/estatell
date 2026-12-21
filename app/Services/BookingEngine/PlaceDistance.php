@@ -58,15 +58,20 @@ readonly class PlaceDistance
     }
 
     /**
-     * How the km were measured, for staff, who see them beside the km: "By road · 9 min walk" or "Straight line".
+     * The badges staff see beside the km: how the km were measured, then a short walk. "By road" and "9 min walk", or
+     * "Straight line".
+     *
+     * @return list<string>
      */
-    public function staffNote(): string
+    public function staffNotes(): array
     {
-        $measured = $this->hasRoad ? __('By road') : __('Straight line');
+        $notes = [$this->hasRoad ? __('By road') : __('Straight line')];
 
-        return $this->kind === PlaceDistanceKind::Walk
-            ? __(':measured · :minutes min walk', ['measured' => $measured, 'minutes' => $this->walkMinutes])
-            : $measured;
+        if ($this->kind === PlaceDistanceKind::Walk) {
+            $notes[] = __(':minutes min walk', ['minutes' => $this->walkMinutes]);
+        }
+
+        return $notes;
     }
 
     /**

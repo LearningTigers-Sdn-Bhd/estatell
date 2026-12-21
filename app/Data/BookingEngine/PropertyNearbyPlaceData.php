@@ -12,6 +12,9 @@ use Spatie\LaravelData\Data;
  */
 class PropertyNearbyPlaceData extends Data
 {
+    /**
+     * @param  list<string>  $distanceNotes
+     */
     public function __construct(
         public int $id,
         public string $name,
@@ -21,7 +24,7 @@ class PropertyNearbyPlaceData extends Data
         public string $googleMapsUrl,
         public bool $active,
         public ?string $distance,
-        public ?string $distanceNote,
+        public array $distanceNotes,
         public ?float $distanceKm,
         public ?PlaceDistanceKind $distanceKind,
     ) {}
@@ -39,7 +42,7 @@ class PropertyNearbyPlaceData extends Data
             googleMapsUrl: $place->google_maps_url,
             active: (bool) $place->pivot?->active,
             distance: $distance === null ? null : PlaceDistance::km($distance->km),
-            distanceNote: $distance?->staffNote(),
+            distanceNotes: $distance?->staffNotes() ?? [],
             distanceKm: $distance?->km,
             distanceKind: $distance?->kind,
         );
