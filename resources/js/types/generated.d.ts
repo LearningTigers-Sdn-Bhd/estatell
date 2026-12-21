@@ -708,6 +708,11 @@ seoDescription: string | null,
 propertyName: string,
 webAddress: string,
 };
+export type ChosenRoomData = {
+roomTypeId: number,
+ratePlanId: number,
+quantity: number,
+};
 export type NearbyPlaceSuggestionData = {
 id: number,
 name: string,

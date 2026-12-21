@@ -16,6 +16,7 @@ The one API behind the microsite, API only websites and, later, new-wastays. It 
 |                 | `GET /api/booking/v1/properties/{code}/calendar`       | Yes           | Yes      | Yes         |
 |                 | `POST /api/booking/v1/properties/{code}/offers`        | Yes           | Yes      | Yes         |
 |                 | `POST /api/booking/v1/properties/{code}/pricing`       | Yes           | Yes      | Yes         |
+|                 | `POST /api/booking/v1/properties/{code}/placement`     | Yes           | Yes      | Yes         |
 | Checkout        | `POST /api/booking/v1/properties/{code}/holds`         | Yes           | Yes      | Yes         |
 |                 | `POST /api/booking/v1/holds/{token}/payment`           | Yes           | Yes      | Yes         |
 |                 | `GET /api/booking/v1/holds/{token}`                    | Yes           | Yes      | Yes         |
@@ -27,7 +28,7 @@ The one API behind the microsite, API only websites and, later, new-wastays. It 
 
 The marketplace endpoints are built and tested now, and nothing calls them until new-wastays exists. No token has the `booking:search` ability yet.
 
-**Built:** listing, marketplace, microsite, content and search, pricing, holds, `holds/{token}/payment` and manage booking.
+**Built:** listing, marketplace, microsite, content and search, pricing, placement, holds, `holds/{token}/payment` and manage booking.
 
 ## What each returns
 
@@ -40,6 +41,7 @@ The marketplace endpoints are built and tested now, and nothing calls them until
 | `room-types`             | Name, description, photos, amenities, guest limits, how it is sold                                                                                                                                                                                                                                                                                                                                                           |
 | `calendar`               | Lowest one-night price before tax and closed dates for each date, at most 62 days at a time                                                                                                                                                                                                                                                                                                                                  |
 | `pricing`                | Currency, `online_total`, `pay_at_property` and one offer per line. See [Pricing](#pricing)                                                                                                                                                                                                                                                                                                                                  |
+| `placement`              | Who sleeps in each chosen room, who has no room yet, the price so far and one offer per room and rate. See [Party placement](#party-placement)                                                                                                                                                                                                                                                                               |
 | `offers`                 | Room types, public rate plans, rooms left, `pay_online` and `pay_at_property` with tax lines, cancellation terms, or a blocked reason                                                                                                                                                                                                                                                                                        |
 | `holds` (POST)           | Hold token, expiry, online total, amount to pay at the property                                                                                                                                                                                                                                                                                                                                                              |
 | `holds/{token}/payment`  | Curlec `key_id`, `order_id`, `amount` in sen, `currency`, `callback_url`, `timeout` in seconds, and `test_mode` (true when the site takes [test payments](04-payment.md#payment-mode)). Refusals: `hold_not_open`, `return_url_not_allowed`, 404 `property_not_found`, and 503 `payment_unavailable`, which is not stored for replay. An API only client sends `return_url`: see [API only mode](09-api-only-mode.md#access) |
@@ -82,7 +84,7 @@ A child whose age is past the property's last [age group](../02-property/04-age-
 
 ## Party placement
 
-**Planned (2026-12-21).** `POST properties/{code}/placement` places a whole party in the rooms the guest chose, so the guest enters the party once. It reads only, keeps no rooms and needs no key. The microsite's `boutique-hotel` template uses it.
+`POST properties/{code}/placement` places a whole party in the rooms the guest chose, so the guest enters the party once. It reads only, keeps no rooms and needs no key. The microsite's `boutique-hotel` template will use it. `BookingPlacement` answers it, and `PartyPlacement` decides who sleeps where.
 
 | Field                                          | Rule                                                       |
 | ---------------------------------------------- | ---------------------------------------------------------- |
@@ -92,17 +94,22 @@ A child whose age is past the property's last [age group](../02-property/04-age-
 | `rooms.*.room_type_id`, `rooms.*.rate_plan_id` | Required, from an offer                                    |
 | `rooms.*.quantity`                             | Required, 1 or more                                        |
 
-| Answer          | What it holds                                                                                                                       |
-| --------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `lines`         | Who sleeps in each chosen room, in the shape `pricing` and a hold take                                                              |
-| `unplaced`      | The `adults` and `child_ages` with no room yet. Both empty means the guest can continue                                             |
-| `pricing`       | The price of `lines`, as `pricing` answers it. Null with no rooms                                                                   |
-| `offers`        | Each room type and rate, priced for the guests that one more such room would take, with those guests, so a price says who it covers |
-| `rooms_allowed` | The most rooms this booking can have now, from the [open hold limits](03-checkout-and-hold.md#open-hold-limits)                     |
+| Answer          | What it holds                                                                                                                         |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `lines`         | Who sleeps in each chosen room, in the shape `pricing` and a hold take                                                                |
+| `unplaced`      | The `adults` and `child_ages` with no room yet. Both empty, and no `blocked`, means the guest can continue                            |
+| `pricing`       | The price of `lines`, as `pricing` answers it. Null with no rooms, or when `blocked` is set                                           |
+| `blocked`       | Why the chosen rooms cannot be booked as they are, with a `code` and a `message`, or null                                             |
+| `offers`        | Each room type and rate, priced for the guests that one more such room would take, with those `guests`, so a price says who it covers |
+| `rooms_allowed` | **Planned.** The most rooms this booking can have now, from the [open hold limits](03-checkout-and-hold.md#open-hold-limits)          |
 
 - **Every room has a real adult.** A child counted as an adult never sleeps alone, because a line needs `adults` of 1 or more. `ConciergeRoomSets` places guests for the AI assistant and does not check this, so the code cannot be reused as it is.
+- **Order:** one real adult in every room, then the rooms fill in the order they were sent: adults, children who count as adults, and children in the child places. Adding a room can move an adult, so the price of the other rooms can change. `pricing` has the right total.
+- **`blocked` is not a refusal.** A guest who adds rooms one at a time passes through choices that cannot be booked yet, such as 1 room on a rate that needs 5 (`rooms_below_min`). The codes are those of `pricing`. After a change of dates, compare each offer's `rooms_left` with the rooms chosen to name the rooms that are no longer free.
+- **Offers once everyone has a room**, or when no adult is left for another room, show the guests the room would take on its own, so a guest can compare rooms.
+- `rooms_left` does not subtract the rooms chosen in this request.
 - Only the server decides who sleeps where. The client shows it and sends `lines` back in the hold.
-- More rooms than adults refuse, because a room would have no adult.
+- It refuses with 422: `too_many_rooms` (more rooms than adults, so a room would have no adult), `plan_not_available` and `outside_window`.
 - A dorm bed takes one adult and no children, as in `pricing`.
 - `rooms_allowed` is a guide. Another guest's hold can lower it, so the hold still checks and can refuse with `hold_limit_reached`.
 

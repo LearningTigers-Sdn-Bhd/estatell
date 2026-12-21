@@ -49,7 +49,7 @@ class BookingOffers
      */
     public function forStay(Property $property, CarbonImmutable $arrival, CarbonImmutable $departure, int $adults, array $childAges, ?string $nationality): array
     {
-        $plans = $this->plans($property)->get();
+        $plans = $this->plansOnSale($property);
         $nights = $this->availability->nightsForRoomTypes($plans->flatMap(fn (RatePlan $plan) => $plan->roomTypes)->unique('id')->all(), $arrival, $departure);
         $policy = $this->cancellationPolicy($property);
         $context = $this->onlineStayPrice->context($property);
@@ -89,6 +89,16 @@ class BookingOffers
                 ? null
                 : $this->offer($property, $context, $plan, $roomType, $nights[$roomType->id] ?? [], $policy, $arrival, $departure, $line->adults, $line->childAges, $this->partyForLimits($property, $line->adults, $line->childAges), $nationality, oneBedPerLine: true);
         }, $lines);
+    }
+
+    /**
+     * The plans a guest can book online, each with the active room types it sells, in display order.
+     *
+     * @return Collection<int, RatePlan>
+     */
+    public function plansOnSale(Property $property): Collection
+    {
+        return $this->plans($property)->get();
     }
 
     /**
