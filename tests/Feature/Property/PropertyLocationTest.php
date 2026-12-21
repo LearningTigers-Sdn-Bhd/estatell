@@ -1,9 +1,12 @@
 <?php
 
+use App\Jobs\SaveRoadDistanceJob;
+use App\Models\NearbyPlace;
 use App\Models\Property;
 use App\Models\PropertySetting;
 use App\Models\User;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
 use Inertia\Testing\AssertableInertia as Assert;
 
 const SAND_BAY_LINK = 'https://www.google.com/maps/place/Sand+Bay/@4.2105,101.9758,15z';
@@ -100,3 +103,38 @@ test('refuses a link that is not a web address or not Google Maps', function (st
 
     expect($property->refresh()->google_maps_url)->toBeNull();
 })->with(['javascript:alert(1)', 'https://evil.example/maps/place/X/@1,2', 'https://www.google.com/search?q=4.2,101.9']);
+
+test('road distances follow the property location', function (array $input, ?string $distance, int $lookups) {
+    Queue::fake([SaveRoadDistanceJob::class]);
+    ['owner' => $owner, 'property' => $property, 'input' => $profile, 'url' => $url] = locationSetup();
+    $property->forceFill(['google_maps_url' => SAND_BAY_LINK, 'latitude' => 4.2105, 'longitude' => 101.9758])->save();
+    $place = NearbyPlace::factory()->create();
+    $property->nearbyPlaces()->attach($place, ['position' => 1, 'road_distance_km' => 5.82, 'walk_minutes' => 9]);
+    $otherProperty = Property::factory()->create();
+    $otherProperty->nearbyPlaces()->attach($place, ['position' => 1, 'road_distance_km' => 7.5]);
+
+    $this->actingAs($owner)->put($url, [...$profile, ...$input])->assertSessionHasNoErrors();
+
+    expect($property->nearbyPlaces()->sole()->pivot->road_distance_km)->toBe($distance)
+        ->and($property->nearbyPlaces()->sole()->pivot->walk_minutes)->toBe($distance === null ? null : 9)
+        ->and($otherProperty->nearbyPlaces()->sole()->pivot->road_distance_km)->toBe('7.50');
+    Queue::assertPushedTimes(SaveRoadDistanceJob::class, $lookups);
+})->with([
+    'moved: cleared and looked up again' => [['google_maps_url' => 'https://www.google.com/maps/place/Pangkor/@4.2297,100.5535,15z'], null, 1],
+    'removed: cleared only' => [['google_maps_url' => null], null, 0],
+    'another link to the same location: kept' => [['google_maps_url' => 'https://www.google.com/maps/place/Sand+Bay+Resort/@4.2105,101.9758,17z'], '5.82', 0],
+    'only the name changed: kept' => [['google_maps_url' => SAND_BAY_LINK, 'name' => 'New Name'], '5.82', 0],
+]);
+
+test('a move spreads the road distance lookups to stay under the limit per second', function () {
+    Queue::fake([SaveRoadDistanceJob::class]);
+    ['owner' => $owner, 'property' => $property, 'input' => $profile, 'url' => $url] = locationSetup();
+    foreach (NearbyPlace::factory()->count(5)->create() as $index => $place) {
+        $property->nearbyPlaces()->attach($place, ['position' => $index + 1]);
+    }
+
+    $this->actingAs($owner)->put($url, [...$profile, 'google_maps_url' => SAND_BAY_LINK])->assertSessionHasNoErrors();
+
+    expect(Queue::pushed(SaveRoadDistanceJob::class)->map(fn (SaveRoadDistanceJob $job): int => (int) now()->diffInSeconds($job->delay))->all())
+        ->toBe([0, 0, 1, 1, 2]);
+});

@@ -9,7 +9,9 @@ import {
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { EmptyState } from '@/components/pms/empty-state';
+import { DistanceBadge } from '@/components/pms/distance-badge';
 import { NearbyPlaceLinkDialog } from '@/components/pms/nearby-place-link-dialog';
+import { RoadDistanceCredit } from '@/components/pms/road-distance-credit';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -287,8 +289,17 @@ export function NearbyPlacesSection({
                         )}
                     </div>
                 </TableCell>
-                <TableCell className="text-right text-muted-foreground tabular-nums">
-                    {row.distance}
+                <TableCell className="text-right">
+                    {row.distance && (
+                        <div className="flex flex-col items-end gap-1">
+                            <span className="tabular-nums">{row.distance}</span>
+                            <div className="flex justify-end gap-1 tabular-nums">
+                                {row.distanceNotes.map((note) => (
+                                    <DistanceBadge key={note.kind} {...note} />
+                                ))}
+                            </div>
+                        </div>
+                    )}
                 </TableCell>
                 <TableCell>
                     <div className="flex items-center justify-end gap-1">
@@ -359,6 +370,8 @@ export function NearbyPlacesSection({
                 </div>
                 {!readOnly && addButton}
             </div>
+
+            <RoadDistanceCredit places={places} className="pe-3 text-end" />
 
             {places.length === 0 && suggestions.length === 0 ? (
                 <EmptyState

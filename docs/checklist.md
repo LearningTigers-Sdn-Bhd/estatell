@@ -25,6 +25,20 @@ Planned on 2026-11-03. **Live since 2026-11-12** on Estatell's Curlec account, a
 
 - [ ] In the `estatell-docs` repo: write the booking API developer guide — the steps, the demo address, the test token, the test payment details and the page security rules. The **Full guide** button on the API tab links to it. Needs: open the booking engine API on the demo. Docs: [Test mode](29-booking-engine/09-api-only-mode.md#test-mode), [Page security](29-booking-engine/09-api-only-mode.md#page-security).
 
+### Nearby road distance
+
+Planned on 2026-12-21. Guests see the driving distance to a nearby place in place of the straight-line one. One branch, `feat/nearby-road-distance`. Docs: [Road distance](29-booking-engine/06-content-registries.md#road-distance).
+
+- [x] `docs(nearby): plan road distance with Geoapify` — the decision, the accuracy check and these items.
+- [x] `feat(nearby): add road distance to property nearby places` — `property_nearby_places.road_distance_km` and the pivot on the models.
+- [x] `feat(nearby): look up road distance with Geoapify` — the config and `GEOAPIFY_API_KEY`, the service, and the queued job with retries that ignores a result for an old location. Needs: the column.
+- [x] `feat(nearby): refresh road distance when a location changes` — queue the job when an owner adds a place or a suggestion; clear and queue again when the property's coordinates change. Needs: the lookup.
+- [x] `feat(nearby): add command to fill in missing road distances` — `nearby-places:fill-road-distances`, for places properties already have, safe to run again. Needs: the lookup.
+- [x] `feat(nearby): show road distance to guests and staff` — "About 5.8 km by road", or "2.5 km in a straight line", on the guest page and both settings pages, with the credit line. Needs: the lookup.
+- [x] `feat(nearby): look up walking time to close places` — `property_nearby_places.walk_minutes`, for places within 2 km in a straight line. Needs: the lookup.
+- [x] `feat(nearby): show walking time for a short walk` — a walk of 20 minutes or less replaces the road distance for guests; staff see both. Needs: the walking time.
+- [ ] Release: set the key on the server, deploy, restart Horizon, then run `php artisan nearby-places:fill-road-distances`.
+
 ### 18 Front desk
 
 Docs: [Stay View](18-front-desk/03-stay-view.md).
@@ -866,6 +880,11 @@ Topics on hold. Each one needs a planning session and its docs before it gets co
 | `f5358723` | docs(printing): plan document settings and the confirmation letter                   |
 | `9c6348d1` | feat(settings): split document settings into their own pages                         |
 | `76a26184` | feat(booking-summary): choose the document title                                     |
+| `474b7e6c` | docs(nearby): plan road distance with Geoapify                                       |
+| `ce0490a5` | feat(nearby): add road distance to property nearby places                            |
+| `91179f9b` | feat(nearby): look up road distance with Geoapify                                    |
+| `f04165b9` | feat(nearby): refresh road distance when a location changes                          |
+| `6342c0c9` | feat(nearby): add command to fill in missing road distances                          |
 
 Smaller fixes and reverts are in `git log`.
 

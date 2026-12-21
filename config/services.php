@@ -52,6 +52,12 @@ return [
         'webhook_secret' => env('CHANNEX_WEBHOOK_SECRET'),
     ],
 
+    // Road distances to nearby places. Without a key, pages show the direct distance. See docs/29-booking-engine/06-content-registries.md#road-distance.
+    'geoapify' => [
+        'base_url' => env('GEOAPIFY_BASE_URL', 'https://api.geoapify.com/v1'),
+        'api_key' => env('GEOAPIFY_API_KEY'),
+    ],
+
     'bukku' => [
         'base_url' => env('BUKKU_BASE_URL', 'https://api.bukku.my'),
         'staging_url' => env('BUKKU_STAGING_URL', 'https://api.staging.bukku.dev'),

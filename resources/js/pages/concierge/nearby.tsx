@@ -1,7 +1,8 @@
 import { ArrowUpRight, MapPin, Navigation } from 'lucide-react';
 import { GuestFrame } from '@/components/concierge/stay-menu';
+import { DistanceBadge } from '@/components/pms/distance-badge';
 import { EmptyState } from '@/components/pms/empty-state';
-import { Badge } from '@/components/ui/badge';
+import { RoadDistanceCredit } from '@/components/pms/road-distance-credit';
 
 /** The property's recommendations, with direct links to directions. */
 export default function ConciergeNearby({
@@ -59,11 +60,19 @@ export default function ConciergeNearby({
                                                 aria-hidden
                                             />
                                         </span>
-                                        {place.distance && (
-                                            <Badge variant="secondary">
-                                                {place.distance} away
-                                            </Badge>
-                                        )}
+                                        {place.distance &&
+                                            place.distanceKind && (
+                                                <DistanceBadge
+                                                    kind={place.distanceKind}
+                                                    label={place.distance}
+                                                    variant={
+                                                        place.distanceKind ===
+                                                        'straight_line'
+                                                            ? 'outline'
+                                                            : 'secondary'
+                                                    }
+                                                />
+                                            )}
                                     </div>
                                     <div className="flex flex-1 flex-col gap-2">
                                         <h3 className="text-lg font-semibold text-pretty">
@@ -95,6 +104,10 @@ export default function ConciergeNearby({
                             </li>
                         ))}
                     </ul>
+                    <RoadDistanceCredit
+                        places={places}
+                        className="text-center"
+                    />
                 </section>
             )}
         </GuestFrame>
