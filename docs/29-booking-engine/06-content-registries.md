@@ -105,7 +105,7 @@ Read name and coordinates from the link
 
 **Accuracy, checked 2026-12-21.** On six drives in Kota Kinabalu, Geoapify was 2% to 6% below Google Maps' first route. Google picks its route by current traffic, so the two never match exactly. That is why the text says "About".
 
-**To verify before release:** Geoapify confirms in writing that saved distances may be kept. Its homepage says results can be stored, but its terms do not mention it.
+**Keeping saved distances (decided 2026-12-21).** We rely on Geoapify's homepage, which says results can be stored. Its terms do not mention it. We chose not to ask for written confirmation.
 
 Sources: [Geoapify pricing](https://www.geoapify.com/pricing), [Geoapify credits](https://www.geoapify.com/pricing-details), [Geoapify terms](https://www.geoapify.com/terms-and-conditions), [Google Routes policies](https://developers.google.com/maps/documentation/routes/policies).
 

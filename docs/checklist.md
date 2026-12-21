@@ -37,7 +37,7 @@ Planned on 2026-12-21. Guests see the driving distance to a nearby place in plac
 - [x] `feat(nearby): show road distance to guests and staff` — "About 5.8 km by road", or "2.5 km in a straight line", on the guest page and both settings pages, with the credit line. Needs: the lookup.
 - [x] `feat(nearby): look up walking time to close places` — `property_nearby_places.walk_minutes`, for places within 2 km in a straight line. Needs: the lookup.
 - [x] `feat(nearby): show walking time for a short walk` — a walk of 20 minutes or less replaces the road distance for guests; staff see both. Needs: the walking time.
-- [ ] Release: get Geoapify's written OK to keep distances, set the key on the server, deploy, restart Horizon, then run `php artisan nearby-places:fill-road-distances`.
+- [ ] Release: set the key on the server, deploy, restart Horizon, then run `php artisan nearby-places:fill-road-distances`.
 
 ### 18 Front desk
 
