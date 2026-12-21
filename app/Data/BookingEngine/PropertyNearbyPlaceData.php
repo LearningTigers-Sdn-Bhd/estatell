@@ -13,7 +13,7 @@ use Spatie\LaravelData\Data;
 class PropertyNearbyPlaceData extends Data
 {
     /**
-     * @param  list<string>  $distanceNotes
+     * @param  list<PlaceDistanceNoteData>  $distanceNotes
      */
     public function __construct(
         public int $id,

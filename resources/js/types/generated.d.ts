@@ -713,7 +713,7 @@ id: number,
 name: string,
 googleMapsUrl: string,
 distance: string,
-distanceNotes: string[],
+distanceNotes: App.Data.BookingEngine.PlaceDistanceNoteData[],
 distanceKm: number,
 };
 export type NewBookingHoldData = {
@@ -734,6 +734,10 @@ ratePlanId: number,
 adults: number,
 childAges: number[],
 };
+export type PlaceDistanceNoteData = {
+kind: App.Enums.PlaceDistanceKind,
+label: string,
+};
 export type PropertyNearbyPlaceData = {
 id: number,
 name: string,
@@ -743,7 +747,7 @@ description: string | null,
 googleMapsUrl: string,
 active: boolean,
 distance: string | null,
-distanceNotes: string[],
+distanceNotes: App.Data.BookingEngine.PlaceDistanceNoteData[],
 distanceKm: number | null,
 distanceKind: App.Enums.PlaceDistanceKind | null,
 };

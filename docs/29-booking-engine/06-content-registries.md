@@ -98,7 +98,7 @@ Read name and coordinates from the link
 - Tests fake Geoapify. No test calls the real service.
 - **Walking (added 2026-12-21).** A place within 2 km in a straight line also gets `walk_minutes`, from a second request with `mode=walk`. Farther places cost no second request. A place with a path but no road can have a walking time only. Grand Eastern Hotel to ITCC gave 54 minutes, the same as Google Maps.
 - A walk of 20 minutes or less replaces the road distance for guests: "About 9 min walk". The staff table shows the km, with outline badges below: "By road" or "Straight line", then "9 min walk" for a short walk. A longer walk is not offered, because we cannot tell whether it is pleasant, lit or has a pavement.
-- Guest badges: footprints for a walk, a car for a road distance, and a ruler with an outline for a straight line (`PlaceDistanceKind`).
+- Badge icons (`DistanceBadge`): footprints for a walk, a car for a road distance and a ruler for a straight line. Staff badges are all outlined; for guests only the straight line is.
 - Left out: drive times, a manual override, the typed distances in Getting here, and distances on the booking microsite.
 
 **Why Geoapify.** The free plan allows commercial use and gives 3,000 credits a day; a short route costs 1 credit. Google Routes does not allow distance results to be stored, so it would need repeated lookups. Our own OSRM server is more upkeep than this needs.

@@ -2,6 +2,7 @@
 
 namespace App\Services\BookingEngine;
 
+use App\Data\BookingEngine\PlaceDistanceNoteData;
 use App\Enums\PlaceDistanceKind;
 use App\Models\NearbyPlace;
 
@@ -58,20 +59,13 @@ readonly class PlaceDistance
     }
 
     /**
-     * The badges staff see beside the km: how the km were measured, then a short walk. "By road" and "9 min walk", or
-     * "Straight line".
+     * The badges staff see beside the km: "By road" and "9 min walk", or "Straight line".
      *
-     * @return list<string>
+     * @return list<PlaceDistanceNoteData>
      */
     public function staffNotes(): array
     {
-        $notes = [$this->hasRoad ? __('By road') : __('Straight line')];
-
-        if ($this->kind === PlaceDistanceKind::Walk) {
-            $notes[] = __(':minutes min walk', ['minutes' => $this->walkMinutes]);
-        }
-
-        return $notes;
+        return PlaceDistanceNoteData::listFor($this->hasRoad, $this->kind === PlaceDistanceKind::Walk ? $this->walkMinutes : null);
     }
 
     /**

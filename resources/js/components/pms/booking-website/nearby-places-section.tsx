@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { EmptyState } from '@/components/pms/empty-state';
+import { DistanceBadge } from '@/components/pms/distance-badge';
 import { NearbyPlaceLinkDialog } from '@/components/pms/nearby-place-link-dialog';
 import { RoadDistanceCredit } from '@/components/pms/road-distance-credit';
 import { Badge } from '@/components/ui/badge';
@@ -294,9 +295,7 @@ export function NearbyPlacesSection({
                             <span className="tabular-nums">{row.distance}</span>
                             <div className="flex justify-end gap-1 tabular-nums">
                                 {row.distanceNotes.map((note) => (
-                                    <Badge key={note} variant="outline">
-                                        {note}
-                                    </Badge>
+                                    <DistanceBadge key={note.kind} {...note} />
                                 ))}
                             </div>
                         </div>

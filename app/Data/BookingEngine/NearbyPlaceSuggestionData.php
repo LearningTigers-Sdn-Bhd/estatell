@@ -12,7 +12,7 @@ use Spatie\LaravelData\Data;
 class NearbyPlaceSuggestionData extends Data
 {
     /**
-     * @param  list<string>  $distanceNotes
+     * @param  list<PlaceDistanceNoteData>  $distanceNotes
      */
     public function __construct(
         public int $id,
@@ -32,7 +32,7 @@ class NearbyPlaceSuggestionData extends Data
             name: $place->name,
             googleMapsUrl: $place->google_maps_url,
             distance: PlaceDistance::km($distanceKm),
-            distanceNotes: [__('Straight line')],
+            distanceNotes: PlaceDistanceNoteData::listFor(hasRoad: false, walkMinutes: null),
             distanceKm: $distanceKm,
         );
     }
