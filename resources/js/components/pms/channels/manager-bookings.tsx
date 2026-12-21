@@ -144,13 +144,13 @@ export function ManagerBookings({
         column.accessor('channel', {
             header: 'Channel',
             enableSorting: false,
-            cell: (info) => <OtaName name={info.getValue()} />,
-        }),
-        column.accessor('bookingCode', {
-            header: 'Booking no.',
-            enableSorting: false,
             cell: (info) => (
-                <span className="tabular-nums">{info.getValue()}</span>
+                <span className="flex flex-col gap-0.5">
+                    <OtaName name={info.getValue()} />
+                    <span className="text-xs text-muted-foreground tabular-nums">
+                        {info.row.original.bookingCode}
+                    </span>
+                </span>
             ),
         }),
         column.accessor('guest', {
@@ -158,33 +158,22 @@ export function ManagerBookings({
             enableSorting: false,
             cell: (info) => info.getValue() ?? '—',
         }),
-        column.accessor('bookedAt', {
-            header: 'Booked',
-            enableSorting: false,
-            cell: (info) => (
-                <span className="whitespace-nowrap tabular-nums">
-                    {fullTime(info.getValue())}
-                </span>
-            ),
-        }),
         column.accessor('arrival', {
             header: 'Stay',
             enableSorting: false,
             cell: (info) => (
-                <span className="tabular-nums">
-                    {info.row.original.arrival
-                        ? formatDate(info.row.original.arrival)
-                        : '—'}
-                    {info.row.original.departure &&
-                        ` – ${formatDate(info.row.original.departure)}`}
+                <span className="flex flex-col gap-0.5">
+                    <span className="tabular-nums">
+                        {info.row.original.arrival
+                            ? formatDate(info.row.original.arrival)
+                            : '—'}
+                        {info.row.original.departure &&
+                            ` – ${formatDate(info.row.original.departure)}`}
+                    </span>
+                    <span className="text-xs whitespace-nowrap text-muted-foreground tabular-nums">
+                        Booked on: {fullTime(info.row.original.bookedAt)}
+                    </span>
                 </span>
-            ),
-        }),
-        column.accessor('amount', {
-            header: 'Total',
-            enableSorting: false,
-            cell: (info) => (
-                <span className="tabular-nums">{money(info.row.original)}</span>
             ),
         }),
         column.accessor('reservationReference', {
@@ -192,6 +181,13 @@ export function ManagerBookings({
             enableSorting: false,
             cell: (info) => (
                 <span className="tabular-nums">{info.getValue() ?? '—'}</span>
+            ),
+        }),
+        column.accessor('amount', {
+            header: 'Total',
+            enableSorting: false,
+            cell: (info) => (
+                <span className="tabular-nums">{money(info.row.original)}</span>
             ),
         }),
     ];
