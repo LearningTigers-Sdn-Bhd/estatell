@@ -40,6 +40,22 @@ type Props = {
     /** Closes this Dialog and asks the page to confirm the delete, so only one overlay is open at a time. */
 };
 
+/**
+ * The logo of the chosen OTA channel, or null when the source has no real channel. The row knows its own channel, which
+ * may be turned off and so missing from the options.
+ */
+function channelLogoOf(
+    source: Source | null,
+    channel: Channel | undefined,
+    channelId: string,
+): { url: string | null } | null {
+    if (source && String(source.otaChannelId) === channelId) {
+        return source.canUseChannelLogo ? { url: source.channelLogoUrl } : null;
+    }
+
+    return channel && !channel.isOther ? { url: channel.logoUrl } : null;
+}
+
 function BookingSourceForm({
     open,
     onOpenChange,
@@ -65,8 +81,14 @@ function BookingSourceForm({
     const [plainMode, setPlainMode] = useState<'icon' | 'letters'>(
         source && !source.badge.icon ? 'letters' : 'icon',
     );
-    const [logoMode, setLogoMode] = useState(!!source?.badge.logoUrl);
-    const mode: BadgeMode = logoMode ? 'logo' : plainMode;
+    /** What covers the icon or the letters. A new source starts with its channel's logo, once it has a real channel. */
+    const [cover, setCover] = useState<'channel' | 'logo' | null>(
+        source === null || source.usesChannelLogo
+            ? 'channel'
+            : source.logoOriginalUrl
+              ? 'logo'
+              : null,
+    );
     const savedLogoUrl = source?.logoOriginalUrl ?? null;
     const logo = useLogoCropStep({
         savedUrl: savedLogoUrl,
@@ -83,6 +105,15 @@ function BookingSourceForm({
     );
     const isOtherChannel = source === null && !!channel?.isOther;
     const isOta = form.data.type === 'ota';
+    const channelLogo = isOta
+        ? channelLogoOf(source, channel, form.data.ota_channel_id)
+        : null;
+    const mode: BadgeMode =
+        cover === 'logo'
+            ? 'logo'
+            : cover === 'channel' && channelLogo
+              ? 'channel'
+              : plainMode;
     const previewName =
         (isOtherChannel ? form.data.channel_name : form.data.name).trim() ||
         'New booking source';
@@ -125,18 +156,19 @@ function BookingSourceForm({
         form.transform((data) => ({
             ...data,
             badge_icon: plainMode === 'icon' ? data.badge_icon : null,
+            uses_channel_logo: mode === 'channel',
             // A logo can hide an empty letter, so it falls back to "O", as the server does for a name with no letter.
             badge_letters:
                 plainMode === 'letters'
-                    ? data.badge_letters || (logoMode ? 'O' : '')
+                    ? data.badge_letters || (mode === 'letters' ? '' : 'O')
                     : null,
-            badge_logo: logoMode ? data.badge_logo : null,
+            badge_logo: mode === 'logo' ? data.badge_logo : null,
             // PHP reads an uploaded file only from a POST, so an edit is a POST that Laravel handles as a PUT.
             ...(source && {
                 _method: 'put',
                 remove_badge_logo:
                     savedLogoUrl !== null &&
-                    (!logoMode || logo.logoUrl === null),
+                    (mode !== 'logo' || logo.logoUrl === null),
             }),
         }));
 
@@ -396,14 +428,14 @@ function BookingSourceForm({
                     <BookingSourceBadgeFields
                         mode={mode}
                         onModeChange={(next) => {
-                            if (next === 'logo') {
-                                setLogoMode(true);
+                            if (next === 'logo' || next === 'channel') {
+                                setCover(next);
 
                                 return;
                             }
 
                             setBadgeTouched(true);
-                            setLogoMode(false);
+                            setCover(null);
                             setPlainMode(next);
                         }}
                         icon={form.data.badge_icon}
@@ -429,6 +461,8 @@ function BookingSourceForm({
                         }}
                         icons={icons}
                         colors={colors}
+                        channelLogo={channelLogo}
+                        plainMode={plainMode}
                         logoInput={
                             <>
                                 {/* Field stretches its direct children to full width, so the tile sits in a div to stay square. */}
@@ -467,7 +501,12 @@ function BookingSourceForm({
                                         ? form.data.badge_letters
                                         : null,
                                 color: form.data.badge_color,
-                                logoUrl: logoMode ? logo.logoUrl : null,
+                                logoUrl:
+                                    mode === 'logo'
+                                        ? logo.logoUrl
+                                        : mode === 'channel'
+                                          ? (channelLogo?.url ?? null)
+                                          : null,
                             }}
                         />
                         <span className="text-sm">{previewName}</span>

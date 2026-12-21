@@ -21,6 +21,10 @@ class BookingSourceRowData extends Data
         public int $usedCount,
         public int $openCount = 0,
         public ?string $logoOriginalUrl = null,
+        /** On a real OTA channel, so the badge can be the channel's logo. */
+        public bool $canUseChannelLogo = false,
+        public bool $usesChannelLogo = false,
+        public ?string $channelLogoUrl = null,
     ) {}
 
     /**
@@ -39,6 +43,9 @@ class BookingSourceRowData extends Data
             usedCount: $usedCount,
             openCount: $openCount,
             logoOriginalUrl: $source->logoOriginalUrl(),
+            canUseChannelLogo: $source->otaChannel !== null && ! $source->otaChannel->is_other,
+            usesChannelLogo: $source->uses_channel_logo,
+            channelLogoUrl: $source->otaChannel?->logoUrl(),
         );
     }
 }

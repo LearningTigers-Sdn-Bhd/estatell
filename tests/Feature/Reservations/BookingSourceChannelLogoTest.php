@@ -142,6 +142,41 @@ test('the reservations list, reservation page, settings and stay view show the c
     expect($stays[0]->source->logoUrl)->toBe($url);
 });
 
+test('the Dialog data says which sources can use a channel logo, also on a channel that is off', function () {
+    ($this->source)(['sort_order' => 1]);
+    ($this->source)(['sort_order' => 2, 'name' => 'Traveloka'], $this->other);
+    $this->agoda->update(['is_active' => false]);
+    $url = $this->agoda->logoUrl();
+
+    $this->actingAs($this->owner)->get(route('settings.booking-sources.index', $this->property->code))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('sources.0.canUseChannelLogo', true)
+            ->where('sources.0.usesChannelLogo', true)
+            ->where('sources.0.channelLogoUrl', $url)
+            ->where('sources.1.canUseChannelLogo', false)
+            ->where('sources.1.usesChannelLogo', false)
+            ->has('channels', 1));
+
+    $this->agoda->update(['is_active' => true]);
+    $this->get(route('settings.booking-sources.index', $this->property->code))
+        ->assertInertia(fn (Assert $page) => $page->where('channels', fn ($channels): bool => $channels->firstWhere('code', 'agoda')['logoUrl'] === $url));
+});
+
+test('staff override the channel logo with letters in the Dialog, and go back to it', function () {
+    $source = ($this->source)();
+    $save = fn (string $uses) => $this->actingAs($this->owner)
+        ->post(route('settings.booking-sources.update', [$this->property->code, $source]), [
+            '_method' => 'put', 'name' => 'Agoda', 'type' => 'ota', 'ota_channel_id' => $this->agoda->id, 'is_active' => '1',
+            'badge_icon' => null, 'badge_letters' => 'AG', 'badge_color' => 'red', 'uses_channel_logo' => $uses,
+        ])->assertSessionHasNoErrors();
+
+    $save('0');
+    expect($source->refresh()->logoUrl())->toBeNull()->and($source->badge_letters)->toBe('AG');
+
+    $save('1');
+    expect($source->refresh()->logoUrl())->toBe($this->agoda->logoUrl());
+});
+
 test('channel logos add no query per source', function () {
     ($this->source)();
     BookingSource::factory()->for(Property::factory())->ota($this->agoda)->create();

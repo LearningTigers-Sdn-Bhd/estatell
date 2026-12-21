@@ -43,6 +43,7 @@ class BookingSourceController extends Controller
                 ->all(),
             'types' => BookingSourceType::options(),
             'channels' => OtaChannel::query()
+                ->with('media')
                 ->active()
                 ->orderBy('sort_order')
                 ->orderBy('name')
