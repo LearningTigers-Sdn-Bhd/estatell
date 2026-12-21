@@ -128,7 +128,7 @@ test('renaming a plan, adding a room type or a plan, and linking a plan each sch
     $ratePlan->update(['name' => 'Standard rate']);
     expect($pushed() - $before)->toBe(1);
 
-    $ratePlan->update(['description' => 'A plain edit that Channex does not show.']);
+    $ratePlan->update(['description' => 'A plain edit that the Channel Manager does not show.']);
     expect($pushed() - $before)->toBe(1);
 
     $suite = channelRoomType($property, 'Suite');

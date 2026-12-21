@@ -3,6 +3,7 @@
 namespace App\Actions\Channels;
 
 use App\Enums\AriChangeKind;
+use App\Enums\ChannelAlertEvent;
 use App\Enums\ChannelPropertyStatus;
 use App\Models\ChannelAriChange;
 use App\Models\ChannelProperty;
@@ -20,17 +21,22 @@ use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 class FlushChannelAri
 {
     /** The longest wait after repeated failures, in seconds. */
     public const MAX_BACKOFF = 900;
 
+    /** The error type of the alert for a refused update, before the status. A full run that goes through closes it. */
+    private const REFUSED = 'refused_';
+
     public function __construct(
         private ChannelAriWindow $window,
         private ChannelAriValues $values,
         private ChannelAriRanges $ranges,
         private ChannelDriverManager $drivers,
+        private RecordChannelAlert $recordChannelAlert,
     ) {}
 
     /**
@@ -41,7 +47,7 @@ class FlushChannelAri
      *
      * Returns the seconds to wait before trying again when Channex cannot take a call now. The changes it could not
      * send stay waiting, the property is paused for that time and the wait grows with each failure. A refusal keeps
-     * its error on the changes, which then wait for a retry or a full run. Returns null when nothing is left to wait for.
+     * its error on the changes, which then wait for a retry or a full run, and opens an alert. Returns null when nothing is left to wait for.
      */
     public function __invoke(ChannelProperty $channelProperty, bool $full = false): ?int
     {
@@ -85,8 +91,9 @@ class FlushChannelAri
             }
         }
 
-        if ($retryAfter === null && $full) {
+        if ($retryAfter === null && $full && ! ChannelAriChange::query()->whereKey($changes->pluck('id')->all())->whereNotNull('last_error')->exists()) {
             $channelProperty->update(['full_synced_at' => now()]);
+            $channelProperty->alerts()->open()->where('event', ChannelAlertEvent::RateError)->where('payload->error_type', 'like', self::REFUSED.'%')->update(['resolved_at' => now()]);
         }
 
         return $retryAfter;
@@ -139,6 +146,10 @@ class FlushChannelAri
         $message = $exception->errors === [] ? $exception->getMessage() : $exception->getMessage().' '.json_encode($exception->errors, JSON_UNESCAPED_UNICODE);
         ChannelAriChange::query()->whereKey($changes->pluck('id')->all())->update(['attempts' => DB::raw('attempts + 1'), 'last_error' => $message]);
         $channelProperty->update(['last_error' => $message]);
+        ($this->recordChannelAlert)($channelProperty, ChannelAlertEvent::RateError, [
+            'error_type' => self::REFUSED.$exception->status,
+            'message' => __('The Channel Manager refused an update: :message', ['message' => Str::limit($message, 300)]),
+        ]);
     }
 
     /**

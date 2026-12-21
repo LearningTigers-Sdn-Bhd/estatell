@@ -2,10 +2,12 @@
 
 use App\Actions\Channels\IngestChannelBooking;
 use App\Actions\Channels\StoreChannelRevision;
+use App\Enums\ChannelAlertEvent;
 use App\Enums\ChargingUnit;
 use App\Enums\ReservationStatus;
 use App\Enums\SystemTransactionCode;
 use App\Enums\UnitStatus;
+use App\Models\ChannelAlert;
 use App\Models\ChannelBookingRevision;
 use App\Models\ChannelConnection;
 use App\Models\ChargeItem;
@@ -20,6 +22,7 @@ use App\Models\TransactionCode;
 use App\Models\UnitAddOn;
 use App\Notifications\ChannelBookingCancelled;
 use App\Notifications\ChannelBookingReceived;
+use App\Notifications\ConnectionProblemNotification;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Spatie\Activitylog\Models\Activity;
@@ -73,6 +76,35 @@ test('a booking is matched to its channel by name, or by Channex code when the n
     'the code in another case, after a rename' => ['bookingcom', 'BDC Partners', 'booking_com'],
     'neither' => ['Traveloka', 'Booking.com', 'other'],
 ]);
+
+test('a new booking keeps the OTA commission and arrival time, and lists its add-ons in the notes without charging them', function () {
+    $setup = channelBookingSetup();
+    fakeChannexAck();
+
+    ingest($setup, [
+        'ota_commission' => '27.80',
+        'arrival_hour' => '9:30',
+        'services' => [['type' => 'Breakfast', 'name' => 'Breakfast', 'persons' => 2, 'nights' => 1, 'price_mode' => 'Per person per night', 'price_per_unit' => '10.00', 'total_price' => '20.00']],
+    ]);
+
+    $reservation = Reservation::query()->with('units.addOns')->sole();
+    expect($reservation->ota_commission)->toBe('27.80')
+        ->and($reservation->units[0]->arrival_time)->toStartWith('09:30')
+        ->and($reservation->notes)->toContain('Add-ons booked on Booking.com: Breakfast (2 persons, 1 night) MYR 20.00')
+        ->and($reservation->units[0]->addOns)->toBeEmpty();
+});
+
+test('a modified booking updates the OTA commission, and a booking without one keeps none', function () {
+    $setup = channelBookingSetup();
+    fakeChannexAck();
+    ingest($setup);
+    expect(Reservation::query()->sole()->ota_commission)->toBeNull();
+
+    ingest($setup, ['status' => 'modified', 'ota_commission' => '30.98']);
+
+    expect(Reservation::query()->sole()->ota_commission)->toBe('30.98')
+        ->and(Activity::query()->where('event', 'reservation.ota_commission_updated')->count())->toBe(1);
+});
 
 test('one booking with two rooms is one reservation with two units', function () {
     $setup = channelBookingSetup();
@@ -605,4 +637,78 @@ test('an OTA child with no age pays the child price of the jetty fee, and an inf
         ->and($unit->childAges()->orderBy('age')->pluck('age')->all())->toBe([0, 5]);
     expect(UnitAddOn::query()->orderBy('id')->get()->map(fn (UnitAddOn $addOn): array => [$addOn->property_age_group_id, $addOn->quantity, $addOn->unit_amount])->all())
         ->toBe([[null, 2, '10.00'], [$child->id, 1, '5.00']]);
+});
+
+test('a cancellation of a booking estatell does not have is accepted and staff are asked to check', function () {
+    $setup = channelBookingSetup();
+    fakeChannexAck();
+    Notification::fake();
+
+    [$revision, $result] = ingest($setup, ['status' => 'cancelled']);
+
+    expect($result->ok)->toBeTrue()
+        ->and($revision->refresh()->acknowledged_at)->not->toBeNull()
+        ->and($revision->error)->toBeNull()
+        ->and(ChannelAlert::query()->sole()->event)->toBe(ChannelAlertEvent::CancellationNotApplied)
+        ->and(ChannelAlert::query()->sole()->payload['message'])->toContain('BDC-9996013801');
+    Notification::assertSentTo($setup['user'], ConnectionProblemNotification::class);
+});
+
+test('a cancellation of a checked-in guest leaves the stay and asks staff to check', function () {
+    $setup = channelBookingSetup();
+    fakeChannexAck();
+    ingest($setup);
+    Reservation::query()->sole()->units()->sole()->forceFill(['status' => UnitStatus::CheckedIn, 'checked_in_at' => now()])->save();
+    Notification::fake();
+
+    [, $result] = ingest($setup, ['status' => 'cancelled', 'amount' => '100.00']);
+
+    expect($result->ok)->toBeTrue()
+        ->and(Reservation::query()->sole()->units()->sole()->status)->toBe(UnitStatus::CheckedIn)
+        ->and(ChannelAlert::query()->sole()->payload['message'])->toContain('checked in')->toContain('MYR 100.00');
+    Notification::assertSentTo($setup['user'], ConnectionProblemNotification::class);
+    Notification::assertNotSentTo($setup['user'], ChannelBookingCancelled::class);
+});
+
+test('a booking that could not be saved and was then cancelled is never saved by a retry', function () {
+    $setup = channelBookingSetup();
+    fakeChannexAck();
+    [$new] = ingest($setup, ['currency' => 'USD']);
+    expect($new->refresh()->error)->not->toBeNull();
+    ingest($setup, ['status' => 'cancelled']);
+    $new->update(['payload' => [...$new->payload, 'currency' => 'MYR']]);
+
+    app(IngestChannelBooking::class)($new->refresh());
+
+    expect(Reservation::query()->count())->toBe(0)
+        ->and($new->refresh()->acknowledged_at)->not->toBeNull();
+});
+
+test('a booking that names the OTA by its adapter code goes to that OTA\'s own source', function (string $otaName) {
+    $setup = channelBookingSetup();
+    fakeChannexAck();
+    $tripCom = OtaChannel::factory()->create(['code' => 'trip_com', 'name' => 'Trip.com', 'channex_code' => 'CTrip']);
+
+    ingest($setup, ['ota_name' => $otaName]);
+
+    $source = Reservation::query()->sole()->bookingSource;
+    expect($source->name)->toBe('Trip.com')->and($source->ota_channel_id)->toBe($tripCom->id);
+})->with(['the code' => 'CTrip', 'our name' => 'Trip.com', 'another case' => 'ctrip']);
+
+test('a saved booking keeps its source when a later change names the OTA by its code', function () {
+    $setup = channelBookingSetup();
+    fakeChannexAck();
+    ingest($setup, ['ota_name' => 'CTrip']);
+    $saved = Reservation::query()->sole();
+    OtaChannel::factory()->create(['code' => 'trip_com', 'name' => 'Trip.com', 'channex_code' => 'CTrip']);
+
+    [, $result] = ingest($setup, ['ota_name' => 'CTrip', 'status' => 'modified', 'notes' => 'Late arrival']);
+    [, $cancelled] = ingest($setup, ['ota_name' => 'CTrip', 'status' => 'cancelled']);
+
+    $reservation = Reservation::query()->sole();
+    expect($result->ok)->toBeTrue()->and($cancelled->ok)->toBeTrue()
+        ->and($reservation->id)->toBe($saved->id)
+        ->and($reservation->status)->toBe(ReservationStatus::Cancelled)
+        ->and($reservation->booking_source_id)->toBe($saved->booking_source_id)
+        ->and($reservation->bookingSource->name)->toBe('CTrip');
 });

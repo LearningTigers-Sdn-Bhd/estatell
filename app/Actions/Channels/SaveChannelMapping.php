@@ -24,7 +24,8 @@ class SaveChannelMapping
      * Replace the connection's mapping at Channex and here. The OTA's rooms and rates are read again, so a line that names
      * a room or rate the OTA does not have is refused. Where the adapter needs a primary occupancy, each OTA room and rate
      * gets exactly one: the flagged line with the highest occupancy, or the highest occupancy when none is flagged.
-     * Nothing is saved here unless Channex accepted the mapping.
+     * Nothing is saved here unless Channex accepted the mapping. Settings and price rules set by hand at Channex are read
+     * first and sent back, because the update replaces them all.
      *
      * `occupancy` is the OTA line's guest count. A plan sold per room takes any; a plan sold per person takes only a count it
      * has.
@@ -59,10 +60,11 @@ class SaveChannelMapping
 
         try {
             $adapter = $driver->adapter((string) $connection->otaChannel->channex_code);
+            $current = $driver->channel((string) $connection->external_channel_id);
         } catch (ChannexRetryLater) {
-            return ChannelActionResult::failedForNow(__('Channex is busy or not reachable. Try again in a minute.'));
+            return ChannelActionResult::failedForNow(__('The Channel Manager is busy or not reachable. Try again in a minute.'));
         } catch (ChannexRequestFailed) {
-            return ChannelActionResult::failed(__('Channex did not describe :channel. Try again in a minute.', ['channel' => $connection->otaChannel->name]));
+            return ChannelActionResult::failed(__('The Channel Manager did not describe :channel or its connection. Try again in a minute.', ['channel' => $connection->otaChannel->name]));
         }
 
         $resolved = [];
@@ -97,15 +99,15 @@ class SaveChannelMapping
             "{$connection->otaChannel->name} - {$connection->channelProperty->property->name}",
             (string) config('services.channex.group_id'),
             $connection->channelProperty->external_property_id,
-            $connection->settings,
-        ), 'rate_plans' => $entries];
+            [...$current['settings'] ?? [], ...$connection->settings, ...$connection->secrets ?? []],
+        ), 'rate_plans' => $this->keepRules($entries, $current['rate_plans'] ?? [])];
 
         try {
             $driver->updateChannel((string) $connection->external_channel_id, $payload);
         } catch (ChannexRetryLater) {
-            return ChannelActionResult::failedForNow(__('Channex is busy or not reachable. Try again in a minute.'));
+            return ChannelActionResult::failedForNow(__('The Channel Manager is busy or not reachable. Try again in a minute.'));
         } catch (ChannexRequestFailed) {
-            return ChannelActionResult::failed(__('Channex refused the mapping. Check that each OTA rate takes the occupancy you chose.'));
+            return ChannelActionResult::failed(__('The Channel Manager refused the mapping. Check that each OTA rate takes the occupancy you chose.'));
         }
 
         DB::transaction(function () use ($connection, $resolved, $primaries, $usesPrimary): void {
@@ -137,6 +139,30 @@ class SaveChannelMapping
             ->log('OTA mapping saved');
 
         return ChannelActionResult::ok(trans_choice(':count line mapped for :channel.|:count lines mapped for :channel.', count($resolved), ['channel' => $connection->otaChannel->name]));
+    }
+
+    /**
+     * Carry over the `derived_option` (a price or stay rule set by hand at Channex) of a mapping that stays: the same
+     * plan on the same OTA room, rate and guest count. Channex replaces the whole mapping set, so it would be lost.
+     *
+     * @param  list<array{rate_plan_id: string, settings: array<string, mixed>}>  $entries
+     * @param  list<array<string, mixed>>  $current
+     * @return list<array<string, mixed>>
+     */
+    private function keepRules(array $entries, array $current): array
+    {
+        $key = fn (array $mapping): string => implode('|', [$mapping['rate_plan_id'] ?? '', $mapping['settings']['room_type_code'] ?? '', $mapping['settings']['rate_plan_code'] ?? '', $mapping['settings']['occupancy'] ?? '']);
+        $rules = [];
+
+        foreach ($current as $mapping) {
+            if (! empty($mapping['settings']['derived_option'])) {
+                $rules[$key($mapping)] = $mapping['settings']['derived_option'];
+            }
+        }
+
+        return array_map(fn (array $entry): array => isset($rules[$key($entry)])
+            ? [...$entry, 'settings' => [...$entry['settings'], 'derived_option' => $rules[$key($entry)]]]
+            : $entry, $entries);
     }
 
     /**

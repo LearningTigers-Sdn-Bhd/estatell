@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\PropertyProduct;
 use App\Enums\PropertyStatus;
 use App\Enums\PropertyType;
 use App\Enums\TransportMode;
@@ -37,6 +38,7 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
  * @property string $name
  * @property PropertyType|null $type
  * @property PropertyStatus $status
+ * @property PropertyProduct $product
  * @property string|null $address_line1
  * @property string|null $address_line2
  * @property string|null $city
@@ -69,7 +71,7 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
  * @property-read int $rooms_count Set by withCount('rooms').
  */
 #[Fillable([
-    'name', 'type', 'status',
+    'name', 'type', 'status', 'product',
     'address_line1', 'address_line2', 'city', 'state_code', 'postal_code', 'country_code',
     'contact_email', 'contact_phone', 'legal_name', 'registration_number', 'tin', 'msic_code', 'business_description', 'about',
     'onboarding_started_at', 'went_live_at', 'suspended_at', 'suspended_from_status',
@@ -81,6 +83,9 @@ class Property extends Model implements FeatureScopeSerializeable, HasMedia
     use HasFactory, HasFeatures, InteractsWithMedia;
 
     public const string LOGO = 'logo';
+
+    /** @var array<string, mixed> */
+    protected $attributes = ['product' => 'full_pms'];
 
     /**
      * The logo prints on PDFs. PNG or JPEG only: dompdf draws SVG poorly. New files go to the disk chosen in platform
@@ -173,6 +178,7 @@ class Property extends Model implements FeatureScopeSerializeable, HasMedia
         return [
             'type' => PropertyType::class,
             'status' => PropertyStatus::class,
+            'product' => PropertyProduct::class,
             'onboarding_started_at' => 'datetime',
             'onboarding_last_activity_at' => 'datetime',
             'onboarding_reminder_stage' => 'integer',

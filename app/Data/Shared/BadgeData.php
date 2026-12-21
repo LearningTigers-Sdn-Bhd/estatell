@@ -18,6 +18,7 @@ use App\Enums\BookingChangeKind;
 use App\Enums\BookingEngineMode;
 use App\Enums\ChannelAlertEvent;
 use App\Enums\ChannelConnectionStatus;
+use App\Enums\ChannelOwnerStatus;
 use App\Enums\ChannelPropertyStatus;
 use App\Enums\ChannelSupport;
 use App\Enums\ChargeStatus;
@@ -220,6 +221,11 @@ class BadgeData extends Data
     }
 
     public static function fromChannelConnectionStatus(ChannelConnectionStatus $status): self
+    {
+        return new self($status->value, $status->label(), $status->tone());
+    }
+
+    public static function fromChannelOwnerStatus(ChannelOwnerStatus $status): self
     {
         return new self($status->value, $status->label(), $status->tone());
     }

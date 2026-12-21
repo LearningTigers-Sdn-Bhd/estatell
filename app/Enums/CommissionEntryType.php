@@ -14,6 +14,7 @@ enum CommissionEntryType: string
     case Commission = 'commission';
     case Adjustment = 'adjustment';
     case CarriedForward = 'carried_forward';
+    case PlanFee = 'plan_fee';
 
     public function label(): string
     {
@@ -24,6 +25,7 @@ enum CommissionEntryType: string
             self::Commission => __('Commission'),
             self::Adjustment => __('Adjustment'),
             self::CarriedForward => __('Carried forward'),
+            self::PlanFee => __('Plan fee'),
         };
     }
 
@@ -32,7 +34,7 @@ enum CommissionEntryType: string
         return match ($this) {
             self::Collected => Tone::Success,
             self::Refunded, self::RefundFee => Tone::Warning,
-            self::Commission => Tone::Info,
+            self::Commission, self::PlanFee => Tone::Info,
             self::Adjustment, self::CarriedForward => Tone::Neutral,
         };
     }

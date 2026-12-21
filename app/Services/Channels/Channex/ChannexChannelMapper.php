@@ -37,6 +37,17 @@ class ChannexChannelMapper
     }
 
     /**
+     * The params that hold a key or password of the OTA.
+     *
+     * @param  array<string, mixed>  $adapter
+     * @return list<string>
+     */
+    public function secretNames(array $adapter): array
+    {
+        return array_keys(array_filter($adapter['params'] ?? [], fn (array $param): bool => ($param['type'] ?? null) === 'password'));
+    }
+
+    /**
      * The body of `POST /channels`. The channel starts disabled with no rate mapping.
      *
      * @param  array<string, mixed>  $settings
@@ -66,8 +77,8 @@ class ChannexChannelMapper
 
         return match ($param['type'] ?? 'string') {
             'boolean' => filter_var($value, FILTER_VALIDATE_BOOLEAN),
-            'integer' => is_numeric($value) ? (int) $value : null,
-            'select' => in_array($value, $param['options'] ?? [], true) ? $value : ($param['default'] ?? null),
+            'integer', 'number' => is_numeric($value) ? (int) $value : null,
+            'select', 'switch' => in_array($value, $param['options'] ?? [], true) ? $value : ($param['default'] ?? null),
             default => trim((string) $value) === '' ? null : trim((string) $value),
         };
     }

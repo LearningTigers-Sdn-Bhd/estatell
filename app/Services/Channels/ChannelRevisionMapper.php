@@ -47,7 +47,9 @@ class ChannelRevisionMapper
             ->get()
             ->keyBy('external_rate_plan_id');
 
-        return array_map(function (array $room, int $index) use ($mappings, $fallbacks, $channelName): NewUnitData {
+        $arrivalTime = $this->arrivalTime($payload);
+
+        return array_map(function (array $room, int $index) use ($mappings, $fallbacks, $channelName, $arrivalTime): NewUnitData {
             if (empty($room['room_type_id'])) {
                 throw new ChannelRevisionRefused(__('Room :number is not mapped to a room type on the channel.', ['number' => $index + 1]));
             }
@@ -77,6 +79,7 @@ class ChannelRevisionMapper
                 childAges: $isBed ? [] : $childAges,
                 overrideTotal: number_format((float) ($room['amount'] ?? 0), 2, '.', ''),
                 overrideReason: __('Booked on :channel', ['channel' => $channelName]),
+                arrivalTime: $arrivalTime,
             );
         }, $rooms, array_keys($rooms));
     }
@@ -230,6 +233,141 @@ class ChannelRevisionMapper
     }
 
     /**
+     * The commission the OTA charges on the booking (`ota_commission`, sent by Booking.com and Airbnb), or null when the
+     * OTA sends none or 0.
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    public function otaCommission(array $payload): ?string
+    {
+        $commission = $this->money($payload['ota_commission'] ?? null);
+
+        return $commission !== null && BigDecimal::of($commission)->isPositive() ? $commission : null;
+    }
+
+    /**
+     * The guest's arrival time (`arrival_hour`) as `H:i`, or null when the OTA sends none or it does not read as a time.
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    public function arrivalTime(array $payload): ?string
+    {
+        $hour = $payload['arrival_hour'] ?? null;
+
+        if (! is_string($hour) || preg_match('/^([01]?\d|2[0-3]):([0-5]\d)/', trim($hour), $match) !== 1) {
+            return null;
+        }
+
+        return sprintf('%02d:%s', (int) $match[1], $match[2]);
+    }
+
+    /**
+     * The add-ons the guest booked with the OTA (breakfast, parking), for the booking and for each room: name, how
+     * many and the total. They are only shown: the OTA's amount already carries them, so nothing is charged.
+     *
+     * @param  array<string, mixed>  $payload
+     * @return list<array{name: string, persons: int|null, nights: int|null, total: string|null}>
+     */
+    public function services(array $payload): array
+    {
+        $rooms = is_array($payload['rooms'] ?? null) ? array_filter($payload['rooms'], is_array(...)) : [];
+        $lists = [$payload['services'] ?? null, ...array_map(fn (array $room): mixed => $room['services'] ?? null, $rooms)];
+        $services = [];
+
+        foreach ($lists as $list) {
+            foreach (is_array($list) ? array_filter($list, is_array(...)) : [] as $service) {
+                $name = trim((string) ($service['name'] ?? $service['type'] ?? ''));
+
+                if ($name === '') {
+                    continue;
+                }
+
+                $services[] = [
+                    'name' => $name,
+                    'persons' => is_numeric($service['persons'] ?? null) ? (int) $service['persons'] : null,
+                    'nights' => is_numeric($service['nights'] ?? null) ? (int) $service['nights'] : null,
+                    'total' => $this->money($service['total_price'] ?? null),
+                ];
+            }
+        }
+
+        return $services;
+    }
+
+    /**
+     * The taxes and fees the OTA lists for each room, with the ones it collected itself (Booking.com): name, amount and
+     * whether the OTA says the room price includes it. They are only shown; estatell works out its own taxes.
+     *
+     * @param  array<string, mixed>  $payload
+     * @return list<array{name: string, total: string|null, included: bool, collectedByOta: bool}>
+     */
+    public function taxes(array $payload): array
+    {
+        $taxes = [];
+
+        foreach (is_array($payload['rooms'] ?? null) ? array_filter($payload['rooms'], is_array(...)) : [] as $room) {
+            foreach (['taxes' => false, 'collected_taxes' => true] as $key => $collected) {
+                foreach (is_array($room[$key] ?? null) ? array_filter($room[$key], is_array(...)) : [] as $tax) {
+                    $name = trim((string) ($tax['name'] ?? $tax['type'] ?? ''));
+
+                    if ($name !== '') {
+                        $taxes[] = [
+                            'name' => $name,
+                            'total' => $this->money($tax['total_price'] ?? null),
+                            'included' => ($tax['is_inclusive'] ?? false) === true,
+                            'collectedByOta' => $collected || ($tax['is_withheld'] ?? false) === true,
+                        ];
+                    }
+                }
+            }
+        }
+
+        return $taxes;
+    }
+
+    /**
+     * The OTA deals the booking was sold with, each named once: Booking.com's `meta.promotion.title` (for example
+     * "Mobile(App) Rate"), and Agoda's `meta.promotion_code`. Trip.com puts its rate's name in `promotion_code` ("Room
+     * only"), so only Agoda's is read. OTAs never send these before a booking.
+     *
+     * @param  array<string, mixed>  $payload
+     * @return list<string>
+     */
+    public function promotions(array $payload): array
+    {
+        $names = [];
+
+        foreach (is_array($payload['rooms'] ?? null) ? array_filter($payload['rooms'], is_array(...)) : [] as $room) {
+            $meta = is_array($room['meta'] ?? null) ? $room['meta'] : [];
+            $names[] = is_array($meta['promotion'] ?? null) ? ($meta['promotion']['title'] ?? null) : null;
+            $names[] = ($payload['ota_name'] ?? null) === 'Agoda' ? ($meta['promotion_code'] ?? null) : null;
+        }
+
+        return array_values(array_unique(array_filter(array_map(fn (mixed $name): string => is_string($name) ? trim($name) : '', $names))));
+    }
+
+    /**
+     * The add-ons as a line for the reservation notes, as "OTA add-ons: Breakfast (2 persons, 1 night) MYR 20.00", or
+     * null when there are none.
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    public function servicesNote(array $payload, string $channelName): ?string
+    {
+        $currency = strtoupper(trim((string) ($payload['currency'] ?? '')));
+        $parts = array_map(function (array $service) use ($currency): string {
+            $counts = array_filter([
+                $service['persons'] === null ? null : trans_choice(':count person|:count persons', $service['persons']),
+                $service['nights'] === null ? null : trans_choice(':count night|:count nights', $service['nights']),
+            ]);
+
+            return trim($service['name'].($counts === [] ? '' : ' ('.implode(', ', $counts).')').($service['total'] === null ? '' : " {$currency} {$service['total']}"));
+        }, $this->services($payload));
+
+        return $parts === [] ? null : __('Add-ons booked on :channel: :list', ['channel' => $channelName, 'list' => implode('; ', $parts)]);
+    }
+
+    /**
      * A money value from the payload as `0.00`, or null when it is not a number.
      */
     private function money(mixed $value): ?string
@@ -254,15 +392,17 @@ class ChannelRevisionMapper
     }
 
     /**
-     * The estatell channel for the OTA name in the revision, or the Other row. The provider sends the OTA's name or its
-     * code ("Booking.com" or "BookingCom"), so both are tried, ignoring case. The code also finds a renamed channel.
+     * The estatell channel for the OTA in the revision, or the Other row. The provider sends the OTA's adapter code
+     * (`CTrip`, `BookingCom`) or its name (`Booking.com`), so the code is matched first, then our name, ignoring case. The
+     * code also finds a renamed channel.
      */
     public function channel(string $otaName): OtaChannel
     {
         $name = mb_strtolower(trim($otaName));
+        $channels = OtaChannel::query()->where('is_other', false);
 
-        return OtaChannel::query()->where('is_other', false)->whereRaw('lower(name) = ?', [$name])->first()
-            ?? OtaChannel::query()->where('is_other', false)->whereRaw('lower(channex_code) = ?', [$name])->ordered()->first()
+        return (clone $channels)->whereRaw('lower(channex_code) = ?', [$name])->first()
+            ?? $channels->whereRaw('lower(name) = ?', [$name])->first()
             ?? OtaChannel::query()->where('is_other', true)->firstOrFail();
     }
 

@@ -5,6 +5,7 @@ namespace Database\Factories;
 use App\Actions\Property\GenerateDocumentPrefix;
 use App\Actions\Property\IssuePropertyCode;
 use App\Actions\Reservations\SeedConfirmationLetterLayout;
+use App\Enums\PropertyProduct;
 use App\Enums\PropertyStatus;
 use App\Enums\PropertyType;
 use App\Models\Property;
@@ -55,6 +56,14 @@ class PropertyFactory extends Factory
             'status' => PropertyStatus::Live,
             'went_live_at' => now(),
         ]);
+    }
+
+    /**
+     * Uses only the Channel Manager: rates, rooms and OTA bookings, no front desk.
+     */
+    public function channelManagerOnly(): static
+    {
+        return $this->state(fn (array $attributes) => ['product' => PropertyProduct::ChannelManagerOnly]);
     }
 
     public function onboarding(): static

@@ -60,7 +60,9 @@ export default function ChannelConnect({
     const [result, setResult] = useState<TestResult | null>(null);
     const values = form.data.settings;
     const hotelKey =
-        connect.fields.find((field) => field.required)?.name ?? 'hotel_id';
+        connect.fields.find(
+            (field) => field.required && field.type !== 'password',
+        )?.name ?? 'hotel_id';
     const hotelId = String(values[hotelKey] ?? '');
 
     const setValue = (name: string, value: string | boolean) => {
@@ -155,7 +157,8 @@ export default function ChannelConnect({
                             <p className="text-sm text-muted-foreground">
                                 Before testing: sign in to the {connect.otaName}{' '}
                                 extranet with the login in the rail, and choose
-                                Channex as the connectivity provider.
+                                our channel manager as the connectivity
+                                provider.
                             </p>
 
                             <div className="flex flex-col items-start gap-3">
@@ -304,6 +307,8 @@ function ConnectField({
             <Input
                 id={id}
                 name={field.name}
+                type={field.type === 'password' ? 'password' : 'text'}
+                autoComplete="off"
                 value={String(value ?? '')}
                 placeholder={field.placeholder ?? undefined}
                 aria-invalid={!!error}

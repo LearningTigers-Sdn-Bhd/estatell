@@ -40,7 +40,18 @@ class OtaChannelRequest extends FormRequest
             ],
             'logo' => ['nullable', 'file', 'mimetypes:'.implode(',', OtaChannel::LOGO_MIME_TYPES), 'max:1024', 'dimensions:max_width=2000,max_height=2000'],
             'remove_logo' => $this->route('channel') === null ? ['exclude'] : ['sometimes', 'boolean'],
+            'adapter_code' => ['nullable', 'string', 'max:60', Rule::unique('ota_channels', 'channex_code')->ignore($this->route('channel'))],
         ];
+    }
+
+    /**
+     * The channel manager's code for the OTA, or null when it has none.
+     */
+    public function adapterCode(): ?string
+    {
+        $code = $this->string('adapter_code')->trim()->toString();
+
+        return $code === '' ? null : $code;
     }
 
     /**
@@ -50,6 +61,7 @@ class OtaChannelRequest extends FormRequest
     {
         return [
             'name.regex' => __('Use at least one letter or number.'),
+            'adapter_code.unique' => __('Another channel already uses this connection.'),
             'name.unique' => __('A channel with this name already exists.'),
             'logo.mimetypes' => __('The logo must be a PNG or JPEG image.'),
         ];

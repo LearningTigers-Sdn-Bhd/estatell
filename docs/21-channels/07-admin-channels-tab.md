@@ -1,5 +1,7 @@
 # Admin Channels tab
 
+The screens say Channel Manager where this page says Channex ([why](01-connections-and-feature-gate.md#purpose)). The all-property pages are in [Channel Manager pages](08-channel-manager-pages.md).
+
 ## Purpose
 
 The one place where the estatell team syncs a property to Channex, connects and maps OTAs, and fixes problems.
@@ -20,7 +22,7 @@ The tab shows one section at a time, so it does not need a long scroll. A sectio
 | **On Channex**                 | A table of the room types Channex has, each a muted group row that opens to show its rate plans (closed at first). Each row has a trash icon menu. A room type has **Remove all rate plans** and **Remove room type** (off while it still has rate plans). A rate plan has **Remove rate plan**. Each asks first in an AlertDialog. |
 | **Bookings**                   | The last 20 revisions Channex sent.                                                                                                                                                                                                                                                                                                 |
 
-- The open section is kept in `?section=` (`alerts`, `on-channex`, `bookings`), so a refresh keeps it. No value or an unknown value opens **Channex and OTAs**.
+- The open section is kept in `?section=` (`alerts`, `on-channel-manager`, `bookings`), so a refresh keeps it. No value or an unknown value opens **Channex and OTAs**.
 - Switching sections makes no request: the tab already has every section's data. The URL changes on the client (`router.replace`).
 - Before the first sync only **Channex and OTAs** has content. The other sections say "Sync to Channex first".
 - The ASCII layouts below show what each part holds, not the panel layout.
@@ -217,15 +219,16 @@ When staff change a room type, a rate plan or the room types a plan sells, the c
 
 ### The OTA line actions
 
-| Action                 | Shown when                                 | What it does                                                                                                                    |
-| ---------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
-| Connect                | no connection, adapter present, not Airbnb | Opens step 1                                                                                                                    |
-| Continue or Mapping    | a connection exists                        | Opens step 2. Continue while the connection is a draft                                                                          |
-| Activate               | `Mapped`                                   | Confirm, then `ActivateChannel`                                                                                                 |
-| Resume                 | `Paused`                                   | `ActivateChannel` again. The first start date is kept                                                                           |
-| Pause (⋯)              | `Active`                                   | `PauseChannel`: `deactivate`. Nothing is sent to the OTA until Resume                                                           |
-| Import future bookings | `Active`, Booking.com or Expedia (⋯)       | `ImportFutureBookings`: `load_future_reservations`. The bookings come in as revisions. Needs an Active connection (to verify)   |
-| Disconnect (⋯)         | any connection                             | Confirm, then `DisconnectChannel`: deactivate if active, delete at Channex, forget here. Its bookings stay without a connection |
+| Action                 | Shown when                                 | What it does                                                                                                                                         |
+| ---------------------- | ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Connect                | no connection, adapter present, not Airbnb | Opens step 1                                                                                                                                         |
+| Continue or Mapping    | a connection exists                        | Opens step 2. Continue while the connection is a draft                                                                                               |
+| Activate               | `Mapped`                                   | Confirm, then `ActivateChannel`                                                                                                                      |
+| Resume                 | `Paused`                                   | `ActivateChannel` again. The first start date is kept                                                                                                |
+| Pause (⋯)              | `Active`                                   | `PauseChannel`: `deactivate`. Nothing is sent to the OTA until Resume                                                                                |
+| Check readiness (⋯)    | not a draft                                | `ChannelReadinessCheck`: `check_readiness`. The toast says ready, or lists what blocks activation, such as a missing property field. Changes nothing |
+| Import future bookings | `Active`, Booking.com or Expedia (⋯)       | `ImportFutureBookings`: `load_future_reservations`. The bookings come in as revisions. Needs an Active connection (to verify)                        |
+| Disconnect (⋯)         | any connection                             | Confirm, then `DisconnectChannel`: deactivate if active, delete at Channex, forget here. Its bookings stay without a connection                      |
 
 - Nothing changes here until Channex has done the call. A busy Channex says so and nothing changes.
 

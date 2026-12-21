@@ -6,6 +6,8 @@ use App\Actions\AiAssistant\PurgeAiMessageText;
 use App\Actions\ApiAccess\PruneIdempotencyKeys;
 use App\Actions\BookingEngine\ExpireBookingHolds;
 use App\Actions\BookingEngine\PurgeBookingHoldGuestDetails;
+use App\Actions\Channels\PurgeChannelMessageText;
+use App\Actions\Commissions\ChargeChannelManagerOnly;
 use App\Actions\Commissions\GenerateDraftVouchers;
 use App\Actions\Commissions\RecordDueCommissions;
 use App\Actions\Guests\PurgeExpiredIdentityScans;
@@ -87,6 +89,9 @@ Schedule::call(fn (): int => app(PurgeAiMessageText::class)())->name('purge-ai-m
 Schedule::call(fn (): int => app(CloseQuietAiThreads::class)())->name('close-quiet-ai-threads')->dailyAt('03:25')->onOneServer();
 
 Schedule::call(fn (): int => app(RecordDueCommissions::class)())->name('record-due-commissions')->hourly()->withoutOverlapping()->onOneServer();
+// Channel Manager only: last month's plan fee and booking shares, on the 1st (docs/30-commission-fees/07-channel-manager-only-price.md).
+Schedule::call(fn (): int => app(ChargeChannelManagerOnly::class)(today('Asia/Kuala_Lumpur')->subMonthNoOverflow()->toImmutable(), today('Asia/Kuala_Lumpur')->toImmutable()))
+    ->name('charge-channel-manager-only')->monthlyOn(1, '01:30')->timezone('Asia/Kuala_Lumpur')->withoutOverlapping()->onOneServer();
 
 Schedule::call(fn (): int => app(GenerateDraftVouchers::class)())->name('generate-draft-vouchers')->monthlyOn(16, '06:00')->timezone('Asia/Kuala_Lumpur')->onOneServer();
 
@@ -101,7 +106,11 @@ Schedule::command('guest-emails:send-reminders')->everyFifteenMinutes()->without
 Schedule::command('guest-emails:check-health')->hourly()->withoutOverlapping()->onOneServer();
 
 Schedule::command('channels:full-sync')->dailyAt('03:00')->timezone('Asia/Kuala_Lumpur')->onOneServer();
-Schedule::command('channels:pull-revisions')->everyFiveMinutes()->onOneServer();
+Schedule::command('channels:pull-revisions')->everyFiveMinutes()->onOneServer()->runInBackground();
+Schedule::command('channels:sync-messages')->everyFiveMinutes()->onOneServer()->runInBackground();
+Schedule::command('channels:sync-messages --reviews')->hourlyAt(20)->onOneServer()->runInBackground();
+Schedule::call(fn (): int => app(PurgeChannelMessageText::class)())->name('purge-channel-message-text')->dailyAt('03:40')->onOneServer();
+Schedule::command('channels:check-connections')->dailyAt('09:00')->timezone('Asia/Kuala_Lumpur')->onOneServer()->runInBackground();
 Schedule::job(new MonthlyConsolidationJob)->monthlyOn(1, '04:00')->timezone('Asia/Kuala_Lumpur')->onOneServer();
 Schedule::job(new ReleaseExpiredKioskHolds)->everyMinute()->onOneServer();
 

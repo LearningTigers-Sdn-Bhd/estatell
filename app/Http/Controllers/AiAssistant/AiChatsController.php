@@ -9,11 +9,14 @@ use App\Data\AiAssistant\AiThreadRowData;
 use App\Enums\AiPlace;
 use App\Enums\PermissionEnum;
 use App\Enums\ReportKey;
+use App\Features\AiAssistant;
+use App\Features\ChannelManager;
 use App\Http\Controllers\Controller;
 use App\Models\AiThread;
 use App\Models\Property;
 use App\Services\AiAssistant\AiThreadList;
 use App\Services\AiAssistant\AiThreads;
+use App\Services\Channels\Messages\ChannelMessageList;
 use App\Services\Reports\ReportLayoutResolver;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -21,6 +24,7 @@ use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Inertia\Inertia;
 use Inertia\Response;
+use Laravel\Pennant\Feature;
 use Spatie\LaravelData\PaginatedDataCollection;
 
 /**
@@ -42,11 +46,19 @@ class AiChatsController extends Controller
     }
 
     /**
-     * The Handed over count for the navbar button, checked every 60 seconds like the bell.
+     * The navbar button's counts, checked every 60 seconds like the bell: the handovers when the AI assistant is on,
+     * and the OTA chats waiting for a reply when the Channel Manager is on. 404 when both are off.
      */
-    public function count(Property $property, AiThreadList $list): JsonResponse
+    public function count(Property $property, AiThreadList $list, ChannelMessageList $otaMessages): JsonResponse
     {
-        return response()->json(['handedOverCount' => $list->handedOverCount($property)]);
+        $ai = Feature::for($property)->active(AiAssistant::class);
+        $ota = Feature::for($property)->active(ChannelManager::class);
+        abort_unless($ai || $ota, 404);
+
+        return response()->json([
+            'handedOverCount' => $ai ? $list->handedOverCount($property) : 0,
+            'otaWaitingCount' => $ota ? $otaMessages->waitingCount($property) : 0,
+        ]);
     }
 
     public function resolve(Request $request, Property $property, string $thread, AiThreadList $list, ResolveAiThread $resolve): RedirectResponse

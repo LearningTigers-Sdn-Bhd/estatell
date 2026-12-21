@@ -35,7 +35,7 @@ class ActivateChannel
         try {
             $this->drivers->forProvider(ChannelProvider::Channex)->activate((string) $connection->external_channel_id);
         } catch (ChannexRetryLater|ChannexRequestFailed $exception) {
-            return ChannelActionResult::fromProviderFailure($exception, __('Channex refused to start :channel.', ['channel' => $name]));
+            return ChannelActionResult::fromProviderFailure($exception, __('The Channel Manager refused to start :channel.', ['channel' => $name]));
         }
 
         $connection->update(['status' => ChannelConnectionStatus::Active, 'activated_at' => $connection->activated_at ?? now(), 'last_error' => null]);
@@ -45,8 +45,8 @@ class ActivateChannel
             ->causedBy($admin)
             ->event('channel.activated')
             ->withProperties(['connection_id' => $connection->id])
-            ->log('OTA activated through Channex');
+            ->log('OTA activated through the Channel Manager');
 
-        return ChannelActionResult::ok(__(':channel is active. Channex is sending it availability and rates.', ['channel' => $name]));
+        return ChannelActionResult::ok(__(':channel is active. The Channel Manager is sending it availability and rates.', ['channel' => $name]));
     }
 }

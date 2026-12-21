@@ -14,7 +14,9 @@ import {
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import PlatformSettingsController from '@/actions/App/Http/Controllers/Admin/PlatformSettingsController';
+import { PlatformChannelManagerPrices } from '@/components/pms/commissions/channel-manager-prices';
 import { CommissionSettings } from '@/components/pms/commissions/commission-settings';
+import { store as storeChannelManagerPrice } from '@/routes/admin/settings/commissions/channel-manager-prices';
 import { GuestEmailTeam } from '@/components/pms/settings/guest-email-team';
 import { PageHeader } from '@/components/pms/page-header';
 import { TabLinks, withTabCrumb } from '@/components/pms/tab-links';
@@ -133,6 +135,7 @@ export default function PlatformSettings({
     mediaDisks = [],
     commissionRates = [],
     commissionServices = [],
+    channelManagerPrices = [],
     guestEmailTeam = null,
 }: {
     activeTab: Tab;
@@ -141,6 +144,7 @@ export default function PlatformSettings({
     mediaDisks?: Option<App.Enums.MediaDisk>[];
     commissionRates?: App.Data.Commissions.CommissionRateData[];
     commissionServices?: { value: string; label: string }[];
+    channelManagerPrices?: App.Data.Commissions.ChannelManagerPriceData[];
     guestEmailTeam?: App.Data.Platform.GuestEmailTeamData | null;
 }) {
     const sections = {
@@ -303,10 +307,16 @@ export default function PlatformSettings({
                             )}
                         </Form>
                     ) : section === null ? (
-                        <CommissionSettings
-                            rates={commissionRates}
-                            services={commissionServices}
-                        />
+                        <div className="flex max-w-3xl flex-col gap-8">
+                            <CommissionSettings
+                                rates={commissionRates}
+                                services={commissionServices}
+                            />
+                            <PlatformChannelManagerPrices
+                                prices={channelManagerPrices}
+                                url={storeChannelManagerPrice.url()}
+                            />
+                        </div>
                     ) : (
                         <Form
                             key={activeTab}

@@ -12,7 +12,7 @@ use Illuminate\Console\Command;
 use Laravel\Pennant\Feature;
 
 #[Signature('channels:full-sync')]
-#[Description('Queue the nightly 500-day full sync for every property on Channex, a few seconds apart')]
+#[Description('Queue the nightly 500-day full sync for every property on the Channel Manager, a few seconds apart')]
 class DispatchChannelFullSyncs extends Command
 {
     /** Seconds between two properties, so one run does not hit Channex all at once. */

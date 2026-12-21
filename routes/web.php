@@ -83,7 +83,7 @@ Route::prefix('p/{property:code}')->where(['property' => '[A-Za-z]{2}[0-9]{4,}']
         require __DIR__.'/onboarding.php';
     });
 
-    Route::middleware('live')->group(function () {
+    Route::middleware(['live', 'product'])->group(function () {
         Route::get('dashboard', [DashboardController::class, 'show'])->name('dashboard');
         Route::get('dashboard/reservations/{reservation}', [DashboardController::class, 'reservation'])->scopeBindings()->middleware('can:reservations.view')->name('dashboard.reservation');
         Route::get('logo', [PropertyLogoController::class, 'show'])->name('property.logo');
@@ -91,6 +91,7 @@ Route::prefix('p/{property:code}')->where(['property' => '[A-Za-z]{2}[0-9]{4,}']
         require __DIR__.'/ai-chats.php';
         require __DIR__.'/activities.php';
         require __DIR__.'/boats.php';
+        require __DIR__.'/channel-manager.php';
         require __DIR__.'/events.php';
         require __DIR__.'/facilities.php';
         require __DIR__.'/night-audit.php';

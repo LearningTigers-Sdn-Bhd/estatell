@@ -1,4 +1,5 @@
 import {
+    Cable,
     Inbox,
     Network,
     LayoutTemplate,
@@ -76,6 +77,7 @@ const icons: Record<string, LucideIcon> = {
     building: Building2,
     network: Network,
     handshake: Handshake,
+    cable: Cable,
     waypoints: Waypoints,
     webhook: Webhook,
     calculator: Calculator,

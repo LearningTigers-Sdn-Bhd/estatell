@@ -9,7 +9,7 @@ enum ChannelProvider: string
     public function label(): string
     {
         return match ($this) {
-            self::Channex => __('Channex'),
+            self::Channex => __('Channel Manager'),
         };
     }
 }

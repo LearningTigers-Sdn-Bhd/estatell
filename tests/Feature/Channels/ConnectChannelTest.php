@@ -8,6 +8,7 @@ use App\Models\OtaChannel;
 use App\Models\Property;
 use App\Models\PropertyOtaCredential;
 use App\Models\User;
+use App\Services\Channels\ChannelConnectForm;
 use Illuminate\Support\Facades\Http;
 use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Pennant\Feature;
@@ -119,7 +120,7 @@ test('an OTA with no Channex adapter or no hotel ID is refused before the OTA is
     $property = connectReadyProperty();
     fakeChannexConnect();
 
-    expect(connectChannel($property, OtaChannel::factory()->create(['name' => 'Traveloka']))->message)->toContain('has no Channex adapter')
+    expect(connectChannel($property, OtaChannel::factory()->create(['name' => 'Traveloka']))->message)->toContain('is not offered by the Channel Manager yet')
         ->and(connectChannel($property, bookingChannel(), ['hotel_id' => '  '])->message)->toBe('Enter the Booking.com hotel ID first.')
         ->and(ChannelConnection::query()->count())->toBe(0);
     expect(channexBodies('POST', '/channels/test_connection'))->toBe([]);
@@ -183,7 +184,7 @@ test('Test connection answers with JSON and the hotel ID is required', function 
 
     $this->actingAs($admin)->postJson(route('admin.properties.channels.test', [$property->code, $ota]), ['settings' => ['hotel_id' => '5868189']])
         ->assertOk()
-        ->assertExactJson(['ok' => true, 'message' => 'Booking.com sees Channex as the provider for hotel 5868189.']);
+        ->assertExactJson(['ok' => true, 'message' => 'Booking.com sees the Channel Manager as the provider for hotel 5868189.']);
 
     $this->postJson(route('admin.properties.channels.test', [$property->code, $ota]), ['settings' => ['hotel_id' => '']])->assertJsonValidationErrors('settings.hotel_id');
     expect(ChannelConnection::query()->count())->toBe(0);
@@ -230,10 +231,10 @@ test('the OTAs card lists connectable channels and the reason for the others', f
             ->where('channel.otas.0.canConnect', false)
             ->where('channel.otas.1.name', 'Airbnb')
             ->where('channel.otas.1.canConnect', false)
-            ->where('channel.otas.1.note', 'Connect in Channex by hand (coming later)')
+            ->where('channel.otas.1.note', 'Connect in the Channel Manager by hand (coming later)')
             ->where('channel.otas.2.name', 'Traveloka')
             ->where('channel.otas.2.hotelId', '777')
-            ->where('channel.otas.2.note', 'No Channex adapter. Connect in Channex by hand.'));
+            ->where('channel.otas.2.note', 'The Channel Manager does not offer this OTA yet. Connect in the Channel Manager by hand.'));
 });
 
 test('an adapter that names the hotel hotel_code (Trip.com) connects with it', function () {
@@ -259,10 +260,47 @@ test('an adapter that names the hotel hotel_code (Trip.com) connects with it', f
 
     $this->postJson(route('admin.properties.channels.test', [$property->code, $ota]), ['settings' => ['hotel_code' => '28707116']])
         ->assertOk()
-        ->assertExactJson(['ok' => true, 'message' => 'Trip.com sees Channex as the provider for hotel 28707116.']);
+        ->assertExactJson(['ok' => true, 'message' => 'Trip.com sees the Channel Manager as the provider for hotel 28707116.']);
     $this->postJson(route('admin.properties.channels.test', [$property->code, $ota]), ['settings' => ['hotel_code' => '']])
         ->assertJsonValidationErrors('settings.hotel_code');
 
     expect(connectChannel($property, $ota, ['hotel_code' => '28707116'])->message)->toBe('Trip.com connected to hotel 28707116.')
         ->and(ChannelConnection::query()->sole()->settings['hotel_code'])->toBe('28707116');
+});
+
+test('an OTA that asks for a key keeps it encrypted, away from the settings', function () {
+    $property = connectReadyProperty();
+    $ota = OtaChannel::factory()->create(['code' => 'novoya', 'name' => 'Novoya', 'channex_code' => 'Novoya']);
+    $adapter = ['params' => [
+        'hotel_code' => ['position' => 0, 'type' => 'string', 'title' => 'Hotel Code'],
+        'api_key' => ['position' => 1, 'type' => 'password', 'title' => 'API Key'],
+        'min_stay_type' => ['position' => 2, 'type' => 'switch', 'title' => 'Min Stay Type', 'options' => ['Arrival', 'Through'], 'default' => 'Arrival'],
+    ], 'rate_params' => []];
+    Http::fake([
+        '*/channels/adapter*' => Http::response(['data' => $adapter]),
+        '*/channels/test_connection' => Http::response(['data' => ['success' => true]]),
+        '*/channels' => Http::response(['data' => ['id' => 'channel-9', 'attributes' => []]], 201),
+    ]);
+
+    expect(connectChannel($property, $ota, ['hotel_code' => 'H1'])->message)->toBe('Enter the API Key for Novoya first.')
+        ->and(ChannelConnection::query()->count())->toBe(0);
+
+    expect(connectChannel($property, $ota, ['hotel_code' => 'H1', 'api_key' => 'test-key', 'min_stay_type' => 'Through'])->ok)->toBeTrue();
+
+    $connection = ChannelConnection::query()->sole();
+    expect($connection->settings)->toEqual(['hotel_code' => 'H1', 'min_stay_type' => 'Through'])
+        ->and($connection->secrets)->toBe(['api_key' => 'test-key'])
+        ->and($connection->getRawOriginal('secrets'))->not->toContain('test-key')
+        ->and($connection->toArray())->not->toHaveKey('secrets')
+        ->and(channexBodies('POST', '/channels/test_connection')[0]['settings']['api_key'])->toBe('test-key');
+});
+
+test('the Connect form shows a key as a password and a switch as a list', function () {
+    $fields = collect(app(ChannelConnectForm::class)->fields('Novoya', ['params' => [
+        'api_key' => ['type' => 'password', 'title' => 'API Key'],
+        'min_stay_type' => ['type' => 'switch', 'options' => ['Arrival', 'Through'], 'default' => 'Arrival'],
+    ]]))->keyBy('name');
+
+    expect($fields['api_key']->type)->toBe('password')->and($fields['api_key']->required)->toBeTrue()
+        ->and($fields['min_stay_type']->type)->toBe('select')->and($fields['min_stay_type']->required)->toBeFalse();
 });

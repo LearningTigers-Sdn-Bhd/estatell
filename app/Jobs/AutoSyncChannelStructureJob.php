@@ -29,7 +29,10 @@ class AutoSyncChannelStructureJob implements ShouldQueue
 
     public int $timeout = 600;
 
-    public int $tries = 1;
+    /** Each wait for a running sync counts as a try. An error still fails the job at once. */
+    public int $tries = 15;
+
+    public int $maxExceptions = 1;
 
     public function __construct(public readonly int $propertyId, public readonly string $token) {}
 

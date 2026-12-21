@@ -46,7 +46,7 @@ class QueueChannelRemoval
         }
 
         if (blank(config('services.channex.api_key'))) {
-            return ChannelActionResult::failed(__('Channex is not set up on this server.'));
+            return ChannelActionResult::failed(__('The Channel Manager is not set up on this server.'));
         }
 
         $key = self::pendingKey($kind, $subject->id);

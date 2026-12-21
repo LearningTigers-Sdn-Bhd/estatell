@@ -58,16 +58,51 @@ interface ChannelManagerDriver
     public function pushAvailability(array $values): ?string;
 
     /**
-     * Get the booking revisions that are not acknowledged yet.
+     * The free units the provider holds, by its room type id and date.
+     *
+     * @return array<string, array<string, int>>
+     *
+     * @throws ChannexRetryLater when the provider cannot take it now
+     * @throws ChannexRequestFailed when the provider refuses it
+     */
+    public function availability(string $externalPropertyId, string $from, string $to): array;
+
+    /**
+     * The prices and restrictions the provider holds, by its rate plan id and date. `stop_sell` is the value that was
+     * sent, not a day closed only because it has no free room.
+     *
+     * @return array<string, array<string, array<string, mixed>>>
+     *
+     * @throws ChannexRetryLater when the provider cannot take it now
+     * @throws ChannexRequestFailed when the provider refuses it
+     */
+    public function restrictions(string $externalPropertyId, string $from, string $to): array;
+
+    /**
+     * Get every booking revision that is not acknowledged yet, oldest first: of one property, or of the whole account
+     * when the id is null.
      *
      * @return list<array<string, mixed>>
+     *
+     * @throws ChannexRetryLater when the provider cannot take it now
+     * @throws ChannexRequestFailed when the provider refuses it
      */
-    public function fetchRevisions(string $externalPropertyId): array;
+    public function fetchRevisions(?string $externalPropertyId): array;
 
     /**
      * Tell the provider a revision is saved. Call it only after the booking is stored.
      */
     public function acknowledge(string $externalRevisionId): void;
+
+    /**
+     * Every OTA the provider can connect: each has a `code`, a `title`, a `mapping_mode`, its `params` and its `rate_params`.
+     *
+     * @return list<array<string, mixed>>
+     *
+     * @throws ChannexRetryLater when the provider cannot take it now
+     * @throws ChannexRequestFailed when the provider refuses it
+     */
+    public function adapters(): array;
 
     /**
      * The connection and mapping form fields of one OTA adapter.
@@ -111,7 +146,28 @@ interface ChannelManagerDriver
     public function createChannel(array $payload): array;
 
     /**
-     * Change the OTA connection at the provider. A `rate_plans` list replaces the whole mapping set there.
+     * The OTA connections of a property as the provider holds them, each with its `id`.
+     *
+     * @return list<array<string, mixed>>
+     *
+     * @throws ChannexRetryLater when the provider cannot take it now
+     * @throws ChannexRequestFailed when the provider refuses it
+     */
+    public function channels(string $externalPropertyId): array;
+
+    /**
+     * One OTA connection as the provider holds it, with its `id`, `settings` and `rate_plans`.
+     *
+     * @return array<string, mixed>
+     *
+     * @throws ChannexRetryLater when the provider cannot take it now
+     * @throws ChannexRequestFailed when the provider refuses it
+     */
+    public function channel(string $externalChannelId): array;
+
+    /**
+     * Change the OTA connection at the provider. A `rate_plans` list replaces the whole mapping set
+     * there, and `settings` replaces all settings.
      *
      * @param  array<string, mixed>  $payload
      * @return array<string, mixed>
@@ -129,6 +185,17 @@ interface ChannelManagerDriver
      * @throws ChannexRequestFailed when the provider refuses it
      */
     public function activate(string $externalChannelId): void;
+
+    /**
+     * What still blocks the connection from starting, each with its `entity`, `field`, `error_code` and `title`. An empty
+     * list means it is ready. It changes nothing.
+     *
+     * @return list<array<string, mixed>>
+     *
+     * @throws ChannexRetryLater when the provider cannot take it now
+     * @throws ChannexRequestFailed when the provider refuses it
+     */
+    public function readiness(string $externalChannelId): array;
 
     /**
      * Stop the connection. The provider keeps it and its mapping.
@@ -154,4 +221,77 @@ interface ChannelManagerDriver
      * @throws ChannexRequestFailed when the provider refuses it
      */
     public function loadFutureReservations(string $externalChannelId): void;
+
+    /**
+     * The guest chats of the whole account changed most recently, newest first, up to 100. Each has its `id`, its
+     * attributes, and `property_id`, `booking_id` and `channel_id` from its relationships. The provider answers 403
+     * when no property has its messages app.
+     *
+     * @return list<array<string, mixed>>
+     *
+     * @throws ChannexRetryLater when the provider cannot take it now
+     * @throws ChannexRequestFailed when the provider refuses it
+     */
+    public function recentMessageThreads(): array;
+
+    /**
+     * One guest chat, in the same shape as `recentMessageThreads()`.
+     *
+     * @return array<string, mixed>
+     *
+     * @throws ChannexRetryLater when the provider cannot take it now
+     * @throws ChannexRequestFailed when the provider refuses it
+     */
+    public function messageThread(string $externalThreadId): array;
+
+    /**
+     * Every message of a guest chat, oldest first, each with its `id` and attributes.
+     *
+     * @return list<array<string, mixed>>
+     *
+     * @throws ChannexRetryLater when the provider cannot take it now
+     * @throws ChannexRequestFailed when the provider refuses it
+     */
+    public function threadMessages(string $externalThreadId): array;
+
+    /**
+     * Send a message to the guest of a chat. Returns the message the provider saved, with its `id`.
+     *
+     * @return array<string, mixed>
+     *
+     * @throws ChannexRetryLater when the provider cannot take it now
+     * @throws ChannexRequestFailed when the provider refuses it
+     */
+    public function sendMessage(string $externalThreadId, string $text): array;
+
+    /**
+     * The reviews of the whole account received most recently, newest first, up to 100. Each has its `id`, its
+     * attributes, and `property_id`, `booking_id` and `channel_id` from its relationships.
+     *
+     * @return list<array<string, mixed>>
+     *
+     * @throws ChannexRetryLater when the provider cannot take it now
+     * @throws ChannexRequestFailed when the provider refuses it
+     */
+    public function recentReviews(): array;
+
+    /**
+     * One review, in the same shape as `recentReviews()`.
+     *
+     * @return array<string, mixed>
+     *
+     * @throws ChannexRetryLater when the provider cannot take it now
+     * @throws ChannexRequestFailed when the provider refuses it
+     */
+    public function review(string $externalReviewId): array;
+
+    /**
+     * Send the hotel's public reply to a review. Returns the review as the provider has it now.
+     *
+     * @return array<string, mixed>
+     *
+     * @throws ChannexRetryLater when the provider cannot take it now
+     * @throws ChannexRequestFailed when the provider refuses it
+     */
+    public function replyToReview(string $externalReviewId, string $text): array;
 }

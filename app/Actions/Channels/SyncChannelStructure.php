@@ -2,6 +2,7 @@
 
 namespace App\Actions\Channels;
 
+use App\Enums\ChannelAlertEvent;
 use App\Enums\ChannelPropertyStatus;
 use App\Enums\ChannelProvider;
 use App\Enums\ChannelSellMode;
@@ -40,14 +41,15 @@ class SyncChannelStructure
      * `$admin` is null for the automatic sync after staff changed the structure (the activity log then has no causer).
      *
      * Returns a failed result, without writing, when the channel manager is not set up, another sync of this property
-     * is running or the preview is blocked. A Channex failure saves what was done and records the error. `$onProgress`
+     * is running or the preview is blocked. A Channex failure saves what was done and records the error; a
+     * property that was synced stays Synced, so its availability keeps going out and its rooms are not sold twice. `$onProgress`
      * is passed to the driver and called with the steps done and the steps in all. The sync runs in the background
      * (`StartChannelStructureSync` queues it), and the lock outlasts the job's timeout.
      */
     public function __invoke(?User $admin, Property $property, ?Closure $onProgress = null): ChannelActionResult
     {
         if (blank(config('services.channex.api_key'))) {
-            return ChannelActionResult::failed(__('Channex is not set up on this server.'));
+            return ChannelActionResult::failed(__('The Channel Manager is not set up on this server.'));
         }
 
         $lock = Cache::lock("channel-structure-sync:{$property->id}", 900);
@@ -77,18 +79,18 @@ class SyncChannelStructure
         try {
             $result = $this->drivers->forProvider(ChannelProvider::Channex)->syncStructure($this->request($property, $structure, $channelProperty), $onProgress);
         } catch (ChannelStructureSyncFailed $failure) {
-            $this->save($admin, $property, $failure->partial, ChannelPropertyStatus::Error, $failure->getMessage(), $this->sellModes($structure), $channelProperty === null);
+            $this->save($admin, $property, $failure->partial, $channelProperty?->status === ChannelPropertyStatus::Synced ? ChannelPropertyStatus::Synced : ChannelPropertyStatus::Error, $failure->getMessage(), $this->sellModes($structure), $channelProperty === null);
 
             return ChannelActionResult::failed($failure->getMessage());
         }
 
         $this->save($admin, $property, $result, ChannelPropertyStatus::Synced, null, $this->sellModes($structure), $channelProperty === null);
 
-        if ($channelProperty === null) {
+        if ($channelProperty?->status !== ChannelPropertyStatus::Synced) {
             $this->queueFullSync($property);
         }
 
-        return ChannelActionResult::ok(__(':rooms room types and :plans rate plans sent to Channex.', ['rooms' => $structure->roomTypeCount(), 'plans' => $structure->ratePlanCount()]));
+        return ChannelActionResult::ok(__(':rooms room types and :plans rate plans sent to the Channel Manager.', ['rooms' => $structure->roomTypeCount(), 'plans' => $structure->ratePlanCount()]));
     }
 
     /**
@@ -154,9 +156,13 @@ class SyncChannelStructure
                     'external_property_id' => $result['property_id'],
                     'status' => $status,
                     'last_error' => $error,
-                    ...($status === ChannelPropertyStatus::Synced ? ['structure_synced_at' => now()] : []),
+                    ...($error === null ? ['structure_synced_at' => now()] : []),
                 ],
             );
+
+            if ($error === null) {
+                $channelProperty->alerts()->open()->where('event', ChannelAlertEvent::StructureSyncFailed)->update(['resolved_at' => now()]);
+            }
 
             foreach ($result['room_types'] as $roomTypeId => $roomType) {
                 ChannelRoomTypeMapping::query()->updateOrCreate(
@@ -180,9 +186,9 @@ class SyncChannelStructure
             activity()
                 ->performedOn($property)
                 ->causedBy($admin)
-                ->event($status === ChannelPropertyStatus::Synced ? 'channel.structure_synced' : 'channel.structure_sync_failed')
+                ->event($error === null ? 'channel.structure_synced' : 'channel.structure_sync_failed')
                 ->withProperties(['property_id' => $property->id, 'room_types' => count($result['room_types']), 'error' => $error])
-                ->log($status === ChannelPropertyStatus::Synced ? 'Structure synced to Channex' : 'Structure sync to Channex failed');
+                ->log($error === null ? 'Structure synced to the Channel Manager' : 'Structure sync to the Channel Manager failed');
         });
 
         if ($changedModes !== []) {
@@ -207,7 +213,8 @@ class SyncChannelStructure
     }
 
     /**
-     * The first sync queues the 500-day full sync.
+     * The first sync, and the one that repairs a property in Error, queue the 500-day full sync: changes made while the
+     * property was not synced are not in the outbox.
      */
     private function queueFullSync(Property $property): void
     {

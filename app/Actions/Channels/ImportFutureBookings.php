@@ -36,7 +36,7 @@ class ImportFutureBookings
         try {
             $this->drivers->forProvider(ChannelProvider::Channex)->loadFutureReservations((string) $connection->external_channel_id);
         } catch (ChannexRetryLater|ChannexRequestFailed $exception) {
-            return ChannelActionResult::fromProviderFailure($exception, __('Channex could not load the future bookings of :channel.', ['channel' => $name]));
+            return ChannelActionResult::fromProviderFailure($exception, __('The Channel Manager could not load the future bookings of :channel.', ['channel' => $name]));
         }
 
         activity()
@@ -44,7 +44,7 @@ class ImportFutureBookings
             ->causedBy($admin)
             ->event('channel.bookings_imported')
             ->withProperties(['connection_id' => $connection->id])
-            ->log('Future OTA bookings requested through Channex');
+            ->log('Future OTA bookings requested through the Channel Manager');
 
         return ChannelActionResult::ok(__('Asked :channel for its future bookings. They arrive in a few minutes.', ['channel' => $name]));
     }

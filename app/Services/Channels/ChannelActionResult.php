@@ -38,7 +38,7 @@ final readonly class ChannelActionResult
     public static function fromProviderFailure(Throwable $exception, string $refused): self
     {
         return $exception instanceof ChannexRetryLater
-            ? self::failedForNow(__('Channex is busy or not reachable. Try again in a minute.'))
+            ? self::failedForNow(__('The Channel Manager is busy or not reachable. Try again in a minute.'))
             : self::failed($refused);
     }
 }

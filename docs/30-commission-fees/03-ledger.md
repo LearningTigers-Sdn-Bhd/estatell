@@ -19,6 +19,7 @@ Record every amount Estatell holds for a property, or owes it, or is owed by it.
 | `refunded`        | −    | The booking ends, or a later run finds a new processed refund | `refunded:{gateway_refund_id}`              |
 | `refund_fee`      | −    | With its `refunded` entry                                     | `refund-fee:{gateway_refund_id}`            |
 | `commission`      | −    | The booking ends                                              | `commission:{service}:{reservation_id}:{n}` |
+| `plan_fee`        | −    | The monthly Channel Manager only charge                       | `plan-fee:{property_id}:{Y-m}`              |
 | `adjustment`      | ±    | A platform admin adds one, with a reason                      | none (manual)                               |
 | `carried_forward` | ±    | A voucher is carried forward into the next one                | `carried:{payout_voucher_id}`               |
 
@@ -28,7 +29,7 @@ Money entries are written when the booking ends, together with the commission an
 
 - `PostCommissionEntry` is the only writer. A repeat with the same key returns the existing entry and writes nothing.
 - `ReverseCommissionEntry` writes the opposite entry: the amount and base are negated, the rate and links are kept, `reverses_entry_id` points to the original, and the key is `reversal:{id}`. An entry is reversed at most once, and a reversal is never reversed.
-- CHECK constraints keep the rules in the database: a non-zero amount; service, base and rate exactly on `commission` entries; a reservation on collected, refunded, refund fee and commission entries; a payment on `collected`; a refund on `refunded` and `refund_fee`; a reason on adjustments.
+- CHECK constraints keep the rules in the database: a non-zero amount; service, base and rate exactly on `commission` entries; a reservation on collected, refunded, refund fee and commission entries; a payment on `collected`; a refund on `refunded` and `refund_fee`; a reason on adjustments; on `plan_fee` a service and a reason, and no reservation. See [Channel Manager only price](07-channel-manager-only-price.md).
 
 ## Refund cost
 
@@ -94,4 +95,4 @@ Indexes: (`property_id`, `due_date`), (`property_id`, `payout_voucher_id`), `res
 | Total Cash Liability | Ledger money not yet in a paid voucher, plus paid Curlec payments minus processed refunds of booking engine reservations that have not ended |
 | Immediate Payable    | Sum of the next voucher run: entries with a due date up to the last cut-off, not yet vouchered                                               |
 | Owed to Estatell     | Sum of negative property balances                                                                                                            |
-| Estatell income      | Sum of `commission` entries (shown as a positive number)                                                                                     |
+| Estatell income      | Sum of `commission` and `plan_fee` entries (shown as a positive number)                                                                      |

@@ -42,7 +42,8 @@ export function ChannelOtasTable({
                                 colSpan={4}
                                 className="py-6 text-center text-muted-foreground"
                             >
-                                No OTA channels have a Channex adapter.
+                                No OTA channels can be connected to the Channel
+                                Manager.
                             </TableCell>
                         </TableRow>
                     )}

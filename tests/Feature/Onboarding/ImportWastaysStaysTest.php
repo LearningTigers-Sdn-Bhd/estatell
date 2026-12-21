@@ -77,7 +77,7 @@ it('imports an Old stay, a future booking with one old system payment, and leave
         'old stays' => 1,
         'future bookings' => 1,
         'payments from the old system' => 1,
-        'OTA bookings left to Channex' => 1,
+        'OTA bookings left to the Channel Manager' => 1,
         'cancelled, voided or no-show bookings left in wastays' => 1,
         'migrated stays in the house' => 1,
     ]);

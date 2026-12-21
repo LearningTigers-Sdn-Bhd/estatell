@@ -3,6 +3,7 @@
 namespace App\Jobs;
 
 use App\Actions\Channels\FlushChannelAri;
+use App\Enums\ChannelPropertyStatus;
 use App\Models\ChannelAriChange;
 use App\Models\ChannelProperty;
 use Illuminate\Contracts\Queue\ShouldBeUniqueUntilProcessing;
@@ -22,7 +23,10 @@ class FlushChannelAriJob implements ShouldBeUniqueUntilProcessing, ShouldQueue
 
     public int $uniqueFor = 300;
 
-    public int $tries = 1;
+    /** A job put back by `WithoutOverlapping` counts as a try, so there are enough to outlast its lock. An error still fails the job at once. */
+    public int $tries = 25;
+
+    public int $maxExceptions = 1;
 
     public function __construct(public readonly int $channelPropertyId, public readonly bool $full = false) {}
 
@@ -57,7 +61,7 @@ class FlushChannelAriJob implements ShouldBeUniqueUntilProcessing, ShouldQueue
 
         $waiting = ChannelAriChange::query()->where('channel_property_id', $this->channelPropertyId)->waiting()->whereNull('last_error')->exists();
 
-        if ($waiting && ! $this->full) {
+        if ($waiting && $channelProperty->status === ChannelPropertyStatus::Synced) {
             self::dispatch($this->channelPropertyId)->delay(now()->addSeconds(random_int(10, 30)));
         }
     }

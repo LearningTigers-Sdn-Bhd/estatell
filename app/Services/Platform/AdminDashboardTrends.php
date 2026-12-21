@@ -30,7 +30,7 @@ class AdminDashboardTrends
         $signUps = $this->countByMonth('created_at', $since);
         $goLives = $this->countByMonth('went_live_at', $since);
         $income = CommissionEntry::query()
-            ->where('type', CommissionEntryType::Commission)
+            ->whereIn('type', [CommissionEntryType::Commission, CommissionEntryType::PlanFee])
             ->where('created_at', '>=', $since)
             ->selectRaw($this->monthSql('created_at').' as month, service, sum(amount) as total')
             ->groupBy('month', 'service')
