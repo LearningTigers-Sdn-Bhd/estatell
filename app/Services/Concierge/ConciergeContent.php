@@ -7,6 +7,7 @@ use App\Data\Concierge\ConciergePlaceData;
 use App\Models\NearbyPlace;
 use App\Models\Property;
 use App\Services\BookingEngine\NearbyPlaceSuggestions;
+use App\Services\BookingEngine\PlaceDistance;
 use Illuminate\Support\Collection;
 
 /**
@@ -41,11 +42,16 @@ class ConciergeContent
     public function places(Property $property): Collection
     {
         return $this->nearby->ownPlaces($property)->filter(fn (NearbyPlace $place): bool => (bool) $place->pivot->active)->values()
-            ->map(fn (NearbyPlace $place): ConciergePlaceData => new ConciergePlaceData(
-                $place->pivot->display_name ?? $place->name,
-                $place->pivot->description,
-                $place->google_maps_url,
-                $place->getAttribute('distance_km') === null ? null : __(':km km', ['km' => number_format((float) $place->getAttribute('distance_km'), 1)]),
-            ));
+            ->map(function (NearbyPlace $place): ConciergePlaceData {
+                $distance = PlaceDistance::of($place);
+
+                return new ConciergePlaceData(
+                    $place->pivot->display_name ?? $place->name,
+                    $place->pivot->description,
+                    $place->google_maps_url,
+                    $distance?->label(),
+                    $distance !== null && $distance->byRoad,
+                );
+            });
     }
 }

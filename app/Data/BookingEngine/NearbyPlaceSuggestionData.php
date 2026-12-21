@@ -6,7 +6,7 @@ use App\Models\NearbyPlace;
 use Spatie\LaravelData\Data;
 
 /**
- * An Approved place suggested to a property, with its straight-line distance such as "3.8 km".
+ * An Approved place suggested to a property, with its straight-line distance such as "3.8 km direct".
  */
 class NearbyPlaceSuggestionData extends Data
 {
@@ -26,7 +26,7 @@ class NearbyPlaceSuggestionData extends Data
             id: $place->id,
             name: $place->name,
             googleMapsUrl: $place->google_maps_url,
-            distance: __(':km km', ['km' => number_format($distanceKm, 1)]),
+            distance: __(':km km direct', ['km' => number_format(max($distanceKm, 0.1), 1)]),
             distanceKm: $distanceKm,
         );
     }

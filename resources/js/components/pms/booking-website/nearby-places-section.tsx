@@ -10,6 +10,7 @@ import {
 import { useMemo, useState } from 'react';
 import { EmptyState } from '@/components/pms/empty-state';
 import { NearbyPlaceLinkDialog } from '@/components/pms/nearby-place-link-dialog';
+import { RoadDistanceCredit } from '@/components/pms/road-distance-credit';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -390,6 +391,10 @@ export function NearbyPlacesSection({
                         </TableBody>
                     </Table>
                 </div>
+            )}
+
+            {places.some((place) => place.byRoad) && (
+                <RoadDistanceCredit className="ps-3" />
             )}
 
             <NearbyPlaceLinkDialog

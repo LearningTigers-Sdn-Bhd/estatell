@@ -135,8 +135,15 @@ it('shows the public places nearby, with the distance when the property has a lo
     $this->get("/stay/{$property->code}/nearby")->assertOk()->assertInertia(fn (Assert $page) => $page
         ->component('concierge/nearby')
         ->where('places.0.name', 'Night market')
-        ->where('places.0.distance', '1.1 km')
+        ->where('places.0.distance', '1.1 km direct')
+        ->where('places.0.byRoad', false)
         ->where('back.href', "/stay/{$property->code}"));
+
+    $property->nearbyPlaces()->updateExistingPivot($property->nearbyPlaces()->sole()->id, ['road_distance_km' => 5.82]);
+
+    $this->get("/stay/{$property->code}/nearby")->assertInertia(fn (Assert $page) => $page
+        ->where('places.0.distance', 'About 5.8 km by road')
+        ->where('places.0.byRoad', true));
 });
 
 it('gives the Wi-Fi only to a guest who is checked in', function () {

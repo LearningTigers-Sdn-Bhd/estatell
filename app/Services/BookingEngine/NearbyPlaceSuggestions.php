@@ -8,7 +8,7 @@ use Illuminate\Support\Collection;
 
 /**
  * Approved places near a property that it does not have yet, nearest first, and the distance to the places it has.
- * Distance is a straight line in km, because travel times would need a paid Google API.
+ * `distance_km` is a straight line; `PlaceDistance` prefers the saved road distance for the places the property has.
  */
 class NearbyPlaceSuggestions
 {

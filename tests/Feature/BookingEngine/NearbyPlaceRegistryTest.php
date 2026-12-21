@@ -306,7 +306,14 @@ describe('owner Nearby places tab', function () {
         $property->nearbyPlaces()->attach($place->id, ['position' => 1]);
 
         $this->actingAs($owner)->get(route('settings.booking-website.nearby-places', $property))
-            ->assertInertia(fn (Assert $page) => $page->where('nearbyPlaces.0.distance', '2.2 km'));
+            ->assertInertia(fn (Assert $page) => $page->where('nearbyPlaces.0.distance', '2.2 km direct')->where('nearbyPlaces.0.byRoad', false));
+
+        $property->nearbyPlaces()->updateExistingPivot($place->id, ['road_distance_km' => 0.04]);
+
+        $this->get(route('settings.booking-website.nearby-places', $property))
+            ->assertInertia(fn (Assert $page) => $page->where('nearbyPlaces.0.distance', 'About 0.1 km by road')->where('nearbyPlaces.0.distanceKm', 0.04)->where('nearbyPlaces.0.byRoad', true));
+
+        $property->nearbyPlaces()->updateExistingPivot($place->id, ['road_distance_km' => null]);
 
         $property->forceFill(['latitude' => null, 'longitude' => null])->save();
 
@@ -360,7 +367,7 @@ describe('suggestions', function () {
         expect($suggestions->pluck('name')->all())->toBe(['Nearer', 'Near']);
 
         $this->actingAs($owner)->get(route('settings.booking-website.nearby-places', $property))
-            ->assertInertia(fn (Assert $page) => $page->where('suggestions.0.name', 'Nearer')->where('suggestions.0.distance', '0.1 km')->where('suggestions.1.distance', '2.2 km'));
+            ->assertInertia(fn (Assert $page) => $page->where('suggestions.0.name', 'Nearer')->where('suggestions.0.distance', '0.1 km direct')->where('suggestions.1.distance', '2.2 km direct'));
     });
 
     it('caps the list at 10 and is empty without a property location', function () {

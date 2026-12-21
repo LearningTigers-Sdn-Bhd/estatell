@@ -743,6 +743,7 @@ googleMapsUrl: string,
 active: boolean,
 distance: string | null,
 distanceKm: number | null,
+byRoad: boolean,
 };
 export type SiteImageSlotData = {
 key: string,
@@ -1597,6 +1598,7 @@ name: string,
 description: string | null,
 mapsUrl: string,
 distance: string | null,
+byRoad: boolean,
 };
 export type ConciergePlanData = {
 kind: string,

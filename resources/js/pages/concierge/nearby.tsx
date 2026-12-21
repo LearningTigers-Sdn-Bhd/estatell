@@ -1,6 +1,7 @@
 import { ArrowUpRight, MapPin, Navigation } from 'lucide-react';
 import { GuestFrame } from '@/components/concierge/stay-menu';
 import { EmptyState } from '@/components/pms/empty-state';
+import { RoadDistanceCredit } from '@/components/pms/road-distance-credit';
 import { Badge } from '@/components/ui/badge';
 
 /** The property's recommendations, with direct links to directions. */
@@ -61,7 +62,7 @@ export default function ConciergeNearby({
                                         </span>
                                         {place.distance && (
                                             <Badge variant="secondary">
-                                                {place.distance} away
+                                                {place.distance}
                                             </Badge>
                                         )}
                                     </div>
@@ -95,6 +96,9 @@ export default function ConciergeNearby({
                             </li>
                         ))}
                     </ul>
+                    {places.some((place) => place.byRoad) && (
+                        <RoadDistanceCredit />
+                    )}
                 </section>
             )}
         </GuestFrame>

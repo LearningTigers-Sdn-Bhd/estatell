@@ -3,6 +3,7 @@
 namespace App\Data\BookingEngine;
 
 use App\Models\NearbyPlace;
+use App\Services\BookingEngine\PlaceDistance;
 use Spatie\LaravelData\Data;
 
 /**
@@ -20,11 +21,12 @@ class PropertyNearbyPlaceData extends Data
         public bool $active,
         public ?string $distance,
         public ?float $distanceKm,
+        public bool $byRoad,
     ) {}
 
     public static function fromModel(NearbyPlace $place): self
     {
-        $distanceKm = $place->getAttribute('distance_km');
+        $distance = PlaceDistance::of($place);
 
         return new self(
             id: $place->id,
@@ -34,8 +36,9 @@ class PropertyNearbyPlaceData extends Data
             description: $place->pivot?->description,
             googleMapsUrl: $place->google_maps_url,
             active: (bool) $place->pivot?->active,
-            distance: $distanceKm === null ? null : __(':km km', ['km' => number_format((float) $distanceKm, 1)]),
-            distanceKm: $distanceKm === null ? null : (float) $distanceKm,
+            distance: $distance?->label(),
+            distanceKm: $distance?->km,
+            byRoad: $distance !== null && $distance->byRoad,
         );
     }
 }

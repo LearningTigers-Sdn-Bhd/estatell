@@ -70,12 +70,12 @@ Read name and coordinates from the link
 - "On the property's own site" applies only while the owner's switch is on. The switch sets `active`: an off place keeps its row and description, and the guest API must return only on places. A rejected place leaves the property even when it is off.
 - Owners and guests never see the status.
 - Suggestions are Approved places within 25 km of the property, nearest first, at most 10.
-- Distance is straight-line km today, such as "3.8 km". Guests read it as the road distance, so [Road distance](#road-distance) replaces it.
+- Suggestions show a direct distance, such as "3.8 km direct". The property's own places show the [road distance](#road-distance).
 - The notice is an in-app notification, `NearbyPlaceRemoved`, sent to the property's first active Owner. It reads: "Pangkor Jetty was removed from your nearby places." It stays in the notification list until read. See [Notification types](../04-notifications/01-notification-types.md).
 
 ### Road distance
 
-**Planned (2026-12-21).** A property's own places show the driving distance, such as "About 5.8 km by road". Owners fill in nothing: the system looks it up and saves it.
+**Built (2026-12-21).** A property's own places show the driving distance, such as "About 5.8 km by road". Owners fill in nothing: the system looks it up and saves it.
 
 | Topic                    | Decision                                                                                   |
 | ------------------------ | ------------------------------------------------------------------------------------------ |
@@ -90,7 +90,7 @@ Read name and coordinates from the link
 | Credit line              | "Powered by Geoapify" and "© OpenStreetMap contributors", wherever a road distance shows   |
 
 - A route that needs a ferry counts as no road, so island properties show the direct distance. Geoapify adds the sea crossing to its distance (Mabul to Semporna gave 34 km), so the request avoids ferries and any answer that still has one is ignored.
-- Built so far: `RoadDistance` (the Geoapify call), `SaveRoadDistance`, `SaveRoadDistanceJob` and `RefreshRoadDistances` (the property moved). A timeout, a refused key, a limit or a server error is tried 4 times over about an hour. With no key, nothing is asked. Error messages never hold the request URL, because it holds the key.
+- Code: `RoadDistance` (the Geoapify call), `SaveRoadDistance`, `SaveRoadDistanceJob`, `RefreshRoadDistances` (the property moved) and `PlaceDistance` (the text, on the guest page, both settings pages and in the AI assistant's facts). A timeout, a refused key, a limit or a server error is tried 4 times over about an hour. With no key, nothing is asked. Error messages never hold the request URL, because it holds the key.
 - A changed property location clears the saved distances first, so guests never see one from the old location. A late result for the old location is ignored.
 - A place's coordinates never change after it is added, so a place needs no refresh.
 - `php artisan nearby-places:fill-road-distances` fills in the places properties already have. Run it once after the release. It queues 3 lookups a second and at most 2,000 a run, under the free limits of 5 a second and 3,000 a day. It is safe to run again: it only takes places with no road distance.
