@@ -208,6 +208,7 @@ test('a booking is one row with its newest message, and links to the reservation
             ->where('bookings.data.0.collectedBy', 'The OTA')
             ->where('bookings.data.0.reservationUrl', route('reservations.show', [$setup['property'], $reservation], absolute: false))
             ->where('bookings.data.0.rooms.0.name', $setup['roomType']->name)
+            ->where('bookings.data.0.bookedAt', fn (string $bookedAt): bool => $bookedAt === ChannelBookingRevision::query()->oldest('id')->first()->created_at->toIso8601String())
             ->has('bookings.data.0.revisions', 2));
 
     $setup['property']->update(['product' => 'channel_manager_only']);

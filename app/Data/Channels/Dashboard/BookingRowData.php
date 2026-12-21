@@ -35,6 +35,7 @@ class BookingRowData extends Data
         public ?string $reservationReference,
         public ?string $reservationUrl,
         public string $receivedAt,
+        public string $bookedAt,
         public ?string $error,
         public bool $retry,
         public array $rooms,

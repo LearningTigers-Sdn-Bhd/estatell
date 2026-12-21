@@ -111,6 +111,15 @@ export function AdminBookings({
             enableSorting: false,
             cell: (info) => info.getValue() ?? '—',
         }),
+        column.accessor('bookedAt', {
+            header: 'Booked',
+            enableSorting: false,
+            cell: (info) => (
+                <span className="whitespace-nowrap tabular-nums">
+                    {shortTime(info.getValue())}
+                </span>
+            ),
+        }),
         column.accessor('arrival', {
             header: 'Dates',
             enableSorting: false,
@@ -326,6 +335,7 @@ function BookingPanel({ row }: { row: Row }) {
                         </Line>
                         <Line label="Source / OTA">{row.channel}</Line>
                         <Line label="Booking no.">{row.bookingCode}</Line>
+                        <Line label="Booked">{shortTime(row.bookedAt)}</Line>
                         <Line label="Received">
                             {shortTime(row.receivedAt)}
                         </Line>

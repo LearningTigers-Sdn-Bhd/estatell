@@ -48,7 +48,7 @@ class ChannelBookingList
             ->when($filters['status'] === 'not_saved', fn (Builder $query) => $query->failed())
             ->when(RevisionKind::tryFrom($filters['status']) !== null, fn (Builder $query) => $query->where('kind', $filters['status']))
             ->when($filters['search'] !== '', fn (Builder $query) => $query->where(fn (Builder $query) => $this->search($query, $filters['search'])))
-            ->when($filters['from'] !== '' || $filters['to'] !== '', fn (Builder $query) => $this->between($query, ChannelBookingDate::tryFrom($filters['date']) ?? ChannelBookingDate::Arrival, $filters['from'], $filters['to']))
+            ->when($filters['from'] !== '' || $filters['to'] !== '', fn (Builder $query) => $this->between($query, ChannelBookingDate::tryFrom($filters['date']) ?? ChannelBookingDate::Arrival, $filters['from'], $filters['to'], $forHotel))
             ->latest('id')
             ->paginate(self::PER_PAGE)
             ->withQueryString();
@@ -119,13 +119,14 @@ class ChannelBookingList
 
     /**
      * Bookings whose arrival, or first message, falls on the days from `$from` to `$to` (both included; either may be
-     * empty).
+     * empty). A hotel counts only saved messages, as its Booked column does.
      */
-    private function between(Builder $query, ChannelBookingDate $date, string $from, string $to): void
+    private function between(Builder $query, ChannelBookingDate $date, string $from, string $to, bool $forHotel): void
     {
+        $saved = $forHotel ? ' and first.processed_at is not null' : '';
         $day = match ($date) {
             ChannelBookingDate::Arrival => "payload->>'arrival_date'",
-            ChannelBookingDate::Booked => "(select min(first.created_at) at time zone 'UTC' at time zone '".self::TIME_ZONE."' from channel_booking_revisions as first where first.channel_property_id = channel_booking_revisions.channel_property_id and first.external_booking_id = channel_booking_revisions.external_booking_id)::date::text",
+            ChannelBookingDate::Booked => "(select min(first.created_at) at time zone 'UTC' at time zone '".self::TIME_ZONE."' from channel_booking_revisions as first where first.channel_property_id = channel_booking_revisions.channel_property_id and first.external_booking_id = channel_booking_revisions.external_booking_id{$saved})::date::text",
         };
 
         $query->when($from !== '', fn (Builder $query) => $query->whereRaw("{$day} >= ?", [$from]))
@@ -203,6 +204,7 @@ class ChannelBookingList
             reservationReference: $revision->reservation?->reference,
             reservationUrl: $withLinks && $revision->reservation !== null ? route('reservations.show', [$property, $revision->reservation], absolute: false) : null,
             receivedAt: $revision->created_at->toIso8601String(),
+            bookedAt: ($revisions->get("{$revision->channel_property_id}:{$revision->external_booking_id}")?->first()->created_at ?? $revision->created_at)->toIso8601String(),
             error: $forHotel ? null : $revision->error,
             retry: $failed && ! $forHotel,
             rooms: array_values(array_map(fn (array $room): BookingRoomData => $this->room($room, $plans->get("{$revision->channel_property_id}:".($room['rate_plan_id'] ?? ''))), $payload['rooms'] ?? [])),

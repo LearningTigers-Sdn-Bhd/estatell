@@ -158,6 +158,15 @@ export function ManagerBookings({
             enableSorting: false,
             cell: (info) => info.getValue() ?? '—',
         }),
+        column.accessor('bookedAt', {
+            header: 'Booked',
+            enableSorting: false,
+            cell: (info) => (
+                <span className="whitespace-nowrap tabular-nums">
+                    {shortTime(info.getValue())}
+                </span>
+            ),
+        }),
         column.accessor('arrival', {
             header: 'Stay',
             enableSorting: false,
@@ -303,6 +312,7 @@ function BookingPanel({ row }: { row: Row }) {
                     </Alert>
                 )}
                 <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+                    <Line label="Booked">{shortTime(row.bookedAt)}</Line>
                     <Line label="Arrival">
                         <DateText date={row.arrival} />
                     </Line>
