@@ -23,7 +23,7 @@ class UpdateBookingSource
      * to the end of the active list. Returns false, without writing or logging, when a locked field would change, the
      * name is taken ignoring case, the channel is missing, off or already has a row, or the type is not one staff can set.
      * `uses_channel_logo` turns on only for a real channel, and then the property's own logo is removed. A new
-     * `badge_logo` turns it off. A save that changes nothing returns true and is not logged.
+     * `badge_logo` turns it off once it is stored, so a failed upload keeps the badge as it was. A save that changes nothing returns true and is not logged.
      *
      * @param  array<string, mixed>  $attributes  `name`, `type`, `ota_channel_id`, `is_active`, `badge_icon`, `badge_letters`, `badge_color`, `uses_channel_logo`, the `badge_logo` file, `remove_badge_logo`.
      *
@@ -121,6 +121,7 @@ class UpdateBookingSource
 
         if (($attributes['badge_logo'] ?? null) instanceof UploadedFile) {
             ($this->saveLogo)($actor, $source, $attributes['badge_logo']);
+            $source->update(['uses_channel_logo' => false]);
         } elseif ($source->uses_channel_logo || (bool) ($attributes['remove_badge_logo'] ?? false)) {
             ($this->saveLogo)($actor, $source, null);
         }
@@ -129,13 +130,17 @@ class UpdateBookingSource
     }
 
     /**
-     * Expects the new type and channel to be set on the source already.
+     * Expects the new type and channel to be set on the source already. With a new logo file the choice stays for now,
+     * and is turned off after the file is stored.
      *
      * @param  array<string, mixed>  $attributes
      */
     private function usesChannelLogo(BookingSource $source, array $attributes): bool
     {
-        if (($attributes['badge_logo'] ?? null) instanceof UploadedFile || ! (bool) ($attributes['uses_channel_logo'] ?? $source->uses_channel_logo)) {
+        $hasNewLogo = ($attributes['badge_logo'] ?? null) instanceof UploadedFile;
+        $wanted = $hasNewLogo ? $source->uses_channel_logo : (bool) ($attributes['uses_channel_logo'] ?? $source->uses_channel_logo);
+
+        if (! $wanted) {
             return false;
         }
 

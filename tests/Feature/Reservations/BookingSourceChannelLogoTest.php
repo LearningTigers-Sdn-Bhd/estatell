@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Reservations\BookingSourceLogoFailedException;
 use App\Actions\Reservations\CreateBookingSource;
 use App\Actions\Reservations\EnsureOtaBookingSource;
 use App\Actions\Reservations\UpdateBookingSource;
@@ -97,6 +98,19 @@ test('a property overrides the channel logo and goes back to it, which removes i
         ->and($source->getMedia(BookingSource::LOGO))->toHaveCount(0)
         ->and($source->logoUrl())->toBe($this->agoda->logoUrl());
 });
+
+test('a logo that cannot be read keeps the channel logo', function (Closure $save) {
+    $whole = ($this->logo)();
+    $broken = UploadedFile::fake()->createWithContent('logo.png', substr((string) $whole->getContent(), 0, 40));
+
+    expect(fn () => $save->call($this, ['uses_channel_logo' => false, 'badge_logo' => $broken]))->toThrow(BookingSourceLogoFailedException::class);
+
+    $source = BookingSource::query()->where('ota_channel_id', $this->agoda->id)->sole();
+    expect($source->uses_channel_logo)->toBeTrue()->and($source->logoUrl())->toBe($this->agoda->logoUrl());
+})->with([
+    'on a new source' => [fn (array $attributes) => app(CreateBookingSource::class)($this->property, $this->owner, ['name' => 'Agoda', 'type' => 'ota', 'ota_channel_id' => $this->agoda->id, ...$attributes])],
+    'on an edit' => [fn (array $attributes) => app(UpdateBookingSource::class)($this->owner, ($this->source)(), $attributes)],
+]);
 
 test('an edit that does not name the channel logo keeps the choice', function (bool $uses) {
     $source = ($this->source)(['uses_channel_logo' => $uses]);

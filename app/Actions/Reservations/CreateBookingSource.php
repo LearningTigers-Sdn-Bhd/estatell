@@ -19,7 +19,8 @@ class CreateBookingSource
     /**
      * Add a Direct or OTA source at the end of the property's active list. Without badge fields, a Direct source gets
      * the Globe icon on Gray, and an OTA source its first letter on the channel's color. A logo covers either one.
-     * An OTA source on a real channel shows the channel's logo, unless `uses_channel_logo` is false or a `badge_logo` is sent.
+     * An OTA source on a real channel shows the channel's logo, unless `uses_channel_logo` is false or a `badge_logo`
+     * is stored. When storing it fails, the channel's logo shows.
      *
      * Returns null when the type is not one staff can add, the channel is missing or off, a real channel already has a
      * row, or the name is taken ignoring case. Nothing is written or logged then.
@@ -65,8 +66,7 @@ class CreateBookingSource
                 'type' => $type,
                 'ota_channel_id' => $channel?->id,
                 'uses_channel_logo' => $channel !== null && ! $channel->is_other
-                    && ! (($attributes['badge_logo'] ?? null) instanceof UploadedFile)
-                    && (bool) ($attributes['uses_channel_logo'] ?? true),
+                    && (($attributes['badge_logo'] ?? null) instanceof UploadedFile || (bool) ($attributes['uses_channel_logo'] ?? true)),
                 'is_active' => true,
                 'sort_order' => ((int) BookingSource::query()->where('property_id', $property->id)->where('is_system', false)->where('is_active', true)->max('sort_order')) + 1,
                 'badge_icon' => $icon,
@@ -87,6 +87,7 @@ class CreateBookingSource
 
         if ($source !== null && ($attributes['badge_logo'] ?? null) instanceof UploadedFile) {
             ($this->saveLogo)($actor, $source, $attributes['badge_logo']);
+            $source->update(['uses_channel_logo' => false]);
         }
 
         return $source;

@@ -96,7 +96,7 @@ A platform admin uploads one logo per [OTA channel](../21-channels/01-connection
 - **Existing sources:** the migration turns it on for an OTA source on a real channel, unless the property uploaded a logo, chose an icon or changed the default letter (the first letter or digit of the source's name, or of the channel's name).
 - **Override:** the Dialog has a fourth Badge choice, **Channel logo**, first in the group and only for an OTA source on a real channel. Icon, Letter or Logo turns the column off. Channel logo turns it on again and removes the property's own logo, as Icon and Letter do.
 - While the channel has no logo, the choice stays and says "No channel logo yet. The letter shows until one is added.", or "The icon shows" when the source has an icon.
-- Changing an unused source to Direct or to Other turns the column off. A new `badge_logo` file turns it off too.
+- Changing an unused source to Direct or to Other turns the column off. A new `badge_logo` file turns it off too, once it is stored. When the upload fails, the source keeps the channel logo.
 - The color stays with the property, because Channel mix uses it.
 - `BookingSource::logoUrl()` makes the choice, so `BookingSourceBadgeData` and the badge component do not change. A list must also eager load `otaChannel.media`, and a query that selects columns must include `ota_channel_id` and `uses_channel_logo` (the stay view does).
 
