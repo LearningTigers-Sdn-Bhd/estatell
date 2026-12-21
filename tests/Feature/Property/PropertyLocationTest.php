@@ -109,13 +109,14 @@ test('road distances follow the property location', function (array $input, ?str
     ['owner' => $owner, 'property' => $property, 'input' => $profile, 'url' => $url] = locationSetup();
     $property->forceFill(['google_maps_url' => SAND_BAY_LINK, 'latitude' => 4.2105, 'longitude' => 101.9758])->save();
     $place = NearbyPlace::factory()->create();
-    $property->nearbyPlaces()->attach($place, ['position' => 1, 'road_distance_km' => 5.82]);
+    $property->nearbyPlaces()->attach($place, ['position' => 1, 'road_distance_km' => 5.82, 'walk_minutes' => 9]);
     $otherProperty = Property::factory()->create();
     $otherProperty->nearbyPlaces()->attach($place, ['position' => 1, 'road_distance_km' => 7.5]);
 
     $this->actingAs($owner)->put($url, [...$profile, ...$input])->assertSessionHasNoErrors();
 
     expect($property->nearbyPlaces()->sole()->pivot->road_distance_km)->toBe($distance)
+        ->and($property->nearbyPlaces()->sole()->pivot->walk_minutes)->toBe($distance === null ? null : 9)
         ->and($otherProperty->nearbyPlaces()->sole()->pivot->road_distance_km)->toBe('7.50');
     Queue::assertPushedTimes(SaveRoadDistanceJob::class, $lookups);
 })->with([

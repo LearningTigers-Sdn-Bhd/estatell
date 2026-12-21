@@ -27,7 +27,7 @@ use Illuminate\Database\Eloquent\Relations\Pivot;
  * @property int|null $created_by_property_id
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
- * @property-read (Pivot&object{display_name: string|null, description: string|null, position: int, active: bool, road_distance_km: numeric-string|null})|null $pivot Set when loaded through Property::nearbyPlaces(); holds the property's own name, description, position, active and driving distance from the property.
+ * @property-read (Pivot&object{display_name: string|null, description: string|null, position: int, active: bool, road_distance_km: numeric-string|null, walk_minutes: int|null})|null $pivot Set when loaded through Property::nearbyPlaces(); holds the property's own name, description, position, active, and the driving distance and walking time from the property.
  */
 #[Fillable(['name', 'latitude', 'longitude', 'google_maps_url', 'fingerprint', 'status', 'created_by_property_id'])]
 class NearbyPlace extends Model

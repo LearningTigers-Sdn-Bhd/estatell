@@ -17,11 +17,11 @@ use Illuminate\Console\Command;
 #[Description('Queue a road distance lookup for every nearby place that has none')]
 class FillRoadDistancesCommand extends Command
 {
-    /** Below Geoapify's free 3,000 a day, so places added on the same day still get theirs. */
-    public const int LIMIT = 2000;
+    /** A place takes up to two requests (drive and walk), so this stays below Geoapify's free 3,000 a day. */
+    public const int LIMIT = 1200;
 
-    /** Below Geoapify's free 5 a second. */
-    public const int PER_SECOND = 3;
+    /** Places, so up to 4 requests: below Geoapify's free 5 a second. */
+    public const int PER_SECOND = 2;
 
     public function handle(RoadDistance $roadDistance): int
     {

@@ -6,7 +6,7 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 
 /**
- * The driving distance between two points, from the Geoapify Routing API. See
+ * The driving distance and the walking time between two points, from the Geoapify Routing API. See
  * docs/29-booking-engine/06-content-registries.md#road-distance.
  */
 class RoadDistance
@@ -26,12 +26,36 @@ class RoadDistance
      */
     public function between(string $fromLatitude, string $fromLongitude, string $toLatitude, string $toLongitude): ?float
     {
+        $route = $this->route('drive', "{$fromLatitude},{$fromLongitude}|{$toLatitude},{$toLongitude}");
+
+        return $route === null ? null : round($route['metres'] / 1000, 2);
+    }
+
+    /**
+     * Whole minutes on foot from one point to the other, at least 1, or null when no path joins them.
+     *
+     * @throws RoadDistanceUnavailable
+     */
+    public function walkMinutes(string $fromLatitude, string $fromLongitude, string $toLatitude, string $toLongitude): ?int
+    {
+        $route = $this->route('walk', "{$fromLatitude},{$fromLongitude}|{$toLatitude},{$toLongitude}");
+
+        return $route === null ? null : max(1, (int) round($route['seconds'] / 60));
+    }
+
+    /**
+     * @return array{metres: float, seconds: float}|null
+     *
+     * @throws RoadDistanceUnavailable
+     */
+    private function route(string $mode, string $waypoints): ?array
+    {
         try {
             $response = Http::baseUrl((string) config('services.geoapify.base_url'))
                 ->timeout(self::TIMEOUT_SECONDS)
                 ->get('/routing', [
-                    'waypoints' => "{$fromLatitude},{$fromLongitude}|{$toLatitude},{$toLongitude}",
-                    'mode' => 'drive',
+                    'waypoints' => $waypoints,
+                    'mode' => $mode,
                     'avoid' => 'ferries',
                     'apiKey' => config('services.geoapify.api_key'),
                 ]);
@@ -46,15 +70,16 @@ class RoadDistance
         }
 
         $metres = $response->json('features.0.properties.distance');
+        $seconds = $response->json('features.0.properties.time');
 
-        if (! $response->successful() || ! is_numeric($metres)) {
-            throw new RoadDistanceUnavailable("Geoapify gave no distance (HTTP {$response->status()}).");
+        if (! $response->successful() || ! is_numeric($metres) || ! is_numeric($seconds)) {
+            throw new RoadDistanceUnavailable("Geoapify gave no route (HTTP {$response->status()}).");
         }
 
         if ($response->json('features.0.properties.ferry') === true) {
             return null;
         }
 
-        return round((float) $metres / 1000, 2);
+        return ['metres' => (float) $metres, 'seconds' => (float) $seconds];
     }
 }

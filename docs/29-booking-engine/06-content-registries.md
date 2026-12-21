@@ -43,7 +43,8 @@ nearby_places           id, name, latitude, longitude, google_maps_url,
                         created_by_property_id (nullable), timestamps
 property_nearby_places  id, property_id, nearby_place_id, display_name (nullable),
                         description (nullable), position, active (default true),
-                        road_distance_km (nullable), timestamps
+                        road_distance_km (nullable), walk_minutes (nullable),
+                        timestamps
                         unique (property_id, nearby_place_id)
 ```
 
@@ -93,9 +94,10 @@ Read name and coordinates from the link
 - Code: `RoadDistance` (the Geoapify call), `SaveRoadDistance`, `SaveRoadDistanceJob`, `RefreshRoadDistances` (the property moved) and `PlaceDistance` (the text, on the guest page, both settings pages and in the AI assistant's facts). A timeout, a refused key, a limit or a server error is tried 4 times over about an hour. With no key, nothing is asked. Error messages never hold the request URL, because it holds the key.
 - A changed property location clears the saved distances first, so guests never see one from the old location. A late result for the old location is ignored.
 - A place's coordinates never change after it is added, so a place needs no refresh.
-- `php artisan nearby-places:fill-road-distances` fills in the places properties already have. Run it once after the release. It queues 3 lookups a second and at most 2,000 a run, under the free limits of 5 a second and 3,000 a day. It is safe to run again: it only takes places with no road distance.
+- `php artisan nearby-places:fill-road-distances` fills in the places properties already have. Run it once after the release. It queues 2 places a second and at most 1,200 a run, because a close place takes two requests. That is under the free limits of 5 a second and 3,000 a day. It is safe to run again: it only takes places with no road distance.
 - Tests fake Geoapify. No test calls the real service.
-- Left out: drive and walk times, a manual override, the typed distances in Getting here, and distances on the booking microsite.
+- **Walking (added 2026-12-21).** A place within 2 km in a straight line also gets `walk_minutes`, from a second request with `mode=walk`. Farther places cost no second request. A place with a path but no road can have a walking time only. Grand Eastern Hotel to ITCC gave 54 minutes, the same as Google Maps.
+- Left out: drive times, a manual override, the typed distances in Getting here, and distances on the booking microsite.
 
 **Why Geoapify.** The free plan allows commercial use and gives 3,000 credits a day; a short route costs 1 credit. Google Routes does not allow distance results to be stored, so it would need repeated lookups. Our own OSRM server is more upkeep than this needs.
 

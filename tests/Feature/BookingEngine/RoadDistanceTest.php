@@ -32,7 +32,7 @@ function savedRoadDistance(Property $property): ?string
 }
 
 it('saves the driving distance from the property to the place', function () {
-    Http::fake(['api.geoapify.com/*' => Http::response(geoapifyRoute(['distance' => 5823]))]);
+    Http::fake(['api.geoapify.com/*' => Http::response(geoapifyRoute(['distance' => 5823, 'time' => 540]))]);
 
     SaveRoadDistanceJob::dispatchSync($this->property->id, $this->place->id);
 
@@ -40,6 +40,32 @@ it('saves the driving distance from the property to the place', function () {
     Http::assertSent(fn (Request $request): bool => $request['waypoints'] === '5.9317223,116.0981747|5.9101536,116.0914083'
         && $request['mode'] === 'drive'
         && $request['avoid'] === 'ferries');
+});
+
+it('saves the walking time to a close place only', function (string $placeLatitude, ?int $minutes) {
+    $this->place->update(['latitude' => $placeLatitude, 'longitude' => '116.0981747']);
+    Http::fake(fn (Request $request) => Http::response(geoapifyRoute($request['mode'] === 'walk' ? ['distance' => 600, 'time' => 550] : ['distance' => 940, 'time' => 80])));
+
+    SaveRoadDistanceJob::dispatchSync($this->property->id, $this->place->id);
+
+    expect($this->property->nearbyPlaces()->sole()->pivot)
+        ->road_distance_km->toBe('0.94')
+        ->walk_minutes->toBe($minutes);
+    Http::assertSentCount($minutes === null ? 1 : 2);
+})->with([
+    'about 1.9 km away' => ['5.9488000', 9],
+    'about 2.1 km away' => ['5.9506000', null],
+]);
+
+it('saves the walking time when only a path joins the two', function () {
+    $this->place->update(['latitude' => '5.9330000', 'longitude' => '116.0981747']);
+    Http::fake(fn (Request $request) => $request['mode'] === 'walk' ? Http::response(geoapifyRoute(['distance' => 20, 'time' => 15])) : Http::response([], 400));
+
+    SaveRoadDistanceJob::dispatchSync($this->property->id, $this->place->id);
+
+    expect($this->property->nearbyPlaces()->sole()->pivot)
+        ->road_distance_km->toBeNull()
+        ->walk_minutes->toBe(1);
 });
 
 it('saves no distance when no road joins the two', function (int $status, array $body) {
@@ -51,7 +77,7 @@ it('saves no distance when no road joins the two', function (int $status, array 
     expect(savedRoadDistance($this->property))->toBeNull();
 })->with([
     'no route' => [400, ['message' => 'No path could be found for input']],
-    'a ferry on the way' => [200, ['features' => [['properties' => ['distance' => 34334, 'ferry' => true]]]]],
+    'a ferry on the way' => [200, ['features' => [['properties' => ['distance' => 34334, 'time' => 4120, 'ferry' => true]]]]],
 ]);
 
 it('fails so the queue tries again when Geoapify gives no answer', function (int $status) {
@@ -76,7 +102,7 @@ it('ignores a distance measured from an old location', function () {
     Http::fake(function () {
         Property::query()->whereKey($this->property->id)->update(['latitude' => '4.2105']);
 
-        return Http::response(geoapifyRoute(['distance' => 5823]));
+        return Http::response(geoapifyRoute(['distance' => 5823, 'time' => 540]));
     });
 
     SaveRoadDistanceJob::dispatchSync($this->property->id, $this->place->id);
@@ -118,7 +144,7 @@ describe('nearby-places:fill-road-distances', function () {
         $this->artisan('nearby-places:fill-road-distances')->assertSuccessful();
 
         expect(Queue::pushed(SaveRoadDistanceJob::class)->map(fn (SaveRoadDistanceJob $job): int => (int) now()->diffInSeconds($job->delay))->all())
-            ->toBe([0, 0, 0, 1]);
+            ->toBe([0, 0, 1, 1]);
     });
 
     it('asks a place that no road reaches after the places still waiting', function () {
