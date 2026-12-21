@@ -13,6 +13,7 @@ use App\Models\BookingClient;
 use App\Models\BookingHold;
 use App\Models\BookingHoldLine;
 use App\Models\Property;
+use App\Models\PropertyAgeGroup;
 use App\Models\RatePlan;
 use App\Models\Reservation;
 use App\Models\Room;
@@ -124,6 +125,7 @@ it('stores guest details encrypted', function () {
 
 it('stores one row per child, and one adult on a bed', function () {
     $setup = bookingApiProperty();
+    PropertyAgeGroup::factory()->for($setup['property'])->create(['min_age' => 0, 'max_age' => 11]);
     $setup['roomType']->forceFill(['max_children' => 2])->save();
     bookingMicrositeClient();
 
@@ -180,6 +182,22 @@ it('refuses a plan that is not bookable online', function () {
     bookingMicrositeClient();
 
     postHold($setup)->assertUnprocessable()->assertJsonPath('error.code', 'plan_not_available');
+});
+
+it('counts a child past the age groups as an adult in the room limits, and keeps the age', function () {
+    $setup = bookingApiProperty();
+    PropertyAgeGroup::factory()->for($setup['property'])->create(['min_age' => 0, 'max_age' => 11]);
+    bookingMicrositeClient();
+    $body = ['lines' => [[...holdLine($setup), 'child_ages' => [15]]]];
+
+    postHold($setup, $body)->assertUnprocessable()->assertJsonPath('error.code', 'too_many_adults');
+
+    $setup['roomType']->update(['max_adults' => 3]);
+    postHold($setup, $body)->assertCreated();
+
+    $line = BookingHold::query()->sole()->lines()->with('children')->sole();
+    expect($line->adults)->toBe(2)
+        ->and($line->children->pluck('age')->all())->toBe([15]);
 });
 
 it('refuses a number of rooms the rate does not allow, before the guest pays', function () {

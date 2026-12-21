@@ -6,6 +6,7 @@ use App\Enums\PolicyScope;
 use App\Enums\SystemTransactionCode;
 use App\Models\BookingClient;
 use App\Models\ChargeItem;
+use App\Models\PropertyAgeGroup;
 use App\Models\Rate;
 use App\Models\RatePlan;
 use App\Models\RoomBlock;
@@ -110,7 +111,11 @@ it('blocks an offer with a stable code', function (Closure $change, string $code
         ->and(bookingRoomOffer($setup, $body)['blocked']['message'])->not->toBeEmpty();
 })->with([
     'too many adults' => [fn (array $setup) => ['adults' => 40], 'too_many_adults'],
-    'too many children' => [fn (array $setup) => ['child_ages' => array_fill(0, 40, 5)], 'too_many_children'],
+    'too many children' => [function (array $setup) {
+        PropertyAgeGroup::factory()->for($setup['property'])->create(['min_age' => 0, 'max_age' => 11]);
+
+        return ['child_ages' => array_fill(0, 40, 5)];
+    }, 'too_many_children'],
     'no rate' => [fn (array $setup) => Rate::query()->where('rate_plan_id', $setup['plan']->id)->delete() ? [] : [], 'rate_missing'],
     'stop sell' => [fn (array $setup) => Rate::query()->where('rate_plan_id', $setup['plan']->id)->update(['stop_sell' => true]) ? [] : [], 'restricted'],
     'no rooms left' => [function (array $setup) {
@@ -121,6 +126,35 @@ it('blocks an offer with a stable code', function (Closure $change, string $code
         return [];
     }, 'not_available'],
     'no room charge code' => [fn (array $setup) => $setup['roomCode']->delete() ? [] : [], 'pricing_unavailable'],
+]);
+
+it('counts a child past the age groups as an adult in the room limits', function (array $limits, array $childAges, ?string $code) {
+    $setup = bookingApiProperty();
+    bookingMicrositeClient();
+    PropertyAgeGroup::factory()->for($setup['property'])->create(['min_age' => 0, 'max_age' => 11]);
+    $setup['roomType']->update($limits);
+
+    expect(bookingRoomOffer($setup, ['adults' => 2, 'child_ages' => $childAges])['blocked']['code'] ?? null)->toBe($code);
+})->with([
+    'the oldest child age takes a child place' => [['max_adults' => 2, 'max_children' => 1], [11], null],
+    'the first adult age takes an adult place' => [['max_adults' => 2, 'max_children' => 1], [12], 'too_many_adults'],
+    'a teenager fits a room with an adult place left' => [['max_adults' => 3, 'max_children' => 0], [15], null],
+    'a teenager leaves the child place free' => [['max_adults' => 3, 'max_children' => 1], [8, 15], null],
+]);
+
+it('tells a guest why a child takes an adult place', function (?int $oldestChild, string $message) {
+    $setup = bookingApiProperty();
+    bookingMicrositeClient();
+    $setup['roomType']->update(['max_adults' => 2, 'max_children' => 1]);
+
+    if ($oldestChild !== null) {
+        PropertyAgeGroup::factory()->for($setup['property'])->create(['min_age' => 0, 'max_age' => $oldestChild]);
+    }
+
+    expect(bookingRoomOffer($setup, ['adults' => 2, 'child_ages' => [15]])['blocked']['message'])->toBe($message);
+})->with([
+    'with age groups' => [11, 'This room takes at most 2 adults. Guests aged 12 and over count as adults.'],
+    'with no age groups' => [null, 'This room takes at most 2 adults. Children count as adults at this property.'],
 ]);
 
 it('returns the live cancellation terms', function () {

@@ -73,11 +73,12 @@ The body of `offers` and `search` is the stay and the party of one room.
 
 ### Child ages
 
-**Planned (2026-12-21).** A child whose age is past the property's last [age group](../02-property/04-age-groups.md) counts as an adult when a room's limits are checked, as they already do in the price. Today they take a child's place but pay the adult price. `GuestAges` splits the party, as it does for the AI assistant.
+A child whose age is past the property's last [age group](../02-property/04-age-groups.md) counts as an adult when a room's limits are checked, as they do in the price. `GuestAges` splits the party, as it does for the AI assistant.
 
-- With the default groups, 3 adults and children aged 8 and 15 are 4 adults and 1 child. A room for 2 adults and 1 child no longer takes 2 adults and a 15-year-old.
+- With the default groups, 3 adults and children aged 8 and 15 are 4 adults and 1 child. A room for 2 adults and 1 child does not take 2 adults and a 15-year-old, but a room for 3 adults does.
+- A `too_many_adults` message then says from which age a guest counts as an adult. A property with no age groups counts every child as an adult.
 - The client still sends the age in `child_ages`, and the booking keeps it as a child's age.
-- The rule covers `offers`, `search`, `pricing` and holds. Bookings already made do not change.
+- The rule covers `offers`, `search`, `pricing` and holds. Bookings already made do not change. The staff booking form still counts such a child as a child.
 
 ## Party placement
 
