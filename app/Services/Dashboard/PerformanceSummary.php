@@ -14,10 +14,9 @@ use App\Data\Property\CurrencyData;
 use App\Data\Reports\OccupancyRow;
 use App\Data\Reports\ReportFilters;
 use App\Data\Reservations\BookingSourceBadgeData;
-use App\Enums\BookingSourceIcon;
 use App\Enums\BookingSourceType;
-use App\Enums\SwatchColor;
 use App\Enums\UnitStatus;
+use App\Models\BookingSource;
 use App\Models\DailyStatistic;
 use App\Models\Property;
 use App\Services\Reports\OccupancyReport;
@@ -344,7 +343,7 @@ class PerformanceSummary
             ->whereIn('reservation_units.status', $this->liveStatuses())
             ->whereBetween('unit_nights.date', [$from->toDateString(), $to->toDateString()])
             ->groupBy('booking_sources.id', 'companies.id')
-            ->selectRaw('booking_sources.id as source_id, booking_sources.name as source_name, booking_sources.type as source_type, booking_sources.badge_icon, booking_sources.badge_letters, booking_sources.badge_color, companies.id as company_id, companies.name as company_name, COUNT(*) as nights, COALESCE(SUM(unit_nights.amount), 0) as amount')
+            ->selectRaw('booking_sources.id as source_id, booking_sources.name as source_name, booking_sources.type as source_type, companies.id as company_id, companies.name as company_name, COUNT(*) as nights, COALESCE(SUM(unit_nights.amount), 0) as amount')
             ->get();
 
         /** @var array<int, array{row: array<string, mixed>, nights: int, amount: BigDecimal, companies: array<int, array{name: string, nights: int}>}> $sources */
@@ -368,7 +367,10 @@ class PerformanceSummary
             $sources[$id] = $source;
         }
 
-        $sourceRows = array_map(function (array $source): ChannelMixRowData {
+        $badges = BookingSource::query()->withTrashed()->with('media')->where('property_id', $property->id)->whereKey(array_keys($sources))->get()
+            ->mapWithKeys(fn (BookingSource $source): array => [$source->id => BookingSourceBadgeData::fromModel($source)]);
+
+        $sourceRows = array_map(function (array $source) use ($badges): ChannelMixRowData {
             $row = $source['row'];
             $type = BookingSourceType::from((string) $row['source_type']);
             $name = (string) $row['source_name'];
@@ -377,13 +379,7 @@ class PerformanceSummary
                 key: (string) $row['source_id'],
                 name: $name,
                 type: $type,
-                badge: new BookingSourceBadgeData(
-                    $name,
-                    $type,
-                    $row['badge_icon'] === null ? null : BookingSourceIcon::from((string) $row['badge_icon']),
-                    $row['badge_letters'] === null ? null : (string) $row['badge_letters'],
-                    SwatchColor::from((string) $row['badge_color']),
-                ),
+                badge: $badges->get((int) $row['source_id']),
                 nights: $source['nights'],
                 share: 0,
                 amount: (string) $source['amount']->toScale(2, RoundingMode::HalfUp),

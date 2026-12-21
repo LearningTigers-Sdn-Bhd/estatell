@@ -65,7 +65,7 @@ const sizeClasses = {
 } as const;
 
 /**
- * A booking source as a small rounded square: an icon or one or two letters on a swatch color. The source name is the
+ * A booking source as a small rounded square: its uploaded logo, or else an icon or one or two letters on a swatch color. The source name is the
  * accessible name and the tooltip, because color never carries meaning alone.
  */
 export function BookingSourceBadge({
@@ -74,7 +74,7 @@ export function BookingSourceBadge({
     tooltip = true,
     className,
 }: {
-    source: Pick<Source, 'name' | 'icon' | 'letters' | 'color'>;
+    source: Pick<Source, 'name' | 'icon' | 'letters' | 'color' | 'logoUrl'>;
     size?: 'sm' | 'default';
     /** Turn the tooltip off where the name is already shown, such as inside a hover card. */
     tooltip?: boolean;
@@ -83,12 +83,14 @@ export function BookingSourceBadge({
     const Icon = source.icon === null ? null : bookingSourceIcons[source.icon];
 
     const classes = cn(
-        'inline-flex shrink-0 items-center justify-center rounded-md text-xs leading-none font-semibold select-none',
+        'inline-flex shrink-0 items-center justify-center overflow-hidden rounded-md text-xs leading-none font-semibold select-none',
         sizeClasses[size].box,
-        swatchClasses[source.color],
+        source.logoUrl ? 'bg-muted' : swatchClasses[source.color],
         className,
     );
-    const content = Icon ? (
+    const content = source.logoUrl ? (
+        <img src={source.logoUrl} alt="" className="size-full object-cover" />
+    ) : Icon ? (
         <Icon aria-hidden className={sizeClasses[size].icon} />
     ) : (
         <span aria-hidden>{source.letters}</span>

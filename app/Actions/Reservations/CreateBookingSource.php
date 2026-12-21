@@ -9,22 +9,25 @@ use App\Models\BookingSource;
 use App\Models\OtaChannel;
 use App\Models\Property;
 use App\Models\User;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 
 class CreateBookingSource
 {
+    public function __construct(private SaveBookingSourceLogo $saveLogo) {}
+
     /**
      * Add a Direct or OTA source at the end of the property's active list. Without badge fields, a Direct source gets
-     * the Globe icon on Gray, and an OTA source its first letter on the channel's color.
+     * the Globe icon on Gray, and an OTA source its first letter on the channel's color. A logo covers either one.
      *
      * Returns null when the type is not one staff can add, the channel is missing or off, a real channel already has a
      * row, or the name is taken ignoring case. Nothing is written or logged then.
      *
-     * @param  array<string, mixed>  $attributes  `name` and `type` are required; `ota_channel_id` and the badge fields are optional.
+     * @param  array<string, mixed>  $attributes  `name` and `type` are required; `ota_channel_id`, the badge fields and the `badge_logo` file are optional.
      */
     public function __invoke(Property $property, User $actor, array $attributes): ?BookingSource
     {
-        return DB::transaction(function () use ($property, $actor, $attributes): ?BookingSource {
+        $source = DB::transaction(function () use ($property, $actor, $attributes): ?BookingSource {
             Property::query()->lockForUpdate()->findOrFail($property->id);
 
             $type = BookingSourceType::from($attributes['type'] instanceof BookingSourceType ? $attributes['type']->value : (string) $attributes['type']);
@@ -75,6 +78,12 @@ class CreateBookingSource
 
             return $source;
         });
+
+        if ($source !== null && ($attributes['badge_logo'] ?? null) instanceof UploadedFile) {
+            ($this->saveLogo)($actor, $source, $attributes['badge_logo']);
+        }
+
+        return $source;
     }
 
     private function nameTaken(Property $property, string $name): bool

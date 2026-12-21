@@ -9,6 +9,7 @@ const source = (overrides: Record<string, unknown> = {}) =>
         icon: 'phone',
         letters: null,
         color: 'gray',
+        logoUrl: null,
         ...overrides,
     }) as App.Data.Reservations.BookingSourceBadgeData;
 
@@ -36,6 +37,19 @@ test('a letters source shows the letters and no icon', () => {
     expect(html).toContain('>B<');
     expect(html).not.toContain('<svg');
     expect(html).toContain('bg-swatch-blue text-swatch-blue-foreground');
+});
+
+test('a logo covers the icon and keeps the accessible name', () => {
+    const html = renderToStaticMarkup(
+        <BookingSourceBadge
+            source={source({ name: 'Agoda', logoUrl: '/logo.webp' })}
+        />,
+    );
+
+    expect(html).toContain('aria-label="Agoda"');
+    expect(html).toContain('src="/logo.webp"');
+    expect(html).not.toContain('<svg');
+    expect(html).not.toContain('bg-swatch-gray');
 });
 
 test('every swatch color has its own pair of classes', () => {

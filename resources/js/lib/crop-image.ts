@@ -94,3 +94,23 @@ export async function cropImage(
         );
     });
 }
+
+const EXTENSIONS: Record<CropImageType, string> = {
+    'image/png': 'png',
+    'image/jpeg': 'jpg',
+    'image/webp': 'webp',
+};
+
+/** Crops an image to a file ready to upload, named `name` with the extension of its type. */
+export async function cropImageFile(
+    source: { url: string; type: CropImageType },
+    area: CropArea,
+    name: string,
+    maxWidth: number = LOGO_MAX_SIZE,
+): Promise<File> {
+    const blob = await cropImage(source.url, area, source.type, maxWidth);
+
+    return new File([blob], `${name}.${EXTENSIONS[source.type]}`, {
+        type: source.type,
+    });
+}

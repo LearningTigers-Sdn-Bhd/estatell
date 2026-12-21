@@ -101,6 +101,7 @@ class StayViewQuery
                     ->select('id', 'reference', 'group_name', 'booking_source_id', 'created_at')
                     ->withCount(['units as live_units_count' => fn ($units) => $units->whereIn('status', array_map(fn (UnitStatus $status): string => $status->value, UnitStatus::holdingInventory()))]),
                 'reservation.bookingSource:id,name,type,badge_icon,badge_letters,badge_color',
+                'reservation.bookingSource.media',
                 'nights' => fn ($query) => $query->whereDate('date', '>=', $from)->whereDate('date', '<=', $to)->orderBy('date'),
                 'guests' => fn ($query) => $query->where('is_primary', true),
                 'guests.guest:id,full_name',
@@ -138,6 +139,7 @@ class StayViewQuery
             ->with([
                 'reservationUnit.reservation:id,reference,booking_source_id',
                 'reservationUnit.reservation.bookingSource:id,name,type,badge_icon,badge_letters,badge_color',
+                'reservationUnit.reservation.bookingSource.media',
                 'reservationUnit.guests' => fn ($query) => $query->where('is_primary', true),
                 'reservationUnit.guests.guest:id,full_name',
             ])

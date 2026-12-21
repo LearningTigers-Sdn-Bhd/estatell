@@ -383,7 +383,7 @@ class ReservationDirectory
         $this->apply($query, $scope, $filters);
 
         return $query
-            ->with(['booker', 'bookingSource', 'remarks', 'company', 'salesPerson', 'marketSegment'])
+            ->with(['booker', 'bookingSource.media', 'remarks', 'company', 'salesPerson', 'marketSegment'])
             ->with(['units' => fn ($units) => $units->orderBy('id'), 'units.roomType', 'units.remarks', 'units.dayUse', 'units.ratePlan.inclusions.mealPeriod'])
             ->when(array_any($scope->properties, fn (Property $property): bool => Transportation::allows($property, TransportMode::Boat)), fn (Builder $query) => $query->with('units.boatTrips'));
     }

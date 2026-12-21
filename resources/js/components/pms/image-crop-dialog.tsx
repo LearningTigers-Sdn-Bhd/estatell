@@ -1,8 +1,8 @@
 import { router } from '@inertiajs/react';
-import { ImagePlus, ZoomIn, ZoomOut } from 'lucide-react';
+import { ImagePlus } from 'lucide-react';
 import { useState } from 'react';
-import Cropper from 'react-easy-crop';
 import type { Area } from 'react-easy-crop';
+import { ImageCropArea } from '@/components/pms/image-crop-area';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -13,9 +13,8 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { FieldError } from '@/components/ui/field';
-import { Slider } from '@/components/ui/slider';
 import { Spinner } from '@/components/ui/spinner';
-import { cropImage } from '@/lib/crop-image';
+import { cropImageFile } from '@/lib/crop-image';
 import type { CropImageType } from '@/lib/crop-image';
 
 /** An image to crop: an object URL and its file type. */
@@ -39,15 +38,6 @@ export type ImageCropTarget = {
     cropAreaClassName?: string;
     /** Keeps the page's state after the upload, for a page with an unsaved form (the blog editor). */
     preserveState?: boolean;
-};
-
-const MIN_ZOOM = 1;
-const MAX_ZOOM = 4;
-
-const EXTENSIONS: Record<CropImageType, string> = {
-    'image/png': 'png',
-    'image/jpeg': 'jpg',
-    'image/webp': 'webp',
 };
 
 /**
@@ -106,8 +96,6 @@ function ImageCropper({
     onCancel: () => void;
     onSaved: () => void;
 }) {
-    const [crop, setCrop] = useState({ x: 0, y: 0 });
-    const [zoom, setZoom] = useState(1);
     const [area, setArea] = useState<Area>();
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState<string>();
@@ -121,22 +109,16 @@ function ImageCropper({
         setSaving(true);
 
         try {
-            const blob = await cropImage(
-                source.url,
+            const file = await cropImageFile(
+                source,
                 area,
-                source.type,
+                target.fileName,
                 target.maxWidth,
             );
 
             router.post(
                 target.uploadUrl,
-                {
-                    [target.field]: new File(
-                        [blob],
-                        `${target.fileName}.${EXTENSIONS[source.type]}`,
-                        { type: source.type },
-                    ),
-                },
+                { [target.field]: file },
                 {
                     forceFormData: true,
                     preserveScroll: true,
@@ -158,35 +140,12 @@ function ImageCropper({
 
     return (
         <>
-            <div className="relative h-72 overflow-hidden rounded-lg bg-muted">
-                <Cropper
-                    image={source.url}
-                    crop={crop}
-                    zoom={zoom}
-                    minZoom={MIN_ZOOM}
-                    maxZoom={MAX_ZOOM}
-                    aspect={target.aspect}
-                    classes={{ cropAreaClassName: target.cropAreaClassName }}
-                    cropperProps={{ 'aria-label': 'Crop area' }}
-                    onCropChange={setCrop}
-                    onZoomChange={setZoom}
-                    onCropComplete={(_, pixels) => setArea(pixels)}
-                />
-            </div>
-            <div className="flex items-center gap-3">
-                <ZoomOut className="size-4 shrink-0 text-muted-foreground" />
-                <Slider
-                    aria-label="Zoom"
-                    min={MIN_ZOOM}
-                    max={MAX_ZOOM}
-                    step={0.01}
-                    value={[zoom]}
-                    onValueChange={(value) =>
-                        setZoom(Array.isArray(value) ? value[0] : value)
-                    }
-                />
-                <ZoomIn className="size-4 shrink-0 text-muted-foreground" />
-            </div>
+            <ImageCropArea
+                url={source.url}
+                aspect={target.aspect}
+                cropAreaClassName={target.cropAreaClassName}
+                onAreaChange={setArea}
+            />
             <FieldError>{error}</FieldError>
             <DialogFooter>
                 {onChooseAnother && (

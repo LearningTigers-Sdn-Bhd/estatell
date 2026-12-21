@@ -9,8 +9,9 @@ use App\Models\BookingSource;
 use Spatie\LaravelData\Data;
 
 /**
- * What `BookingSourceBadge` draws: the source name (the badge's accessible name), its type, and either an icon or
- * one or two letters on a swatch color. Exactly one of `icon` and `letters` is set.
+ * What `BookingSourceBadge` draws: the source name (the badge's accessible name), its type, and the uploaded logo, or
+ * else an icon or one or two letters on a swatch color. Exactly one of `icon` and `letters` is set, also with a logo.
+ * Eager load the source's `media` for a list.
  */
 class BookingSourceBadgeData extends Data
 {
@@ -20,6 +21,7 @@ class BookingSourceBadgeData extends Data
         public ?BookingSourceIcon $icon,
         public ?string $letters,
         public SwatchColor $color,
+        public ?string $logoUrl = null,
     ) {}
 
     public static function fromModel(BookingSource $source): self
@@ -30,6 +32,7 @@ class BookingSourceBadgeData extends Data
             icon: $source->badge_icon,
             letters: $source->badge_letters,
             color: $source->badge_color,
+            logoUrl: $source->logoUrl(),
         );
     }
 }
