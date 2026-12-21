@@ -182,6 +182,16 @@ it('refuses a plan that is not bookable online', function () {
     postHold($setup)->assertUnprocessable()->assertJsonPath('error.code', 'plan_not_available');
 });
 
+it('refuses a number of rooms the rate does not allow, before the guest pays', function () {
+    $setup = bookingApiProperty();
+    $setup['plan']->update(['min_rooms' => 2]);
+    bookingMicrositeClient();
+
+    postHold($setup)->assertUnprocessable()->assertJsonPath('error.code', 'rooms_below_min');
+
+    expect(BookingHold::query()->count())->toBe(0);
+});
+
 it('returns the current total when the price changed', function () {
     $setup = bookingApiProperty();
     bookingMicrositeClient();

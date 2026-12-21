@@ -117,7 +117,7 @@ The body of `offers` and `search` is the stay and the party of one room.
 | `lines`       | Required, 1 to 50, the same shape as a hold's lines                     |
 
 - It answers `currency`, `online_total`, `pay_at_property` and `lines`. Each line is an offer, in line order. The totals are the sum of the lines.
-- It refuses with 422 and the same codes as a hold: `outside_window`, `plan_not_available`, `not_available` (including several lines that need more rooms than are left), and a blocked offer's code.
+- It refuses with 422 and the same codes as a hold: `outside_window`, `plan_not_available`, `not_available` (including several lines that need more rooms than are left), `rooms_below_min` or `rooms_above_max` (the rate's [Rooms per booking](../08-rates/01-rate-plans.md#rooms-per-booking)), and a blocked offer's code.
 - It does not check the open hold limits, and it keeps no rooms.
 
 ## Checkout

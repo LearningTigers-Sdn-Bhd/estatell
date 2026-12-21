@@ -5,6 +5,7 @@ namespace App\Services\BookingEngine;
 use App\Actions\BookingEngine\BookingHoldResult;
 use App\Actions\Reservations\ReservationResult;
 use App\Data\BookingEngine\NewBookingHoldLineData;
+use App\Enums\SellUnit;
 use App\Models\Property;
 use App\Services\Reservations\ReservationRefusals;
 use Brick\Money\Money;
@@ -47,6 +48,12 @@ class BookingBasket
             $offers[] = $offer;
         }
 
+        $refused = $this->roomsPerBookingRefusal($offers);
+
+        if ($refused !== null) {
+            return $refused;
+        }
+
         $currency = $property->settings->currency->getCurrencyCode();
         $onlineTotal = Money::zero($currency);
         $deskTotal = Money::zero($currency);
@@ -57,5 +64,32 @@ class BookingBasket
         }
 
         return BookingBasketPrice::priced($offers, $onlineTotal, $deskTotal);
+    }
+
+    /**
+     * A rate's Rooms per booking, checked before the guest pays. It counts as `AddUnit` does: every room of the booking,
+     * on any rate, and a dorm bed neither counts nor is checked.
+     *
+     * @param  list<BookingOffer>  $offers
+     */
+    private function roomsPerBookingRefusal(array $offers): ?BookingBasketPrice
+    {
+        $roomOffers = array_filter($offers, fn (BookingOffer $offer): bool => $offer->roomType->sell_unit === SellUnit::Room);
+        $rooms = count($roomOffers);
+
+        foreach ($roomOffers as $offer) {
+            $min = $offer->ratePlan->min_rooms;
+            $max = $offer->ratePlan->max_rooms;
+
+            if ($min !== null && $rooms < $min) {
+                return BookingBasketPrice::refused(ReservationResult::REFUSAL_ROOMS_BELOW_MIN, __('This rate needs at least :count rooms in one booking.', ['count' => $min]));
+            }
+
+            if ($max !== null && $rooms > $max) {
+                return BookingBasketPrice::refused(ReservationResult::REFUSAL_ROOMS_ABOVE_MAX, trans_choice('This rate allows at most :count room in one booking.|This rate allows at most :count rooms in one booking.', $max));
+            }
+        }
+
+        return null;
     }
 }
