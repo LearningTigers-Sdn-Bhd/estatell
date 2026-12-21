@@ -12,6 +12,8 @@ use Illuminate\Foundation\Http\FormRequest;
  */
 class StayRequest extends FormRequest
 {
+    use LimitsStayLength;
+
     public function authorize(): bool
     {
         return true;

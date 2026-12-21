@@ -18,6 +18,8 @@ use Illuminate\Validation\Rule;
  */
 class StoreBookingHoldRequest extends FormRequest
 {
+    use LimitsStayLength;
+
     private const int MAX_LINES = 50;
 
     public function authorize(): bool

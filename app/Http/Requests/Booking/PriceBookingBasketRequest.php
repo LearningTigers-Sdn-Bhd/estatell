@@ -15,6 +15,8 @@ use Illuminate\Validation\Rule;
  */
 class PriceBookingBasketRequest extends FormRequest
 {
+    use LimitsStayLength;
+
     private const int MAX_LINES = 50;
 
     public function authorize(): bool

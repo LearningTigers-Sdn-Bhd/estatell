@@ -4,6 +4,7 @@ require_once __DIR__.'/../Support/BookingApiSetup.php';
 
 use App\Models\BookingClient;
 use App\Models\BookingHold;
+use App\Models\Rate;
 use App\Models\RatePlan;
 use Illuminate\Testing\TestResponse;
 
@@ -112,6 +113,40 @@ it('refuses what a hold would refuse', function (string $code, Closure $body) {
     'an arrival past the window' => ['outside_window', fn () => ['arrival' => '2028-01-01', 'departure' => '2028-01-02']],
 ]);
 
+it('refuses a number of rooms the rate does not allow', function (array $limits, int $rooms, string $code, string $message) {
+    $setup = pricingSetup();
+    $setup['plan']->update($limits);
+
+    postPricing($setup, ['lines' => array_fill(0, $rooms, pricingLine($setup))])
+        ->assertUnprocessable()
+        ->assertJsonPath('error.code', $code)
+        ->assertJsonPath('error.message', $message);
+})->with([
+    'too few' => [['min_rooms' => 2], 1, 'rooms_below_min', 'This rate needs at least 2 rooms in one booking.'],
+    'too many' => [['max_rooms' => 1], 2, 'rooms_above_max', 'This rate allows at most 1 room in one booking.'],
+]);
+
+it('prices a number of rooms on the limit of the rate', function () {
+    $setup = pricingSetup();
+    $setup['plan']->update(['min_rooms' => 2, 'max_rooms' => 2]);
+
+    postPricing($setup, ['lines' => [pricingLine($setup), pricingLine($setup)]])->assertOk();
+});
+
+it('counts the rooms on other rates, but no dorm beds, towards the limit of a rate', function () {
+    $setup = pricingSetup();
+    $setup['plan']->update(['min_rooms' => 2]);
+    $otherPlan = RatePlan::factory()->for($setup['property'])->bookableOnline()->create();
+    $otherPlan->roomTypes()->attach($setup['roomType']);
+    foreach (['2026-10-20', '2026-10-21'] as $date) {
+        Rate::factory()->create(['rate_plan_id' => $otherPlan->id, 'room_type_id' => $setup['roomType']->id, 'date' => $date, 'amount' => '100.00']);
+    }
+    $bed = ['room_type_id' => $setup['dorm']->id, 'rate_plan_id' => $setup['bedPlan']->id, 'adults' => 1];
+
+    postPricing($setup, ['lines' => [pricingLine($setup), $bed]])->assertUnprocessable()->assertJsonPath('error.code', 'rooms_below_min');
+    postPricing($setup, ['lines' => [pricingLine($setup), [...pricingLine($setup), 'rate_plan_id' => $otherPlan->id]]])->assertOk();
+});
+
 it('validates the stay, the nationality and the lines', function (string $field, array $body) {
     postPricing(pricingSetup(), $body)->assertUnprocessable()->assertJsonValidationErrors($field, 'error.fields');
 })->with([
@@ -134,4 +169,8 @@ it('closes pricing to a token without the ability and to properties out of reach
     $setup['site']->forceFill(['published_at' => null])->save();
 
     postPricing($setup)->assertNotFound()->assertJsonPath('error.code', 'property_not_found');
+});
+
+it('refuses a stay of more than 365 nights', function () {
+    postPricing(pricingSetup(), ['departure' => '2027-10-21'])->assertUnprocessable()->assertJsonValidationErrors('departure', 'error.fields');
 });

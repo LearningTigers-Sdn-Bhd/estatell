@@ -7,6 +7,7 @@ use App\Enums\PolicyScope;
 use App\Enums\SystemTransactionCode;
 use App\Models\Amenity;
 use App\Models\NearbyPlace;
+use App\Models\PropertyAgeGroup;
 use App\Models\RoomRevenuePolicy;
 use App\Models\RoomType;
 use App\Models\SiteTemplate;
@@ -68,6 +69,35 @@ it('returns the property content with active nearby places and no review status'
         ->assertJsonPath('check_in_time', '15:00');
 
     expect($response->json('nearby_places.0'))->not->toHaveKey('status');
+});
+
+it('sends how far each nearby place is, and how that was measured', function (array $location, array $measured, ?string $text, ?string $kind) {
+    ['property' => $property] = bookingApiProperty();
+    bookingMicrositeClient();
+    $property->forceFill($location)->save();
+    // 0.1 degrees north of 5.0, 118.0 is 11.1 km in a straight line.
+    $property->nearbyPlaces()->attach(NearbyPlace::factory()->create(['latitude' => 5.1, 'longitude' => 118.0]), ['position' => 1, 'active' => true, ...$measured]);
+
+    bookingApiGet('properties/'.$property->code)->assertOk()
+        ->assertJsonPath('nearby_places.0.distance_text', $text)
+        ->assertJsonPath('nearby_places.0.distance_kind', $kind);
+})->with([
+    'a short walk' => [['latitude' => 5.0, 'longitude' => 118.0], ['road_distance_km' => 0.8, 'walk_minutes' => 9], 'About 9 min walk', 'walk'],
+    'a drive' => [['latitude' => 5.0, 'longitude' => 118.0], ['road_distance_km' => 15.8], 'About 15.8 km by road', 'road'],
+    'not measured yet' => [['latitude' => 5.0, 'longitude' => 118.0], [], '11.1 km in a straight line', 'straight_line'],
+    'a property with no location' => [['latitude' => null, 'longitude' => null], ['road_distance_km' => 15.8], null, null],
+]);
+
+it('returns the age from which a guest counts as an adult, or null with no age groups', function () {
+    ['property' => $property] = bookingApiProperty();
+    bookingMicrositeClient();
+
+    bookingApiGet('properties/'.$property->code)->assertOk()->assertJsonPath('adults_from_age', null);
+
+    PropertyAgeGroup::factory()->for($property)->create(['min_age' => 0, 'max_age' => 3]);
+    PropertyAgeGroup::factory()->for($property)->create(['min_age' => 4, 'max_age' => 11]);
+
+    bookingApiGet('properties/'.$property->code)->assertOk()->assertJsonPath('adults_from_age', 12);
 });
 
 it('lists only active room types that a public plan sells', function () {

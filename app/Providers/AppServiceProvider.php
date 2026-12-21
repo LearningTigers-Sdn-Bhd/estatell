@@ -181,6 +181,16 @@ class AppServiceProvider extends ServiceProvider
 
             return Limit::perMinute(30)->by('booking-holds:'.$client->currentAccessToken()->getKey().':'.mb_strtolower((string) $request->route('code')));
         });
+        // A guest places the party again on each change of rooms, so this has its own limits and cannot use up the site's.
+        RateLimiter::for('api-booking-placement', function (Request $request): array {
+            $site = $request->attributes->get('booking_client')->currentAccessToken()->getKey().':'.mb_strtolower((string) $request->route('code'));
+            $guestIp = filter_var($request->header('X-Guest-IP'), FILTER_VALIDATE_IP);
+
+            return [
+                ...($guestIp === false ? [] : [Limit::perMinute(60)->by('booking-placement-ip:'.$site.':'.$guestIp)]),
+                Limit::perMinute(600)->by('booking-placement:'.$site),
+            ];
+        });
         RateLimiter::for('api-token', function (Request $request): Limit {
             $kiosk = $request->attributes->get('kiosk');
             $client = $request->attributes->get('booking_client');

@@ -81,6 +81,11 @@ Route::prefix('booking/v1')->name('api.booking.v1.')->group(function () {
         Route::post('pricing', [BookingStayController::class, 'pricing'])->name('properties.pricing');
     });
 
+    // Its own limiter, because guests share one microsite token and each change of rooms calls it.
+    Route::post('properties/{code}/placement', [BookingStayController::class, 'placement'])
+        ->middleware(['api.token:booking:content', 'throttle:api-booking-placement', 'api.booking.reach'])
+        ->name('properties.placement');
+
     Route::post('properties/{code}/holds', [HoldController::class, 'store'])
         ->middleware(['api.token:booking:checkout', 'throttle:api-token', 'throttle:api-booking-holds', 'api.booking.reach', 'api.idempotent'])
         ->name('holds.store');

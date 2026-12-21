@@ -43,17 +43,19 @@ booking_hold_line_children  id, booking_hold_line_id, age
 
 `CreateBookingHold` takes the property, the chosen lines, the guest details and the total the guest saw.
 
-| Check, in order                                                              | Refusal                               |
-| ---------------------------------------------------------------------------- | ------------------------------------- |
-| Name, email, phone, nationality and the lines are valid (the Form Request)   | a field error                         |
-| A Microsite request has a valid `X-Guest-IP`                                 | `guest_ip_required`                   |
-| The arrival is today or later, and at most 6 months ahead                    | `outside_window`                      |
-| Each plan is sold online and sells the room type                             | `plan_not_available`                  |
-| The party fits, the stay can be priced, a room is free and restrictions pass | the same code as a blocked offer      |
-| Rooms are free for all lines of the room type                                | `not_available`                       |
-| The [open hold limits](#open-hold-limits) allow it                           | `hold_limit_reached`                  |
-| The total equals the total now                                               | `price_changed`, with `current_total` |
+| Check, in order                                                              | Refusal                                |
+| ---------------------------------------------------------------------------- | -------------------------------------- |
+| Name, email, phone, nationality and the lines are valid (the Form Request)   | a field error                          |
+| A Microsite request has a valid `X-Guest-IP`                                 | `guest_ip_required`                    |
+| The arrival is today or later, and at most 6 months ahead                    | `outside_window`                       |
+| Each plan is sold online and sells the room type                             | `plan_not_available`                   |
+| The party fits, the stay can be priced, a room is free and restrictions pass | the same code as a blocked offer       |
+| Rooms are free for all lines of the room type                                | `not_available`                        |
+| Each rate allows the number of rooms in the booking                          | `rooms_below_min` or `rooms_above_max` |
+| The [open hold limits](#open-hold-limits) allow it                           | `hold_limit_reached`                   |
+| The total equals the total now                                               | `price_changed`, with `current_total`  |
 
+- A rate's [Rooms per booking](../08-rates/01-rate-plans.md#rooms-per-booking) is checked here and in `pricing`, so a guest is refused before they pay. It counts every room of the booking, on any rate, and no dorm beds. `AddUnit` checks it again when the paid hold becomes a booking.
 - From the plan check on, the checks run under the room type lock. They use `BookingBasket` and `BookingOffers`, so offers, [pricing](02-api.md#pricing) and holds follow the same rules.
 - The room type rows are locked together, in id order, so holds and staff bookings cannot sell the same room twice.
 - `AddUnit` locks one room type per line, in line order, so a booking with several room types can rarely deadlock with a hold. The hold's transaction retries, so the guest does not see an error.
