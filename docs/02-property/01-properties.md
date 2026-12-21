@@ -112,6 +112,7 @@ The legal details, on the Details page, **Business licence** tab (`/p/{code}/set
 - On Settings › Property › Profile the tile sits in a profile card: a soft gradient in the app's primary colour, with the property name and "type · city, country" under it. The settings tile is a rounded square. Empty, it is an **Upload logo** button. With a logo, hover or focus shows **View**, **Edit** and **Delete** (always shown on touch screens). Delete asks first.
 - A picked image (PNG or JPEG, up to 10 MB in the browser) opens a crop dialog (`react-easy-crop`). The crop is square. The image always fills it: it cannot zoom out below 1 or move past its edges, so a saved logo has no empty space. **Edit** opens the current logo, with **Choose another image**.
 - Save crops in the browser to a square of at most 512 × 512 (`lib/crop-image.ts`) and uploads that file. A PNG keeps its transparency. The server's 1 MB limit applies to the cropped file. It is not part of the profile Save.
+- The input is shared with the [booking source logo](../12-reservations/11-booking-sources.md#badge): `useLogoPicker` (file checks, Edit), `LogoTile` and `ImageCropArea`.
 - Logos uploaded before cropping existed can be wide. Every place that shows the logo fits it without cutting it.
 - `UploadPropertyLogo` replaces the file. `RemovePropertyLogo` deletes it. Each logs `property.updated` with `logo`.
 - `settings.logo` streams the file to staff with `settings.manage`, for the browser previews. PDFs embed the file as a data URI, read from its disk.

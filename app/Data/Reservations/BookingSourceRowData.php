@@ -6,7 +6,7 @@ use App\Models\BookingSource;
 use Spatie\LaravelData\Data;
 
 /**
- * One row of Settings → Booking sources. Expects the `otaChannel` relation to be loaded.
+ * One row of Settings → Booking sources. Expects the `otaChannel` and `media` relations to be loaded.
  */
 class BookingSourceRowData extends Data
 {
@@ -20,6 +20,7 @@ class BookingSourceRowData extends Data
         public bool $isActive,
         public int $usedCount,
         public int $openCount = 0,
+        public ?string $logoOriginalUrl = null,
     ) {}
 
     /**
@@ -37,6 +38,7 @@ class BookingSourceRowData extends Data
             isActive: $source->is_active,
             usedCount: $usedCount,
             openCount: $openCount,
+            logoOriginalUrl: $source->logoOriginalUrl(),
         );
     }
 }

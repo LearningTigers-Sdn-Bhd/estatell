@@ -6691,6 +6691,7 @@ type: App.Enums.BookingSourceType,
 icon: App.Enums.BookingSourceIcon | null,
 letters: string | null,
 color: App.Enums.SwatchColor,
+logoUrl: string | null,
 };
 export type BookingSourceChannelOptionData = {
 id: number,
@@ -6716,6 +6717,7 @@ isSystem: boolean,
 isActive: boolean,
 usedCount: number,
 openCount: number,
+logoOriginalUrl: string | null,
 };
 export type CancelAllPreviewData = {
 rows: {

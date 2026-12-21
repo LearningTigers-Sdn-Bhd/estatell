@@ -2,7 +2,10 @@ import { IconChip } from '@/components/pms/dashboard/performance/icon-chip';
 import { ChartPie, ChevronRight, Globe, Shapes } from 'lucide-react';
 import { useState } from 'react';
 import { Cell, Label, Pie, PieChart } from 'recharts';
-import { BookingSourceBadge } from '@/components/pms/booking-source-badge';
+import {
+    BookingSourceBadge,
+    swatchColorClass,
+} from '@/components/pms/booking-source-badge';
 import { EmptyState } from '@/components/pms/empty-state';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -96,8 +99,9 @@ function CompanyPopover({ row }: { row: Row }) {
 
 /**
  * Share of room nights by booking source, or by source type, as a donut with the total in the middle and the list
- * below. Hovering a slice or a row highlights both. Colors come from each source's badge swatch; color never carries
- * meaning alone, each row names its source.
+ * below. Hovering a slice or a row highlights both. Colors come from each source's badge swatch. A logo covers that
+ * swatch, so with a logo in the list every row shows its color beside the badge. Color never carries meaning alone, each
+ * row names its source.
  */
 export function ChannelMixCard({
     view,
@@ -112,6 +116,8 @@ export function ChannelMixCard({
     const [hovered, setHovered] = useState<string | null>(null);
     /** The chevron slot is kept only when a row of this view opens its companies, so the figures line up. */
     const hasCompanies = rows.some((row) => row.companies.length > 0);
+    /** Every row gets the swatch when one needs it, so the badges line up. */
+    const hasLogos = rows.some((row) => row.badge?.logoUrl);
     const Icon = view === 'source' ? Globe : Shapes;
 
     return (
@@ -246,10 +252,23 @@ export function ChannelMixCard({
                                     onMouseLeave={() => setHovered(null)}
                                 >
                                     {row.badge ? (
-                                        <BookingSourceBadge
-                                            source={row.badge}
-                                            size="sm"
-                                        />
+                                        <>
+                                            {hasLogos && (
+                                                <span
+                                                    aria-hidden
+                                                    className={cn(
+                                                        'size-3 shrink-0 rounded-sm',
+                                                        swatchColorClass(
+                                                            row.badge.color,
+                                                        ),
+                                                    )}
+                                                />
+                                            )}
+                                            <BookingSourceBadge
+                                                source={row.badge}
+                                                size="sm"
+                                            />
+                                        </>
                                     ) : (
                                         <span
                                             aria-hidden

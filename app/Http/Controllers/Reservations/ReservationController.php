@@ -646,7 +646,7 @@ class ReservationController extends Controller
     private function renderTab(User $user, Property $property, Reservation $reservation, string $tab, callable $tabProps): Response
     {
         $canViewGuest = $user->can(PermissionEnum::GuestsView->value);
-        $reservation->load(['booker', 'creator', 'salesPerson', 'marketSegment', 'remarks', 'company', 'bookingSource']);
+        $reservation->load(['booker', 'creator', 'salesPerson', 'marketSegment', 'remarks', 'company', 'bookingSource.media']);
         $reservation->setRelation('property', $property);
         $overview = app(ReservationOverview::class)->build($reservation, $canViewGuest);
         $options = app(ReservationFormOptions::class);
