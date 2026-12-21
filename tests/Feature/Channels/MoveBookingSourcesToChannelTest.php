@@ -69,6 +69,36 @@ test('a used source takes the place of an empty, unchanged source on the real ch
         ->and(DB::table('reservation_view_booking_sources')->pluck('booking_source_id')->all())->toBe([$used->id]);
 });
 
+test('the source that takes the place of another is on when either one was on', function (bool $realActive, bool $usedActive, bool $expected) {
+    ($this->onReal)(['is_active' => $realActive]);
+    $used = ($this->onOther)('BookingCom', ['is_active' => $usedActive]);
+    ($this->book)($used);
+
+    ($this->migrate)();
+
+    expect($used->refresh())->ota_channel_id->toBe($this->booking->id)->is_active->toBe($expected);
+})->with([
+    'only the real one' => [true, false, true],
+    'only the used one' => [false, true, true],
+    'neither' => [false, false, false],
+]);
+
+test('when both stay, the real one takes the commission only when it has none', function (string $real, string $other, string $expected) {
+    $realSource = ($this->onReal)(['ota_commission_percent' => $real]);
+    ($this->book)($realSource);
+    $otherSource = ($this->onOther)('BookingCom', ['ota_commission_percent' => $other]);
+    ($this->book)($otherSource);
+
+    ($this->migrate)();
+
+    expect($realSource->refresh()->ota_commission_percent)->toBe($expected)
+        ->and($otherSource->refresh())->ota_channel_id->toBe($this->other->id)->ota_commission_percent->toBe($other);
+})->with([
+    'none on the real one' => ['0.00', '15.00', '15.00'],
+    'its own' => ['12.00', '15.00', '12.00'],
+    'none on both' => ['0.00', '0.00', '0.00'],
+]);
+
 test('both sources stay when the real one has bookings or its own settings', function (Closure $arrange) {
     $real = ($this->onReal)();
     $arrange->call($this, $real);

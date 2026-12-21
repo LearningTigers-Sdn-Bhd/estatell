@@ -9,7 +9,8 @@ use Illuminate\Support\Facades\DB;
  * Channel bookings were matched to an OTA channel by name only, so "BookingCom" went to Other and not to Booking.com.
  * Move each source on Other whose name is a real channel's name or Channex code to that channel. Its bookings stay on it.
  * When the property already has a source on the real channel, the used one takes its place if that one has no bookings
- * and was never changed. Otherwise the property keeps both, because merging them would change bookings.
+ * and was never changed, and it is on when either one was on. Otherwise the property keeps both, because merging them
+ * would change bookings. New bookings then go to the real one, so it takes the OTA commission when it has none.
  */
 return new class extends Migration
 {
@@ -21,7 +22,7 @@ return new class extends Migration
             ->where('ota_channels.is_other', true)
             ->whereNull('booking_sources.deleted_at')
             ->orderBy('booking_sources.id')
-            ->get(['booking_sources.id', 'booking_sources.property_id', 'booking_sources.name', 'booking_sources.badge_letters', 'booking_sources.badge_color', 'booking_sources.sort_order', 'booking_sources.ota_commission_percent']);
+            ->get(['booking_sources.id', 'booking_sources.property_id', 'booking_sources.name', 'booking_sources.badge_letters', 'booking_sources.badge_color', 'booking_sources.sort_order', 'booking_sources.is_active', 'booking_sources.ota_commission_percent']);
 
         foreach ($sources as $source) {
             $name = mb_strtolower($source->name);
@@ -42,6 +43,8 @@ return new class extends Migration
                     && in_array((string) $real->ota_commission_percent, ['0.00', (string) $source->ota_commission_percent], true);
 
                 if ($this->hasBookings($real->id) || ! $this->hasBookings($source->id) || ! $unchanged) {
+                    $this->copyCommission($source, $real);
+
                     continue;
                 }
 
@@ -57,6 +60,7 @@ return new class extends Migration
                 'name' => $canRename ? $channel->name : $source->name,
                 'uses_channel_logo' => $defaultBadge,
                 'badge_color' => $defaultBadge && $source->badge_color === 'gray' ? $defaultColor : $source->badge_color,
+                'is_active' => $source->is_active || ($real !== null && $real->is_active),
                 'sort_order' => $real !== null && $real->is_active ? $real->sort_order : $source->sort_order,
                 'updated_at' => now(),
             ]);
@@ -69,6 +73,16 @@ return new class extends Migration
     private function live(int $propertyId): Builder
     {
         return DB::table('booking_sources')->where('property_id', $propertyId)->whereNull('deleted_at');
+    }
+
+    /** Owner statements deduct the commission of a booking's source, so a commission the property set is never replaced. */
+    private function copyCommission(object $from, object $to): void
+    {
+        if ((string) $to->ota_commission_percent !== '0.00' || (string) $from->ota_commission_percent === '0.00') {
+            return;
+        }
+
+        DB::table('booking_sources')->where('id', $to->id)->update(['ota_commission_percent' => $from->ota_commission_percent, 'updated_at' => now()]);
     }
 
     private function hasBookings(int $sourceId): bool
