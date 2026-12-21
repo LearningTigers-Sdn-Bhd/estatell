@@ -73,6 +73,11 @@ const columns = [
         enableSorting: false,
         cell: (info) => info.getValue() ?? '—',
     }),
+    column.accessor('roomCount', {
+        header: 'Rooms',
+        enableSorting: false,
+        cell: (info) => <span className="tabular-nums">{info.getValue()}</span>,
+    }),
     column.accessor('city', {
         header: 'City',
         enableSorting: false,

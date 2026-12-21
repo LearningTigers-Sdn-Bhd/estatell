@@ -61,6 +61,23 @@ test('admins see properties newest first with their owner', function () {
         );
 });
 
+test('the list counts each property\'s own rooms that are not archived', function () {
+    $empty = Property::factory()->onboarding()->create(['created_at' => now()->subDay()]);
+    $property = Property::factory()->live()->create(['created_at' => now()]);
+    $roomType = RoomType::factory()->for($property)->create();
+    Room::factory()->count(3)->for($property)->create(['room_type_id' => $roomType->id]);
+    Room::factory()->for($property)->archived()->create(['room_type_id' => $roomType->id]);
+
+    $this->actingAs($this->admin)
+        ->get(route('admin.properties.index'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('properties.data.0.code', $property->code)
+            ->where('properties.data.0.roomCount', 3)
+            ->where('properties.data.1.code', $empty->code)
+            ->where('properties.data.1.roomCount', 0)
+        );
+});
+
 test('the list paginates 25 per page', function () {
     Property::factory()->count(26)->create();
 
