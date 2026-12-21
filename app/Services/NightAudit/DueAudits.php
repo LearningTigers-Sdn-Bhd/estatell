@@ -3,13 +3,14 @@
 namespace App\Services\NightAudit;
 
 use App\Enums\BusinessDateStatus;
+use App\Enums\PropertyProduct;
 use App\Enums\PropertyStatus;
 use App\Models\Property;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 
 /**
- * The properties whose automatic night audit is due: Live, auto audit on, an Open business date and a local clock at or past
+ * The properties whose automatic night audit is due: Live, on the full PMS (Channel Manager only has no night audit), auto audit on, an Open business date and a local clock at or past
  * `audit_time` on the day after that date. The check runs on the local clock of each property, so no scheduler time zone is used.
  */
 class DueAudits
@@ -23,6 +24,7 @@ class DueAudits
 
         return Property::query()
             ->where('status', PropertyStatus::Live->value)
+            ->where('product', PropertyProduct::FullPms->value)
             ->whereHas('settings', fn ($query) => $query->where('auto_audit_enabled', true))
             ->with(['settings', 'businessDates' => fn ($query) => $query->current()])
             ->get()

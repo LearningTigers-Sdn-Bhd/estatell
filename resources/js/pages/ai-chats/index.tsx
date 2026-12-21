@@ -2,6 +2,7 @@ import { Head, router } from '@inertiajs/react';
 import { Settings2 } from 'lucide-react';
 import { useCallback, useState } from 'react';
 import { aiChatTabs } from '@/components/pms/ai-chats/ai-chat-tabs';
+import type { ChatInbox } from '@/components/pms/ai-chats/ai-chat-tabs';
 import { AiThreadSheet } from '@/components/pms/ai-chats/ai-thread-sheet';
 import { AiThreadsTable } from '@/components/pms/ai-chats/ai-threads-table';
 import type { AiThreadRow } from '@/components/pms/ai-chats/ai-threads-table';
@@ -24,6 +25,7 @@ type Props = {
     filters: Filters;
     places: EnumOption[];
     handedOverCount: number;
+    chatInbox: ChatInbox;
     selectedThread: App.Data.AiAssistant.AiThreadData | null;
     layout: Layout;
     canEditLayout: boolean;
@@ -35,6 +37,7 @@ export default function AiChatsIndex({
     filters,
     places,
     handedOverCount,
+    chatInbox,
     selectedThread,
     layout,
     canEditLayout,
@@ -96,7 +99,7 @@ export default function AiChatsIndex({
                     activeTab={tab}
                     panelWidth="full"
                     className="gap-4"
-                    tabs={aiChatTabs(handedOverCount)}
+                    tabs={aiChatTabs(handedOverCount, chatInbox)}
                 >
                     <div className="flex flex-col gap-4">
                         <div className="flex flex-wrap gap-2">
@@ -168,7 +171,7 @@ export default function AiChatsIndex({
 AiChatsIndex.layout = (props: Props) => ({
     breadcrumbs: withTabCrumb(
         [{ title: 'Chat handovers', href: index() }],
-        aiChatTabs(props.handedOverCount),
+        aiChatTabs(props.handedOverCount, props.chatInbox),
         props.tab,
     ),
 });

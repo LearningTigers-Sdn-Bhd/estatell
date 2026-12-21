@@ -26,6 +26,7 @@ class NewReservationData extends Data
         public BillingMode $billingMode = BillingMode::MasterPays,
         public ?CollectedTaxesPayer $collectedTaxesPayer = null,
         public ?string $externalReference = null,
+        public ?string $otaCommission = null,
         public ?int $companyId = null,
         public ?string $groupName = null,
         public ?string $notes = null,

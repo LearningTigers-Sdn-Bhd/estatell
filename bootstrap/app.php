@@ -26,6 +26,7 @@ use App\Http\Middleware\EnsurePayoutsAreShown;
 use App\Http\Middleware\EnsurePortalAccess;
 use App\Http\Middleware\EnsurePosActorCan;
 use App\Http\Middleware\EnsurePosIsActive;
+use App\Http\Middleware\EnsureProductAllowsPage;
 use App\Http\Middleware\EnsurePropertyAccess;
 use App\Http\Middleware\EnsurePropertyIsLive;
 use App\Http\Middleware\EnsureTransfersAreActive;
@@ -106,6 +107,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'keyport.device' => AuthenticateKeyportDevice::class,
             'keyport.version' => EnsureKeyportVersion::class,
             'live' => EnsurePropertyIsLive::class,
+            'product' => EnsureProductAllowsPage::class,
             'onboarding.activity' => TrackOnboardingActivity::class,
             'onboarding.only' => EnsureOnboarding::class,
             'portal' => EnsurePortalAccess::class,

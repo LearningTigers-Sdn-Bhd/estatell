@@ -25,7 +25,7 @@ class RemoveChannelRatePlan
         try {
             $this->drivers->forProvider(ChannelProvider::Channex)->removeRatePlan($mapping->external_rate_plan_id);
         } catch (ChannexRetryLater) {
-            return ChannelActionResult::failedForNow(__('Channex is busy or not reachable. Try again in a minute.'));
+            return ChannelActionResult::failedForNow(__('The Channel Manager is busy or not reachable. Try again in a minute.'));
         } catch (ChannexRequestFailed) {
             return ChannelActionResult::failed(__(':name could not be removed. An OTA may still use it.', ['name' => $name]));
         }
@@ -37,8 +37,8 @@ class RemoveChannelRatePlan
             ->causedBy($admin)
             ->event('channel.rate_plan_removed')
             ->withProperties(['rate_plan_id' => $mapping->rate_plan_id, 'room_type_id' => $mapping->room_type_id])
-            ->log('Rate plan removed from Channex');
+            ->log('Rate plan removed from the Channel Manager');
 
-        return ChannelActionResult::ok(__(':name removed from Channex.', ['name' => $name]));
+        return ChannelActionResult::ok(__(':name removed from the Channel Manager.', ['name' => $name]));
     }
 }

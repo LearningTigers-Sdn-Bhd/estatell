@@ -16,8 +16,8 @@ class PauseChannel
     public function __construct(private ChannelDriverManager $drivers) {}
 
     /**
-     * Stop sending to the OTA and stop collecting its bookings. Channex keeps the connection and its mapping, and the admin
-     * starts it again with Activate.
+     * Stop sending to the OTA and stop collecting its bookings. Channex keeps the connection and its mapping for 30 days, then deletes
+     * both. The admin starts it again with Activate.
      */
     public function __invoke(User $admin, ChannelConnection $connection): ChannelActionResult
     {
@@ -31,7 +31,7 @@ class PauseChannel
         try {
             $this->drivers->forProvider(ChannelProvider::Channex)->deactivate((string) $connection->external_channel_id);
         } catch (ChannexRetryLater|ChannexRequestFailed $exception) {
-            return ChannelActionResult::fromProviderFailure($exception, __('Channex refused to pause :channel.', ['channel' => $name]));
+            return ChannelActionResult::fromProviderFailure($exception, __('The Channel Manager refused to pause :channel.', ['channel' => $name]));
         }
 
         $connection->update(['status' => ChannelConnectionStatus::Paused]);
@@ -41,8 +41,8 @@ class PauseChannel
             ->causedBy($admin)
             ->event('channel.paused')
             ->withProperties(['connection_id' => $connection->id])
-            ->log('OTA paused through Channex');
+            ->log('OTA paused through the Channel Manager');
 
-        return ChannelActionResult::ok(__(':channel is paused. Nothing is sent to it until you start it again.', ['channel' => $name]));
+        return ChannelActionResult::ok(__(':channel is paused. Nothing is sent to it until you start it again. The Channel Manager deletes a connection that stays paused for 30 days.', ['channel' => $name]));
     }
 }

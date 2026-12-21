@@ -8,6 +8,8 @@ use App\Http\Controllers\Admin\AmenityController;
 use App\Http\Controllers\Admin\BlogCategoryController;
 use App\Http\Controllers\Admin\BlogPostController;
 use App\Http\Controllers\Admin\BlogPostImageController;
+use App\Http\Controllers\Admin\ChannelManagerController;
+use App\Http\Controllers\Admin\ChannelManagerPriceController;
 use App\Http\Controllers\Admin\CommissionController;
 use App\Http\Controllers\Admin\CommissionRateController;
 use App\Http\Controllers\Admin\ContactEnquiryController;
@@ -39,6 +41,7 @@ use App\Http\Controllers\Admin\PropertyGoLiveController;
 use App\Http\Controllers\Admin\PropertyGroupController;
 use App\Http\Controllers\Admin\PropertyOtaListController;
 use App\Http\Controllers\Admin\PropertyPartnerController;
+use App\Http\Controllers\Admin\PropertyProductController;
 use App\Http\Controllers\Admin\PropertyStatusController;
 use App\Http\Controllers\Admin\SignInEventController;
 use App\Http\Controllers\Admin\SiteTemplateController;
@@ -60,6 +63,13 @@ Route::middleware(['auth', 'can:admin'])->prefix('admin')->name('admin.')->group
     Route::delete('properties/{property:code}/ota-lists/{credential}', [PropertyOtaListController::class, 'destroy'])->where(['property' => '[A-Za-z]{2}[0-9]{4,}', 'credential' => '[0-9]+'])->middleware('support.2fa')->name('properties.ota-lists.destroy');
     Route::post('properties/{property:code}/ota-lists/{credential}/reveal', [PropertyOtaListController::class, 'reveal'])->where(['property' => '[A-Za-z]{2}[0-9]{4,}', 'credential' => '[0-9]+'])->middleware('support.2fa')->name('properties.ota-lists.reveal');
     Route::put('properties/{property:code}/ota-lists/{credential}/processed', [PropertyOtaListController::class, 'markProcessed'])->where(['property' => '[A-Za-z]{2}[0-9]{4,}', 'credential' => '[0-9]+'])->middleware('support.2fa')->name('properties.ota-lists.processed');
+    Route::prefix('channel-manager')->name('channel-manager.')->group(function () {
+        Route::get('/', [ChannelManagerController::class, 'overview'])->name('overview');
+        Route::get('inventory', [ChannelManagerController::class, 'inventory'])->name('inventory');
+        Route::get('bookings', [ChannelManagerController::class, 'bookings'])->name('bookings');
+        Route::get('channels', [ChannelManagerController::class, 'channels'])->name('channels');
+        Route::get('activity', [ChannelManagerController::class, 'activity'])->name('activity');
+    });
     Route::middleware('channels')->group(function () {
         Route::get('properties/{property:code}/channels', [PropertyController::class, 'channels'])->where(['property' => '[A-Za-z]{2}[0-9]{4,}'])->name('properties.channels');
         Route::post('properties/{property:code}/channels/sync', [PropertyChannelController::class, 'sync'])->where(['property' => '[A-Za-z]{2}[0-9]{4,}'])->middleware('support.2fa')->name('properties.channels.sync');
@@ -79,12 +89,15 @@ Route::middleware(['auth', 'can:admin'])->prefix('admin')->name('admin.')->group
         Route::put('properties/{property:code}/channels/connections/{connection}/unmapped-rate-plan', [PropertyChannelConnectionController::class, 'unmappedRatePlan'])->where(['property' => '[A-Za-z]{2}[0-9]{4,}', 'connection' => '[0-9]+'])->middleware('support.2fa')->name('properties.channels.connections.unmapped-rate-plan');
         Route::delete('properties/{property:code}/channels/connections/{connection}', [PropertyChannelConnectionController::class, 'destroy'])->where(['property' => '[A-Za-z]{2}[0-9]{4,}', 'connection' => '[0-9]+'])->middleware('support.2fa')->name('properties.channels.connections.destroy');
         Route::post('properties/{property:code}/channels/connections/{connection}/import-bookings', [PropertyChannelConnectionController::class, 'import'])->where(['property' => '[A-Za-z]{2}[0-9]{4,}', 'connection' => '[0-9]+'])->middleware('support.2fa')->name('properties.channels.connections.import');
+        Route::post('properties/{property:code}/channels/connections/{connection}/readiness', [PropertyChannelConnectionController::class, 'readiness'])->where(['property' => '[A-Za-z]{2}[0-9]{4,}', 'connection' => '[0-9]+'])->middleware('support.2fa')->name('properties.channels.connections.readiness');
     });
     Route::put('properties/{property:code}/features/{feature}', [PropertyFeatureController::class, 'update'])->where(['property' => '[A-Za-z]{2}[0-9]{4,}'])->middleware('support.2fa')->name('properties.features.update');
     Route::get('properties/{property:code}/emails', [PropertyController::class, 'emails'])->where(['property' => '[A-Za-z]{2}[0-9]{4,}'])->name('properties.emails');
     Route::get('properties/{property:code}/commissions', [PropertyController::class, 'commissions'])->where(['property' => '[A-Za-z]{2}[0-9]{4,}'])->name('properties.commissions');
     Route::post('properties/{property:code}/commissions/periods', [PropertyCommissionController::class, 'start'])->where(['property' => '[A-Za-z]{2}[0-9]{4,}'])->middleware('support.2fa')->name('properties.commissions.start');
     Route::put('properties/{property:code}/commissions/periods/{commissionPeriod}/stop', [PropertyCommissionController::class, 'stop'])->where(['property' => '[A-Za-z]{2}[0-9]{4,}', 'commissionPeriod' => '[0-9]+'])->middleware('support.2fa')->scopeBindings()->name('properties.commissions.stop');
+    Route::post('properties/{property:code}/commissions/channel-manager-prices', [ChannelManagerPriceController::class, 'storeForProperty'])->where(['property' => '[A-Za-z]{2}[0-9]{4,}'])->middleware('support.2fa')->name('properties.commissions.channel-manager-prices.store');
+    Route::put('properties/{property:code}/product', [PropertyProductController::class, 'update'])->where(['property' => '[A-Za-z]{2}[0-9]{4,}'])->middleware('support.2fa')->name('properties.product.update');
     Route::delete('properties/{property:code}/commissions/periods/{commissionPeriod}', [PropertyCommissionController::class, 'cancel'])->where(['property' => '[A-Za-z]{2}[0-9]{4,}', 'commissionPeriod' => '[0-9]+'])->middleware('support.2fa')->scopeBindings()->name('properties.commissions.cancel');
     Route::put('properties/{property:code}/booking-engine-mode', [PropertyBookingEngineModeController::class, 'update'])->where(['property' => '[A-Za-z]{2}[0-9]{4,}'])->middleware('support.2fa')->name('properties.booking-engine-mode.update');
     Route::put('properties/{property:code}/ai-scopes/{scope}', [PropertyAiAssistantController::class, 'scope'])->where(['property' => '[A-Za-z]{2}[0-9]{4,}'])->middleware('support.2fa')->name('properties.ai-scopes.update');
@@ -233,4 +246,5 @@ Route::middleware(['auth', 'can:admin'])->prefix('admin')->name('admin.')->group
     Route::get('settings/emails', [PlatformSettingsController::class, 'emails'])->name('settings.emails');
     Route::delete('mail-teams/{team}/pause', MailTeamPauseController::class)->middleware('support.2fa')->name('mail-teams.pause.destroy');
     Route::post('settings/commissions/rates', [CommissionRateController::class, 'store'])->middleware('support.2fa')->name('settings.commissions.rates.store');
+    Route::post('settings/commissions/channel-manager-prices', [ChannelManagerPriceController::class, 'store'])->middleware('support.2fa')->name('settings.commissions.channel-manager-prices.store');
 });

@@ -41,7 +41,7 @@ class PropertyChannelController extends Controller
         $channelProperty = $property->channelProperty()->with('property')->first();
 
         return $this->respond($property, $channelProperty === null
-            ? ChannelActionResult::failed(__('Sync the structure to Channex first.'))
+            ? ChannelActionResult::failed(__('Sync the structure to the Channel Manager first.'))
             : $queueChannelFullSync($channelProperty, $request->user()));
     }
 

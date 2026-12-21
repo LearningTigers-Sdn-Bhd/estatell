@@ -92,10 +92,14 @@ function storeChannelRevision(array $setup, array $attributes = []): ChannelBook
     return app(StoreChannelRevision::class)($setup['channelProperty'], channelRevisionPayload($attributes));
 }
 
-/** Channex takes every acknowledgement. */
+/** Channex takes every acknowledgement, and the availability the saved booking changes. */
 function fakeChannexAck(int $status = 200): void
 {
-    Http::fake(['*/booking_revisions/*/ack' => Http::response(['meta' => ['message' => 'Success']], $status)]);
+    Http::fake([
+        '*/booking_revisions/*/ack' => Http::response(['meta' => ['message' => 'Success']], $status),
+        '*/availability' => Http::response(['data' => []]),
+        '*/restrictions' => Http::response(['data' => []]),
+    ]);
 }
 
 /** @return list<string> The URLs of the acknowledgements sent. */

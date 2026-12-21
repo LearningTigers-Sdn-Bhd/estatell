@@ -37,7 +37,7 @@ class DisconnectChannel
                 $driver->deleteChannel($connection->external_channel_id);
             }
         } catch (ChannexRetryLater|ChannexRequestFailed $exception) {
-            return ChannelActionResult::fromProviderFailure($exception, __('Channex refused to remove :channel.', ['channel' => $name]));
+            return ChannelActionResult::fromProviderFailure($exception, __('The Channel Manager refused to remove :channel.', ['channel' => $name]));
         }
 
         DB::transaction(function () use ($connection): void {
@@ -50,7 +50,7 @@ class DisconnectChannel
             ->causedBy($admin)
             ->event('channel.disconnected')
             ->withProperties(['ota_channel_id' => $connection->ota_channel_id, 'connection_id' => $connection->id])
-            ->log('OTA disconnected from Channex');
+            ->log('OTA disconnected from the Channel Manager');
 
         return ChannelActionResult::ok(__(':channel disconnected.', ['channel' => $name]));
     }

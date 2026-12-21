@@ -27,7 +27,7 @@ class RemoveChannelRoomTypeRatePlans
             ->get();
 
         if ($ratePlans->isEmpty()) {
-            return ChannelActionResult::failed(__(':name has no rate plans on Channex.', ['name' => $name]));
+            return ChannelActionResult::failed(__(':name has no rate plans on the Channel Manager.', ['name' => $name]));
         }
 
         $removed = 0;
@@ -47,7 +47,7 @@ class RemoveChannelRoomTypeRatePlans
         }
 
         return ChannelActionResult::ok(trans_choice(
-            '{1} 1 rate plan of :name removed from Channex.|[2,*] :count rate plans of :name removed from Channex.',
+            '{1} 1 rate plan of :name removed from the Channel Manager.|[2,*] :count rate plans of :name removed from the Channel Manager.',
             $removed,
             ['name' => $name, 'count' => $removed],
         ));

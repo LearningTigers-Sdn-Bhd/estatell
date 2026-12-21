@@ -39,7 +39,8 @@ class AdminNavigation
                 new NavItemData(title: __('AI templates'), href: route('admin.ai-templates.index', absolute: false), icon: 'bot', active: request()->routeIs('admin.ai-templates.*')),
             ]),
             new NavGroupData(label: __('Integrations'), items: [
-                new NavItemData(title: __('Channels'), href: route('admin.channels.index', absolute: false), icon: 'waypoints', active: request()->routeIs('admin.channels.*')),
+                new NavItemData(title: __('Channel Manager'), href: route('admin.channel-manager.overview', absolute: false), icon: 'cable', active: request()->routeIs('admin.channel-manager.*')),
+                new NavItemData(title: __('OTA list'), href: route('admin.channels.index', absolute: false), icon: 'waypoints', active: request()->routeIs('admin.channels.*')),
                 new NavItemData(title: __('Webhooks'), href: route('admin.webhooks.index', absolute: false), icon: 'webhook', active: request()->routeIs('admin.webhooks.*')),
             ]),
             new NavGroupData(label: __('System'), items: [

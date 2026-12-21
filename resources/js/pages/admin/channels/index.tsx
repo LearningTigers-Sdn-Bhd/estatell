@@ -6,6 +6,7 @@ import {
     firstBadgeLetter,
 } from '@/components/pms/booking-source-badge';
 import { ChannelDialog } from '@/components/pms/channels/channel-dialog';
+import type { EnumOption } from '@/components/pms/enum-select';
 import { PageHeader } from '@/components/pms/page-header';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -43,7 +44,13 @@ function moveChannel(channels: Channel[], position: number, step: -1 | 1) {
     router.put(reorder.url(), { order: ids }, { preserveScroll: true });
 }
 
-export default function ChannelsIndex({ channels }: { channels: Channel[] }) {
+export default function ChannelsIndex({
+    channels,
+    adapters,
+}: {
+    channels: Channel[];
+    adapters?: EnumOption[];
+}) {
     const [adding, setAdding] = useState(false);
     const [editing, setEditing] = useState<Channel | null>(null);
     const [togglingIds, setTogglingIds] = useState<Set<number>>(new Set());
@@ -91,11 +98,11 @@ export default function ChannelsIndex({ channels }: { channels: Channel[] }) {
 
     return (
         <>
-            <Head title="Channels" />
+            <Head title="OTA list" />
 
             <div className="flex flex-1 flex-col gap-6 p-4">
                 <PageHeader
-                    title="Channels"
+                    title="OTA list"
                     description="The online travel agencies owners can hand over logins for. Other stays on the list and asks owners for a name."
                     actions={
                         <Button onClick={() => setAdding(true)}>
@@ -235,11 +242,13 @@ export default function ChannelsIndex({ channels }: { channels: Channel[] }) {
 
             <ChannelDialog
                 channel={null}
+                adapters={adapters}
                 open={adding}
                 onOpenChange={setAdding}
             />
             <ChannelDialog
                 channel={editing}
+                adapters={adapters}
                 open={editing !== null}
                 onOpenChange={(open) => !open && setEditing(null)}
             />
@@ -250,6 +259,6 @@ export default function ChannelsIndex({ channels }: { channels: Channel[] }) {
 ChannelsIndex.layout = {
     breadcrumbs: [
         { title: 'Admin', href: dashboard() },
-        { title: 'Channels', href: index() },
+        { title: 'OTA list', href: index() },
     ],
 };

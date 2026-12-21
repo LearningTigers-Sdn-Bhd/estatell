@@ -4,8 +4,10 @@ use App\Actions\Channels\ActivateChannel;
 use App\Actions\Channels\DisconnectChannel;
 use App\Actions\Channels\ImportFutureBookings;
 use App\Actions\Channels\PauseChannel;
+use App\Enums\ChannelAlertEvent;
 use App\Enums\ChannelConnectionStatus;
 use App\Features\ChannelManager;
+use App\Models\ChannelAlert;
 use App\Models\ChannelBookingRevision;
 use App\Models\ChannelConnection;
 use App\Models\ChannelOtaMapping;
@@ -13,6 +15,7 @@ use App\Models\ChannelProperty;
 use App\Models\OtaChannel;
 use App\Models\RatePlan;
 use App\Models\User;
+use App\Services\Channels\ChannelReadinessCheck;
 use Illuminate\Support\Facades\Http;
 use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Pennant\Feature;
@@ -59,7 +62,7 @@ test('activating a mapped connection starts it at Channex and records when', fun
 
     $result = app(ActivateChannel::class)(channelAdminUser(), $connection);
 
-    expect($result->ok)->toBeTrue()->and($result->message)->toBe('Booking.com is active. Channex is sending it availability and rates.')
+    expect($result->ok)->toBeTrue()->and($result->message)->toBe('Booking.com is active. The Channel Manager is sending it availability and rates.')
         ->and(channexPaths('POST'))->toBe(['/api/v1/channels/channel-1/activate'])
         ->and($connection->refresh()->status)->toBe(ChannelConnectionStatus::Active)
         ->and($connection->activated_at)->not->toBeNull();
@@ -84,7 +87,7 @@ test('a refused or unreachable activation leaves the connection as it was', func
     Http::fake(['*' => Http::response(['errors' => ['code' => 'validation_error']], 422)]);
 
     $refused = app(ActivateChannel::class)(channelAdminUser(), $connection);
-    expect($refused->ok)->toBeFalse()->and($refused->retryable)->toBeFalse()->and($refused->message)->toBe('Channex refused to start Booking.com.');
+    expect($refused->ok)->toBeFalse()->and($refused->retryable)->toBeFalse()->and($refused->message)->toBe('The Channel Manager refused to start Booking.com.');
 
     resetChannexFake();
     Http::fake(['*' => Http::response([], 429)]);
@@ -155,7 +158,7 @@ test('a connection Channex will not remove stays here', function () {
 
     $result = app(DisconnectChannel::class)(channelAdminUser(), $connection);
 
-    expect($result->ok)->toBeFalse()->and($result->message)->toBe('Channex refused to remove Booking.com.')
+    expect($result->ok)->toBeFalse()->and($result->message)->toBe('The Channel Manager refused to remove Booking.com.')
         ->and(ChannelConnection::query()->count())->toBe(1)->and(ChannelOtaMapping::query()->count())->toBe(1);
     expect(Activity::query()->where('event', 'channel.disconnected')->count())->toBe(0);
 });
@@ -182,7 +185,7 @@ test('the connection routes act and send the admin back with a toast', function 
     fakeChannexMapping();
     $this->actingAs(User::factory()->admin()->withTwoFactor()->create());
 
-    $this->post(route('admin.properties.channels.connections.activate', [$code, $connection]))->assertRedirect()->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Booking.com is active. Channex is sending it availability and rates.']);
+    $this->post(route('admin.properties.channels.connections.activate', [$code, $connection]))->assertRedirect()->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Booking.com is active. The Channel Manager is sending it availability and rates.']);
     $this->put(route('admin.properties.channels.connections.paused', [$code, $connection]), ['paused' => true])->assertRedirect();
     expect($connection->refresh()->status)->toBe(ChannelConnectionStatus::Paused);
 
@@ -267,4 +270,49 @@ test('the OTAs card shows what each connection can do', function () {
     $connection->update(['status' => ChannelConnectionStatus::Paused]);
     $this->get(route('admin.properties.channels', $code))->assertInertia(fn (Assert $page) => $page
         ->where('channel.otas.0.canResume', true)->where('channel.otas.0.canPause', false)->where('channel.otas.0.canImport', false));
+});
+
+test('the daily check opens an alert for a connection that is gone, switched off or about to be deleted', function (array $channels, ?ChannelAlertEvent $event) {
+    $connection = lifecycleConnection(ChannelConnectionStatus::Active);
+    Http::fake(['*/channels*' => Http::response(['data' => $channels])]);
+
+    $this->artisan('channels:check-connections')->assertSuccessful();
+    $this->artisan('channels:check-connections')->assertSuccessful();
+
+    expect(ChannelAlert::query()->pluck('event')->all())->toBe($event === null ? [] : [$event])
+        ->and($connection->refresh()->status)->toBe(ChannelConnectionStatus::Active);
+})->with([
+    'running' => [[['id' => 'channel-1', 'attributes' => ['is_active' => true]]], null],
+    'gone' => [[], ChannelAlertEvent::ConnectionChanged],
+    'switched off' => [[['id' => 'channel-1', 'attributes' => ['is_active' => false]]], ChannelAlertEvent::ConnectionChanged],
+    'about to be deleted' => [[['id' => 'channel-1', 'attributes' => ['is_active' => false, 'expected_removal_date' => '2026-11-01']]], ChannelAlertEvent::ChannelRemovalWarning],
+]);
+
+test('the readiness check lists what blocks a connection and changes nothing', function () {
+    $connection = lifecycleConnection(ChannelConnectionStatus::Mapped);
+    Http::fake(['*/channels/channel-1/check_readiness' => Http::sequence()
+        ->push(['data' => [
+            ['entity' => 'Property', 'id' => 'prop-1', 'field' => 'latitude', 'error_code' => 'required', 'type' => 'field', 'title' => 'Required property field'],
+            ['entity' => 'Channel', 'id' => 'channel-1', 'relation' => 'Mapping', 'error_code' => 'required', 'type' => 'entity'],
+        ], 'meta' => ['message' => 'Success']])
+        ->push(['data' => [], 'meta' => ['message' => 'Success']])
+        ->push(['errors' => ['code' => 'not_found']], 404),
+    ]);
+
+    expect(app(ChannelReadinessCheck::class)($connection)->message)->toBe('Booking.com is not ready: Property latitude: Required property field; Channel mapping: required.')
+        ->and(app(ChannelReadinessCheck::class)($connection)->ok)->toBeTrue()
+        ->and(app(ChannelReadinessCheck::class)($connection)->message)->toBe('The Channel Manager could not check Booking.com.')
+        ->and(channexPaths('POST'))->toBe(array_fill(0, 3, '/api/v1/channels/channel-1/check_readiness'))
+        ->and($connection->refresh()->status)->toBe(ChannelConnectionStatus::Mapped);
+});
+
+test('the readiness route answers with a toast for its own property only', function () {
+    $connection = lifecycleConnection(ChannelConnectionStatus::Mapped);
+    $other = lifecycleConnection(ChannelConnectionStatus::Mapped);
+    Http::fake(['*/check_readiness' => Http::response(['data' => []])]);
+    $this->actingAs(User::factory()->admin()->withTwoFactor()->create());
+
+    $this->post(route('admin.properties.channels.connections.readiness', [$connection->channelProperty->property->code, $connection]))
+        ->assertRedirect()->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Booking.com is ready to activate.']);
+    $this->post(route('admin.properties.channels.connections.readiness', [$other->channelProperty->property->code, $connection]))->assertNotFound();
 });

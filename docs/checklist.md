@@ -253,7 +253,7 @@ Brief for every item: read `AGENTS.md`, `.ai/rules/index.md`, the matching rule 
 
 The rest of the channel work. Docs: [Connections and feature gate](21-channels/01-connections-and-feature-gate.md).
 
-- [ ] `feat(channels): add the owner channels page and help requests` — `channel_help_requests`, `ChannelHelpReason`, `ChannelOwnerStatus`, Ask owner for help and Mark help resolved, `ChannelHelpRequested`, `channel.view` with a syncing migration, **Settings → Channels**, the OTA lists Channel column and intro, and the rate calendar line. No dashboard changes. Docs: [Owner Channels page](21-channels/08-owner-channels-page.md).
+- [ ] `feat(channels): add the owner channels page and help requests` — `channel_help_requests`, `ChannelHelpReason`, `ChannelOwnerStatus`, Ask owner for help and Mark help resolved, `ChannelHelpRequested`, `channel.view` with a syncing migration, **Settings → Channels**, the OTA lists Channel column and intro, and the rate calendar line. No dashboard changes. Docs: [Owner Channels page](21-channels/08-channel-manager-pages.md).
 - [ ] `feat(channels): add dorm strategies` (WIP) — BedAsUnit first, then NativeDorm after the [dorm checks](21-channels/06-staging-verification.md#dorm-checks-wip). Docs: [Dorm strategies](21-channels/03-dorm-strategies.md).
 - [ ] `feat(channels): connect Airbnb` (later) — OAuth, listing mapping, many properties per connection.
 

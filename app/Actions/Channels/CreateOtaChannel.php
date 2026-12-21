@@ -18,9 +18,9 @@ class CreateOtaChannel
      *
      * @throws OtaChannelLogoFailedException When the channel is added but its logo is not saved.
      */
-    public function __invoke(User $admin, string $name, ?UploadedFile $logo = null): ?OtaChannel
+    public function __invoke(User $admin, string $name, ?string $adapterCode = null, ?UploadedFile $logo = null): ?OtaChannel
     {
-        $channel = DB::transaction(function () use ($admin, $name): ?OtaChannel {
+        $channel = DB::transaction(function () use ($admin, $name, $adapterCode): ?OtaChannel {
             $code = Str::of($name)->lower()->replaceMatches('/[^a-z0-9]+/', '_')->trim('_')->toString();
 
             if ($code === '' || OtaChannel::query()->where('code', $code)->exists()) {
@@ -30,6 +30,7 @@ class CreateOtaChannel
             $channel = OtaChannel::query()->create([
                 'code' => $code,
                 'name' => $name,
+                'channex_code' => $adapterCode,
                 'sort_order' => ((int) OtaChannel::query()->max('sort_order')) + 1,
                 'is_active' => true,
                 'is_other' => false,

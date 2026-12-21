@@ -77,16 +77,24 @@ type Revision = App.Data.Channels.ChannelRevisionData;
 type SyncProgress = App.Data.Channels.ChannelSyncProgressData;
 type ChannelAlert = App.Data.Channels.ChannelAlertData;
 
-export type ChannelSection = 'channex' | 'alerts' | 'on-channex' | 'bookings';
+export type ChannelSection =
+    | 'overview'
+    | 'alerts'
+    | 'on-channel-manager'
+    | 'bookings';
 
 const sections: {
     value: ChannelSection;
     label: string;
     icon: LucideIcon;
 }[] = [
-    { value: 'channex', label: 'Channex and OTAs', icon: Cable },
+    { value: 'overview', label: 'Channel Manager and OTAs', icon: Cable },
     { value: 'alerts', label: 'Alerts', icon: TriangleAlert },
-    { value: 'on-channex', label: 'On Channex', icon: Layers },
+    {
+        value: 'on-channel-manager',
+        label: 'On the Channel Manager',
+        icon: Layers,
+    },
     { value: 'bookings', label: 'Bookings', icon: CalendarRange },
 ];
 
@@ -102,12 +110,12 @@ export function useChannelSection(): [
     const current = new URL(url, 'http://localhost');
     const value = current.searchParams.get('section');
     const section =
-        sections.find((option) => option.value === value)?.value ?? 'channex';
+        sections.find((option) => option.value === value)?.value ?? 'overview';
 
     const setSection = (next: ChannelSection) => {
         const target = new URL(url, 'http://localhost');
 
-        if (next === 'channex') {
+        if (next === 'overview') {
             target.searchParams.delete('section');
         } else {
             target.searchParams.set('section', next);
@@ -123,7 +131,7 @@ export function useChannelSection(): [
     return [section, setSection];
 }
 
-/** The open alert count: bookings that were not saved plus open Channex alerts. */
+/** The open alert count: bookings that were not saved plus open alerts. */
 export function channelAlertCount(channel: Channel): number {
     return channel.failedBookings.length + channel.alerts.length;
 }
@@ -203,7 +211,7 @@ export function ChannelSectionList({
 }
 
 /**
- * The admin Channels tab body. One section shows at a time (see `ChannelSectionList`). The first, Channex and OTAs,
+ * The admin Channels tab body. One section shows at a time (see `ChannelSectionList`). The first, Channel Manager and OTAs,
  * holds the sync status and the OTA table, where most admin work happens. Before the first sync only it has content.
  */
 export function PropertyChannels({
@@ -221,12 +229,12 @@ export function PropertyChannels({
     const syncing = useSyncProgressToast(channel.sync);
     const alertCount = channelAlertCount(channel);
 
-    if (section !== 'channex' && notSynced) {
+    if (section !== 'overview' && notSynced) {
         return (
             <EmptyState
                 icon={Cable}
-                title="Sync to Channex first"
-                description="This section fills in after the property's room types and rate plans are on Channex."
+                title="Sync to the Channel Manager first"
+                description="This section fills in after the property's room types and rate plans are on the Channel Manager."
             />
         );
     }
@@ -241,7 +249,7 @@ export function PropertyChannels({
         );
     }
 
-    if (section === 'on-channex') {
+    if (section === 'on-channel-manager') {
         return <SyncedItems code={code} items={channel.synced} />;
     }
 
@@ -255,13 +263,13 @@ export function PropertyChannels({
                 icon={Cable}
                 title={
                     <>
-                        Channex
+                        Channel Manager
                         <StatusBadge status={channel.status} />
                     </>
                 }
                 description={
                     notSynced ? (
-                        "Send this property's room types and rate plans to Channex."
+                        "Send this property's room types and rate plans to the Channel Manager."
                     ) : (
                         <SyncedLines channel={channel} />
                     )
@@ -288,7 +296,7 @@ export function PropertyChannels({
                 >
                     <span className="text-sm text-muted-foreground">
                         {channel.sync.total > 0
-                            ? `Syncing to Channex: ${channel.sync.done} of ${channel.sync.total} steps. You can leave this page.`
+                            ? `Syncing to the Channel Manager: ${channel.sync.done} of ${channel.sync.total} steps. You can leave this page.`
                             : 'Waiting to start. You can leave this page.'}
                     </span>
                 </Progress>
@@ -297,8 +305,9 @@ export function PropertyChannels({
                 <Alert>
                     <AlertTitle>Changes are waiting to sync</AlertTitle>
                     <AlertDescription>
-                        Staff changed rooms or rates. They are sent to Channex
-                        in about 2 minutes, after the last change.
+                        Staff changed rooms or rates. They are sent to the
+                        Channel Manager in about 2 minutes, after the last
+                        change.
                     </AlertDescription>
                 </Alert>
             )}
@@ -311,8 +320,8 @@ export function PropertyChannels({
                         )}
                     </AlertTitle>
                     <AlertDescription>
-                        Channex asked us to wait. {channel.waitingChanges}{' '}
-                        changes waiting, none lost.
+                        The Channel Manager asked us to wait.{' '}
+                        {channel.waitingChanges} changes waiting, none lost.
                     </AlertDescription>
                 </Alert>
             )}
@@ -331,8 +340,8 @@ export function PropertyChannels({
                             : `${alertCount} alerts need action`}
                     </AlertTitle>
                     <AlertDescription>
-                        A booking that is not saved is not acknowledged to
-                        Channex.
+                        A booking that is not saved is not acknowledged to the
+                        Channel Manager.
                     </AlertDescription>
                     <AlertAction className="top-1/2 -translate-y-1/2">
                         <Button
@@ -352,11 +361,11 @@ export function PropertyChannels({
                 <PanelHeading
                     icon={Store}
                     title="OTAs"
-                    description="Connect each OTA the property sells on. Channex then sends availability and rates there and brings bookings back."
+                    description="Connect each OTA the property sells on. The Channel Manager then sends availability and rates there and brings bookings back."
                 />
                 {notSynced ? (
                     <p className="ps-13 text-sm text-muted-foreground">
-                        Sync to Channex first.
+                        Sync to the Channel Manager first.
                     </p>
                 ) : (
                     <ChannelOtasTable code={code} otas={channel.otas} />
@@ -373,7 +382,7 @@ const shortDate = new Intl.DateTimeFormat('en-GB', {
     minute: '2-digit',
 });
 
-/** The sync status in two short lines: what is on Channex, then when changes and the last full refresh went. */
+/** The sync status in two short lines: what is on the Channel Manager, then when changes and the last full refresh went. */
 function SyncedLines({ channel }: { channel: Channel }) {
     const { roomTypes, ratePlans, skipped } = channel.preview;
     const first = [
@@ -456,7 +465,7 @@ function useSyncProgressToast(sync: SyncProgress): boolean {
         if (active) {
             if (toastId.current === null) {
                 toastId.current = toast.add({
-                    title: 'Syncing to Channex',
+                    title: 'Syncing to the Channel Manager',
                     description,
                     type: 'loading',
                     timeout: 0,
@@ -478,7 +487,9 @@ function useSyncProgressToast(sync: SyncProgress): boolean {
             const failed = sync.state === 'failed';
 
             toast.update(toastId.current, {
-                title: failed ? 'Sync to Channex failed' : 'Synced to Channex',
+                title: failed
+                    ? 'Sync to the Channel Manager failed'
+                    : 'Synced to the Channel Manager',
                 description: sync.message ?? undefined,
                 type: failed ? 'error' : 'success',
                 timeout: 8000,
@@ -521,7 +532,7 @@ function SyncPreview({
             </DialogTrigger>
             <DialogContent className="sm:max-w-3xl">
                 <DialogHeader>
-                    <DialogTitle>Sync to Channex</DialogTitle>
+                    <DialogTitle>Sync to the Channel Manager</DialogTitle>
                     <DialogDescription>
                         {preview.roomTypes} room types · {preview.ratePlans}{' '}
                         rate plans to send · {preview.skipped} skipped. Running
@@ -603,7 +614,7 @@ function SyncPreview({
                                 {processing && (
                                     <Spinner data-icon="inline-start" />
                                 )}
-                                Sync to Channex
+                                Sync to the Channel Manager
                             </Button>
                         </DialogFooter>
                     )}
@@ -638,12 +649,12 @@ function SyncedItems({
         <div className="flex flex-col gap-4">
             <PanelHeading
                 icon={Layers}
-                title="On Channex"
-                description="When staff archive a room type or rate plan, it is removed here first, automatically. Remove an item by hand only if that did not work. Channex refuses a removal while an OTA still uses the item."
+                title="On the Channel Manager"
+                description="When staff archive a room type or rate plan, it is removed here first, automatically. Remove an item by hand only if that did not work. The Channel Manager refuses a removal while an OTA still uses the item."
             />
             {items.length === 0 ? (
                 <p className="ps-13 text-sm text-muted-foreground">
-                    Nothing is on Channex.
+                    Nothing is on the Channel Manager.
                 </p>
             ) : (
                 <div className="overflow-x-auto rounded-xl border">
@@ -699,9 +710,9 @@ function SyncedItems({
                                                         ? [
                                                               {
                                                                   text: 'Remove all rate plans',
-                                                                  title: `Remove ${item.ratePlans.length === 1 ? 'the rate plan' : `all ${item.ratePlans.length} rate plans`} of ${item.name} from Channex?`,
+                                                                  title: `Remove ${item.ratePlans.length === 1 ? 'the rate plan' : `all ${item.ratePlans.length} rate plans`} of ${item.name} from the Channel Manager?`,
                                                                   description:
-                                                                      'They are deleted at Channex one at a time. If Channex refuses one because an OTA still uses it, the rest stay and the ones before stay removed.',
+                                                                      'They are deleted at the Channel Manager one at a time. If the Channel Manager refuses one because an OTA still uses it, the rest stay and the ones before stay removed.',
                                                                   action: destroyRoomTypeRatePlans.form(
                                                                       {
                                                                           property:
@@ -715,9 +726,9 @@ function SyncedItems({
                                                         : []),
                                                     {
                                                         text: 'Remove room type',
-                                                        title: `Remove ${item.name} from Channex?`,
+                                                        title: `Remove ${item.name} from the Channel Manager?`,
                                                         description:
-                                                            'Remove its rate plans first. Channex refuses while an OTA uses it.',
+                                                            'Remove its rate plans first. The Channel Manager refuses while an OTA uses it.',
                                                         action: destroyRoomType.form(
                                                             {
                                                                 property: code,
@@ -756,8 +767,8 @@ function SyncedItems({
                                                         items={[
                                                             {
                                                                 text: 'Remove rate plan',
-                                                                title: `Remove ${plan.name} from Channex?`,
-                                                                description: `${plan.name} on ${item.name} is deleted at Channex. Channex refuses while an OTA uses it.`,
+                                                                title: `Remove ${plan.name} from the Channel Manager?`,
+                                                                description: `${plan.name} on ${item.name} is deleted at the Channel Manager. The Channel Manager refuses while an OTA uses it.`,
                                                                 action: destroyRatePlan.form(
                                                                     {
                                                                         property:
@@ -792,7 +803,7 @@ type RemoveItem = {
 };
 
 /**
- * A row's actions on On Channex: a trash icon menu (every item removes) whose items each open an AlertDialog that asks before removing at Channex.
+ * A row's actions on On the Channel Manager: a trash icon menu (every item removes) whose items each open an AlertDialog that asks before removing at Channex.
  */
 function RemoveMenu({ label, items }: { label: string; items: RemoveItem[] }) {
     const [asking, setAsking] = useState<RemoveItem | null>(null);
@@ -855,7 +866,7 @@ function RemoveMenu({ label, items }: { label: string; items: RemoveItem[] }) {
                                             {processing && (
                                                 <Spinner data-icon="inline-start" />
                                             )}
-                                            Remove from Channex
+                                            Remove from the Channel Manager
                                         </Button>
                                     </AlertDialogFooter>
                                 )}
@@ -907,7 +918,7 @@ function AlertButton({
 }
 
 /**
- * The Alerts section: one table row per booking that was not saved (Retry) and per open Channex alert (Close).
+ * The Alerts section: one table row per booking that was not saved (Retry) and per open alert (Close).
  */
 function Alerts({
     code,
@@ -928,7 +939,7 @@ function Alerts({
                 description={
                     count === 0
                         ? 'Nothing needs attention.'
-                        : `${count} open. A booking that is not saved is not acknowledged to Channex.`
+                        : `${count} open. A booking that is not saved is not acknowledged to the Channel Manager.`
                 }
             />
             {count > 0 && (
@@ -1019,7 +1030,7 @@ function RecentBookings({ items }: { items: Revision[] }) {
             <PanelHeading
                 icon={CalendarRange}
                 title="Recent bookings from channels"
-                description="The last 20 revisions Channex sent."
+                description="The last 20 revisions the Channel Manager sent."
             />
             <div className="overflow-x-auto rounded-xl border">
                 <Table>

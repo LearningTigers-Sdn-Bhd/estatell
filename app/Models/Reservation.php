@@ -34,6 +34,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property int|null $sales_person_id The staff member who sold the booking. See docs/12-reservations/12-sales-person.md.
  * @property int|null $market_segment_id See docs/12-reservations/15-market-segments.md.
  * @property string|null $external_reference
+ * @property string|null $ota_commission
  * @property string|null $notes
  * @property int|null $created_by
  * @property CarbonImmutable|null $cancellation_requested_at
@@ -63,6 +64,7 @@ class Reservation extends Model
             'collected_taxes_payer' => CollectedTaxesPayer::class,
             'cancellation_requested_at' => 'datetime',
             'deposit_percent' => 'integer',
+            'ota_commission' => 'decimal:2',
             'deposit_due_at' => 'datetime',
             'full_payment_due_at' => 'datetime',
         ];

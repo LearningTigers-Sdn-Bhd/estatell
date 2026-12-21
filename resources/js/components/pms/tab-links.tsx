@@ -114,7 +114,7 @@ export function TabLinks({
 
     return (
         <Tabs value={activeTab} className={cn('min-w-0', className)}>
-            <div className="flex max-w-full min-w-0 shrink-0 items-center gap-1">
+            <div className="flex w-full max-w-full min-w-0 shrink-0 items-center gap-1">
                 <div
                     ref={rowRef}
                     className="relative -mb-1.5 no-scrollbar max-w-full min-w-0 shrink overflow-x-auto pb-1.5"

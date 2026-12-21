@@ -11,7 +11,7 @@ use Spatie\LaravelData\Data;
 class ChannelConnectFieldData extends Data
 {
     /**
-     * @param  'string'|'boolean'|'select'|'integer'  $type
+     * @param  'string'|'boolean'|'select'|'integer'|'password'  $type
      * @param  list<string>  $options
      */
     public function __construct(

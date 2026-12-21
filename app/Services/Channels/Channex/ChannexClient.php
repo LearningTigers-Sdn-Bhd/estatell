@@ -71,12 +71,12 @@ class ChannexClient
         try {
             $response = $this->request()->{$method}($path, $data ?: null);
         } catch (ConnectionException $exception) {
-            throw new ChannexRetryLater('Channex could not be reached: '.$exception->getMessage(), self::DEFAULT_RETRY_AFTER);
+            throw new ChannexRetryLater('The Channel Manager could not be reached.', self::DEFAULT_RETRY_AFTER);
         }
 
         if ($response->status() === 429 || $response->serverError()) {
             throw new ChannexRetryLater(
-                "Channex answered {$response->status()} for {$path}.",
+                "The Channel Manager answered {$response->status()} for {$path}.",
                 $this->retryAfter($response),
                 $response->status(),
             );
@@ -86,7 +86,7 @@ class ChannexClient
             $errors = $response->json('errors');
 
             throw new ChannexRequestFailed(
-                "Channex refused {$path} with {$response->status()}.",
+                "The Channel Manager refused {$path} with {$response->status()}.",
                 $response->status(),
                 is_array($errors) ? $errors : [],
             );
@@ -124,7 +124,7 @@ class ChannexClient
 
         if (RateLimiter::tooManyAttempts($key, self::CALLS_PER_MINUTE)) {
             throw new ChannexRetryLater(
-                "Channex budget for {$path} is used up for this minute.",
+                "The Channel Manager's budget for {$path} is used up for this minute.",
                 max(1, RateLimiter::availableIn($key)),
             );
         }

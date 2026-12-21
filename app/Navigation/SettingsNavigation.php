@@ -7,6 +7,7 @@ use App\Data\Navigation\NavItemData;
 use App\Enums\PermissionEnum;
 use App\Features\AiAssistant;
 use App\Features\BookingEngine;
+use App\Features\ChannelManager;
 use App\Features\Concierge;
 use App\Features\DoorLocks;
 use App\Features\Kiosks;
@@ -91,6 +92,12 @@ class SettingsNavigation
                 ),
             ] : []),
             new NavGroupData(label: __('Distribution'), items: array_values(array_filter([
+                $user->can(PermissionEnum::ChannelView->value) && Feature::for($property)->active(ChannelManager::class) ? new NavItemData(
+                    title: __('Channel Manager'),
+                    href: route('channel-manager.overview', ['property' => $property->code], absolute: false),
+                    icon: 'cable',
+                    active: request()->routeIs('channel-manager.*'),
+                ) : null,
                 $user->can(PermissionEnum::BookingWebsiteManage->value) && Feature::for($property)->active(BookingEngine::class) ? new NavItemData(
                     title: __('Booking website'),
                     href: route('settings.booking-website.general', ['property' => $property->code], absolute: false),

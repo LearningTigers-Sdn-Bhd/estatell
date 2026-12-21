@@ -152,10 +152,10 @@ test('the navbar count is the property own handed-over chats', function () {
 
     $this->actingAs($staff)->getJson(route('ai-chats.count', $property))
         ->assertOk()
-        ->assertExactJson(['handedOverCount' => 2]);
+        ->assertExactJson(['handedOverCount' => 2, 'otaWaitingCount' => 0]);
 });
 
-test('the navbar count needs the AI assistant feature and front-desk.view', function () {
+test('the navbar count needs the AI assistant or the Channel Manager, and front-desk.view', function () {
     ['property' => $property, 'staff' => $staff] = aiInboxSetup();
     $housekeeper = User::factory()->for($property)->withPermissions(['housekeeping.view'])->create();
 

@@ -41,7 +41,7 @@ Timestamps here and on `channel_properties` are `timestamp` (UTC), like most tab
 - A flat package is sent as its stay price divided by its nights, rounded to 2 decimals. The total can differ by a few cents when the price does not divide evenly.
 - A pair sent per person (a per-guest plan, or a per-room plan whose price depends on the adults) sends one price for each adult count (1 to the room type's max adults). A pair sent per room sends the price for the top count, which is the one option the structure sync creates. The pair's `sell_mode` on `channel_rate_plan_mappings` decides, not the plan as it is today. If an owner starts charging extra adults on a plan, the ARI keeps sending the old shape until an admin runs **Sync again**, which also queues the new prices.
 - Channex answers 200 with `meta.warnings` for a rejected value. That counts as a refusal, so the line is not marked sent.
-- A refused line keeps `last_error` and is left out of normal flushes. A full run (admin **Full refresh** or nightly) sends it again.
+- A refused line keeps `last_error`, opens a **Rate error** alert and is left out of normal flushes. A full run (admin **Full refresh** or nightly) sends it again.
 - Admin **Full refresh** is refused inside 24 hours of the last full sync. The nightly run skips a property fully synced in the last 12 hours, such as one that was first synced that evening.
 - Backoff after a limit is the larger of `Retry-After` and 60 s × 2^(attempts − 1), up to 15 minutes. The property is paused for that time (`paused_until`) and the admin tab shows the paused line.
 
@@ -69,9 +69,9 @@ FlushChannelAriJob
 ```
 
 1. Domain events record date ranges in `channel_ari_changes`. Changes are detected as they happen. Nothing polls the rates tables.
-2. The flush job is `ShouldBeUnique` and `WithoutOverlapping` per Channex property. It is not a fixed cron.
+2. The flush job is `ShouldBeUnique` and `WithoutOverlapping` per Channex property. It is not a fixed cron. A job that meets a running one waits 30 seconds and tries again.
 3. Values come from `AvailabilityService` and the pricing strategies when the job runs.
-4. Only properties with `channel_properties.status` Synced are flushed. Changes for a paused property wait.
+4. Only properties with `channel_properties.status` Synced are flushed. Changes for a paused property wait. A structure sync that fails on a Synced property leaves it Synced with the error, so availability keeps going out (decided 2026-12-11 10:04 GMT+8). The sync that repairs a property in Error queues the full sync.
 
 ## Payload
 

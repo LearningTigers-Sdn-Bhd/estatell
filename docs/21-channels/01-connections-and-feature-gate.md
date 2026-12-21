@@ -14,14 +14,16 @@ Let properties sell on Agoda, Booking.com and other OTAs through Channex. The es
 | Owners: read-only Channels page and help requests | –                                                                                 |
 | Bookings without card details                     | Cards through Channex's PCI service                                               |
 
+estatell's screens, messages and emails never name Channex, for the estatell team too: they say Channel Manager (decided 2026-12-11 10:21 GMT+8). Only code, logs and these docs name it. An OTA's extranet still lists the provider as Channex.
+
 The Channel IFrame is not used. Admins do not sign in to Channex by hand for the OTAs above.
 
 ## Feature gate
 
 - Pennant feature `ChannelManager`, off by default (see [Feature flags](../01-platform/03-feature-flags.md)).
 - When off, every channel route returns 404, like `Boats`. There is no upsell page and no dashboard card.
-- When on, the admin property page shows a **Channels** tab ([Admin Channels tab](07-admin-channels-tab.md)) and the owner gets **Settings → Channels** ([Owner Channels page](08-owner-channels-page.md)).
-- Turning the flag on sends nothing to Channex. The first send is **Sync to Channex**.
+- When on, the admin property page shows a **Channels** tab ([Admin Channels tab](07-admin-channels-tab.md)) and the owner gets **Settings → Channels** ([Owner Channels page](08-channel-manager-pages.md)).
+- Turning the flag on sends nothing to Channex. The first send is **Sync to the Channel Manager**.
 
 ## Flow
 
@@ -64,7 +66,7 @@ channel_help_requests   id, channel_connection_id, reason (ChannelHelpReason), m
 
 - One `channel_properties` row per property: the Channex property and its sync state.
 - One `channel_connections` row per OTA on that property.
-- `settings` jsonb is the provider payload we sent, so it is allowed. It never holds OTA passwords. To confirm when built: whether any adapter param must be columns instead.
+- `settings` jsonb is the provider payload we sent, so it is allowed. It never holds an OTA key or password: a param of type `password` goes to `secrets` (encrypted text), which is sent to Channex with the settings and never to a browser (decided 2026-12-11 11:05 GMT+8).
 - `channel_connections` does not link to `property_ota_credentials`. OTA lists stays a reference.
 
 ## Enums
@@ -73,7 +75,7 @@ channel_help_requests   id, channel_connection_id, reason (ChannelHelpReason), m
 - `ChannelPropertyStatus`: NotSynced, Synced, Paused, Error.
 - `ChannelConnectionStatus`: Draft, Mapped, Active, Paused, Error.
 - `ChannelHelpReason`: LoginWrong, SignInCode, ExtranetApproval, RemoveRoomOrRate, Other.
-- `ChannelOwnerStatus`: Waiting, Connecting, Live, Paused. Worked out from the connection, never stored (see [Owner Channels page](08-owner-channels-page.md#statuses)).
+- `ChannelOwnerStatus`: Waiting, Connecting, Live, Paused. Worked out from the connection, never stored (see [Owner Channels page](08-channel-manager-pages.md#statuses)).
 - `OtaCredentialStatus`: Pending, Processed.
 
 ## OTA channels
@@ -83,7 +85,9 @@ ota_channels   id, code (unique, lower), name, channex_code (nullable), sort_ord
 ```
 
 - Seeded: Agoda (`Agoda`), Booking.com (`BookingCom`), Hostelworld (`Hostelworld`), Expedia (`Expedia`), Airbnb (`AirBNB`) and **Other** (no code; `is_other`, cannot be renamed or deactivated).
-- `channex_code` is the Channex adapter code from `GET /channels/list`. A channel without one shows "No Channex adapter. Connect in Channex by hand." Airbnb shows "Connect in Channex by hand (coming later)" until it is built.
+- `channex_code` is the Channex adapter code from `GET /channels/list`. A channel without one shows "The Channel Manager does not offer this OTA yet. Connect in the Channel Manager by hand." Airbnb shows "Connect in the Channel Manager by hand (coming later)" until it is built.
+- The estatell team picks the adapter as **Connection** when adding or editing a channel on `/admin/channels`. `ChannelAdapterCatalogue` lists the adapters the connect and map pages can handle: `mapping_mode` `room_rate_multioccupancy` with a `hotel_id` or `hotel_code` param, 52 of the 68 on staging. The list is kept for a day. The connection cannot change while a property is connected to the channel.
+- Not handled yet: Airbnb and Hopper Homes (a sign-in and a listing map), Ascend Travel and Yatra (a tree map), Google Hotel Search, Hopper, Hotel Point, Open Shopping and Reserva (no map), More.com and WeSpeak (no hotel ID), and the car hire companies. Connect those in Channex by hand.
 - Admins manage the list on the admin **Channels** page: add, edit (name and [logo](#channel-logo)), reorder, deactivate and set the Channex code. A channel used by a credential or a connection is never deleted. A deactivated channel stays on existing rows and leaves the owner's select.
 - Other keeps owners unblocked: the row asks for a **Channel name**. An admin can add a common one as a real channel later and move rows to it by hand.
 
@@ -133,10 +137,11 @@ Each channel except Other can have one logo. OTA booking sources use it in every
 
 ## Permissions
 
-| Permission       | Who                                         | Gives               |
-| ---------------- | ------------------------------------------- | ------------------- |
-| `channel.view`   | Owner and Manager roles by default          | Settings → Channels |
-| `channel.manage` | No role yet (reserved for owner self-serve) | –                   |
+| Permission       | Who                                                               | Gives                                   |
+| ---------------- | ----------------------------------------------------------------- | --------------------------------------- |
+| `channel.view`   | Owner and Manager roles by default                                | Settings → Channels                     |
+| `channel.manage` | No role yet (reserved for owner self-serve)                       | –                                       |
+| `channel.reply`  | Owner, Manager and Front desk roles by default (added 2026-12-18) | Reply to OTA guest messages and reviews |
 
 Admin screens use `can:admin`, and every write needs `support.2fa`.
 

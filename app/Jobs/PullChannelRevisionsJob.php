@@ -20,7 +20,10 @@ class PullChannelRevisionsJob implements ShouldBeUniqueUntilProcessing, ShouldQu
 
     public int $uniqueFor = 300;
 
-    public int $tries = 1;
+    /** A job put back by `WithoutOverlapping` counts as a try, so there are enough to outlast its lock. An error still fails the job at once. */
+    public int $tries = 25;
+
+    public int $maxExceptions = 1;
 
     public function __construct(public readonly int $channelPropertyId) {}
 

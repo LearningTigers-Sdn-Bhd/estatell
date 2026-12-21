@@ -18,6 +18,7 @@ import { DateText } from '@/components/pms/date-text';
 import { ReservationFacilitiesTab } from '@/components/pms/facilities/reservation-facilities-tab';
 import { FolioRail } from '@/components/pms/folio/folio-rail';
 import { FolioTab } from '@/components/pms/folio/folio-tab';
+import { MoneyText } from '@/components/pms/money-text';
 import { SettlePastStayDialog } from '@/components/pms/folio/settle-past-stay-dialog';
 import { PaymentProofReview } from '@/components/pms/payments/payment-proof-review';
 import { PageHeader } from '@/components/pms/page-header';
@@ -548,6 +549,19 @@ export default function ReservationShow({
                                         · Ext. ref{' '}
                                         <strong className="font-semibold text-foreground">
                                             {reservation.externalReference}
+                                        </strong>
+                                    </span>
+                                )}
+                                {reservation.otaCommission && (
+                                    <span>
+                                        · OTA commission{' '}
+                                        <strong className="font-semibold text-foreground tabular-nums">
+                                            <MoneyText
+                                                amount={
+                                                    reservation.otaCommission
+                                                }
+                                                currency={currency}
+                                            />
                                         </strong>
                                     </span>
                                 )}

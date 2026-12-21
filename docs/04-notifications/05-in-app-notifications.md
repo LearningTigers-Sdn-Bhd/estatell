@@ -102,7 +102,8 @@ Icons are grey. Red means something failed. Amber means something needs a check.
 | Channel manager   | OTA booking received                        | `reservations.manage`         | Ready             |
 |                   | OTA booking cancelled                       | `reservations.manage`         | Ready             |
 |                   | Archive blocked by an OTA                   | The person who archived       | Ready             |
-|                   | OTA room or rate not matched                | `reservations.manage`         | Ready             |
+|                   | OTA booking not saved                       | `reservations.manage`         | Ready             |
+|                   | OTA guest message                           | `channel.reply`               | Ready             |
 | Booking website   | Online booking received                     | `reservations.manage`         | Ready             |
 |                   | Online booking cancelled                    | `reservations.manage`         | Ready             |
 |                   | Refund problem, or late payment refunded    | `payment.refund`              | Ready             |
@@ -139,8 +140,9 @@ Icons are grey. Red means something failed. Amber means something needs a check.
 - Guest requests and self check-in (commit 6) are in-app only: they have no email. `GuestRequestNotification` covers new, assigned, check-out and refund requests, sent by `NotifyGuestRequest`. New and assigned requests open the Requests list; check-out and refund requests open the reservation. `SelfServiceStayNotification` covers check-in and walk-in, sent by `NotifySelfServiceStay`, and opens the reservation.
 - Senders: `SubmitConciergeRequest` (also the AI assistant's request tool), `RequestConciergeCheckOut`, `RequestConciergeRefund`, `AssignGuestRequest` (not when someone takes the request themselves), the kiosk `CheckInStay` and `CheckInConciergeStay` (once, not on a retry), and `AnnounceWalkInBooking` (once, when the walk-in hold is kept). Requests staff record send nothing.
 - Housekeeping (commit 7) is in-app only. `HousekeepingNotification`, sent by `NotifyHousekeepingStaff`, opens the housekeeping board. One message covers all the rooms of one action, so a bulk assign or bulk flag sends one. `AssignHousekeeper` tells the new assignee, unless they assigned themselves; Start cleaning sends nothing. `SetNeedsMaintenance` tells staff with `rooms.block` when the flag is raised, except the person who raised it.
+- OTA guest messages are in-app only. `ChannelGuestMessageReceived`, sent by `SyncChannelMessageThread` for new Booking.com or Expedia guest messages of the last 24 hours, opens the chat in the OTA messages tab. See [OTA guest messages](../21-channels/10-guest-messages.md).
 - Failed connections (commit 8) are in-app only. `ConnectionProblemNotification`, sent by `NotifyConnectionProblem`, takes its title, body and link from the sender, once per failure:
-    - OTA room or rate not matched: `RecordChannelAlert`, for a new `booking_unmapped_room` or `booking_unmapped_rate` alert. Opens Reservations.
+    - OTA booking not saved: `RecordChannelAlert`, for a new `booking_unmapped_room` or `booking_unmapped_rate` alert, or a `non_acked_booking` alert for a revision estatell did not save. Opens Reservations.
     - AI key stopped working: `MarkAiKeyFailing`, when a chat finds the key refused. Testing a key on the settings page sends nothing. Opens Settings › AI assistant.
     - e-Invoice rejected by LHDN: `NotifyEInvoiceRejected`, when a submission's status changes to Invalid (also "did not reach LHDN"). Opens the submission.
     - Daily accounting sync failed: `PushDailyJournal`, on the first failure of a date only. Opens the accounting history.

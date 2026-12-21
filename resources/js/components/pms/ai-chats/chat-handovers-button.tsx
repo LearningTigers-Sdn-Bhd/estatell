@@ -1,4 +1,4 @@
-import { Link, useHttp } from '@inertiajs/react';
+import { Link, useHttp, usePage } from '@inertiajs/react';
 import { Bot } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
@@ -9,23 +9,30 @@ import {
     TooltipTrigger,
 } from '@/components/ui/tooltip';
 import { count, index } from '@/routes/ai-chats';
+import { index as otaIndex } from '@/routes/ai-chats/ota';
 
 /** How often the button checks the count, like the bell. There is no push (no Reverb). */
 const CHECK_EVERY_MS = 60_000;
 
 /**
- * The navbar button for Chat handovers: the Handed over count (up to "99+", hidden at 0), checked every 60 seconds
- * while the tab is visible, linking to the Handed over tab. See docs/35-ai-assistant/03-places-and-routes.md#chat-handovers-inbox.
+ * The navbar button for Chat handovers: the Handed over count plus the OTA guests waiting for a reply (up to "99+",
+ * hidden at 0), checked every 60 seconds while the tab is visible. It opens the Handed over tab, or the OTA messages
+ * tab when only OTA guests wait or the AI assistant is off. See docs/35-ai-assistant/03-places-and-routes.md#chat-handovers-inbox.
  */
 export function ChatHandoversButton({
     propertyCode,
 }: {
     propertyCode: string;
 }) {
-    const [handedOverCount, setHandedOverCount] = useState(0);
-    const http = useHttp<Record<string, never>, { handedOverCount: number }>(
-        {},
-    );
+    const { chatInbox } = usePage().props;
+    const [counts, setCounts] = useState({
+        handedOverCount: 0,
+        otaWaitingCount: 0,
+    });
+    const http = useHttp<
+        Record<string, never>,
+        { handedOverCount: number; otaWaitingCount: number }
+    >({});
 
     useEffect(() => {
         let current = true;
@@ -38,7 +45,7 @@ export function ChatHandoversButton({
             http.get(count.url({ property: propertyCode }))
                 .then((response) => {
                     if (current) {
-                        setHandedOverCount(response.handedOverCount);
+                        setCounts(response);
                     }
                 })
                 .catch(() => undefined);
@@ -57,17 +64,22 @@ export function ChatHandoversButton({
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [propertyCode]);
 
+    const waiting = counts.handedOverCount + counts.otaWaitingCount;
     const label =
-        handedOverCount > 0
-            ? `Chat handovers (${handedOverCount} waiting)`
-            : 'Chat handovers';
+        waiting > 0 ? `Chat handovers (${waiting} waiting)` : 'Chat handovers';
+    const opensOta =
+        chatInbox.ota &&
+        (!chatInbox.ai ||
+            (counts.handedOverCount === 0 && counts.otaWaitingCount > 0));
 
     return (
         <Tooltip>
             <TooltipTrigger
                 render={
                     <Link
-                        href={index.url({ property: propertyCode })}
+                        href={(opensOta ? otaIndex : index).url({
+                            property: propertyCode,
+                        })}
                         aria-label={label}
                         className={buttonVariants({
                             variant: 'ghost',
@@ -78,9 +90,9 @@ export function ChatHandoversButton({
                 }
             >
                 <Bot />
-                {handedOverCount > 0 && (
+                {waiting > 0 && (
                     <Badge className="pointer-events-none absolute -top-1 -right-1 tabular-nums">
-                        {handedOverCount > 99 ? '99+' : handedOverCount}
+                        {waiting > 99 ? '99+' : waiting}
                     </Badge>
                 )}
             </TooltipTrigger>

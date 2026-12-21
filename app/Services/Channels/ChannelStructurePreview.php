@@ -50,11 +50,11 @@ class ChannelStructurePreview
         }
 
         if ($structure->roomTypeCount() > self::MAX_ROOM_TYPES) {
-            return __('Channex takes at most :max room types per property.', ['max' => self::MAX_ROOM_TYPES]);
+            return __('The Channel Manager takes at most :max room types per property.', ['max' => self::MAX_ROOM_TYPES]);
         }
 
         if ($structure->ratePlanCount() > self::MAX_RATE_PLANS) {
-            return __('Channex takes at most :max rate plans per property.', ['max' => self::MAX_RATE_PLANS]);
+            return __('The Channel Manager takes at most :max rate plans per property.', ['max' => self::MAX_RATE_PLANS]);
         }
 
         return null;

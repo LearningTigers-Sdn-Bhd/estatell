@@ -14,6 +14,7 @@ use App\Enums\PermissionEnum;
 use App\Enums\PropertyStatus;
 use App\Enums\ThemePackage;
 use App\Features\AiAssistant;
+use App\Features\ChannelManager;
 use App\Features\MykadReader;
 use App\Models\CompanyUser;
 use App\Models\Property;
@@ -122,23 +123,32 @@ class HandleInertiaRequests extends Middleware
             'propertyGroup' => fn () => $this->currentGroup($request),
             'channelRemovals' => fn () => app(ChannelRemovalProgress::class)->forUser($request->user()),
             'commandShortcuts' => fn () => $this->commandShortcuts($request),
-            'showChatHandovers' => fn () => $this->showChatHandovers($request),
+            'showChatHandovers' => fn () => in_array(true, $this->chatInbox($request), true),
+            'chatInbox' => fn () => $this->chatInbox($request),
             'mykadReaderOn' => fn () => $this->mykadReaderOn($request),
             ...($this->isOnboardingPage($request) ? ['onboarding' => fn () => $this->onboardingProgress($request)] : []),
         ];
     }
 
     /**
-     * Whether the navbar shows the Chat handovers button: on a property page, with the AI assistant feature on and
-     * `front-desk.view`, the same rule as the nav item. See docs/35-ai-assistant/03-places-and-routes.md#chat-handovers-inbox.
+     * Which parts of the Chat handovers inbox the user sees on a property page, with `front-desk.view`: the AI chats
+     * when the AI assistant feature is on, and the OTA messages when the Channel Manager is on. The navbar button shows
+     * when either is on, the same rule as the nav item. See docs/35-ai-assistant/03-places-and-routes.md#chat-handovers-inbox.
+     *
+     * @return array{ai: bool, ota: bool}
      */
-    private function showChatHandovers(Request $request): bool
+    private function chatInbox(Request $request): array
     {
         $property = $request->route('property');
 
-        return $property instanceof Property
-            && $request->user()?->can(PermissionEnum::FrontDeskView->value) === true
-            && Feature::for($property)->active(AiAssistant::class);
+        if (! $property instanceof Property || $request->user()?->can(PermissionEnum::FrontDeskView->value) !== true) {
+            return ['ai' => false, 'ota' => false];
+        }
+
+        return [
+            'ai' => Feature::for($property)->active(AiAssistant::class),
+            'ota' => Feature::for($property)->active(ChannelManager::class),
+        ];
     }
 
     /**

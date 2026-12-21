@@ -11,6 +11,8 @@ enum NotificationType: string
     case ChannelBookingCancelled = 'channel_booking_cancelled';
     case ChannelRemovalBlocked = 'channel_removal_blocked';
     case ChannelBookingNotMatched = 'channel_booking_not_matched';
+    case ChannelGuestMessage = 'channel_guest_message';
+    case ChannelCancellationNotApplied = 'channel_cancellation_not_applied';
     case OnlineBookingReceived = 'online_booking_received';
     case OnlineBookingCancelled = 'online_booking_cancelled';
     case OnlineRefundNeedsAttention = 'online_refund_needs_attention';
@@ -60,6 +62,8 @@ enum NotificationType: string
             self::ChannelBookingCancelled => __('Channel booking cancelled'),
             self::ChannelRemovalBlocked => __('Archive blocked by a channel'),
             self::ChannelBookingNotMatched => __('OTA room or rate not matched'),
+            self::ChannelGuestMessage => __('OTA guest message'),
+            self::ChannelCancellationNotApplied => __('OTA cancellation to check'),
             self::PaymentSlipReceived => __('Company payment slip'),
             self::NearbyPlaceRemoved => __('Nearby place removed'),
             self::OnlineBookingReceived => __('Online booking received'),
@@ -99,7 +103,7 @@ enum NotificationType: string
     {
         return match ($this) {
             self::NightAuditCompleted, self::NightAuditExceptions, self::NightAuditFailed => NotificationFeature::NightAudit,
-            self::ChannelBookingReceived, self::ChannelBookingCancelled, self::ChannelRemovalBlocked, self::ChannelBookingNotMatched => NotificationFeature::ChannelManager,
+            self::ChannelBookingReceived, self::ChannelBookingCancelled, self::ChannelRemovalBlocked, self::ChannelBookingNotMatched, self::ChannelCancellationNotApplied, self::ChannelGuestMessage => NotificationFeature::ChannelManager,
             self::OnlineBookingReceived, self::OnlineBookingCancelled, self::OnlineRefundNeedsAttention, self::NearbyPlaceRemoved => NotificationFeature::BookingWebsite,
             self::PortalBookingCreated, self::PortalBookingCancelled, self::PortalCancellationRequested, self::PaymentSlipReceived => NotificationFeature::CompanyPortal,
             self::GuestRequestReceived, self::GuestRequestAssigned, self::CheckOutRequested, self::RefundRequested => NotificationFeature::GuestRequests,
@@ -126,6 +130,8 @@ enum NotificationType: string
             self::ChannelBookingCancelled => __('An OTA booking was cancelled. To staff who manage reservations.'),
             self::ChannelRemovalBlocked => __('An archive was stopped because an OTA still uses it. To the staff member who archived.'),
             self::ChannelBookingNotMatched => __('An OTA booking was not saved because its room or rate is not linked. To staff who manage reservations.'),
+            self::ChannelGuestMessage => __('A guest wrote on Booking.com or Expedia. To staff who reply to OTA guests.'),
+            self::ChannelCancellationNotApplied => __('An OTA cancelled a booking and estatell could not cancel it here. To staff who manage reservations.'),
             self::OnlineBookingReceived => __('A guest booked on your booking website. To staff who manage reservations.'),
             self::OnlineBookingCancelled => __('A guest cancelled on your booking website. To staff who manage reservations.'),
             self::OnlineRefundNeedsAttention => __('An online refund failed or a late payment was refunded. To staff who can refund.'),
@@ -171,6 +177,8 @@ enum NotificationType: string
             self::ChannelBookingCancelled, self::OnlineBookingCancelled, self::PortalBookingCancelled => 'calendar-x',
             self::ChannelRemovalBlocked => 'archive-x',
             self::ChannelBookingNotMatched => 'unlink',
+            self::ChannelGuestMessage => 'message-circle',
+            self::ChannelCancellationNotApplied => 'calendar-x',
             self::OnlineRefundNeedsAttention => 'banknote-x',
             self::PortalCancellationRequested => 'calendar-clock',
             self::PaymentSlipReceived => 'receipt',
@@ -206,7 +214,7 @@ enum NotificationType: string
     public function tone(): string
     {
         return match ($this) {
-            self::NightAuditFailed, self::OnlineRefundNeedsAttention, self::ChannelBookingNotMatched, self::AiKeyFailing, self::EInvoiceRejected, self::AccountingSyncFailed, self::DoorKeyFailed => 'danger',
+            self::NightAuditFailed, self::OnlineRefundNeedsAttention, self::ChannelBookingNotMatched, self::ChannelCancellationNotApplied, self::AiKeyFailing, self::EInvoiceRejected, self::AccountingSyncFailed, self::DoorKeyFailed => 'danger',
             self::NightAuditExceptions, self::ChannelRemovalBlocked, self::PortalCancellationRequested, self::AiCapNearlyReached, self::EmailHealthWarning, self::GoLiveRejected, self::RoomNeedsMaintenance => 'warning',
             default => 'neutral',
         };
@@ -219,7 +227,7 @@ enum NotificationType: string
     {
         return match ($this) {
             self::RegistrationCardLink => [NotificationChannel::Mail],
-            self::SupportAccessUsed, self::NearbyPlaceRemoved, self::GuestRequestReceived, self::GuestRequestAssigned, self::CheckOutRequested, self::RefundRequested, self::SelfCheckedIn, self::WalkInBooked, self::RoomAssigned, self::RoomNeedsMaintenance, self::ChannelBookingNotMatched, self::AiKeyFailing, self::EInvoiceRejected, self::AccountingSyncFailed, self::DoorKeyFailed => [NotificationChannel::Database],
+            self::ChannelGuestMessage, self::SupportAccessUsed, self::NearbyPlaceRemoved, self::GuestRequestReceived, self::GuestRequestAssigned, self::CheckOutRequested, self::RefundRequested, self::SelfCheckedIn, self::WalkInBooked, self::RoomAssigned, self::RoomNeedsMaintenance, self::ChannelBookingNotMatched, self::ChannelCancellationNotApplied, self::AiKeyFailing, self::EInvoiceRejected, self::AccountingSyncFailed, self::DoorKeyFailed => [NotificationChannel::Database],
             default => [NotificationChannel::Mail, NotificationChannel::Database],
         };
     }
@@ -248,12 +256,13 @@ enum NotificationType: string
             self::NightAuditCompleted, self::NightAuditExceptions => 'night-audit.receive-report',
             self::NightAuditFailed => 'night-audit.run',
             self::PaymentSlipReceived => 'city-ledger.payment',
-            self::PortalBookingCreated, self::PortalBookingCancelled, self::PortalCancellationRequested, self::ChannelBookingReceived, self::ChannelBookingCancelled, self::OnlineBookingReceived, self::OnlineBookingCancelled, self::WalkInBooked, self::ChannelBookingNotMatched => 'reservations.manage',
+            self::PortalBookingCreated, self::PortalBookingCancelled, self::PortalCancellationRequested, self::ChannelBookingReceived, self::ChannelBookingCancelled, self::OnlineBookingReceived, self::OnlineBookingCancelled, self::WalkInBooked, self::ChannelBookingNotMatched, self::ChannelCancellationNotApplied => 'reservations.manage',
             self::GuestRequestReceived => 'guest-requests.view',
             self::CheckOutRequested => 'front-desk.check-out',
             self::RefundRequested => 'payment.refund',
             self::OnlineRefundNeedsAttention => 'payment.refund',
             self::AiThreadEscalated, self::SelfCheckedIn => 'front-desk.view',
+            self::ChannelGuestMessage => 'channel.reply',
             self::AiCapNearlyReached, self::AiKeyFailing, self::AccountingSyncFailed, self::EmailHealthWarning => 'settings.manage',
             self::EInvoiceRejected => 'einvoice.manage',
             self::DoorKeyFailed => 'front-desk.check-in',

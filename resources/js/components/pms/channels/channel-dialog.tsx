@@ -3,6 +3,8 @@ import { ImagePlus } from 'lucide-react';
 import { FormOverlay } from '@/components/pms/form-overlay';
 import { ImageCropArea } from '@/components/pms/image-crop-area';
 import { LogoTile } from '@/components/pms/logo-tile';
+import { EnumSelect } from '@/components/pms/enum-select';
+import type { EnumOption } from '@/components/pms/enum-select';
 import { useFreshOnOpen } from '@/components/pms/use-fresh-on-open';
 import { useLogoCropStep } from '@/components/pms/use-logo-crop-step';
 import { useRetainedValue } from '@/components/pms/use-retained-value';
@@ -23,13 +25,28 @@ type Props = {
     onOpenChange: (open: boolean) => void;
     /** The channel to edit, or null for a new one. */
     channel: Channel | null;
+    /** The OTAs the Channel Manager can connect. Undefined while they load. */
+    adapters?: EnumOption[];
 };
 
-function ChannelForm({ open, onOpenChange, channel }: Props) {
+function ChannelForm({ open, onOpenChange, channel, adapters }: Props) {
     const form = useForm({
         name: channel?.name ?? '',
+        adapter_code: channel?.adapterCode ?? '',
         logo: null as File | null,
     });
+    // A saved connection the Channel Manager no longer lists still shows, so saving keeps it.
+    const options =
+        form.data.adapter_code &&
+        !adapters?.some((option) => option.value === form.data.adapter_code)
+            ? [
+                  {
+                      value: form.data.adapter_code,
+                      label: form.data.adapter_code,
+                  },
+                  ...(adapters ?? []),
+              ]
+            : (adapters ?? []);
     const savedUrl = channel?.logoOriginalUrl ?? null;
     const logo = useLogoCropStep({
         savedUrl,
@@ -136,6 +153,36 @@ function ChannelForm({ open, onOpenChange, channel }: Props) {
                 </>
             ) : (
                 <>
+                    <Field data-invalid={!!form.errors.adapter_code}>
+                        <FieldLabel htmlFor="channel-adapter">
+                            Connection
+                        </FieldLabel>
+                        <EnumSelect
+                            id="channel-adapter"
+                            options={options}
+                            value={form.data.adapter_code}
+                            onValueChange={(value) => {
+                                form.setData((data) => ({
+                                    ...data,
+                                    adapter_code: value,
+                                    name:
+                                        data.name.trim() === ''
+                                            ? (options.find(
+                                                  (option) =>
+                                                      option.value === value,
+                                              )?.label ?? '')
+                                            : data.name,
+                                }));
+                            }}
+                            allLabel="None, login only"
+                        />
+                        <FieldDescription>
+                            {adapters === undefined
+                                ? 'Loading the OTAs the Channel Manager can connect.'
+                                : `${adapters.length} OTAs can be connected. None keeps the owner's login only.`}
+                        </FieldDescription>
+                        <FieldError>{form.errors.adapter_code}</FieldError>
+                    </Field>
                     <Field data-invalid={!!form.errors.name}>
                         <FieldLabel htmlFor="channel-name">
                             Channel name
@@ -185,7 +232,7 @@ function ChannelForm({ open, onOpenChange, channel }: Props) {
 }
 
 /**
- * Add or edit an OTA channel: its name and its logo. The code is set from the name when a channel is added and never
+ * Add or edit an OTA channel: its connection at the Channel Manager, its name and its logo. The code is set from the name when a channel is added and never
  * changes after that. The inner form is remounted each time the Dialog opens, and keeps the last channel while it closes.
  */
 export function ChannelDialog(props: Props) {

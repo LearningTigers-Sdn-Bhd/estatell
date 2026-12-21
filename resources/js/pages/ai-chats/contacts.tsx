@@ -1,6 +1,7 @@
 import { Head, router } from '@inertiajs/react';
 import { useCallback } from 'react';
 import { aiChatTabs } from '@/components/pms/ai-chats/ai-chat-tabs';
+import type { ChatInbox } from '@/components/pms/ai-chats/ai-chat-tabs';
 import { AiContactsTable } from '@/components/pms/ai-chats/ai-contacts-table';
 import { DateRangePicker } from '@/components/pms/date-range-picker';
 import { EnumSelect } from '@/components/pms/enum-select';
@@ -26,6 +27,7 @@ type Props = {
     filters: Filters;
     channels: EnumOption[];
     handedOverCount: number;
+    chatInbox: ChatInbox;
 };
 
 export default function AiContactsIndex({
@@ -33,6 +35,7 @@ export default function AiContactsIndex({
     filters,
     channels,
     handedOverCount,
+    chatInbox,
 }: Props) {
     const visit = useCallback(
         (changes: Filters) => {
@@ -67,7 +70,7 @@ export default function AiContactsIndex({
                     activeTab="contacts"
                     panelWidth="full"
                     className="gap-4"
-                    tabs={aiChatTabs(handedOverCount)}
+                    tabs={aiChatTabs(handedOverCount, chatInbox)}
                 >
                     <div className="flex flex-col gap-4">
                         <FilterBar
@@ -117,7 +120,7 @@ export default function AiContactsIndex({
 AiContactsIndex.layout = (props: Props) => ({
     breadcrumbs: withTabCrumb(
         [{ title: 'Chat handovers', href: inbox() }],
-        aiChatTabs(props.handedOverCount),
+        aiChatTabs(props.handedOverCount, props.chatInbox),
         'contacts',
     ),
 });
