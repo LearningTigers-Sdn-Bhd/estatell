@@ -16,6 +16,7 @@ function row(id: number, name: string, overrides: Partial<Row> = {}): Row {
             icon: 'globe',
             letters: null,
             color: 'gray',
+            logoUrl: null,
         },
         typeLabel: 'Direct',
         otaChannelId: null,
@@ -24,6 +25,7 @@ function row(id: number, name: string, overrides: Partial<Row> = {}): Row {
         isActive: true,
         usedCount: 0,
         openCount: 0,
+        logoOriginalUrl: null,
         ...overrides,
     };
 }

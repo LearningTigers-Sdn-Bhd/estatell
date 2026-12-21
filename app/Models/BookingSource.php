@@ -14,11 +14,15 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Spatie\Image\Enums\Fit;
+use Spatie\MediaLibrary\HasMedia;
+use Spatie\MediaLibrary\InteractsWithMedia;
+use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 /**
  * Where a property's bookings come from, in the property's own words (Phone, WhatsApp, Booking.com). The type carries
  * the rules. `is_system` rows (Company / Travel agent, Walk-in, Booking Engine) cannot be renamed or turned off. The badge
- * is an icon or one or two letters on a swatch color. See docs/12-reservations/11-booking-sources.md.
+ * is an uploaded logo, or else an icon or one or two letters on a swatch color. See docs/12-reservations/11-booking-sources.md.
  *
  * @property int $id
  * @property int $property_id
@@ -39,10 +43,15 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 #[Fillable([
     'name', 'type', 'ota_commission_percent', 'ota_channel_id', 'is_active', 'sort_order', 'badge_icon', 'badge_letters', 'badge_color',
 ])]
-class BookingSource extends Model
+class BookingSource extends Model implements HasMedia
 {
     /** @use HasFactory<BookingSourceFactory> */
-    use HasFactory, SoftDeletes;
+    use HasFactory, InteractsWithMedia, SoftDeletes;
+
+    public const string LOGO = 'booking_source_logo';
+
+    /** The same types as the property logo, because both use the same image input. */
+    public const array LOGO_MIME_TYPES = Property::LOGO_MIME_TYPES;
 
     /**
      * @return array<string, string>
@@ -82,6 +91,31 @@ class BookingSource extends Model
     public function reservations(): HasMany
     {
         return $this->hasMany(Reservation::class);
+    }
+
+    public function registerMediaCollections(): void
+    {
+        $this->addMediaCollection(self::LOGO)
+            ->singleFile()
+            ->acceptsMimeTypes(self::LOGO_MIME_TYPES)
+            ->useDisk(config('filesystems.public_media'));
+    }
+
+    public function registerMediaConversions(?Media $media = null): void
+    {
+        $this->addMediaConversion('thumb')->performOnCollections(self::LOGO)->nonQueued()->fit(Fit::Crop, 128, 128)->format('webp');
+    }
+
+    /** The small square logo for the badge, or null. Eager load `media` for a list. */
+    public function logoUrl(): ?string
+    {
+        return $this->getFirstMediaUrl(self::LOGO, 'thumb') ?: null;
+    }
+
+    /** The saved logo file, for cropping it again, or null. */
+    public function logoOriginalUrl(): ?string
+    {
+        return $this->getFirstMediaUrl(self::LOGO) ?: null;
     }
 
     /**

@@ -20,7 +20,7 @@ For 4–5 fields: use a Dialog when opened from a detail page, and a Sheet when 
 ## Always a full page, whatever the count
 
 1. Repeating rows (unit lines, age bands, inclusions). Exception: fixed age group rows (one per group, with no add or remove) may sit in a Sheet, as in the [boat fare](../24-transportation/04-fares.md#add-or-edit-fare) Sheet.
-2. File uploads or media (photos). The ID scan step inside the registration card is part of that full page. Exception: a small form of up to 12 fields in one section whose only uploads are one or two documents, such as the guest ID document form, may use a Sheet.
+2. File uploads or media (photos). The ID scan step inside the registration card is part of that full page. Exception: a small form of up to 12 fields in one section whose only uploads are one or two documents, such as the guest ID document form, may use a Sheet. Second exception: the [booking source Dialog](../12-reservations/11-booking-sources.md#settings-page) takes one optional logo, and crops it as a step in the same Dialog, so it stays one overlay level.
 3. Multiple steps (wizard, the guest's registration card screen). The staff part of the card, before it is handed over, is a [preview sheet](#preview-sheet).
 4. Needs its own URL (share, back button, bookmark).
 5. Long editing sessions (terms editor, rate plan setup).

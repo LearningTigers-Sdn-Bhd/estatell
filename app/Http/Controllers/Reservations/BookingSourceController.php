@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Reservations;
 
+use App\Actions\Reservations\BookingSourceLogoFailedException;
 use App\Actions\Reservations\CreateBookingSource;
 use App\Actions\Reservations\DeleteBookingSource;
 use App\Actions\Reservations\ReorderBookingSources;
@@ -35,7 +36,7 @@ class BookingSourceController extends Controller
 
         return Inertia::render('settings/booking-sources/index', [
             'sources' => $property->bookingSources()
-                ->with('otaChannel')
+                ->with(['otaChannel', 'media'])
                 ->ordered()
                 ->get()
                 ->map(fn (BookingSource $source): BookingSourceRowData => BookingSourceRowData::fromModel($source, $counts[$source->id] ?? 0, $openCounts[$source->id] ?? 0))
@@ -55,7 +56,14 @@ class BookingSourceController extends Controller
 
     public function store(BookingSourceRequest $request, Property $property, CreateBookingSource $createBookingSource): RedirectResponse
     {
-        $source = $createBookingSource($property, $request->user(), $request->validated());
+        try {
+            $source = $createBookingSource($property, $request->user(), $request->validated());
+        } catch (BookingSourceLogoFailedException $exception) {
+            report($exception);
+            Inertia::flash('toast', ['type' => 'warning', 'message' => __(':name created, but its logo could not be saved. Edit it to try again.', ['name' => $exception->source->name])]);
+
+            return to_route('settings.booking-sources.index', $property);
+        }
 
         Inertia::flash('toast', $source === null
             ? ['type' => 'error', 'message' => __('The booking sources changed. Reload the page and try again.')]
@@ -66,7 +74,16 @@ class BookingSourceController extends Controller
 
     public function update(BookingSourceRequest $request, Property $property, BookingSource $bookingSource, UpdateBookingSource $updateBookingSource): RedirectResponse
     {
-        Inertia::flash('toast', $updateBookingSource($request->user(), $bookingSource, $request->validated())
+        try {
+            $saved = $updateBookingSource($request->user(), $bookingSource, $request->validated());
+        } catch (BookingSourceLogoFailedException $exception) {
+            report($exception);
+            Inertia::flash('toast', ['type' => 'warning', 'message' => __(':name saved, but its logo could not be changed. Edit it to try again.', ['name' => $request->validated('name', $bookingSource->name)])]);
+
+            return to_route('settings.booking-sources.index', $property);
+        }
+
+        Inertia::flash('toast', $saved
             ? ['type' => 'success', 'message' => __(':name saved.', ['name' => $request->validated('name', $bookingSource->name)])]
             : ['type' => 'error', 'message' => __(':name changed. Reload the page and try again.', ['name' => $bookingSource->name])]);
 

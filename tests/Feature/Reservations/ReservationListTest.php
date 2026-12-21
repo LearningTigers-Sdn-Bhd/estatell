@@ -155,6 +155,7 @@ test('the list sends one item with its stay, units, occupancy, total and source'
             'icon' => null,
             'letters' => 'B',
             'color' => 'blue',
+            'logoUrl' => null,
         ])
         ->where('reservations.data.0.externalReference', 'BK-77')
         ->where('reservations.data.0.status.label', 'Confirmed')
@@ -346,6 +347,7 @@ test('the list sends the source badge with an icon for a Direct source', functio
             'icon' => 'phone',
             'letters' => null,
             'color' => 'green',
+            'logoUrl' => null,
         ]));
 });
 
@@ -869,8 +871,8 @@ test('the list needs a constant number of queries with lazy loading prevented', 
     // (`PropertyPayouts::isShown`, on every staff page since the rail) adds 2. The In house count by the unit rule
     // adds 1. The list reads the business date once for every view. The Fields layout and the relations of the fields a property can
     // show (company, sales person, market segment, meal plan) add 3. The saved views of the property add 1; the open
-    // view's count is the page total, so it adds none. The Company, Sales person and Segment filter options add 3. The remarks of the units add 1.
-    expect($many)->toBe($few)->and($many)->toBeLessThanOrEqual(38);
+    // view's count is the page total, so it adds none. The Company, Sales person and Segment filter options add 3. The remarks of the units add 1. The logos of the booking sources add 1.
+    expect($many)->toBe($few)->and($many)->toBeLessThanOrEqual(39);
 });
 
 test('staff see the all reservations item in the front desk context only with reservations.view', function () {

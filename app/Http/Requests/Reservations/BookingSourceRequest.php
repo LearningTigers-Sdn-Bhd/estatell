@@ -113,6 +113,8 @@ class BookingSourceRequest extends FormRequest
             'badge_icon' => ['nullable', Rule::enum(BookingSourceIcon::class), 'required_without:badge_letters', 'prohibits:badge_letters'],
             'badge_letters' => ['nullable', 'regex:/^[A-Z0-9]{1,2}$/', 'required_without:badge_icon', 'prohibits:badge_icon'],
             'badge_color' => ['required', Rule::enum(SwatchColor::class)],
+            'badge_logo' => ['nullable', 'file', 'mimetypes:'.implode(',', BookingSource::LOGO_MIME_TYPES), 'max:1024', 'dimensions:max_width=2000,max_height=2000'],
+            'remove_badge_logo' => $source === null ? ['exclude'] : ['sometimes', 'boolean'],
             'is_active' => $source === null || $isSystem ? ['exclude'] : ['required', 'boolean'],
         ];
     }
@@ -132,6 +134,7 @@ class BookingSourceRequest extends FormRequest
             'badge_letters.prohibits' => __('Choose an icon or type one or two letters.'),
             'badge_letters.regex' => __('Letters must be one or two letters or digits.'),
             'badge_color.required' => __('Choose a color.'),
+            'badge_logo.mimetypes' => __('The logo must be a PNG or JPEG image.'),
         ];
     }
 

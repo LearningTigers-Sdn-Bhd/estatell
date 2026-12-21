@@ -9,11 +9,12 @@ use App\Models\BookingSource;
 use App\Models\OtaChannel;
 use App\Models\User;
 use App\Services\Reservations\BookingSourceUsage;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 
 class UpdateBookingSource
 {
-    public function __construct(private BookingSourceUsage $usage) {}
+    public function __construct(private BookingSourceUsage $usage, private SaveBookingSourceLogo $saveLogo) {}
 
     /**
      * Save a source. Only the keys present in `$attributes` change.
@@ -23,11 +24,13 @@ class UpdateBookingSource
      * name is taken ignoring case, the channel is missing, off or already has a row, or the type is not one staff can set.
      * A save that changes nothing returns true and is not logged.
      *
-     * @param  array<string, mixed>  $attributes  `name`, `type`, `ota_channel_id`, `is_active`, `badge_icon`, `badge_letters`, `badge_color`.
+     * @param  array<string, mixed>  $attributes  `name`, `type`, `ota_channel_id`, `is_active`, `badge_icon`, `badge_letters`, `badge_color`, the `badge_logo` file, `remove_badge_logo`.
+     *
+     * @throws BookingSourceLogoFailedException When the other changes are saved but the logo is not.
      */
     public function __invoke(User $actor, BookingSource $source, array $attributes): bool
     {
-        return DB::transaction(function () use ($actor, $source, $attributes): bool {
+        $saved = DB::transaction(function () use ($actor, $source, $attributes): bool {
             $source = BookingSource::query()->lockForUpdate()->findOrFail($source->id);
             $changes = [];
 
@@ -106,6 +109,18 @@ class UpdateBookingSource
 
             return true;
         });
+
+        if (! $saved) {
+            return false;
+        }
+
+        if (($attributes['badge_logo'] ?? null) instanceof UploadedFile) {
+            ($this->saveLogo)($actor, $source, $attributes['badge_logo']);
+        } elseif ((bool) ($attributes['remove_badge_logo'] ?? false)) {
+            ($this->saveLogo)($actor, $source, null);
+        }
+
+        return true;
     }
 
     /**
