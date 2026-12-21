@@ -4,7 +4,6 @@ import {
     History,
     LayoutDashboard,
     Luggage,
-    Star,
 } from 'lucide-react';
 import type { TabLink } from '@/components/pms/tab-links';
 import * as admin from '@/routes/admin/channel-manager';
@@ -21,7 +20,7 @@ export type ManagerTab =
 /** The estatell team's tabs. The hotel has only Overview and Reviews. */
 export type AdminManagerTab = Exclude<ManagerTab, 'reviews'>;
 
-export type HotelManagerTab = 'overview' | 'reviews';
+export type HotelManagerTab = 'overview' | 'bookings' | 'reviews';
 
 const TABS = [
     { value: 'overview', label: 'Overview', icon: LayoutDashboard },
@@ -31,7 +30,7 @@ const TABS = [
     { value: 'activity', label: 'Activity', icon: History },
 ] as const;
 
-/** The hotel's Channel Manager: one view-only page with its OTAs and bookings, then Reviews (OTA guest reviews and replies). */
+/** The hotel's Channel Manager, view only: its OTAs, then the bookings they sent. Reviews is built but has no tab for now. */
 export function hotelTabs(): TabLink[] {
     return [
         {
@@ -41,10 +40,10 @@ export function hotelTabs(): TabLink[] {
             href: hotel.overview.url(),
         },
         {
-            value: 'reviews',
-            label: 'Reviews',
-            icon: Star,
-            href: hotel.reviews.url(),
+            value: 'bookings',
+            label: 'Bookings',
+            icon: Luggage,
+            href: hotel.bookings.url(),
         },
     ];
 }

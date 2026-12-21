@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The hotel reads its Booking.com and Expedia reviews, sees its average scores, and replies, on the **Reviews** tab of its Channel Manager. Built 2026-12-18. Airbnb reviews are skipped (decided 2026-12-18). It needs the same messages app as [guest messages](10-guest-messages.md#needs).
+The hotel reads its Booking.com and Expedia reviews, sees its average scores, and replies, on the **Reviews** page of its Channel Manager (`/p/{code}/channel-manager/reviews`). Built 2026-12-18. The tab is hidden for now, so the page opens only by its address (decided by the user on 2026-12-21). Airbnb reviews are skipped (decided 2026-12-18). It needs the same messages app as [guest messages](10-guest-messages.md#needs).
 
 ## Data model
 

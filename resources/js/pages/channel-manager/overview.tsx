@@ -1,6 +1,4 @@
 import { Cable } from 'lucide-react';
-import { ManagerBookings } from '@/components/pms/channels/manager-bookings';
-import type { ManagerBookingsProps } from '@/components/pms/channels/manager-bookings';
 import {
     HotelManagerShell,
     hotelManagerLayout,
@@ -21,13 +19,10 @@ import {
 type Ota = App.Data.Channels.Dashboard.HotelOtaData;
 
 /**
- * The hotel's Channel Manager, view only: each OTA with its hotel ID and whether it is connected and mapped, then the
- * bookings the OTAs sent. See docs/21-channels/08-channel-manager-pages.md#hotel-page.
+ * The hotel's Channel Manager, view only: each OTA with its hotel ID and whether it is connected and mapped. See
+ * docs/21-channels/08-channel-manager-pages.md#hotel-page.
  */
-export default function ChannelManagerOverview({
-    otas,
-    ...bookings
-}: ManagerBookingsProps & { otas: Ota[] }) {
+export default function ChannelManagerOverview({ otas }: { otas: Ota[] }) {
     return (
         <HotelManagerShell tab="overview">
             <Card>
@@ -82,13 +77,6 @@ export default function ChannelManagerOverview({
                     )}
                 </CardContent>
             </Card>
-
-            <h2 className="font-heading text-lg font-semibold">Bookings</h2>
-            <ManagerBookings
-                bookings={bookings.bookings}
-                channels={bookings.channels}
-                filters={bookings.filters}
-            />
         </HotelManagerShell>
     );
 }

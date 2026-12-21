@@ -13,16 +13,16 @@ Channex's iframe is not used: it has no read-only mode and shows more than we us
 | estatell team | Admin › Integrations › Channel Manager, `/admin/channel-manager`. `?property=CODE` picks one property; without it every page covers all of them | `can:admin`                                                            |
 | Hotel         | Settings › Distribution › Channel Manager, `/p/{code}/channel-manager`                                                                          | `ChannelManager` on (404 when off) and `channel.view` (Owner, Manager) |
 
-The estatell team has the tabs **Dashboard**, **Inventory**, **Bookings**, **Channels** and **Activity**. The admin page that lists the OTAs is called **OTA list**. The hotel has one page, **Overview**, and **Reviews** (see [OTA reviews](11-reviews.md)).
+The estatell team has the tabs **Dashboard**, **Inventory**, **Bookings**, **Channels** and **Activity**. The admin page that lists the OTAs is called **OTA list**. The hotel has two tabs, **Overview** and **Bookings**. [OTA reviews](11-reviews.md) is built, but its tab is hidden for now (decided by the user on 2026-12-21).
 
 ## Hotel page
 
-View only, kept simple (decided by the user on 2026-12-21). Inventory, a separate Bookings tab, Channels and Activity were dropped from the hotel side.
+View only, kept simple (decided by the user on 2026-12-21). Inventory, Channels and Activity were dropped from the hotel side.
 
-| Part           | What it shows                                                                                                                                                                                                                    |
-| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Connected OTAs | Each OTA the hotel has a connection or an OTA login for: **Channel**, **Hotel ID** (from the connection, else the login) and **Status**: Connected or Not connected, and Mapped or Unmapped (`ChannelDashboardChannels::otas()`) |
-| Bookings       | The bookings list, with search and the status and channel filters. The panel links to the reservation, except for a [Channel Manager only](../01-platform/12-channel-manager-only.md) property, which has no reservation pages   |
+| Part                     | What it shows                                                                                                                                                                                                                    |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Overview: Connected OTAs | Each OTA the hotel has a connection or an OTA login for: **Channel**, **Hotel ID** (from the connection, else the login) and **Status**: Connected or Not connected, and Mapped or Unmapped (`ChannelDashboardChannels::otas()`) |
+| Bookings tab             | The bookings list, with search and the status and channel filters. The panel links to the reservation, except for a [Channel Manager only](../01-platform/12-channel-manager-only.md) property, which has no reservation pages   |
 
 **Connected** means the hotel would see Live under [Hotel statuses](#hotel-statuses): the connection is Active and the property is Synced. **Mapped** means at least one room and rate is linked to the OTA's.
 

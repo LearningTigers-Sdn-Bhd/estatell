@@ -69,7 +69,7 @@ test('a hotel opens its Channel Manager, and no page names the provider, its ids
 
     expect(strtolower($own))->not->toContain('channex')
         ->and($own)->not->toContain('secret-error')->not->toContain('channel-1')->not->toContain('prop-1')->not->toContain('ROOM9');
-})->with(['overview', 'reviews']);
+})->with(['overview', 'bookings', 'reviews']);
 
 test('a hotel cannot open another hotel, and needs the permission and the feature', function (string $page) {
     $setup = channelManagerSetup();
@@ -83,7 +83,7 @@ test('a hotel cannot open another hotel, and needs the permission and the featur
 
     Feature::for($setup['property'])->deactivate(ChannelManager::class);
     $this->actingAs($setup['user'])->get(route("channel-manager.{$page}", $setup['property']->code))->assertNotFound();
-})->with(['overview', 'reviews']);
+})->with(['overview', 'bookings', 'reviews']);
 
 test('staff cannot open the admin Channel Manager', function (string $page) {
     $setup = channelManagerSetup();
@@ -198,7 +198,7 @@ test('a booking is one row with its newest message, and links to the reservation
     app(IngestChannelBooking::class)(storeChannelRevision($setup, ['status' => 'cancelled', 'payment_collect' => 'ota', 'ota_name' => 'BookingCom']));
     $reservation = $setup['property']->reservations()->sole();
 
-    $this->actingAs($setup['user'])->get(route('channel-manager.overview', $setup['property']->code))
+    $this->actingAs($setup['user'])->get(route('channel-manager.bookings', $setup['property']->code))
         ->assertInertia(fn (Assert $page) => $page
             ->has('bookings.data', 1)
             ->where('bookings.data.0.status.label', 'Cancelled')
@@ -211,7 +211,7 @@ test('a booking is one row with its newest message, and links to the reservation
             ->has('bookings.data.0.revisions', 2));
 
     $setup['property']->update(['product' => 'channel_manager_only']);
-    $this->get(route('channel-manager.overview', $setup['property']->code))
+    $this->get(route('channel-manager.bookings', $setup['property']->code))
         ->assertInertia(fn (Assert $page) => $page->where('bookings.data.0.reservationUrl', null));
 });
 
@@ -252,7 +252,7 @@ test('a booking that is not saved shows to admins with Retry, and not to the hot
     $setup = channelManagerSetup();
     storeChannelRevision($setup)->update(['error' => 'No rate plan']);
 
-    $this->actingAs($setup['user'])->get(route('channel-manager.overview', $setup['property']->code))
+    $this->actingAs($setup['user'])->get(route('channel-manager.bookings', $setup['property']->code))
         ->assertInertia(fn (Assert $page) => $page->has('bookings.data', 0));
 
     $this->actingAs(User::factory()->admin()->create())->get(route('admin.channel-manager.bookings', ['status' => 'not_saved']))
@@ -267,7 +267,7 @@ test('bookings are found by number, guest and channel', function (array $query, 
     $setup = channelManagerSetup();
     storeChannelRevision($setup)->update(['processed_at' => now()]);
 
-    $this->actingAs($setup['user'])->get(route('channel-manager.overview', [$setup['property']->code, ...$query]))
+    $this->actingAs($setup['user'])->get(route('channel-manager.bookings', [$setup['property']->code, ...$query]))
         ->assertInertia(fn (Assert $page) => $page->has('bookings.data', $found));
 })->with([
     'number' => [['search' => '9996013801'], 1],
