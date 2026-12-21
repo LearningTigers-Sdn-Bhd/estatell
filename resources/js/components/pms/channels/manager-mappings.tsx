@@ -14,10 +14,9 @@ import {
     TableRow,
 } from '@/components/ui/table';
 
-type Mapping = App.Data.Channels.Dashboard.HotelMappingData &
-    Partial<App.Data.Channels.Dashboard.AdminMappingData>;
+type Mapping = App.Data.Channels.Dashboard.AdminMappingData;
 
-/** The mapped rates of one channel, view only. The OTA codes show when the page has them. */
+/** The mapped rates of one channel, with the OTA's codes, view only. */
 export function ManagerMappings({
     channel,
     onClose,
@@ -25,11 +24,6 @@ export function ManagerMappings({
     channel: { name: string; mappings: Mapping[] } | null;
     onClose: () => void;
 }) {
-    const withCodes =
-        channel?.mappings.some(
-            (mapping) => mapping.otaRoomCode !== undefined,
-        ) ?? false;
-
     return (
         <Sheet
             open={channel !== null}
@@ -49,9 +43,7 @@ export function ManagerMappings({
                                 <TableHead>Room type</TableHead>
                                 <TableHead>Rate plan</TableHead>
                                 <TableHead>Guests</TableHead>
-                                {withCodes && (
-                                    <TableHead>OTA room / rate</TableHead>
-                                )}
+                                <TableHead>OTA room / rate</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
@@ -62,12 +54,10 @@ export function ManagerMappings({
                                     <TableCell className="tabular-nums">
                                         {mapping.occupancy}
                                     </TableCell>
-                                    {withCodes && (
-                                        <TableCell className="tabular-nums">
-                                            {mapping.otaRoomCode} /{' '}
-                                            {mapping.otaRateCode}
-                                        </TableCell>
-                                    )}
+                                    <TableCell className="tabular-nums">
+                                        {mapping.otaRoomCode} /{' '}
+                                        {mapping.otaRateCode}
+                                    </TableCell>
                                 </TableRow>
                             ))}
                         </TableBody>

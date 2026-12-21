@@ -18,8 +18,10 @@ export type ManagerTab =
     | 'activity'
     | 'reviews';
 
-/** The estatell team's tabs: the hotel's, without Reviews. */
+/** The estatell team's tabs. The hotel has only Overview and Reviews. */
 export type AdminManagerTab = Exclude<ManagerTab, 'reviews'>;
+
+export type HotelManagerTab = 'overview' | 'reviews';
 
 const TABS = [
     { value: 'overview', label: 'Overview', icon: LayoutDashboard },
@@ -29,21 +31,22 @@ const TABS = [
     { value: 'activity', label: 'Activity', icon: History },
 ] as const;
 
-/** The hotel's Channel Manager tabs, with Reviews (OTA guest reviews and replies) after Bookings. */
+/** The hotel's Channel Manager: one view-only page with its OTAs and bookings, then Reviews (OTA guest reviews and replies). */
 export function hotelTabs(): TabLink[] {
-    const tabs: TabLink[] = TABS.map((tab) => ({
-        ...tab,
-        href: hotel[tab.value].url(),
-    }));
-
-    tabs.splice(3, 0, {
-        value: 'reviews',
-        label: 'Reviews',
-        icon: Star,
-        href: hotel.reviews.url(),
-    });
-
-    return tabs;
+    return [
+        {
+            value: 'overview',
+            label: 'Overview',
+            icon: LayoutDashboard,
+            href: hotel.overview.url(),
+        },
+        {
+            value: 'reviews',
+            label: 'Reviews',
+            icon: Star,
+            href: hotel.reviews.url(),
+        },
+    ];
 }
 
 /** The estatell team's tabs, named as the channel manager names its menu. The picked property goes along. */

@@ -4,18 +4,20 @@ namespace App\Services\Channels\Dashboard;
 
 use App\Data\Channels\Dashboard\AdminChannelData;
 use App\Data\Channels\Dashboard\AdminMappingData;
-use App\Data\Channels\Dashboard\HotelChannelData;
-use App\Data\Channels\Dashboard\HotelMappingData;
+use App\Data\Channels\Dashboard\HotelOtaData;
 use App\Data\Shared\BadgeData;
 use App\Enums\ChannelAlertEvent;
 use App\Enums\ChannelOwnerStatus;
 use App\Enums\RevisionKind;
+use App\Enums\Tone;
 use App\Models\ChannelAlert;
 use App\Models\ChannelBookingRevision;
 use App\Models\ChannelConnection;
 use App\Models\ChannelOtaMapping;
 use App\Models\ChannelProperty;
+use App\Models\OtaChannel;
 use App\Models\Property;
+use App\Services\Channels\ChannelHotelId;
 use App\Services\Channels\ChannelOtaOverview;
 use Illuminate\Database\Eloquent\Collection;
 
@@ -59,20 +61,36 @@ class ChannelDashboardChannels
     }
 
     /**
-     * @return list<HotelChannelData>
+     * The hotel's OTAs: each one it has a connection or a login for. Connected means bookings and updates flow now;
+     * mapped means at least one of its rooms and rates is linked to the OTA's.
+     *
+     * @return list<HotelOtaData>
      */
-    public function forHotel(ChannelProperty $channelProperty): array
+    public function otas(Property $property): array
     {
-        $connections = $this->connections([$channelProperty->id]);
-        $bookings = $this->bookings($connections);
+        $channelProperty = $property->channelProperty;
+        $connections = $channelProperty === null ? collect() : $this->connections([$channelProperty->id])->keyBy('ota_channel_id');
+        $credentials = $property->otaCredentials()->get()->keyBy('ota_channel_id');
 
-        return array_values($connections->map(fn (ChannelConnection $connection): HotelChannelData => new HotelChannelData(
-            name: $connection->otaChannel->name,
-            status: BadgeData::fromChannelOwnerStatus(ChannelOwnerStatus::fromConnection($connection->status, $channelProperty->status)),
-            since: $connection->activated_at?->toIso8601String(),
-            bookings: (int) ($bookings[(string) $connection->external_channel_id] ?? 0),
-            mappings: array_values($connection->otaMappings->map(fn (ChannelOtaMapping $mapping): HotelMappingData => new HotelMappingData($mapping->ratePlanMapping->roomType->name, $mapping->ratePlanMapping->ratePlan->name, $mapping->occupancy))->all()),
-        ))->all());
+        return array_values(OtaChannel::query()
+            ->whereIn('id', $connections->keys()->merge($credentials->keys())->unique()->all())
+            ->orderBy('sort_order')
+            ->get()
+            ->map(function (OtaChannel $channel) use ($connections, $credentials, $channelProperty): HotelOtaData {
+                /** @var ChannelConnection|null $connection */
+                $connection = $connections->get($channel->id);
+                $connected = $connection !== null
+                    && ChannelOwnerStatus::fromConnection($connection->status, $channelProperty->status) === ChannelOwnerStatus::Live;
+                $mapped = $connection !== null && $connection->otaMappings->isNotEmpty();
+
+                return new HotelOtaData(
+                    name: $channel->name,
+                    hotelId: ($connection === null ? null : ChannelHotelId::from($connection->settings ?? [])) ?? $credentials->get($channel->id)?->property_code,
+                    connection: $connected ? new BadgeData('connected', __('Connected'), Tone::Success) : new BadgeData('not_connected', __('Not connected'), Tone::Neutral),
+                    mapping: $mapped ? new BadgeData('mapped', __('Mapped'), Tone::Success) : new BadgeData('unmapped', __('Unmapped'), Tone::Warning),
+                );
+            })
+            ->all());
     }
 
     /**

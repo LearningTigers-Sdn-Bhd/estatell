@@ -13,17 +13,28 @@ Channex's iframe is not used: it has no read-only mode and shows more than we us
 | estatell team | Admin › Integrations › Channel Manager, `/admin/channel-manager`. `?property=CODE` picks one property; without it every page covers all of them | `can:admin`                                                            |
 | Hotel         | Settings › Distribution › Channel Manager, `/p/{code}/channel-manager`                                                                          | `ChannelManager` on (404 when off) and `channel.view` (Owner, Manager) |
 
-Both have the tabs **Overview**, **Inventory**, **Bookings**, **Channels** and **Activity**. The hotel also has **Reviews** after Bookings (see [OTA reviews](11-reviews.md)). On the admin side the first tab is called **Dashboard**. The admin page that lists the OTAs is called **OTA list**.
+The estatell team has the tabs **Dashboard**, **Inventory**, **Bookings**, **Channels** and **Activity**. The admin page that lists the OTAs is called **OTA list**. The hotel has one page, **Overview**, and **Reviews** (see [OTA reviews](11-reviews.md)).
 
-## Pages
+## Hotel page
 
-| Page      | estatell team                                                                                                                                                                                       | Hotel                                                                                              |
-| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| Overview  | **Booking sources** (new bookings by OTA on the dates picked: count, amount, share, as a donut), a line for each property, and **Live feed events** (the latest bookings and alerts, one line each) | One sentence: up to date, sending, some updates are waiting, or being connected. Then its channels |
-| Inventory | 14 days of what estatell sends: free rooms (AVL), price (RATE) and restrictions (SS, CTA, CTD, ≥, ≤). Needs one property. A mark shows a value Channex holds differently, with the value it holds   | The same, but the mark says "updating". **Edit rates** opens the rate calendar                     |
-| Bookings  | One row for each booking, as its newest message has it, with **View**. The panel has **Info** and **Revisions**. **Not saved** rows have **Retry**                                                  | The same without Not saved. The panel links to the reservation                                     |
-| Channels  | Each connection: title, hotel ID, status, last error, deletion date, and an **Actions** menu: Edit, View logs, Activate, Deactivate or Resume, Full sync, Check readiness, Import, Remove           | Each connection: status, live since, bookings, and the rooms and rates on it                       |
-| Activity  | Open alerts (**Close**) and the last 20 closed, then every update with its error, task and failed tries. Search and dates filter both lists                                                         | Every update: what, which room, which dates, Sent or Waiting. A refused update says Waiting        |
+View only, kept simple (decided by the user on 2026-12-21). Inventory, a separate Bookings tab, Channels and Activity were dropped from the hotel side.
+
+| Part           | What it shows                                                                                                                                                                                                                    |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Connected OTAs | Each OTA the hotel has a connection or an OTA login for: **Channel**, **Hotel ID** (from the connection, else the login) and **Status**: Connected or Not connected, and Mapped or Unmapped (`ChannelDashboardChannels::otas()`) |
+| Bookings       | The bookings list, with search and the status and channel filters. The panel links to the reservation, except for a [Channel Manager only](../01-platform/12-channel-manager-only.md) property, which has no reservation pages   |
+
+**Connected** means the hotel would see Live under [Hotel statuses](#hotel-statuses): the connection is Active and the property is Synced. **Mapped** means at least one room and rate is linked to the OTA's.
+
+## Admin pages
+
+| Page      | What it shows                                                                                                                                                                                       |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Overview  | **Booking sources** (new bookings by OTA on the dates picked: count, amount, share, as a donut), a line for each property, and **Live feed events** (the latest bookings and alerts, one line each) |
+| Inventory | 14 days of what estatell sends: free rooms (AVL), price (RATE) and restrictions (SS, CTA, CTD, ≥, ≤). Needs one property. A mark shows a value Channex holds differently, with the value it holds   |
+| Bookings  | One row for each booking, as its newest message has it, with **View**. The panel has **Info** and **Revisions**. **Not saved** rows have **Retry**                                                  |
+| Channels  | Each connection: title, hotel ID, status, last error, deletion date, and an **Actions** menu: Edit, View logs, Activate, Deactivate or Resume, Full sync, Check readiness, Import, Remove           |
+| Activity  | Open alerts (**Close**) and the last 20 closed, then every update with its error, task and failed tries. Search and dates filter both lists                                                         |
 
 ## Admin layout
 
@@ -48,9 +59,9 @@ Full sync re-sends everything for the property, so it reaches every channel of i
 - **Per-person plans** show the price at the top number of guests. A channel row shows the price for the adults it is mapped at.
 - **Channel rows** show what each channel is sent: the plan's own price, since estatell sends no channel markup. An OTA's own deals (Genius, mobile rates, Agoda promotions) are made on the OTA's extranet and never sent back, so no channel manager can show them before a booking. The booking panel shows the deal a booking used, under **OTA promotion**: Booking.com sends its name (`meta.promotion.title`, for example "Late Escape Deal"), Agoda its text (`meta.promotion_code`). Trip.com's `promotion_code` holds the rate's name ("Room only"), so it is not read (checked on live bookings 2026-12-18).
 - **Dashboard dates** count the bookings that arrived on those days, in Malaysia time. A quarter is this year's, or last year's while this year's has not started. Compare adds the same days a year earlier, and lists an OTA that only had bookings then.
-- **Search** on Dashboard, Inventory and Channels filters the rows already on the page, so it is instant. Bookings and Activity search the database, after typing stops, with indexes on the property and the day.
+- **Search** on the admin Dashboard, Inventory and Channels filters the rows already on the page, so it is instant. Bookings and Activity search the database, after typing stops, with indexes on the property and the day.
 - **Bookings** come from our own `channel_booking_revisions`, so Channex's masking of guest details does not matter. The guest name is the reservation's when there is one, so an anonymised guest stays anonymised.
-- **Separate Data classes** for the two sides (`Admin…` and `Hotel…` in `app/Data/Channels/Dashboard`). Hotels never get Channex's name or IDs, hotel IDs, OTA codes, errors, task IDs, alerts or unsaved bookings. A test checks every hotel page.
+- **Separate Data classes** for the two sides (`Admin…` and `Hotel…` in `app/Data/Channels/Dashboard`). Hotels never get Channex's name or IDs, OTA room and rate codes, errors, task IDs, alerts or unsaved bookings. The hotel does see its own hotel ID on each OTA. A test checks every hotel page.
 
 ## Hotel statuses
 

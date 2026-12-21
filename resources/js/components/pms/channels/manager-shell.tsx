@@ -7,7 +7,7 @@ import {
 } from '@/components/pms/channels/manager-tabs';
 import type {
     AdminManagerTab,
-    ManagerTab,
+    HotelManagerTab,
 } from '@/components/pms/channels/manager-tabs';
 import { EnumSelect } from '@/components/pms/enum-select';
 import type { EnumOption } from '@/components/pms/enum-select';
@@ -70,7 +70,7 @@ export function HotelManagerShell({
     tab,
     children,
 }: {
-    tab: ManagerTab;
+    tab: HotelManagerTab;
     children: ReactNode;
 }) {
     return (
@@ -80,7 +80,7 @@ export function HotelManagerShell({
             <div className="flex min-w-0 flex-1 flex-col gap-4 p-4">
                 <PageHeader
                     title="Channel Manager"
-                    description="What your channels are told, and the bookings they send. The estatell team looks after the connections."
+                    description="Your OTAs and the bookings they send. The estatell team looks after the connections."
                 />
                 <TabLinks
                     tabs={hotelTabs()}
@@ -108,7 +108,7 @@ export function adminManagerLayout(tab: AdminManagerTab) {
     });
 }
 
-export function hotelManagerLayout(tab: ManagerTab) {
+export function hotelManagerLayout(tab: HotelManagerTab) {
     return () => ({
         breadcrumbs: withTabCrumb(
             [{ title: 'Channel Manager', href: hotelOverview.url() }],

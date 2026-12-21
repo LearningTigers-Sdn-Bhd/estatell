@@ -12,6 +12,7 @@ use App\Models\ChannelConnection;
 use App\Models\ChannelOtaMapping;
 use App\Models\OtaChannel;
 use App\Models\Property;
+use App\Models\PropertyOtaCredential;
 use App\Models\User;
 use Illuminate\Support\Facades\Http;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -51,7 +52,7 @@ function fakeChannelInventory(array $availability = [], array $restrictions = []
 
 const CHANNEL_MANAGER_PAGES = ['overview', 'inventory', 'bookings', 'channels', 'activity'];
 
-test('a hotel opens every page of its own Channel Manager, and no page names the provider, its ids or its errors', function (string $page) {
+test('a hotel opens its Channel Manager, and no page names the provider, its ids or its errors', function (string $page) {
     $setup = channelManagerSetup();
     fakeChannelInventory();
     $setup['channelProperty']->update(['last_error' => 'secret-error']);
@@ -67,8 +68,8 @@ test('a hotel opens every page of its own Channel Manager, and no page names the
     $own = json_encode(array_diff_key($props, array_flip(['navigation'])));
 
     expect(strtolower($own))->not->toContain('channex')
-        ->and($own)->not->toContain('secret-error')->not->toContain('777001')->not->toContain('channel-1')->not->toContain('prop-1')->not->toContain('ROOM9');
-})->with(CHANNEL_MANAGER_PAGES);
+        ->and($own)->not->toContain('secret-error')->not->toContain('channel-1')->not->toContain('prop-1')->not->toContain('ROOM9');
+})->with(['overview', 'reviews']);
 
 test('a hotel cannot open another hotel, and needs the permission and the feature', function (string $page) {
     $setup = channelManagerSetup();
@@ -82,7 +83,7 @@ test('a hotel cannot open another hotel, and needs the permission and the featur
 
     Feature::for($setup['property'])->deactivate(ChannelManager::class);
     $this->actingAs($setup['user'])->get(route("channel-manager.{$page}", $setup['property']->code))->assertNotFound();
-})->with(CHANNEL_MANAGER_PAGES);
+})->with(['overview', 'reviews']);
 
 test('staff cannot open the admin Channel Manager', function (string $page) {
     $setup = channelManagerSetup();
@@ -161,31 +162,22 @@ test('the admin overview counts the bookings of the dates picked, and compares t
         ]);
 });
 
-test('the hotel overview says whether the channels are up to date', function () {
+test('the hotel sees each OTA with its hotel ID, and whether it is connected and mapped', function () {
     $setup = channelManagerSetup();
-    $title = fn (): string => $this->actingAs($setup['user'])->get(route('channel-manager.overview', $setup['property']->code))->inertiaProps('overview.title');
+    $bookingCom = OtaChannel::query()->where('code', 'booking_com')->sole();
+    PropertyOtaCredential::factory()->for($setup['property'])->create(['ota_channel_id' => $bookingCom->id, 'property_code' => '1234567']);
+    $otas = fn (): array => $this->actingAs($setup['user'])->get(route('channel-manager.overview', $setup['property']->code))->inertiaProps('otas');
+    $status = fn (array $ota): array => [$ota['connection']['label'], $ota['mapping']['label']];
 
-    expect($title())->toBe('All channels are up to date');
-
-    $setup['channelProperty']->update(['last_error' => 'Refused']);
-    expect($title())->toBe('Some updates are waiting');
+    [$agoda, $booking] = collect($otas())->keyBy('name')->only(['Agoda', 'Booking.com'])->values()->all();
+    expect($agoda['hotelId'])->toBe('777001')
+        ->and($status($agoda))->toBe(['Connected', 'Mapped'])
+        ->and($booking['hotelId'])->toBe('1234567')
+        ->and($status($booking))->toBe(['Not connected', 'Unmapped']);
 
     $setup['connection']->update(['status' => ChannelConnectionStatus::Mapped]);
-    expect($title())->toBe('Your channels are being connected');
-});
-
-test('a channel shows its bookings of the last 30 days and its mapped rates', function () {
-    $setup = channelManagerSetup();
-    storeChannelRevision($setup, ['channel_id' => 'channel-1']);
-    storeChannelRevision($setup, ['channel_id' => 'channel-1', 'status' => 'modified']);
-    storeChannelRevision($setup, ['channel_id' => 'channel-2', 'booking_id' => 'booking-2']);
-
-    $this->actingAs($setup['user'])->get(route('channel-manager.channels', $setup['property']->code))
-        ->assertInertia(fn (Assert $page) => $page
-            ->where('channels.0.name', 'Agoda')
-            ->where('channels.0.status.label', 'Live')
-            ->where('channels.0.bookings', 1)
-            ->where('channels.0.mappings', [['roomType' => $setup['roomType']->name, 'ratePlan' => $setup['plan']->name, 'occupancy' => 2]]));
+    $setup['connection']->otaMappings()->delete();
+    expect($status(collect($otas())->firstWhere('name', 'Agoda')))->toBe(['Not connected', 'Unmapped']);
 });
 
 test('the admin channels page shows when a paused connection is deleted', function () {
@@ -199,14 +191,14 @@ test('the admin channels page shows when a paused connection is deleted', functi
             ->where('channels.0.mappings.0.otaRoomCode', 'ROOM9'));
 });
 
-test('a booking is one row with its newest message, and links to the reservation', function () {
+test('a booking is one row with its newest message, and links to the reservation unless the hotel uses only the Channel Manager', function () {
     $setup = channelManagerSetup();
     fakeChannexAck();
     app(IngestChannelBooking::class)(storeChannelRevision($setup, ['payment_collect' => 'ota', 'ota_name' => 'BookingCom']));
     app(IngestChannelBooking::class)(storeChannelRevision($setup, ['status' => 'cancelled', 'payment_collect' => 'ota', 'ota_name' => 'BookingCom']));
     $reservation = $setup['property']->reservations()->sole();
 
-    $this->actingAs($setup['user'])->get(route('channel-manager.bookings', $setup['property']->code))
+    $this->actingAs($setup['user'])->get(route('channel-manager.overview', $setup['property']->code))
         ->assertInertia(fn (Assert $page) => $page
             ->has('bookings.data', 1)
             ->where('bookings.data.0.status.label', 'Cancelled')
@@ -217,6 +209,10 @@ test('a booking is one row with its newest message, and links to the reservation
             ->where('bookings.data.0.reservationUrl', route('reservations.show', [$setup['property'], $reservation], absolute: false))
             ->where('bookings.data.0.rooms.0.name', $setup['roomType']->name)
             ->has('bookings.data.0.revisions', 2));
+
+    $setup['property']->update(['product' => 'channel_manager_only']);
+    $this->get(route('channel-manager.overview', $setup['property']->code))
+        ->assertInertia(fn (Assert $page) => $page->where('bookings.data.0.reservationUrl', null));
 });
 
 test('a booking shows the OTA deals it was sold with, and never a Trip.com rate name', function () {
@@ -256,7 +252,7 @@ test('a booking that is not saved shows to admins with Retry, and not to the hot
     $setup = channelManagerSetup();
     storeChannelRevision($setup)->update(['error' => 'No rate plan']);
 
-    $this->actingAs($setup['user'])->get(route('channel-manager.bookings', $setup['property']->code))
+    $this->actingAs($setup['user'])->get(route('channel-manager.overview', $setup['property']->code))
         ->assertInertia(fn (Assert $page) => $page->has('bookings.data', 0));
 
     $this->actingAs(User::factory()->admin()->create())->get(route('admin.channel-manager.bookings', ['status' => 'not_saved']))
@@ -271,7 +267,7 @@ test('bookings are found by number, guest and channel', function (array $query, 
     $setup = channelManagerSetup();
     storeChannelRevision($setup)->update(['processed_at' => now()]);
 
-    $this->actingAs($setup['user'])->get(route('channel-manager.bookings', [$setup['property']->code, ...$query]))
+    $this->actingAs($setup['user'])->get(route('channel-manager.overview', [$setup['property']->code, ...$query]))
         ->assertInertia(fn (Assert $page) => $page->has('bookings.data', $found));
 })->with([
     'number' => [['search' => '9996013801'], 1],
@@ -311,10 +307,6 @@ test('the inventory grid shows what estatell sends and marks what the channels h
             ['key' => "{$room}:0:2026-10-20:available", 'theirs' => (string) ($available[0] + 3)],
             ['key' => "{$room}:{$plan}:2026-10-20:rate", 'theirs' => '1.00'],
         ])));
-
-    $this->actingAs($setup['user'])->get(route('channel-manager.inventory', [$setup['property']->code, 'from' => '2026-10-20']))
-        ->assertInertia(fn (Assert $page) => $page->loadDeferredProps(fn (Assert $reload) => $reload
-            ->where('check.differences.0.theirs', null)->where('check.differences.1.theirs', null)));
     Http::assertSentCount(2);
 });
 
@@ -322,7 +314,7 @@ test('the inventory says so when the channel manager cannot be read', function (
     $setup = channelManagerSetup();
     Http::fake(['*' => Http::response(['errors' => ['code' => 'forbidden']], 403)]);
 
-    $this->actingAs($setup['user'])->get(route('channel-manager.inventory', $setup['property']->code))
+    $this->actingAs(User::factory()->admin()->create())->get(route('admin.channel-manager.inventory', ['property' => $setup['property']->code]))
         ->assertInertia(fn (Assert $page) => $page->loadDeferredProps(fn (Assert $reload) => $reload->where('check.ok', false)->where('check.differences', [])));
 });
 
@@ -330,7 +322,7 @@ test('the inventory never says the channels match when the channel manager holds
     $setup = channelManagerSetup();
     Http::fake(['*/availability?*' => Http::response(['data' => []]), '*/restrictions?*' => Http::response(['data' => []])]);
 
-    $this->actingAs($setup['user'])->get(route('channel-manager.inventory', $setup['property']->code))
+    $this->actingAs(User::factory()->admin()->create())->get(route('admin.channel-manager.inventory', ['property' => $setup['property']->code]))
         ->assertInertia(fn (Assert $page) => $page->loadDeferredProps(fn (Assert $reload) => $reload->where('check.ok', false)->where('check.differences', [])));
 });
 
@@ -360,16 +352,14 @@ test('each rate plan row of the inventory lists the channels it is mapped to', f
 test('the inventory never starts before today', function () {
     $setup = channelManagerSetup();
 
-    $this->actingAs($setup['user'])->get(route('channel-manager.inventory', [$setup['property']->code, 'from' => '2026-01-01']))
+    $this->actingAs(User::factory()->admin()->create())->get(route('admin.channel-manager.inventory', ['property' => $setup['property']->code, 'from' => '2026-01-01']))
         ->assertInertia(fn (Assert $page) => $page->where('grid.from', '2026-10-14'));
 });
 
-test('the activity page lists the updates, and a hotel sees a refused one as waiting', function () {
+test('the admin activity page shows a refused update with its error', function () {
     $setup = channelManagerSetup();
     ChannelAriChange::factory()->create(['channel_property_id' => $setup['channelProperty']->id, 'room_type_id' => $setup['roomType']->id, 'rate_plan_id' => $setup['plan']->id, 'kind' => 'rates', 'sent_at' => null, 'last_error' => 'Refused by the provider', 'attempts' => 1]);
 
-    $this->actingAs($setup['user'])->get(route('channel-manager.activity', $setup['property']->code))
-        ->assertInertia(fn (Assert $page) => $page->where('updates.data.0.status.label', 'Waiting')->where('updates.data.0.error', null)->where('updates.data.0.attempts', null));
     $this->actingAs(User::factory()->admin()->create())->get(route('admin.channel-manager.activity', ['status' => 'refused']))
         ->assertInertia(fn (Assert $page) => $page->where('updates.data.0.status.label', 'Refused')->where('updates.data.0.error', 'Refused by the provider'));
 });

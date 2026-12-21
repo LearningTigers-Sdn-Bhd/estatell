@@ -1234,24 +1234,11 @@ total: string | null,
 included: boolean,
 collectedByOta: boolean,
 };
-export type HotelChannelData = {
+export type HotelOtaData = {
 name: string,
-status: App.Data.Shared.BadgeData,
-since: string | null,
-bookings: number,
-mappings: App.Data.Channels.Dashboard.HotelMappingData[],
-};
-export type HotelMappingData = {
-roomType: string,
-ratePlan: string,
-occupancy: number,
-};
-export type HotelOverviewData = {
-title: string,
-description: string,
-tone: App.Enums.Tone,
-lastSentAt: string | null,
-channels: App.Data.Channels.Dashboard.HotelChannelData[],
+hotelId: string | null,
+connection: App.Data.Shared.BadgeData,
+mapping: App.Data.Shared.BadgeData,
 };
 export type InventoryChannelData = {
 connectionId: number,

@@ -7,7 +7,6 @@ use App\Data\Channels\Dashboard\AdminEventData;
 use App\Data\Channels\Dashboard\AdminOverviewData;
 use App\Data\Channels\Dashboard\AdminPropertyRowData;
 use App\Data\Channels\Dashboard\AdminSourceData;
-use App\Data\Channels\Dashboard\HotelOverviewData;
 use App\Data\Shared\BadgeData;
 use App\Enums\ChannelConnectionStatus;
 use App\Enums\ChannelDashboardPeriod;
@@ -36,7 +35,7 @@ class ChannelOverview
     /** The time zone the dashboard's days are counted in. */
     private const TIME_ZONE = 'Asia/Kuala_Lumpur';
 
-    public function __construct(private ChannelDashboardChannels $channels, private ChannelNames $names) {}
+    public function __construct(private ChannelNames $names) {}
 
     /**
      * `$compare` adds the same dates a year earlier to Booking sources.
@@ -61,23 +60,6 @@ class ChannelOverview
             sourcesTo: $to->toDateString(),
             compare: $compare,
         );
-    }
-
-    public function forHotel(Property $property): HotelOverviewData
-    {
-        $channelProperty = $this->channelProperties($property)->first();
-        $channels = $channelProperty === null ? [] : $this->channels->forHotel($channelProperty);
-        $isLive = $channelProperty !== null && $channelProperty->connections->contains('status', ChannelConnectionStatus::Active);
-        $isHeld = $isLive && ($channelProperty->status !== ChannelPropertyStatus::Synced || $channelProperty->last_error !== null);
-
-        [$title, $description, $tone] = match (true) {
-            ! $isLive => [__('Your channels are being connected'), __('The estatell team connects each channel and checks the rooms and prices first.'), Tone::Info],
-            $isHeld => [__('Some updates are waiting'), __('The estatell team can see this. Your rooms and prices here are safe.'), Tone::Warning],
-            $channelProperty->getAttribute('waiting_changes') > 0 => [__('Sending your latest changes'), __('Changes to rooms, prices and restrictions are sent within a minute.'), Tone::Info],
-            default => [__('All channels are up to date'), __('Changes to rooms, prices and restrictions are sent within a minute.'), Tone::Success],
-        };
-
-        return new HotelOverviewData($title, $description, $tone, $channelProperty?->changes_sent_at?->toIso8601String(), $channels);
     }
 
     /**
