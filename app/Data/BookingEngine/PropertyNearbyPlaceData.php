@@ -21,6 +21,7 @@ class PropertyNearbyPlaceData extends Data
         public string $googleMapsUrl,
         public bool $active,
         public ?string $distance,
+        public ?string $distanceNote,
         public ?float $distanceKm,
         public ?PlaceDistanceKind $distanceKind,
     ) {}
@@ -37,7 +38,8 @@ class PropertyNearbyPlaceData extends Data
             description: $place->pivot?->description,
             googleMapsUrl: $place->google_maps_url,
             active: (bool) $place->pivot?->active,
-            distance: $distance?->staffLabel(),
+            distance: $distance === null ? null : PlaceDistance::km($distance->km),
+            distanceNote: $distance?->staffNote(),
             distanceKm: $distance?->km,
             distanceKind: $distance?->kind,
         );

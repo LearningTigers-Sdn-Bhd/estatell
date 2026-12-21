@@ -71,7 +71,7 @@ Read name and coordinates from the link
 - "On the property's own site" applies only while the owner's switch is on. The switch sets `active`: an off place keeps its row and description, and the guest API must return only on places. A rejected place leaves the property even when it is off.
 - Owners and guests never see the status.
 - Suggestions are Approved places within 25 km of the property, nearest first, at most 10.
-- Suggestions show a direct distance, such as "3.8 km in a straight line". The property's own places show the [road distance](#road-distance).
+- Suggestions show a straight-line distance, such as "3.8 km" with "Straight line" below. The property's own places show the [road distance](#road-distance).
 - The notice is an in-app notification, `NearbyPlaceRemoved`, sent to the property's first active Owner. It reads: "Pangkor Jetty was removed from your nearby places." It stays in the notification list until read. See [Notification types](../04-notifications/01-notification-types.md).
 
 ### Road distance
@@ -97,7 +97,7 @@ Read name and coordinates from the link
 - `php artisan nearby-places:fill-road-distances` fills in the places properties already have. Run it once after the release. It queues 2 places a second and at most 1,200 a run, because a close place takes two requests. That is under the free limits of 5 a second and 3,000 a day. It is safe to run again: it only takes places with no road distance.
 - Tests fake Geoapify. No test calls the real service.
 - **Walking (added 2026-12-21).** A place within 2 km in a straight line also gets `walk_minutes`, from a second request with `mode=walk`. Farther places cost no second request. A place with a path but no road can have a walking time only. Grand Eastern Hotel to ITCC gave 54 minutes, the same as Google Maps.
-- A walk of 20 minutes or less replaces the road distance for guests: "About 9 min walk". Staff see both: "About 9 min walk, 0.9 km by road". A longer walk is not offered, because we cannot tell whether it is pleasant, lit or has a pavement.
+- A walk of 20 minutes or less replaces the road distance for guests: "About 9 min walk". The staff table shows the km, with a note below: "By road · 9 min walk", "By road" or "Straight line". A longer walk is not offered, because we cannot tell whether it is pleasant, lit or has a pavement.
 - Guest badges: footprints for a walk, a car for a road distance, and a ruler with an outline for a straight line (`PlaceDistanceKind`).
 - Left out: drive times, a manual override, the typed distances in Getting here, and distances on the booking microsite.
 

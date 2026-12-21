@@ -7,7 +7,7 @@ use App\Services\BookingEngine\PlaceDistance;
 use Spatie\LaravelData\Data;
 
 /**
- * An Approved place suggested to a property, with its straight-line distance such as "3.8 km in a straight line".
+ * An Approved place suggested to a property, with its straight-line distance such as "3.8 km".
  */
 class NearbyPlaceSuggestionData extends Data
 {
@@ -16,6 +16,7 @@ class NearbyPlaceSuggestionData extends Data
         public string $name,
         public string $googleMapsUrl,
         public string $distance,
+        public string $distanceNote,
         public float $distanceKm,
     ) {}
 
@@ -27,7 +28,8 @@ class NearbyPlaceSuggestionData extends Data
             id: $place->id,
             name: $place->name,
             googleMapsUrl: $place->google_maps_url,
-            distance: PlaceDistance::straightLine($distanceKm),
+            distance: PlaceDistance::km($distanceKm),
+            distanceNote: __('Straight line'),
             distanceKm: $distanceKm,
         );
     }

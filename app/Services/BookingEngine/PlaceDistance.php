@@ -52,31 +52,28 @@ readonly class PlaceDistance
     {
         return match ($this->kind) {
             PlaceDistanceKind::Walk => __('About :minutes min walk', ['minutes' => $this->walkMinutes]),
-            PlaceDistanceKind::Road => __('About :km km by road', ['km' => self::km($this->km)]),
-            PlaceDistanceKind::StraightLine => self::straightLine($this->km),
+            PlaceDistanceKind::Road => __('About :distance by road', ['distance' => self::km($this->km)]),
+            PlaceDistanceKind::StraightLine => __(':distance in a straight line', ['distance' => self::km($this->km)]),
         };
     }
 
     /**
-     * For staff, who check the figures: a short walk also shows the road distance.
+     * How the km were measured, for staff, who see them beside the km: "By road · 9 min walk" or "Straight line".
      */
-    public function staffLabel(): string
+    public function staffNote(): string
     {
-        return $this->kind === PlaceDistanceKind::Walk && $this->hasRoad
-            ? __('About :minutes min walk, :km km by road', ['minutes' => $this->walkMinutes, 'km' => self::km($this->km)])
-            : $this->label();
-    }
+        $measured = $this->hasRoad ? __('By road') : __('Straight line');
 
-    public static function straightLine(float $km): string
-    {
-        return __(':km km in a straight line', ['km' => self::km($km)]);
+        return $this->kind === PlaceDistanceKind::Walk
+            ? __(':measured · :minutes min walk', ['measured' => $measured, 'minutes' => $this->walkMinutes])
+            : $measured;
     }
 
     /**
-     * A place next door reads 0.1, never 0.0.
+     * "5.8 km". A place next door reads 0.1 km, never 0.0 km.
      */
-    private static function km(float $km): string
+    public static function km(float $km): string
     {
-        return number_format(max($km, 0.1), 1);
+        return __(':km km', ['km' => number_format(max($km, 0.1), 1)]);
     }
 }
