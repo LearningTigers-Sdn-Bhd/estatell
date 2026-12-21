@@ -16,7 +16,7 @@ import {
     money,
 } from '@/components/pms/channels/manager-bookings';
 import type { ManagerBookingsProps } from '@/components/pms/channels/manager-bookings';
-import { shortTime } from '@/components/pms/channels/manager-time';
+import { fullTime, shortTime } from '@/components/pms/channels/manager-time';
 import { RefreshButton } from '@/components/pms/channels/manager-toolbar';
 import { DataTable, dataTableColumns } from '@/components/pms/data-table';
 import { formatDate } from '@/components/pms/date-text';
@@ -116,7 +116,7 @@ export function AdminBookings({
             enableSorting: false,
             cell: (info) => (
                 <span className="whitespace-nowrap tabular-nums">
-                    {shortTime(info.getValue())}
+                    {fullTime(info.getValue())}
                 </span>
             ),
         }),
@@ -335,7 +335,7 @@ function BookingPanel({ row }: { row: Row }) {
                         </Line>
                         <Line label="Source / OTA">{row.channel}</Line>
                         <Line label="Booking no.">{row.bookingCode}</Line>
-                        <Line label="Booked">{shortTime(row.bookedAt)}</Line>
+                        <Line label="Booked">{fullTime(row.bookedAt)}</Line>
                         <Line label="Received">
                             {shortTime(row.receivedAt)}
                         </Line>

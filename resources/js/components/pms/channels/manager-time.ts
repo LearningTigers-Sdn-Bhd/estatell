@@ -10,6 +10,20 @@ export function shortTime(at: string | null): string {
     return at === null ? '—' : formatter.format(new Date(at));
 }
 
+const withYear = new Intl.DateTimeFormat('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+});
+
+/** A timestamp with its year and a 12-hour time, as "14 Oct 2026, 8:00 pm". */
+export function fullTime(at: string): string {
+    return withYear.format(new Date(at));
+}
+
 const relative = new Intl.RelativeTimeFormat('en-GB', { numeric: 'auto' });
 const STEPS: [Intl.RelativeTimeFormatUnit, number][] = [
     ['day', 86_400],

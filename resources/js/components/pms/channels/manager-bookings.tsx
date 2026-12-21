@@ -2,7 +2,7 @@ import { Form, Link, router } from '@inertiajs/react';
 import { CalendarRange, RotateCcw } from 'lucide-react';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import { shortTime } from '@/components/pms/channels/manager-time';
+import { fullTime, shortTime } from '@/components/pms/channels/manager-time';
 import { OtaLogo, OtaName } from '@/components/pms/channels/ota-logo';
 import { DataTable, dataTableColumns } from '@/components/pms/data-table';
 import { DateRangePicker } from '@/components/pms/date-range-picker';
@@ -163,7 +163,7 @@ export function ManagerBookings({
             enableSorting: false,
             cell: (info) => (
                 <span className="whitespace-nowrap tabular-nums">
-                    {shortTime(info.getValue())}
+                    {fullTime(info.getValue())}
                 </span>
             ),
         }),
@@ -312,7 +312,7 @@ function BookingPanel({ row }: { row: Row }) {
                     </Alert>
                 )}
                 <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
-                    <Line label="Booked">{shortTime(row.bookedAt)}</Line>
+                    <Line label="Booked">{fullTime(row.bookedAt)}</Line>
                     <Line label="Arrival">
                         <DateText date={row.arrival} />
                     </Line>
