@@ -97,6 +97,8 @@ Read name and coordinates from the link
 - `php artisan nearby-places:fill-road-distances` fills in the places properties already have. Run it once after the release. It queues 2 places a second and at most 1,200 a run, because a close place takes two requests. That is under the free limits of 5 a second and 3,000 a day. It is safe to run again: it only takes places with no road distance.
 - Tests fake Geoapify. No test calls the real service.
 - **Walking (added 2026-12-21).** A place within 2 km in a straight line also gets `walk_minutes`, from a second request with `mode=walk`. Farther places cost no second request. A place with a path but no road can have a walking time only. Grand Eastern Hotel to ITCC gave 54 minutes, the same as Google Maps.
+- A walk of 20 minutes or less replaces the road distance for guests: "About 9 min walk". Staff see both: "About 9 min walk, 0.9 km by road". A longer walk is not offered, because we cannot tell whether it is pleasant, lit or has a pavement.
+- Guest badges: footprints for a walk, a car for a road distance, and a ruler with an outline for a straight line (`PlaceDistanceKind`).
 - Left out: drive times, a manual override, the typed distances in Getting here, and distances on the booking microsite.
 
 **Why Geoapify.** The free plan allows commercial use and gives 3,000 credits a day; a short route costs 1 credit. Google Routes does not allow distance results to be stored, so it would need repeated lookups. Our own OSRM server is more upkeep than this needs.

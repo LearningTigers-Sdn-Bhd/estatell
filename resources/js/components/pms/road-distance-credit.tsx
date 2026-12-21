@@ -2,8 +2,23 @@ import { cn } from '@/lib/utils';
 
 const linkClass = 'underline-offset-4 hover:text-foreground hover:underline';
 
-/** The credit Geoapify's free plan and OpenStreetMap ask for. Show it wherever a road distance shows. */
-export function RoadDistanceCredit({ className }: { className?: string }) {
+/** The credit Geoapify's free plan and OpenStreetMap ask for. It shows when a place has a walk or road distance. */
+export function RoadDistanceCredit({
+    places,
+    className,
+}: {
+    places: { distanceKind: App.Enums.PlaceDistanceKind | null }[];
+    className?: string;
+}) {
+    const measured = places.some(
+        ({ distanceKind }) =>
+            distanceKind === 'walk' || distanceKind === 'road',
+    );
+
+    if (!measured) {
+        return null;
+    }
+
     return (
         <p className={cn('text-xs text-muted-foreground', className)}>
             <a

@@ -3,6 +3,7 @@
 namespace App\Data\BookingEngine;
 
 use App\Models\NearbyPlace;
+use App\Services\BookingEngine\PlaceDistance;
 use Spatie\LaravelData\Data;
 
 /**
@@ -26,7 +27,7 @@ class NearbyPlaceSuggestionData extends Data
             id: $place->id,
             name: $place->name,
             googleMapsUrl: $place->google_maps_url,
-            distance: __(':km km in a straight line', ['km' => number_format(max($distanceKm, 0.1), 1)]),
+            distance: PlaceDistance::straightLine($distanceKm),
             distanceKm: $distanceKm,
         );
     }

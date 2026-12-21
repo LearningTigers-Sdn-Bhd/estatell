@@ -136,15 +136,28 @@ it('shows the public places nearby, with the distance when the property has a lo
         ->component('concierge/nearby')
         ->where('places.0.name', 'Night market')
         ->where('places.0.distance', '1.1 km in a straight line')
-        ->where('places.0.byRoad', false)
+        ->where('places.0.distanceKind', 'straight_line')
         ->where('back.href', "/stay/{$property->code}"));
 
     $property->nearbyPlaces()->updateExistingPivot($property->nearbyPlaces()->sole()->id, ['road_distance_km' => 5.82]);
 
     $this->get("/stay/{$property->code}/nearby")->assertInertia(fn (Assert $page) => $page
         ->where('places.0.distance', 'About 5.8 km by road')
-        ->where('places.0.byRoad', true));
+        ->where('places.0.distanceKind', 'road'));
 });
+
+it('shows a walk of up to 20 minutes in place of the road distance', function (int $minutes, string $distance, string $kind) {
+    ['property' => $property] = conciergeSetup();
+    $property->forceFill(['latitude' => 3.1390, 'longitude' => 101.6869])->save();
+    $property->nearbyPlaces()->attach(NearbyPlace::factory()->create(['latitude' => 3.1490, 'longitude' => 101.6869]), ['position' => 1, 'active' => true, 'road_distance_km' => 1.4, 'walk_minutes' => $minutes]);
+
+    $this->get("/stay/{$property->code}/nearby")->assertInertia(fn (Assert $page) => $page
+        ->where('places.0.distance', $distance)
+        ->where('places.0.distanceKind', $kind));
+})->with([
+    [20, 'About 20 min walk', 'walk'],
+    [21, 'About 1.4 km by road', 'road'],
+]);
 
 it('gives the Wi-Fi only to a guest who is checked in', function () {
     ['token' => $token, 'property' => $property, 'unit' => $unit] = conciergeInStaySetup();

@@ -1,8 +1,42 @@
-import { ArrowUpRight, Car, MapPin, Navigation, Ruler } from 'lucide-react';
+import {
+    ArrowUpRight,
+    Car,
+    Footprints,
+    MapPin,
+    Navigation,
+    Ruler,
+} from 'lucide-react';
 import { GuestFrame } from '@/components/concierge/stay-menu';
 import { EmptyState } from '@/components/pms/empty-state';
 import { RoadDistanceCredit } from '@/components/pms/road-distance-credit';
 import { Badge } from '@/components/ui/badge';
+
+const distanceIcons = {
+    walk: Footprints,
+    road: Car,
+    straight_line: Ruler,
+};
+
+/** How far a place is, with an icon for a walk, a drive or a straight line on the map. */
+function DistanceBadge({
+    distance,
+    distanceKind,
+}: Pick<App.Data.Concierge.ConciergePlaceData, 'distance' | 'distanceKind'>) {
+    if (distance === null || distanceKind === null) {
+        return null;
+    }
+
+    const Icon = distanceIcons[distanceKind];
+
+    return (
+        <Badge
+            variant={distanceKind === 'straight_line' ? 'outline' : 'secondary'}
+        >
+            <Icon data-icon="inline-start" aria-hidden />
+            {distance}
+        </Badge>
+    );
+}
 
 /** The property's recommendations, with direct links to directions. */
 export default function ConciergeNearby({
@@ -60,28 +94,10 @@ export default function ConciergeNearby({
                                                 aria-hidden
                                             />
                                         </span>
-                                        {place.distance && (
-                                            <Badge
-                                                variant={
-                                                    place.byRoad
-                                                        ? 'secondary'
-                                                        : 'outline'
-                                                }
-                                            >
-                                                {place.byRoad ? (
-                                                    <Car
-                                                        data-icon="inline-start"
-                                                        aria-hidden
-                                                    />
-                                                ) : (
-                                                    <Ruler
-                                                        data-icon="inline-start"
-                                                        aria-hidden
-                                                    />
-                                                )}
-                                                {place.distance}
-                                            </Badge>
-                                        )}
+                                        <DistanceBadge
+                                            distance={place.distance}
+                                            distanceKind={place.distanceKind}
+                                        />
                                     </div>
                                     <div className="flex flex-1 flex-col gap-2">
                                         <h3 className="text-lg font-semibold text-pretty">
@@ -113,9 +129,10 @@ export default function ConciergeNearby({
                             </li>
                         ))}
                     </ul>
-                    {places.some((place) => place.byRoad) && (
-                        <RoadDistanceCredit className="text-center" />
-                    )}
+                    <RoadDistanceCredit
+                        places={places}
+                        className="text-center"
+                    />
                 </section>
             )}
         </GuestFrame>

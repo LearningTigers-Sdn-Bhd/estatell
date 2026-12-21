@@ -8,7 +8,7 @@ use Illuminate\Support\Collection;
 
 /**
  * Approved places near a property that it does not have yet, nearest first, and the distance to the places it has.
- * `distance_km` is a straight line; `PlaceDistance` prefers the saved road distance for the places the property has.
+ * `distance_km` is a straight line; `PlaceDistance` prefers the saved walk or road distance for the places the property has.
  */
 class NearbyPlaceSuggestions
 {

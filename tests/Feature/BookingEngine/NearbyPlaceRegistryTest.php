@@ -306,14 +306,19 @@ describe('owner Nearby places tab', function () {
         $property->nearbyPlaces()->attach($place->id, ['position' => 1]);
 
         $this->actingAs($owner)->get(route('settings.booking-website.nearby-places', $property))
-            ->assertInertia(fn (Assert $page) => $page->where('nearbyPlaces.0.distance', '2.2 km in a straight line')->where('nearbyPlaces.0.byRoad', false));
+            ->assertInertia(fn (Assert $page) => $page->where('nearbyPlaces.0.distance', '2.2 km in a straight line')->where('nearbyPlaces.0.distanceKind', 'straight_line'));
 
         $property->nearbyPlaces()->updateExistingPivot($place->id, ['road_distance_km' => 0.04]);
 
         $this->get(route('settings.booking-website.nearby-places', $property))
-            ->assertInertia(fn (Assert $page) => $page->where('nearbyPlaces.0.distance', 'About 0.1 km by road')->where('nearbyPlaces.0.distanceKm', 0.04)->where('nearbyPlaces.0.byRoad', true));
+            ->assertInertia(fn (Assert $page) => $page->where('nearbyPlaces.0.distance', 'About 0.1 km by road')->where('nearbyPlaces.0.distanceKm', 0.04)->where('nearbyPlaces.0.distanceKind', 'road'));
 
-        $property->nearbyPlaces()->updateExistingPivot($place->id, ['road_distance_km' => null]);
+        $property->nearbyPlaces()->updateExistingPivot($place->id, ['road_distance_km' => 0.94, 'walk_minutes' => 9]);
+
+        $this->get(route('settings.booking-website.nearby-places', $property))
+            ->assertInertia(fn (Assert $page) => $page->where('nearbyPlaces.0.distance', 'About 9 min walk, 0.9 km by road')->where('nearbyPlaces.0.distanceKind', 'walk'));
+
+        $property->nearbyPlaces()->updateExistingPivot($place->id, ['road_distance_km' => null, 'walk_minutes' => null]);
 
         $property->forceFill(['latitude' => null, 'longitude' => null])->save();
 

@@ -50,7 +50,7 @@ class ConciergeContent
                     $place->pivot->description,
                     $place->google_maps_url,
                     $distance?->label(),
-                    $distance !== null && $distance->byRoad,
+                    $distance?->kind,
                 );
             });
     }
