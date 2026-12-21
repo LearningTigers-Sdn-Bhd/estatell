@@ -42,3 +42,5 @@ Both routes need `support.2fa`. Charging still follows the property's Channel ma
 | `commission` | Booking share for each Channel Manager booking whose last check-out falls in the month, not fully cancelled, inside the period. Base is the OTA amount in the property's currency | `cm-only-booking:{reservation}` |
 
 Running a month again writes nothing new. The Full PMS 3% commission (`ChannelManagerCommission`) skips Channel Manager only properties, so a booking is never charged twice.
+
+The run reads the charging periods once per property, and each booking's newest message in one query (`channel_booking_revisions.reservation_id` is indexed for it).

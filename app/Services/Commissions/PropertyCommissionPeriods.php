@@ -48,6 +48,34 @@ class PropertyCommissionPeriods
     }
 
     /**
+     * The days from `$from` to `$to` (both included) that a period of the service covers, as `Y-m-d` keys. One query, for
+     * callers that check many days of one property.
+     *
+     * @return array<string, true>
+     */
+    public function coveredDays(int $propertyId, CommissionService $service, CarbonImmutable $from, CarbonImmutable $to): array
+    {
+        $days = [];
+        $periods = PropertyCommissionPeriod::query()
+            ->where('property_id', $propertyId)
+            ->where('service', $service)
+            ->whereDate('starts_on', '<=', $to->toDateString())
+            ->where(fn (Builder $query) => $query->whereNull('ends_on')->orWhereDate('ends_on', '>=', $from->toDateString()))
+            ->get(['starts_on', 'ends_on']);
+
+        foreach ($periods as $period) {
+            $start = max($from, $period->starts_on);
+            $end = $period->ends_on === null ? $to : min($to, $period->ends_on);
+
+            for ($day = $start; $day <= $end; $day = $day->addDay()) {
+                $days[$day->toDateString()] = true;
+            }
+        }
+
+        return $days;
+    }
+
+    /**
      * Each service with today's rate and its running or next period.
      *
      * @return list<PropertyCommissionServiceData>

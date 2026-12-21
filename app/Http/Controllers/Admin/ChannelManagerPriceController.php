@@ -3,17 +3,15 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Actions\Commissions\SetChannelManagerPrice;
-use App\Actions\Platform\SetPropertyProduct;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\StoreChannelManagerPriceRequest;
-use App\Http\Requests\Admin\UpdatePropertyProductRequest;
 use App\Models\Property;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
 
 /**
- * Channel Manager only: what a property uses estatell for, and its price. Platform admins only.
- * See docs/01-platform/12-channel-manager-only.md and docs/30-commission-fees/07-channel-manager-only-price.md.
+ * The Channel Manager only price: the platform default, or one property's own. Platform admins only.
+ * See docs/30-commission-fees/07-channel-manager-only-price.md.
  */
 class ChannelManagerPriceController extends Controller
 {
@@ -35,15 +33,6 @@ class ChannelManagerPriceController extends Controller
         $this->toast($setPrice($request->user(), $property, $request->price(), $request->effectiveFrom()) !== null);
 
         return to_route('admin.properties.commissions', $property->code);
-    }
-
-    public function product(UpdatePropertyProductRequest $request, Property $property, SetPropertyProduct $setProduct): RedirectResponse
-    {
-        $setProduct($request->user(), $property, $request->product());
-
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Product set to :product.', ['product' => $request->product()->label()])]);
-
-        return back();
     }
 
     private function toast(bool $saved): void

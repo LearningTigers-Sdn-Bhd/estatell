@@ -41,6 +41,7 @@ use App\Http\Controllers\Admin\PropertyGoLiveController;
 use App\Http\Controllers\Admin\PropertyGroupController;
 use App\Http\Controllers\Admin\PropertyOtaListController;
 use App\Http\Controllers\Admin\PropertyPartnerController;
+use App\Http\Controllers\Admin\PropertyProductController;
 use App\Http\Controllers\Admin\PropertyStatusController;
 use App\Http\Controllers\Admin\SignInEventController;
 use App\Http\Controllers\Admin\SiteTemplateController;
@@ -96,7 +97,7 @@ Route::middleware(['auth', 'can:admin'])->prefix('admin')->name('admin.')->group
     Route::post('properties/{property:code}/commissions/periods', [PropertyCommissionController::class, 'start'])->where(['property' => '[A-Za-z]{2}[0-9]{4,}'])->middleware('support.2fa')->name('properties.commissions.start');
     Route::put('properties/{property:code}/commissions/periods/{commissionPeriod}/stop', [PropertyCommissionController::class, 'stop'])->where(['property' => '[A-Za-z]{2}[0-9]{4,}', 'commissionPeriod' => '[0-9]+'])->middleware('support.2fa')->scopeBindings()->name('properties.commissions.stop');
     Route::post('properties/{property:code}/commissions/channel-manager-prices', [ChannelManagerPriceController::class, 'storeForProperty'])->where(['property' => '[A-Za-z]{2}[0-9]{4,}'])->middleware('support.2fa')->name('properties.commissions.channel-manager-prices.store');
-    Route::put('properties/{property:code}/product', [ChannelManagerPriceController::class, 'product'])->where(['property' => '[A-Za-z]{2}[0-9]{4,}'])->middleware('support.2fa')->name('properties.product.update');
+    Route::put('properties/{property:code}/product', [PropertyProductController::class, 'update'])->where(['property' => '[A-Za-z]{2}[0-9]{4,}'])->middleware('support.2fa')->name('properties.product.update');
     Route::delete('properties/{property:code}/commissions/periods/{commissionPeriod}', [PropertyCommissionController::class, 'cancel'])->where(['property' => '[A-Za-z]{2}[0-9]{4,}', 'commissionPeriod' => '[0-9]+'])->middleware('support.2fa')->scopeBindings()->name('properties.commissions.cancel');
     Route::put('properties/{property:code}/booking-engine-mode', [PropertyBookingEngineModeController::class, 'update'])->where(['property' => '[A-Za-z]{2}[0-9]{4,}'])->middleware('support.2fa')->name('properties.booking-engine-mode.update');
     Route::put('properties/{property:code}/ai-scopes/{scope}', [PropertyAiAssistantController::class, 'scope'])->where(['property' => '[A-Za-z]{2}[0-9]{4,}'])->middleware('support.2fa')->name('properties.ai-scopes.update');

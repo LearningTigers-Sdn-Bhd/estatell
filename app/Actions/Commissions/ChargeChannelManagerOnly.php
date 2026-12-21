@@ -20,7 +20,6 @@ use App\Services\Commissions\PropertyCommissionPeriods;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
 use Carbon\CarbonImmutable;
-use Carbon\CarbonPeriod;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -65,19 +64,21 @@ class ChargeChannelManagerOnly
             return 0;
         }
 
-        return DB::transaction(fn (): int => $this->planFee($property, $price, $first, $dueDate) + $this->bookingShares($property, $price, $first, $dueDate));
+        $covered = $this->periods->coveredDays($property->id, CommissionService::ChannelManager, $first, $first->endOfMonth()->startOfDay());
+
+        if ($covered === []) {
+            return 0;
+        }
+
+        return DB::transaction(fn (): int => $this->planFee($property, $price, $first, $dueDate, count($covered)) + $this->bookingShares($property, $price, $first, $dueDate, $covered));
     }
 
-    private function planFee(Property $property, ChannelManagerPrice $price, CarbonImmutable $first, CarbonImmutable $dueDate): int
+    private function planFee(Property $property, ChannelManagerPrice $price, CarbonImmutable $first, CarbonImmutable $dueDate, int $days): int
     {
-        $last = $first->endOfMonth()->startOfDay();
-        $days = collect(CarbonPeriod::create($first, $last))
-            ->filter(fn ($day): bool => $this->periods->covers($property->id, CommissionService::ChannelManager, CarbonImmutable::instance($day)))
-            ->count();
         $rooms = Room::query()->where('property_id', $property->id)->active()->count();
         $fee = $this->prices->monthlyFee($price, $rooms, $days, $first->daysInMonth);
 
-        if ($days === 0 || BigDecimal::of($fee)->isZero()) {
+        if (BigDecimal::of($fee)->isZero()) {
             return 0;
         }
 
@@ -105,7 +106,10 @@ class ChargeChannelManagerOnly
         return (int) $entry->wasRecentlyCreated;
     }
 
-    private function bookingShares(Property $property, ChannelManagerPrice $price, CarbonImmutable $first, CarbonImmutable $dueDate): int
+    /**
+     * @param  array<string, true>  $covered  The days of the month the property is charged for.
+     */
+    private function bookingShares(Property $property, ChannelManagerPrice $price, CarbonImmutable $first, CarbonImmutable $dueDate, array $covered): int
     {
         if (BigDecimal::of($price->booking_percent)->isZero()) {
             return 0;
@@ -119,14 +123,15 @@ class ChargeChannelManagerOnly
             ->with('units')
             ->whereRaw('(select max(departure_date) from reservation_units where reservation_units.reservation_id = reservations.id) between ? and ?', [$first->toDateString(), $first->endOfMonth()->toDateString()])
             ->get();
+        $payloads = $this->latestPayloads($reservations->modelKeys());
 
         foreach ($reservations as $reservation) {
             if ($reservation->units->every(fn (ReservationUnit $unit): bool => $unit->status === UnitStatus::Cancelled)
-                || ! $this->periods->covers($property->id, CommissionService::ChannelManager, $this->periods->chargeDate($reservation))) {
+                || ! isset($covered[$this->periods->chargeDate($reservation)->toDateString()])) {
                 continue;
             }
 
-            $payload = ChannelBookingRevision::query()->where('reservation_id', $reservation->id)->latest('id')->first()->payload ?? [];
+            $payload = $payloads[$reservation->id] ?? [];
             $amount = is_numeric($payload['amount'] ?? null) ? BigDecimal::of((string) $payload['amount']) : null;
 
             if ($amount === null || $amount->isZero() || ($payload['currency'] ?? $currency) !== $currency) {
@@ -153,5 +158,24 @@ class ChargeChannelManagerOnly
         }
 
         return $posted;
+    }
+
+    /**
+     * The newest message of each reservation's OTA booking, in one query.
+     *
+     * @param  array<int, int>  $reservationIds
+     * @return array<int, array<string, mixed>>
+     */
+    private function latestPayloads(array $reservationIds): array
+    {
+        if ($reservationIds === []) {
+            return [];
+        }
+
+        return ChannelBookingRevision::query()
+            ->whereIn('id', ChannelBookingRevision::query()->selectRaw('max(id)')->whereIn('reservation_id', $reservationIds)->groupBy('reservation_id'))
+            ->get(['reservation_id', 'payload'])
+            ->mapWithKeys(fn (ChannelBookingRevision $revision): array => [$revision->reservation_id => $revision->payload ?? []])
+            ->all();
     }
 }

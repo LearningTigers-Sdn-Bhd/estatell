@@ -62,27 +62,20 @@ class ChannelManagerPrices
     public function summary(Property $property): ChannelManagerOnlySummaryData
     {
         $today = today('Asia/Kuala_Lumpur')->toImmutable();
-        $price = $this->on($property, $today);
+        $own = $this->latest(ChannelManagerPrice::query()->where('property_id', $property->id), $today);
+        $price = $own ?? $this->latest(ChannelManagerPrice::query()->platform(), $today);
         $rooms = Room::query()->where('property_id', $property->id)->active()->count();
 
         return new ChannelManagerOnlySummaryData(
             product: $property->product,
             current: $price === null ? null : ChannelManagerPriceData::fromModel($price, CommissionRateStatus::Current),
-            isOwn: $this->hasOwn($property, $today),
+            isOwn: $own !== null,
             rooms: $rooms,
             extraRooms: $price === null ? 0 : $this->extraRooms($price, $rooms),
             monthlyFee: $price === null ? null : $this->monthlyFee($price, $rooms),
             currency: $property->loadMissing('settings')->settings->currency->getCurrencyCode(),
             ownPrices: $this->history($property),
         );
-    }
-
-    /**
-     * Whether the property has its own price on the date, rather than the platform default.
-     */
-    public function hasOwn(Property $property, CarbonImmutable $date): bool
-    {
-        return $this->latest(ChannelManagerPrice::query()->where('property_id', $property->id), $date) !== null;
     }
 
     /**
