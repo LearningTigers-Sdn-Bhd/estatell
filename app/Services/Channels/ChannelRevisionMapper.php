@@ -254,13 +254,16 @@ class ChannelRevisionMapper
     }
 
     /**
-     * The estatell channel for the OTA name in the revision, or the Other row with that name.
+     * The estatell channel for the OTA name in the revision, or the Other row. The provider sends the OTA's name or its
+     * code ("Booking.com" or "BookingCom"), so both are tried, ignoring case. The code also finds a renamed channel.
      */
     public function channel(string $otaName): OtaChannel
     {
-        $channel = OtaChannel::query()->where('is_other', false)->whereRaw('lower(name) = ?', [mb_strtolower($otaName)])->first();
+        $name = mb_strtolower(trim($otaName));
 
-        return $channel ?? OtaChannel::query()->where('is_other', true)->firstOrFail();
+        return OtaChannel::query()->where('is_other', false)->whereRaw('lower(name) = ?', [$name])->first()
+            ?? OtaChannel::query()->where('is_other', false)->whereRaw('lower(channex_code) = ?', [$name])->ordered()->first()
+            ?? OtaChannel::query()->where('is_other', true)->firstOrFail();
     }
 
     /**
