@@ -1,4 +1,4 @@
-import { ArrowUpRight, MapPin, Navigation } from 'lucide-react';
+import { ArrowUpRight, Car, MapPin, Navigation, Ruler } from 'lucide-react';
 import { GuestFrame } from '@/components/concierge/stay-menu';
 import { EmptyState } from '@/components/pms/empty-state';
 import { RoadDistanceCredit } from '@/components/pms/road-distance-credit';
@@ -61,7 +61,24 @@ export default function ConciergeNearby({
                                             />
                                         </span>
                                         {place.distance && (
-                                            <Badge variant="secondary">
+                                            <Badge
+                                                variant={
+                                                    place.byRoad
+                                                        ? 'secondary'
+                                                        : 'outline'
+                                                }
+                                            >
+                                                {place.byRoad ? (
+                                                    <Car
+                                                        data-icon="inline-start"
+                                                        aria-hidden
+                                                    />
+                                                ) : (
+                                                    <Ruler
+                                                        data-icon="inline-start"
+                                                        aria-hidden
+                                                    />
+                                                )}
                                                 {place.distance}
                                             </Badge>
                                         )}
