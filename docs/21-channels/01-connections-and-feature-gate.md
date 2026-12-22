@@ -125,11 +125,21 @@ Each channel except Other can have one logo. OTA booking sources use it in every
 
 ## Driver design
 
-- `ChannelManagerDriver` interface: `syncStructure`, `removeRatePlan`, `removeRoomType`, `pushRestrictions`, `pushAvailability`, `fetchRevisions`, `acknowledge`, plus the Channel API calls `adapter`, `testConnection(adapterCode, settings)`, `mappingDetails`, `createChannel`, `updateChannel`, `activate`, `deactivate`, `loadFutureReservations`.
+- `ChannelManagerDriver` interface: `syncStructure`, `removeRatePlan`, `removeRoomType`, `pushRestrictions`, `pushAvailability`, `fetchRevisions`, `acknowledge`, plus the Channel API calls `adapter`, `testConnection(adapterCode, settings)`, `connectionDetails(adapterCode, settings)`, `mappingDetails`, `createChannel`, `updateChannel`, `activate`, `deactivate`, `loadFutureReservations`.
 - `ChannelDriverManager` (a Laravel `Manager`) selects the driver per provider. `ChannexDriver` builds `adapter`, `syncStructure`, `removeRatePlan` and `removeRoomType`. Its other methods throw "Not built yet" until the commit that needs them.
 - Config lives in `config/services.php` under `channex`. The default base URL is staging; production is `https://app.channex.io/api/v1`.
 - The `channels` middleware alias (`EnsureChannelManagerIsActive`) returns 404 when the flag is off.
 - Channex pieces: `ChannexClient` (HTTP client, limiter, backoff; see [ARI sync](04-ari-sync.md#limits-and-failures)), `ChannexStructureMapper`, `ChannexAriPayloadBuilder`, `ChannexBookingMapper`, `ChannexChannelMapper`.
+
+## Contracts (Hotelbeds)
+
+Hotelbeds connects by login and contract, not by hotel ID. One connection takes one contract of one hotel.
+
+- `ChannelContractLoader` sends the username and password to `POST /channels/connection_details` and returns a `ChannelContractList`. It saves nothing.
+- Each `ChannelContract` holds the hotel name, the contract name and the three codes the connection needs: `hotel_code`, `contract_sequence` and `incoming_office_code`. The codes keep their type.
+- An empty login, a refused login, a login with no contracts and a busy Channel Manager each give the admin their own message. No message holds the password.
+- The Connect page does not use it yet.
+- To verify with a real login: how Channex answers a wrong password. Its docs do not show it, so any refusal counts as a refused login.
 
 ## Actions
 
