@@ -6,7 +6,9 @@ use App\Actions\Rates\DeleteMarketCalendar;
 use App\Actions\Rates\DeleteMarketDate;
 use App\Actions\Rates\SaveMarketCalendar;
 use App\Actions\Rates\SaveMarketDate;
+use App\Actions\Rates\SyncHolidayCalendars;
 use App\Data\Rates\MarketHistoryRowData;
+use App\Enums\HolidaySource;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Rates\MarketCalendarRequest;
 use App\Http\Requests\Rates\MarketDateRequest;
@@ -47,6 +49,23 @@ class MarketCalendarController extends Controller
             'entries' => MarketHistoryRowData::collect($history->paginate($filters['search'], $filters['kept_by']), PaginatedDataCollection::class),
             'filters' => $filters,
         ]);
+    }
+
+    /**
+     * Reads the holiday feeds now, instead of waiting for the daily sync.
+     */
+    public function sync(SyncHolidayCalendars $syncHolidayCalendars): RedirectResponse
+    {
+        $saved = $syncHolidayCalendars();
+
+        Inertia::flash('toast', match (true) {
+            $saved === 0 => ['type' => 'error', 'message' => __('The holidays could not be updated. The saved dates stay. Try again later.')],
+            // Each feed is read for this year and the next.
+            $saved < count(HolidaySource::cases()) * 2 => ['type' => 'warning', 'message' => __('Some holidays could not be updated. Their saved dates stay.')],
+            default => ['type' => 'success', 'message' => __('Holidays updated.')],
+        });
+
+        return back();
     }
 
     public function storeCalendar(MarketCalendarRequest $request, SaveMarketCalendar $saveMarketCalendar): RedirectResponse

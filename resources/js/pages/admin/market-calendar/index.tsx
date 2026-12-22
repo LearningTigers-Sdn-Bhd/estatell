@@ -5,12 +5,13 @@ import type { MarketCalendarProps } from '@/components/pms/market-calendar/marke
 import type { MarketRoutes } from '@/components/pms/market-calendar/market-routes';
 import { TabLinks, withTabCrumb } from '@/components/pms/tab-links';
 import { dashboard } from '@/routes/admin';
-import { index } from '@/routes/admin/market-calendar';
+import { index, sync } from '@/routes/admin/market-calendar';
 import calendars from '@/routes/admin/market-calendar/calendars';
 import dates from '@/routes/admin/market-calendar/dates';
 
 const routes: MarketRoutes = {
     index: (query) => index.url({ query }),
+    sync: () => sync.url(),
     saveCalendar: (id) => (id ? calendars.update(id) : calendars.store()),
     saveDate: (id) => (id ? dates.update(id) : dates.store()),
     destroyCalendar: (id) => calendars.destroy.form(id),

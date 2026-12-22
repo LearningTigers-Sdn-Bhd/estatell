@@ -176,6 +176,7 @@ Route::middleware(['auth', 'can:admin'])->prefix('admin')->name('admin.')->group
 
     Route::get('market-calendar', [MarketCalendarController::class, 'index'])->name('market-calendar.index');
     Route::get('market-calendar/history', [MarketCalendarController::class, 'history'])->name('market-calendar.history');
+    Route::post('market-calendar/sync', [MarketCalendarController::class, 'sync'])->middleware('support.2fa')->name('market-calendar.sync');
     Route::post('market-calendar/calendars', [MarketCalendarController::class, 'storeCalendar'])->middleware('support.2fa')->name('market-calendar.calendars.store');
     Route::put('market-calendar/calendars/{marketCalendar}', [MarketCalendarController::class, 'updateCalendar'])->whereNumber('marketCalendar')->middleware('support.2fa')->name('market-calendar.calendars.update');
     Route::delete('market-calendar/calendars/{marketCalendar}', [MarketCalendarController::class, 'destroyCalendar'])->whereNumber('marketCalendar')->middleware('support.2fa')->name('market-calendar.calendars.destroy');
