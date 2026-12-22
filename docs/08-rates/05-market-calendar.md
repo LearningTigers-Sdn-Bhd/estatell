@@ -6,6 +6,14 @@ Holidays and local events that move demand, on the rate calendar of every hotel 
 
 It is not an [event](../33-facilities/03-events-and-event-folios.md), which is a bill for people who are not staying.
 
+## Feature flag
+
+- The `MarketCalendar` feature (`market-calendar`) turns Holidays and events on per property. It is off for new properties. A platform admin turns it on in Admin › Property › Features. See [Feature flags](../01-platform/03-feature-flags.md).
+- Every property that existed on 2026-12-23 was turned on by migration, because the calendar was always on before the flag.
+- While it is off, the **Holidays and events** tab is hidden (shared prop `marketCalendarOn`), the hotel routes answer 404 (`market-calendar` middleware), the rate calendar shows no dates and the property gets no reminders.
+- Turning it off deletes nothing. The property's own calendars, dates and choices are back when it is on again.
+- The admin page and the daily sync do not depend on it.
+
 ## Data model
 
 ```

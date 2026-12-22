@@ -245,11 +245,19 @@ export default function RateCalendar({
     );
 }
 
-RateCalendar.layout = (props: { canManage: boolean }) => ({
+RateCalendar.layout = (props: {
+    canManage: boolean;
+    marketCalendarOn: boolean;
+}) => ({
     variant: 'fixed' as const,
     breadcrumbs: withTabCrumb(
         [{ title: 'Rate calendar', href: calendarRoute() }],
-        rateTabs(calendarRoute(), bulk(), props.canManage),
+        rateTabs(
+            calendarRoute(),
+            bulk(),
+            props.canManage,
+            props.marketCalendarOn,
+        ),
         'calendar',
     ),
 });

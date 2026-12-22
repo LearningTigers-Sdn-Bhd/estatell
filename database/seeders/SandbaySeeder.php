@@ -57,6 +57,7 @@ use App\Enums\StayType;
 use App\Enums\TaxRateType;
 use App\Enums\TransactionCategory;
 use App\Enums\UnitStatus;
+use App\Features\MarketCalendar;
 use App\Features\MykadReader;
 use App\Models\BookingSource;
 use App\Models\ChargeItem;
@@ -249,6 +250,7 @@ class SandbaySeeder extends Seeder
 
         app(GenerateDocumentPrefix::class)($property);
         app(SeedPropertyDefaults::class)($property, PropertyType::Resort, 'MY');
+        Feature::for($property)->activate(MarketCalendar::class);
         Feature::for($property)->activate(MykadReader::class);
         $property->settings()->update(['check_out_time' => '12:00']);
         $property->forceFill(['status' => PropertyStatus::Live, 'went_live_at' => now()])->save();

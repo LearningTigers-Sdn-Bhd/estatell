@@ -57,6 +57,7 @@ use App\Enums\PropertyStatus;
 use App\Enums\PropertyType;
 use App\Enums\SellUnit;
 use App\Enums\TransactionCategory;
+use App\Features\MarketCalendar;
 use App\Features\MykadReader;
 use App\Models\ArInvoice;
 use App\Models\BookingSource;
@@ -179,6 +180,7 @@ class BorenoSeeder extends Seeder
 
         app(GenerateDocumentPrefix::class)($property);
         app(SeedPropertyDefaults::class)($property, PropertyType::Hotel, 'MY');
+        Feature::for($property)->activate(MarketCalendar::class);
         Feature::for($property)->activate(MykadReader::class);
         $property->forceFill(['status' => PropertyStatus::Live, 'went_live_at' => now()])->save();
 

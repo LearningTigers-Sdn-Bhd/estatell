@@ -1,4 +1,4 @@
-import { Form, Head, Link, usePage } from '@inertiajs/react';
+import { Form, Head, Link, router, usePage } from '@inertiajs/react';
 import { TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import { EnumSelect } from '@/components/pms/enum-select';
@@ -76,7 +76,12 @@ export default function ViewAsShow({
 
             <div className="flex flex-1 items-start justify-center p-4 pt-12">
                 <Card className="w-full max-w-lg">
-                    <Form {...store.form(property.code)} className="contents">
+                    {/* Pages prefetched in an earlier session may have old features or another user's data. */}
+                    <Form
+                        {...store.form(property.code)}
+                        onSuccess={() => router.flushAll()}
+                        className="contents"
+                    >
                         {({ processing, errors }) => (
                             <>
                                 <CardHeader>

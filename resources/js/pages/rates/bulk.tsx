@@ -190,11 +190,11 @@ export default function RateBulkEdit({
     );
 }
 
-RateBulkEdit.layout = {
-    variant: 'fixed',
+RateBulkEdit.layout = (props: { marketCalendarOn: boolean }) => ({
+    variant: 'fixed' as const,
     breadcrumbs: withTabCrumb(
         [{ title: 'Rate calendar', href: calendar() }],
-        rateTabs(calendar(), bulk(), true),
+        rateTabs(calendar(), bulk(), true, props.marketCalendarOn),
         'bulk',
     ),
-};
+});
