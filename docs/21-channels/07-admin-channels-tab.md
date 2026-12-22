@@ -217,6 +217,7 @@ When staff change a room type, a rate plan or the room types a plan sells, the c
 
 - Rows: one per Channex rate plan and occupancy, highest occupancy first. Columns come from `rate_params`. Hostelworld shows **Type** instead of **Primary**.
 - **Primary** is one checkbox per OTA room and rate: ticking one clears the others of that group, and a group with none gets its highest occupancy.
+- **Hotelbeds** (`usesRates` is false): one row per room with **Hotelbeds room**, **Estatell room** and **Rate plan**. There is no guest count, Primary or Type. The mappings sheet of the Channel Manager page shows the room code alone and — for guests.
 - The page reads the OTA again on every visit and on **Fetch again**. An OTA that does not answer sends the admin back to the tab with the reason.
 - The unmatched rate warning is worked out in the browser from the chosen lines. **Ask owner for help** arrives with the owner help item.
 - Selects are pre-filled by matching names. The admin confirms every row.

@@ -28,7 +28,7 @@ class SaveChannelMapping
      * first and sent back, because the update replaces them all.
      *
      * `occupancy` is the OTA line's guest count. A plan sold per room takes any; a plan sold per person takes only a count it
-     * has.
+     * has. An OTA that maps a room as a whole (Hotelbeds) takes each room once, whatever the guest count.
      *
      * @param  list<array{rate_plan_mapping_id: int, occupancy: int, ota: string|null, is_primary?: bool, rate_type?: string|null}>  $lines
      */
@@ -65,6 +65,12 @@ class SaveChannelMapping
             return ChannelActionResult::failedForNow(__('The Channel Manager is busy or not reachable. Try again in a minute.'));
         } catch (ChannexRequestFailed) {
             return ChannelActionResult::failed(__('The Channel Manager did not describe :channel or its connection. Try again in a minute.', ['channel' => $connection->otaChannel->name]));
+        }
+
+        $mapsRooms = array_key_exists('room_id', $adapter['rate_params'] ?? []);
+
+        if ($mapsRooms && count(array_unique(array_column($mapped, 'ota'))) !== count($mapped)) {
+            return ChannelActionResult::failed(__('An OTA line is mapped twice. Reload the page and try again.'));
         }
 
         $resolved = [];
@@ -107,7 +113,9 @@ class SaveChannelMapping
         } catch (ChannexRetryLater) {
             return ChannelActionResult::failedForNow(__('The Channel Manager is busy or not reachable. Try again in a minute.'));
         } catch (ChannexRequestFailed) {
-            return ChannelActionResult::failed(__('The Channel Manager refused the mapping. Check that each OTA rate takes the occupancy you chose.'));
+            return ChannelActionResult::failed($mapsRooms
+                ? __('The Channel Manager refused the mapping. Fetch the rooms again, then check each one.')
+                : __('The Channel Manager refused the mapping. Check that each OTA rate takes the occupancy you chose.'));
         }
 
         DB::transaction(function () use ($connection, $resolved, $primaries, $usesPrimary): void {
@@ -143,7 +151,7 @@ class SaveChannelMapping
 
     /**
      * Carry over the `derived_option` (a price or stay rule set by hand at Channex) of a mapping that stays: the same
-     * plan on the same OTA room, rate and guest count. Channex replaces the whole mapping set, so it would be lost.
+     * plan on the same OTA room, rate and guest count, or on the same room where the OTA maps rooms. Channex replaces the whole mapping set, so it would be lost.
      *
      * @param  list<array{rate_plan_id: string, settings: array<string, mixed>}>  $entries
      * @param  list<array<string, mixed>>  $current
@@ -151,7 +159,7 @@ class SaveChannelMapping
      */
     private function keepRules(array $entries, array $current): array
     {
-        $key = fn (array $mapping): string => implode('|', [$mapping['rate_plan_id'] ?? '', $mapping['settings']['room_type_code'] ?? '', $mapping['settings']['rate_plan_code'] ?? '', $mapping['settings']['occupancy'] ?? '']);
+        $key = fn (array $mapping): string => implode('|', [$mapping['rate_plan_id'] ?? '', $mapping['settings']['room_id'] ?? '', $mapping['settings']['room_type_code'] ?? '', $mapping['settings']['rate_plan_code'] ?? '', $mapping['settings']['occupancy'] ?? '']);
         $rules = [];
 
         foreach ($current as $mapping) {

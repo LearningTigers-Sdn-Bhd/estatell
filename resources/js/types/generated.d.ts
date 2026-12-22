@@ -1008,6 +1008,7 @@ export type ChannelMapPageData = {
 connectionId: number,
 otaName: string,
 hotelId: string | null,
+usesRates: boolean,
 usesPrimary: boolean,
 usesType: boolean,
 pricingType: string,
