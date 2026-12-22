@@ -15,7 +15,7 @@ class ChannelContractSettings
     public const LOGIN = ['user', 'password'];
 
     /** @var list<string> */
-    private const ADAPTERS = ['Hotelbeds'];
+    public const ADAPTERS = ['Hotelbeds'];
 
     public static function isUsedBy(?string $adapterCode): bool
     {

@@ -267,6 +267,7 @@ The rest of the channel work. Docs: [Connections and feature gate](21-channels/0
 
 - [ ] `feat(channels): add the owner channels page and help requests` — `channel_help_requests`, `ChannelHelpReason`, `ChannelOwnerStatus`, Ask owner for help and Mark help resolved, `ChannelHelpRequested`, `channel.view` with a syncing migration, **Settings → Channels**, the OTA lists Channel column and intro, and the rate calendar line. No dashboard changes. Docs: [Owner Channels page](21-channels/08-channel-manager-pages.md).
 - [ ] `feat(channels): add dorm strategies` (WIP) — BedAsUnit first, then NativeDorm after the [dorm checks](21-channels/06-staging-verification.md#dorm-checks-wip). Docs: [Dorm strategies](21-channels/03-dorm-strategies.md).
+- [ ] `chore(channels): verify Hotelbeds with a real contract` — wait for a Hotelbeds login (Batik House). Check: the answer to a wrong password, the contracts and rooms, the price Hotelbeds gets for a plan sold per person and whether it is net or selling, who collects the payment on a booking, and the contract dates against the 500-day sync. Docs: [Contracts](21-channels/01-connections-and-feature-gate.md#contracts-hotelbeds), [OTA mapping](21-channels/02-mappings-and-capability.md#ota-mapping-channel-api).
 - [ ] `feat(channels): connect Airbnb` (later) — OAuth, listing mapping, many properties per connection.
 
 ### 25 Guest requests
@@ -907,6 +908,9 @@ Topics on hold. Each one needs a planning session and its docs before it gets co
 | `91179f9b` | feat(nearby): look up road distance with Geoapify                                    |
 | `f04165b9` | feat(nearby): refresh road distance when a location changes                          |
 | `6342c0c9` | feat(nearby): add command to fill in missing road distances                          |
+| `e8c0f31d` | feat(channels): read Hotelbeds contracts                                             |
+| `3943ff83` | feat(channels): connect Hotelbeds by contract                                        |
+| `a26c4b1c` | feat(channels): map Hotelbeds rooms                                                  |
 
 Smaller fixes and reverts are in `git log`.
 
@@ -1546,6 +1550,10 @@ Staff feedback: a 02:00 to 12:00 walk-in entered at 15:00 could not be booked, a
 - [x] `feat(channels): map OTA rooms and rates` — `channel_ota_mappings`, `mappingDetails` and `updateChannel`, `SaveChannelMapping`, the map page and the unmapped warning. A saved mapping makes the connection `Mapped`. Docs: [Mappings](21-channels/02-mappings-and-capability.md#ota-mapping-channel-api), [Admin Channels tab](21-channels/07-admin-channels-tab.md#connect-step-2-map).
 - [x] `feat(channels): activate, pause and disconnect OTAs` — `activate`, `deactivate`, `deleteChannel` and `loadFutureReservations`, `ActivateChannel`, `PauseChannel`, `DisconnectChannel`, `ImportFutureBookings`, and the OTAs card buttons and menu. Not done here: Ask owner for help and Mark help resolved (the owner help item). Docs: [Admin Channels tab](21-channels/07-admin-channels-tab.md#connect-step-3-activate).
 - [x] `feat(channels): attach the booker to OTA units` — `IngestChannelBooking` runs `AttachGuest` for the booker as primary on each new, added or replaced unit, so the Timeline bar has a name. Docs: [Booking ingestion](21-channels/05-booking-ingestion.md#flow).
+- [x] `feat(channels): read Hotelbeds contracts` — `connectionDetails` on the driver, `ChannelContractLoader`, `ChannelContract`. Docs: [Contracts](21-channels/01-connections-and-feature-gate.md#contracts-hotelbeds).
+- [x] `feat(channels): connect Hotelbeds by contract` — `ChannelContractSettings`, Get contracts and the contract select on the Connect page, `properties.channels.contracts`. Docs: [Connect with a contract](21-channels/07-admin-channels-tab.md#connect-with-a-contract-hotelbeds).
+- [x] `feat(channels): map Hotelbeds rooms` — one row per room on the map page, `room_id` only in the mapping. Docs: [Mappings](21-channels/02-mappings-and-capability.md#ota-mapping-channel-api).
+- [x] `feat(channels): offer Hotelbeds in the Connection list` — `ChannelAdapterCatalogue` adds the contract OTAs the provider's list leaves out. Docs: [Connections](21-channels/01-connections-and-feature-gate.md).
 
 ### 22 Reports
 
