@@ -34,7 +34,7 @@ class HolidayFeed
         try {
             $response = Http::baseUrl(rtrim((string) config('services.malaysia_holiday.base_url'), '/').'/')
                 ->acceptJson()
-                ->timeout(15)
+                ->timeout(5)
                 ->retry(2, 500, throw: false)
                 ->get($source->path(), ['year' => $year]);
         } catch (ConnectionException $exception) {

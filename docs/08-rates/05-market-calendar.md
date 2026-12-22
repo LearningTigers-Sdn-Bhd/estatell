@@ -47,6 +47,7 @@ A calendar without a `property_id` is shared: platform admins keep it for every 
 `market-calendar:sync` (`SyncHolidayCalendars`) runs daily at 05:00 Malaysian time for this year and the next. `HolidayFeed` reads the [Malaysia Holiday API](https://malaysia-holiday.dydxsoft.my/api/docs), which needs no key. `MALAYSIA_HOLIDAY_BASE_URL` changes the address.
 
 - Pages read only our tables, never the API.
+- An admin can run it at once with **Sync holidays** on the admin page, for example after the first deploy. A message says whether all, some or none of the holidays were updated.
 - A failed or empty answer keeps the saved dates. So does one with less than half of the dates saved for that year. One bad row refuses the whole answer. A failure is reported.
 - A date with the same name, days and states keeps its row. A moved holiday is a new row, and the old one is deleted.
 - `source_year` is the year the feed listed the date under, so each year replaces only its own dates.

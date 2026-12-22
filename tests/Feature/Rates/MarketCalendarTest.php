@@ -309,6 +309,40 @@ test('dates and calendars a feed fills cannot be changed by hand', function () {
         ->and(Activity::query()->count())->toBe($logged);
 });
 
+test('an admin syncs the holidays by hand and hears how it went', function (array $answers, string $toast, int $dates) {
+    fakeHolidayFeed($answers);
+
+    $this->actingAs(User::factory()->admin()->withTwoFactor()->create())
+        ->from(route('admin.market-calendar.index'))
+        ->post(route('admin.market-calendar.sync'))
+        ->assertRedirect(route('admin.market-calendar.index'))
+        ->assertInertiaFlash('toast.type', $toast);
+
+    expect(MarketDate::query()->count())->toBe($dates);
+})->with(function () {
+    $school = fn (int $year): array => [['name' => 'Cuti', 'start_date' => "{$year}-03-05", 'end_date' => "{$year}-03-13", 'state_codes' => ['KDH']]];
+    $public = fn (int $year): array => [publicHoliday('Hari Krismas', "{$year}-12-25")];
+    $thisYear = today('Asia/Kuala_Lumpur')->year;
+    $all = [];
+
+    foreach ([$thisYear, $thisYear + 1] as $year) {
+        $all += ["holidays {$year}" => $public($year), "school-holidays {$year}" => $school($year)];
+    }
+
+    return [
+        'everything' => [$all, 'success', 4],
+        'one feed down' => [["school-holidays {$thisYear}" => 500] + $all, 'warning', 3],
+        'nothing' => [[], 'error', 0],
+    ];
+});
+
+test('hotel staff cannot sync the holidays', function () {
+    fakeHolidayFeed([]);
+
+    $this->actingAs(User::factory()->owner()->create())->post(route('admin.market-calendar.sync'))->assertNotFound();
+    Http::assertNothingSent();
+});
+
 test('only platform admins manage the calendars', function () {
     $this->actingAs(User::factory()->owner()->create())
         ->get(route('admin.market-calendar.index'))

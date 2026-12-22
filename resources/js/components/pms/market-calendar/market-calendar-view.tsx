@@ -6,6 +6,7 @@ import {
     Ellipsis,
     Pencil,
     Plus,
+    RefreshCw,
     Trash2,
 } from 'lucide-react';
 import { useState } from 'react';
@@ -36,6 +37,7 @@ import {
     DropdownMenuItem,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { Spinner } from '@/components/ui/spinner';
 
 type MarketCalendar = App.Data.Rates.MarketCalendarData;
 type MarketDate = App.Data.Rates.MarketDateData;
@@ -91,6 +93,7 @@ export function MarketCalendarView({
     canManage?: boolean;
 }) {
     const [overlay, setOverlay] = useState<Overlay | null>(null);
+    const [syncing, setSyncing] = useState(false);
     const close = () => setOverlay(null);
     const takesDates = calendars.filter(
         (calendar) => canManage && calendar.takesDates,
@@ -101,6 +104,18 @@ export function MarketCalendarView({
         ) ?? (takesDates.length === 1 ? takesDates[0] : undefined);
     const allStates = stateOptions.map((option) => option.value);
     const hasFilters = Object.values(filters).some((value) => value !== '');
+
+    const syncHolidays = (url: string) =>
+        router.post(
+            url,
+            {},
+            {
+                preserveScroll: true,
+                preserveState: true,
+                onStart: () => setSyncing(true),
+                onFinish: () => setSyncing(false),
+            },
+        );
 
     const addDate = () => setOverlay({ kind: 'date', date: null });
 
@@ -266,6 +281,23 @@ export function MarketCalendarView({
                     actions={
                         canManage && (
                             <div className="flex flex-wrap gap-2">
+                                {routes.sync && (
+                                    <Button
+                                        variant="outline"
+                                        disabled={syncing}
+                                        onClick={() =>
+                                            routes.sync &&
+                                            syncHolidays(routes.sync())
+                                        }
+                                    >
+                                        {syncing ? (
+                                            <Spinner data-icon="inline-start" />
+                                        ) : (
+                                            <RefreshCw data-icon="inline-start" />
+                                        )}
+                                        Sync holidays
+                                    </Button>
+                                )}
                                 <Button
                                     variant="outline"
                                     onClick={() =>

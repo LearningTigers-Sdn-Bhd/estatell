@@ -15,6 +15,8 @@ export type MarketRoutes = {
     /** Adds without an id, and changes the one with the id otherwise. */
     saveCalendar: (id?: number) => SubmitRoute;
     saveDate: (id?: number) => SubmitRoute;
+    /** Reads the holiday feeds now. Only admins have this. */
+    sync?: () => string;
     /** Shows or hides a shared calendar. Only a property has this choice. */
     showCalendar?: (id: number) => string;
     destroyCalendar: (id: number) => DeleteForm;
