@@ -153,6 +153,8 @@ Send the guest's address in the `X-Guest-IP` header. The answer holds `token`, `
 
 The booking token is the hold's token, so a Confirmed hold opens its booking. Any other hold, or another client's, answers 404 `booking_not_found`. These endpoints do not check the property's reach, because a booking made before the flag went off still works.
 
+`GET bookings/{token}` sends the saved `cancellation_terms`: `charge_mode`, `applies_to`, `free_until_days`, `steps`, `text_en` and `text_ms`, with the same meaning as in an offer. It is null when the booking saved none. `charge_mode` is `free` when cancelling costs nothing, and `applies_to` says what a step's `percent` is of, such as `first_night` or `whole_stay`.
+
 | Refusal             | Meaning                                                                                             |
 | ------------------- | --------------------------------------------------------------------------------------------------- |
 | `already_cancelled` | No room is left to cancel                                                                           |

@@ -49,6 +49,7 @@ Planned on 2026-12-21. The booking API's part of the microsite's `boutique-hotel
 - [x] `feat(booking-engine): place a party across the chosen rooms` — `POST properties/{code}/placement`. Rooms that cannot be booked yet come back with `blocked` instead of a refusal, so a guest can reach a rate's minimum rooms. Docs: [Party placement](29-booking-engine/02-api.md#party-placement).
 - [x] `feat(booking-engine): send the room limit and adult age` — `rooms_allowed` in the placement answer, never more than the adults, and `adults_from_age` in the property content. Docs: [Party placement](29-booking-engine/02-api.md#party-placement).
 - [x] `feat(booking-engine): send nearby place distances` — `distance_text` and `distance_kind` on each nearby place, from `PlaceDistance`. Docs: [Road distance](29-booking-engine/06-content-registries.md#road-distance).
+- [x] `feat(booking-engine): send the terms a cancellation timeline needs` — `charge_mode` and `applies_to` on a booking's saved `cancellation_terms`, so the microsite's Manage booking page can show the timeline. Its own branch, `feat/booking-cancellation-terms`; it can ship before or after the microsite. Docs: [Manage booking](29-booking-engine/02-api.md#manage-booking).
 
 ### Channel logos
 

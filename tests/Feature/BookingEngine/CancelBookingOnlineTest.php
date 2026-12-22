@@ -231,11 +231,25 @@ test('a guest reads their booking with its terms and refund', function () {
             'currency' => 'MYR',
             'amount_paid' => '200.00',
             'refund' => ['status' => 'pending', 'amount' => '200.00'],
-            'cancellation_terms' => ['free_until_days' => 3, 'steps' => [
+            'cancellation_terms' => ['charge_mode' => 'percentage', 'applies_to' => 'whole_stay', 'free_until_days' => 3, 'steps' => [
                 ['days_before' => 3, 'amount' => null, 'percent' => '0.00'],
                 ['days_before' => 0, 'amount' => null, 'percent' => '50.00'],
             ]],
         ]);
+});
+
+test('a guest reads the terms they booked with after the policy changes', function () {
+    $booking = cancellableBooking();
+    RoomRevenuePolicy::query()
+        ->where('property_id', $booking['property']->id)
+        ->where('code', SystemTransactionCode::CancellationRevenue)
+        ->sole()
+        ->update(['charge_mode' => 'free', 'percent' => null, 'percent_basis' => null, 'applies_to' => 'first_night']);
+
+    bookingApiGet('bookings/'.$booking['hold']->token)
+        ->assertOk()
+        ->assertJsonPath('cancellation_terms.charge_mode', 'percentage')
+        ->assertJsonPath('cancellation_terms.applies_to', 'whole_stay');
 });
 
 test('another client, an unconfirmed hold and a missing token find nothing', function () {
