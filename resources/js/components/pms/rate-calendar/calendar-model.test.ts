@@ -3,6 +3,7 @@ import {
     buildRows,
     cellFlags,
     fitMarkers,
+    layoutMarketDates,
     formatAmount,
     activePreset,
     addDays,
@@ -344,4 +345,123 @@ test('availability is indexed by date', () => {
     const type = { ...roomTypes[0], availability: [night('2026-10-05', 4, 1)] };
 
     expect(indexAvailability(type).get('2026-10-05')?.open).toBe(3);
+});
+
+const holidayRange = ['2026-12-24', '2026-12-25', '2026-12-26', '2026-12-27'];
+const marketDate = (name: string, startsOn: string, endsOn = startsOn) =>
+    ({
+        name,
+        startsOn,
+        endsOn,
+        calendarId: 1,
+    }) as App.Data.Rates.MarketDateData;
+
+test('one bar covers the days of a date, with the shorter date above it', () => {
+    const { bars, more, lanes } = layoutMarketDates(
+        [
+            marketDate('School break', '2026-12-05', '2026-12-31'),
+            marketDate('Christmas', '2026-12-25'),
+            marketDate('Fair', '2026-12-26', '2026-12-27'),
+            marketDate('New year', '2027-01-01'),
+        ],
+        holidayRange,
+    );
+
+    expect(lanes).toBe(2);
+    expect(more).toEqual([]);
+    expect(
+        bars.map((bar) => [
+            bar.marketDate.name,
+            bar.lane,
+            bar.start,
+            bar.span,
+            bar.before,
+            bar.after,
+        ]),
+    ).toEqual([
+        ['Christmas', 0, 1, 1, false, false],
+        ['Fair', 0, 2, 2, false, false],
+        ['School break', 1, 0, 4, true, true],
+    ]);
+});
+
+test('different categories have separate tracks even on different days', () => {
+    const holiday = {
+        ...marketDate('Christmas', holidayRange[1]),
+        calendarId: 2,
+        source: 'malaysia_public_holidays' as const,
+    };
+    const fair = { ...marketDate('Fair', holidayRange[2]), source: null };
+    const { bars } = layoutMarketDates([holiday, fair], holidayRange);
+    expect(bars.map((bar) => bar.lane)).toEqual([0, 1]);
+});
+
+test('manual events use their own calendar rows and reuse a row on separate days', () => {
+    const { bars } = layoutMarketDates(
+        [
+            {
+                ...marketDate('Fair', holidayRange[0]),
+                calendarId: 10,
+                source: null,
+            },
+            {
+                ...marketDate('Conference', holidayRange[1]),
+                calendarId: 11,
+                source: null,
+            },
+            {
+                ...marketDate('Festival', holidayRange[2]),
+                calendarId: 10,
+                source: null,
+            },
+        ],
+        holidayRange,
+    );
+    expect(bars.map((bar) => bar.lane)).toEqual([0, 1, 0]);
+});
+
+test('tracks share space before any dates are hidden', () => {
+    const events = Array.from({ length: 5 }, (_, i) => ({
+        ...marketDate(String(i), holidayRange[0]),
+        source: null,
+    }));
+    const holiday = {
+        ...marketDate('Christmas', holidayRange[1]),
+        calendarId: 2,
+        source: 'malaysia_public_holidays' as const,
+    };
+    const { bars, lanes, more } = layoutMarketDates(
+        [...events, holiday],
+        holidayRange,
+    );
+    expect(lanes).toBe(5);
+    expect(bars).toHaveLength(6);
+    expect(more).toEqual([]);
+});
+
+test('dates past the last line are counted by day', () => {
+    const { bars, more, lanes } = layoutMarketDates(
+        ['A', 'B', 'C', 'D', 'E', 'F'].map((name) =>
+            marketDate(name, '2026-12-25', '2026-12-26'),
+        ),
+        holidayRange,
+    );
+
+    expect(lanes).toBe(5);
+    expect(bars.map((bar) => bar.marketDate.name)).toEqual([
+        'A',
+        'B',
+        'C',
+        'D',
+    ]);
+    expect(
+        more.map(({ index, dates }) => [index, dates.map((item) => item.name)]),
+    ).toEqual([
+        [1, ['E', 'F']],
+        [2, ['E', 'F']],
+    ]);
+});
+
+test('no holidays or events take no lines', () => {
+    expect(layoutMarketDates([], holidayRange).lanes).toBe(0);
 });

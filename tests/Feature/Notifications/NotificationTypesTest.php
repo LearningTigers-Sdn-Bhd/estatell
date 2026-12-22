@@ -66,6 +66,7 @@ test('notification types define their delivery rules', function (
     'OTA booking not matched' => [NotificationType::ChannelBookingNotMatched, ['database'], ['mail' => false, 'database' => true], 'reservations.manage'],
     'OTA cancellation not applied' => [NotificationType::ChannelCancellationNotApplied, ['database'], ['mail' => false, 'database' => true], 'reservations.manage'],
     'AI key failing' => [NotificationType::AiKeyFailing, ['database'], ['mail' => false, 'database' => true], 'settings.manage'],
+    'local event coming' => [NotificationType::LocalEventComing, ['database'], ['mail' => false, 'database' => true], 'rates.manage'],
     'e-invoice rejected' => [NotificationType::EInvoiceRejected, ['database'], ['mail' => false, 'database' => true], 'einvoice.manage'],
     'accounting sync failed' => [NotificationType::AccountingSyncFailed, ['database'], ['mail' => false, 'database' => true], 'settings.manage'],
     'door key failed' => [NotificationType::DoorKeyFailed, ['database'], ['mail' => false, 'database' => true], 'front-desk.check-in'],
@@ -114,6 +115,7 @@ test('notification enums expose labelled options', function () {
         ['value' => 'dorm_strategy_changed', 'label' => 'Dorm strategy changed'],
         ['value' => 'nearby_place_removed', 'label' => 'Nearby place removed'],
         ['value' => 'email_health_warning', 'label' => 'Guest emails need a look'],
+        ['value' => 'local_event_coming', 'label' => 'Upcoming local event'],
     ]);
 });
 

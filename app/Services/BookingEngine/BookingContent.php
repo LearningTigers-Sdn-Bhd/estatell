@@ -3,6 +3,7 @@
 namespace App\Services\BookingEngine;
 
 use App\Enums\SystemTransactionCode;
+use App\Models\NearbyPlace;
 use App\Models\Property;
 use App\Models\RatePlan;
 use App\Models\RoomType;
@@ -14,16 +15,22 @@ use Illuminate\Database\Eloquent\Collection;
  */
 class BookingContent
 {
+    public function __construct(private NearbyPlaceSuggestions $nearby) {}
+
+    /**
+     * The active nearby places come with their distance from the property, when it has a location.
+     */
     public function property(Property $property): Property
     {
-        return $property->load([
+        $property->load([
             'settings',
             'bookingSite',
             'media',
             'amenities' => fn ($amenities) => $amenities->with('category')->orderBy('position'),
-            'nearbyPlaces' => fn ($places) => $places->wherePivot('active', true),
             'roomRevenuePolicies' => fn ($policies) => $policies->whereIn('code', [SystemTransactionCode::CancellationRevenue->value, SystemTransactionCode::NoShowRevenue->value]),
         ]);
+
+        return $property->setRelation('nearbyPlaces', $this->nearby->ownPlaces($property)->filter(fn (NearbyPlace $place): bool => (bool) $place->pivot->active)->values());
     }
 
     /**

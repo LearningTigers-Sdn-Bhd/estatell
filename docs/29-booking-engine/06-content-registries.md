@@ -95,11 +95,12 @@ Read name and coordinates from the link
 - A changed property location clears the saved distances first, so guests never see one from the old location. A late result for the old location is ignored. The new lookups start 2 places a second, like the command below.
 - A place's coordinates never change after it is added, so a place needs no refresh.
 - `php artisan nearby-places:fill-road-distances` fills in the places properties already have. Run it once after the release. It queues 2 places a second and at most 1,200 a run, because a close place takes two requests. That is under the free limits of 5 a second and 3,000 a day. It is safe to run again: it only takes places with no road distance, and a place that already waits in the queue is not queued twice (`SaveRoadDistanceJob` is unique for a property and place until it starts).
+- The booking API sends the same text as `distance_text` on each nearby place, with `distance_kind` (`walk`, `road` or `straight_line`). Both are null when the property has no location. A client that shows a `walk` or `road` distance shows the credit line too.
 - Tests fake Geoapify. No test calls the real service.
 - **Walking (added 2026-12-21).** A place within 2 km in a straight line also gets `walk_minutes`, from a second request with `mode=walk`. Farther places cost no second request. A place with a path but no road can have a walking time only. Grand Eastern Hotel to ITCC gave 54 minutes, the same as Google Maps.
 - A walk of 20 minutes or less replaces the road distance for guests: "About 9 min walk". The staff table shows the km, with outline badges below: "By road" or "Straight line", then "9 min walk" for a short walk. A longer walk is not offered, because we cannot tell whether it is pleasant, lit or has a pavement.
 - Badge icons (`DistanceBadge`): footprints for a walk, a car for a road distance and a ruler for a straight line. Staff badges are all outlined; for guests only the straight line is.
-- Left out: drive times, a manual override, the typed distances in Getting here, and distances on the booking microsite.
+- Left out: drive times, a manual override and the typed distances in Getting here.
 
 **Why Geoapify.** The free plan allows commercial use and gives 3,000 credits a day; a short route costs 1 credit. Google Routes does not allow distance results to be stored, so it would need repeated lookups. Our own OSRM server is more upkeep than this needs.
 
@@ -153,14 +154,22 @@ The fingerprint is the normalized name and rounded coordinates, so the same plac
 
 `properties` gains `latitude`, `longitude` and `google_maps_url`, set by pasting a Maps link on the [property profile](../02-property/01-properties.md#profile) (changed 2026-12-12 07:34 GMT+8). Booking website › General shows a line that links there. The link is read when it changes; removing it clears the coordinates. The checklist has a **Location set** row, and a site cannot be published without it.
 
-| Item             | Plan                                                                                                |
-| ---------------- | --------------------------------------------------------------------------------------------------- |
-| Map              | Google's Maps Embed API, lazy-loaded. Free with no usage limit, but needs a key and billing account |
-| Key              | Kept in the microsite, and restricted to `booking.estatell.com`                                     |
-| Place search box | Left out, to avoid per-use Places fees                                                              |
-| API only mode    | The API returns the same data, and the owner's developer shows the map                              |
+**Map changed on 2026-12-21**, from Google's Maps Embed API to OpenStreetMap data. Google's embed cannot show our numbered places. **Planned**, in the microsite's `boutique-hotel` template first.
 
-Source: [Maps Embed API usage and billing](https://developers.google.com/maps/documentation/embed/usage-and-billing).
+| Item             | Plan                                                                                                            |
+| ---------------- | --------------------------------------------------------------------------------------------------------------- |
+| Map              | MapLibre (`maplibre-gl`) in the microsite, with numbered pins for the property's nearby places                  |
+| Map tiles        | OpenFreeMap's public server: free, commercial use allowed, no key and no request limit                          |
+| Loading          | Only when the guest opens the map, and never on the payment page                                                |
+| Credit           | "OpenFreeMap © OpenMapTiles Data from OpenStreetMap", on the map                                                |
+| No guarantee     | OpenFreeMap has no uptime guarantee and can stop without notice. An "Open in Google Maps" link always shows     |
+| If it stops      | Change to Geoapify's tiles: 4 tiles use 1 credit of its 3,000 free a day, shared with the road distance lookups |
+| Place search box | Left out, to avoid per-use Places fees                                                                          |
+| API only mode    | The API returns the same data, and the owner's developer shows the map                                          |
+
+**Why not OpenStreetMap's own tiles.** They have no guarantee, and its policy warns that access for commercial services can be withdrawn at any point.
+
+Sources, read 2026-12-21: [OpenFreeMap](https://openfreemap.org/), [OpenFreeMap terms](https://openfreemap.org/tos/), [OpenStreetMap tile policy](https://operations.osmfoundation.org/policies/tiles/), [Geoapify credits](https://www.geoapify.com/pricing-details).
 
 ## Property photos
 

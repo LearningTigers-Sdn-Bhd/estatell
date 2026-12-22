@@ -391,3 +391,113 @@ export function occupancyOn(roomTypes: RoomType[], date: string): OccupancyDay {
         percent: units === 0 ? 0 : Math.round((sold / units) * 100),
     };
 }
+
+/** The most lines the holidays and events take. When more dates overlap, the last line counts the rest. */
+export const MAX_MARKET_LANES = 5;
+
+export type MarketBar = {
+    marketDate: App.Data.Rates.MarketDateData;
+    /** The line it is on, from the top. */
+    lane: number;
+    /** The index of its first date in the range, and how many dates of the range it covers. */
+    start: number;
+    span: number;
+    /** Whether it goes on before or after the range. */
+    before: boolean;
+    after: boolean;
+};
+
+/**
+ * Places the holidays and events on lines, so none overlap. The shortest go first, so a public holiday sits above the
+ * school break it falls in. The ones that do not fit are listed by date in `more`.
+ */
+export function layoutMarketDates(
+    marketDates: App.Data.Rates.MarketDateData[],
+    dates: string[],
+): {
+    bars: MarketBar[];
+    more: { index: number; dates: App.Data.Rates.MarketDateData[] }[];
+    lanes: number;
+} {
+    // Keep categories on separate tracks unless that would hide dates.
+    const grouped = placeMarketDates(marketDates, dates, true);
+    return grouped.lanes <= MAX_MARKET_LANES
+        ? grouped
+        : placeMarketDates(marketDates, dates, false);
+}
+
+function placeMarketDates(
+    marketDates: App.Data.Rates.MarketDateData[],
+    dates: string[],
+    separate: boolean,
+) {
+    const length = (marketDate: App.Data.Rates.MarketDateData) =>
+        Date.parse(marketDate.endsOn) - Date.parse(marketDate.startsOn);
+    const placed: MarketBar[] = [];
+
+    [...marketDates]
+        .sort((a, b) => length(a) - length(b))
+        .forEach((marketDate) => {
+            const covered = dates.flatMap((date, index) =>
+                marketDate.startsOn <= date && marketDate.endsOn >= date
+                    ? [index]
+                    : [],
+            );
+
+            if (covered.length === 0) {
+                return;
+            }
+
+            const start = covered[0];
+            const span = covered.length;
+            const taken = new Set(
+                placed
+                    .filter(
+                        (bar) =>
+                            (separate &&
+                                bar.marketDate.calendarId !==
+                                    marketDate.calendarId) ||
+                            (bar.start < start + span &&
+                                start < bar.start + bar.span),
+                    )
+                    .map((bar) => bar.lane),
+            );
+            let lane = 0;
+
+            while (taken.has(lane)) {
+                lane++;
+            }
+
+            placed.push({
+                marketDate,
+                lane,
+                start,
+                span,
+                before: marketDate.startsOn < dates[start],
+                after: marketDate.endsOn > dates[start + span - 1],
+            });
+        });
+
+    const needed = Math.max(0, ...placed.map((bar) => bar.lane + 1));
+
+    if (separate || needed <= MAX_MARKET_LANES) {
+        return { bars: placed, more: [], lanes: needed };
+    }
+
+    const lastLane = MAX_MARKET_LANES - 1;
+    const hidden = placed.filter((bar) => bar.lane >= lastLane);
+
+    return {
+        bars: placed.filter((bar) => bar.lane < lastLane),
+        more: dates.flatMap((_, index) => {
+            const here = hidden.filter(
+                (bar) => bar.start <= index && index < bar.start + bar.span,
+            );
+
+            return here.length > 0
+                ? [{ index, dates: here.map((bar) => bar.marketDate) }]
+                : [];
+        }),
+        lanes: MAX_MARKET_LANES,
+    };
+}

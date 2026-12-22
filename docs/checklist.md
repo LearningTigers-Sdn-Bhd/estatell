@@ -39,6 +39,18 @@ Planned on 2026-12-21. Guests see the driving distance to a nearby place in plac
 - [x] `feat(nearby): show walking time for a short walk` — a walk of 20 minutes or less replaces the road distance for guests; staff see both. Needs: the walking time.
 - [ ] Release: set the key on the server, deploy, restart Horizon, then run `php artisan nearby-places:fill-road-distances`.
 
+### Boutique hotel template
+
+Planned on 2026-12-21. The booking API's part of the microsite's `boutique-hotel` template, where a guest enters the whole party once and then adds rooms. One branch, `feat/boutique-booking-api`; merge the items together, and deploy before the microsite branch `feat/boutique-hotel-template`. The template's own items are in that repo's `docs/checklist.md`. Docs: [Party placement](29-booking-engine/02-api.md#party-placement).
+
+- [x] `docs(booking-engine): plan the boutique hotel booking API` — the decisions, the map choice and these items.
+- [x] `fix(booking-engine): check rooms per booking before payment` — `pricing` and a hold refuse a rate whose `min_rooms` or `max_rooms` does not allow the booking, in `BookingBasket`. `AddUnit` still checks when the paid hold becomes a booking. Docs: [Create a hold](29-booking-engine/03-checkout-and-hold.md#create-a-hold).
+- [x] `fix(booking-engine): count over-age children as adults in room fit` — `BookingOffers` checks the room's limits with `GuestAges`, as the price already does. It affects every live site, so tell the live hotels before the deploy. Docs: [Child ages](29-booking-engine/02-api.md#child-ages).
+- [x] `feat(booking-engine): place a party across the chosen rooms` — `POST properties/{code}/placement`. Rooms that cannot be booked yet come back with `blocked` instead of a refusal, so a guest can reach a rate's minimum rooms. Docs: [Party placement](29-booking-engine/02-api.md#party-placement).
+- [x] `feat(booking-engine): send the room limit and adult age` — `rooms_allowed` in the placement answer, never more than the adults, and `adults_from_age` in the property content. Docs: [Party placement](29-booking-engine/02-api.md#party-placement).
+- [x] `feat(booking-engine): send nearby place distances` — `distance_text` and `distance_kind` on each nearby place, from `PlaceDistance`. Docs: [Road distance](29-booking-engine/06-content-registries.md#road-distance).
+- [x] `feat(booking-engine): send the terms a cancellation timeline needs` — `charge_mode` and `applies_to` on a booking's saved `cancellation_terms`, so the microsite's Manage booking page can show the timeline. Its own branch, `feat/booking-cancellation-terms`; it can ship before or after the microsite. Docs: [Manage booking](29-booking-engine/02-api.md#manage-booking).
+
 ### Channel logos
 
 Planned on 2026-12-21. A platform admin uploads one logo per OTA channel, and OTA booking sources use it unless the property chooses its own badge. One branch, `feat/channel-logos`; merge the items together. Docs: [Channel logo](21-channels/01-connections-and-feature-gate.md#channel-logo), [Booking source badge](12-reservations/11-booking-sources.md#channel-logo).
@@ -1116,6 +1128,7 @@ In-app notifications planned on 2026-12-03, one branch `feat/in-app-notification
 - [x] `feat(rates): bulk edit rates and restrictions` — a full page with a plan picker that reuses the pricing form and adds the restriction fields, behind `rates.manage`. Needs: the date editor. Docs: [Daily rates and restrictions](08-rates/02-daily-rates-and-restrictions.md#pricing-form).
 - [x] `feat(rates): show package prices and inclusions in the rate calendar` — stay price on package dates, "No arrival" weekdays, inclusions on the plan row. Needs: package prices, inclusions. Docs: [Daily rates and restrictions](08-rates/02-daily-rates-and-restrictions.md#the-rate-calendar).
 - [x] `feat(rates): add day use rate plans` — `PricingBasis::DayUse`, the plan columns and CHECKs, `rate_hour_prices`, Hours sold and Sold between on Details, hour rows and Auto on the Pricing tab, the calendar cell, DAY_USE seeded and back-filled, the Room revenue Day use tab with `UpdateDayUseTaxes`, the channel refusal. Docs: [Rate plans](08-rates/01-rate-plans.md#day-use-plans), [Day use prices](08-rates/02-daily-rates-and-restrictions.md#day-use-prices), [Room revenue](06-catalogues/06-room-revenue.md#day-use-tab).
+- [x] `feat(rates): add the market calendar` — Malaysian public and school holidays from a daily feed, calendars and local events kept by admins, a row on the rate calendar, in-app reminders 60 and 14 days before a local event, a switch for each hotel to show or hide a shared calendar, and dates and calendars a hotel keeps for itself. Docs: [Market calendar](08-rates/05-market-calendar.md).
 
 ### 09 Packages and 10 Availability
 

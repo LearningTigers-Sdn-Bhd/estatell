@@ -2,6 +2,7 @@
 
 namespace App\Services\Rates;
 
+use App\Data\Rates\MarketDateData;
 use App\Data\Rates\RateCalendarAvailabilityData;
 use App\Data\Rates\RateCalendarCellData;
 use App\Data\Rates\RateCalendarData;
@@ -11,6 +12,7 @@ use App\Data\Rates\RateCalendarRoomTypeData;
 use App\Data\Rates\RatePlanSavedPricesData;
 use App\Enums\PricingBasis;
 use App\Enums\Weekday;
+use App\Models\MarketDate;
 use App\Models\PackagePrice;
 use App\Models\Property;
 use App\Models\Rate;
@@ -53,6 +55,7 @@ class RateCalendarService
             dates: $this->datesOf($start, $end),
             roomTypes: array_values($groups->all()),
             ending: $this->ending($plans, $roomTypes, $today),
+            marketDates: $this->marketDates($property, $start, $end),
         );
     }
 
@@ -238,6 +241,21 @@ class RateCalendarService
         $night = NightPrice::of($date, Money::of($amount, $currency), $zero, $zero);
 
         return (string) $this->resolver->resolve($night, $plan, 1)->total()->getAmount();
+    }
+
+    /**
+     * @return list<MarketDateData>
+     */
+    private function marketDates(Property $property, CarbonInterface $start, CarbonInterface $end): array
+    {
+        return array_values(MarketDate::query()
+            ->overlapping($start, $end)
+            ->shownTo($property)
+            ->with(['calendar', 'states'])
+            ->orderBy('starts_on')->orderBy('name')->orderBy('id')
+            ->get()
+            ->map(fn (MarketDate $date): MarketDateData => MarketDateData::fromModel($date))
+            ->all());
     }
 
     /**

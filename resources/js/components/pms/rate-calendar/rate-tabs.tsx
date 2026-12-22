@@ -1,14 +1,18 @@
 import type { InertiaLinkProps } from '@inertiajs/react';
-import { CalendarRange, ListChecks } from 'lucide-react';
+import { CalendarRange, ListChecks, PartyPopper } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { cn } from '@/lib/utils';
 import { TabLinks } from '@/components/pms/tab-links';
 import type { TabLink } from '@/components/pms/tab-links';
+import { index as marketCalendar } from '@/routes/rates/market-calendar';
 
 type Href = NonNullable<InertiaLinkProps['href']>;
 
-/** The Calendar and Bulk edit tabs, for the tab bar and the breadcrumbs. */
-export function rateTabs(calendarHref: Href, bulkHref: Href): TabLink[] {
+/** The tabs of the rates pages, for the tab bar and the breadcrumbs. Bulk edit is left out for staff who cannot use it. */
+export function rateTabs(
+    calendarHref: Href,
+    bulkHref: Href,
+    canManage: boolean,
+): TabLink[] {
     return [
         {
             value: 'calendar',
@@ -16,19 +20,26 @@ export function rateTabs(calendarHref: Href, bulkHref: Href): TabLink[] {
             icon: CalendarRange,
             href: calendarHref,
         },
+        ...(canManage
+            ? [
+                  {
+                      value: 'bulk',
+                      label: 'Bulk edit',
+                      icon: ListChecks,
+                      href: bulkHref,
+                  },
+              ]
+            : []),
         {
-            value: 'bulk',
-            label: 'Bulk edit',
-            icon: ListChecks,
-            href: bulkHref,
+            value: 'market-calendar',
+            label: 'Holidays and events',
+            icon: PartyPopper,
+            href: marketCalendar(),
         },
     ];
 }
 
-/**
- * The tabs of the rates pages: the calendar and bulk edit, each with its own URL. Staff who cannot manage rates
- * have no bulk edit, so they see no tabs.
- */
+/** The tabs of the rates pages: the calendar, bulk edit, and holidays and events, each with its own URL. */
 export function RateTabs({
     activeTab,
     calendarHref,
@@ -38,26 +49,18 @@ export function RateTabs({
     contentClassName,
     children,
 }: {
-    activeTab: 'calendar' | 'bulk';
+    activeTab: 'calendar' | 'bulk' | 'market-calendar';
     calendarHref: Href;
     bulkHref: Href;
     canManage: boolean;
     className?: string;
-    /** Classes for the content under the tabs. Staff with no tabs get them on the wrapper too. */
+    /** Classes for the content under the tabs. */
     contentClassName?: string;
     children: ReactNode;
 }) {
-    if (!canManage) {
-        return (
-            <div className={cn(className, contentClassName)}>{children}</div>
-        );
-    }
-
-    const tabs = rateTabs(calendarHref, bulkHref);
-
     return (
         <TabLinks
-            tabs={tabs}
+            tabs={rateTabs(calendarHref, bulkHref, canManage)}
             activeTab={activeTab}
             panelWidth="full"
             panelClassName={contentClassName}
