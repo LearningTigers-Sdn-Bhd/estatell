@@ -42,6 +42,7 @@ enum NotificationType: string
     case DormStrategyChanged = 'dorm_strategy_changed';
     case NearbyPlaceRemoved = 'nearby_place_removed';
     case EmailHealthWarning = 'email_health_warning';
+    case LocalEventComing = 'local_event_coming';
 
     public function label(): string
     {
@@ -80,6 +81,7 @@ enum NotificationType: string
             self::AiThreadEscalated => __('Chat handed over'),
             self::AiCapNearlyReached => __('AI assistant near its monthly cap'),
             self::EmailHealthWarning => __('Guest emails need a look'),
+            self::LocalEventComing => __('Upcoming local event'),
             self::AiKeyFailing => __('AI key stopped working'),
             self::EInvoiceRejected => __('e-Invoice rejected by LHDN'),
             self::AccountingSyncFailed => __('Daily accounting sync failed'),
@@ -112,7 +114,7 @@ enum NotificationType: string
             self::AiThreadEscalated, self::AiCapNearlyReached, self::AiKeyFailing => NotificationFeature::AiAssistant,
             self::EInvoiceRejected, self::AccountingSyncFailed => NotificationFeature::Finance,
             self::DoorKeyFailed => NotificationFeature::DoorLocks,
-            self::OnboardingReminder, self::GoLiveApproved, self::GoLiveRejected, self::SupportAccessUsed, self::DormStrategyChanged, self::EmailHealthWarning => NotificationFeature::AccountAndSetup,
+            self::OnboardingReminder, self::GoLiveApproved, self::GoLiveRejected, self::SupportAccessUsed, self::DormStrategyChanged, self::EmailHealthWarning, self::LocalEventComing => NotificationFeature::AccountAndSetup,
             self::RegistrationCardLink => null,
         };
     }
@@ -151,6 +153,7 @@ enum NotificationType: string
             self::AiThreadEscalated => __('The AI assistant handed a chat to staff. To front desk staff.'),
             self::AiCapNearlyReached => __('AI assistant spend reached 80% of the monthly cap. To staff who manage settings.'),
             self::EmailHealthWarning => __('Guest emails bounced, got spam reports or looked like promotions this week. At most once a week. To staff who manage settings.'),
+            self::LocalEventComing => __('An event near the property is coming, so rates may need a change. 60 and 14 days before. To staff who manage rates.'),
             self::AiKeyFailing => __('OpenAI refused the AI assistant key. To staff who manage settings.'),
             self::EInvoiceRejected => __('LHDN rejected an e-invoice, or it did not reach LHDN. To staff who manage e-invoices.'),
             self::AccountingSyncFailed => __('The daily journal was not sent to your accounting software. To staff who manage settings.'),
@@ -194,6 +197,7 @@ enum NotificationType: string
             self::AiThreadEscalated => 'messages-square',
             self::AiCapNearlyReached => 'gauge',
             self::EmailHealthWarning => 'mail-warning',
+            self::LocalEventComing => 'calendar-clock',
             self::AiKeyFailing => 'key-round',
             self::EInvoiceRejected => 'file-x',
             self::AccountingSyncFailed => 'refresh-cw-off',
@@ -227,7 +231,7 @@ enum NotificationType: string
     {
         return match ($this) {
             self::RegistrationCardLink => [NotificationChannel::Mail],
-            self::ChannelGuestMessage, self::SupportAccessUsed, self::NearbyPlaceRemoved, self::GuestRequestReceived, self::GuestRequestAssigned, self::CheckOutRequested, self::RefundRequested, self::SelfCheckedIn, self::WalkInBooked, self::RoomAssigned, self::RoomNeedsMaintenance, self::ChannelBookingNotMatched, self::ChannelCancellationNotApplied, self::AiKeyFailing, self::EInvoiceRejected, self::AccountingSyncFailed, self::DoorKeyFailed => [NotificationChannel::Database],
+            self::ChannelGuestMessage, self::SupportAccessUsed, self::NearbyPlaceRemoved, self::GuestRequestReceived, self::GuestRequestAssigned, self::CheckOutRequested, self::RefundRequested, self::SelfCheckedIn, self::WalkInBooked, self::RoomAssigned, self::RoomNeedsMaintenance, self::ChannelBookingNotMatched, self::ChannelCancellationNotApplied, self::AiKeyFailing, self::EInvoiceRejected, self::AccountingSyncFailed, self::DoorKeyFailed, self::LocalEventComing => [NotificationChannel::Database],
             default => [NotificationChannel::Mail, NotificationChannel::Database],
         };
     }
@@ -264,6 +268,7 @@ enum NotificationType: string
             self::AiThreadEscalated, self::SelfCheckedIn => 'front-desk.view',
             self::ChannelGuestMessage => 'channel.reply',
             self::AiCapNearlyReached, self::AiKeyFailing, self::AccountingSyncFailed, self::EmailHealthWarning => 'settings.manage',
+            self::LocalEventComing => 'rates.manage',
             self::EInvoiceRejected => 'einvoice.manage',
             self::DoorKeyFailed => 'front-desk.check-in',
             self::RoomNeedsMaintenance => 'rooms.block',

@@ -196,6 +196,7 @@ export default function RateCalendar({
                             gridRef={gridRef}
                             roomTypes={calendar.roomTypes}
                             dates={calendar.dates}
+                            marketDates={calendar.marketDates}
                             today={today}
                             weekendDays={weekendDays}
                             filters={filters}
@@ -246,11 +247,9 @@ export default function RateCalendar({
 
 RateCalendar.layout = (props: { canManage: boolean }) => ({
     variant: 'fixed' as const,
-    breadcrumbs: props.canManage
-        ? withTabCrumb(
-              [{ title: 'Rate calendar', href: calendarRoute() }],
-              rateTabs(calendarRoute(), bulk()),
-              'calendar',
-          )
-        : [{ title: 'Rate calendar', href: calendarRoute() }],
+    breadcrumbs: withTabCrumb(
+        [{ title: 'Rate calendar', href: calendarRoute() }],
+        rateTabs(calendarRoute(), bulk(), props.canManage),
+        'calendar',
+    ),
 });

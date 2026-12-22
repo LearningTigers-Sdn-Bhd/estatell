@@ -9,6 +9,11 @@ import { Progress } from '@/components/ui/progress';
 import { useScreenSize } from '@/hooks/use-screen-size';
 import { cn } from '@/lib/utils';
 import { InclusionsPopover } from './inclusions-popover';
+import {
+    MarketDateBars,
+    MarketDateLabel,
+    MARKET_ROW_HEIGHT,
+} from './market-date-bars';
 import { applyPending, pendingKey } from './pending-changes';
 import type { PendingChange, PendingChanges } from './pending-changes';
 import { RateCellSheet } from './rate-cell-sheet';
@@ -20,6 +25,7 @@ import {
     formatAmount,
     indexAvailability,
     indexCells,
+    layoutMarketDates,
     nightsLabel,
     occupancyOn,
     planNote,
@@ -208,6 +214,7 @@ export function RateCalendarGrid({
     gridRef,
     roomTypes,
     dates,
+    marketDates,
     today,
     weekendDays,
     filters,
@@ -220,6 +227,8 @@ export function RateCalendarGrid({
     gridRef: Ref<DateGridHandle>;
     roomTypes: App.Data.Rates.RateCalendarRoomTypeData[];
     dates: string[];
+    /** The holidays and events in the range. */
+    marketDates: App.Data.Rates.MarketDateData[];
     today: string;
     /** ISO weekdays whose nights are weekend nights, from the property settings. */
     weekendDays: number[];
@@ -236,6 +245,10 @@ export function RateCalendarGrid({
     const columns = useMemo(
         () => buildDateColumns(dates, today, weekendDays),
         [dates, today, weekendDays],
+    );
+    const marketLayout = useMemo(
+        () => layoutMarketDates(marketDates, dates),
+        [marketDates, dates],
     );
     const [collapsedIds, setCollapsedIds] = useState<ReadonlySet<number>>(
         new Set(),
@@ -355,6 +368,21 @@ export function RateCalendarGrid({
                                 ?.get(column.date)}
                         />
                     ) : null
+                }
+                pinnedSurface="cell"
+                pinnedHeight={marketLayout.lanes * MARKET_ROW_HEIGHT}
+                renderPinnedLabel={() => (
+                    <MarketDateLabel layout={marketLayout} />
+                )}
+                renderPinnedOverlay={
+                    marketLayout.lanes === 0
+                        ? undefined
+                        : (position) => (
+                              <MarketDateBars
+                                  layout={marketLayout}
+                                  {...position}
+                              />
+                          )
                 }
                 renderFooterLabel={() => (
                     <span className="text-xs font-semibold tracking-wide text-grid-header-foreground uppercase">

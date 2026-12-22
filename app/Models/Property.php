@@ -392,6 +392,26 @@ class Property extends Model implements FeatureScopeSerializeable, HasMedia
         return $this->hasMany(TermsDocument::class);
     }
 
+    /**
+     * The calendars the property keeps itself, without the shared ones.
+     *
+     * @return HasMany<MarketCalendar, $this>
+     */
+    public function marketCalendars(): HasMany
+    {
+        return $this->hasMany(MarketCalendar::class);
+    }
+
+    /**
+     * The holidays and events the property added, in its own calendars and the shared ones.
+     *
+     * @return HasMany<MarketDate, $this>
+     */
+    public function marketDates(): HasMany
+    {
+        return $this->hasMany(MarketDate::class);
+    }
+
     /** @return HasMany<RatePlan, $this> */
     public function ratePlans(): HasMany
     {

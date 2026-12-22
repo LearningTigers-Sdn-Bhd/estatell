@@ -194,7 +194,7 @@ RateBulkEdit.layout = {
     variant: 'fixed',
     breadcrumbs: withTabCrumb(
         [{ title: 'Rate calendar', href: calendar() }],
-        rateTabs(calendar(), bulk()),
+        rateTabs(calendar(), bulk(), true),
         'bulk',
     ),
 };
