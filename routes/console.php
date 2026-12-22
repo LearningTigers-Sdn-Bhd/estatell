@@ -116,4 +116,7 @@ Schedule::job(new ReleaseExpiredKioskHolds)->everyMinute()->onOneServer();
 
 Schedule::job(new ExpireDoorCredentials)->everyFiveMinutes()->onOneServer();
 
+Schedule::command('market-calendar:sync')->dailyAt('05:00')->timezone('Asia/Kuala_Lumpur')->withoutOverlapping()->onOneServer();
+Schedule::command('market-calendar:send-reminders')->dailyAt('09:00')->timezone('Asia/Kuala_Lumpur')->withoutOverlapping()->onOneServer();
+
 Schedule::command('pos:check-low-stock')->dailyAt('07:00')->timezone('Asia/Kuala_Lumpur')->withoutOverlapping()->onOneServer();

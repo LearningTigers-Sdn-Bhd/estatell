@@ -5655,6 +5655,47 @@ isoWeekdays: number[],
 };
 }
 namespace Rates {
+export type MarketCalendarData = {
+id: number,
+name: string,
+synced: boolean,
+remindsHotels: boolean,
+syncedAt: string | null,
+datesCount: number,
+ownedByProperty: boolean,
+takesDates: boolean,
+shown: boolean,
+deletable: boolean,
+};
+export type MarketDateData = {
+id: number,
+calendarId: number,
+calendar: string,
+source: App.Enums.HolidaySource | null,
+name: string,
+startsOn: string,
+endsOn: string,
+city: string | null,
+mayChange: boolean,
+states: string[],
+ownedByProperty: boolean,
+};
+export type MarketHistoryRowData = {
+id: number,
+createdAt: string,
+causerName: string,
+causerEmail: string | null,
+property: string | null,
+propertyCode: string | null,
+action: string,
+isCalendar: boolean,
+name: string,
+details: {
+label: string,
+from: string | null,
+to: string,
+}[],
+};
 export type NewRatePlanRoomTypeData = {
 id: number,
 name: string,
@@ -5727,6 +5768,7 @@ to: string,
 dates: string[],
 roomTypes: App.Data.Rates.RateCalendarRoomTypeData[],
 ending: App.Data.Rates.RateCalendarEndingData[],
+marketDates: App.Data.Rates.MarketDateData[],
 };
 export type RateCalendarEndingData = {
 ratePlanId: number,
@@ -8861,6 +8903,7 @@ export type GuestRequestRefusal = 'invalid_transition' | 'stay_not_in_house' | '
 export type GuestRequestSource = 'in_person' | 'phone' | 'message' | 'concierge';
 export type GuestRequestStatus = 'open' | 'in_progress' | 'resolved' | 'cancelled';
 export type GuestRequestType = 'housekeeping' | 'maintenance' | 'complaint' | 'other' | 'refund';
+export type HolidaySource = 'malaysia_public_holidays' | 'malaysia_school_holidays';
 export type HousekeepingBulkAction = 'assign' | 'mark_clean' | 'mark_inspected' | 'set_priority' | 'clear_priority' | 'add_remark' | 'needs_maintenance';
 export type HousekeepingReason = 'departed' | 'stay_over';
 export type HousekeepingRefusal = 'out_of_service' | 'invalid_transition' | 'cleaning_in_progress' | 'cleaning_not_started';
@@ -8894,7 +8937,7 @@ export type NearbyPlaceStatus = 'pending' | 'approved' | 'rejected';
 export type NotificationChannel = 'mail' | 'database';
 export type NotificationFeature = 'night_audit' | 'channel_manager' | 'booking_website' | 'company_portal' | 'guest_requests' | 'self_check_in' | 'housekeeping' | 'ai_assistant' | 'pos' | 'finance' | 'door_locks' | 'account_and_setup';
 export type NotificationInboxTab = 'all' | 'unread' | 'archived';
-export type NotificationType = 'night_audit_completed' | 'night_audit_exceptions' | 'night_audit_failed' | 'channel_booking_received' | 'channel_booking_cancelled' | 'channel_removal_blocked' | 'channel_booking_not_matched' | 'channel_guest_message' | 'channel_cancellation_not_applied' | 'online_booking_received' | 'online_booking_cancelled' | 'online_refund_needs_attention' | 'portal_booking_created' | 'portal_booking_cancelled' | 'portal_cancellation_requested' | 'payment_slip_received' | 'guest_request_received' | 'guest_request_assigned' | 'check_out_requested' | 'refund_requested' | 'self_checked_in' | 'walk_in_booked' | 'room_assigned' | 'room_needs_maintenance' | 'registration_card_link' | 'ai_thread_escalated' | 'ai_cap_nearly_reached' | 'ai_key_failing' | 'einvoice_rejected' | 'accounting_sync_failed' | 'door_key_failed' | 'onboarding_reminder' | 'go_live_approved' | 'go_live_rejected' | 'support_access_used' | 'dorm_strategy_changed' | 'nearby_place_removed' | 'email_health_warning';
+export type NotificationType = 'night_audit_completed' | 'night_audit_exceptions' | 'night_audit_failed' | 'channel_booking_received' | 'channel_booking_cancelled' | 'channel_removal_blocked' | 'channel_booking_not_matched' | 'channel_guest_message' | 'channel_cancellation_not_applied' | 'online_booking_received' | 'online_booking_cancelled' | 'online_refund_needs_attention' | 'portal_booking_created' | 'portal_booking_cancelled' | 'portal_cancellation_requested' | 'payment_slip_received' | 'guest_request_received' | 'guest_request_assigned' | 'check_out_requested' | 'refund_requested' | 'self_checked_in' | 'walk_in_booked' | 'room_assigned' | 'room_needs_maintenance' | 'registration_card_link' | 'ai_thread_escalated' | 'ai_cap_nearly_reached' | 'ai_key_failing' | 'einvoice_rejected' | 'accounting_sync_failed' | 'door_key_failed' | 'onboarding_reminder' | 'go_live_approved' | 'go_live_rejected' | 'support_access_used' | 'dorm_strategy_changed' | 'nearby_place_removed' | 'email_health_warning' | 'local_event_coming';
 export type OccupancyPosition = 'top' | 'bottom';
 export type OldFolioMode = 'one_amount' | 'copy_line_by_line';
 export type OldFolioRowKind = 'room' | 'charge' | 'tax' | 'payment';

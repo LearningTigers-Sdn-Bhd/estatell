@@ -59,6 +59,7 @@ Define every notification once, with its channels, defaults and recipients.
 | EInvoiceRejected              | No   | On            | In-app     | Staff with `einvoice.manage`             |
 | AccountingSyncFailed          | No   | On            | In-app     | Staff with `settings.manage`             |
 | DoorKeyFailed                 | No   | On            | In-app     | Staff with `front-desk.check-in`         |
+| LocalEventComing              | No   | On            | In-app     | Staff with `rates.manage`                |
 
 `PortalBookingCreated`, `PortalBookingCancelled` and `PortalCancellationRequested` are built (`PortalReservationNotification`, sent by `NotifyReservationStaff` after the save). The recipients are the active staff of the property with `reservations.manage`; each message names the company and the reference and links to the reservation. The matrix check constraints list the three types.
 
@@ -79,6 +80,8 @@ Define every notification once, with its channels, defaults and recipients.
 `AiCapNearlyReached` (label "AI assistant near its monthly cap") is built (`WarnAiCapNearlyReached`, called by `RecordAiTurn`). The recipients are the active staff of the property with `settings.manage`, once a month when the AI assistant's estimated spend reaches 80% of the cap. It opens Settings › AI assistant › Usage. The matrix check constraints list it. See [Monthly cap](../35-ai-assistant/04-usage-and-cost.md#monthly-cap).
 
 `EmailHealthWarning` (label "Guest emails need a look") is built (`CheckGuestEmailHealth`, run hourly by `guest-emails:check-health`). The recipients are the active staff of the property with `settings.manage`, at most once a week when the property's guest emails are past a warning line. It opens Settings › Emails › General. The matrix check constraints list it. See [Owner warning](../38-guest-emails/08-deliverability.md#owner-warning).
+
+`LocalEventComing` (label "Upcoming local event") is built (`SendMarketDateReminders`, run daily by `market-calendar:send-reminders`). It is sent 60 and 14 days before a local event in the property's state. The matrix check constraints list it. See [Reminders](../08-rates/05-market-calendar.md#reminders).
 
 `PaymentSlipReceived` is in the matrix check constraints since 2026-11-24; before that, saving a preference for it failed. A test saves a preference for every type, so a type missing from the constraints fails the suite.
 

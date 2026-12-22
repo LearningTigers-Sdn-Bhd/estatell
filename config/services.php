@@ -67,6 +67,10 @@ return [
         'base_url' => env('QNE_BASE_URL', 'https://openapi.account.qne.cloud'),
     ],
 
+    'malaysia_holiday' => [
+        'base_url' => env('MALAYSIA_HOLIDAY_BASE_URL', 'https://malaysia-holiday.dydxsoft.my/api/v1'),
+    ],
+
     'millionsend' => [
         'base_url' => env('MILLIONSEND_BASE_URL'),
         'api_key' => env('MILLIONSEND_API_KEY'),
