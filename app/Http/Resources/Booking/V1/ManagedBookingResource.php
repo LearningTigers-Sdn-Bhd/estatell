@@ -50,6 +50,8 @@ class ManagedBookingResource extends JsonResource
             'amount_paid' => $hold->total_amount,
             'refund' => $refund === null ? null : ['status' => $refund->status->value, 'amount' => $refund->amount],
             'cancellation_terms' => $terms === null ? null : [
+                'charge_mode' => $terms->charge_mode->value,
+                'applies_to' => $terms->applies_to->value,
                 'free_until_days' => app(CancellationSteps::class)->freeUntilDays($terms->steps),
                 'steps' => array_values($terms->steps->map(fn (ReservationCancellationTermStep $step): array => [
                     'days_before' => $step->days_before,
