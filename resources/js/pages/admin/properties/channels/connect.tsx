@@ -2,6 +2,7 @@ import { Head, Link, useForm, useHttp } from '@inertiajs/react';
 import { ArrowRight, CircleCheck, CircleX } from 'lucide-react';
 import { useState } from 'react';
 import { ConnectRail } from '@/components/pms/channels/connect-rail';
+import { ContractField } from '@/components/pms/channels/contract-field';
 import { FormActions } from '@/components/pms/form-actions';
 import { PageHeader } from '@/components/pms/page-header';
 import { Stepper } from '@/components/pms/stepper';
@@ -40,6 +41,9 @@ type Field = App.Data.Channels.ChannelConnectFieldData;
 type Values = Record<string, string | boolean | number | null>;
 type TestResult = { ok: boolean; message: string };
 
+/** The fields a contract OTA needs before its contracts can be read. */
+const LOGIN_FIELDS = ['user', 'password'];
+
 const STEPS = ['Connect', 'Map', 'Activate'];
 
 export default function ChannelConnect({
@@ -59,15 +63,41 @@ export default function ChannelConnect({
     );
     const [result, setResult] = useState<TestResult | null>(null);
     const values = form.data.settings;
-    const hotelKey =
-        connect.fields.find(
-            (field) => field.required && field.type !== 'password',
-        )?.name ?? 'hotel_id';
+    const hotelKey = connect.usesContract
+        ? 'hotel_code'
+        : (connect.fields.find(
+              (field) => field.required && field.type !== 'password',
+          )?.name ?? 'hotel_id');
     const hotelId = String(values[hotelKey] ?? '');
 
     const setValue = (name: string, value: string | boolean) => {
         setResult(null);
-        form.setData('settings', { ...values, [name]: value });
+        form.setData('settings', {
+            ...values,
+            // A contract belongs to the login it was read with, so a changed login drops it.
+            ...(connect.usesContract &&
+                LOGIN_FIELDS.includes(name) && {
+                    hotel_code: null,
+                    contract_sequence: null,
+                    incoming_office_code: null,
+                }),
+            [name]: value,
+        });
+    };
+
+    const setContract = (
+        contract: App.Data.Channels.ChannelContractData | null,
+    ) => {
+        setResult(null);
+        form.setData((data) => ({
+            ...data,
+            settings: {
+                ...data.settings,
+                hotel_code: contract?.hotelCode ?? null,
+                contract_sequence: contract?.contractSequence ?? null,
+                incoming_office_code: contract?.incomingOfficeCode ?? null,
+            },
+        }));
     };
 
     const runTest = () => {
@@ -79,8 +109,9 @@ export default function ChannelConnect({
             .catch(() =>
                 setResult({
                     ok: false,
-                    message:
-                        'The test could not run. Check the hotel ID and try again.',
+                    message: connect.usesContract
+                        ? 'The test could not run. Check the login and the contract, then try again.'
+                        : 'The test could not run. Check the hotel ID and try again.',
                 }),
             );
     };
@@ -88,6 +119,27 @@ export default function ChannelConnect({
     const isHidden = (field: Field) =>
         field.hiddenWhenField !== null &&
         values[field.hiddenWhenField] === field.hiddenWhenValue;
+
+    const renderField = (field: Field) =>
+        isHidden(field) ? null : (
+            <ConnectField
+                key={field.name}
+                field={field}
+                value={values[field.name]}
+                error={
+                    (form.errors as Record<string, string | undefined>)[
+                        `settings.${field.name}`
+                    ]
+                }
+                onChange={(value) => setValue(field.name, value)}
+            />
+        );
+    const isLogin = (field: Field) =>
+        connect.usesContract && LOGIN_FIELDS.includes(field.name);
+    const login = {
+        user: String(values.user ?? ''),
+        password: String(values.password ?? ''),
+    };
 
     return (
         <>
@@ -132,26 +184,24 @@ export default function ChannelConnect({
                     >
                         <div className="flex flex-col gap-6 p-3">
                             <FieldGroup>
-                                {connect.fields.map((field) =>
-                                    isHidden(field) ? null : (
-                                        <ConnectField
-                                            key={field.name}
-                                            field={field}
-                                            value={values[field.name]}
-                                            error={
-                                                (
-                                                    form.errors as Record<
-                                                        string,
-                                                        string | undefined
-                                                    >
-                                                )[`settings.${field.name}`]
-                                            }
-                                            onChange={(value) =>
-                                                setValue(field.name, value)
-                                            }
+                                {connect.usesContract && (
+                                    <>
+                                        {connect.fields
+                                            .filter(isLogin)
+                                            .map(renderField)}
+                                        <ContractField
+                                            key={`${login.user}|${login.password}`}
+                                            property={property.code}
+                                            otaChannelId={connect.otaChannelId}
+                                            otaName={connect.otaName}
+                                            login={login}
+                                            onChange={setContract}
                                         />
-                                    ),
+                                    </>
                                 )}
+                                {connect.fields
+                                    .filter((field) => !isLogin(field))
+                                    .map(renderField)}
                             </FieldGroup>
 
                             <p className="text-sm text-muted-foreground">

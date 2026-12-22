@@ -136,9 +136,11 @@ Each channel except Other can have one logo. OTA booking sources use it in every
 Hotelbeds connects by login and contract, not by hotel ID. One connection takes one contract of one hotel.
 
 - `ChannelContractLoader` sends the username and password to `POST /channels/connection_details` and returns a `ChannelContractList`. It saves nothing.
-- Each `ChannelContract` holds the hotel name, the contract name and the three codes the connection needs: `hotel_code`, `contract_sequence` and `incoming_office_code`. The codes keep their type.
+- Each `ChannelContract` holds the hotel name, the contract name and the three codes the connection needs: `hotel_code`, `contract_sequence` and `incoming_office_code`. The two numbers keep their type.
 - An empty login, a refused login, a login with no contracts and a busy Channel Manager each give the admin their own message. No message holds the password.
-- The Connect page does not use it yet.
+- `ChannelContractSettings` names the adapters that connect this way and the three codes. The adapter descriptor does not list the codes, so the list is ours.
+- The Connect page reads the contracts, the admin picks one, and the codes go into `settings` with the rest. The password goes to `secrets`. See [Connect with a contract](07-admin-channels-tab.md#connect-with-a-contract-hotelbeds).
+- A property connects one contract, because `channel_connections` is unique per OTA. More contracts need a schema change.
 - To verify with a real login: how Channex answers a wrong password. Its docs do not show it, so any refusal counts as a refused login.
 
 ## Actions

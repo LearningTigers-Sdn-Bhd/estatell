@@ -167,6 +167,22 @@ When staff change a room type, a rate plan or the room types a plan sells, the c
 - `ChannelFieldCopy` holds our label, hint and placeholder per channel code and param. Channex's title is the fallback.
 - Recommended defaults for Agoda tax and for Hostelworld and Expedia booking amount are set from the [staging checks](06-staging-verification.md#open-checks), because they decide the folio amount.
 
+### Connect with a contract (Hotelbeds)
+
+```
+│ Username *         [                                   ]  │
+│ Password *         [                                   ]  │
+│ [ Get contracts ]                                         │
+│ Contract *         [ Batik House (12345) · BAR       ▾ ]  │
+│ Minimum stay, Send availability, Send prices, ...         │
+│ [ Test connection ]                                       │
+```
+
+- `connect.usesContract` is true, and there is no Hotel ID field. **Get contracts** needs a username and password. **Test connection** and **Next: map** need a contract.
+- A login with one contract picks it. Changing the username or password drops the contract, because it belongs to the login it was read with.
+- The saved login in OTA lists is never filled in. The admin copies it from the rail.
+- **Send prices** or **Send availability** is turned off when the contract fixes them.
+
 ### Reference rail
 
 | OTA lists row       | Hotel ID field                   | Rail shows                                                          |
@@ -251,28 +267,29 @@ When staff change a room type, a rate plan or the room types a plan sells, the c
 
 All are `auth`, `can:admin`, return 404 when `ChannelManager` is off, and need `support.2fa` for writes.
 
-| Method and URL                                                        | Name                                                      |
-| --------------------------------------------------------------------- | --------------------------------------------------------- |
-| `GET /admin/properties/{code}/channels`                               | `admin.properties.channels`                               |
-| `POST /admin/properties/{code}/channels/preview`                      | `admin.properties.channels.preview` (JSON)                |
-| `POST /admin/properties/{code}/channels/sync`                         | `admin.properties.channels.sync`                          |
-| `POST /admin/properties/{code}/channels/full-refresh`                 | `admin.properties.channels.full-refresh`                  |
-| `PUT /admin/properties/{code}/channels/paused`                        | `admin.properties.channels.paused`                        |
-| `GET /admin/properties/{code}/channels/connect/{otaChannel}`          | `admin.properties.channels.connect`                       |
-| `POST /admin/properties/{code}/channels/connect/{otaChannel}/test`    | `admin.properties.channels.test` (JSON)                   |
-| `POST /admin/properties/{code}/channels/connect/{otaChannel}/details` | `admin.properties.channels.details` (JSON)                |
-| `POST /admin/properties/{code}/channels/connections`                  | `admin.properties.channels.connections.store`             |
-| `GET …/connections/{connection}/map`                                  | `admin.properties.channels.connections.map`               |
-| `PUT /admin/properties/{code}/channels/connections/{connection}`      | `admin.properties.channels.connections.update`            |
-| `POST …/connections/{connection}/activate`                            | `admin.properties.channels.connections.activate`          |
-| `PUT …/connections/{connection}/paused`                               | `admin.properties.channels.connections.paused`            |
-| `DELETE …/connections/{connection}`                                   | `admin.properties.channels.connections.destroy`           |
-| `POST …/connections/{connection}/import-bookings`                     | `admin.properties.channels.connections.import`            |
-| `POST …/connections/{connection}/help`                                | `admin.properties.channels.help.store`                    |
-| `PUT …/connections/{connection}/help/resolved`                        | `admin.properties.channels.help.resolve`                  |
-| `DELETE …/room-types/{roomTypeMapping}/rate-plans`                    | `admin.properties.channels.room-types.rate-plans.destroy` |
-| `POST /admin/properties/{code}/channels/revisions/{revision}/retry`   | `admin.properties.channels.revisions.retry`               |
-| `POST /admin/properties/{code}/channels/changes/retry`                | `admin.properties.channels.changes.retry`                 |
+| Method and URL                                                          | Name                                                      |
+| ----------------------------------------------------------------------- | --------------------------------------------------------- |
+| `GET /admin/properties/{code}/channels`                                 | `admin.properties.channels`                               |
+| `POST /admin/properties/{code}/channels/preview`                        | `admin.properties.channels.preview` (JSON)                |
+| `POST /admin/properties/{code}/channels/sync`                           | `admin.properties.channels.sync`                          |
+| `POST /admin/properties/{code}/channels/full-refresh`                   | `admin.properties.channels.full-refresh`                  |
+| `PUT /admin/properties/{code}/channels/paused`                          | `admin.properties.channels.paused`                        |
+| `GET /admin/properties/{code}/channels/connect/{otaChannel}`            | `admin.properties.channels.connect`                       |
+| `POST /admin/properties/{code}/channels/connect/{otaChannel}/contracts` | `admin.properties.channels.contracts` (JSON)              |
+| `POST /admin/properties/{code}/channels/connect/{otaChannel}/test`      | `admin.properties.channels.test` (JSON)                   |
+| `POST /admin/properties/{code}/channels/connect/{otaChannel}/details`   | `admin.properties.channels.details` (JSON)                |
+| `POST /admin/properties/{code}/channels/connections`                    | `admin.properties.channels.connections.store`             |
+| `GET …/connections/{connection}/map`                                    | `admin.properties.channels.connections.map`               |
+| `PUT /admin/properties/{code}/channels/connections/{connection}`        | `admin.properties.channels.connections.update`            |
+| `POST …/connections/{connection}/activate`                              | `admin.properties.channels.connections.activate`          |
+| `PUT …/connections/{connection}/paused`                                 | `admin.properties.channels.connections.paused`            |
+| `DELETE …/connections/{connection}`                                     | `admin.properties.channels.connections.destroy`           |
+| `POST …/connections/{connection}/import-bookings`                       | `admin.properties.channels.connections.import`            |
+| `POST …/connections/{connection}/help`                                  | `admin.properties.channels.help.store`                    |
+| `PUT …/connections/{connection}/help/resolved`                          | `admin.properties.channels.help.resolve`                  |
+| `DELETE …/room-types/{roomTypeMapping}/rate-plans`                      | `admin.properties.channels.room-types.rate-plans.destroy` |
+| `POST /admin/properties/{code}/channels/revisions/{revision}/retry`     | `admin.properties.channels.revisions.retry`               |
+| `POST /admin/properties/{code}/channels/changes/retry`                  | `admin.properties.channels.changes.retry`                 |
 
 ## Logging
 

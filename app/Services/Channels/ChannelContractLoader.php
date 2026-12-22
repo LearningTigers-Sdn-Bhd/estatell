@@ -18,8 +18,8 @@ class ChannelContractLoader
 
     public function __invoke(OtaChannel $ota, string $username, #[SensitiveParameter] string $password): ChannelContractList
     {
-        if ($ota->channex_code === null || ! $ota->is_active) {
-            return $this->failed(__(':channel is not offered by the Channel Manager yet. Connect it in the Channel Manager by hand.', ['channel' => $ota->name]));
+        if (! ChannelContractSettings::isUsedBy($ota->channex_code) || ! $ota->is_active) {
+            return $this->failed(__(':channel does not connect by contract.', ['channel' => $ota->name]));
         }
 
         if (blank($username) || blank($password)) {
@@ -27,7 +27,7 @@ class ChannelContractLoader
         }
 
         try {
-            $details = $this->drivers->forProvider(ChannelProvider::Channex)->connectionDetails($ota->channex_code, ['user' => trim($username), 'password' => $password]);
+            $details = $this->drivers->forProvider(ChannelProvider::Channex)->connectionDetails($ota->channex_code, ['user' => trim($username), 'password' => trim($password)]);
         } catch (ChannexRetryLater|ChannexRequestFailed $exception) {
             return new ChannelContractList(ChannelActionResult::fromProviderFailure(
                 $exception,
@@ -68,7 +68,7 @@ class ChannelContractLoader
                 $contracts[] = new ChannelContract(
                     hotelName: (string) ($hotel['title'] ?? $hotelCode),
                     contractName: (string) ($contract['contract_name'] ?? $sequence),
-                    hotelCode: $hotelCode,
+                    hotelCode: (string) $hotelCode,
                     contractSequence: $sequence,
                     incomingOfficeCode: $office,
                 );

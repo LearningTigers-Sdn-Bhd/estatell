@@ -62,11 +62,14 @@ export function ConnectRail({
                 </dl>
             )}
 
-            {row !== null && row.propertyCode === '' && (
-                <Note>
-                    Hotel ID missing. Find it in the extranet after signing in.
-                </Note>
-            )}
+            {!connect.usesContract &&
+                row !== null &&
+                row.propertyCode === '' && (
+                    <Note>
+                        Hotel ID missing. Find it in the extranet after signing
+                        in.
+                    </Note>
+                )}
             {differs && row !== null && (
                 <p className="text-muted-foreground">
                     Differs from OTA lists ({row.propertyCode}).

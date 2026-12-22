@@ -9,28 +9,12 @@ use Illuminate\Support\Facades\Http;
 
 require_once __DIR__.'/../Support/ChannelStructure.php';
 
-function hotelbedsChannel(array $attributes = []): OtaChannel
-{
-    return OtaChannel::factory()->create(['code' => 'hotelbeds', 'name' => 'Hotelbeds', 'channex_code' => 'Hotelbeds', ...$attributes]);
-}
-
-/**
- * Answer `connection_details` with these hotels, in the shape of the Channex Hotelbeds guide.
- *
- * @param  list<array<string, mixed>>  $hotels
- */
-function fakeHotelbedsHotels(array $hotels): void
-{
-    Http::preventStrayRequests();
-    Http::fake(['*/channels/connection_details' => Http::response(['data' => ['type' => 'connection_details', 'attributes' => ['hotels' => $hotels]]])]);
-}
-
 function loadHotelbedsContracts(OtaChannel $ota, string $username = 'batik', string $password = 'secret-pass'): ChannelContractList
 {
     return app(ChannelContractLoader::class)($ota, $username, $password);
 }
 
-test('a login returns every contract of every hotel it can use, with the codes unchanged', function () {
+test('a login returns every contract of every hotel it can use, with the numbers unchanged', function () {
     fakeHotelbedsHotels([
         ['id' => '12345', 'title' => 'Batik House', 'contracts' => [
             ['contract_name' => 'Flexible | Standard-BAR', 'contract_sequence' => 67890, 'hotel_code' => '12345', 'incoming_office_code' => 5],
@@ -82,16 +66,16 @@ test('an empty username or password is refused before the OTA is asked', functio
     'no password' => ['batik', ''],
 ]);
 
-test('a channel that cannot be connected is refused before the OTA is asked', function (array $attributes) {
+test('a channel with no contracts to offer is refused before the OTA is asked', function (array $attributes) {
     fakeHotelbedsHotels([]);
 
     $list = loadHotelbedsContracts(hotelbedsChannel($attributes));
 
     expect($list->result->ok)->toBeFalse()
-        ->and($list->result->message)->toContain('is not offered by the Channel Manager yet');
+        ->and($list->result->message)->toBe('Hotelbeds does not connect by contract.');
     Http::assertNothingSent();
 })->with([
-    'no adapter' => [['channex_code' => null]],
+    'not a contract OTA' => [['channex_code' => 'BookingCom']],
     'turned off' => [['is_active' => false]],
 ]);
 
