@@ -3,6 +3,7 @@
 namespace App\Actions\Property;
 
 use App\Actions\BookingEngine\RefreshRoadDistances;
+use App\Actions\Rates\SendHolidayRates;
 use App\Models\Property;
 use App\Models\User;
 use App\Services\BookingEngine\MapsPlace;
@@ -10,13 +11,14 @@ use Illuminate\Support\Facades\DB;
 
 class UpdatePropertyProfile
 {
-    public function __construct(private readonly RefreshRoadDistances $refreshRoadDistances) {}
+    public function __construct(private readonly RefreshRoadDistances $refreshRoadDistances, private readonly SendHolidayRates $sendHolidayRates) {}
 
     /**
      * Save the property identity: name, address, contact details and location. The document prefix keeps
      * its value when the name changes. The coordinates come from the place read from the Google Maps link;
      * with no link they are cleared, and with a link but no place (the link did not change) they stay as they are.
-     * A new location measures the road distances to the nearby places again.
+     * A new location measures the road distances to the nearby places again. A new state
+     * has other holidays, which dynamic rates can follow.
      *
      * @param  array<string, mixed>  $attributes  Validated profile fields.
      */
@@ -48,6 +50,10 @@ class UpdatePropertyProfile
                 ->event('property.updated')
                 ->withProperties(['property_id' => $property->id, 'changed' => array_keys($changes)])
                 ->log('Property profile updated');
+
+            if (array_key_exists('state_code', $changes)) {
+                ($this->sendHolidayRates)(propertyId: $property->id);
+            }
 
             if ($this->location($property) !== $oldLocation) {
                 ($this->refreshRoadDistances)($property);

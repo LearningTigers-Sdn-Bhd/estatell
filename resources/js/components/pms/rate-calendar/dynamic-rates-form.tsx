@@ -1,37 +1,40 @@
-import { useForm } from '@inertiajs/react';
-import { Minus, Plus, Trash2, TrendingUp } from 'lucide-react';
+import { useForm, usePage } from '@inertiajs/react';
+import { Gauge, PartyPopper, Plus, Trash2, TrendingUp } from 'lucide-react';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { EmptyState } from '@/components/pms/empty-state';
 import { MultiSelectWithAll } from '@/components/pms/multi-select-with-all';
 import { PageHeader } from '@/components/pms/page-header';
+import { toHolidayRows } from '@/components/pms/rate-calendar/dynamic-holidays';
+import type { HolidayRow } from '@/components/pms/rate-calendar/dynamic-holidays';
 import { DynamicRatesDemo } from '@/components/pms/rate-calendar/dynamic-rates-demo';
 import {
     EXAMPLE_TIERS,
-    MAX_PERCENT,
-    MIN_PERCENT,
-    stepPercent,
     tierRange,
     toRows,
 } from '@/components/pms/rate-calendar/dynamic-tiers';
 import type { TierRow } from '@/components/pms/rate-calendar/dynamic-tiers';
+import { HolidayRates } from '@/components/pms/rate-calendar/holiday-rates';
 import {
     keyOf,
     NightPreview,
 } from '@/components/pms/rate-calendar/night-preview';
+import { PercentInput } from '@/components/pms/rate-calendar/percent-input';
 import { TierScale } from '@/components/pms/rate-calendar/tier-scale';
+import { tabClass } from '@/components/pms/reservations/booking-tabs';
 import { SaveBar } from '@/components/pms/save-bar';
 import { UnsavedChangesDialog } from '@/components/pms/unsaved-changes-dialog';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import {
     InputGroup,
     InputGroupAddon,
-    InputGroupButton,
     InputGroupInput,
 } from '@/components/ui/input-group';
 import { Spinner } from '@/components/ui/spinner';
 import { Switch } from '@/components/ui/switch';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { update } from '@/routes/rates/dynamic';
 
@@ -41,11 +44,16 @@ export type DynamicRatesProps = {
     dynamicRates: App.Data.Rates.DynamicRatesData;
     ratePlans: Choice[];
     roomTypes: Choice[];
+    /** None while Holidays and events is off for the property. */
+    calendars: App.Data.Rates.DynamicRateCalendarData[];
     /** The next nights, tonight first. */
     nights: App.Data.Rates.DynamicRateNightData[];
     prices: App.Data.Rates.DynamicRatePricesData[];
     currency: App.Data.Property.CurrencyData;
 };
+
+/** What changes the rate. Named like the form field, so an error finds its tab. */
+type RateTab = 'tiers' | 'holidays';
 
 const MAX_TIERS = 10;
 
@@ -60,23 +68,27 @@ function listError(
     );
 }
 
-/** The switch, the occupancy tiers, and the plans and room types they count for. Saved together. */
+/** The switch, the occupancy tiers, the holidays, and the plans and room types they count for. Saved together. */
 export function DynamicRatesForm({
     dynamicRates,
     ratePlans,
     roomTypes,
+    calendars,
     nights,
     prices,
     currency,
 }: DynamicRatesProps) {
+    const { marketCalendarOn } = usePage().props;
     const form = useForm<{
         enabled: boolean;
         tiers: TierRow[];
+        holidays: HolidayRow[];
         rate_plan_ids: number[];
         room_type_ids: number[];
     }>({
         enabled: dynamicRates.enabled,
         tiers: toRows(dynamicRates.tiers),
+        holidays: toHolidayRows(dynamicRates.holidays),
         rate_plan_ids: dynamicRates.ratePlanIds,
         room_type_ids: dynamicRates.roomTypeIds,
     });
@@ -86,6 +98,7 @@ export function DynamicRatesForm({
     const planError = listError(errors, 'rate_plan_ids');
     const roomTypeError = listError(errors, 'room_type_ids');
 
+    const [tab, setTab] = useState<RateTab>('tiers');
     const [picked, setPicked] = useState('');
     const previews = prices.filter(
         (option) =>
@@ -113,6 +126,13 @@ export function DynamicRatesForm({
             onSuccess: () => {
                 form.setDefaults();
                 onSaved?.();
+            },
+            onError: (failed) => {
+                const other = tab === 'tiers' ? 'holidays' : 'tiers';
+
+                if (!listError(failed, tab) && listError(failed, other)) {
+                    setTab(other);
+                }
             },
         });
     };
@@ -142,8 +162,8 @@ export function DynamicRatesForm({
         <form onSubmit={submit} className="flex flex-col gap-6 pb-20">
             <PageHeader
                 title="Dynamic rates"
-                badge={<DynamicRatesDemo />}
-                description="Raise or lower room rates as each room type fills up. Your saved rates never change."
+                badge={<DynamicRatesDemo holidays={marketCalendarOn} />}
+                description={`Raise or lower room rates as each room type fills up${marketCalendarOn ? ', and on holidays and events' : ''}. Your saved rates never change.`}
                 actions={
                     <label className="flex cursor-pointer items-center gap-3 rounded-lg border bg-card py-2 pr-3 pl-4 text-sm font-medium">
                         <span aria-hidden>
@@ -165,107 +185,165 @@ export function DynamicRatesForm({
                 shown={shown}
                 onShow={setPicked}
                 rows={rows}
+                holidays={form.data.holidays}
+                calendars={calendars}
                 on={form.data.enabled}
                 currency={currency.code}
             />
             <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_24rem]">
-                <section className="min-w-0 rounded-xl border bg-card">
-                    <div className="flex flex-wrap items-start justify-between gap-3 p-5">
-                        <div className="flex min-w-52 flex-1 flex-col gap-1">
-                            <h2 className="text-base font-medium">
-                                Rate by occupancy
-                            </h2>
-                            <p className="text-sm text-muted-foreground">
-                                Each room type follows its own occupancy, night
-                                by night.
-                                {rows.length > 0 &&
-                                    shownRoomType &&
-                                    ` The dashed line is ${shownRoomType.label} tonight.`}
-                            </p>
+                <Tabs
+                    value={tab}
+                    onValueChange={(value) => setTab(value as RateTab)}
+                    className="min-w-0 gap-0 rounded-xl border bg-card"
+                >
+                    {marketCalendarOn && (
+                        <TabsList
+                            variant="line"
+                            aria-label="What changes the rate"
+                            className="w-full border-b group-data-horizontal/tabs:h-12 sm:px-2 max-sm:[&_svg]:hidden"
+                        >
+                            <TabsTrigger
+                                value="tiers"
+                                className={tabClass(
+                                    !!listError(errors, 'tiers'),
+                                )}
+                            >
+                                <Gauge data-icon="inline-start" />
+                                By occupancy
+                                {rows.length > 0 && (
+                                    <Badge variant="secondary">
+                                        {rows.length}
+                                    </Badge>
+                                )}
+                            </TabsTrigger>
+                            <TabsTrigger
+                                value="holidays"
+                                className={tabClass(
+                                    !!listError(errors, 'holidays'),
+                                )}
+                            >
+                                <PartyPopper data-icon="inline-start" />
+                                Holidays and events
+                                {form.data.holidays.length > 0 && (
+                                    <Badge variant="secondary">
+                                        {form.data.holidays.length}
+                                    </Badge>
+                                )}
+                            </TabsTrigger>
+                        </TabsList>
+                    )}
+                    <TabsContent value="tiers">
+                        <div className="flex flex-wrap items-start justify-between gap-3 p-5">
+                            <div className="flex min-w-52 flex-1 flex-col gap-1">
+                                <h2 className="text-base font-medium">
+                                    Rate by occupancy
+                                </h2>
+                                <p className="text-sm text-muted-foreground">
+                                    Each room type follows its own occupancy,
+                                    night by night.
+                                    {rows.length > 0 &&
+                                        shownRoomType &&
+                                        ` The dashed line is ${shownRoomType.label} tonight.`}
+                                </p>
+                            </div>
+                            {rows.length > 0 && addButton}
                         </div>
-                        {rows.length > 0 && addButton}
-                    </div>
-                    {rows.length === 0 ? (
-                        <div className="border-t">
-                            <EmptyState
-                                icon={TrendingUp}
-                                title="No tiers yet"
-                                description="Start from an example: 10% less when quiet, 15% more from 70% occupancy and 30% more from 90%."
-                                action={
-                                    <div className="flex flex-wrap justify-center gap-2">
-                                        <Button
-                                            type="button"
-                                            onClick={() =>
-                                                setTiers(EXAMPLE_TIERS)
-                                            }
-                                        >
-                                            Use the example
-                                        </Button>
-                                        {addButton}
-                                    </div>
-                                }
-                            />
-                        </div>
-                    ) : (
-                        <>
-                            <div className="px-5 pb-5">
-                                <TierScale
-                                    rows={rows}
-                                    on={form.data.enabled}
-                                    tonight={
-                                        shown &&
-                                        nights[0]?.occupancy[shown.roomTypeId]
+                        {rows.length === 0 ? (
+                            <div className="border-t">
+                                <EmptyState
+                                    icon={TrendingUp}
+                                    title="No tiers yet"
+                                    description="Start from an example: 10% less when quiet, 15% more from 70% occupancy and 30% more from 90%."
+                                    action={
+                                        <div className="flex flex-wrap justify-center gap-2">
+                                            <Button
+                                                type="button"
+                                                onClick={() =>
+                                                    setTiers(EXAMPLE_TIERS)
+                                                }
+                                            >
+                                                Use the example
+                                            </Button>
+                                            {addButton}
+                                        </div>
                                     }
                                 />
                             </div>
-                            <ul className="divide-y border-t">
-                                {rows.map((row, index) => (
-                                    <TierFields
-                                        key={index}
-                                        row={row}
-                                        number={index + 1}
-                                        range={tierRange(rows, index)}
-                                        fromError={
-                                            errors[
-                                                `tiers.${index}.occupancy_from`
+                        ) : (
+                            <>
+                                <div className="px-5 pb-5">
+                                    <TierScale
+                                        rows={rows}
+                                        on={form.data.enabled}
+                                        tonight={
+                                            shown &&
+                                            nights[0]?.occupancy[
+                                                shown.roomTypeId
                                             ]
                                         }
-                                        percentError={
-                                            errors[`tiers.${index}.percent`]
-                                        }
-                                        onChange={(values) =>
-                                            setRow(index, values)
-                                        }
-                                        onRemove={() =>
-                                            setTiers(
-                                                rows.filter(
-                                                    (_, position) =>
-                                                        position !== index,
-                                                ),
-                                            )
-                                        }
                                     />
-                                ))}
-                            </ul>
-                        </>
+                                </div>
+                                <ul className="divide-y border-t">
+                                    {rows.map((row, index) => (
+                                        <TierFields
+                                            key={index}
+                                            row={row}
+                                            number={index + 1}
+                                            range={tierRange(rows, index)}
+                                            fromError={
+                                                errors[
+                                                    `tiers.${index}.occupancy_from`
+                                                ]
+                                            }
+                                            percentError={
+                                                errors[`tiers.${index}.percent`]
+                                            }
+                                            onChange={(values) =>
+                                                setRow(index, values)
+                                            }
+                                            onRemove={() =>
+                                                setTiers(
+                                                    rows.filter(
+                                                        (_, position) =>
+                                                            position !== index,
+                                                    ),
+                                                )
+                                            }
+                                        />
+                                    ))}
+                                </ul>
+                            </>
+                        )}
+                        {errors.tiers && (
+                            <FieldError className="border-t px-5 py-3">
+                                {errors.tiers}
+                            </FieldError>
+                        )}
+                        <div className="flex flex-col gap-1 border-t px-5 py-4 text-sm text-muted-foreground">
+                            <h3 className="font-medium text-foreground">
+                                How occupancy is counted
+                            </h3>
+                            <p>
+                                Booked rooms out of the rooms on sale, for each
+                                room type on its own. If 7 of 10 rooms of a type
+                                are booked for a night, that type is at 70%.
+                            </p>
+                            <p>Dorms count beds. Blocked rooms are left out.</p>
+                        </div>
+                    </TabsContent>
+                    {marketCalendarOn && (
+                        <TabsContent value="holidays">
+                            <HolidayRates
+                                rows={form.data.holidays}
+                                calendars={calendars}
+                                errors={errors}
+                                onChange={(holidays) =>
+                                    form.setData('holidays', holidays)
+                                }
+                            />
+                        </TabsContent>
                     )}
-                    {errors.tiers && (
-                        <FieldError className="border-t px-5 py-3">
-                            {errors.tiers}
-                        </FieldError>
-                    )}
-                    <div className="flex flex-col gap-1 border-t px-5 py-4 text-sm text-muted-foreground">
-                        <h3 className="font-medium text-foreground">
-                            How occupancy is counted
-                        </h3>
-                        <p>
-                            Booked rooms out of the rooms on sale, for each room
-                            type on its own. If 7 of 10 rooms of a type are
-                            booked for a night, that type is at 70%.
-                        </p>
-                        <p>Dorms count beds. Blocked rooms are left out.</p>
-                    </div>
-                </section>
+                </Tabs>
                 <section className="flex min-w-0 flex-col gap-5 rounded-xl border bg-card p-5">
                     <h2 className="text-base font-medium">Applies to</h2>
                     <Field data-invalid={!!planError}>
@@ -376,9 +454,6 @@ function TierFields({
     onChange: (values: Partial<TierRow>) => void;
     onRemove: () => void;
 }) {
-    const step = (direction: 1 | -1) =>
-        onChange({ percent: stepPercent(row.percent, direction) });
-
     return (
         <li className="flex items-start gap-3 px-5 py-3">
             <div className="flex min-w-0 flex-1 flex-col gap-1.5">
@@ -411,41 +486,12 @@ function TierFields({
                     <span className="whitespace-nowrap text-muted-foreground">
                         or more, change the rate
                     </span>
-                    <InputGroup className="w-36">
-                        <InputGroupAddon align="inline-start">
-                            <InputGroupButton
-                                size="icon-xs"
-                                aria-label={`Lower the rate, tier ${number}`}
-                                onClick={() => step(-1)}
-                            >
-                                <Minus />
-                            </InputGroupButton>
-                        </InputGroupAddon>
-                        <InputGroupInput
-                            aria-label={`Rate change in percent, tier ${number}. A minus lowers the rate.`}
-                            className="[appearance:textfield] px-0 text-center font-medium [&::-webkit-inner-spin-button]:appearance-none"
-                            type="number"
-                            min={MIN_PERCENT}
-                            max={MAX_PERCENT}
-                            step="0.01"
-                            placeholder="15"
-                            value={row.percent}
-                            onChange={(event) =>
-                                onChange({ percent: event.target.value })
-                            }
-                            aria-invalid={!!percentError}
-                        />
-                        <InputGroupAddon align="inline-end">
-                            %
-                            <InputGroupButton
-                                size="icon-xs"
-                                aria-label={`Raise the rate, tier ${number}`}
-                                onClick={() => step(1)}
-                            >
-                                <Plus />
-                            </InputGroupButton>
-                        </InputGroupAddon>
-                    </InputGroup>
+                    <PercentInput
+                        name={`tier ${number}`}
+                        value={row.percent}
+                        onChange={(percent) => onChange({ percent })}
+                        invalid={!!percentError}
+                    />
                     {range && (
                         <span className="text-muted-foreground tabular-nums sm:ml-auto">
                             {range}

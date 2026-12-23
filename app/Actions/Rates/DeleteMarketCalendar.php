@@ -8,6 +8,8 @@ use Illuminate\Support\Facades\DB;
 
 class DeleteMarketCalendar
 {
+    public function __construct(private SendHolidayRates $sendHolidayRates) {}
+
     /**
      * Delete a calendar kept by hand, with its dates. Returns false, and writes nothing, for one a feed fills and
      * for one with dates of properties, which would be lost.
@@ -26,6 +28,7 @@ class DeleteMarketCalendar
                 ->withProperties(['property_id' => $calendar->property_id, 'name' => $calendar->name, 'dates' => $calendar->dates()->count()])
                 ->log('Market calendar deleted');
 
+            ($this->sendHolidayRates)($calendar);
             $calendar->delete();
 
             return true;

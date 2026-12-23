@@ -81,7 +81,7 @@ export function RateCalendarLegend() {
                             <span aria-hidden className="flex w-10">
                                 <TrendingUp className="size-4 text-info" />
                             </span>
-                            Dynamic rate: changed by occupancy
+                            Dynamic rate: changed by occupancy or a holiday
                         </li>
                     )}
                 </ul>

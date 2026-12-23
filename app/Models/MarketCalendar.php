@@ -70,6 +70,19 @@ class MarketCalendar extends Model
     }
 
     /**
+     * The calendars whose dates can count for the property: the shared ones and its own. The Malaysian feeds leave out a
+     * property in another country.
+     *
+     * @param  Builder<MarketCalendar>  $query
+     */
+    public function scopeCountingFor(Builder $query, Property $property): void
+    {
+        $query
+            ->seenBy($property)
+            ->when(! in_array($property->country_code, [null, 'MY'], true), fn (Builder $query): Builder => $query->whereNull('source'));
+    }
+
+    /**
      * The calendars on the rate calendar of the property: its own, and the shared ones it shows.
      *
      * @param  Builder<MarketCalendar>  $query

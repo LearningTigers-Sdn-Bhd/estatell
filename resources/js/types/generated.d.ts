@@ -5671,9 +5671,25 @@ isoWeekdays: number[],
 };
 }
 namespace Rates {
+export type DynamicRateCalendarData = {
+id: number,
+name: string,
+dates: App.Data.Rates.DynamicRateDateData[],
+};
 export type DynamicRateChoiceData = {
 id: number,
 label: string,
+};
+export type DynamicRateDateData = {
+id: number,
+name: string,
+startsOn: string,
+endsOn: string,
+};
+export type DynamicRateHolidayData = {
+calendarId: number,
+dateId: number | null,
+percent: string,
 };
 export type DynamicRateNightData = {
 date: string,
@@ -5692,6 +5708,7 @@ percent: string,
 export type DynamicRatesData = {
 enabled: boolean,
 tiers: App.Data.Rates.DynamicRateTierData[],
+holidays: App.Data.Rates.DynamicRateHolidayData[],
 ratePlanIds: number[],
 roomTypeIds: number[],
 };

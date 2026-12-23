@@ -5,7 +5,9 @@ use App\Actions\Rates\SyncHolidayCalendars;
 use App\Enums\HolidaySource;
 use App\Enums\PermissionEnum;
 use App\Enums\PropertyStatus;
+use App\Events\RatesChanged;
 use App\Features\MarketCalendar as MarketCalendarFeature;
+use App\Models\DynamicRateSetting;
 use App\Models\MarketCalendar;
 use App\Models\MarketDate;
 use App\Models\MarketDateReminder;
@@ -15,6 +17,7 @@ use App\Models\User;
 use App\Notifications\LocalEventComing;
 use App\Services\Rates\HolidayFeedFailed;
 use Illuminate\Http\Client\Factory;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
@@ -105,6 +108,28 @@ test('a second sync keeps unchanged dates, moves changed ones and drops the rest
     expect(MarketDate::query()->orderBy('starts_on')->get()->map(fn (MarketDate $date) => $date->name.' '.$date->starts_on->toDateString())->all())
         ->toBe(['Hari Malaysia 2026-09-16', 'Hari Deepavali 2026-11-09'])
         ->and(MarketDate::query()->where('name', 'Hari Malaysia')->sole()->id)->toBe($kept);
+});
+
+test('a moved holiday keeps the percent a hotel set on it, and the channels hear about it', function () {
+    fakeHolidayFeed(['holidays 2026' => [publicHoliday('Hari Raya', '2026-11-08', ['SBH'], true), publicHoliday('Hari Raya', '2026-11-09', ['JHR'], true)]]);
+    app(SyncHolidayCalendars::class)();
+    $settings = DynamicRateSetting::factory()->create();
+    $percents = ['Sabah' => '40.00', 'Johor' => '25.00'];
+    foreach ($percents as $state => $percent) {
+        $settings->holidays()->create(['market_date_id' => MarketDate::query()->whereRelation('states', 'state', $state)->sole()->id, 'percent' => $percent]);
+    }
+    Event::fake([RatesChanged::class]);
+
+    app(SyncHolidayCalendars::class)();
+    Event::assertNotDispatched(RatesChanged::class);
+
+    fakeHolidayFeed(['holidays 2026' => [publicHoliday('Hari Raya', '2026-11-10', ['JHR']), publicHoliday('Hari Raya', '2026-11-12', ['SBH'])]]);
+    app(SyncHolidayCalendars::class)();
+
+    foreach ($percents as $state => $percent) {
+        expect($settings->holidays()->where('market_date_id', MarketDate::query()->whereRelation('states', 'state', $state)->sole()->id)->value('percent'))->toBe($percent);
+    }
+    Event::assertDispatched(RatesChanged::class, fn (RatesChanged $event): bool => $event->propertyId === $settings->property_id);
 });
 
 test('an answer without most of the saved dates is refused and reported', function () {

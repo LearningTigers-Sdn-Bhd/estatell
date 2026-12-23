@@ -1,6 +1,10 @@
 <?php
 
 use App\Actions\Platform\SetPropertyFeature;
+use App\Actions\Property\UpdatePropertyProfile;
+use App\Actions\Rates\DeleteMarketCalendar;
+use App\Actions\Rates\DeleteMarketDate;
+use App\Actions\Rates\SaveMarketDate;
 use App\Actions\Reservations\CreateReservation;
 use App\Data\Reservations\NewReservationData;
 use App\Enums\AriChangeKind;
@@ -11,8 +15,12 @@ use App\Enums\UnitStatus;
 use App\Events\RatesChanged;
 use App\Events\ReservationChanged;
 use App\Features\DynamicRates as DynamicRatesFeature;
+use App\Features\MarketCalendar as MarketCalendarFeature;
 use App\Models\ChannelAriChange;
+use App\Models\DynamicRateHoliday;
 use App\Models\DynamicRateSetting;
+use App\Models\MarketCalendar;
+use App\Models\MarketDate;
 use App\Models\Property;
 use App\Models\RatePlan;
 use App\Models\Reservation;
@@ -85,6 +93,17 @@ function bookDynamic(array $setup, int $rooms = 0, int $beds = 0, string $arriva
     expect($result->refusal)->toBeNull();
 
     return $result->reservation;
+}
+
+/** Changes the price on every date of a calendar, or on one date, and turns Holidays and events on. */
+function holidayRate(DynamicRateSetting $settings, MarketCalendar|MarketDate $target, string $percent): DynamicRateHoliday
+{
+    Feature::for($settings->property)->activate(MarketCalendarFeature::class);
+
+    return $settings->holidays()->create([
+        $target instanceof MarketDate ? 'market_date_id' : 'market_calendar_id' => $target->id,
+        'percent' => $percent,
+    ]);
 }
 
 function dynamicTotal(RatePlan $plan, RoomType $roomType, string $arrival = '2026-10-20', string $departure = '2026-10-21'): string
@@ -325,3 +344,139 @@ test('switching the feature sends nothing while the hotel has its own switch off
 
     Event::assertNotDispatched(RatesChanged::class);
 });
+
+test('the percent of a holiday is added to the tier, on its own nights only', function () {
+    $setup = bookingSetup();
+    $settings = dynamicRates($setup['property'], [$setup['plan']], [$setup['roomType']]);
+    $calendar = MarketCalendar::factory()->create();
+    MarketDate::factory()->for($calendar, 'calendar')->create(['starts_on' => '2026-10-20', 'ends_on' => '2026-10-21']);
+    holidayRate($settings, $calendar, '20');
+
+    expect(dynamicTotal($setup['plan'], $setup['roomType']))->toBe('110.00');
+
+    bookDynamic($setup, rooms: 1);
+    expect(dynamicTotal($setup['plan'], $setup['roomType']))->toBe('135.00')
+        ->and(dynamicTotal($setup['plan'], $setup['roomType'], '2026-10-21', '2026-10-22'))->toBe('110.00')
+        ->and(dynamicTotal($setup['plan'], $setup['roomType'], '2026-10-22', '2026-10-23'))->toBe('90.00');
+
+    Feature::for($setup['property'])->deactivate(MarketCalendarFeature::class);
+    expect(dynamicTotal($setup['plan'], $setup['roomType']))->toBe('115.00');
+});
+
+test('a date wins over its calendar, and the highest percent counts when dates share a night', function () {
+    $setup = bookingSetup();
+    $settings = dynamicRates($setup['property'], [$setup['plan']], [$setup['roomType']]);
+    $settings->tiers()->delete();
+    $public = MarketCalendar::factory()->create();
+    $date = MarketDate::factory()->for($public, 'calendar')->create(['starts_on' => '2026-10-20']);
+    holidayRate($settings, $public, '40');
+    holidayRate($settings, $date, '5');
+    expect(dynamicTotal($setup['plan'], $setup['roomType']))->toBe('105.00');
+
+    $school = MarketCalendar::factory()->create();
+    MarketDate::factory()->for($school, 'calendar')->create(['starts_on' => '2026-10-18', 'ends_on' => '2026-10-30']);
+    holidayRate($settings, $school, '10');
+    expect(dynamicTotal($setup['plan'], $setup['roomType']))->toBe('110.00');
+});
+
+test('a tier and a holiday together stay inside the limits', function () {
+    $setup = bookingSetup();
+    $settings = dynamicRates($setup['property'], [$setup['plan']], [$setup['roomType']]);
+    $settings->tiers()->update(['percent' => '-60']);
+    holidayRate($settings, MarketDate::factory()->create(['starts_on' => '2026-10-20']), '-60');
+
+    expect(dynamicTotal($setup['plan'], $setup['roomType']))->toBe('10.00');
+});
+
+test('a holiday of another state or an event of another property changes nothing', function () {
+    $setup = bookingSetup();
+    $setup['property']->update(['state_code' => 'Sabah']);
+    $settings = dynamicRates($setup['property'], [$setup['plan']], [$setup['roomType']]);
+    $settings->tiers()->delete();
+    $calendar = MarketCalendar::factory()->create(['takes_property_dates' => true]);
+    MarketDate::factory()->for($calendar, 'calendar')->inStates('Johor')->create(['starts_on' => '2026-10-20']);
+    MarketDate::factory()->for($calendar, 'calendar')->create(['starts_on' => '2026-10-20', 'property_id' => Property::factory()]);
+    holidayRate($settings, $calendar, '20');
+    expect(dynamicTotal($setup['plan'], $setup['roomType']))->toBe('100.00');
+
+    MarketDate::factory()->for($calendar, 'calendar')->inStates('Sabah')->create(['starts_on' => '2026-10-20']);
+    expect(dynamicTotal($setup['plan'], $setup['roomType']))->toBe('120.00');
+});
+
+test('the calendar and the channels have the holiday price', function () {
+    $setup = channelAriSetup();
+    channelRate($setup['ratePlan'], $setup['roomType'], '2026-10-14', '100.00');
+    $settings = dynamicRates($setup['property'], [$setup['ratePlan']], [$setup['roomType']]);
+    holidayRate($settings, MarketDate::factory()->create(['starts_on' => '2026-10-14']), '30');
+    $day = CarbonImmutable::parse('2026-10-14');
+    $property = $setup['property']->fresh();
+
+    $plans = collect(app(RateCalendarService::class)->forRange($property, $day, $day, $day, 'MYR')->roomTypes)->flatMap(fn ($type) => $type->plans)->keyBy('id');
+
+    expect(app(ChannelAriValues::class)->restrictions($setup['ratePlan']->fresh(), $setup['roomType'], $day, $day, 'MYR')['2026-10-14']['rate'])->toBe('120.00')
+        ->and($plans[$setup['ratePlan']->id]->cells[0])->amount->toBe('100.00')->dynamicAmount->toBe('120.00');
+});
+
+test('staff save holidays without a tier, and they stay while Holidays and events is off', function () {
+    $setup = bookingSetup();
+    $property = $setup['property'];
+    Feature::for($property)->activate(DynamicRatesFeature::class);
+    Feature::for($property)->activate(MarketCalendarFeature::class);
+    $calendar = MarketCalendar::factory()->create();
+    $date = MarketDate::factory()->for($calendar, 'calendar')->create(['starts_on' => '2026-10-20']);
+    MarketDate::factory()->for($calendar, 'calendar')->create(['starts_on' => '2026-10-01']);
+    $payload = ['enabled' => true, 'tiers' => [], 'rate_plan_ids' => [$setup['plan']->id], 'room_type_ids' => [$setup['roomType']->id]];
+    $holidays = [['calendar_id' => $calendar->id, 'date_id' => '', 'percent' => '20'], ['calendar_id' => $calendar->id, 'date_id' => (string) $date->id, 'percent' => '40']];
+
+    $this->actingAs($setup['user'])->put(route('rates.dynamic.update', $property), [...$payload, 'holidays' => $holidays])->assertSessionHasNoErrors();
+    $this->get(route('rates.dynamic.edit', $property))->assertInertia(fn (Assert $page) => $page
+        ->where('dynamicRates.holidays', [
+            ['calendarId' => $calendar->id, 'dateId' => null, 'percent' => '20.00'],
+            ['calendarId' => $calendar->id, 'dateId' => $date->id, 'percent' => '40.00'],
+        ])
+        ->where('calendars', fn ($calendars) => collect($calendars)->firstWhere('id', $calendar->id)['dates'] === [['id' => $date->id, 'name' => $date->name, 'startsOn' => '2026-10-20', 'endsOn' => '2026-10-20']]));
+
+    Feature::for($property)->deactivate(MarketCalendarFeature::class);
+    $this->put(route('rates.dynamic.update', $property), $payload)->assertSessionHasErrors('tiers');
+    $this->put(route('rates.dynamic.update', $property), [...$payload, 'holidays' => [], 'tiers' => [['occupancy_from' => 70, 'percent' => '15']]])->assertSessionHasNoErrors();
+    $this->get(route('rates.dynamic.edit', $property))->assertInertia(fn (Assert $page) => $page->where('calendars', [])->where('dynamicRates.holidays', []));
+    expect(DynamicRateHoliday::query()->count())->toBe(2);
+});
+
+test('holidays that cannot work are refused', function (Closure $rows, string $field) {
+    $setup = bookingSetup();
+    Feature::for($setup['property'])->activate(DynamicRatesFeature::class);
+    Feature::for($setup['property'])->activate(MarketCalendarFeature::class);
+    $calendar = MarketCalendar::factory()->create();
+
+    $this->actingAs($setup['user'])->put(route('rates.dynamic.update', $setup['property']), [
+        'enabled' => true, 'tiers' => [], 'rate_plan_ids' => [$setup['plan']->id], 'room_type_ids' => [$setup['roomType']->id], 'holidays' => $rows($calendar),
+    ])->assertSessionHasErrors($field);
+
+    expect(DynamicRateSetting::query()->count())->toBe(0);
+})->with([
+    'no holiday and no tier while on' => [fn () => [], 'tiers'],
+    'a calendar of another property' => [fn () => [['calendar_id' => MarketCalendar::factory()->create(['property_id' => Property::factory()])->id, 'date_id' => null, 'percent' => '20']], 'holidays.0.calendar_id'],
+    'a date that is over' => [fn (MarketCalendar $calendar) => [['calendar_id' => $calendar->id, 'date_id' => MarketDate::factory()->for($calendar, 'calendar')->create(['starts_on' => '2026-10-13'])->id, 'percent' => '20']], 'holidays.0.date_id'],
+    'a free room' => [fn (MarketCalendar $calendar) => [['calendar_id' => $calendar->id, 'date_id' => null, 'percent' => '-100']], 'holidays.0.percent'],
+    'a calendar twice' => [fn (MarketCalendar $calendar) => array_fill(0, 2, ['calendar_id' => $calendar->id, 'date_id' => null, 'percent' => '20']), 'holidays.1.calendar_id'],
+]);
+
+test('the channels get every price again when the holidays it uses change', function (Closure $change, int $times) {
+    $setup = bookingSetup();
+    $settings = dynamicRates($setup['property'], [$setup['plan']], [$setup['roomType']]);
+    $date = MarketDate::factory()->create(['starts_on' => '2026-10-20']);
+    holidayRate($settings, $date, '20');
+    Event::fake([RatesChanged::class]);
+
+    $change($setup, $date->fresh());
+
+    Event::assertDispatchedTimes(RatesChanged::class, $times);
+})->with([
+    'the date moves' => [fn (array $setup, MarketDate $date) => app(SaveMarketDate::class)($setup['user'], null, $date, $date->calendar, ['name' => 'Moved', 'starts_on' => '2026-10-21', 'ends_on' => '2026-10-21', 'city' => null, 'may_change' => false], []), 1],
+    'the date is deleted' => [fn (array $setup, MarketDate $date) => app(DeleteMarketDate::class)($setup['user'], $date), 1],
+    'its calendar is deleted' => [fn (array $setup, MarketDate $date) => app(DeleteMarketCalendar::class)($setup['user'], $date->calendar), 1],
+    'the property moves to another state' => [fn (array $setup) => app(UpdatePropertyProfile::class)($setup['user'], $setup['property'], ['state_code' => 'Kedah'], null, null), 1],
+    'an admin turns Holidays and events off' => [fn (array $setup) => app(SetPropertyFeature::class)(User::factory()->admin()->create(), $setup['property'], PlatformFeature::MarketCalendar, false), 1],
+    'a calendar it does not use changes' => [fn (array $setup) => app(DeleteMarketDate::class)($setup['user'], MarketDate::factory()->create()), 0],
+]);

@@ -76,7 +76,7 @@ export function cellTitle(
               ? null
               : `${formatAmount(cell.dynamicAmount ?? cell.amount)}${derived ? ' (follows parent)' : ''}${stayNights === null ? '' : ` for ${nightsLabel(stayNights)}`}`,
         cell.dynamicAmount
-            ? `dynamic rate, ${formatAmount(cell.amount)} before occupancy`
+            ? `dynamic rate, ${formatAmount(cell.amount)} is the saved rate`
             : null,
         cell.arrivalNotAllowed ? 'No arrival on this day' : null,
         ...cellFlags(cell).map((flag) => FLAG_LABELS[flag]),
