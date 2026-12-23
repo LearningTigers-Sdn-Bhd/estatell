@@ -20,18 +20,15 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Switch } from '@/components/ui/switch';
-import { cn } from '@/lib/utils';
 
 /**
- * One calendar with its number of dates in the year. Pressing the card shows only its dates; the menu edits it. For a
- * property, a shared calendar has a switch that puts it on its rate calendar or hides it.
+ * One calendar with its number of dates in the year. The menu edits it. For a property, a shared calendar has a switch
+ * that puts it on its rate calendar or hides it. Only admins see its reminders.
  */
 export function MarketCalendarCard({
     calendar,
     forProperty,
     canEdit,
-    pressed,
-    onPress,
     onShow,
     onEdit,
     onDelete,
@@ -40,25 +37,17 @@ export function MarketCalendarCard({
     forProperty: boolean;
     /** Shows the menu. A property cannot change a shared calendar. */
     canEdit: boolean;
-    pressed: boolean;
-    onPress: () => void;
     /** The address that saves the switch. Without it the switch is read only. */
     onShow?: (id: number) => string;
     onEdit: () => void;
     onDelete: () => void;
 }) {
     const Icon = calendar.synced ? CalendarSync : CalendarDays;
-    const reminds = calendar.remindsHotels && calendar.shown;
     const [saving, setSaving] = useState(false);
+    const shared = forProperty && !calendar.ownedByProperty;
 
     return (
-        <Card
-            size="sm"
-            className={cn(
-                'relative transition-colors hover:bg-muted/50',
-                pressed && 'ring-2 ring-primary',
-            )}
-        >
+        <Card size="sm">
             <CardContent className="flex h-full flex-col gap-3">
                 <div className="flex items-center justify-between gap-2">
                     <span
@@ -74,7 +63,6 @@ export function MarketCalendarCard({
                                     <Button
                                         variant="ghost"
                                         size="icon-sm"
-                                        className="z-10"
                                         aria-label={`Actions for ${calendar.name}`}
                                     />
                                 }
@@ -99,14 +87,7 @@ export function MarketCalendarCard({
                         </DropdownMenu>
                     )}
                 </div>
-                <button
-                    type="button"
-                    aria-pressed={pressed}
-                    onClick={onPress}
-                    className="text-left font-medium outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-3 focus-visible:after:ring-ring/50 focus-visible:after:ring-inset"
-                >
-                    {calendar.name}
-                </button>
+                <h2 className="font-medium">{calendar.name}</h2>
                 <div className="flex flex-col gap-1 text-xs text-muted-foreground">
                     <span className="tabular-nums">
                         {calendar.datesCount}{' '}
@@ -124,40 +105,39 @@ export function MarketCalendarCard({
                               : 'Waiting for the first update'}
                     </span>
                 </div>
-                <div className="mt-auto flex flex-col gap-3 border-t pt-3 text-xs">
-                    {forProperty && !calendar.ownedByProperty && (
-                        <div className="flex items-center justify-between gap-2">
-                            <span className="text-muted-foreground">
-                                Show on rate calendar
-                            </span>
-                            <Switch
-                                size="sm"
-                                className="z-10"
-                                aria-label={`Show ${calendar.name} on the rate calendar`}
-                                checked={calendar.shown}
-                                disabled={!onShow || saving}
-                                onCheckedChange={(shown) =>
-                                    onShow &&
-                                    router.put(
-                                        onShow(calendar.id),
-                                        { shown },
-                                        {
-                                            preserveScroll: true,
-                                            preserveState: true,
-                                            onStart: () => setSaving(true),
-                                            onFinish: () => setSaving(false),
-                                        },
-                                    )
-                                }
-                            />
-                        </div>
-                    )}
-                    <div className="flex flex-wrap items-center justify-between gap-2">
+                {shared && (
+                    <div className="mt-auto flex items-center justify-between gap-2 border-t pt-3 text-xs">
+                        <span className="text-muted-foreground">
+                            Show on rate calendar
+                        </span>
+                        <Switch
+                            size="sm"
+                            aria-label={`Show ${calendar.name} on the rate calendar`}
+                            checked={calendar.shown}
+                            disabled={!onShow || saving}
+                            onCheckedChange={(shown) =>
+                                onShow &&
+                                router.put(
+                                    onShow(calendar.id),
+                                    { shown },
+                                    {
+                                        preserveScroll: true,
+                                        preserveState: true,
+                                        onStart: () => setSaving(true),
+                                        onFinish: () => setSaving(false),
+                                    },
+                                )
+                            }
+                        />
+                    </div>
+                )}
+                {!forProperty && (
+                    <div className="mt-auto flex items-center justify-between gap-2 border-t pt-3 text-xs">
                         <span className="text-muted-foreground">Reminders</span>
                         <StatusBadge
-                            icon={reminds ? Bell : BellOff}
+                            icon={calendar.remindsHotels ? Bell : BellOff}
                             status={
-                                reminds
+                                calendar.remindsHotels
                                     ? {
                                           value: 'on',
                                           label: 'On',
@@ -171,7 +151,7 @@ export function MarketCalendarCard({
                             }
                         />
                     </div>
-                </div>
+                )}
             </CardContent>
         </Card>
     );

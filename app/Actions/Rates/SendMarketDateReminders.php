@@ -16,7 +16,7 @@ use Laravel\Pennant\Feature;
 
 /**
  * Reminds staff who manage rates of the events that count for their live property, 60 and 14 days before the first day.
- * An event added late gets only the reminder it is due now. Each goes out once per property (`market_date_reminders`).
+ * Only shared calendars that admins turned reminders on for send them. An event added late gets only the reminder it is due now. Each goes out once per property (`market_date_reminders`).
  * A property with the MarketCalendar feature off gets none. Returns how many were sent. See docs/08-rates/05-market-calendar.md#reminders.
  */
 class SendMarketDateReminders
@@ -32,7 +32,7 @@ class SendMarketDateReminders
         $sent = 0;
 
         $due = MarketDate::query()
-            ->whereHas('calendar', fn (Builder $query): Builder => $query->where('reminds_hotels', true))
+            ->whereHas('calendar', fn (Builder $query): Builder => $query->whereNull('property_id')->where('reminds_hotels', true))
             ->whereDate('starts_on', '>=', $today->toDateString())
             ->whereDate('starts_on', '<=', $today->addDays(max(self::DAYS_BEFORE))->toDateString());
 

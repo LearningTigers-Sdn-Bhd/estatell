@@ -146,6 +146,7 @@ export default function PropertySettings({
     settings,
     tab,
     profile,
+    stateOptions = [],
     business,
     maxLicences = 20,
     photos = [],
@@ -168,6 +169,8 @@ export default function PropertySettings({
     settings: App.Data.Property.PropertySettingsData | null;
     tab: Section;
     profile?: App.Data.Property.PropertyProfileData;
+    /** The Malaysian states. Empty in another country, where the state is free text. */
+    stateOptions?: EnumOption[];
     business?: App.Data.Property.PropertyBusinessData;
     maxLicences?: number;
     photos?: App.Data.Property.PropertyPhotoData[];
@@ -383,21 +386,44 @@ export default function PropertySettings({
                                                         value={profile.city}
                                                         error={errors.city}
                                                     />
-                                                    <SettingsInput
-                                                        name="state_code"
-                                                        label={
-                                                            <>
-                                                                State{' '}
-                                                                <OptionalBadge />
-                                                            </>
-                                                        }
-                                                        value={
-                                                            profile.stateCode
-                                                        }
-                                                        error={
-                                                            errors.state_code
-                                                        }
-                                                    />
+                                                    {stateOptions.length > 0 ? (
+                                                        <SettingsSelect
+                                                            name="state_code"
+                                                            label={
+                                                                <>
+                                                                    State{' '}
+                                                                    <OptionalBadge />
+                                                                </>
+                                                            }
+                                                            value={
+                                                                profile.stateCode ??
+                                                                ''
+                                                            }
+                                                            options={
+                                                                stateOptions
+                                                            }
+                                                            allLabel="No state"
+                                                            error={
+                                                                errors.state_code
+                                                            }
+                                                        />
+                                                    ) : (
+                                                        <SettingsInput
+                                                            name="state_code"
+                                                            label={
+                                                                <>
+                                                                    State{' '}
+                                                                    <OptionalBadge />
+                                                                </>
+                                                            }
+                                                            value={
+                                                                profile.stateCode
+                                                            }
+                                                            error={
+                                                                errors.state_code
+                                                            }
+                                                        />
+                                                    )}
                                                 </FieldGroup>
                                             </FieldGroup>
                                         </FieldSet>

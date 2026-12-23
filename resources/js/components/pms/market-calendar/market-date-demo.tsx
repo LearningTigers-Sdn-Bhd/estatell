@@ -63,7 +63,7 @@ const propertyTexts: Partial<Record<Target, string>> = {
         'Pick Local events or a calendar you created. Only your property sees the dates you add.',
     name: 'Your staff see this name on the rate calendar.',
     city: 'This is optional. It shows where the event is.',
-    save: 'It is now on your rate calendar. With reminders on, staff are told to check rates 60 and 14 days before.',
+    save: 'It is now on your rate calendar.',
 };
 const propertySteps: Step[] = [
     {
