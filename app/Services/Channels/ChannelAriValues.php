@@ -14,6 +14,7 @@ use App\Models\RoomType;
 use App\Services\Availability\AvailabilityService;
 use App\Services\Availability\NightAvailability;
 use App\Services\Rates\DerivedRateResolver;
+use App\Services\Rates\DynamicRates;
 use App\Services\Rates\Pricing\NightPrice;
 use App\Services\Rates\Pricing\PackageSupplements;
 use App\Services\Rates\Pricing\QuoteRefused;
@@ -28,7 +29,7 @@ use Carbon\CarbonImmutable;
  *
  * - A date with no price, or a price of zero, is sent as stop-sell with no rate, because estatell cannot sell it.
  * - Min stay is sent as min stay on arrival, which is how estatell checks it. A missing max stay is sent as 0 (none).
- * - The price is the nightly price before any long-stay discount. A flat package is its stay price over its nights.
+ * - The price is the nightly price at the occupancy of now (`DynamicRates`), before any long-stay discount. A flat package is its stay price over its nights.
  */
 class ChannelAriValues
 {
@@ -37,6 +38,7 @@ class ChannelAriValues
         private DerivedRateResolver $resolver,
         private ChannelCapability $capability,
         private PackageSupplements $supplements,
+        private DynamicRates $dynamicRates,
     ) {}
 
     /**
@@ -126,6 +128,10 @@ class ChannelAriValues
             ->pluck('date')
             ->map(fn ($date): CarbonImmutable => CarbonImmutable::parse($date));
         $strategy = app($pricingPlan->pricing_basis->strategy());
+        $dynamic = $this->dynamicRates->active($pricingPlan->property);
+        $occupancy = $dynamic !== null && $this->dynamicRates->covers($dynamic, $pricingPlan, $roomType->id)
+            ? $this->dynamicRates->occupancy([$roomType], $from, $to)[$roomType->id]
+            : null;
         $prices = [];
 
         foreach ($this->runs($dates->values()->all()) as [$start, $end]) {
@@ -136,6 +142,10 @@ class ChannelAriValues
                     $nights = $strategy->priceStay($stay, $start, $end->addDay());
                 } catch (QuoteRefused) {
                     continue;
+                }
+
+                if ($occupancy !== null) {
+                    $nights = $this->dynamicRates->adjust($pricingPlan, $roomType, array_values($nights), occupancy: $occupancy);
                 }
 
                 foreach ($nights as $night) {

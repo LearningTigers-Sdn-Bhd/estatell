@@ -14,11 +14,12 @@ use App\Models\ChannelRatePlanMapping;
 use App\Models\ChannelRoomTypeMapping;
 use App\Services\Channels\ChannelAriRanges;
 use App\Services\Channels\ChannelAriWindow;
+use App\Services\Rates\DynamicRates;
 use Carbon\CarbonImmutable;
 
 class RecordChannelAriChange
 {
-    public function __construct(private ChannelAriWindow $window, private ChannelAriRanges $ranges) {}
+    public function __construct(private ChannelAriWindow $window, private ChannelAriRanges $ranges, private DynamicRates $dynamicRates) {}
 
     /**
      * Note a changed date range in the ARI outbox, for every mapped room type or rate plan pair it touches, and
@@ -57,7 +58,9 @@ class RecordChannelAriChange
     }
 
     /**
-     * Every mapped room type and plan pair the event touches. A derived plan follows its parent's prices.
+     * Every mapped room type and plan pair the event touches. A derived plan follows its parent's prices. While dynamic
+     * rates are on, rooms sold or taken off sale change the occupancy of their room type, so its prices are
+     * touched too.
      *
      * @return array<int, array{0: int, 1: int|null, 2: AriChangeKind}>
      */
@@ -69,6 +72,7 @@ class RecordChannelAriChange
                 ->when($event->roomTypeId !== null, fn ($query) => $query->where('room_type_id', $event->roomTypeId))
                 ->pluck('room_type_id')
                 ->map(fn (int $roomTypeId): array => [$roomTypeId, null, AriChangeKind::Availability])
+                ->merge($this->dynamicPairs($channelProperty, $event->roomTypeId))
                 ->all();
         }
 
@@ -80,6 +84,30 @@ class RecordChannelAriChange
             ->filter(fn (ChannelRatePlanMapping $mapping): bool => $event->ratePlanId === null
                 || $mapping->rate_plan_id === $event->ratePlanId
                 || $mapping->ratePlan->parent_rate_plan_id === $event->ratePlanId)
+            ->map(fn (ChannelRatePlanMapping $mapping): array => [$mapping->room_type_id, $mapping->rate_plan_id, AriChangeKind::Rates])
+            ->values()
+            ->all();
+    }
+
+    /**
+     * The mapped pairs whose price follows the occupancy of the room type, or of any room type when it is null.
+     *
+     * @return array<int, array{0: int, 1: int, 2: AriChangeKind}>
+     */
+    private function dynamicPairs(ChannelProperty $channelProperty, ?int $roomTypeId): array
+    {
+        $settings = $this->dynamicRates->active($channelProperty->property);
+
+        if ($settings === null) {
+            return [];
+        }
+
+        return ChannelRatePlanMapping::query()
+            ->with('ratePlan.parent')
+            ->where('channel_property_id', $channelProperty->id)
+            ->when($roomTypeId !== null, fn ($query) => $query->where('room_type_id', $roomTypeId))
+            ->get()
+            ->filter(fn (ChannelRatePlanMapping $mapping): bool => $this->dynamicRates->covers($settings, $mapping->ratePlan->parent ?? $mapping->ratePlan, $mapping->room_type_id))
             ->map(fn (ChannelRatePlanMapping $mapping): array => [$mapping->room_type_id, $mapping->rate_plan_id, AriChangeKind::Rates])
             ->values()
             ->all();

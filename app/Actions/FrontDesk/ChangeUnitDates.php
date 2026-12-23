@@ -231,6 +231,7 @@ class ChangeUnitDates
                     $locked->adults,
                     array_values($locked->childAges()->pluck('age')->map(fn (mixed $age): int => (int) $age)->all()),
                     1,
+                    reservationId: $locked->reservation_id,
                 ));
 
                 if ($quote->isRefused()) {

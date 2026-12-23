@@ -22,15 +22,15 @@ use Carbon\CarbonInterface;
 use InvalidArgumentException;
 
 /**
- * Prices a stay night by night with the strategy of the plan's pricing basis. A derived plan is priced as its parent,
- * then adjusted by `DerivedRateResolver`. The strategy then fits the nights to the plan's inclusions. It reads only. Restrictions are
+ * Prices a stay night by night with the strategy of the plan's pricing basis. A derived plan is priced as its parent.
+ * `DynamicRates` changes the nights by occupancy when the property has it on. A derived plan is then adjusted by `DerivedRateResolver`. The strategy then fits the nights to the plan's inclusions. It reads only. Restrictions are
  * checked by `RestrictionCheck`, not here. A night before the property's go-live date is never charged, so when one of
  * them has no rate it needs none: every night before go-live then prices at 0.00 and only the nights from go-live are
  * priced and fitted (a missing rate from go-live on is still refused).
  */
 class RateQuoteService
 {
-    public function __construct(private StayDiscount $stayDiscount, private DerivedRateResolver $derivedRateResolver, private DayUsePricing $dayUsePricing, private FirstBusinessDate $firstBusinessDate) {}
+    public function __construct(private StayDiscount $stayDiscount, private DerivedRateResolver $derivedRateResolver, private DayUsePricing $dayUsePricing, private FirstBusinessDate $firstBusinessDate, private DynamicRates $dynamicRates) {}
 
     public function quote(RateQuoteRequest $request): RateQuote
     {
@@ -133,6 +133,8 @@ class RateQuoteService
 
             $nights = $goLive->lt($departure) ? $strategy->priceStay($stay, $goLive, $departure) : [];
         }
+
+        $nights = $this->dynamicRates->adjust($pricingPlan, $roomType, array_values($nights), $request->reservationId, $request->occupancy);
 
         if ($nights !== [] && $pricingPlan !== $plan) {
             $units = $strategy->discountUnits($stay);

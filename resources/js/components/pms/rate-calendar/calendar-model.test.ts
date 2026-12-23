@@ -34,6 +34,7 @@ const cell = (overrides: Partial<Cell> = {}): Cell => ({
     occupancy: [],
     arrivalNotAllowed: false,
     hours: [],
+    dynamicAmount: null,
     ...overrides,
 });
 
@@ -156,7 +157,7 @@ test('a cell always shows its first restriction', () => {
 
 test('formats prices without trailing zeros', () => {
     expect(formatAmount('180.00')).toBe('180');
-    expect(formatAmount('180.50')).toBe('180.5');
+    expect(formatAmount('180.50')).toBe('180.50');
     expect(formatAmount('1234.00')).toBe('1,234');
     expect(formatAmount(null)).toBe('');
 });

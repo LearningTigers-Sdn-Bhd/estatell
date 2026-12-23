@@ -1,4 +1,11 @@
-import { Ban, ChevronDown, ChevronRight, Link2 } from 'lucide-react';
+import {
+    Ban,
+    ChevronDown,
+    ChevronRight,
+    Link2,
+    TrendingDown,
+    TrendingUp,
+} from 'lucide-react';
 import { useMemo, useState } from 'react';
 import type { Ref } from 'react';
 import { buildDateColumns } from '@/components/pms/grid/date-columns';
@@ -67,13 +74,23 @@ export function cellTitle(
             ? `from ${formatAmount(cell.amount)} (${hours.map((price) => `${price.hours}h ${formatAmount(price.amount)}`).join(', ')})`
             : cell.amount === null
               ? null
-              : `${formatAmount(cell.amount)}${derived ? ' (follows parent)' : ''}${stayNights === null ? '' : ` for ${nightsLabel(stayNights)}`}`,
+              : `${formatAmount(cell.dynamicAmount ?? cell.amount)}${derived ? ' (follows parent)' : ''}${stayNights === null ? '' : ` for ${nightsLabel(stayNights)}`}`,
+        cell.dynamicAmount
+            ? `dynamic rate, ${formatAmount(cell.amount)} before occupancy`
+            : null,
         cell.arrivalNotAllowed ? 'No arrival on this day' : null,
         ...cellFlags(cell).map((flag) => FLAG_LABELS[flag]),
         stayLimit(cell),
     ];
 
     return parts.filter(Boolean).join(', ');
+}
+
+/** Marks a price the occupancy raised or lowered. */
+function DynamicIcon({ raised }: { raised: boolean }) {
+    const Icon = raised ? TrendingUp : TrendingDown;
+
+    return <Icon className="size-3 text-info" />;
 }
 
 export function RateCell({
@@ -133,7 +150,14 @@ export function RateCell({
                             from
                         </span>
                     )}
-                    {formatAmount(cell.amount)}
+                    {cell.dynamicAmount && (
+                        <DynamicIcon
+                            raised={
+                                Number(cell.dynamicAmount) > Number(cell.amount)
+                            }
+                        />
+                    )}
+                    {formatAmount(cell.dynamicAmount ?? cell.amount)}
                     {stayNights !== null && (
                         <span className="text-xs font-normal text-grid-muted-foreground">
                             /{stayNights}N

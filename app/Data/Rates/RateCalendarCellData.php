@@ -11,6 +11,7 @@ class RateCalendarCellData extends Data
     /**
      * @param  list<RateCalendarOccupancyData>  $occupancy  Explicit prices by adult count, by adults. Empty for a derived plan.
      * @param  list<RateCalendarHourData>  $hours  Day use prices by number of hours. Empty for every other plan.
+     * @param  string|null  $dynamicAmount  The price guests pay now, when the occupancy changes `amount`. Null when it does not.
      * @param  bool  $arrivalNotAllowed  A package date whose weekday the package cannot start on. The price is still shown.
      */
     public function __construct(
@@ -24,14 +25,21 @@ class RateCalendarCellData extends Data
         public array $occupancy = [],
         public bool $arrivalNotAllowed = false,
         public array $hours = [],
+        public ?string $dynamicAmount = null,
     ) {}
+
+    /** The price guests pay now. */
+    public function currentAmount(): ?string
+    {
+        return $this->dynamicAmount ?? $this->amount;
+    }
 
     /**
      * Load the rate's `occupancyPrices` first.
      *
      * @param  string|null  $amount  The price to show. A derived plan passes its calculated price.
      */
-    public static function fromRate(Rate $rate, ?string $amount): self
+    public static function fromRate(Rate $rate, ?string $amount, ?string $dynamicAmount = null): self
     {
         return new self(
             date: $rate->date->toDateString(),
@@ -42,6 +50,7 @@ class RateCalendarCellData extends Data
             closedToDeparture: $rate->closed_to_departure,
             stopSell: $rate->stop_sell,
             occupancy: array_values($rate->occupancyPrices->sortBy('adults')->map(RateCalendarOccupancyData::fromModel(...))->all()),
+            dynamicAmount: $dynamicAmount,
         );
     }
 
@@ -87,8 +96,8 @@ class RateCalendarCellData extends Data
     /**
      * A derived plan date with a calculated price and no restriction row of its own.
      */
-    public static function priceOnly(string $date, ?string $amount): self
+    public static function priceOnly(string $date, ?string $amount, ?string $dynamicAmount = null): self
     {
-        return new self($date, $amount, null, null, false, false, false);
+        return new self($date, $amount, null, null, false, false, false, dynamicAmount: $dynamicAmount);
     }
 }

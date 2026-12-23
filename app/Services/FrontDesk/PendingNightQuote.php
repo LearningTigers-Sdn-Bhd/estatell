@@ -126,6 +126,7 @@ class PendingNightQuote
             $unit->adults,
             array_values($unit->childAges()->pluck('age')->map(fn (mixed $age): int => (int) $age)->all()),
             1,
+            reservationId: $unit->reservation_id,
         ));
 
         if ($roomCode === null || $quote->isRefused()) {

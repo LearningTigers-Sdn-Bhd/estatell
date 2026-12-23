@@ -27,9 +27,23 @@ const row = (
 });
 
 const rates = [
-    row(1, 10, [{ date: '2026-10-14', amount: '240.00', closed: false }]),
+    row(1, 10, [
+        {
+            date: '2026-10-14',
+            amount: '240.00',
+            closed: false,
+            dynamicAmount: null,
+        },
+    ]),
     row(1, 11),
-    row(2, 10, [{ date: '2026-10-14', amount: '300.00', closed: true }]),
+    row(2, 10, [
+        {
+            date: '2026-10-14',
+            amount: '300.00',
+            closed: true,
+            dynamicAmount: null,
+        },
+    ]),
 ];
 
 test('no price fits several room types without a heading for each', () => {
@@ -109,10 +123,22 @@ test('lists every plan of a room type on a date, with a price or none', () => {
 
 test('plansOnDate tells what a derived plan follows and its price that night', () => {
     const rates = [
-        row(1, 10, [{ date: '2026-10-14', amount: '350.00', closed: false }]),
+        row(1, 10, [
+            {
+                date: '2026-10-14',
+                amount: '350.00',
+                closed: false,
+                dynamicAmount: null,
+            },
+        ]),
         {
             ...row(1, 11, [
-                { date: '2026-10-14', amount: '315.00', closed: false },
+                {
+                    date: '2026-10-14',
+                    amount: '315.00',
+                    closed: false,
+                    dynamicAmount: null,
+                },
             ]),
             derived: true,
             followsId: 10,

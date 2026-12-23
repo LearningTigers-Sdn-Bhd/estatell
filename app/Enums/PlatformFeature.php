@@ -9,6 +9,7 @@ use App\Features\BookingEngine;
 use App\Features\ChannelManager;
 use App\Features\Concierge;
 use App\Features\DoorLocks;
+use App\Features\DynamicRates;
 use App\Features\EInvoicing;
 use App\Features\Facilities;
 use App\Features\Kiosks;
@@ -38,6 +39,7 @@ enum PlatformFeature: string
     case UnitOwners = 'unit-owners';
     case MykadReader = 'mykad-reader';
     case MarketCalendar = 'market-calendar';
+    case DynamicRates = 'dynamic-rates';
 
     public function label(): string
     {
@@ -57,6 +59,7 @@ enum PlatformFeature: string
             self::UnitOwners => __('Unit owners'),
             self::MykadReader => __('MyKad Reader'),
             self::MarketCalendar => __('Holidays and events'),
+            self::DynamicRates => __('Dynamic rates'),
         };
     }
 
@@ -78,6 +81,7 @@ enum PlatformFeature: string
             self::UnitOwners => __('The owners of the units a property runs as one hotel: ownership dates and a read-only portal where each owner sees only their own units.'),
             self::MykadReader => __('Fill guest details from a MyKad in a USB card reader at the front desk. Staff can still type IC numbers while this is off.'),
             self::MarketCalendar => __('Public and school holidays and local events on the rate calendar, with reminders to check rates before an event. The hotel keeps its own dates while this is off.'),
+            self::DynamicRates => __('Room rates that go up or down with the occupancy of each room type. The hotel sets its own tiers and switch. While this is off, every night sells at its saved rate and the settings are kept.'),
         };
     }
 
@@ -131,6 +135,7 @@ enum PlatformFeature: string
             self::UnitOwners => UnitOwners::class,
             self::MykadReader => MykadReader::class,
             self::MarketCalendar => MarketCalendar::class,
+            self::DynamicRates => DynamicRates::class,
         };
     }
 }

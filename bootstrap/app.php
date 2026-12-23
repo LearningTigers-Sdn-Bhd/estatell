@@ -14,6 +14,7 @@ use App\Http\Middleware\EnsureBookingEngineIsActive;
 use App\Http\Middleware\EnsureChannelManagerIsActive;
 use App\Http\Middleware\EnsureConciergeIsActive;
 use App\Http\Middleware\EnsureDoorLocksAreActive;
+use App\Http\Middleware\EnsureDynamicRatesAreActive;
 use App\Http\Middleware\EnsureEInvoicingIsActive;
 use App\Http\Middleware\EnsureEmailIsVerified;
 use App\Http\Middleware\EnsureFacilitiesAreActive;
@@ -113,6 +114,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'onboarding.only' => EnsureOnboarding::class,
             'portal' => EnsurePortalAccess::class,
             'market-calendar' => EnsureMarketCalendarIsActive::class,
+            'dynamic-rates' => EnsureDynamicRatesAreActive::class,
             'unit-owners' => EnsureUnitOwnersAreActive::class,
             'unit-owner' => EnsureUnitOwnerAccess::class,
             'property.access' => EnsurePropertyAccess::class,

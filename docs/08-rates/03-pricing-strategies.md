@@ -42,10 +42,11 @@ Interface `StayPricing`: `priceStay()` returns one amount breakdown per night (b
 ## Quote steps
 
 1. The strategy prices each night.
-2. A derived plan adjusts each night.
-3. The strategy's `fitInclusions()` gets the nights and the sold plan's inclusions. Nightly strategies keep the nights as they are and refuse a night that cannot hold its inclusions. `PackagePricing` splits the stay again (below).
-4. `StayDiscount` finds the longest [long-stay discount](01-rate-plans.md#long-stay-discounts) the stay qualifies for and takes it off each night from `from_night`. The quote returns the amount as `discount_amount`. The booking stores it on `unit_nights.discount_amount`.
-5. The nights are summed.
+2. [Dynamic rates](06-dynamic-rates.md) change each night by the occupancy, when they are on for the plan and room type.
+3. A derived plan adjusts each night.
+4. The strategy's `fitInclusions()` gets the nights and the sold plan's inclusions. Nightly strategies keep the nights as they are and refuse a night that cannot hold its inclusions. `PackagePricing` splits the stay again (below).
+5. `StayDiscount` finds the longest [long-stay discount](01-rate-plans.md#long-stay-discounts) the stay qualifies for and takes it off each night from `from_night`. The quote returns the amount as `discount_amount`. The booking stores it on `unit_nights.discount_amount`.
+6. The nights are summed.
 
 ## Package nights and inclusions
 
