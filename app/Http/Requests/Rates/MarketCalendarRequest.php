@@ -25,7 +25,8 @@ class MarketCalendarRequest extends FormRequest
     {
         return [
             'name' => ['required', 'string', 'max:100', Rule::unique('market_calendars', 'name')->where('property_id', $this->property()?->id)->ignore($this->route('marketCalendar'))],
-            'reminds_hotels' => ['required', 'boolean'],
+            // Only admins turn reminders on, for the shared calendars.
+            ...($this->property() === null ? ['reminds_hotels' => ['required', 'boolean']] : []),
         ];
     }
 

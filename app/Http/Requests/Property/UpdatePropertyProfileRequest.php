@@ -3,8 +3,11 @@
 namespace App\Http\Requests\Property;
 
 use App\Http\Requests\Onboarding\SavePropertyBasicsRequest;
+use App\Models\Property;
+use App\Services\Property\MalaysianStates;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class UpdatePropertyProfileRequest extends FormRequest
 {
@@ -22,8 +25,12 @@ class UpdatePropertyProfileRequest extends FormRequest
      */
     public function rules(): array
     {
+        $property = $this->route('property');
+
         return [
             ...SavePropertyBasicsRequest::identityRules(),
+            // Holidays are matched on the state name, so Malaysia picks from the list, as at Basics.
+            ...($property instanceof Property && $property->country_code === 'MY' ? ['state_code' => ['nullable', 'string', Rule::in(MalaysianStates::names())]] : []),
             'contact_phone' => ['nullable', 'string', 'max:50'],
             'contact_email' => ['nullable', 'email', 'max:255'],
             'about' => ['nullable', 'string', 'max:3000'],
