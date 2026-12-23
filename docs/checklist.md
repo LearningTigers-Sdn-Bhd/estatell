@@ -51,6 +51,14 @@ Planned on 2026-12-21. The booking API's part of the microsite's `boutique-hotel
 - [x] `feat(booking-engine): send nearby place distances` — `distance_text` and `distance_kind` on each nearby place, from `PlaceDistance`. Docs: [Road distance](29-booking-engine/06-content-registries.md#road-distance).
 - [x] `feat(booking-engine): send the terms a cancellation timeline needs` — `charge_mode` and `applies_to` on a booking's saved `cancellation_terms`, so the microsite's Manage booking page can show the timeline. Its own branch, `feat/booking-cancellation-terms`; it can ship before or after the microsite. Docs: [Manage booking](29-booking-engine/02-api.md#manage-booking).
 
+### Booking lookup for every booking
+
+Planned on 2026-12-23. Estatell's part of the microsite template update; deploy it before the microsite work. One branch, `feat/booking-lookup-reference`. Docs: [Find a booking](29-booking-engine/02-api.md#find-a-booking).
+
+- [x] `feat(booking-engine): find any booking by its reference` — `reference` with `email_or_name` on `bookings/find`, in `GuestBookingLookup`. A website booking opens with the email only. OTA and staff bookings answer with view-only details. The older `short_code` and `email` pair still works. `BookingLookupLockout` also limits failures per number and bookings found per address. Docs: [View-only bookings](29-booking-engine/02-api.md#view-only-bookings).
+- [x] `feat(booking-engine): add the default template to the registry` — a Draft row in `SiteTemplateSeeder`, with a main colour allowed. Docs: [Template registry](29-booking-engine/08-microsite.md#template-registry).
+- [ ] On production, an admin adds the `default` row by hand, and marks it Available once its new pages are live.
+
 ### Channel logos
 
 Planned on 2026-12-21. A platform admin uploads one logo per OTA channel, and OTA booking sources use it unless the property chooses its own badge. One branch, `feat/channel-logos`; merge the items together. Docs: [Channel logo](21-channels/01-connections-and-feature-gate.md#channel-logo), [Booking source badge](12-reservations/11-booking-sources.md#channel-logo).
