@@ -57,7 +57,7 @@ A calendar without a `property_id` is shared: platform admins keep it for every 
 - Pages read only our tables, never the API.
 - An admin can run it at once with **Sync holidays** on the admin page, for example after the first deploy. A message says whether all, some or none of the holidays were updated.
 - A failed or empty answer keeps the saved dates. So does one with less than half of the dates saved for that year. One bad row refuses the whole answer. A failure is reported.
-- A date with the same name, days and states keeps its row. A moved holiday is a new row, and the old one is deleted.
+- A date with the same name, days and states keeps its row. A moved holiday is a new row, and the old one is deleted. A percent a hotel set on it in [Dynamic rates](06-dynamic-rates.md#holidays-and-events) goes to the new row.
 - `source_year` is the year the feed listed the date under, so each year replaces only its own dates.
 - Dates of a calendar with a feed cannot be changed by hand.
 
@@ -97,5 +97,5 @@ The hotel routes bind a calendar or date through the property (`Property::market
 
 ## Not built
 
-- Prices do not change by themselves. Staff change them in the rate calendar or Bulk edit.
+- Prices do not change by themselves, unless the hotel sets a percent for a calendar or date in [Dynamic rates](06-dynamic-rates.md#holidays-and-events).
 - Matching by distance from the event.

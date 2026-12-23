@@ -1,5 +1,11 @@
 import { expect, test } from 'vite-plus/test';
-import { canSaveRange, nightsIn, rangePayload, rangePlans } from './rate-range';
+import {
+    canSaveRange,
+    fixedPriceReason,
+    nightsIn,
+    rangePayload,
+    rangePlans,
+} from './rate-range';
 import type { RangePlan } from './rate-range';
 import { emptyRestrictionChoices } from './restriction-choices';
 
@@ -70,6 +76,7 @@ test('lists the plans of one room type with their first night price', () => {
 
 test('each plan sends its own price for every weekday of the range', () => {
     const payload = rangePayload({
+        back: 'timeline',
         range,
         planIds: [1, 2],
         plans,
@@ -93,6 +100,7 @@ test('each plan sends its own price for every weekday of the range', () => {
 
 test('a plan with no price is left out unless a restriction changes', () => {
     const priceOnly = rangePayload({
+        back: 'timeline',
         range,
         planIds: [1, 2],
         plans,
@@ -103,6 +111,7 @@ test('a plan with no price is left out unless a restriction changes', () => {
     expect(priceOnly.plans.map((plan) => plan.rate_plan_id)).toEqual([1]);
 
     const withStopSell = rangePayload({
+        back: 'timeline',
         range,
         planIds: [1, 2],
         plans,
@@ -117,6 +126,7 @@ test('a plan with no price is left out unless a restriction changes', () => {
 
 test('a derived plan never sends a price', () => {
     const payload = rangePayload({
+        back: 'timeline',
         range,
         planIds: [3],
         plans,
@@ -130,6 +140,7 @@ test('a derived plan never sends a price', () => {
 
 test('nothing to save without dates', () => {
     const payload = rangePayload({
+        back: 'timeline',
         range: { ...range, to: '' },
         planIds: [1],
         plans,
@@ -144,4 +155,35 @@ test('counts the nights with both ends included', () => {
     expect(nightsIn('2026-12-10', '2026-12-12')).toBe(3);
     expect(nightsIn('2026-12-31', '2027-01-01')).toBe(2);
     expect(nightsIn('2026-12-10', '')).toBe(0);
+});
+
+test('a package keeps its price and takes only restrictions', () => {
+    const packagePlan: RangePlan = {
+        id: 4,
+        name: 'Dive Package',
+        derived: false,
+        followsName: null,
+        isPackage: true,
+        firstPrice: '750.00',
+    };
+    const send = (restrictions = emptyRestrictionChoices()) =>
+        rangePayload({
+            back: 'calendar',
+            range,
+            planIds: [4],
+            plans: [packagePlan],
+            prices: { 4: '500' },
+            restrictions,
+        });
+
+    expect(fixedPriceReason(packagePlan)).toBe(
+        'Package price is set in Settings',
+    );
+    expect(send().plans).toEqual([]);
+    expect(
+        send({ ...emptyRestrictionChoices(), stopSell: 'on' }).plans,
+    ).toEqual([
+        { rate_plan_id: 4, room_types: [{ room_type_id: 5, days: [] }] },
+    ]);
+    expect(send().back).toBe('calendar');
 });

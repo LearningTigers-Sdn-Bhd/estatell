@@ -515,6 +515,7 @@ export default function Timeline({
                         today={stayWindow.today}
                         currency={currency}
                         reload={['rates']}
+                        back="timeline"
                         onChannelManager={ratesReachChannels}
                         onClose={() => setRateRange(null)}
                     />

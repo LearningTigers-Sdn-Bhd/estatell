@@ -24,6 +24,7 @@ use App\Http\Requests\Rates\SaveRatesRequest;
 use App\Models\Property;
 use App\Models\RatePlan;
 use App\Models\RoomType;
+use App\Services\Channels\ChannelAriWindow;
 use App\Services\Property\PropertyToday;
 use App\Services\Rates\RateBulkSavedPrices;
 use App\Services\Rates\RateCalendarService;
@@ -40,8 +41,9 @@ class RateCalendarController extends Controller
      * A date range of the calendar, 14 days from today by default. Room types, plans and filters are bounded lists
      * the page filters in the browser. Only a change of range asks the server again.
      */
-    public function index(RateCalendarRequest $request, Property $property, PropertyToday $propertyToday, RateCalendarService $rateCalendarService): Response
+    public function index(RateCalendarRequest $request, Property $property, PropertyToday $propertyToday, RateCalendarService $rateCalendarService, ChannelAriWindow $channelAriWindow): Response
     {
+        $canManage = $request->user()->can(PermissionEnum::RatesManage->value);
         $today = $propertyToday->date($property);
         [$from, $to] = $request->range($today);
 
@@ -50,7 +52,8 @@ class RateCalendarController extends Controller
             'currency' => CurrencyData::forProperty($property),
             'today' => $today->toDateString(),
             'weekendDays' => $property->settings->weekend_nights->isoWeekdays(),
-            'canManage' => $request->user()->can(PermissionEnum::RatesManage->value),
+            'canManage' => $canManage,
+            'ratesReachChannels' => $canManage && $channelAriWindow->isOnChannelManager($property),
             'canManageInclusions' => $request->user()->can(PermissionEnum::SettingsManage->value),
         ]);
     }
@@ -112,7 +115,7 @@ class RateCalendarController extends Controller
 
     /**
      * Save prices and restrictions of several plans over a date range, all or none, then show the range in the calendar,
-     * or go back to the Timeline when its rate sheet saved.
+     * or go back to the page whose rate sheet saved: the Timeline or the calendar as it was.
      */
     public function bulkSave(SaveBulkRatesRequest $request, Property $property, SaveBulkRates $saveBulkRates): RedirectResponse
     {
@@ -128,7 +131,7 @@ class RateCalendarController extends Controller
 
         Inertia::flash('toast', ['type' => 'success', 'message' => trans_choice('Rates saved for :count date.|Rates saved for :count dates.', $written)]);
 
-        if ($request->input('back') === 'timeline') {
+        if ($request->filled('back')) {
             return back();
         }
 

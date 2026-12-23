@@ -755,18 +755,21 @@ test('a bulk edit of several plans saves each over the whole range in one go', f
         ->and(Rate::query()->where('rate_plan_id', $second->id)->first())->amount->toBe('240.00')->min_stay->toBe(2);
 });
 
-test('a bulk edit from the Timeline goes back to the Timeline', function () {
+test('a rate sheet goes back to the page it opened on', function (string $page, string $back) {
     [$owner, $property, $plan, $roomType] = calendarSetup();
-    $timeline = route('front-desk.timeline', [$property->code, 'from' => '2026-10-05', 'to' => '2026-10-18']);
+    $url = route($page, [$property->code, 'from' => '2026-10-01', 'to' => '2026-10-18']);
 
     $this->actingAs($owner)
-        ->from($timeline)
-        ->put(route('rates.calendar.bulk.save', $property->code), [...bulkSaveMany([[$plan, $roomType, '210']], '2026-10-05', '2026-10-07'), 'back' => 'timeline'])
-        ->assertRedirect($timeline)
+        ->from($url)
+        ->put(route('rates.calendar.bulk.save', $property->code), [...bulkSaveMany([[$plan, $roomType, '210']], '2026-10-05', '2026-10-07'), 'back' => $back])
+        ->assertRedirect($url)
         ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Rates saved for 3 dates.']);
 
     expect(Rate::query()->where('rate_plan_id', $plan->id)->pluck('amount')->all())->toBe(['210.00', '210.00', '210.00']);
-});
+})->with([
+    'the Timeline' => ['front-desk.timeline', 'timeline'],
+    'the rate calendar' => ['rates.calendar', 'calendar'],
+]);
 
 test('a bulk edit refuses an unknown place to go back to', function () {
     [$owner, $property, $plan, $roomType] = calendarSetup();

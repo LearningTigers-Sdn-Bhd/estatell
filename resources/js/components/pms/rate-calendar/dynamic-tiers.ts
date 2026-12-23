@@ -25,7 +25,7 @@ export function toRows(tiers: App.Data.Rates.DynamicRateTierData[]): TierRow[] {
 }
 
 /** The number a field holds, or null while it is empty or not a number. */
-function numberOf(text: string): number | null {
+export function numberOf(text: string): number | null {
     const value = text.trim() === '' ? NaN : Number(text);
 
     return Number.isNaN(value) ? null : value;

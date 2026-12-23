@@ -2,10 +2,12 @@ import { Check, Minus, Plus } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { DemoDialog, TypedText } from '@/components/pms/demo-dialog';
 import type { DemoPosition, DemoStep } from '@/components/pms/demo-dialog';
+import { addPercents } from '@/components/pms/rate-calendar/dynamic-holidays';
 import {
     changedPrice,
     EXAMPLE_TIERS,
     percentAt,
+    percentLabel,
 } from '@/components/pms/rate-calendar/dynamic-tiers';
 import type { TierRow } from '@/components/pms/rate-calendar/dynamic-tiers';
 import { cn } from '@/lib/utils';
@@ -14,12 +16,13 @@ type Target =
     | 'example'
     | 'from'
     | 'percent'
+    | 'holiday'
     | 'nights'
     | 'scope'
     | 'switch'
     | 'save';
 
-const steps: DemoStep<Target>[] = [
+const allSteps: DemoStep<Target>[] = [
     {
         target: 'example',
         title: 'Start with the example',
@@ -34,6 +37,11 @@ const steps: DemoStep<Target>[] = [
         target: 'percent',
         title: 'Set how much the rate changes',
         text: 'Plus raises the rate and minus lowers it. Below 0, guests pay less than your saved rate.',
+    },
+    {
+        target: 'holiday',
+        title: 'Add your holidays',
+        text: 'Open the Holidays and events tab. Pick a calendar, such as all public holidays, or one date in it. Its percentage is added to the one by occupancy.',
     },
     {
         target: 'nights',
@@ -57,6 +65,9 @@ const steps: DemoStep<Target>[] = [
     },
 ];
 
+/** The percent of the holiday in the drawing. */
+const HOLIDAY_PERCENT = 20;
+
 /** The tier the cursor changes. */
 const EDITED = 2;
 
@@ -66,12 +77,17 @@ const nights = [
     { day: 'Tonight', occupancy: 24 },
     { day: 'Thu', occupancy: 45 },
     { day: 'Fri', occupancy: 64 },
-    { day: 'Sat', occupancy: 78 },
+    { day: 'Sat', occupancy: 78, holiday: true },
     { day: 'Sun', occupancy: 93 },
 ];
 
 /** The Dynamic rates page, drawn small and filled in up to the current step. */
-function DemoPage({ step, clicked, still }: DemoPosition) {
+function DemoPage({
+    step,
+    clicked,
+    still,
+    steps,
+}: DemoPosition & { steps: DemoStep<Target>[] }) {
     const at = (target: Target) => {
         const own = steps.findIndex((item) => item.target === target);
 
@@ -83,6 +99,8 @@ function DemoPage({ step, clicked, still }: DemoPosition) {
     const example = at('example');
     const from = at('from');
     const percent = at('percent');
+    const holidays = steps.some((item) => item.target === 'holiday');
+    const holiday = at('holiday');
     const scope = at('scope');
     const on = at('switch');
     const save = at('save');
@@ -98,7 +116,7 @@ function DemoPage({ step, clicked, still }: DemoPosition) {
           );
 
     return (
-        <div className="flex h-full flex-col gap-2.5 p-3 text-xs">
+        <div className="flex h-full flex-col gap-1.5 p-3 text-xs">
             <div className="flex items-center justify-between">
                 <span className="text-sm font-semibold">Dynamic rates</span>
                 <span
@@ -131,8 +149,13 @@ function DemoPage({ step, clicked, still }: DemoPosition) {
                     at('nights').active && 'border-ring ring-3 ring-ring/50',
                 )}
             >
-                {nights.map(({ day, occupancy }) => {
-                    const change = percentAt(rows, occupancy);
+                {nights.map(({ day, occupancy, holiday: onHoliday }) => {
+                    const change = addPercents(
+                        percentAt(rows, occupancy),
+                        holidays && onHoliday && holiday.done
+                            ? HOLIDAY_PERCENT
+                            : 0,
+                    );
 
                     return (
                         <span
@@ -154,29 +177,60 @@ function DemoPage({ step, clicked, still }: DemoPosition) {
                     );
                 })}
             </div>
-            <div className="flex h-29 flex-col justify-center overflow-hidden rounded-lg border bg-background">
-                {!example.done ? (
-                    <span className="flex flex-col items-center gap-2">
-                        <span className="font-medium">No tiers yet</span>
-                        <span
-                            data-demo="example"
-                            className="rounded-md bg-primary px-3 py-1.5 font-medium text-primary-foreground"
+            <div className="shrink-0 overflow-hidden rounded-lg border bg-background">
+                {holidays && (
+                    <div className="flex border-b text-center font-medium">
+                        <DemoTab open={!holiday.done}>By occupancy</DemoTab>
+                        <DemoTab
+                            target="holiday"
+                            open={holiday.done}
+                            active={holiday.active}
                         >
-                            Use the example
-                        </span>
-                    </span>
-                ) : (
-                    rows.map((row, index) => (
-                        <DemoTier
-                            key={index}
-                            row={row}
-                            edited={index === EDITED}
-                            fromActive={from.active}
-                            percentActive={percent.active}
-                            typing={!still}
-                        />
-                    ))
+                            Holidays and events
+                        </DemoTab>
+                    </div>
                 )}
+                <div className="flex h-28 flex-col justify-center">
+                    {holidays && holiday.done ? (
+                        <span className="mb-auto flex h-8 items-center gap-1.5 border-b px-2">
+                            <DemoBox active={false} className="min-w-0">
+                                <span className="truncate">
+                                    Public holidays
+                                </span>
+                            </DemoBox>
+                            <DemoBox active={false} className="shrink-0">
+                                All dates
+                            </DemoBox>
+                            <DemoBox
+                                active={holiday.active}
+                                className="ml-auto shrink-0"
+                            >
+                                {percentLabel(HOLIDAY_PERCENT)}
+                            </DemoBox>
+                        </span>
+                    ) : !example.done ? (
+                        <span className="flex flex-col items-center gap-2">
+                            <span className="font-medium">No tiers yet</span>
+                            <span
+                                data-demo="example"
+                                className="rounded-md bg-primary px-3 py-1.5 font-medium text-primary-foreground"
+                            >
+                                Use the example
+                            </span>
+                        </span>
+                    ) : (
+                        rows.map((row, index) => (
+                            <DemoTier
+                                key={index}
+                                row={row}
+                                edited={index === EDITED}
+                                fromActive={from.active}
+                                percentActive={percent.active}
+                                typing={!still}
+                            />
+                        ))
+                    )}
+                </div>
             </div>
             <div className="mt-auto flex items-end justify-between gap-3">
                 <span className="flex min-w-0 flex-1 flex-col gap-1">
@@ -213,6 +267,33 @@ function DemoPage({ step, clicked, still }: DemoPosition) {
                 </span>
             </div>
         </div>
+    );
+}
+
+function DemoTab({
+    target,
+    open,
+    active = false,
+    children,
+}: {
+    target?: Target;
+    open: boolean;
+    active?: boolean;
+    children: ReactNode;
+}) {
+    return (
+        <span
+            data-demo={target}
+            className={cn(
+                'flex-1 truncate border-b-2 px-2 py-0.5 transition-colors',
+                open
+                    ? 'border-foreground'
+                    : 'border-transparent text-muted-foreground',
+                active && 'bg-muted',
+            )}
+        >
+            {children}
+        </span>
     );
 }
 
@@ -288,12 +369,21 @@ function DemoBox({
 }
 
 /** Shows a first-time user how dynamic rates work. The page behind is the real form, so it only closes. */
-export function DynamicRatesDemo() {
+export function DynamicRatesDemo({
+    holidays,
+}: {
+    /** Whether the page has the holidays. */
+    holidays: boolean;
+}) {
+    const steps = allSteps.filter(
+        (step) => holidays || step.target !== 'holiday',
+    );
+
     return (
         <DemoDialog
             title="How to use dynamic rates"
             steps={steps}
-            drawing={(position) => <DemoPage {...position} />}
+            drawing={(position) => <DemoPage {...position} steps={steps} />}
         />
     );
 }

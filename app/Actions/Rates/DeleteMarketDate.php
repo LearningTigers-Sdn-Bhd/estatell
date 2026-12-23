@@ -8,6 +8,8 @@ use Illuminate\Support\Facades\DB;
 
 class DeleteMarketDate
 {
+    public function __construct(private SendHolidayRates $sendHolidayRates) {}
+
     /**
      * Delete a date kept by hand. Returns false, and writes nothing, for one a feed fills: the next sync would bring it back.
      */
@@ -25,6 +27,7 @@ class DeleteMarketDate
                 ->withProperties(['property_id' => $date->property_id, 'name' => $date->name, 'starts_on' => $date->starts_on->toDateString(), 'ends_on' => $date->ends_on->toDateString(), 'calendar' => $date->calendar->name])
                 ->log('Holiday or event deleted');
 
+            ($this->sendHolidayRates)($date->calendar, $date->property_id);
             $date->delete();
 
             return true;

@@ -10,6 +10,8 @@ use Illuminate\Support\Facades\DB;
 
 class SaveMarketDate
 {
+    public function __construct(private SendHolidayRates $sendHolidayRates) {}
+
     /**
      * Add a holiday or event to a calendar, or change the given one. A new one counts for the given property only, or
      * is shared. New first days clear its sent reminders, so
@@ -36,6 +38,7 @@ class SaveMarketDate
                 'calendar' => $date->calendar->name,
                 'states' => $date->states()->orderBy('state')->pluck('state')->all(),
             ];
+            $oldCalendar = $date?->calendar;
             $date ??= new MarketDate(['property_id' => $property?->id]);
             $date->fill([...$attributes, 'market_calendar_id' => $calendar->id]);
 
@@ -46,6 +49,11 @@ class SaveMarketDate
             $date->save();
             $date->states()->delete();
             $date->states()->createMany(array_map(fn (string $state): array => ['state' => $state], $states));
+
+            // Moving a date takes it out of its old calendar.
+            foreach (collect([$oldCalendar, $calendar])->filter()->unique('id') as $changed) {
+                ($this->sendHolidayRates)($changed, $date->property_id);
+            }
 
             activity()
                 ->performedOn($date)
