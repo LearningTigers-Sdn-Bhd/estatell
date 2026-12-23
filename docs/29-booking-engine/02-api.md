@@ -183,13 +183,22 @@ Send the guest's address in the `X-Guest-IP` header. Without a valid one, the li
 | 200 `{ booking }`        | Any other booking of the property, with the booker's email or name                                                                 |
 | 404 `booking_not_found`  | Anything else, including a website booking with a name, and a number and name that match two bookings. Every miss answers the same |
 | 404 `property_not_found` | The client cannot reach the property. An offline site or a flag that is off leaves the guest the emailed link                      |
-| 429 `rate_limited`       | Too many failures, with `Retry-After`. It answers the same for right and wrong details                                             |
+| 429 `rate_limited`       | A limit below is passed, with `Retry-After`. It answers the same for right and wrong details                                       |
 
 - **OTA numbers:** Channex saves the number with a channel prefix, such as `BDC-9996013801`. The guest can type it with or without the prefix. An OTA number works only when it is saved on the booking.
 - **Names** (`GuestName::isPartOf`): every word typed must be a full word of the booker's name, in any order and any case. Particles such as bin, binti, a/l and a/p are ignored, so "Aisyah" works and "binti" alone does not. An anonymized guest matches nothing.
 - **A website booking needs the email**, because its token can cancel the booking.
 - **The email is the booker's.** `PurgeBookingHoldGuestDetails` empties the hold's copy after 30 days, and a guest can book up to 6 months ahead.
-- **The limit:** 10 failures from one guest address at one property within 5 minutes (`BookingLookupLockout`). A lookup that finds a booking does not count, and it does not clear earlier failures. The lockout leaves the booking, its emailed link and other properties alone.
+- **The limits** (`BookingLookupLockout`), at one property. The Concierge page has the same three kinds:
+
+    | Counts                              | Limit            | Stops                                                                   |
+    | ----------------------------------- | ---------------- | ----------------------------------------------------------------------- |
+    | Failures from one guest address     | 10 in 5 minutes  | Guessing                                                                |
+    | Failures for one number typed       | 5 in 15 minutes  | Guessing one booking from many addresses. The channel prefix is ignored |
+    | Bookings found by one guest address | 15 in 10 minutes | A scan through our references, which run in order                       |
+
+    A lookup that finds a booking does not count as a failure, and it does not clear earlier failures. The lockout leaves the booking, its emailed link and other properties alone.
+
 - **This route skips `api-token`.** All microsite guests share one token, so that limit would let one guest use up a property's whole site.
 
 ### View-only bookings

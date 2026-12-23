@@ -13,6 +13,7 @@ use App\Models\Property;
 use App\Models\Reservation;
 use App\Models\ReservationUnit;
 use App\Models\RoomType;
+use App\Services\BookingEngine\BookingLookupLockout;
 use Database\Factories\BookingSourceFactory;
 use Illuminate\Testing\TestResponse;
 use Laravel\Pennant\Feature;
@@ -154,8 +155,8 @@ test('a code and a valid email are required', function () {
 test('the eleventh failure locks the address out, even with the right details', function () {
     ['property' => $property, 'reservation' => $reservation] = foundBooking();
 
-    foreach (range(1, 10) as $ignored) {
-        findBooking($property, ['short_code' => 'ZZZZZZ', 'email' => 'aisyah@example.com'])->assertNotFound();
+    foreach (range(1, 10) as $index) {
+        findBooking($property, ['short_code' => 'ZZZZ'.$index, 'email' => 'aisyah@example.com'])->assertNotFound();
     }
 
     findBooking($property, ['short_code' => $reservation->short_code, 'email' => 'aisyah@example.com'])
@@ -170,8 +171,8 @@ test('the lockout leaves the booking endpoints and other properties alone', func
     ['property' => $property, 'hold' => $hold] = foundBooking();
     $other = bookingApiProperty('other-bay')['property'];
 
-    foreach (range(1, 11) as $ignored) {
-        findBooking($property, ['short_code' => 'ZZZZZZ', 'email' => 'aisyah@example.com']);
+    foreach (range(1, 11) as $index) {
+        findBooking($property, ['short_code' => 'ZZZZ'.$index, 'email' => 'aisyah@example.com']);
     }
 
     bookingApiGet('bookings/'.$hold->token)->assertOk();
@@ -182,8 +183,8 @@ test('a lookup that finds a booking does not count, and does not clear earlier f
     ['property' => $property, 'reservation' => $reservation] = foundBooking();
     $right = ['short_code' => $reservation->short_code, 'email' => 'aisyah@example.com'];
 
-    foreach (range(1, 9) as $ignored) {
-        findBooking($property, ['short_code' => 'ZZZZZZ', 'email' => 'aisyah@example.com']);
+    foreach (range(1, 9) as $index) {
+        findBooking($property, ['short_code' => 'ZZZZ'.$index, 'email' => 'aisyah@example.com']);
     }
 
     findBooking($property, $right)->assertOk();
@@ -330,15 +331,54 @@ test('another property and an anonymized guest open nothing', function () {
     findBooking($property, $body)->assertNotFound();
 });
 
-test('wrong names lock the address out', function () {
+test('five wrong names lock the number for every address, whatever prefix is typed', function () {
+    $property = lookupProperty();
+    deskBooking($property, ['external_reference' => '9996013801']);
+    $reservation = deskBooking($property, ['external_reference' => 'BDC-1112223334']);
+
+    foreach (['9996013801', 'BDC-9996013801', 'AAA-9996013801', ' bdc-9996013801 ', 'EXP-9996013801'] as $index => $typed) {
+        findBooking($property, ['reference' => $typed, 'email_or_name' => 'Wrong'], guestIp: '198.51.100.'.($index + 1))->assertNotFound();
+    }
+
+    $locked = findBooking($property, ['reference' => '9996013801', 'email_or_name' => 'Aisyah'], guestIp: '198.51.100.9')
+        ->assertTooManyRequests()
+        ->assertJsonPath('error.code', 'rate_limited');
+    expect((int) $locked->headers->get('Retry-After'))->toBe(BookingLookupLockout::REFERENCE_DECAY_SECONDS);
+
+    findBooking($property, ['reference' => $reservation->external_reference, 'email_or_name' => 'Aisyah'], guestIp: '198.51.100.9')->assertOk();
+});
+
+test('a locked out address does not use up the attempts of another booking', function () {
     $property = lookupProperty();
     $reservation = deskBooking($property);
 
-    foreach (range(1, 10) as $attempt) {
-        findBooking($property, ['reference' => $reservation->reference, 'email_or_name' => 'Wrong'])->assertNotFound();
+    foreach (range(1, 10) as $index) {
+        findBooking($property, ['reference' => 'NONE'.$index, 'email_or_name' => 'Wrong'])->assertNotFound();
     }
 
-    findBooking($property, ['reference' => $reservation->reference, 'email_or_name' => 'Aisyah'])->assertTooManyRequests();
+    foreach (range(1, 6) as $ignored) {
+        findBooking($property, ['reference' => $reservation->reference, 'email_or_name' => 'Wrong'])->assertTooManyRequests();
+    }
+
+    findBooking($property, ['reference' => $reservation->reference, 'email_or_name' => 'Aisyah'], guestIp: '203.0.113.10')->assertOk();
+});
+
+test('an address that opened fifteen bookings waits, whether or not the next one exists', function () {
+    $property = lookupProperty();
+    $body = ['reference' => deskBooking($property)->reference, 'email_or_name' => 'Aisyah'];
+
+    foreach (range(1, 15) as $ignored) {
+        findBooking($property, $body)->assertOk();
+    }
+
+    $locked = findBooking($property, $body)->assertTooManyRequests();
+    expect((int) $locked->headers->get('Retry-After'))->toBe(BookingLookupLockout::FOUND_DECAY_SECONDS);
+
+    findBooking($property, ['reference' => 'NONE1', 'email_or_name' => 'Aisyah'])->assertTooManyRequests();
+    findBooking($property, $body, guestIp: '203.0.113.10')->assertOk();
+
+    $this->travel(BookingLookupLockout::FOUND_DECAY_SECONDS + 1)->seconds();
+    findBooking($property, $body)->assertOk();
 });
 
 test('a reference needs an email or name and cannot be mixed with a code', function (array $body) {

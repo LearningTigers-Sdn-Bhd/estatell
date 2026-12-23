@@ -36,22 +36,25 @@ class ManageBookingController extends Controller
         $property = $request->attributes->get('booking_property');
         $guestIp = $request->guestIp();
 
-        if (! $lockout->attempt($property, $guestIp)) {
-            return ApiError::response('rate_limited', __('Too many requests. Wait a moment and try again.'), 429, ['Retry-After' => (string) $lockout->retryAfter($property, $guestIp)]);
+        $reference = $request->typedReference();
+
+        if (! $lockout->attempt($property, $guestIp, $reference)) {
+            return $this->rateLimited($lockout->retryAfter($property, $guestIp, $reference));
         }
 
         /** @var BookingClient $client */
         $client = $request->attributes->get('booking_client');
-        $reference = $request->string('reference')->trim()->toString();
         $found = $request->usesReference()
             ? $guestLookup->find($client, $property, $reference, $request->string('email_or_name')->toString())
-            : $lookup->find($client, $property, $request->string('short_code')->toString(), $request->string('email')->toString());
+            : $lookup->find($client, $property, $reference, $request->string('email')->toString());
 
         if ($found === null) {
             return $this->notFound();
         }
 
-        $lockout->refund($property, $guestIp);
+        if (! $lockout->found($property, $guestIp, $reference)) {
+            return $this->rateLimited($lockout->retryAfter($property, $guestIp, $reference));
+        }
 
         if ($found instanceof BookingHold) {
             return response()->json(['token' => $found->token]);
@@ -120,6 +123,11 @@ class ManageBookingController extends Controller
             ->where('status', BookingHoldStatus::Confirmed)
             ->whereNotNull('reservation_id')
             ->first();
+    }
+
+    private function rateLimited(int $retryAfter): JsonResponse
+    {
+        return ApiError::response('rate_limited', __('Too many requests. Wait a moment and try again.'), 429, ['Retry-After' => (string) $retryAfter]);
     }
 
     private function notFound(): JsonResponse

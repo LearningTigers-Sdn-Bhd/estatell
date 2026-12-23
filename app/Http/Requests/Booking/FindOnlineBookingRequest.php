@@ -35,6 +35,12 @@ class FindOnlineBookingRequest extends FormRequest
         return $this->filled('reference');
     }
 
+    /** The number the guest typed, from either pair of fields. */
+    public function typedReference(): string
+    {
+        return $this->string($this->usesReference() ? 'reference' : 'short_code')->trim()->toString();
+    }
+
     /**
      * The guest's address from the microsite or the owner's server. Without a valid one, the limit counts the caller's own
      * address, so every guest of that caller shares it.
