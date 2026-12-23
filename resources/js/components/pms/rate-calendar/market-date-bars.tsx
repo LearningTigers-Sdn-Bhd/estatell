@@ -1,6 +1,7 @@
-import { PartyPopper } from 'lucide-react';
+import { MapPin, PartyPopper } from 'lucide-react';
 import type { CSSProperties, ReactNode } from 'react';
-import { formatDate } from '@/components/pms/date-text';
+import { dayText, dayTile } from '@/components/pms/market-date-text';
+import { Badge } from '@/components/ui/badge';
 import {
     Popover,
     PopoverContent,
@@ -13,14 +14,33 @@ type MarketDate = App.Data.Rates.MarketDateData;
 
 export const MARKET_ROW_HEIGHT = 24;
 
-function tintOf(date: MarketDate): string {
+/** The colours of a date by its calendar: its days on the row, and its tile and dot in the details. */
+const tones = {
+    public: {
+        row: 'bg-destructive/10 group-hover:bg-destructive/20 group-aria-expanded:bg-destructive/20',
+        tile: 'bg-destructive/10',
+        dot: 'bg-destructive',
+    },
+    school: {
+        row: 'bg-info/10 group-hover:bg-info/20 group-aria-expanded:bg-info/20',
+        tile: 'bg-info/10',
+        dot: 'bg-info',
+    },
+    event: {
+        row: 'bg-warning/10 group-hover:bg-warning/20 group-aria-expanded:bg-warning/20',
+        tile: 'bg-warning/10',
+        dot: 'bg-warning',
+    },
+};
+
+function toneOf(date: MarketDate) {
     switch (date.source) {
         case 'malaysia_public_holidays':
-            return 'bg-destructive/10 group-hover:bg-destructive/20 group-aria-expanded:bg-destructive/20';
+            return tones.public;
         case 'malaysia_school_holidays':
-            return 'bg-info/10 group-hover:bg-info/20 group-aria-expanded:bg-info/20';
+            return tones.school;
         default:
-            return 'bg-warning/10 group-hover:bg-warning/20 group-aria-expanded:bg-warning/20';
+            return tones.event;
     }
 }
 
@@ -39,6 +59,51 @@ function untilText(date: string): string {
     const [year, month, day] = date.split('-').map(Number);
 
     return `until ${new Date(year, month - 1, day).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`;
+}
+
+/** One date in the details: a tile with its first day, its name and days, then its calendar and city. */
+function MarketDateDetails({ date }: { date: MarketDate }) {
+    const tile = dayTile(date.startsOn);
+    const tone = toneOf(date);
+
+    return (
+        <li className="flex gap-3 p-3">
+            <span
+                className={cn(
+                    'flex size-11 shrink-0 flex-col items-center justify-center rounded-lg leading-tight',
+                    tone.tile,
+                )}
+            >
+                <span className="font-semibold tabular-nums">{tile.day}</span>
+                <span className="text-xs">{tile.month}</span>
+            </span>
+            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span className="font-medium">{date.name}</span>
+                <span className="text-xs tabular-nums">{dayText(date)}</span>
+                <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                    <span className="flex items-center gap-1.5">
+                        <span
+                            aria-hidden
+                            className={cn(
+                                'size-1.5 shrink-0 rounded-full',
+                                tone.dot,
+                            )}
+                        />
+                        {date.calendar}
+                    </span>
+                    {date.city && (
+                        <span className="flex items-center gap-1">
+                            <MapPin aria-hidden className="size-3 shrink-0" />
+                            {date.city}
+                        </span>
+                    )}
+                    {date.mayChange && (
+                        <Badge variant="secondary">May change</Badge>
+                    )}
+                </span>
+            </div>
+        </li>
+    );
 }
 
 /** A button on the row that opens the details of its dates. */
@@ -69,24 +134,14 @@ function MarketDatesPopover({
             >
                 {children}
             </PopoverTrigger>
-            <PopoverContent align="start">
-                <ul className="flex flex-col gap-3">
+            <PopoverContent
+                align="start"
+                aria-label="Holidays and events"
+                className="w-80 gap-0 rounded-xl p-0"
+            >
+                <ul className="divide-y">
                     {dates.map((date) => (
-                        <li key={date.id} className="flex flex-col gap-0.5">
-                            <span className="font-medium">{date.name}</span>
-                            <span className="text-xs text-muted-foreground">
-                                {[
-                                    date.startsOn === date.endsOn
-                                        ? formatDate(date.startsOn)
-                                        : `${formatDate(date.startsOn)} – ${formatDate(date.endsOn)}`,
-                                    date.city,
-                                    date.calendar,
-                                    date.mayChange ? 'Date may change' : null,
-                                ]
-                                    .filter(Boolean)
-                                    .join(' · ')}
-                            </span>
-                        </li>
+                        <MarketDateDetails key={date.id} date={date} />
                     ))}
                 </ul>
             </PopoverContent>
@@ -122,7 +177,7 @@ export function MarketDateBars({
                 className={cn(
                     'flex size-full items-center transition-colors',
                     span === 1 && 'justify-center',
-                    tintOf(dates[0]),
+                    toneOf(dates[0]).row,
                 )}
             >
                 <span
