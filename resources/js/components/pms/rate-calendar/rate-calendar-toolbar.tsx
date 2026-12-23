@@ -43,6 +43,7 @@ export function RateCalendarToolbar({
     planOptions,
     filters,
     onFiltersChange,
+    canManage,
     fullScreenButton,
 }: {
     range: DateRange;
@@ -52,6 +53,7 @@ export function RateCalendarToolbar({
     planOptions: Option[];
     filters: CalendarFilters;
     onFiltersChange: (filters: CalendarFilters) => void;
+    canManage: boolean;
     /** Stays at the right edge while the toolbar scrolls sideways, so full screen can always be left. */
     fullScreenButton: ReactNode;
 }) {
@@ -166,7 +168,7 @@ export function RateCalendarToolbar({
                 }
             />
             <div className="ml-auto flex items-center gap-2">
-                <RateCalendarLegend />
+                <RateCalendarLegend canManage={canManage} />
             </div>
             <div className="sticky right-0 -ml-2 bg-background pl-2">
                 {fullScreenButton}

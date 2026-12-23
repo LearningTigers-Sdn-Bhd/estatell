@@ -396,7 +396,7 @@ Hovering a price shows every plan of that room type for the night (`NightlyRateH
 
 - The rate row's `rates` prop stays small: a price per room type, plan and night. The sheet reads its plans and placeholders from it (`rangePlans()`), so opening it makes no request.
 - The save is the rate calendar's Bulk edit save (`SaveBulkRates`), so all plans save or none, and they reach the channel flush together as one call.
-- `back` takes only `timeline`; any other value is refused.
+- `back` takes only `timeline` or `calendar` (the [rate calendar](../08-rates/02-daily-rates-and-restrictions.md#the-rate-calendar) opens the same sheet); any other value is refused.
 
 ## Window edge
 
@@ -424,7 +424,7 @@ resources/js/components/pms/stay-view/
 ├── pick-nights.ts           pickLimit(), rowIndexAt(), pickNights() (a box; stops at taken nights and the date limit), pickActions(), pickLabel(); tested
 ├── pick-cell.tsx            an empty room or bed cell: mouse press, drag with pointer capture, release; touch tap
 ├── rate-plan-rows.ts         ratePlanRows(), withRatePlanRows(): a row per picked plan under each heading; tested
-├── rate-pick.ts             ratePickSpan(), inSpan(), ratePickPlans(): the nights and plan rows a drag picks; tested
+├── ../grid/rate-pick.ts     ratePickSpan(), inSpan(), ratePickPlans(): the nights and plan rows a drag picks; tested
 ├── unblock-plan.ts          unblockSpan(), unblockNights(), unblockPlan(), nightsLeft(), nightsRange(), blocksInBox(), bulkUnblockPlan(); tested
 ├── use-unblock-pick.ts      press, drag, release and tap on a block bar; the outlines; the Dialog's request
 └── unblock-dialog.tsx       the confirm Dialog for Unblock

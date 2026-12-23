@@ -10,7 +10,12 @@ import {
 /**
  * An icon button that opens what the markers in a rate calendar cell mean.
  */
-export function RateCalendarLegend() {
+export function RateCalendarLegend({
+    canManage = false,
+}: {
+    /** Whether prices can be changed on this page. */
+    canManage?: boolean;
+}) {
     const { dynamicRatesOn } = usePage().props;
 
     return (
@@ -85,6 +90,12 @@ export function RateCalendarLegend() {
                         </li>
                     )}
                 </ul>
+                {canManage && (
+                    <p className="border-t pt-3 text-sm text-muted-foreground">
+                        Click a price to change one night. Drag over prices to
+                        change several nights and plans.
+                    </p>
+                )}
             </PopoverContent>
         </Popover>
     );

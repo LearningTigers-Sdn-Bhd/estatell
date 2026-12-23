@@ -81,9 +81,13 @@ import {
     RoomLabel,
 } from './room-row';
 import { PickCell } from './pick-cell';
-import { inSpan, ratePickPlans, ratePickSpan } from './rate-pick';
+import {
+    inSpan,
+    ratePickPlans,
+    ratePickSpan,
+} from '@/components/pms/grid/rate-pick';
 import { ratePlanRows, withRatePlanRows } from './rate-plan-rows';
-import type { RatePickSpan } from './rate-pick';
+import type { RatePickSpan } from '@/components/pms/grid/rate-pick';
 import { dayAfter, dayLabel, placeLabel } from './stay-places';
 import type { OccupancyPosition, TimelineLayout } from './row-label';
 import { addDays } from './resize-target';

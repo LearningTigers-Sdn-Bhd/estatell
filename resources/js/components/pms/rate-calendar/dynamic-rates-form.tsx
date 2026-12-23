@@ -21,7 +21,6 @@ import {
 } from '@/components/pms/rate-calendar/night-preview';
 import { PercentInput } from '@/components/pms/rate-calendar/percent-input';
 import { TierScale } from '@/components/pms/rate-calendar/tier-scale';
-import { tabClass } from '@/components/pms/reservations/booking-tabs';
 import { SaveBar } from '@/components/pms/save-bar';
 import { UnsavedChangesDialog } from '@/components/pms/unsaved-changes-dialog';
 import { Badge } from '@/components/ui/badge';
@@ -204,9 +203,10 @@ export function DynamicRatesForm({
                         >
                             <TabsTrigger
                                 value="tiers"
-                                className={tabClass(
-                                    !!listError(errors, 'tiers'),
-                                )}
+                                className={
+                                    listError(errors, 'tiers') &&
+                                    'text-destructive'
+                                }
                             >
                                 <Gauge data-icon="inline-start" />
                                 By occupancy
@@ -218,9 +218,10 @@ export function DynamicRatesForm({
                             </TabsTrigger>
                             <TabsTrigger
                                 value="holidays"
-                                className={tabClass(
-                                    !!listError(errors, 'holidays'),
-                                )}
+                                className={
+                                    listError(errors, 'holidays') &&
+                                    'text-destructive'
+                                }
                             >
                                 <PartyPopper data-icon="inline-start" />
                                 Holidays and events
