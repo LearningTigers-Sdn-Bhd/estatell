@@ -1,9 +1,10 @@
-import { router } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
 import {
     CalendarRange,
     ChevronLeft,
     ChevronRight,
     Ellipsis,
+    MapPin,
     Pencil,
     Plus,
     RefreshCw,
@@ -29,8 +30,14 @@ import type { MarketRoutes } from '@/components/pms/market-calendar/market-route
 import type { MultiComboboxOption } from '@/components/pms/multi-combobox';
 import { PageHeader } from '@/components/pms/page-header';
 import { toPaginationData } from '@/components/pms/pagination-footer';
+import {
+    Alert,
+    AlertAction,
+    AlertDescription,
+    AlertTitle,
+} from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -38,6 +45,7 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Spinner } from '@/components/ui/spinner';
+import { profile } from '@/routes/settings';
 
 type MarketCalendar = App.Data.Rates.MarketCalendarData;
 type MarketDate = App.Data.Rates.MarketDateData;
@@ -58,6 +66,13 @@ export type MarketCalendarProps = {
     stateOptions: MultiComboboxOption[];
 };
 
+/** The state the dates of a property are matched on. The admin page has none. */
+export type HotelStateProps = {
+    hotelState?: string | null;
+    needsState?: boolean;
+    canSetState?: boolean;
+};
+
 type Overlay =
     | { kind: 'calendar'; calendar: MarketCalendar | null }
     | { kind: 'date'; date: MarketDate | null }
@@ -74,8 +89,8 @@ const showOptions = [
 const column = dataTableColumns<MarketDate>();
 
 /**
- * The holidays and events of one year, under a card for each calendar. Admins keep the shared calendars; a property
- * sees those that count for it and keeps its own.
+ * The holidays and events of one year, under a card for each calendar. The cards hold settings, the filter bar filters.
+ * Admins keep the shared calendars; a property sees those that count for it and keeps its own.
  */
 export function MarketCalendarView({
     calendars,
@@ -87,11 +102,15 @@ export function MarketCalendarView({
     routes,
     forProperty = false,
     canManage = true,
-}: MarketCalendarProps & {
-    routes: MarketRoutes;
-    forProperty?: boolean;
-    canManage?: boolean;
-}) {
+    hotelState = null,
+    needsState = false,
+    canSetState = false,
+}: MarketCalendarProps &
+    HotelStateProps & {
+        routes: MarketRoutes;
+        forProperty?: boolean;
+        canManage?: boolean;
+    }) {
     const [overlay, setOverlay] = useState<Overlay | null>(null);
     const [syncing, setSyncing] = useState(false);
     const close = () => setOverlay(null);
@@ -192,18 +211,33 @@ export function MarketCalendarView({
         column.accessor('states', {
             header: 'Where',
             enableSorting: false,
-            cell: (info) => (
-                <div className="flex flex-col gap-0.5 whitespace-normal">
-                    {info.row.original.city && (
-                        <span>{info.row.original.city}</span>
-                    )}
-                    <span className="text-muted-foreground">
-                        {info.row.original.ownedByProperty
-                            ? 'Only your property'
-                            : statesText(info.getValue(), allStates)}
-                    </span>
-                </div>
-            ),
+            cell: (info) => {
+                const states = info.getValue();
+
+                return (
+                    <div className="flex flex-col gap-0.5 whitespace-normal">
+                        {info.row.original.city && (
+                            <span>{info.row.original.city}</span>
+                        )}
+                        {hotelState && states.includes(hotelState) && (
+                            <span className="flex items-center gap-1.5">
+                                <MapPin
+                                    aria-hidden
+                                    className="size-3.5 shrink-0"
+                                />
+                                {hotelState}
+                            </span>
+                        )}
+                        {!(states.length === 1 && states[0] === hotelState) && (
+                            <span className="text-muted-foreground">
+                                {info.row.original.ownedByProperty
+                                    ? 'Only your property'
+                                    : statesText(states, allStates)}
+                            </span>
+                        )}
+                    </div>
+                );
+            },
         }),
         column.display({
             id: 'actions',
@@ -318,46 +352,74 @@ export function MarketCalendarView({
                     }
                 />
 
+                {(hotelState || needsState) && (
+                    <Alert
+                        className={
+                            hotelState
+                                ? 'border-info/30 bg-info/5 *:[svg]:text-info'
+                                : 'border-warning/40 bg-warning/10 *:[svg]:text-warning'
+                        }
+                    >
+                        <MapPin />
+                        <AlertTitle>
+                            {hotelState
+                                ? `Showing holidays for ${hotelState}`
+                                : 'State holidays are missing'}
+                        </AlertTitle>
+                        <AlertDescription>
+                            {hotelState
+                                ? "Detected automatically from the state in your property's address. Holidays only for other states are not listed."
+                                : canSetState
+                                  ? "Choose your property's state from the list in Settings to see its public and school holidays."
+                                  : "Ask someone who manages Settings to choose your property's state."}
+                        </AlertDescription>
+                        {canSetState && (
+                            <AlertAction>
+                                <Link
+                                    href={profile()}
+                                    className={buttonVariants({
+                                        variant: 'outline',
+                                        size: 'sm',
+                                    })}
+                                >
+                                    {hotelState
+                                        ? 'Change state'
+                                        : 'Choose state'}
+                                </Link>
+                            </AlertAction>
+                        )}
+                    </Alert>
+                )}
+
                 <section
                     aria-label="Calendars"
                     className="grid grid-cols-2 gap-3 lg:grid-cols-3 2xl:grid-cols-5"
                 >
-                    {calendars.map((calendar) => {
-                        const id = String(calendar.id);
-
-                        return (
-                            <MarketCalendarCard
-                                key={calendar.id}
-                                calendar={calendar}
-                                forProperty={forProperty}
-                                canEdit={
-                                    canManage &&
-                                    calendar.ownedByProperty === forProperty
-                                }
-                                pressed={filters.calendar === id}
-                                onPress={() =>
-                                    visit({
-                                        calendar:
-                                            filters.calendar === id ? '' : id,
-                                    })
-                                }
-                                onShow={
-                                    canManage && !calendar.ownedByProperty
-                                        ? routes.showCalendar
-                                        : undefined
-                                }
-                                onEdit={() =>
-                                    setOverlay({ kind: 'calendar', calendar })
-                                }
-                                onDelete={() =>
-                                    setOverlay({
-                                        kind: 'delete-calendar',
-                                        calendar,
-                                    })
-                                }
-                            />
-                        );
-                    })}
+                    {calendars.map((calendar) => (
+                        <MarketCalendarCard
+                            key={calendar.id}
+                            calendar={calendar}
+                            forProperty={forProperty}
+                            canEdit={
+                                canManage &&
+                                calendar.ownedByProperty === forProperty
+                            }
+                            onShow={
+                                canManage && !calendar.ownedByProperty
+                                    ? routes.showCalendar
+                                    : undefined
+                            }
+                            onEdit={() =>
+                                setOverlay({ kind: 'calendar', calendar })
+                            }
+                            onDelete={() =>
+                                setOverlay({
+                                    kind: 'delete-calendar',
+                                    calendar,
+                                })
+                            }
+                        />
+                    ))}
                 </section>
 
                 <div className="flex flex-col gap-3">
@@ -393,6 +455,20 @@ export function MarketCalendarView({
                             </div>
                         }
                     >
+                        <EnumSelect
+                            aria-label="Calendar"
+                            className="w-56"
+                            allLabel="All calendars"
+                            options={calendars.map((calendar) => ({
+                                value: String(calendar.id),
+                                label: calendar.name,
+                                description: calendar.shown
+                                    ? undefined
+                                    : 'Hidden from your rate calendar',
+                            }))}
+                            value={filters.calendar}
+                            onValueChange={(calendar) => visit({ calendar })}
+                        />
                         {!forProperty && (
                             <EnumSelect
                                 aria-label="State"

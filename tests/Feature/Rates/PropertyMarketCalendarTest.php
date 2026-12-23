@@ -26,9 +26,9 @@ function rateManager(PermissionEnum ...$permissions): User
     return User::factory()->for($property)->withPermissions($permissions ?: [PermissionEnum::RatesView, PermissionEnum::RatesManage])->create();
 }
 
-function ownDate(User $user, string $name = 'Staff party', string $startsOn = '2027-03-10', bool $reminds = true): MarketDate
+function ownDate(User $user, string $name = 'Staff party', string $startsOn = '2027-03-10'): MarketDate
 {
-    $calendar = MarketCalendar::factory()->create(['property_id' => $user->property_id, 'reminds_hotels' => $reminds]);
+    $calendar = MarketCalendar::factory()->create(['property_id' => $user->property_id, 'reminds_hotels' => true]);
 
     return MarketDate::factory()->for($calendar, 'calendar')->create(['name' => $name, 'starts_on' => $startsOn, 'ends_on' => $startsOn]);
 }
@@ -90,6 +90,19 @@ test('the page of a property has the shared dates of its state', function () {
         ->assertInertia(fn (Assert $page) => $page->has('dates.data', 1)->where('dates.data.0.name', 'UMS Convocation')
             ->where('calendars', fn ($calendars) => collect($calendars)->firstWhere('id', $shared->id)['datesCount'] === 1));
 });
+
+test('the page names the state of the property, and asks for one that is missing or unknown', function (?string $country, ?string $state, ?string $shown, bool $needsState) {
+    $user = rateManager();
+    $user->property->forceFill(['country_code' => $country, 'state_code' => $state])->save();
+
+    $this->actingAs($user)->get(route('rates.market-calendar.index', $user->property))
+        ->assertInertia(fn (Assert $page) => $page->where('hotelState', $shown)->where('needsState', $needsState)->where('canSetState', false));
+})->with([
+    'a state on the list' => ['MY', 'Sabah', 'Sabah', false],
+    'no state' => ['MY', null, null, true],
+    'a state not on the list' => ['MY', 'Penang', null, true],
+    'another country' => ['SG', null, null, false],
+]);
 
 test('only the property sees its own dates', function () {
     $owner = rateManager();
@@ -257,17 +270,26 @@ test('staff who only view rates see the page but change nothing', function () {
     $this->delete(route('rates.market-calendar.dates.destroy', [$user->property, $date]))->assertForbidden();
 });
 
-test('a reminder for an own date goes only to that property, and only with reminders on', function () {
+test('a date the property added to a shared calendar reminds only that property, and its own calendar sends none', function () {
     Notification::fake();
     $this->travelTo('2027-01-10 09:00');
     $owner = rateManager();
     $other = rateManager();
-    ownDate($owner, startsOn: '2027-03-01');
-    ownDate($other, startsOn: '2027-03-01', reminds: false);
+    $local = MarketCalendar::query()->where('name', 'Local events')->firstOrFail();
+    MarketDate::factory()->for($local, 'calendar')->create(['property_id' => $owner->property_id, 'starts_on' => '2027-03-01', 'ends_on' => '2027-03-01']);
+    ownDate($other, startsOn: '2027-03-01');
 
     expect(app(SendMarketDateReminders::class)())->toBe(1);
     Notification::assertSentTo($owner, LocalEventComing::class);
     Notification::assertNotSentTo($other, LocalEventComing::class);
+});
+
+test('a property cannot turn on reminders for its own calendar', function () {
+    $user = rateManager();
+
+    $this->actingAs($user)->post(route('rates.market-calendar.calendars.store', $user->property), ['name' => 'Our events', 'reminds_hotels' => true])->assertSessionHasNoErrors();
+
+    expect($user->property->marketCalendars()->sole()->reminds_hotels)->toBeFalse();
 });
 
 test('admins see who added, changed and deleted calendars and dates', function () {
@@ -345,8 +367,7 @@ test('a property with the feature off gets no reminders', function () {
     $this->travelTo('2027-01-10 09:00');
     $off = rateManager();
     $on = rateManager();
-    ownDate($off, startsOn: '2027-03-01');
-    ownDate($on, startsOn: '2027-03-01');
+    MarketDate::factory()->for(MarketCalendar::query()->where('name', 'Local events')->firstOrFail(), 'calendar')->create(['starts_on' => '2027-03-01', 'ends_on' => '2027-03-01']);
     Feature::for($off->property)->deactivate(MarketCalendarFeature::class);
 
     expect(app(SendMarketDateReminders::class)())->toBe(1);

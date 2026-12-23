@@ -25,7 +25,7 @@ export function MarketCalendarDialog({
 }) {
     const form = useForm({
         name: calendar?.name ?? '',
-        reminds_hotels: calendar?.remindsHotels ?? forProperty,
+        reminds_hotels: calendar?.remindsHotels ?? false,
     });
 
     return (
@@ -67,25 +67,26 @@ export function MarketCalendarDialog({
                 />
                 <FieldError>{form.errors.name}</FieldError>
             </Field>
-            <Field orientation="horizontal">
-                <FieldContent>
-                    <FieldLabel htmlFor="calendar-reminds">
-                        {forProperty ? 'Remind staff' : 'Remind hotels'}
-                    </FieldLabel>
-                    <FieldDescription>
-                        {forProperty
-                            ? 'Staff who manage rates are told to check them 60 and 14 days before each date.'
-                            : 'Hotels that see a date are told to check their rates 60 and 14 days before it.'}
-                    </FieldDescription>
-                </FieldContent>
-                <Switch
-                    id="calendar-reminds"
-                    checked={form.data.reminds_hotels}
-                    onCheckedChange={(checked) =>
-                        form.setData('reminds_hotels', checked)
-                    }
-                />
-            </Field>
+            {!forProperty && (
+                <Field orientation="horizontal">
+                    <FieldContent>
+                        <FieldLabel htmlFor="calendar-reminds">
+                            Remind hotels
+                        </FieldLabel>
+                        <FieldDescription>
+                            Hotels that see a date are told to check their rates
+                            60 and 14 days before it.
+                        </FieldDescription>
+                    </FieldContent>
+                    <Switch
+                        id="calendar-reminds"
+                        checked={form.data.reminds_hotels}
+                        onCheckedChange={(checked) =>
+                            form.setData('reminds_hotels', checked)
+                        }
+                    />
+                </Field>
+            )}
         </FormOverlay>
     );
 }

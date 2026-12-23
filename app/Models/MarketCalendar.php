@@ -21,7 +21,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int|null $property_id
  * @property string $name
  * @property HolidaySource|null $source
- * @property bool $reminds_hotels
+ * @property bool $reminds_hotels Set by admins, for a shared calendar only.
  * @property bool $shown_at_first Whether a property sees it before it has made a choice.
  * @property bool $takes_property_dates Whether properties add dates of their own to this shared calendar.
  * @property CarbonImmutable|null $synced_at
