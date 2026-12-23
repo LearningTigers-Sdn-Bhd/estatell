@@ -3,12 +3,17 @@
 require_once __DIR__.'/../Support/CurlecSetup.php';
 
 use App\Actions\BookingEngine\PurgeBookingHoldGuestDetails;
+use App\Enums\ReservationStatus;
+use App\Enums\UnitStatus;
 use App\Features\BookingEngine;
 use App\Models\BookingClient;
 use App\Models\BookingHold;
 use App\Models\Guest;
 use App\Models\Property;
 use App\Models\Reservation;
+use App\Models\ReservationUnit;
+use App\Models\RoomType;
+use Database\Factories\BookingSourceFactory;
 use Illuminate\Testing\TestResponse;
 use Laravel\Pennant\Feature;
 
@@ -37,6 +42,33 @@ function findBooking(Property $property, array $body, string $guestIp = '203.0.1
         'Authorization' => 'Bearer '.BOOKING_API_TOKEN,
         'X-Guest-IP' => $guestIp,
     ]);
+}
+
+/** A property with a published site that the microsite's token can reach. */
+function lookupProperty(): Property
+{
+    bookingMicrositeClient();
+
+    return bookingApiProperty()['property'];
+}
+
+/**
+ * A booking of the property that has no online hold, with one room from 20 to 22 October.
+ *
+ * @param  array<string, mixed>  $attributes
+ */
+function deskBooking(Property $property, array $attributes = [], string $name = 'Aisyah binti Rahman', ?string $email = null): Reservation
+{
+    $guest = Guest::factory()->create(['property_id' => $property->id, 'full_name' => $name, 'email' => $email]);
+    $reservation = Reservation::factory()->create(['property_id' => $property->id, 'booker_guest_id' => $guest->id, ...$attributes]);
+    ReservationUnit::factory()->create([
+        'reservation_id' => $reservation->id,
+        'room_type_id' => (RoomType::query()->where('property_id', $property->id)->where('name', 'Garden Room')->first() ?? RoomType::factory()->create(['property_id' => $property->id, 'name' => 'Garden Room']))->id,
+        'arrival_date' => '2026-10-20',
+        'departure_date' => '2026-10-22',
+    ]);
+
+    return $reservation;
 }
 
 test('the code and email answer with the booking token', function () {
@@ -175,3 +207,146 @@ test('the managed booking shows the short code', function () {
 
     bookingApiGet('bookings/'.$hold->token)->assertOk()->assertJsonPath('short_code', $reservation->short_code);
 });
+
+test('a website booking opens with its reference or code and the email', function (string $number) {
+    ['property' => $property, 'hold' => $hold, 'reservation' => $reservation] = foundBooking();
+
+    findBooking($property, ['reference' => ' '.mb_strtolower($reservation->{$number}).' ', 'email_or_name' => 'AISYAH@Example.com'])
+        ->assertOk()
+        ->assertExactJson(['token' => $hold->token]);
+})->with(['reference', 'short_code']);
+
+test('a website booking never opens with a name', function () {
+    ['property' => $property, 'reservation' => $reservation] = foundBooking();
+
+    findBooking($property, ['reference' => $reservation->reference, 'email_or_name' => $reservation->booker->full_name])
+        ->assertNotFound()
+        ->assertJsonPath('error.code', 'booking_not_found');
+});
+
+test('a website booking made by another client stays hidden', function () {
+    ['property' => $property, 'hold' => $hold, 'reservation' => $reservation] = foundBooking();
+    $hold->forceFill(['booking_client_id' => BookingClient::factory()->apiOnly($property)->create()->id])->save();
+
+    findBooking($property, ['reference' => $reservation->reference, 'email_or_name' => 'aisyah@example.com'])->assertNotFound();
+});
+
+test('an OTA booking shows only its dates, rooms, source and the number typed', function () {
+    $property = lookupProperty();
+    deskBooking($property, [
+        'booking_source_id' => BookingSourceFactory::otaFor($property->id)->id,
+        'external_reference' => 'BDC-9996013801',
+    ]);
+
+    findBooking($property, ['reference' => ' 9996013801 ', 'email_or_name' => 'Rahman'])
+        ->assertOk()
+        ->assertExactJson(['booking' => [
+            'reference' => '9996013801',
+            'status' => 'confirmed',
+            'arrival' => '2026-10-20',
+            'departure' => '2026-10-22',
+            'rooms' => [['room_type' => 'Garden Room', 'status' => 'confirmed']],
+            'source' => ['type' => 'ota', 'name' => 'Booking.com'],
+        ]]);
+});
+
+test('an OTA number matches with or without its channel prefix', function (string $saved, string $typed, bool $found) {
+    $property = lookupProperty();
+    deskBooking($property, ['external_reference' => $saved]);
+
+    findBooking($property, ['reference' => $typed, 'email_or_name' => 'Aisyah'])->assertStatus($found ? 200 : 404);
+})->with([
+    'the saved number' => ['BDC-9996013801', 'bdc-9996013801', true],
+    'saved by staff without the prefix' => ['9996013801', 'BDC-9996013801', true],
+    'another channel' => ['BDC-9996013801', 'EXP-9996013801', false],
+    'only the end of the number' => ['RES1234-1', '1', false],
+]);
+
+test('the booker name matches by whole words', function (string $typed, bool $found) {
+    $property = lookupProperty();
+    $reservation = deskBooking($property);
+
+    findBooking($property, ['reference' => $reservation->reference, 'email_or_name' => $typed])->assertStatus($found ? 200 : 404);
+})->with([
+    'first name' => ['aisyah', true],
+    'last name' => ['RAHMAN', true],
+    'full name' => ['Aisyah binti Rahman', true],
+    'any order, no particle' => ['Rahman, Aisyah', true],
+    'only a particle' => ['binti', false],
+    'part of a word' => ['Rah', false],
+    'one wrong word' => ['Aisyah Tan', false],
+]);
+
+test('a staff booking opens with the email and does not name its source', function () {
+    $property = lookupProperty();
+    $reservation = deskBooking($property, email: 'desk@example.com');
+
+    findBooking($property, ['reference' => $reservation->short_code, 'email_or_name' => 'Desk@example.com'])
+        ->assertOk()
+        ->assertJsonPath('booking.source', ['type' => 'direct', 'name' => null]);
+
+    findBooking($property, ['reference' => $reservation->short_code, 'email_or_name' => 'other@example.com'])->assertNotFound();
+});
+
+test('an agent booking does not show the company name', function () {
+    $property = lookupProperty();
+    $guest = Guest::factory()->create(['property_id' => $property->id, 'full_name' => 'Aisyah Rahman']);
+    $reservation = Reservation::factory()->company()->create(['property_id' => $property->id, 'booker_guest_id' => $guest->id]);
+
+    findBooking($property, ['reference' => $reservation->reference, 'email_or_name' => 'Aisyah'])
+        ->assertOk()
+        ->assertJsonPath('booking.source', ['type' => 'company', 'name' => 'Travel agent']);
+});
+
+test('a cancelled booking says so and keeps its dates', function () {
+    $property = lookupProperty();
+    $reservation = deskBooking($property);
+    $reservation->units()->update(['status' => UnitStatus::Cancelled]);
+    $reservation->forceFill(['status' => ReservationStatus::Cancelled])->save();
+
+    findBooking($property, ['reference' => $reservation->reference, 'email_or_name' => 'Aisyah'])
+        ->assertOk()
+        ->assertJsonPath('booking.status', 'cancelled')
+        ->assertJsonPath('booking.arrival', '2026-10-20');
+});
+
+test('a number that matches two bookings of the same name opens neither', function () {
+    $property = lookupProperty();
+    deskBooking($property, ['external_reference' => 'BDC-9996013801']);
+    deskBooking($property, ['external_reference' => '9996013801']);
+
+    findBooking($property, ['reference' => '9996013801', 'email_or_name' => 'Aisyah'])->assertNotFound();
+});
+
+test('another property and an anonymized guest open nothing', function () {
+    $property = lookupProperty();
+    $other = bookingApiProperty('other-bay')['property'];
+    $reservation = deskBooking($property, ['external_reference' => 'BDC-9996013801']);
+    $body = ['reference' => '9996013801', 'email_or_name' => 'Aisyah'];
+
+    findBooking($other, $body)->assertNotFound();
+
+    $reservation->booker->forceFill(['anonymized_at' => now()])->save();
+    findBooking($property, $body)->assertNotFound();
+});
+
+test('wrong names lock the address out', function () {
+    $property = lookupProperty();
+    $reservation = deskBooking($property);
+
+    foreach (range(1, 10) as $attempt) {
+        findBooking($property, ['reference' => $reservation->reference, 'email_or_name' => 'Wrong'])->assertNotFound();
+    }
+
+    findBooking($property, ['reference' => $reservation->reference, 'email_or_name' => 'Aisyah'])->assertTooManyRequests();
+});
+
+test('a reference needs an email or name and cannot be mixed with a code', function (array $body) {
+    $property = lookupProperty();
+
+    findBooking($property, $body)->assertUnprocessable();
+})->with([
+    'nothing' => [[]],
+    'no email or name' => [['reference' => '9996013801']],
+    'with a code' => [['reference' => '9996013801', 'email_or_name' => 'Aisyah', 'short_code' => 'K7P2Q', 'email' => 'a@example.com']],
+]);

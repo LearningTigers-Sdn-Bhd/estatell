@@ -166,25 +166,45 @@ See [Cancel and refund](05-cancel-and-refund.md).
 
 ### Find a booking
 
-`POST properties/{code}/bookings/find` swaps a guest's short code and email for the booking token. The guest gets the code in the confirmation email. The caller keeps the token on its server. The microsite puts it in its cookie.
+`POST properties/{code}/bookings/find` finds any booking of the property from a number the guest has. A website booking answers with its booking token. The caller keeps the token on its server; the microsite puts it in its cookie. A booking made on an OTA or by staff answers with [view-only details](#view-only-bookings).
 
-| Field        | Rules                                                        |
-| ------------ | ------------------------------------------------------------ |
-| `short_code` | Required, up to 12 characters. Case and spaces do not matter |
-| `email`      | Required, a valid email. Case and spaces do not matter       |
+| Field           | Rules                                                                                                    |
+| --------------- | -------------------------------------------------------------------------------------------------------- |
+| `reference`     | Up to 100 characters: our booking code, our reference or the OTA's number. Case and spaces do not matter |
+| `email_or_name` | Required with `reference`, up to 255 characters. Text with an `@` is read as an email                    |
+
+The older pair, `short_code` (up to 12 characters) with `email`, still works and finds website bookings only. Do not send both pairs.
 
 Send the guest's address in the `X-Guest-IP` header. Without a valid one, the limit counts the caller's own address, so all its guests share it.
 
-| Answer                   | When                                                                                                                  |
-| ------------------------ | --------------------------------------------------------------------------------------------------------------------- |
-| 200 `{ token }`          | The code is at this property, the email is the booker's, and this client made the booking. A cancelled booking counts |
-| 404 `booking_not_found`  | Anything else, including a booking with no online hold. Every miss answers the same                                   |
-| 404 `property_not_found` | The client cannot reach the property. An offline site or a flag that is off leaves the guest the emailed link         |
-| 429 `rate_limited`       | Too many failures, with `Retry-After`. It answers the same for right and wrong details                                |
+| Answer                   | When                                                                                                                               |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| 200 `{ token }`          | A website booking that this client made, with the booker's email. A cancelled booking counts                                       |
+| 200 `{ booking }`        | Any other booking of the property, with the booker's email or name                                                                 |
+| 404 `booking_not_found`  | Anything else, including a website booking with a name, and a number and name that match two bookings. Every miss answers the same |
+| 404 `property_not_found` | The client cannot reach the property. An offline site or a flag that is off leaves the guest the emailed link                      |
+| 429 `rate_limited`       | Too many failures, with `Retry-After`. It answers the same for right and wrong details                                             |
 
+- **OTA numbers:** Channex saves the number with a channel prefix, such as `BDC-9996013801`. The guest can type it with or without the prefix. An OTA number works only when it is saved on the booking.
+- **Names** (`GuestName::isPartOf`): every word typed must be a full word of the booker's name, in any order and any case. Particles such as bin, binti, a/l and a/p are ignored, so "Aisyah" works and "binti" alone does not. An anonymized guest matches nothing.
+- **A website booking needs the email**, because its token can cancel the booking.
 - **The email is the booker's.** `PurgeBookingHoldGuestDetails` empties the hold's copy after 30 days, and a guest can book up to 6 months ahead.
 - **The limit:** 10 failures from one guest address at one property within 5 minutes (`BookingLookupLockout`). A lookup that finds a booking does not count, and it does not clear earlier failures. The lockout leaves the booking, its emailed link and other properties alone.
 - **This route skips `api-token`.** All microsite guests share one token, so that limit would let one guest use up a property's whole site.
+
+### View-only bookings
+
+`booking` holds only what a guest who typed a name may see:
+
+| Field                  | Value                                                                                                                  |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `reference`            | The number the guest typed                                                                                             |
+| `status`               | `confirmed`, `in_house`, `completed` or `cancelled`                                                                    |
+| `arrival`, `departure` | The first arrival and last departure of the rooms that are not cancelled, or of all rooms when every room is cancelled |
+| `rooms`                | `room_type` and `status` of each room                                                                                  |
+| `source`               | `type`, and `name`: the OTA's name, "Travel agent" for a company booking, or null for Direct and Walk-in               |
+
+It never holds the guest's name, the money, the company's name or our booking code, because the code also opens a stay on the Concierge page. There is no token and no cancel: OTA guests change the booking on the OTA, and others contact the property. The details come once, so a page that reloads asks the guest to search again.
 
 ## Access
 

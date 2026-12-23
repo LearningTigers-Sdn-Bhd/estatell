@@ -6,7 +6,8 @@ use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
- * The short code and email a guest types to find their booking. The token middleware has already checked the client.
+ * What a guest types to find their booking: `reference` with `email_or_name`, or the older `short_code` with `email`, which
+ * finds website bookings only. The token middleware has already checked the client.
  * See docs/29-booking-engine/02-api.md#find-a-booking.
  */
 class FindOnlineBookingRequest extends FormRequest
@@ -22,9 +23,16 @@ class FindOnlineBookingRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'short_code' => ['required', 'string', 'max:12'],
-            'email' => ['required', 'string', 'email', 'max:255'],
+            'reference' => ['required_without:short_code', 'prohibits:short_code,email', 'string', 'max:100'],
+            'email_or_name' => ['required_with:reference', 'string', 'max:255'],
+            'short_code' => ['required_without:reference', 'string', 'max:12'],
+            'email' => ['required_with:short_code', 'string', 'email', 'max:255'],
         ];
+    }
+
+    public function usesReference(): bool
+    {
+        return $this->filled('reference');
     }
 
     /**
