@@ -68,23 +68,26 @@ export function RatesEndingAlert({
     }
 
     return (
-        <Alert className="overflow-hidden p-0">
+        <Alert className="overflow-hidden border-warning/40 p-0">
             <Collapsible>
-                <CollapsibleTrigger className="group flex w-full cursor-pointer items-center gap-2.5 px-3 py-2 text-left transition-colors outline-none hover:bg-muted/50 focus-visible:inset-ring-2 focus-visible:inset-ring-ring">
-                    <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-warning/15 text-warning-text">
+                <CollapsibleTrigger className="group flex w-full cursor-pointer items-center gap-2.5 bg-warning/10 px-3 py-2 text-left transition-colors outline-none hover:bg-warning/15 focus-visible:inset-ring-2 focus-visible:inset-ring-ring">
+                    <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-warning/20 text-warning-text">
                         <TriangleAlert aria-hidden className="size-4" />
                     </span>
                     <span className="font-medium">Prices are running out</span>
-                    <Badge variant="secondary" className="tabular-nums">
+                    <Badge
+                        variant="outline"
+                        className="border-warning/40 tabular-nums"
+                    >
                         {ending.length}{' '}
                         {ending.length === 1 ? 'rate plan' : 'rate plans'}
                     </Badge>
                     <ChevronDown
                         aria-hidden
-                        className="ml-auto size-4 shrink-0 text-muted-foreground transition-transform group-aria-expanded:rotate-180"
+                        className="ml-auto size-4 shrink-0 text-warning-text transition-transform group-aria-expanded:rotate-180"
                     />
                 </CollapsibleTrigger>
-                <CollapsibleContent className="border-t">
+                <CollapsibleContent className="border-t border-warning/40">
                     <p className="px-3 py-2 text-muted-foreground">
                         These room types have no price for the next 60 days.
                         {canManage &&
