@@ -32,7 +32,10 @@ class DerivedRateResolver
         };
     }
 
-    private function percent(NightPrice $night, BigDecimal $value): NightPrice
+    /**
+     * The night with its base, extras and supplement changed by a signed percent. Dynamic rates use it too.
+     */
+    public function percent(NightPrice $night, BigDecimal $value): NightPrice
     {
         $factor = BigDecimal::one()->plus($value->dividedBy(100, 8));
         $scale = fn (Money $money): Money => $this->floor($money->multipliedBy($factor, RoundingMode::HalfUp));

@@ -11,13 +11,15 @@ use Illuminate\Database\QueryException;
 use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Activitylog\Models\Activity;
 
-test('the seeder adds two draft templates once', function () {
+test('the seeder adds the draft templates once', function () {
     $this->seed(SiteTemplateSeeder::class);
     SiteTemplate::query()->where('key', 'city-hotel')->firstOrFail()->update(['status' => SiteTemplateStatus::Available]);
     $this->seed(SiteTemplateSeeder::class);
 
-    expect(SiteTemplate::query()->count())->toBe(2)
+    expect(SiteTemplate::query()->count())->toBe(3)
         ->and(SiteTemplate::query()->where('key', 'island-resort')->firstOrFail()->slots)->toHaveCount(4)
+        ->and(SiteTemplate::query()->where('key', 'default')->firstOrFail()->allows_main_color)->toBeTrue()
+        ->and(SiteTemplate::query()->where('key', 'default')->firstOrFail()->slots()->where('required', true)->exists())->toBeFalse()
         ->and(SiteTemplate::query()->where('key', 'city-hotel')->firstOrFail()->status)->toBe(SiteTemplateStatus::Available);
 });
 

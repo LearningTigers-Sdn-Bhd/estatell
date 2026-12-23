@@ -3,6 +3,7 @@
 use App\Actions\Rates\SendMarketDateReminders;
 use App\Enums\PermissionEnum;
 use App\Enums\PropertyStatus;
+use App\Features\Kiosks;
 use App\Features\MarketCalendar as MarketCalendarFeature;
 use App\Models\MarketCalendar;
 use App\Models\MarketDate;
@@ -353,12 +354,14 @@ test('a property with the feature off gets no reminders', function () {
     Notification::assertSentTo($on, LocalEventComing::class);
 });
 
-test('the feature is off for a new property and the migration turns it on for existing ones', function () {
+test('the feature is off for a new property and the migration turns it off for existing ones', function () {
     $property = Property::factory()->create();
     expect(Feature::for($property)->active(MarketCalendarFeature::class))->toBeFalse();
 
-    (include database_path('migrations/2026_12_23_000000_turn_on_market_calendar_for_existing_properties.php'))->up();
+    Feature::for($property)->activate([MarketCalendarFeature::class, Kiosks::class]);
+    (include database_path('migrations/2026_12_23_010000_turn_off_market_calendar_for_every_property.php'))->up();
     Feature::flushCache();
 
-    expect(Feature::for($property)->active(MarketCalendarFeature::class))->toBeTrue();
+    expect(Feature::for($property)->active(MarketCalendarFeature::class))->toBeFalse()
+        ->and(Feature::for($property)->active(Kiosks::class))->toBeTrue();
 });

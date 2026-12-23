@@ -51,6 +51,14 @@ Planned on 2026-12-21. The booking API's part of the microsite's `boutique-hotel
 - [x] `feat(booking-engine): send nearby place distances` — `distance_text` and `distance_kind` on each nearby place, from `PlaceDistance`. Docs: [Road distance](29-booking-engine/06-content-registries.md#road-distance).
 - [x] `feat(booking-engine): send the terms a cancellation timeline needs` — `charge_mode` and `applies_to` on a booking's saved `cancellation_terms`, so the microsite's Manage booking page can show the timeline. Its own branch, `feat/booking-cancellation-terms`; it can ship before or after the microsite. Docs: [Manage booking](29-booking-engine/02-api.md#manage-booking).
 
+### Booking lookup for every booking
+
+Planned on 2026-12-23. Estatell's part of the microsite template update; deploy it before the microsite work. One branch, `feat/booking-lookup-reference`. Docs: [Find a booking](29-booking-engine/02-api.md#find-a-booking).
+
+- [x] `feat(booking-engine): find any booking by its reference` — `reference` with `email_or_name` on `bookings/find`, in `GuestBookingLookup`. A website booking opens with the email only. OTA and staff bookings answer with view-only details. The older `short_code` and `email` pair still works. `BookingLookupLockout` also limits failures per number and bookings found per address. Docs: [View-only bookings](29-booking-engine/02-api.md#view-only-bookings).
+- [x] `feat(booking-engine): add the default template to the registry` — a Draft row in `SiteTemplateSeeder`, with a main colour allowed. Docs: [Template registry](29-booking-engine/08-microsite.md#template-registry).
+- [ ] On production, an admin adds the `default` row by hand, and marks it Available once its new pages are live.
+
 ### Channel logos
 
 Planned on 2026-12-21. A platform admin uploads one logo per OTA channel, and OTA booking sources use it unless the property chooses its own badge. One branch, `feat/channel-logos`; merge the items together. Docs: [Channel logo](21-channels/01-connections-and-feature-gate.md#channel-logo), [Booking source badge](12-reservations/11-booking-sources.md#channel-logo).
@@ -1128,6 +1136,7 @@ In-app notifications planned on 2026-12-03, one branch `feat/in-app-notification
 - [x] `feat(rates): bulk edit rates and restrictions` — a full page with a plan picker that reuses the pricing form and adds the restriction fields, behind `rates.manage`. Needs: the date editor. Docs: [Daily rates and restrictions](08-rates/02-daily-rates-and-restrictions.md#pricing-form).
 - [x] `feat(rates): show package prices and inclusions in the rate calendar` — stay price on package dates, "No arrival" weekdays, inclusions on the plan row. Needs: package prices, inclusions. Docs: [Daily rates and restrictions](08-rates/02-daily-rates-and-restrictions.md#the-rate-calendar).
 - [x] `feat(rates): add day use rate plans` — `PricingBasis::DayUse`, the plan columns and CHECKs, `rate_hour_prices`, Hours sold and Sold between on Details, hour rows and Auto on the Pricing tab, the calendar cell, DAY_USE seeded and back-filled, the Room revenue Day use tab with `UpdateDayUseTaxes`, the channel refusal. Docs: [Rate plans](08-rates/01-rate-plans.md#day-use-plans), [Day use prices](08-rates/02-daily-rates-and-restrictions.md#day-use-prices), [Room revenue](06-catalogues/06-room-revenue.md#day-use-tab).
+- [x] `feat(rates): add dynamic rates` — prices that follow the occupancy of each room type: a switch, tiers with an increase or decrease, and the plans and room types they count for, in quotes, the rate calendar, the Timeline, the website and the channels. Docs: [Dynamic rates](08-rates/06-dynamic-rates.md).
 - [x] `feat(rates): add the market calendar` — Malaysian public and school holidays from a daily feed, calendars and local events kept by admins, a row on the rate calendar, in-app reminders 60 and 14 days before a local event, a switch for each hotel to show or hide a shared calendar, and dates and calendars a hotel keeps for itself. Docs: [Market calendar](08-rates/05-market-calendar.md).
 
 ### 09 Packages and 10 Availability

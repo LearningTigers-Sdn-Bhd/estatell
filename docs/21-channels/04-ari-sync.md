@@ -32,6 +32,7 @@ Timestamps here and on `channel_properties` are `timestamp` (UTC), like most tab
 - `RatesChanged`: `UpsertRates` (every rate and restriction save, with the dates and room type), and the plan-wide rules `SavePackagePricing`, `SaveRatePlanDerivation`, `UpdateRatePlan`, `SaveRatePlanChildPrices` and `ChangeRatePlanBasis` (all 500 days). A change to a parent plan also records its derived plans.
 - `InventoryChanged`: room block create, update, end and cancel (the block nights), and room create, generate, archive, restore and room type change (all 500 days).
 - `ReservationChanged`: `AddUnit`, `CancelUnit` (also `MarkNoShow`), `ReinstateUnit`, `ChangeUnitDates` and `ProcessEarlyDeparture` (new and old nights).
+- While [dynamic rates](../08-rates/06-dynamic-rates.md) are on, `InventoryChanged` and `ReservationChanged` also record rate changes for the mapped plans of the room type, because its occupancy moved.
 - Not hooked, so the nightly full sync repairs them: a change to the rate plan's room types, extra adult and child amounts that arrive through other Actions, and beds (dorm beds are not on channels yet).
 
 ### Decisions made while building

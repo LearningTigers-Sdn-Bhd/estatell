@@ -49,7 +49,9 @@ function row(
         followsName: null,
         derivation: null,
         derivationValue: null,
-        days: [{ date: '2026-12-10', amount, closed: false }],
+        days: [
+            { date: '2026-12-10', amount, closed: false, dynamicAmount: null },
+        ],
     };
 }
 

@@ -4,8 +4,10 @@ namespace App\Actions\Platform;
 
 use App\Actions\AiAssistant\StartPropertyAiRules;
 use App\Enums\PlatformFeature;
+use App\Events\RatesChanged;
 use App\Models\Property;
 use App\Models\User;
+use App\Services\Channels\ChannelAriWindow;
 use App\Services\Pos\OpenPosShifts;
 use Laravel\Pennant\Feature;
 
@@ -21,6 +23,7 @@ class SetPropertyFeature
      * parts (`PlatformFeature::choiceOptions()`) also takes the ticked parts in `$providers`: lock providers for Door locks
      * (`ttlock`, `elock`), modes for Transportation (`boat`, `road`). None given means every part. Other features ignore it.
      * Turning the AI assistant on puts a property with no AI rules on the Default template.
+     * Dynamic rates change what every night sells at, so the channels get every price again when the hotel's switch is on.
      * Native POS cannot be turned off while the property has an unclosed register shift (`open_pos_shifts_exist`): the
      * call returns that refusal code and changes nothing. Otherwise it returns null.
      *
@@ -55,6 +58,10 @@ class SetPropertyFeature
             }
 
             $features->deactivate($feature->featureClass());
+        }
+
+        if ($feature === PlatformFeature::DynamicRates && $property->dynamicRateSetting()->where('enabled', true)->exists()) {
+            RatesChanged::dispatch($property->id, now()->toDateString(), now()->addDays(ChannelAriWindow::DAYS)->toDateString());
         }
 
         $event = ! $active ? 'feature.deactivated' : ($wasActive ? 'feature.updated' : 'feature.activated');

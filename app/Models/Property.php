@@ -736,6 +736,12 @@ class Property extends Model implements FeatureScopeSerializeable, HasMedia
         return $this->hasOne(BookingSummarySetting::class);
     }
 
+    /** @return HasOne<DynamicRateSetting, $this> */
+    public function dynamicRateSetting(): HasOne
+    {
+        return $this->hasOne(DynamicRateSetting::class);
+    }
+
     /** @return HasOne<TimelineSetting, $this> */
     public function timelineSetting(): HasOne
     {

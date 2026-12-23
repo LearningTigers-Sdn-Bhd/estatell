@@ -13,7 +13,7 @@ use Laravel\Pennant\Attributes\Name;
 class MarketCalendar
 {
     /**
-     * Off until a platform admin turns it on. Properties from before the flag were turned on by migration.
+     * Off for every property until a platform admin turns it on.
      */
     public function resolve(Property $property): bool
     {

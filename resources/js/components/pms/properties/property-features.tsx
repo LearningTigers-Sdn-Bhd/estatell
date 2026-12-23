@@ -18,6 +18,7 @@ import {
     Ship,
     Tablet,
     Tent,
+    TrendingUp,
     ToggleRight,
     Users,
     Utensils,
@@ -78,6 +79,7 @@ const featureIcons: Record<App.Enums.PlatformFeature, LucideIcon> = {
     'unit-owners': Users,
     'mykad-reader': IdCard,
     'market-calendar': PartyPopper,
+    'dynamic-rates': TrendingUp,
 };
 
 /** On and Off for the partner's read-only rows. */
