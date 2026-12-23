@@ -22,7 +22,7 @@ import { dashboard } from '@/routes/admin';
 import { index, show } from '@/routes/admin/enquiries';
 
 type Row = App.Data.Platform.AdminContactEnquiryRowData;
-type Filters = { search: string; status: string };
+type Filters = { search: string; status: string; source: string };
 
 type Props = {
     enquiries: Illuminate.LengthAwarePaginator<number, Row>;
@@ -30,10 +30,11 @@ type Props = {
     filters: Filters;
     sort: string;
     statuses: EnumOption[];
+    sources: EnumOption[];
 };
 
-const filterKeys = ['search', 'status'] as const;
-const noFilters: Filters = { search: '', status: '' };
+const filterKeys = ['search', 'status', 'source'] as const;
+const noFilters: Filters = { search: '', status: '', source: '' };
 
 const column = dataTableColumns<Row>();
 
@@ -44,13 +45,15 @@ const columns = [
         cell: (info) => <span className="tabular-nums">{info.getValue()}</span>,
     }),
     column.accessor('hotelName', {
-        header: 'Hotel',
+        header: 'Property',
         enableSorting: false,
         cell: (info) => (
             <span className="flex min-w-0 flex-col">
                 <span className="truncate font-medium">{info.getValue()}</span>
                 <span className="truncate text-xs text-muted-foreground">
-                    {info.row.original.location}
+                    {[info.row.original.location, info.row.original.country]
+                        .filter(Boolean)
+                        .join(', ')}
                 </span>
             </span>
         ),
@@ -68,9 +71,14 @@ const columns = [
         ),
     }),
     column.accessor('roomCount', {
-        header: 'Rooms',
+        header: 'Rooms / units',
         enableSorting: false,
         cell: (info) => <span className="tabular-nums">{info.getValue()}</span>,
+    }),
+    column.accessor('source', {
+        header: 'Source',
+        enableSorting: false,
+        cell: (info) => <StatusBadge status={info.getValue()} />,
     }),
     column.accessor('status', {
         header: 'Status',
@@ -85,6 +93,7 @@ export default function EnquiriesIndex({
     filters,
     sort,
     statuses,
+    sources,
 }: Props) {
     const [deleting, setDeleting] = useState<Row | null>(null);
     const visit = useCallback(
@@ -180,13 +189,13 @@ export default function EnquiriesIndex({
             <div className="flex flex-1 flex-col gap-4 p-4">
                 <PageHeader
                     title="Enquiries"
-                    description={`${total} from the Contact Us form. ${counts.new} new.`}
+                    description={`${total} from the Estatell and NoddingGate websites. ${counts.new} new.`}
                 />
 
                 <FilterBar
                     search={filters.search}
                     onSearchChange={(search) => visit({ search })}
-                    searchPlaceholder="Search hotel, name, email or location"
+                    searchPlaceholder="Search property, name, email or location"
                 >
                     <EnumSelect
                         options={statuses}
@@ -194,6 +203,14 @@ export default function EnquiriesIndex({
                         onValueChange={(status) => visit({ status })}
                         allLabel="All statuses"
                         aria-label="Status"
+                        className="w-52"
+                    />
+                    <EnumSelect
+                        options={sources}
+                        value={filters.source}
+                        onValueChange={(source) => visit({ source })}
+                        allLabel="All sources"
+                        aria-label="Source"
                         className="w-52"
                     />
                 </FilterBar>

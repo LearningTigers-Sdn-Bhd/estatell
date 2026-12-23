@@ -4548,13 +4548,22 @@ export type AdminContactEnquiryRowData = {
 id: number,
 receivedAt: string,
 hotelName: string,
-location: string,
+location: string | null,
 name: string,
 email: string,
 phone: string,
 roomCount: number,
-message: string,
+message: string | null,
 status: App.Data.Shared.BadgeData,
+source: App.Data.Shared.BadgeData,
+department: string | null,
+jobTitle: string | null,
+propertyType: string | null,
+locationCount: number | null,
+country: string | null,
+timeline: string | null,
+currentSystem: string | null,
+interests: string[],
 };
 export type AdminDashboardMonthData = {
 month: string,
@@ -8914,7 +8923,12 @@ export type ConciergeStep = 'identity' | 'card' | 'payment' | 'check_in' | 'key'
 export type ConfirmationLetterBlock = 'recipient' | 'stay_dates' | 'check_in_out_times' | 'rooms' | 'main_guest' | 'rate_plan' | 'inclusions' | 'external_reference' | 'itinerary' | 'total_price' | 'deposit_paid' | 'balance_due' | 'cancellation_policy' | 'payment_details';
 export type ConfirmationLetterSection = 'recipient' | 'booking' | 'footer';
 export type ConfirmationLetterTitle = 'confirmation_letter' | 'booking_confirmation' | 'reservation_confirmation';
+export type ContactEnquiryDepartment = 'management' | 'operations' | 'front_office' | 'sales_marketing' | 'finance' | 'it' | 'other';
+export type ContactEnquiryInterest = 'pms' | 'channel_manager' | 'website_design' | 'payment_gateway' | 'smart_locks' | 'self_check_in_kiosk' | 'self_check_in_system' | 'operations_consulting';
+export type ContactEnquiryPropertyType = 'homestay' | 'apartment' | 'villa' | 'guesthouse' | 'serviced_apartment' | 'hotel' | 'resort' | 'hostel' | 'other';
+export type ContactEnquirySource = 'estatell' | 'noddinggate';
 export type ContactEnquiryStatus = 'new' | 'contacted' | 'closed';
+export type ContactEnquiryTimeline = 'asap' | 'one_to_three_months' | 'three_to_six_months' | 'later' | 'exploring';
 export type ContentScoreBand = 'excellent' | 'good' | 'needs_attention' | 'at_risk';
 export type CostAllocation = 'equally' | 'by_nights';
 export type CostRecurrence = 'once' | 'monthly';

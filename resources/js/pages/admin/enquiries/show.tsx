@@ -12,6 +12,7 @@ import { DeleteEnquiryDialog } from '@/components/pms/delete-enquiry-dialog';
 import type { EnumOption } from '@/components/pms/enum-select';
 import { PageHeader } from '@/components/pms/page-header';
 import { StatusBadge } from '@/components/pms/status-badge';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
     Card,
@@ -29,8 +30,34 @@ type Props = {
     statuses: EnumOption[];
 };
 
+/** Label and value rows. A row without a value is left out, because older enquiries have no answer for it. */
+function Details({ rows }: { rows: [string, string | number | null][] }) {
+    const answered = rows.filter(([, value]) => value !== null);
+
+    return (
+        answered.length > 0 && (
+            <dl className="mt-4 flex flex-col gap-3 border-t pt-4">
+                {answered.map(([label, value]) => (
+                    <div
+                        key={label}
+                        className="flex items-start justify-between gap-3"
+                    >
+                        <dt className="text-muted-foreground">{label}</dt>
+                        <dd className="min-w-0 text-right font-medium break-words tabular-nums">
+                            {value}
+                        </dd>
+                    </div>
+                ))}
+            </dl>
+        )
+    );
+}
+
 export default function EnquiryShow({ enquiry, statuses }: Props) {
     const [deleting, setDeleting] = useState(false);
+    const place = [enquiry.location, enquiry.country]
+        .filter(Boolean)
+        .join(', ');
 
     return (
         <>
@@ -40,7 +67,12 @@ export default function EnquiryShow({ enquiry, statuses }: Props) {
                     title={enquiry.hotelName}
                     description={`Enquiry #${enquiry.id} · Received ${enquiry.receivedAt} UTC`}
                     back={{ href: index(), label: 'Enquiries' }}
-                    badge={<StatusBadge status={enquiry.status} />}
+                    badge={
+                        <>
+                            <StatusBadge status={enquiry.status} />
+                            <StatusBadge status={enquiry.source} />
+                        </>
+                    }
                     actions={
                         <>
                             {statuses
@@ -90,8 +122,24 @@ export default function EnquiryShow({ enquiry, statuses }: Props) {
                             </CardDescription>
                         </CardHeader>
                         <CardContent>
+                            {enquiry.interests.length > 0 && (
+                                <div className="mb-6">
+                                    <h3 className="mb-2 text-muted-foreground">
+                                        Interested in
+                                    </h3>
+                                    <ul className="flex flex-wrap gap-2">
+                                        {enquiry.interests.map((interest) => (
+                                            <li key={interest}>
+                                                <Badge variant="secondary">
+                                                    {interest}
+                                                </Badge>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                </div>
+                            )}
                             <p className="min-h-40 text-base leading-relaxed break-words whitespace-pre-wrap">
-                                {enquiry.message}
+                                {enquiry.message ?? 'No message.'}
                             </p>
                         </CardContent>
                     </Card>
@@ -112,23 +160,29 @@ export default function EnquiryShow({ enquiry, statuses }: Props) {
                                 <p className="font-medium break-words">
                                     {enquiry.hotelName}
                                 </p>
-                                <p className="mt-2 flex items-start gap-2 text-muted-foreground">
-                                    <MapPin
-                                        className="mt-0.5 size-4 shrink-0"
-                                        aria-hidden="true"
-                                    />
-                                    <span className="min-w-0 break-words">
-                                        {enquiry.location}
-                                    </span>
-                                </p>
-                                <dl className="mt-4 flex items-center justify-between gap-3 border-t pt-4">
-                                    <dt className="text-muted-foreground">
-                                        Number of rooms
-                                    </dt>
-                                    <dd className="font-medium tabular-nums">
-                                        {enquiry.roomCount}
-                                    </dd>
-                                </dl>
+                                {place && (
+                                    <p className="mt-2 flex items-start gap-2 text-muted-foreground">
+                                        <MapPin
+                                            className="mt-0.5 size-4 shrink-0"
+                                            aria-hidden="true"
+                                        />
+                                        <span className="min-w-0 break-words">
+                                            {place}
+                                        </span>
+                                    </p>
+                                )}
+                                <Details
+                                    rows={[
+                                        ['Property type', enquiry.propertyType],
+                                        ['Rooms / units', enquiry.roomCount],
+                                        ['Locations', enquiry.locationCount],
+                                        ['Go live', enquiry.timeline],
+                                        [
+                                            'Current system',
+                                            enquiry.currentSystem,
+                                        ],
+                                    ]}
+                                />
                             </CardContent>
                         </Card>
                         <Card>
@@ -168,6 +222,12 @@ export default function EnquiryShow({ enquiry, statuses }: Props) {
                                         {enquiry.phone}
                                     </span>
                                 </a>
+                                <Details
+                                    rows={[
+                                        ['Department', enquiry.department],
+                                        ['Job title', enquiry.jobTitle],
+                                    ]}
+                                />
                             </CardContent>
                         </Card>
                     </div>
