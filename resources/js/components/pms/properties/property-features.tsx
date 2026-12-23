@@ -14,6 +14,7 @@ import {
     Globe,
     IdCard,
     Lock,
+    PartyPopper,
     Ship,
     Tablet,
     Tent,
@@ -76,6 +77,7 @@ const featureIcons: Record<App.Enums.PlatformFeature, LucideIcon> = {
     'ai-assistant': Bot,
     'unit-owners': Users,
     'mykad-reader': IdCard,
+    'market-calendar': PartyPopper,
 };
 
 /** On and Off for the partner's read-only rows. */

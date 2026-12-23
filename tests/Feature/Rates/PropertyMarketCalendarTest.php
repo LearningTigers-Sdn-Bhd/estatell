@@ -3,6 +3,7 @@
 use App\Actions\Rates\SendMarketDateReminders;
 use App\Enums\PermissionEnum;
 use App\Enums\PropertyStatus;
+use App\Features\MarketCalendar as MarketCalendarFeature;
 use App\Models\MarketCalendar;
 use App\Models\MarketDate;
 use App\Models\Property;
@@ -11,6 +12,7 @@ use App\Models\User;
 use App\Notifications\LocalEventComing;
 use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia as Assert;
+use Laravel\Pennant\Feature;
 use Spatie\Activitylog\Models\Activity;
 
 /** A person at a new live property in Sabah. */
@@ -18,6 +20,7 @@ function rateManager(PermissionEnum ...$permissions): User
 {
     $property = Property::factory()->create(['state_code' => 'Sabah', 'country_code' => 'MY', 'status' => PropertyStatus::Live]);
     PropertySetting::factory()->for($property)->create();
+    Feature::for($property)->activate(MarketCalendarFeature::class);
 
     return User::factory()->for($property)->withPermissions($permissions ?: [PermissionEnum::RatesView, PermissionEnum::RatesManage])->create();
 }
@@ -313,4 +316,49 @@ test('admins see who added, changed and deleted calendars and dates', function (
 
 test('only admins see the history', function () {
     $this->actingAs(rateManager())->get(route('admin.market-calendar.history'))->assertNotFound();
+});
+
+test('with the feature off the property has no page, no dates on its rate calendar and keeps its own dates', function () {
+    $user = rateManager();
+    $property = $user->property;
+    $date = ownDate($user);
+    $rateCalendar = route('rates.calendar', [$property, 'from' => '2027-03-08', 'to' => '2027-03-14']);
+
+    Feature::for($property)->deactivate(MarketCalendarFeature::class);
+
+    $this->actingAs($user)->get($rateCalendar)
+        ->assertInertia(fn (Assert $page) => $page->where('marketCalendarOn', false)->has('calendar.marketDates', 0));
+    $this->get(route('rates.market-calendar.index', $property))->assertNotFound();
+    $this->post(route('rates.market-calendar.dates.store', $property), datePayload($date->calendar))->assertNotFound();
+    $this->delete(route('rates.market-calendar.dates.destroy', [$property, $date]))->assertNotFound();
+    $this->assertModelExists($date);
+
+    Feature::for($property)->activate(MarketCalendarFeature::class);
+
+    $this->get($rateCalendar)
+        ->assertInertia(fn (Assert $page) => $page->where('marketCalendarOn', true)->has('calendar.marketDates', 1));
+});
+
+test('a property with the feature off gets no reminders', function () {
+    Notification::fake();
+    $this->travelTo('2027-01-10 09:00');
+    $off = rateManager();
+    $on = rateManager();
+    ownDate($off, startsOn: '2027-03-01');
+    ownDate($on, startsOn: '2027-03-01');
+    Feature::for($off->property)->deactivate(MarketCalendarFeature::class);
+
+    expect(app(SendMarketDateReminders::class)())->toBe(1);
+    Notification::assertNotSentTo($off, LocalEventComing::class);
+    Notification::assertSentTo($on, LocalEventComing::class);
+});
+
+test('the feature is off for a new property and the migration turns it on for existing ones', function () {
+    $property = Property::factory()->create();
+    expect(Feature::for($property)->active(MarketCalendarFeature::class))->toBeFalse();
+
+    (include database_path('migrations/2026_12_23_000000_turn_on_market_calendar_for_existing_properties.php'))->up();
+    Feature::flushCache();
+
+    expect(Feature::for($property)->active(MarketCalendarFeature::class))->toBeTrue();
 });

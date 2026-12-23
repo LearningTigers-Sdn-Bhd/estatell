@@ -5,6 +5,7 @@ use App\Actions\Rates\SyncHolidayCalendars;
 use App\Enums\HolidaySource;
 use App\Enums\PermissionEnum;
 use App\Enums\PropertyStatus;
+use App\Features\MarketCalendar as MarketCalendarFeature;
 use App\Models\MarketCalendar;
 use App\Models\MarketDate;
 use App\Models\MarketDateReminder;
@@ -18,6 +19,7 @@ use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia as Assert;
+use Laravel\Pennant\Feature;
 use Spatie\Activitylog\Models\Activity;
 
 const ALL_STATE_CODES = ['JHR', 'KDH', 'KTN', 'MLK', 'NSN', 'PHG', 'PRK', 'PLS', 'PNG', 'SBH', 'SWK', 'SGR', 'TRG', 'KUL', 'LBN', 'PJY'];
@@ -54,6 +56,7 @@ function feedCalendar(HolidaySource $source): MarketCalendar
 function hotelIn(?string $state, PropertyStatus $status = PropertyStatus::Live): User
 {
     $property = Property::factory()->create(['state_code' => $state, 'country_code' => 'MY', 'status' => $status]);
+    Feature::for($property)->activate(MarketCalendarFeature::class);
 
     return User::factory()->for($property)->withPermissions([PermissionEnum::RatesManage, PermissionEnum::RatesView])->create();
 }

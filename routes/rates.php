@@ -14,8 +14,8 @@ Route::prefix('rates')->name('rates.')->group(function () {
     Route::put('calendar/changes', [RateCalendarController::class, 'updateMany'])->middleware('can:'.PermissionEnum::RatesManage->value)->name('calendar.changes');
     Route::post('calendar/extend/{ratePlan}', [RateCalendarController::class, 'extend'])->middleware('can:'.PermissionEnum::RatesManage->value)->scopeBindings()->name('calendar.extend');
 
-    Route::get('market-calendar', [MarketCalendarController::class, 'index'])->middleware('can:'.PermissionEnum::RatesView->value)->name('market-calendar.index');
-    Route::prefix('market-calendar')->name('market-calendar.')->middleware('can:'.PermissionEnum::RatesManage->value)->scopeBindings()->group(function () {
+    Route::get('market-calendar', [MarketCalendarController::class, 'index'])->middleware(['market-calendar', 'can:'.PermissionEnum::RatesView->value])->name('market-calendar.index');
+    Route::prefix('market-calendar')->name('market-calendar.')->middleware(['market-calendar', 'can:'.PermissionEnum::RatesManage->value])->scopeBindings()->group(function () {
         Route::post('calendars', [MarketCalendarController::class, 'storeCalendar'])->name('calendars.store');
         Route::put('calendars/{marketCalendar}', [MarketCalendarController::class, 'updateCalendar'])->whereNumber('marketCalendar')->name('calendars.update');
         Route::delete('calendars/{marketCalendar}', [MarketCalendarController::class, 'destroyCalendar'])->whereNumber('marketCalendar')->name('calendars.destroy');

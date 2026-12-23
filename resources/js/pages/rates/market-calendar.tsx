@@ -48,7 +48,7 @@ export default function PropertyMarketCalendar({
 PropertyMarketCalendar.layout = (props: { canManage: boolean }) => ({
     breadcrumbs: withTabCrumb(
         [{ title: 'Rate calendar', href: calendar() }],
-        rateTabs(calendar(), bulk(), props.canManage),
+        rateTabs(calendar(), bulk(), props.canManage, true),
         'market-calendar',
     ),
 });

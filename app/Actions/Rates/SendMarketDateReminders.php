@@ -4,6 +4,7 @@ namespace App\Actions\Rates;
 
 use App\Enums\NotificationType;
 use App\Enums\PropertyStatus;
+use App\Features\MarketCalendar;
 use App\Models\MarketDate;
 use App\Models\MarketDateReminder;
 use App\Models\Property;
@@ -11,11 +12,12 @@ use App\Notifications\LocalEventComing;
 use App\Services\Staff\PropertyStaff;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Notification;
+use Laravel\Pennant\Feature;
 
 /**
  * Reminds staff who manage rates of the events that count for their live property, 60 and 14 days before the first day.
  * An event added late gets only the reminder it is due now. Each goes out once per property (`market_date_reminders`).
- * Returns how many were sent. See docs/08-rates/05-market-calendar.md#reminders.
+ * A property with the MarketCalendar feature off gets none. Returns how many were sent. See docs/08-rates/05-market-calendar.md#reminders.
  */
 class SendMarketDateReminders
 {
@@ -39,6 +41,10 @@ class SendMarketDateReminders
         }
 
         Property::query()->where('status', PropertyStatus::Live)->orderBy('id')->each(function (Property $property) use ($due, $today, &$sent): void {
+            if (! Feature::for($property)->active(MarketCalendar::class)) {
+                return;
+            }
+
             foreach ((clone $due)->shownTo($property)->orderBy('starts_on')->get() as $date) {
                 $daysLeft = (int) $today->diffInDays($date->starts_on->shiftTimezone($today->getTimezone()));
 

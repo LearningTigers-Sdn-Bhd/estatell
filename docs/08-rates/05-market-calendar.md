@@ -6,6 +6,14 @@ Holidays and local events that move demand, on the rate calendar of every hotel 
 
 It is not an [event](../33-facilities/03-events-and-event-folios.md), which is a bill for people who are not staying.
 
+## Feature flag
+
+- The `MarketCalendar` feature (`market-calendar`) turns Holidays and events on per property. It is off for new properties. A platform admin turns it on in Admin › Property › Features. See [Feature flags](../01-platform/03-feature-flags.md).
+- Every property that existed on 2026-12-23 was turned on by migration, because the calendar was always on before the flag.
+- While it is off, the **Holidays and events** tab is hidden (shared prop `marketCalendarOn`), the hotel routes answer 404 (`market-calendar` middleware), the rate calendar shows no dates and the property gets no reminders.
+- Turning it off deletes nothing. The property's own calendars, dates and choices are back when it is on again.
+- The admin page and the daily sync do not depend on it.
+
 ## Data model
 
 ```
@@ -84,7 +92,7 @@ The hotel routes bind a calendar or date through the property (`Property::market
 - **Admin › Content › Holidays and events** (`admin.market-calendar.index`): a card for each calendar, then the dates of one year (`?year=`) under month headings, 25 a page. Pressing a card shows only that calendar. Search looks in the name, city and state. The filters are state (dates without a state count too) and All dates, Upcoming or May change. Search, filters, order and page are in the URL (`MarketDateDirectory`).
 - **Rate calendar › Holidays and events** (`rates.market-calendar.index`): the same page (`MarketCalendarView`) for a hotel. Its own calendars come first. A shared calendar has a **Show on rate calendar** switch and cannot be changed. The page lists only the dates that count for the property, so it has no state filter, and the form has no States field. The dates of a hidden calendar are listed only when its card is pressed. **Add date** adds to Local events or a calendar of the property. When it has none of its own, Local events is chosen.
 - **How to add a date**: the "?" beside the title opens an example (`MarketDateDemo`): a cursor fills in a drawing of the form, with the steps beside it. It can be paused, a step can be picked, and **Try it yourself** opens the real form. It saves nothing. For a hotel it starts with two more steps: the calendars of Estatell can only be shown or hidden, and a hotel can create its own calendar. With reduced motion it does not play by itself. When the form's fields change, change the drawing too.
-- **Rate calendar** shows separate rows for public holidays, school holidays and each manual calendar when they fall in the selected range. A single day fills its date cell. Longer dates form a continuous band with the end date shown from three visible days up. Press a cell or band to see details. Shorter dates sit above longer ones. If separate rows need more than five lines, calendars share space first. If dates still overflow, the last line counts the rest for each day.
+- **Rate calendar** shows one thin row under the dates when the range has any holiday or event: red for public holidays, blue for school holidays and orange for other calendars. A day shows its shortest date, and a public holiday before another of the same length. So a public holiday interrupts the school break it falls in, and the break goes on after it. The end date shows from three visible days up. **+1** counts a date that has no place of its own in the range. Press a day to see all of its dates: each has a tile with its first day, then its days, calendar and city, and **May change** when the date is not final.
 
 ## Not built
 
