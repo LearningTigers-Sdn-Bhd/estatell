@@ -7,6 +7,7 @@ use App\Enums\ContactEnquiryStatus;
 use App\Models\ContactEnquiry;
 use App\Models\User;
 use App\Notifications\ContactEnquiryReceived;
+use Illuminate\Mail\Markdown;
 use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -132,6 +133,21 @@ test('the NoddingGate form saves an enquiry labelled NoddingGate, whatever sourc
         ->and($enquiry->interests)->toHaveCount(2);
     expect((string) (new ContactEnquiryReceived($enquiry))->toMail(new stdClass)->render())->toContain('NoddingGate');
     Notification::assertSentOnDemand(ContactEnquiryReceived::class);
+});
+
+test('text from the form cannot add links or formatting to the alert email', function () {
+    $text = "[Reset](https://evil.test) **now** <a href='https://evil.test'>x</a> | cell \\[y](https://evil.test)";
+    $enquiry = ContactEnquiry::factory()->create([
+        ...array_fill_keys(['hotel_name', 'location', 'name', 'job_title', 'current_system'], $text),
+        'message' => "Hi\n\n".$text,
+    ]);
+
+    $message = (new ContactEnquiryReceived($enquiry))->toMail(new stdClass);
+    $html = (string) $message->render();
+
+    expect($html)->not->toMatch('/<a [^>]*evil/')->not->toContain('<strong>now')
+        ->and(html_entity_decode(strip_tags($html)))->toContain('[Reset](https://evil.test) **now**')
+        ->and((string) app(Markdown::class)->renderText($message->markdown, $message->data()))->toContain('[Reset](https://evil.test) **now**');
 });
 
 test('the NoddingGate form gets field errors as JSON, refuses bots and is throttled', function () {
