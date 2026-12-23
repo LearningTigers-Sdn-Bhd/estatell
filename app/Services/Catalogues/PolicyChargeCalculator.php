@@ -217,6 +217,7 @@ class PolicyChargeCalculator
             $unit->adults,
             array_values($unit->childAges()->pluck('age')->map(fn (mixed $age): int => (int) $age)->all()),
             1,
+            reservationId: $unit->reservation_id,
         ));
 
         return $quote->isRefused() ? $booked : $quote->total;

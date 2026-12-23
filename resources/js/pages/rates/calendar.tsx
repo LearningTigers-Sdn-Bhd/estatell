@@ -18,6 +18,7 @@ import { PendingChangesBar } from '@/components/pms/rate-calendar/pending-change
 import { RateCalendarGrid } from '@/components/pms/rate-calendar/rate-calendar-grid';
 import { RateCalendarToolbar } from '@/components/pms/rate-calendar/rate-calendar-toolbar';
 import { RateTabs, rateTabs } from '@/components/pms/rate-calendar/rate-tabs';
+import type { RateFeatures } from '@/components/pms/rate-calendar/rate-tabs';
 import { withTabCrumb } from '@/components/pms/tab-links';
 import { RatesEndingAlert } from '@/components/pms/rate-calendar/rates-ending-alert';
 import { useFullScreen } from '@/hooks/use-full-screen';
@@ -240,19 +241,11 @@ export default function RateCalendar({
     );
 }
 
-RateCalendar.layout = (props: {
-    canManage: boolean;
-    marketCalendarOn: boolean;
-}) => ({
+RateCalendar.layout = (props: RateFeatures & { canManage: boolean }) => ({
     variant: 'fixed' as const,
     breadcrumbs: withTabCrumb(
         [{ title: 'Rate calendar', href: calendarRoute() }],
-        rateTabs(
-            calendarRoute(),
-            bulk(),
-            props.canManage,
-            props.marketCalendarOn,
-        ),
+        rateTabs(calendarRoute(), bulk(), props.canManage, props),
         'calendar',
     ),
 });

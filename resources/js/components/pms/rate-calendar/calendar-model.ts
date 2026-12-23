@@ -241,8 +241,10 @@ export function formatAmount(amount: string | null): string {
         return '';
     }
 
-    return Number(amount).toLocaleString('en-US', {
-        minimumFractionDigits: 0,
+    const value = Number(amount);
+
+    return value.toLocaleString('en-US', {
+        minimumFractionDigits: Number.isInteger(value) ? 0 : 2,
         maximumFractionDigits: 2,
     });
 }

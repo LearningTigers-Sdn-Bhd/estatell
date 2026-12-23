@@ -50,7 +50,7 @@ class BookingCalendar
 
                 foreach ($plan->cells as $cell) {
                     if ($this->sells($cell) && isset($hasRooms[$cell->date])) {
-                        $price = $plan->pricingBasis === PricingBasis::Package ? null : BigDecimal::of((string) $cell->amount);
+                        $price = $plan->pricingBasis === PricingBasis::Package ? null : BigDecimal::of((string) $cell->currentAmount());
                         $lowest = $open[$cell->date] ?? null;
                         $open[$cell->date] = $lowest === null || ($price !== null && $price->isLessThan($lowest)) ? ($price ?? $lowest) : $lowest;
                     }

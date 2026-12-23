@@ -214,6 +214,7 @@ class AddUnit
             $data->childAges,
             1,
             $party,
+            $reservation->id,
         ));
 
         $unpricedChannelStay = ($fromChannel || $data->packageLeg) && $data->overrideTotal !== null && $quote->isRefused();

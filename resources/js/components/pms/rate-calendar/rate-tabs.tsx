@@ -1,19 +1,31 @@
 import { usePage } from '@inertiajs/react';
 import type { InertiaLinkProps } from '@inertiajs/react';
-import { CalendarRange, ListChecks, PartyPopper } from 'lucide-react';
+import {
+    CalendarRange,
+    ListChecks,
+    PartyPopper,
+    TrendingUp,
+} from 'lucide-react';
 import type { ReactNode } from 'react';
 import { TabLinks } from '@/components/pms/tab-links';
 import type { TabLink } from '@/components/pms/tab-links';
+import { edit as dynamicRates } from '@/routes/rates/dynamic';
 import { index as marketCalendar } from '@/routes/rates/market-calendar';
 
 type Href = NonNullable<InertiaLinkProps['href']>;
 
-/** The tabs of the rates pages, for the tab bar and the breadcrumbs. Bulk edit is left out for staff who cannot use it, and holidays and events while the property has the feature off. */
+/** The shared props that say which features the property has. */
+export type RateFeatures = {
+    marketCalendarOn: boolean;
+    dynamicRatesOn: boolean;
+};
+
+/** The tabs of the rates pages, for the tab bar and the breadcrumbs. Bulk edit and dynamic rates are left out for staff who cannot use them, and dynamic rates and holidays and events while the property has the feature off. */
 export function rateTabs(
     calendarHref: Href,
     bulkHref: Href,
     canManage: boolean,
-    marketCalendarOn: boolean,
+    { marketCalendarOn, dynamicRatesOn }: RateFeatures,
 ): TabLink[] {
     return [
         {
@@ -32,6 +44,16 @@ export function rateTabs(
                   },
               ]
             : []),
+        ...(canManage && dynamicRatesOn
+            ? [
+                  {
+                      value: 'dynamic',
+                      label: 'Dynamic rates',
+                      icon: TrendingUp,
+                      href: dynamicRates(),
+                  },
+              ]
+            : []),
         ...(marketCalendarOn
             ? [
                   {
@@ -45,7 +67,7 @@ export function rateTabs(
     ];
 }
 
-/** The tabs of the rates pages: the calendar, bulk edit, and holidays and events, each with its own URL. */
+/** The tabs of the rates pages: the calendar, bulk edit, dynamic rates, and holidays and events, each with its own URL. */
 export function RateTabs({
     activeTab,
     calendarHref,
@@ -55,7 +77,7 @@ export function RateTabs({
     contentClassName,
     children,
 }: {
-    activeTab: 'calendar' | 'bulk' | 'market-calendar';
+    activeTab: 'calendar' | 'bulk' | 'dynamic' | 'market-calendar';
     calendarHref: Href;
     bulkHref: Href;
     canManage: boolean;
@@ -64,11 +86,11 @@ export function RateTabs({
     contentClassName?: string;
     children: ReactNode;
 }) {
-    const { marketCalendarOn } = usePage().props;
+    const features = usePage().props;
 
     return (
         <TabLinks
-            tabs={rateTabs(calendarHref, bulkHref, canManage, marketCalendarOn)}
+            tabs={rateTabs(calendarHref, bulkHref, canManage, features)}
             activeTab={activeTab}
             panelWidth="full"
             panelClassName={contentClassName}

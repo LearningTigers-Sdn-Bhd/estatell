@@ -49,6 +49,8 @@ declare module '@inertiajs/core' {
             mykadReaderOn: boolean;
             /** Whether the rates pages show the Holidays and events tab (property pages with the Holidays and events feature). */
             marketCalendarOn: boolean;
+            /** Whether the rates pages show the Dynamic rates tab (property pages with the Dynamic rates feature). */
+            dynamicRatesOn: boolean;
             sidebarOpen: boolean;
             onboarding?: App.Data.Onboarding.OnboardingProgressData | null;
             csrfToken: string;

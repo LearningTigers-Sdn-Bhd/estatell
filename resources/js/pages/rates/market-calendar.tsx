@@ -3,6 +3,7 @@ import { MarketCalendarView } from '@/components/pms/market-calendar/market-cale
 import type { MarketCalendarProps } from '@/components/pms/market-calendar/market-calendar-view';
 import type { MarketRoutes } from '@/components/pms/market-calendar/market-routes';
 import { RateTabs, rateTabs } from '@/components/pms/rate-calendar/rate-tabs';
+import type { RateFeatures } from '@/components/pms/rate-calendar/rate-tabs';
 import { withTabCrumb } from '@/components/pms/tab-links';
 import { calendar } from '@/routes/rates';
 import { bulk } from '@/routes/rates/calendar';
@@ -45,10 +46,12 @@ export default function PropertyMarketCalendar({
     );
 }
 
-PropertyMarketCalendar.layout = (props: { canManage: boolean }) => ({
+PropertyMarketCalendar.layout = (
+    props: RateFeatures & { canManage: boolean },
+) => ({
     breadcrumbs: withTabCrumb(
         [{ title: 'Rate calendar', href: calendar() }],
-        rateTabs(calendar(), bulk(), props.canManage, true),
+        rateTabs(calendar(), bulk(), props.canManage, props),
         'market-calendar',
     ),
 });
