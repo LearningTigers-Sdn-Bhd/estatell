@@ -450,3 +450,21 @@ export function layoutMarketDates(
         hidden: segment.dates.filter((item) => !shown.has(item)).length,
     }));
 }
+
+/**
+ * The plans the range sheet lists for a room type, with their saved price on the first night. A Day use plan is priced
+ * by the hour and edited on its own.
+ */
+export function rangePlansOf(roomType: RoomType | undefined, from: string) {
+    return (roomType?.plans ?? [])
+        .filter((plan) => plan.pricingBasis !== 'day_use')
+        .map((plan) => ({
+            id: plan.id,
+            name: plan.name,
+            derived: plan.derived,
+            followsName: plan.followsName,
+            isPackage: plan.pricingBasis === 'package',
+            firstPrice:
+                plan.cells.find((cell) => cell.date === from)?.amount ?? null,
+        }));
+}

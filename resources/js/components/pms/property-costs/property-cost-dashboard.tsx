@@ -56,6 +56,29 @@ const categoryColors: Record<string, string> = {
     other: 'oklch(0.62 0.02 106)',
 };
 
+/** Hues for the categories a property added itself. */
+const ownCategoryColors = [
+    'oklch(0.65 0.18 350)',
+    'oklch(0.6 0.15 230)',
+    'oklch(0.75 0.15 120)',
+    'oklch(0.55 0.15 320)',
+    'oklch(0.7 0.13 70)',
+    'oklch(0.6 0.11 170)',
+];
+
+function categoryColor(category: string): string {
+    if (Object.hasOwn(categoryColors, category)) {
+        return categoryColors[category];
+    }
+
+    const sum = Array.from(category, (letter) => letter.charCodeAt(0)).reduce(
+        (total, code) => total + code,
+        0,
+    );
+
+    return ownCategoryColors[sum % ownCategoryColors.length];
+}
+
 const compact = new Intl.NumberFormat(undefined, {
     notation: 'compact',
     maximumFractionDigits: 1,
@@ -128,13 +151,14 @@ export function PropertyCostDashboard({
         oneOff: Number(point.oneOff),
     }));
     const total = Number(summary.total);
-    const categories = summary.categories.map((category) => ({
-        key: category.category,
+    const categories = summary.categories.map((category, index) => ({
+        // Chart keys go into a <style> tag, so a typed category name must not be one.
+        key: `category-${index}`,
         label: category.label,
         amount: Number(category.amount),
         share:
             total > 0 ? Math.round((Number(category.amount) / total) * 100) : 0,
-        fill: categoryColors[category.category] ?? categoryColors.other,
+        fill: categoryColor(category.category),
     }));
     const categoryConfig = Object.fromEntries(
         categories.map((c) => [c.key, { label: c.label, color: c.fill }]),

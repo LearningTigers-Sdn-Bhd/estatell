@@ -18,7 +18,7 @@ room_owner_contracts      + owner_share_percent (decimal 5,2, not null)
                             CHECK between 0 and 100
                             Existing rows take the property's owner_default_share_percent (70 if no setting row)
 
-property_costs            id, property_id, name (string 120), category (PropertyCostCategory),
+property_costs            id, property_id, name (string 120), category (PropertyCostCategory value, or a custom_cost_categories name),
                           amount (decimal 12,2), recurrence (CostRecurrence), starts_on (date),
                           ends_on (date, nullable), scope (CostScope), allocation (CostAllocation),
                           notes (string 300, nullable), created_by (users, nullable, restrict),
@@ -27,6 +27,12 @@ property_costs            id, property_id, name (string 120), category (Property
                           CHECK name = btrim(name) AND name <> ''
                           CHECK ends_on IS NULL OR (recurrence = 'monthly' AND ends_on >= starts_on)
                           INDEX (property_id, starts_on)
+
+custom_cost_categories    id, property_id (cascade), name (string 60), timestamps
+                          UNIQUE (property_id, lower(name))
+
+hidden_cost_categories    id, property_id (cascade), category (PropertyCostCategory), timestamps
+                          UNIQUE (property_id, category). A row means the built-in category is off
 
 property_cost_rooms       property_cost_id (cascade), room_id (restrict), property_id
                           PRIMARY KEY (property_cost_id, room_id)
@@ -107,14 +113,14 @@ It holds only the owner's own units, their own cost lines, and the share. It nev
 
 ## Enums
 
-| Enum                   | Cases                                                                                  | Notes                                                  |
-| ---------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| `OwnerRevenueBase`     | `BeforeOta`, `AfterOta`                                                                | Labels "Before OTA commission", "After OTA commission" |
-| `CostRecurrence`       | `Once`, `Monthly`                                                                      |                                                        |
-| `CostScope`            | `AllUnits`, `ChosenUnits`                                                              |                                                        |
-| `CostAllocation`       | `Equally`, `ByNights`                                                                  | Labels "Equally", "By nights booked"                   |
-| `PropertyCostCategory` | `Utilities`, `Maintenance`, `Cleaning`, `Supplies`, `Insurance`, `Management`, `Other` | A label for reports. It does not change the maths      |
-| `OwnerStatementStatus` | `Issued`, `Superseded`                                                                 | `Issued` to `Superseded` only                          |
+| Enum                   | Cases                                                                                                                                                                   | Notes                                                                                                                                                                                                                     |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `OwnerRevenueBase`     | `BeforeOta`, `AfterOta`                                                                                                                                                 | Labels "Before OTA commission", "After OTA commission"                                                                                                                                                                    |
+| `CostRecurrence`       | `Once`, `Monthly`                                                                                                                                                       |                                                                                                                                                                                                                           |
+| `CostScope`            | `AllUnits`, `ChosenUnits`                                                                                                                                               |                                                                                                                                                                                                                           |
+| `CostAllocation`       | `Equally`, `ByNights`                                                                                                                                                   | Labels "Equally", "By nights booked"                                                                                                                                                                                      |
+| `PropertyCostCategory` | `Cleaning`, `Laundry`, `Electricity`, `Water`, `Internet`, `Service`, `CheckIn`, `CheckOut`, `Utilities`, `Maintenance`, `Supplies`, `Insurance`, `Management`, `Other` | The built-in categories. A property adds its own on Owners › Configuration (`custom_cost_categories`): `category` then holds that name, and a rename updates the costs. A label for reports, it does not change the maths |
+| `OwnerStatementStatus` | `Issued`, `Superseded`                                                                                                                                                  | `Issued` to `Superseded` only                                                                                                                                                                                             |
 
 Each enum has `label()` and `options()`, and `tone()` where a badge shows it, as the enum rules ask. `OwnerStatementStatus` has `canTransitionTo()`.
 

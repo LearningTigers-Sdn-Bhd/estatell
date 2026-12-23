@@ -10,7 +10,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 
-/** The four bank fields. The owner portal and Settings › Unit owners both use it. */
+/** The four bank fields. The owner portal and Owners › Unit owners both use it. */
 export function BankForm({
     action,
     bank,

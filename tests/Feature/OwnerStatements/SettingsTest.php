@@ -53,6 +53,29 @@ test('staff save the revenue base and default share independently and issued fig
     expect(Activity::forSubject($property)->where('event', 'owner-statement.default-share-set')->sole()->getProperty('owner_default_share_percent'))->toBe('62.50');
 });
 
+test('the configuration page shows an example split with the saved settings', function () {
+    $property = statementProperty();
+    $staff = User::factory()->for($property)->withPermissions([PermissionEnum::SettingsManage])->create();
+    makeOtaSource($property, '15.00');
+    $page = route('settings.unit-owners.configuration', ['property' => $property]);
+    $save = route('settings.unit-owners.statements.update', ['property' => $property]);
+
+    $this->actingAs($staff)->get($page)->assertInertia(fn (Assert $page) => $page
+        ->where('settings.example.sourceName', null)
+        ->where('settings.example.commission', '0.00')
+        ->where('settings.example.net', '900.00')
+        ->where('settings.example.ownerAmount', '630.00')
+        ->where('settings.example.operatorAmount', '270.00'));
+
+    $this->put($save, ['revenue_base' => 'after_ota', 'default_share_percent' => '62.55']);
+
+    $this->get($page)->assertInertia(fn (Assert $page) => $page
+        ->where('settings.example.commission', '150.00')
+        ->where('settings.example.net', '750.00')
+        ->where('settings.example.ownerAmount', '469.13')
+        ->where('settings.example.operatorAmount', '280.87'));
+});
+
 test('invalid statement settings are refused without writing or logging', function () {
     $property = statementProperty();
     $staff = User::factory()->for($property)->withPermissions([PermissionEnum::SettingsManage])->create();

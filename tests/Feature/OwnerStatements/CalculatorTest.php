@@ -50,7 +50,7 @@ test('the worked example calculates both revenue bases and the 90/10 split', fun
     makePropertyCost($property);
     makePropertyCost($property, [
         'name' => 'Utilities',
-        'category' => PropertyCostCategory::Utilities,
+        'category' => PropertyCostCategory::Utilities->value,
         'amount' => '1550.00',
         'recurrence' => CostRecurrence::Monthly,
         'allocation' => CostAllocation::ByNights,
@@ -68,8 +68,8 @@ test('the worked example calculates both revenue bases and the 90/10 split', fun
         ->and($beforeOta->lines)->toHaveCount(1)
         ->and($beforeOta->lines[0]->nights)->toBe(20)
         ->and($beforeOta->lines[0]->costs)->toBe([
-            ['name' => 'Cleaning supplies', 'category' => PropertyCostCategory::Supplies, 'amount' => '30.00'],
-            ['name' => 'Utilities', 'category' => PropertyCostCategory::Utilities, 'amount' => '200.00'],
+            ['name' => 'Cleaning supplies', 'category' => PropertyCostCategory::Supplies->value, 'amount' => '30.00'],
+            ['name' => 'Utilities', 'category' => PropertyCostCategory::Utilities->value, 'amount' => '200.00'],
         ])
         ->and([$beforeOta->revenue, $beforeOta->costs, $beforeOta->net, $beforeOta->ownerAmount, $beforeOta->operatorAmount])
         ->toBe(['4000.00', '230.00', '3770.00', '2639.00', '1131.00'])

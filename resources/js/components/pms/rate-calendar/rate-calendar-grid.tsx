@@ -3,6 +3,7 @@ import {
     ChevronDown,
     ChevronRight,
     Link2,
+    Pencil,
     TrendingDown,
     TrendingUp,
 } from 'lucide-react';
@@ -40,6 +41,8 @@ import {
     toggleCollapsed,
 } from './calendar-model';
 import type { CalendarFilters, CalendarRow } from './calendar-model';
+import { useRatePick } from './use-rate-pick';
+import type { PickedRates } from './use-rate-pick';
 
 type Cell = App.Data.Rates.RateCalendarCellData;
 /**
@@ -76,7 +79,7 @@ export function cellTitle(
               ? null
               : `${formatAmount(cell.dynamicAmount ?? cell.amount)}${derived ? ' (follows parent)' : ''}${stayNights === null ? '' : ` for ${nightsLabel(stayNights)}`}`,
         cell.dynamicAmount
-            ? `dynamic rate, ${formatAmount(cell.amount)} before occupancy`
+            ? `dynamic rate, ${formatAmount(cell.amount)} is the saved rate`
             : null,
         cell.arrivalNotAllowed ? 'No arrival on this day' : null,
         ...cellFlags(cell).map((flag) => FLAG_LABELS[flag]),
@@ -247,6 +250,7 @@ export function RateCalendarGrid({
     currency,
     pending,
     onStage,
+    onPickRange,
 }: {
     gridRef: Ref<DateGridHandle>;
     roomTypes: App.Data.Rates.RateCalendarRoomTypeData[];
@@ -265,6 +269,8 @@ export function RateCalendarGrid({
     /** The edits staged and not saved yet. The cells show them. */
     pending: PendingChanges;
     onStage: (change: PendingChange) => void;
+    /** Several nights or plans, picked by dragging over the prices. */
+    onPickRange: (picked: PickedRates) => void;
 }) {
     const columns = useMemo(
         () => buildDateColumns(dates, today, weekendDays),
@@ -284,6 +290,15 @@ export function RateCalendarGrid({
         () => buildRows(roomTypes, filters, collapsedIds),
         [roomTypes, filters, collapsedIds],
     );
+    const heights = HEIGHTS[screen === 'desktop' ? 'desktop' : 'narrow'];
+    const pick = useRatePick({
+        rows,
+        dates,
+        today,
+        rowHeight: heights.rowHeight,
+        columnWidth: nightWidth,
+        onPick: onPickRange,
+    });
     const shownRoomTypes = useMemo(
         () =>
             filters.roomTypeId === ''
@@ -325,7 +340,7 @@ export function RateCalendarGrid({
                 columnWidth={nightWidth}
                 pinKey="rate-calendar"
                 fill
-                {...HEIGHTS[screen === 'desktop' ? 'desktop' : 'narrow']}
+                {...heights}
                 rows={rows}
                 columns={columns}
                 renderLabel={(row) =>
@@ -467,22 +482,47 @@ export function RateCalendarGrid({
                         return content;
                     }
 
+                    const edges = pick.edgesOf(row, column.date);
+
                     return (
                         <button
                             type="button"
+                            {...pick.handlers(row, column.date)}
                             aria-label={`Edit ${row.roomType.name}, ${row.plan.name}, ${column.date}: ${shown ? cellTitle(shown, row.plan.derived, row.plan.pricingBasis === 'package' ? row.plan.fixedNights : null) || 'no price' : 'no rate'}`}
-                            className="block h-full w-full cursor-pointer outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
-                            onClick={() =>
+                            className="group/rate relative block h-full w-full cursor-pointer outline-none select-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
+                            onClick={(event) => {
+                                if (pick.endsDrag(event)) {
+                                    return;
+                                }
+
                                 setEditing({
                                     roomType: row.roomType,
                                     plan: row.plan,
                                     cell,
                                     target,
                                     staged: stagedChange?.current,
-                                })
-                            }
+                                });
+                            }}
                         >
                             {content}
+                            {!stagedChange && (
+                                <Pencil
+                                    aria-hidden
+                                    className="absolute top-1 right-1 size-3 text-grid-muted-foreground opacity-0 group-hover/rate:opacity-100 group-focus-visible/rate:opacity-100"
+                                />
+                            )}
+                            {edges && (
+                                <span
+                                    aria-hidden
+                                    className={cn(
+                                        'pointer-events-none absolute inset-0 border-dashed border-ring bg-ring/10',
+                                        edges.top && 'top-0.5 border-t-2',
+                                        edges.bottom && 'bottom-0.5 border-b-2',
+                                        edges.left && 'left-0.5 border-l-2',
+                                        edges.right && 'right-0.5 border-r-2',
+                                    )}
+                                />
+                            )}
                         </button>
                     );
                 }}

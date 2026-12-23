@@ -10,13 +10,17 @@ use App\Actions\UnitOwners\CreateUnitOwner;
 use App\Actions\UnitOwners\SetUnitOwnerAmountsVisible;
 use App\Actions\UnitOwners\UnitOwnerLoginResult;
 use App\Actions\UnitOwners\UpdateUnitOwner;
+use App\Data\OwnerStatements\CostCategoryRowData;
 use App\Data\OwnerStatements\OtaCommissionRowData;
+use App\Data\OwnerStatements\StatementExampleData;
 use App\Data\OwnerStatements\StatementSettingsData;
+use App\Data\Property\CurrencyData;
 use App\Data\UnitOwners\UnitOwnerRoomOptionData;
 use App\Data\UnitOwners\UnitOwnerRowData;
 use App\Enums\BookingSourceType;
 use App\Enums\Gender;
 use App\Enums\OwnerRevenueBase;
+use App\Enums\PropertyCostCategory;
 use App\Enums\UnitOwnerKind;
 use App\Enums\UnitOwnerLoginOutcome;
 use App\Http\Controllers\Controller;
@@ -60,23 +64,24 @@ class UnitOwnerController extends Controller
             'showAmounts' => $property->settings->unit_owner_show_amounts ?? false,
             'settings' => fn () => $this->statementSettings($property),
             'revenueBases' => OwnerRevenueBase::options(),
+            'costCategories' => fn () => CostCategoryRowData::forProperty($property),
+            'builtInCostCategories' => fn () => PropertyCostCategory::builtInFor($property),
+            'currency' => CurrencyData::forProperty($property),
         ]);
     }
 
     private function statementSettings(Property $property): StatementSettingsData
     {
-        $sources = $property->bookingSources()->where('type', BookingSourceType::Ota)
+        $base = $property->settings->owner_revenue_base ?? OwnerRevenueBase::BeforeOta;
+        $share = $property->settings->owner_default_share_percent ?? '70.00';
+        $sources = array_values($property->bookingSources()->where('type', BookingSourceType::Ota)
             ->orderBy('name')->orderBy('id')
             ->get(['id', 'name', 'ota_commission_percent'])
             ->map(fn (BookingSource $source): OtaCommissionRowData => new OtaCommissionRowData(
                 $source->id, $source->name, $source->ota_commission_percent,
-            ));
+            ))->all());
 
-        return new StatementSettingsData(
-            $property->settings->owner_revenue_base ?? OwnerRevenueBase::BeforeOta,
-            $property->settings->owner_default_share_percent ?? '70.00',
-            array_values($sources->all()),
-        );
+        return new StatementSettingsData($base, $share, $sources, StatementExampleData::forSettings($base, $share, $sources));
     }
 
     public function store(UnitOwnerRequest $request, Property $property, CreateUnitOwner $create): RedirectResponse

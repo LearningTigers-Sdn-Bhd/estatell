@@ -21,7 +21,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int|null $property_id
  * @property string $name
  * @property HolidaySource|null $source
- * @property bool $reminds_hotels
+ * @property bool $reminds_hotels Set by admins, for a shared calendar only.
  * @property bool $shown_at_first Whether a property sees it before it has made a choice.
  * @property bool $takes_property_dates Whether properties add dates of their own to this shared calendar.
  * @property CarbonImmutable|null $synced_at
@@ -67,6 +67,19 @@ class MarketCalendar extends Model
         $query->where(fn (Builder $query): Builder => $query
             ->whereNull('property_id')
             ->when($property !== null, fn (Builder $query): Builder => $query->orWhere('property_id', $property?->id)));
+    }
+
+    /**
+     * The calendars whose dates can count for the property: the shared ones and its own. The Malaysian feeds leave out a
+     * property in another country.
+     *
+     * @param  Builder<MarketCalendar>  $query
+     */
+    public function scopeCountingFor(Builder $query, Property $property): void
+    {
+        $query
+            ->seenBy($property)
+            ->when(! in_array($property->country_code, [null, 'MY'], true), fn (Builder $query): Builder => $query->whereNull('source'));
     }
 
     /**

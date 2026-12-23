@@ -51,13 +51,11 @@ class PropertyCostSummary
 
         $applying = $this->applying($costs, $month);
         $categories = [];
-        foreach (PropertyCostCategory::cases() as $category) {
-            $amount = $this->sum($applying->where('category', $category->value));
-            if (BigDecimal::of($amount)->isPositive()) {
-                $categories[] = new PropertyCostCategoryTotalData($category->value, $category->label(), $amount);
-            }
+        foreach ($applying->pluck('category')->uniqueStrict() as $category) {
+            $label = PropertyCostCategory::tryFrom($category)?->label() ?? $category;
+            $categories[] = new PropertyCostCategoryTotalData($category, $label, $this->sum($applying->whereStrict('category', $category)));
         }
-        usort($categories, fn ($a, $b) => BigDecimal::of($b->amount)->compareTo($a->amount));
+        usort($categories, fn ($a, $b) => BigDecimal::of($b->amount)->compareTo($a->amount) ?: strcmp($a->label, $b->label));
 
         return new PropertyCostSummaryData(
             month: $month->format('Y-m'),

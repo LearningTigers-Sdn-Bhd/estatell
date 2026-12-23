@@ -14,6 +14,7 @@ use App\Http\Requests\Rates\MarketDateRequest;
 use App\Models\MarketCalendar;
 use App\Models\MarketDate;
 use App\Models\Property;
+use App\Services\Property\MalaysianStates;
 use App\Services\Rates\MarketDateDirectory;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -28,15 +29,21 @@ class MarketCalendarController extends Controller
 {
     public function index(Request $request, Property $property, MarketDateDirectory $marketDates): Response
     {
+        $state = in_array($property->state_code, MalaysianStates::names(), true) ? $property->state_code : null;
+
         return Inertia::render('rates/market-calendar', [
             ...$marketDates->props($request, $property),
             'canManage' => $request->user()->can(PermissionEnum::RatesManage->value),
+            'hotelState' => $state,
+            // Only the Malaysian feeds go by state, so a property in another country is not asked for one.
+            'needsState' => $state === null && in_array($property->country_code, [null, 'MY'], true),
+            'canSetState' => $request->user()->can(PermissionEnum::SettingsManage->value),
         ]);
     }
 
     public function storeCalendar(MarketCalendarRequest $request, Property $property, SaveMarketCalendar $saveMarketCalendar): RedirectResponse
     {
-        $calendar = $saveMarketCalendar($request->user(), $property, null, $request->string('name')->toString(), $request->boolean('reminds_hotels'));
+        $calendar = $saveMarketCalendar($request->user(), $property, null, $request->string('name')->toString(), remindsHotels: false);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __(':name added.', ['name' => $calendar->name])]);
 
@@ -45,7 +52,7 @@ class MarketCalendarController extends Controller
 
     public function updateCalendar(MarketCalendarRequest $request, Property $property, MarketCalendar $marketCalendar, SaveMarketCalendar $saveMarketCalendar): RedirectResponse
     {
-        $saveMarketCalendar($request->user(), $property, $marketCalendar, $request->string('name')->toString(), $request->boolean('reminds_hotels'));
+        $saveMarketCalendar($request->user(), $property, $marketCalendar, $request->string('name')->toString(), remindsHotels: false);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Calendar saved.')]);
 

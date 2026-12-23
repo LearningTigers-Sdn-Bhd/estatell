@@ -1,4 +1,4 @@
-import { useForm } from '@inertiajs/react';
+import { router, useForm } from '@inertiajs/react';
 import { EnumSelect } from '@/components/pms/enum-select';
 import type { EnumOption } from '@/components/pms/enum-select';
 import { FormOverlay } from '@/components/pms/form-overlay';
@@ -13,6 +13,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { store, update } from '@/routes/finance/property-costs';
+import { configuration } from '@/routes/settings/unit-owners';
 import { PropertyCostRoomPicker } from './property-cost-room-picker';
 
 type Cost = App.Data.OwnerStatements.PropertyCostRowData;
@@ -37,6 +38,7 @@ export function PropertyCostForm({
     month,
     currentMonth,
     currencyCode,
+    canManageCategories,
     onClose,
 }: {
     cost: Cost | null;
@@ -45,6 +47,7 @@ export function PropertyCostForm({
     month: string;
     currentMonth: string;
     currencyCode?: string;
+    canManageCategories: boolean;
     onClose: () => void;
 }) {
     const form = useForm({
@@ -126,14 +129,31 @@ export function PropertyCostForm({
                     <EnumSelect
                         id="property-cost-category"
                         name="category"
+                        placeholder="Choose a category"
                         options={options.categories}
                         value={data.category}
-                        placeholder="Choose a category"
                         aria-invalid={!!errors.category}
-                        onValueChange={(value) =>
-                            setData('category', value as Cost['category'])
-                        }
+                        onValueChange={(value) => setData('category', value)}
+                        onOpenChange={(open) => {
+                            // One may have been added in the other tab.
+                            if (open && canManageCategories)
+                                router.reload({ only: ['categories'] });
+                        }}
                     />
+                    <FieldDescription>
+                        {canManageCategories ? (
+                            // A new tab, so the cost typed so far is kept.
+                            <a
+                                href={`${configuration.url()}#cost-categories`}
+                                target="_blank"
+                                rel="noreferrer"
+                            >
+                                Add or edit categories
+                            </a>
+                        ) : (
+                            'A manager can add categories in Owners › Configuration.'
+                        )}
+                    </FieldDescription>
                     <FieldError>{errors.category}</FieldError>
                 </Field>
                 <Field data-invalid={!!errors.amount}>

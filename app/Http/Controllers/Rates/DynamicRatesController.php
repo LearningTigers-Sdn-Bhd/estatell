@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Rates;
 
 use App\Actions\Rates\SaveDynamicRates;
 use App\Data\Property\CurrencyData;
+use App\Data\Rates\DynamicRateCalendarData;
 use App\Data\Rates\DynamicRateChoiceData;
 use App\Data\Rates\DynamicRateNightData;
 use App\Data\Rates\DynamicRatePricesData;
@@ -23,7 +24,7 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Prices that follow the occupancy of each room type. See docs/08-rates/06-dynamic-rates.md.
+ * Prices that follow the occupancy of each room type, and the holidays and events. See docs/08-rates/06-dynamic-rates.md.
  */
 class DynamicRatesController extends Controller
 {
@@ -33,15 +34,17 @@ class DynamicRatesController extends Controller
     {
         $plans = $dynamicRates->selectablePlans($property)->ordered()->get();
         $roomTypes = $property->roomTypes()->active()->ordered()->get();
-        $settings = $property->dynamicRateSetting()->with(['tiers', 'ratePlans', 'roomTypes'])->first();
+        $settings = $property->dynamicRateSetting()->with(['tiers', 'holidays.marketDate', 'ratePlans', 'roomTypes'])->first();
 
         $today = $propertyToday->date($property);
+        $calendars = $dynamicRates->selectableCalendars($property, $today);
         $lastNight = $today->addDays(self::PREVIEW_NIGHTS - 1);
 
         return Inertia::render('rates/dynamic', [
-            'dynamicRates' => DynamicRatesData::fromModel($settings, array_values($plans->modelKeys()), array_values($roomTypes->modelKeys())),
+            'dynamicRates' => DynamicRatesData::fromModel($settings, array_values($plans->modelKeys()), array_values($roomTypes->modelKeys()), $calendars),
             'ratePlans' => DynamicRateChoiceData::collect($plans->map(DynamicRateChoiceData::fromModel(...))->values()),
             'roomTypes' => DynamicRateChoiceData::collect($roomTypes->map(DynamicRateChoiceData::fromModel(...))->values()),
+            'calendars' => DynamicRateCalendarData::collect($calendars->map(DynamicRateCalendarData::fromModel(...))->values()),
             'nights' => $this->nights($dynamicRates->occupancy($roomTypes, $today, $lastNight), $today),
             'prices' => $this->savedPrices($plans, $roomTypes, $today, $lastNight),
             'currency' => CurrencyData::forProperty($property),
@@ -50,7 +53,7 @@ class DynamicRatesController extends Controller
 
     public function update(DynamicRatesRequest $request, Property $property, SaveDynamicRates $saveDynamicRates): RedirectResponse
     {
-        $saveDynamicRates($request->user(), $property, $request->boolean('enabled'), $request->tiers(), $request->ids('rate_plan_ids'), $request->ids('room_type_ids'));
+        $saveDynamicRates($request->user(), $property, $request->boolean('enabled'), $request->tiers(), $request->holidays(), $request->ids('rate_plan_ids'), $request->ids('room_type_ids'));
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Dynamic rates saved.')]);
 

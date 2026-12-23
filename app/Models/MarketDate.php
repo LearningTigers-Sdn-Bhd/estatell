@@ -95,9 +95,7 @@ class MarketDate extends Model
             ->where(fn (Builder $query): Builder => $query
                 ->whereDoesntHave('states')
                 ->orWhereHas('states', fn (Builder $query): Builder => $query->where('state', $property->state_code)))
-            ->whereHas('calendar', fn (Builder $query): Builder => $query
-                ->seenBy($property)
-                ->when(! in_array($property->country_code, [null, 'MY'], true), fn (Builder $query): Builder => $query->whereNull('source')));
+            ->whereHas('calendar', fn (Builder $query): Builder => $query->countingFor($property));
     }
 
     /**

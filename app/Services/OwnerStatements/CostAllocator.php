@@ -5,7 +5,6 @@ namespace App\Services\OwnerStatements;
 use App\Enums\CostAllocation;
 use App\Enums\CostScope;
 use App\Enums\OwnerRevenueBase;
-use App\Enums\PropertyCostCategory;
 use App\Enums\SellUnit;
 use App\Models\PropertyCost;
 use App\Models\Room;
@@ -55,7 +54,7 @@ class CostAllocator
 
     /**
      * @param  array<int, array{roomId: int, heldDays: int}>  $windows  Indexed by ownership ID.
-     * @return array<int, list<array{name: string, category: PropertyCostCategory, cents: BigInteger}>>
+     * @return array<int, list<array{name: string, category: string, cents: BigInteger}>>
      */
     public function allocate(MonthContext $context, array $windows): array
     {

@@ -257,12 +257,12 @@ class RateCalendarService
     }
 
     /**
-     * The price of a date after its occupancy tier, from the rate of the plan or of the plan it follows. Null when the
-     * date has no price or the occupancy does not change it.
+     * The price of a date after its occupancy tier and holiday, from the rate of the plan or of the plan it follows. Null when the
+     * date has no price or nothing changes it.
      */
     private function dynamicAmount(DynamicRateSetting $dynamic, RatePlan $plan, Rate $rate, int $occupancy, string $currency): ?string
     {
-        $percent = $rate->amount === null ? null : $this->dynamicRates->percent($dynamic, $occupancy);
+        $percent = $rate->amount === null ? null : $this->dynamicRates->percent($dynamic, $occupancy, $rate->date);
 
         if ($percent === null) {
             return null;

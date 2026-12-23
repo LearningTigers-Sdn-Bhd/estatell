@@ -1,12 +1,16 @@
 <?php
 
+use App\Actions\OwnerStatements\CreatePropertyCost;
 use App\Enums\CostRecurrence;
 use App\Enums\CostScope;
 use App\Enums\PermissionEnum;
 use App\Features\UnitOwners;
+use App\Models\BusinessDate;
+use App\Models\OwnerStatement;
 use App\Models\Room;
 use App\Models\RoomType;
 use App\Models\User;
+use App\Services\OwnerStatements\StatementBreakdown;
 use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Pennant\Feature;
 use Spatie\Activitylog\Models\Activity;
@@ -273,4 +277,50 @@ test('the summary splits the month over the units that carry it', function () {
         ->where('summary.units.0.amount', '80.00')
         ->where('summary.units.1.roomId', $second->id)
         ->where('summary.units.1.amount', '50.00'));
+});
+
+test('a cost takes a built-in category or one the property added', function () {
+    $this->property->customCostCategories()->create(['name' => 'Pool care']);
+    statementProperty()->customCostCategories()->create(['name' => 'Lift service']);
+
+    $this->post($this->url, propertyCostPayload(['category' => 'Pool care']))->assertSessionHasNoErrors();
+
+    foreach (['', 'Lift service', 'pool care', 'Garden', ['utilities']] as $category) {
+        $this->post($this->url, propertyCostPayload(['category' => $category]))->assertSessionHasErrors('category');
+    }
+
+    expect($this->property->propertyCosts()->sole()->category)->toBe('Pool care');
+
+    $this->get("$this->url?month=2026-09")->assertInertia(fn (Assert $page) => $page
+        ->where('canManageCategories', false)
+        ->has('categories', 15)
+        ->where('categories.13', ['value' => 'Pool care', 'label' => 'Pool care', 'hidden' => false])
+        ->where('categories.14.value', 'other')
+        ->where('summary.categories.0', ['category' => 'Pool care', 'label' => 'Pool care', 'amount' => '86.05']));
+});
+
+test('a cost is refused when its category went away after validation', function () {
+    $refusal = app(CreatePropertyCost::class)($this->staff, $this->property, ['name' => 'Pool', 'category' => 'Pool care', 'amount' => '10.00', 'recurrence' => 'once',
+        'starts_on' => '2026-09-01', 'ends_on' => null, 'scope' => 'all_units', 'allocation' => 'equally', 'notes' => null], []);
+
+    expect($refusal)->toContain('Choose a category')->and($this->property->propertyCosts()->count())->toBe(0);
+});
+
+test('an issued statement keeps the property own category name', function () {
+    BusinessDate::factory()->for($this->property)->create(['date' => '2026-10-03']);
+    $owner = makeUnitOwner($this->property);
+    makeOwnedRoom($this->property, $owner, 'A-1');
+    makePropertyCost($this->property, ['name' => 'Pool chemicals', 'category' => 'Pool care', 'amount' => '40.00', 'recurrence' => 'once', 'starts_on' => '2026-09-01']);
+    makePropertyCost($this->property, ['name' => 'Sundry', 'category' => 'other', 'amount' => '5.00', 'recurrence' => 'once', 'starts_on' => '2026-09-01']);
+
+    $this->post(route('finance.owner-statements.issue', ['property' => $this->property, 'unitOwner' => $owner, 'month' => '2026-09']), ['revision' => 0])
+        ->assertInertiaFlash('toast.type', 'success');
+    $statement = OwnerStatement::query()->whereBelongsTo($owner)->sole();
+
+    expect($statement->snapshot['lines'][0]['costs'][0]['category'])->toBe('Pool care')
+        ->and(array_slice(StatementBreakdown::expenses($statement->snapshot['lines']), -2))
+        ->toBe([['category' => 'Pool care', 'label' => 'Pool care', 'amount' => '40.00'], ['category' => 'other', 'label' => 'Other', 'amount' => '5.00']]);
+
+    $this->get(route('finance.owner-statements.show', ['property' => $this->property, 'unitOwner' => $owner, 'month' => '2026-09']))->assertOk();
+    $this->get(route('finance.owner-statements.pdf', ['property' => $this->property, 'unitOwner' => $owner, 'month' => '2026-09']))->assertOk();
 });

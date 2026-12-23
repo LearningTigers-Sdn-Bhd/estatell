@@ -1,6 +1,11 @@
 import { EnumSelect } from '@/components/pms/enum-select';
 import { formatAmount } from '@/components/pms/rate-calendar/calendar-model';
 import {
+    addPercents,
+    holidayAt,
+} from '@/components/pms/rate-calendar/dynamic-holidays';
+import type { HolidayRow } from '@/components/pms/rate-calendar/dynamic-holidays';
+import {
     changedPrice,
     percentAt,
     percentLabel,
@@ -24,6 +29,8 @@ export function NightPreview({
     shown,
     onShow,
     rows,
+    holidays,
+    calendars,
     on,
     currency,
 }: {
@@ -34,6 +41,8 @@ export function NightPreview({
     shown: Prices | undefined;
     onShow: (key: string) => void;
     rows: TierRow[];
+    holidays: HolidayRow[];
+    calendars: App.Data.Rates.DynamicRateCalendarData[];
     on: boolean;
     currency: string;
 }) {
@@ -75,6 +84,7 @@ export function NightPreview({
                             tonight={index === 0}
                             saved={shown?.amounts[night.date]}
                             rows={rows}
+                            holiday={holidayAt(holidays, calendars, night.date)}
                         />
                     ))}
                 </ol>
@@ -95,6 +105,7 @@ function Night({
     tonight,
     saved,
     rows,
+    holiday,
 }: {
     date: string;
     /** Undefined while there is no room type to show. */
@@ -102,8 +113,13 @@ function Night({
     tonight: boolean;
     saved: string | undefined;
     rows: TierRow[];
+    /** The holiday or event that changes the price of this night. */
+    holiday: { name: string; percent: number } | null;
 }) {
-    const percent = occupancy === undefined ? 0 : percentAt(rows, occupancy);
+    const percent =
+        occupancy === undefined
+            ? 0
+            : addPercents(percentAt(rows, occupancy), holiday?.percent ?? 0);
     const changed = saved !== undefined && percent !== 0;
 
     return (
@@ -153,6 +169,14 @@ function Night({
                     <span>
                         {occupancy}%<span className="sr-only"> occupancy</span>
                     </span>
+                </span>
+            )}
+            {holiday && (
+                <span
+                    className="max-w-20 truncate text-xs font-medium"
+                    title={holiday.name}
+                >
+                    {holiday.name}
                 </span>
             )}
         </li>

@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
- * Whether a property's prices follow its occupancy, and for which plans and room types. A property with no row has it
+ * Whether a property's prices follow its occupancy and the holidays, and for which plans and room types. A property with no row has it
  * off. See docs/08-rates/06-dynamic-rates.md.
  *
  * @property int $id
@@ -42,6 +42,12 @@ class DynamicRateSetting extends Model
     public function tiers(): HasMany
     {
         return $this->hasMany(DynamicRateTier::class)->orderBy('occupancy_from');
+    }
+
+    /** @return HasMany<DynamicRateHoliday, $this> */
+    public function holidays(): HasMany
+    {
+        return $this->hasMany(DynamicRateHoliday::class)->orderBy('id');
     }
 
     /** @return BelongsToMany<RatePlan, $this> */

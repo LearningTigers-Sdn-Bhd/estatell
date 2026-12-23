@@ -1,6 +1,9 @@
 import { Head } from '@inertiajs/react';
 import { MarketCalendarView } from '@/components/pms/market-calendar/market-calendar-view';
-import type { MarketCalendarProps } from '@/components/pms/market-calendar/market-calendar-view';
+import type {
+    HotelStateProps,
+    MarketCalendarProps,
+} from '@/components/pms/market-calendar/market-calendar-view';
 import type { MarketRoutes } from '@/components/pms/market-calendar/market-routes';
 import { RateTabs, rateTabs } from '@/components/pms/rate-calendar/rate-tabs';
 import type { RateFeatures } from '@/components/pms/rate-calendar/rate-tabs';
@@ -24,7 +27,7 @@ const routes: MarketRoutes = {
 export default function PropertyMarketCalendar({
     canManage,
     ...props
-}: MarketCalendarProps & { canManage: boolean }) {
+}: MarketCalendarProps & HotelStateProps & { canManage: boolean }) {
     return (
         <div className="flex flex-1 flex-col pt-4">
             <Head title="Holidays and events" />

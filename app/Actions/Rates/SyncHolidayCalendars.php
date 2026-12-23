@@ -2,11 +2,13 @@
 
 namespace App\Actions\Rates;
 
+use App\Models\DynamicRateHoliday;
 use App\Models\MarketCalendar;
 use App\Models\MarketDate;
 use App\Models\MarketDateState;
 use App\Services\Rates\HolidayFeed;
 use App\Services\Rates\HolidayFeedFailed;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -16,7 +18,7 @@ use Illuminate\Support\Facades\DB;
  */
 class SyncHolidayCalendars
 {
-    public function __construct(private HolidayFeed $feed) {}
+    public function __construct(private HolidayFeed $feed, private SendHolidayRates $sendHolidayRates) {}
 
     public function __invoke(): int
     {
@@ -64,6 +66,7 @@ class SyncHolidayCalendars
             }
 
             $kept = [];
+            $created = [];
 
             foreach ($dates as $row) {
                 $key = $this->key($row['name'], $row['starts_on'], $row['ends_on'], $row['states']);
@@ -83,6 +86,7 @@ class SyncHolidayCalendars
                         'source_year' => $year,
                     ]);
                     $date->states()->createMany(array_map(fn (string $state): array => ['state' => $state], $row['states']));
+                    $created[] = ['id' => $date->id, 'name' => $row['name'], 'states' => collect($row['states'])->sort()->values()->all()];
                 } else {
                     $date->update(['may_change' => $row['may_change']]);
                 }
@@ -90,9 +94,39 @@ class SyncHolidayCalendars
                 $kept[$key] = $date->id;
             }
 
+            $gone = $old->whereNotIn('id', array_values($kept));
+
+            if ($created !== [] || $gone->isNotEmpty()) {
+                $this->moveDynamicRates($gone, $created);
+                ($this->sendHolidayRates)($calendar);
+            }
+
             $calendar->dates()->where('source_year', $year)->whereNotIn('id', array_values($kept))->delete();
             $calendar->update(['synced_at' => now()]);
         });
+    }
+
+    /**
+     * A moved holiday is a new row. The percent a hotel set on the old one goes to the new one with the same name, first
+     * to one in the same states. Each new date takes at most one old date.
+     *
+     * @param  Collection<string, MarketDate>  $gone
+     * @param  list<array{id: int, name: string, states: array<int, string>}>  $created
+     */
+    private function moveDynamicRates(Collection $gone, array $created): void
+    {
+        $free = collect($created);
+
+        foreach ($gone as $date) {
+            $states = $date->states->pluck('state')->sort()->values()->all();
+            $sameName = $free->where('name', $date->name);
+            $new = $sameName->first(fn (array $row): bool => $row['states'] === $states) ?? $sameName->first();
+
+            if ($new !== null) {
+                DynamicRateHoliday::query()->where('market_date_id', $date->id)->update(['market_date_id' => $new['id']]);
+                $free = $free->reject(fn (array $row): bool => $row['id'] === $new['id']);
+            }
+        }
     }
 
     /**

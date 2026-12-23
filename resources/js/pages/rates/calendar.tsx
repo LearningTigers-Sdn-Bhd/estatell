@@ -6,7 +6,10 @@ import { EmptyState } from '@/components/pms/empty-state';
 import type { DateGridHandle } from '@/components/pms/grid/date-grid';
 import { FullScreenButton } from '@/components/pms/grid/full-screen-button';
 import { HidingToolbar } from '@/components/pms/grid/hiding-toolbar';
-import { planOptions } from '@/components/pms/rate-calendar/calendar-model';
+import {
+    planOptions,
+    rangePlansOf,
+} from '@/components/pms/rate-calendar/calendar-model';
 import type { CalendarFilters } from '@/components/pms/rate-calendar/calendar-model';
 import {
     buildPendingPayload,
@@ -21,6 +24,8 @@ import { RateTabs, rateTabs } from '@/components/pms/rate-calendar/rate-tabs';
 import type { RateFeatures } from '@/components/pms/rate-calendar/rate-tabs';
 import { withTabCrumb } from '@/components/pms/tab-links';
 import { RatesEndingAlert } from '@/components/pms/rate-calendar/rates-ending-alert';
+import { RateRangeSheet } from '@/components/pms/rate-plans/rate-range-sheet';
+import type { RateRange } from '@/components/pms/rate-plans/rate-range-sheet';
 import { useFullScreen } from '@/hooks/use-full-screen';
 import { cn } from '@/lib/utils';
 import { calendar as calendarRoute } from '@/routes/rates';
@@ -36,6 +41,7 @@ export default function RateCalendar({
     weekendDays,
     canManage,
     canManageInclusions,
+    ratesReachChannels,
 }: {
     calendar: App.Data.Rates.RateCalendarData;
     currency: App.Data.Property.CurrencyData;
@@ -43,7 +49,13 @@ export default function RateCalendar({
     weekendDays: number[];
     canManage: boolean;
     canManageInclusions: boolean;
+    /** The property is on a channel manager, so a saved rate also goes to the OTAs. */
+    ratesReachChannels: boolean;
 }) {
+    const [picked, setPicked] = useState<RateRange | null>(null);
+    const pickedRoomType = calendar.roomTypes.find(
+        (roomType) => roomType.id === picked?.roomTypeId,
+    );
     const gridRef = useRef<DateGridHandle>(null);
     const [filters, setFilters] = useState<CalendarFilters>({
         roomTypeId: '',
@@ -178,6 +190,7 @@ export default function RateCalendar({
                                     )}
                                     filters={filters}
                                     onFiltersChange={setFilters}
+                                    canManage={canManage}
                                     fullScreenButton={
                                         <FullScreenButton
                                             fullScreen={fullScreen}
@@ -205,6 +218,20 @@ export default function RateCalendar({
                                     stagePending(current, change),
                                 )
                             }
+                            onPickRange={setPicked}
+                        />
+                        <RateRangeSheet
+                            target={picked}
+                            roomTypeName={pickedRoomType?.name ?? ''}
+                            plansFor={(from) =>
+                                rangePlansOf(pickedRoomType, from)
+                            }
+                            today={today}
+                            currency={currency}
+                            reload={['calendar']}
+                            back="calendar"
+                            onChannelManager={ratesReachChannels}
+                            onClose={() => setPicked(null)}
                         />
                         <PendingChangesBar
                             count={pending.size}

@@ -27,11 +27,7 @@ import {
 import { Spinner } from '@/components/ui/spinner';
 import { reset, resend } from '@/routes/settings/unit-owners/login';
 
-import { TabLinks } from '@/components/pms/tab-links';
-import {
-    ownerTabs,
-    ownerBreadcrumbs,
-} from '@/components/pms/unit-owners/owner-tabs';
+import { index } from '@/routes/settings/unit-owners';
 
 type UnitOwner = App.Data.UnitOwners.UnitOwnerRowData;
 type Unit = App.Data.UnitOwners.UnitOwnerUnitData;
@@ -110,14 +106,9 @@ export default function UnitOwnersIndex({
             <Head title="Unit owners" />
             <PageHeader
                 title="Unit owners"
-                description="Manage unit ownership, portal access and statement settings."
+                description="Manage unit ownership and portal access."
             />
-            <TabLinks
-                tabs={ownerTabs()}
-                activeTab="owners"
-                panelWidth="full"
-                panelClassName="grid gap-3"
-            >
+            <div className="grid gap-3">
                 {owners.length === 0 ? (
                     <EmptyState
                         icon={Users}
@@ -287,7 +278,7 @@ export default function UnitOwnersIndex({
                         </ul>
                     </>
                 )}
-            </TabLinks>
+            </div>
             {overlay?.kind === 'edit' && (
                 <UnitOwnerForm
                     unitOwner={overlay.unitOwner}
@@ -340,5 +331,5 @@ export default function UnitOwnersIndex({
 }
 
 UnitOwnersIndex.layout = {
-    breadcrumbs: ownerBreadcrumbs('owners'),
+    breadcrumbs: [{ title: 'Unit owners', href: index() }],
 };

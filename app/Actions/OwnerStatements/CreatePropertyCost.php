@@ -4,6 +4,7 @@ namespace App\Actions\OwnerStatements;
 
 use App\Enums\CostRecurrence;
 use App\Enums\CostScope;
+use App\Enums\PropertyCostCategory;
 use App\Enums\SellUnit;
 use App\Models\Property;
 use App\Models\User;
@@ -12,12 +13,14 @@ use Illuminate\Support\Facades\DB;
 class CreatePropertyCost
 {
     /**
-     * @param  array{scope: string, recurrence: string, starts_on: string, ends_on: ?string, ...}  $details
+     * @param  array{category: string, scope: string, recurrence: string, starts_on: string, ends_on: ?string, ...}  $details
      * @param  list<int>  $roomIds
      */
     public function __invoke(User $actor, Property $property, array $details, array $roomIds): ?string
     {
         return DB::transaction(function () use ($actor, $property, $details, $roomIds): ?string {
+            // The category lock: a rename or delete of a category waits, so a cost never keeps a name that is gone.
+            Property::query()->lockForUpdate()->findOrFail($property->id);
             $refusal = self::refusal($property, $details, $roomIds);
 
             if ($refusal !== null) {
@@ -39,11 +42,15 @@ class CreatePropertyCost
     }
 
     /**
-     * @param  array{scope: string, recurrence: string, starts_on: string, ends_on: ?string, ...}  $details
+     * @param  array{category: string, scope: string, recurrence: string, starts_on: string, ends_on: ?string, ...}  $details
      * @param  list<int>  $roomIds
      */
     public static function refusal(Property $property, array $details, array $roomIds): ?string
     {
+        if (! PropertyCostCategory::isAvailable($property, $details['category'])) {
+            return __('The categories changed. Choose a category from the list.');
+        }
+
         if ($details['scope'] === CostScope::ChosenUnits->value && $roomIds === []) {
             return __('Choose at least one unit.');
         }

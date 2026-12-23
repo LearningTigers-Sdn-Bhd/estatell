@@ -223,3 +223,20 @@ test('the About text saves on the profile, trims, clears when empty and stops at
     $this->put($url, [...$input, 'about' => ''])->assertSessionHasNoErrors();
     expect($property->refresh()->about)->toBeNull();
 });
+
+test('a Malaysian property picks its state from the list, another country types it', function () {
+    $owner = User::factory()->owner()->create();
+    $property = $owner->property;
+    PropertySetting::factory()->for($property)->create();
+    $property->forceFill(['country_code' => 'MY'])->save();
+    $input = ['name' => $property->name, 'address_line1' => 'Lot 12', 'city' => 'George Town'];
+    $url = route('settings.profile.update', $property->code);
+
+    $this->actingAs($owner)->put($url, [...$input, 'state_code' => 'Penang'])->assertSessionHasErrors('state_code');
+    $this->put($url, [...$input, 'state_code' => 'Pulau Pinang'])->assertSessionHasNoErrors();
+    expect($property->refresh()->state_code)->toBe('Pulau Pinang');
+
+    $property->forceFill(['country_code' => 'ID'])->save();
+    $this->put($url, [...$input, 'state_code' => 'Bali'])->assertSessionHasNoErrors();
+    expect($property->refresh()->state_code)->toBe('Bali');
+});
