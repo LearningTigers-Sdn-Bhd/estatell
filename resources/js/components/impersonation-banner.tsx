@@ -1,4 +1,4 @@
-import { Form, usePage } from '@inertiajs/react';
+import { Form, router, usePage } from '@inertiajs/react';
 import { TriangleAlert } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
@@ -6,7 +6,7 @@ import { stop } from '@/routes/impersonation';
 
 /**
  * Shown on every staff page while a support user views the property as one of its staff. It cannot be dismissed. Stop
- * ends the session and returns to the admin or partner page it started from.
+ * ends the session, drops the pages prefetched in it and returns to the admin or partner page it started from.
  */
 export function ImpersonationBanner() {
     const { impersonation } = usePage().props;
@@ -32,7 +32,7 @@ export function ImpersonationBanner() {
                     ` · via ${impersonation.partnerName}`}{' '}
                 · {impersonation.minutes} min
             </p>
-            <Form {...stop.form()}>
+            <Form {...stop.form()} onSuccess={() => router.flushAll()}>
                 {({ processing }) => (
                     <Button
                         type="submit"

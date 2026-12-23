@@ -20,6 +20,7 @@ use App\Http\Middleware\EnsureFacilitiesAreActive;
 use App\Http\Middleware\EnsureGroupAccess;
 use App\Http\Middleware\EnsureKeyportVersion;
 use App\Http\Middleware\EnsureKiosksAreActive;
+use App\Http\Middleware\EnsureMarketCalendarIsActive;
 use App\Http\Middleware\EnsureOnboarding;
 use App\Http\Middleware\EnsurePasswordChanged;
 use App\Http\Middleware\EnsurePayoutsAreShown;
@@ -111,6 +112,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'onboarding.activity' => TrackOnboardingActivity::class,
             'onboarding.only' => EnsureOnboarding::class,
             'portal' => EnsurePortalAccess::class,
+            'market-calendar' => EnsureMarketCalendarIsActive::class,
             'unit-owners' => EnsureUnitOwnersAreActive::class,
             'unit-owner' => EnsureUnitOwnerAccess::class,
             'property.access' => EnsurePropertyAccess::class,
@@ -133,6 +135,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->appendToPriorityList(EnsurePropertyAccess::class, EnsureAccountingIsActive::class);
         $middleware->appendToPriorityList(EnsurePropertyAccess::class, EnsureDoorLocksAreActive::class);
         $middleware->appendToPriorityList(EnsurePropertyAccess::class, EnsureUnitOwnersAreActive::class);
+        $middleware->appendToPriorityList(EnsurePropertyAccess::class, EnsureMarketCalendarIsActive::class);
         $middleware->appendToPriorityList(EnsurePropertyAccess::class, EnsureEInvoicingIsActive::class);
         $middleware->appendToPriorityList(EnsurePropertyAccess::class, EnsureKiosksAreActive::class);
         $middleware->appendToPriorityList(EnsurePropertyAccess::class, EnsureBookingEngineIsActive::class);

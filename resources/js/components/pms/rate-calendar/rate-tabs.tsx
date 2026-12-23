@@ -1,3 +1,4 @@
+import { usePage } from '@inertiajs/react';
 import type { InertiaLinkProps } from '@inertiajs/react';
 import { CalendarRange, ListChecks, PartyPopper } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -7,11 +8,12 @@ import { index as marketCalendar } from '@/routes/rates/market-calendar';
 
 type Href = NonNullable<InertiaLinkProps['href']>;
 
-/** The tabs of the rates pages, for the tab bar and the breadcrumbs. Bulk edit is left out for staff who cannot use it. */
+/** The tabs of the rates pages, for the tab bar and the breadcrumbs. Bulk edit is left out for staff who cannot use it, and holidays and events while the property has the feature off. */
 export function rateTabs(
     calendarHref: Href,
     bulkHref: Href,
     canManage: boolean,
+    marketCalendarOn: boolean,
 ): TabLink[] {
     return [
         {
@@ -30,12 +32,16 @@ export function rateTabs(
                   },
               ]
             : []),
-        {
-            value: 'market-calendar',
-            label: 'Holidays and events',
-            icon: PartyPopper,
-            href: marketCalendar(),
-        },
+        ...(marketCalendarOn
+            ? [
+                  {
+                      value: 'market-calendar',
+                      label: 'Holidays and events',
+                      icon: PartyPopper,
+                      href: marketCalendar(),
+                  },
+              ]
+            : []),
     ];
 }
 
@@ -58,9 +64,11 @@ export function RateTabs({
     contentClassName?: string;
     children: ReactNode;
 }) {
+    const { marketCalendarOn } = usePage().props;
+
     return (
         <TabLinks
-            tabs={rateTabs(calendarHref, bulkHref, canManage)}
+            tabs={rateTabs(calendarHref, bulkHref, canManage, marketCalendarOn)}
             activeTab={activeTab}
             panelWidth="full"
             panelClassName={contentClassName}

@@ -356,112 +356,53 @@ const marketDate = (name: string, startsOn: string, endsOn = startsOn) =>
         calendarId: 1,
     }) as App.Data.Rates.MarketDateData;
 
-test('one bar covers the days of a date, with the shorter date above it', () => {
-    const { bars, more, lanes } = layoutMarketDates(
-        [
+const summary = (marketDates: App.Data.Rates.MarketDateData[]) =>
+    layoutMarketDates(marketDates, holidayRange).map((segment) => [
+        segment.dates.map((item) => item.name),
+        segment.start,
+        segment.span,
+        segment.hidden,
+    ]);
+
+test('a holiday interrupts the school break it falls in, which goes on after it', () => {
+    expect(
+        summary([
             marketDate('School break', '2026-12-05', '2026-12-31'),
             marketDate('Christmas', '2026-12-25'),
-            marketDate('Fair', '2026-12-26', '2026-12-27'),
             marketDate('New year', '2027-01-01'),
-        ],
-        holidayRange,
-    );
-
-    expect(lanes).toBe(2);
-    expect(more).toEqual([]);
-    expect(
-        bars.map((bar) => [
-            bar.marketDate.name,
-            bar.lane,
-            bar.start,
-            bar.span,
-            bar.before,
-            bar.after,
         ]),
     ).toEqual([
-        ['Christmas', 0, 1, 1, false, false],
-        ['Fair', 0, 2, 2, false, false],
-        ['School break', 1, 0, 4, true, true],
+        [['School break'], 0, 1, 0],
+        [['Christmas', 'School break'], 1, 1, 0],
+        [['School break'], 2, 2, 0],
     ]);
 });
 
-test('different categories have separate tracks even on different days', () => {
-    const holiday = {
-        ...marketDate('Christmas', holidayRange[1]),
-        calendarId: 2,
-        source: 'malaysia_public_holidays' as const,
-    };
-    const fair = { ...marketDate('Fair', holidayRange[2]), source: null };
-    const { bars } = layoutMarketDates([holiday, fair], holidayRange);
-    expect(bars.map((bar) => bar.lane)).toEqual([0, 1]);
-});
-
-test('manual events use their own calendar rows and reuse a row on separate days', () => {
-    const { bars } = layoutMarketDates(
-        [
-            {
-                ...marketDate('Fair', holidayRange[0]),
-                calendarId: 10,
-                source: null,
-            },
-            {
-                ...marketDate('Conference', holidayRange[1]),
-                calendarId: 11,
-                source: null,
-            },
-            {
-                ...marketDate('Festival', holidayRange[2]),
-                calendarId: 10,
-                source: null,
-            },
-        ],
-        holidayRange,
-    );
-    expect(bars.map((bar) => bar.lane)).toEqual([0, 1, 0]);
-});
-
-test('tracks share space before any dates are hidden', () => {
-    const events = Array.from({ length: 5 }, (_, i) => ({
-        ...marketDate(String(i), holidayRange[0]),
-        source: null,
-    }));
-    const holiday = {
-        ...marketDate('Christmas', holidayRange[1]),
-        calendarId: 2,
-        source: 'malaysia_public_holidays' as const,
-    };
-    const { bars, lanes, more } = layoutMarketDates(
-        [...events, holiday],
-        holidayRange,
-    );
-    expect(lanes).toBe(5);
-    expect(bars).toHaveLength(6);
-    expect(more).toEqual([]);
-});
-
-test('dates past the last line are counted by day', () => {
-    const { bars, more, lanes } = layoutMarketDates(
-        ['A', 'B', 'C', 'D', 'E', 'F'].map((name) =>
-            marketDate(name, '2026-12-25', '2026-12-26'),
-        ),
-        holidayRange,
-    );
-
-    expect(lanes).toBe(5);
-    expect(bars.map((bar) => bar.marketDate.name)).toEqual([
-        'A',
-        'B',
-        'C',
-        'D',
-    ]);
+test('a public holiday is shown before an event of the same length', () => {
     expect(
-        more.map(({ index, dates }) => [index, dates.map((item) => item.name)]),
+        summary([
+            marketDate('Concert', '2026-12-25'),
+            {
+                ...marketDate('Christmas', '2026-12-25'),
+                source: 'malaysia_public_holidays',
+            },
+        ]),
+    ).toEqual([[['Christmas', 'Concert'], 1, 1, 1]]);
+});
+
+test('dates shown nowhere in the range are counted', () => {
+    expect(
+        summary([
+            marketDate('Fair', '2026-12-25', '2026-12-26'),
+            marketDate('Concert', '2026-12-25', '2026-12-26'),
+            marketDate('Expo', '2026-12-26', '2026-12-28'),
+        ]),
     ).toEqual([
-        [1, ['E', 'F']],
-        [2, ['E', 'F']],
+        [['Fair', 'Concert', 'Expo'], 1, 2, 1],
+        [['Expo'], 3, 1, 0],
     ]);
 });
 
-test('no holidays or events take no lines', () => {
-    expect(layoutMarketDates([], holidayRange).lanes).toBe(0);
+test('no holidays or events take no row', () => {
+    expect(layoutMarketDates([], holidayRange)).toEqual([]);
 });

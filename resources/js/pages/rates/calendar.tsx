@@ -21,7 +21,6 @@ import { RateTabs, rateTabs } from '@/components/pms/rate-calendar/rate-tabs';
 import { withTabCrumb } from '@/components/pms/tab-links';
 import { RatesEndingAlert } from '@/components/pms/rate-calendar/rates-ending-alert';
 import { useFullScreen } from '@/hooks/use-full-screen';
-import { useScreenSize } from '@/hooks/use-screen-size';
 import { cn } from '@/lib/utils';
 import { calendar as calendarRoute } from '@/routes/rates';
 import { bulk, changes } from '@/routes/rates/calendar';
@@ -56,7 +55,6 @@ export default function RateCalendar({
     const [confirmDiscard, setConfirmDiscard] = useState(false);
     const [leaveUrl, setLeaveUrl] = useState<string | null>(null);
     const [fullScreen, setFullScreen] = useFullScreen();
-    const screen = useScreenSize();
     const pendingCount = useRef(0);
 
     pendingCount.current = pending.size;
@@ -160,9 +158,6 @@ export default function RateCalendar({
                                     <RatesEndingAlert
                                         ending={calendar.ending}
                                         canManage={canManage}
-                                        folded={
-                                            fullScreen || screen !== 'desktop'
-                                        }
                                     />
                                 )}
                                 <RateCalendarToolbar
@@ -245,11 +240,19 @@ export default function RateCalendar({
     );
 }
 
-RateCalendar.layout = (props: { canManage: boolean }) => ({
+RateCalendar.layout = (props: {
+    canManage: boolean;
+    marketCalendarOn: boolean;
+}) => ({
     variant: 'fixed' as const,
     breadcrumbs: withTabCrumb(
         [{ title: 'Rate calendar', href: calendarRoute() }],
-        rateTabs(calendarRoute(), bulk(), props.canManage),
+        rateTabs(
+            calendarRoute(),
+            bulk(),
+            props.canManage,
+            props.marketCalendarOn,
+        ),
         'calendar',
     ),
 });

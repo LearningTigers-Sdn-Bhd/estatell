@@ -276,6 +276,7 @@ Then set, from the resolved property:
 - View-as page: a small full-screen page with the form above, in the admin layout for admins and the partner layout for partners. It is a page (not a Dialog) because it must work from a pasted URL.
 - Banner: shared Inertia prop `impersonation` (`ImpersonationData`: support user name, partner name or null, user name and role, property name and code, minutes used, stop URL, `canCorrectMoney`, `canAddStaff`). A partner session reads "… · Pulau Inn (AS1101) · via Andaman Stays · 28 min left". Uses the `warning` status token. `minutes` is the time used.
 - Blocked actions are hidden using the same prop, read through `useIsImpersonating()` (`resources/js/hooks/use-is-impersonating.ts`). Money corrections are hidden only when the prop's `canCorrectMoney` is false (from `allow_support_money_corrections`), read through the same hook. Where a whole page is a write form (bulk add staff for a partner, notification preferences, the support tab), the page shows one line, "Not available during support access", instead of the form.
+- Starting and stopping a session clears the pages Inertia prefetched (`router.flushAll()`), so a feature turned on or off between sessions shows at once.
 
 ## Build choice
 

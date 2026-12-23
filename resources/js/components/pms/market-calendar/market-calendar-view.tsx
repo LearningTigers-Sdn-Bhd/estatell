@@ -23,7 +23,7 @@ import {
     dayTile,
     monthHeading,
     statesText,
-} from '@/components/pms/market-calendar/market-date-text';
+} from '@/components/pms/market-date-text';
 import { MarketDeleteDialog } from '@/components/pms/market-calendar/market-delete-dialog';
 import type { MarketRoutes } from '@/components/pms/market-calendar/market-routes';
 import type { MultiComboboxOption } from '@/components/pms/multi-combobox';

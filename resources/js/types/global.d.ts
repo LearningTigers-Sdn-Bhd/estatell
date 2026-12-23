@@ -47,6 +47,8 @@ declare module '@inertiajs/core' {
             chatInbox: { ai: boolean; ota: boolean };
             /** Whether the MyKad Reader chip and guest-row toggles show (property pages with the MyKad Reader feature). */
             mykadReaderOn: boolean;
+            /** Whether the rates pages show the Holidays and events tab (property pages with the Holidays and events feature). */
+            marketCalendarOn: boolean;
             sidebarOpen: boolean;
             onboarding?: App.Data.Onboarding.OnboardingProgressData | null;
             csrfToken: string;

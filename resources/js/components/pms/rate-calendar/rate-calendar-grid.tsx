@@ -246,7 +246,7 @@ export function RateCalendarGrid({
         () => buildDateColumns(dates, today, weekendDays),
         [dates, today, weekendDays],
     );
-    const marketLayout = useMemo(
+    const marketSegments = useMemo(
         () => layoutMarketDates(marketDates, dates),
         [marketDates, dates],
     );
@@ -370,16 +370,14 @@ export function RateCalendarGrid({
                     ) : null
                 }
                 pinnedSurface="cell"
-                pinnedHeight={marketLayout.lanes * MARKET_ROW_HEIGHT}
-                renderPinnedLabel={() => (
-                    <MarketDateLabel layout={marketLayout} />
-                )}
+                pinnedHeight={MARKET_ROW_HEIGHT}
+                renderPinnedLabel={() => <MarketDateLabel />}
                 renderPinnedOverlay={
-                    marketLayout.lanes === 0
+                    marketSegments.length === 0
                         ? undefined
                         : (position) => (
                               <MarketDateBars
-                                  layout={marketLayout}
+                                  segments={marketSegments}
                                   {...position}
                               />
                           )

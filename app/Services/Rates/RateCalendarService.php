@@ -12,6 +12,7 @@ use App\Data\Rates\RateCalendarRoomTypeData;
 use App\Data\Rates\RatePlanSavedPricesData;
 use App\Enums\PricingBasis;
 use App\Enums\Weekday;
+use App\Features\MarketCalendar;
 use App\Models\MarketDate;
 use App\Models\PackagePrice;
 use App\Models\Property;
@@ -24,6 +25,7 @@ use Brick\Money\Money;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Collection;
+use Laravel\Pennant\Feature;
 
 /**
  * Builds the rate calendar for a date range: a group per room type, a row per plan that sells it, and a cell per date
@@ -244,10 +246,16 @@ class RateCalendarService
     }
 
     /**
+     * The holidays and events in the range. None while the property's MarketCalendar feature is off.
+     *
      * @return list<MarketDateData>
      */
     private function marketDates(Property $property, CarbonInterface $start, CarbonInterface $end): array
     {
+        if (! Feature::for($property)->active(MarketCalendar::class)) {
+            return [];
+        }
+
         return array_values(MarketDate::query()
             ->overlapping($start, $end)
             ->shownTo($property)
