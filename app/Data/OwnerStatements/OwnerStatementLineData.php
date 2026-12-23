@@ -2,13 +2,12 @@
 
 namespace App\Data\OwnerStatements;
 
-use App\Enums\PropertyCostCategory;
 use Spatie\LaravelData\Data;
 
 class OwnerStatementLineData extends Data
 {
     /**
-     * @param  list<array{name: string, category: PropertyCostCategory, amount: string}>  $costs
+     * @param  list<array{name: string, category: string, amount: string}>  $costs
      */
     public function __construct(
         public string $roomNumber,

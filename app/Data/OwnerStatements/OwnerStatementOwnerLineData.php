@@ -2,14 +2,13 @@
 
 namespace App\Data\OwnerStatements;
 
-use App\Enums\PropertyCostCategory;
 use Spatie\LaravelData\Data;
 
 /** @phpstan-import-type SnapshotLine from OwnerStatementData */
 class OwnerStatementOwnerLineData extends Data
 {
     /**
-     * @param  list<array{name: string, category: PropertyCostCategory, amount: string}>  $costs
+     * @param  list<array{name: string, category: string, amount: string}>  $costs
      * @param  list<array{arrival: string, departure: string, guests: int, amount: string}>|null  $bookings  Null on a statement issued before bookings were kept.
      */
     public function __construct(
@@ -40,7 +39,7 @@ class OwnerStatementOwnerLineData extends Data
             costs: array_map(
                 fn (array $cost): array => [
                     'name' => $cost['name'],
-                    'category' => PropertyCostCategory::from($cost['category']),
+                    'category' => $cost['category'],
                     'amount' => $cost['amount'],
                 ],
                 $line['costs'],

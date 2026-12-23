@@ -512,6 +512,18 @@ class Property extends Model implements FeatureScopeSerializeable, HasMedia
         return $this->hasMany(PropertyCost::class);
     }
 
+    /** @return HasMany<CustomCostCategory, $this> */
+    public function customCostCategories(): HasMany
+    {
+        return $this->hasMany(CustomCostCategory::class);
+    }
+
+    /** @return HasMany<HiddenCostCategory, $this> */
+    public function hiddenCostCategories(): HasMany
+    {
+        return $this->hasMany(HiddenCostCategory::class);
+    }
+
     /**
      * @return HasMany<PropertyOtaCredential, $this>
      */

@@ -14,7 +14,6 @@ use App\Enums\OwnerPaymentStatus;
 use App\Enums\OwnerRevenueBase;
 use App\Enums\OwnerStatementRowStatus;
 use App\Enums\OwnerStatementStatus;
-use App\Enums\PropertyCostCategory;
 use App\Enums\SellUnit;
 use App\Enums\UnitOwnerKind;
 use App\Enums\UnitStatus;
@@ -303,7 +302,7 @@ class OwnerStatementRows
             revenue: $line['revenue'],
             costs: array_map(fn (array $cost): array => [
                 'name' => $cost['name'],
-                'category' => PropertyCostCategory::from($cost['category']),
+                'category' => $cost['category'],
                 'amount' => $cost['amount'],
             ], $line['costs']),
             costsTotal: $line['costs_total'],
@@ -333,7 +332,7 @@ class OwnerStatementRows
                 'revenue' => $line->revenue,
                 'costs' => array_map(fn (array $cost): array => [
                     'name' => $cost['name'],
-                    'category' => $cost['category']->value,
+                    'category' => $cost['category'],
                     'amount' => $cost['amount'],
                 ], $line->costs),
                 'costs_total' => $line->costsTotal,

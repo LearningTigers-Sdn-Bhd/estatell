@@ -19,7 +19,7 @@ class PropertyCostFactory extends Factory
         return [
             'property_id' => Property::factory(),
             'name' => 'Cleaning supplies',
-            'category' => PropertyCostCategory::Supplies,
+            'category' => PropertyCostCategory::Supplies->value,
             'amount' => '300.00',
             'recurrence' => CostRecurrence::Once,
             'starts_on' => '2027-05-01',

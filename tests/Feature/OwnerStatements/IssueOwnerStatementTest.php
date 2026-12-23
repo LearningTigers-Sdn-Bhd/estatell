@@ -36,7 +36,7 @@ beforeEach(function () {
 test('it issues the calculator figures without including staff fields in the snapshot', function () {
     $line = new OwnerStatementLineFigures(
         $this->room, $this->month->addDay(), $this->month->endOfMonth(), 20, '4000.00',
-        [['name' => 'Utilities', 'category' => PropertyCostCategory::Utilities, 'amount' => '230.00']],
+        [['name' => 'Utilities', 'category' => PropertyCostCategory::Utilities->value, 'amount' => '230.00']],
         '230.00', '3770.00', '70.00', '2639.00', $this->room->ownerContracts()->sole()->id,
     );
     fakeCalculator([new OwnerStatementFigures($this->month, OwnerRevenueBase::AfterOta, [$line], '4000.00', '230.00', '3770.00', '2639.00', '1131.00')]);

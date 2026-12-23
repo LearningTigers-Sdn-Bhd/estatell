@@ -15,7 +15,7 @@ use App\Services\UnitOwners\UnitOwnerLoginCheck;
 use Spatie\LaravelData\Data;
 
 /**
- * One unit owner row on Settings › Unit owners. See docs/36-unit-owners/03-staff-pages.md#props.
+ * One unit owner row on Owners › Unit owners. See docs/36-unit-owners/03-staff-pages.md#props.
  */
 class UnitOwnerRowData extends Data
 {
