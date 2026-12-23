@@ -15,6 +15,7 @@ use App\Http\Controllers\Api\Kiosk\PairController;
 use App\Http\Controllers\Api\Kiosk\RegistrationCardController;
 use App\Http\Controllers\Api\Kiosk\StayController;
 use App\Http\Controllers\Api\Kiosk\WalkInController;
+use App\Http\Controllers\Api\NoddingGateEnquiryController;
 use App\Http\Controllers\Api\Pos\InHouseGuestController;
 use App\Http\Controllers\Api\Pos\OutletController;
 use App\Http\Controllers\Api\Pos\RoomChargeController;
@@ -130,3 +131,9 @@ Route::prefix('pos/v1')->name('api.pos.v1.')->middleware(['api.token:pos:*', 'th
 Route::prefix('ai/v1')->name('api.ai.v1.')->middleware(['api.token:'.AiConnection::TOKEN_ABILITY, 'throttle:api-token', EnsureAiChatApiActive::class])->group(function () {
     Route::post('messages', [AiMessageController::class, 'store'])->middleware('api.idempotent')->name('messages.store');
 });
+
+/*
+ * The public enquiry form on noddinggate.com. Visitors have no token, so this route is as open as `POST /contact`: a
+ * honeypot and a limit per IP. See docs/01-platform/08-contact-enquiries.md.
+ */
+Route::post('noddinggate/enquiries', NoddingGateEnquiryController::class)->middleware('throttle:5,1')->name('api.noddinggate.enquiries.store');

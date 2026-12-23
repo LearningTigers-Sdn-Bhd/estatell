@@ -12,7 +12,7 @@ use Spatie\QueryBuilder\AllowedFilter;
 use Spatie\QueryBuilder\QueryBuilder;
 
 /**
- * The admin Enquiries list: search, status filter, sorts and pagination from the URL. See docs/01-platform/08-contact-enquiries.md.
+ * The admin Enquiries list: search, status and source filters, sorts and pagination from the URL. See docs/01-platform/08-contact-enquiries.md.
  */
 class ContactEnquiryDirectory
 {
@@ -23,10 +23,11 @@ class ContactEnquiryDirectory
      */
     public function paginate(Request $request): LengthAwarePaginator
     {
-        return QueryBuilder::for(ContactEnquiry::class, $request)
+        return QueryBuilder::for(ContactEnquiry::query()->with('interests'), $request)
             ->allowedFilters(
                 AllowedFilter::callback('search', fn (Builder $query, string $search) => $this->search($query, $search)),
                 AllowedFilter::exact('status'),
+                AllowedFilter::exact('source'),
             )
             ->allowedSorts('created_at')
             ->defaultSort('-created_at')

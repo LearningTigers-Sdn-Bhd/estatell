@@ -24,6 +24,7 @@ use App\Enums\ChannelSupport;
 use App\Enums\ChargeStatus;
 use App\Enums\CommissionRateStatus;
 use App\Enums\CompanyStatus;
+use App\Enums\ContactEnquirySource;
 use App\Enums\ContactEnquiryStatus;
 use App\Enums\ContentScoreBand;
 use App\Enums\EventStatus;
@@ -271,6 +272,11 @@ class BadgeData extends Data
     public static function forScheduledBlogPost(): self
     {
         return new self('scheduled', __('Scheduled'), Tone::Info);
+    }
+
+    public static function fromContactEnquirySource(ContactEnquirySource $source): self
+    {
+        return new self($source->value, $source->label(), $source->tone());
     }
 
     public static function fromContactEnquiryStatus(ContactEnquiryStatus $status): self
