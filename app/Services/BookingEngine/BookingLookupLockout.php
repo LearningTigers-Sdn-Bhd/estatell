@@ -82,21 +82,39 @@ class BookingLookupLockout
 
     private function addressKey(Property $property, string $guestIp): string
     {
-        return 'booking-lookup-failures:'.$property->id.':'.$this->hash($guestIp);
+        return 'booking-lookup-failures:'.$property->id.':'.$this->hash($this->network($guestIp));
     }
 
     /**
-     * Case, spaces and the channel prefix are ignored, as in `GuestBookingLookup`. With the prefix kept, each made-up prefix
-     * would give the same OTA number five more attempts.
+     * Every spelling the lookup reads as one number must share one counter, or each spelling gets five more attempts. So
+     * case, spaces and channel prefixes are ignored. Upper case comes first because the short code is matched in upper case,
+     * where a letter such as "ı" becomes a plain "I".
      */
     private function referenceKey(Property $property, string $reference): string
     {
-        return 'booking-lookup-reference:'.$property->id.':'.$this->hash((string) preg_replace('/^[a-z]+-/', '', mb_strtolower(trim($reference))));
+        return 'booking-lookup-reference:'.$property->id.':'.$this->hash((string) preg_replace('/^(?:[a-z]+-)+/', '', mb_strtolower(mb_strtoupper(trim($reference)))));
     }
 
     private function foundKey(Property $property, string $guestIp): string
     {
-        return 'booking-lookup-found:'.$property->id.':'.$this->hash($guestIp);
+        return 'booking-lookup-found:'.$property->id.':'.$this->hash($this->network($guestIp));
+    }
+
+    /**
+     * One home or phone has a whole IPv6 /64 network and can change its address in it at will, so the network counts as one
+     * guest address. An IPv4 address written as IPv6 counts as the IPv4 address.
+     */
+    private function network(string $guestIp): string
+    {
+        $packed = inet_pton($guestIp);
+
+        if ($packed === false || strlen($packed) === 4) {
+            return $guestIp;
+        }
+
+        return str_starts_with($packed, str_repeat("\0", 10)."\xff\xff")
+            ? (string) inet_ntop(substr($packed, 12))
+            : (string) inet_ntop(substr($packed, 0, 8).str_repeat("\0", 8));
     }
 
     private function hash(string $value): string

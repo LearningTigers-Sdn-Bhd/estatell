@@ -336,7 +336,7 @@ test('five wrong names lock the number for every address, whatever prefix is typ
     deskBooking($property, ['external_reference' => '9996013801']);
     $reservation = deskBooking($property, ['external_reference' => 'BDC-1112223334']);
 
-    foreach (['9996013801', 'BDC-9996013801', 'AAA-9996013801', ' bdc-9996013801 ', 'EXP-9996013801'] as $index => $typed) {
+    foreach (['9996013801', 'BDC-9996013801', 'AAA-9996013801', ' bdc-9996013801 ', 'AAA-BDC-9996013801'] as $index => $typed) {
         findBooking($property, ['reference' => $typed, 'email_or_name' => 'Wrong'], guestIp: '198.51.100.'.($index + 1))->assertNotFound();
     }
 
@@ -347,6 +347,33 @@ test('five wrong names lock the number for every address, whatever prefix is typ
 
     findBooking($property, ['reference' => $reservation->external_reference, 'email_or_name' => 'Aisyah'], guestIp: '198.51.100.9')->assertOk();
 });
+
+test('other spellings of a booking code share its attempts', function () {
+    $property = lookupProperty();
+    $reservation = deskBooking($property);
+    $reservation->forceFill(['short_code' => 'KISS22'])->save();
+
+    foreach (['KISS22', 'kiss22', 'kıss22', 'kiſſ22', 'kiß22'] as $index => $typed) {
+        findBooking($property, ['reference' => $typed, 'email_or_name' => 'Wrong'], guestIp: '198.51.100.'.($index + 1))->assertNotFound();
+    }
+
+    findBooking($property, ['reference' => 'KISS22', 'email_or_name' => 'Aisyah'], guestIp: '198.51.100.9')->assertTooManyRequests();
+});
+
+test('addresses of one network share the failures', function (string $first, string $second, int $status) {
+    $property = lookupProperty();
+    $reservation = deskBooking($property);
+
+    foreach (range(1, 10) as $index) {
+        findBooking($property, ['reference' => 'NONE'.$index, 'email_or_name' => 'Wrong'], guestIp: $first)->assertNotFound();
+    }
+
+    findBooking($property, ['reference' => $reservation->reference, 'email_or_name' => 'Aisyah'], guestIp: $second)->assertStatus($status);
+})->with([
+    'the same IPv6 network' => ['2001:db8:1:2::1', '2001:db8:1:2:aaaa::9', 429],
+    'another IPv6 network' => ['2001:db8:1:2::1', '2001:db8:1:3::1', 200],
+    'IPv4 written as IPv6' => ['203.0.113.9', '::ffff:203.0.113.9', 429],
+]);
 
 test('a locked out address does not use up the attempts of another booking', function () {
     $property = lookupProperty();

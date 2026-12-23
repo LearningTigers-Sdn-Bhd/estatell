@@ -197,7 +197,7 @@ Send the guest's address in the `X-Guest-IP` header. Without a valid one, the li
     | Failures for one number typed       | 5 in 15 minutes  | Guessing one booking from many addresses. The channel prefix is ignored |
     | Bookings found by one guest address | 15 in 10 minutes | A scan through our references, which run in order                       |
 
-    A lookup that finds a booking does not count as a failure, and it does not clear earlier failures. The lockout leaves the booking, its emailed link and other properties alone.
+    An IPv6 /64 network counts as one address, because one guest can use all of it. A lookup that finds a booking does not count as a failure, and it does not clear earlier failures. The lockout leaves the booking, its emailed link and other properties alone.
 
 - **This route skips `api-token`.** All microsite guests share one token, so that limit would let one guest use up a property's whole site.
 
