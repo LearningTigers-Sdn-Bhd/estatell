@@ -2,14 +2,13 @@
 
 namespace App\Services\OwnerStatements;
 
-use App\Enums\PropertyCostCategory;
 use App\Models\Room;
 use Carbon\CarbonImmutable;
 
 final readonly class OwnerStatementLineFigures
 {
     /**
-     * @param  list<array{name: string, category: PropertyCostCategory, amount: string}>  $costs
+     * @param  list<array{name: string, category: string, amount: string}>  $costs
      * @param  list<array{arrival: string, departure: string, guests: int, amount: string}>  $bookings  Read only when a statement is issued.
      */
     public function __construct(

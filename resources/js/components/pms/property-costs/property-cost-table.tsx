@@ -74,9 +74,10 @@ export function PropertyCostTable({
                 </TableHeader>
                 <TableBody>
                     {costs.map((cost) => {
-                        const category = options.categories.find(
-                            ({ value }) => value === cost.category,
-                        )?.label;
+                        const category =
+                            options.categories.find(
+                                ({ value }) => value === cost.category,
+                            )?.label ?? cost.category;
                         const allocation = options.allocations.find(
                             ({ value }) => value === cost.allocation,
                         )?.label;

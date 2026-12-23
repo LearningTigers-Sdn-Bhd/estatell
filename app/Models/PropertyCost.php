@@ -5,7 +5,6 @@ namespace App\Models;
 use App\Enums\CostAllocation;
 use App\Enums\CostRecurrence;
 use App\Enums\CostScope;
-use App\Enums\PropertyCostCategory;
 use Carbon\CarbonImmutable;
 use Database\Factories\PropertyCostFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -19,7 +18,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
  * @property int $id
  * @property int $property_id
  * @property string $name
- * @property PropertyCostCategory $category
+ * @property string $category A `PropertyCostCategory` value, or the name of a `CustomCostCategory`.
  * @property string $amount
  * @property CostRecurrence $recurrence
  * @property CarbonImmutable $starts_on
@@ -40,7 +39,6 @@ class PropertyCost extends Model
     protected function casts(): array
     {
         return [
-            'category' => PropertyCostCategory::class,
             'amount' => 'decimal:2',
             'recurrence' => CostRecurrence::class,
             'starts_on' => 'date',

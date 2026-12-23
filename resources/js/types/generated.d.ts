@@ -4044,6 +4044,11 @@ migrationWindowDays: number,
 };
 }
 namespace OwnerStatements {
+export type CostCategoryRowData = {
+id: number,
+name: string,
+costs: number,
+};
 export type MonthOptionData = {
 value: string,
 label: string,
@@ -4165,7 +4170,7 @@ nights: number,
 revenue: string,
 costs: {
 name: string,
-category: App.Enums.PropertyCostCategory,
+category: string,
 amount: string,
 }[],
 costsTotal: string,
@@ -4183,7 +4188,7 @@ nights: number,
 revenue: string,
 costs: {
 name: string,
-category: App.Enums.PropertyCostCategory,
+category: string,
 amount: string,
 }[],
 costsTotal: string,
@@ -4237,7 +4242,7 @@ amount: string,
 export type PropertyCostRowData = {
 id: number,
 name: string,
-category: App.Enums.PropertyCostCategory,
+category: string,
 amount: string,
 recurrence: App.Enums.CostRecurrence,
 startsOn: string,
@@ -4270,10 +4275,21 @@ roomId: number,
 number: string,
 amount: string,
 };
+export type StatementExampleData = {
+roomRevenue: string,
+sourceName: string | null,
+commissionPercent: string,
+commission: string,
+costs: string,
+net: string,
+ownerAmount: string,
+operatorAmount: string,
+};
 export type StatementSettingsData = {
 revenueBase: App.Enums.OwnerRevenueBase,
 defaultSharePercent: string,
 otaSources: App.Data.OwnerStatements.OtaCommissionRowData[],
+example: App.Data.OwnerStatements.StatementExampleData,
 };
 }
 namespace Packages {
@@ -8958,7 +8974,7 @@ export type ManualRowType = 'charge' | 'payment' | 'refund';
 export type MealType = 'breakfast' | 'lunch' | 'dinner' | 'other';
 export type MediaDisk = 'local' | 'r2';
 export type MissedArrivalPolicy = 'mark_no_show' | 'keep_as_late_arrival';
-export type NavigationContext = 'front-desk' | 'products' | 'pos' | 'finance' | 'reports' | 'activity-log' | 'settings' | 'group-front-desk' | 'group-reports';
+export type NavigationContext = 'front-desk' | 'products' | 'pos' | 'unit-owners' | 'finance' | 'reports' | 'activity-log' | 'settings' | 'group-front-desk' | 'group-reports';
 export type NearbyPlaceStatus = 'pending' | 'approved' | 'rejected';
 export type NotificationChannel = 'mail' | 'database';
 export type NotificationFeature = 'night_audit' | 'channel_manager' | 'booking_website' | 'company_portal' | 'guest_requests' | 'self_check_in' | 'housekeeping' | 'ai_assistant' | 'pos' | 'finance' | 'door_locks' | 'account_and_setup';

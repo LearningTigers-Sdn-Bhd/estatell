@@ -2,6 +2,12 @@
 
 namespace App\Enums;
 
+use App\Models\Property;
+
+/**
+ * The built-in cost categories. A property adds its own in Owners › Configuration (`CustomCostCategory`): `property_costs.category` then
+ * holds that name.
+ */
 enum PropertyCostCategory: string
 {
     case Cleaning = 'cleaning';
@@ -55,5 +61,42 @@ enum PropertyCostCategory: string
             fn (self $option): array => ['value' => $option->value, 'label' => $option->label()],
             self::cases(),
         );
+    }
+
+    /**
+     * The built-in categories, `hidden` when the property turned one off.
+     *
+     * @return list<array{value: string, label: string, hidden: bool}>
+     */
+    public static function builtInFor(Property $property): array
+    {
+        $hidden = $property->hiddenCostCategories()->toBase()->pluck('category')->all();
+
+        return array_map(fn (array $option): array => [...$option, 'hidden' => in_array($option['value'], $hidden, true)], self::options());
+    }
+
+    /**
+     * The built-in categories, the property's own by name, then Other. A hidden one is only there to label the costs that have it.
+     *
+     * @return list<array{value: string, label: string, hidden: bool}>
+     */
+    public static function optionsFor(Property $property): array
+    {
+        $builtIn = self::builtInFor($property);
+        $isOther = fn (array $option): bool => $option['value'] === self::Other->value;
+
+        return [
+            ...array_values(array_filter($builtIn, fn (array $option): bool => ! $isOther($option))),
+            ...array_map(
+                fn (string $name): array => ['value' => $name, 'label' => $name, 'hidden' => false],
+                array_values($property->customCostCategories()->orderBy('name')->pluck('name')->all()),
+            ),
+            ...array_values(array_filter($builtIn, $isOther)),
+        ];
+    }
+
+    public static function isAvailable(Property $property, string $category): bool
+    {
+        return self::tryFrom($category) !== null || $property->customCostCategories()->where('name', $category)->exists();
     }
 }

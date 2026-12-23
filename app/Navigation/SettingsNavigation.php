@@ -11,7 +11,6 @@ use App\Features\ChannelManager;
 use App\Features\Concierge;
 use App\Features\DoorLocks;
 use App\Features\Kiosks;
-use App\Features\UnitOwners;
 use App\Models\Property;
 use App\Models\User;
 use Laravel\Pennant\Feature;
@@ -31,20 +30,14 @@ class SettingsNavigation
         $managesSettings = $user->can(PermissionEnum::SettingsManage->value);
 
         return [
-            new NavGroupData(label: __('Property'), items: array_values(array_filter([
-                $managesSettings ? new NavItemData(
+            new NavGroupData(label: __('Property'), items: $managesSettings ? [
+                new NavItemData(
                     title: __('Details'),
                     href: route('settings.profile', ['property' => $property->code], absolute: false),
                     icon: 'building',
                     active: request()->routeIs('settings.profile', 'settings.business', 'settings.photos', 'settings.edit', 'settings.operations', 'settings.support', 'settings.age-groups', 'settings.meal-periods'),
-                ) : null,
-                $managesSettings && Feature::for($property)->active(UnitOwners::class) ? new NavItemData(
-                    title: __('Unit owners'),
-                    href: route('settings.unit-owners.index', ['property' => $property->code], absolute: false),
-                    icon: 'users',
-                    active: request()->routeIs('settings.unit-owners.*'),
-                ) : null,
-            ]))),
+                ),
+            ] : []),
             new NavGroupData(label: __('Guest experience'), items: array_values(array_filter([
                 $managesSettings && Feature::for($property)->active(Concierge::class) ? new NavItemData(
                     title: __('Concierge'),

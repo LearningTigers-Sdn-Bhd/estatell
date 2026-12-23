@@ -14,7 +14,7 @@ type Line = App.Data.OwnerStatements.OwnerStatementLineData;
 type Detail = App.Data.OwnerStatements.OwnerStatementDetailData;
 type Currency = App.Data.Property.CurrencyData;
 
-function AmountRow({
+export function AmountRow({
     label,
     value,
     strong = false,

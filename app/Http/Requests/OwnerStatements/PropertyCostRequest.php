@@ -7,6 +7,7 @@ use App\Enums\CostRecurrence;
 use App\Enums\CostScope;
 use App\Enums\PropertyCostCategory;
 use App\Models\Property;
+use App\Models\PropertyCost;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -18,10 +19,17 @@ class PropertyCostRequest extends FormRequest
     {
         /** @var Property $property */
         $property = $this->route('property');
+        $cost = $this->route('propertyCost');
+        $categories = array_column(array_filter(PropertyCostCategory::optionsFor($property), fn (array $option): bool => ! $option['hidden']), 'value');
+
+        if ($cost instanceof PropertyCost) {
+            // A cost keeps its category after the property turned it off.
+            $categories[] = $cost->category;
+        }
 
         return [
             'name' => ['required', 'string', 'max:120'],
-            'category' => ['required', Rule::enum(PropertyCostCategory::class)],
+            'category' => ['bail', 'required', 'string', Rule::in($categories)],
             'amount' => ['required', 'string', 'regex:/\A[0-9]{1,10}(?:\.[0-9]{1,2})?\z/', 'not_regex:/\A0+(?:\.0+)?\z/'],
             'recurrence' => ['required', Rule::enum(CostRecurrence::class)],
             'starts_on' => ['required', 'date_format:Y-m', 'regex:/\A20[0-9]{2}-/'],
@@ -38,6 +46,7 @@ class PropertyCostRequest extends FormRequest
     public function messages(): array
     {
         return [
+            'category.in' => __('Choose a category from the list.'),
             'amount.regex' => __('Enter a positive amount with up to 10 whole digits and 2 decimal places.'),
             'amount.not_regex' => __('Enter an amount greater than zero.'),
             'room_ids.*.exists' => __('Choose units from this property.'),

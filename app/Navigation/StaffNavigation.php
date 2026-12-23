@@ -21,6 +21,7 @@ class StaffNavigation
     public function __construct(
         private FrontDeskNavigation $frontDesk,
         private PosNavigation $pos,
+        private UnitOwnersNavigation $unitOwners,
         private FinanceNavigation $finance,
         private ProductsNavigation $products,
         private ReportsNavigation $reports,
@@ -106,6 +107,7 @@ class StaffNavigation
             NavigationContext::FrontDesk => $this->frontDesk->groups($property, $user),
             NavigationContext::Pos => $this->pos->groups($property, $user),
             NavigationContext::Settings => $this->settings->groups($property, $user),
+            NavigationContext::UnitOwners => $this->unitOwners->groups($property, $user),
             NavigationContext::Finance => $this->finance->groups($property, $user),
             NavigationContext::Products => $this->products->groups($property, $user),
             NavigationContext::Reports => $this->reports->groups($property, $user),

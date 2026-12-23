@@ -5,7 +5,6 @@ namespace App\Data\OwnerStatements;
 use App\Enums\CostAllocation;
 use App\Enums\CostRecurrence;
 use App\Enums\CostScope;
-use App\Enums\PropertyCostCategory;
 use App\Models\PropertyCost;
 use App\Models\Room;
 use Spatie\LaravelData\Data;
@@ -19,7 +18,7 @@ class PropertyCostRowData extends Data
     public function __construct(
         public int $id,
         public string $name,
-        public PropertyCostCategory $category,
+        public string $category,
         public string $amount,
         public CostRecurrence $recurrence,
         public string $startsOn,

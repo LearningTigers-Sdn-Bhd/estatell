@@ -11,12 +11,14 @@ use Illuminate\Support\Facades\DB;
 class UpdatePropertyCost
 {
     /**
-     * @param  array{scope: string, recurrence: string, starts_on: string, ends_on: ?string, ...}  $details
+     * @param  array{category: string, scope: string, recurrence: string, starts_on: string, ends_on: ?string, ...}  $details
      * @param  list<int>  $roomIds
      */
     public function __invoke(User $actor, Property $property, PropertyCost $cost, array $details, array $roomIds): ?string
     {
         return DB::transaction(function () use ($actor, $property, $cost, $details, $roomIds): ?string {
+            // The category lock: a rename or delete of a category waits, so a cost never keeps a name that is gone.
+            Property::query()->lockForUpdate()->findOrFail($property->id);
             $cost = $property->propertyCosts()->lockForUpdate()->findOrFail($cost->id);
 
             if ($cost->archived_at !== null) {

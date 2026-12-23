@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\PermissionEnum;
+use App\Http\Controllers\OwnerStatements\CostCategoryController;
 use App\Http\Controllers\OwnerStatements\OwnerPayoutController;
 use App\Http\Controllers\UnitOwners\RoomOwnershipController;
 use App\Http\Controllers\UnitOwners\UnitOwnerController;
@@ -23,6 +24,13 @@ Route::prefix('settings/unit-owners')
         Route::put('statements', [UnitOwnerController::class, 'statements'])->name('statements.update');
         Route::put('ota-commissions/{bookingSource}', [UnitOwnerController::class, 'otaCommission'])
             ->whereNumber('bookingSource')->name('ota-commission.update');
+
+        Route::prefix('cost-categories')->name('cost-categories.')->whereNumber('customCostCategory')->group(function () {
+            Route::post('/', [CostCategoryController::class, 'store'])->name('store');
+            Route::put('built-in/{category}', [CostCategoryController::class, 'builtIn'])->name('built-in');
+            Route::put('{customCostCategory}', [CostCategoryController::class, 'update'])->name('update');
+            Route::delete('{customCostCategory}', [CostCategoryController::class, 'destroy'])->name('destroy');
+        });
 
         Route::prefix('{unitOwner}')->whereNumber('unitOwner')->group(function () {
             Route::put('/', [UnitOwnerController::class, 'update'])->name('update');
