@@ -3,8 +3,8 @@ import { ImagePlus } from 'lucide-react';
 import { FormOverlay } from '@/components/pms/form-overlay';
 import { ImageCropArea } from '@/components/pms/image-crop-area';
 import { LogoTile } from '@/components/pms/logo-tile';
-import { EnumSelect } from '@/components/pms/enum-select';
 import type { EnumOption } from '@/components/pms/enum-select';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import { useFreshOnOpen } from '@/components/pms/use-fresh-on-open';
 import { useLogoCropStep } from '@/components/pms/use-logo-crop-step';
 import { useRetainedValue } from '@/components/pms/use-retained-value';
@@ -157,7 +157,7 @@ function ChannelForm({ open, onOpenChange, channel, adapters }: Props) {
                         <FieldLabel htmlFor="channel-adapter">
                             Connection
                         </FieldLabel>
-                        <EnumSelect
+                        <SearchableSelect
                             id="channel-adapter"
                             options={options}
                             value={form.data.adapter_code}
@@ -174,12 +174,14 @@ function ChannelForm({ open, onOpenChange, channel, adapters }: Props) {
                                             : data.name,
                                 }));
                             }}
-                            allLabel="None, login only"
+                            invalid={!!form.errors.adapter_code}
+                            placeholder="None, login only"
+                            emptyText="No matching OTAs."
                         />
                         <FieldDescription>
                             {adapters === undefined
                                 ? 'Loading the OTAs the Channel Manager can connect.'
-                                : `${adapters.length} OTAs can be connected. None keeps the owner's login only.`}
+                                : `Type to search ${adapters.length} OTAs. Leave it empty to keep the owner's login only.`}
                         </FieldDescription>
                         <FieldError>{form.errors.adapter_code}</FieldError>
                     </Field>

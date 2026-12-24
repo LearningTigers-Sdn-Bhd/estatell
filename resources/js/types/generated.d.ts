@@ -983,10 +983,18 @@ otaChannelId: number,
 otaName: string,
 fields: App.Data.Channels.ChannelConnectFieldData[],
 values: Record<string, string | boolean | number | null>,
+usesContract: boolean,
 otaList: App.Data.Platform.AdminOtaListRowData | null,
 ownerName: string | null,
 ownerEmail: string | null,
 ownerPhone: string | null,
+};
+export type ChannelContractData = {
+hotelName: string,
+contractName: string,
+hotelCode: string,
+contractSequence: string | number,
+incomingOfficeCode: string | number,
 };
 export type ChannelEstatellOptionData = {
 value: string,
@@ -1000,6 +1008,7 @@ export type ChannelMapPageData = {
 connectionId: number,
 otaName: string,
 hotelId: string | null,
+usesRates: boolean,
 usesPrimary: boolean,
 usesType: boolean,
 pricingType: string,

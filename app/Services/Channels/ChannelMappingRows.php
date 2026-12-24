@@ -10,7 +10,7 @@ use App\Models\ChannelRatePlanMapping;
 
 /**
  * The lines of the map page: one per room, rate and guest count the OTA lists, with the saved estatell plan or, where
- * there is none, a plan whose room and rate titles match. The admin confirms every line. It reads only.
+ * there is none, a plan whose room and rate titles match. A room mapped as a whole has one line and no suggested plan. The admin confirms every line. It reads only.
  */
 class ChannelMappingRows
 {
@@ -46,7 +46,7 @@ class ChannelMappingRows
 
                     $value = $existing !== null
                         ? (string) $existing->channel_rate_plan_mapping_id
-                        : ($hasSaved ? null : $this->suggest($choices, $room['title'] ?? '', $rate['title'] ?? '', $occupancy));
+                        : ($hasSaved || $rateCode === '' ? null : $this->suggest($choices, $room['title'] ?? '', $rate['title'] ?? '', $occupancy));
 
                     $rows[] = [
                         'key' => "{$roomCode}|{$rateCode}|".($occupancy ?? 'any'),

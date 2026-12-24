@@ -103,7 +103,7 @@ class ChannexChannelMapper
     /**
      * One `rate_plans` entry: an occupancy of a Channex rate plan mapped to an OTA room and rate. `room` and `rate` are
      * the OTA's own arrays from the mapping details, so the codes keep their type. Only the params the adapter lists
-     * in `rate_params` are sent.
+     * in `rate_params` are sent. An adapter that lists `room_id` (Hotelbeds) takes the room alone.
      *
      * @param  array<string, mixed>  $adapter
      * @param  array<string, mixed>  $room
@@ -113,6 +113,11 @@ class ChannexChannelMapper
     public function rateMapping(array $adapter, string $externalRatePlanId, array $room, array $rate, int $occupancy, bool $isPrimary, ?string $rateType, string $pricingType): array
     {
         $params = $adapter['rate_params'] ?? [];
+
+        if (array_key_exists('room_id', $params)) {
+            return ['rate_plan_id' => $externalRatePlanId, 'settings' => ['room_id' => $room['id']]];
+        }
+
         $settings = ['room_type_code' => $room['id'], 'rate_plan_code' => $rate['id'], 'occupancy' => $occupancy];
 
         $optional = [

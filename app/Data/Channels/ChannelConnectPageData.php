@@ -7,11 +7,13 @@ use App\Models\OtaChannel;
 use App\Models\Property;
 use App\Models\PropertyOtaCredential;
 use App\Models\User;
+use App\Services\Channels\ChannelContractSettings;
 use App\Services\Channels\ChannelHotelId;
 use Spatie\LaravelData\Data;
 
 /**
  * The Connect page: the adapter fields and the OTA lists row and owner contact shown in the reference rail.
+ * `usesContract` marks an OTA that needs its contract chosen after the login (Hotelbeds).
  */
 class ChannelConnectPageData extends Data
 {
@@ -24,6 +26,7 @@ class ChannelConnectPageData extends Data
         public string $otaName,
         public array $fields,
         public array $values,
+        public bool $usesContract,
         public ?AdminOtaListRowData $otaList,
         public ?string $ownerName,
         public ?string $ownerEmail,
@@ -55,6 +58,7 @@ class ChannelConnectPageData extends Data
             otaName: $ota->name,
             fields: $fields,
             values: $values,
+            usesContract: ChannelContractSettings::isUsedBy($ota->channex_code),
             otaList: $credential === null ? null : AdminOtaListRowData::fromModel($credential),
             ownerName: $owner?->name,
             ownerEmail: $owner?->email,

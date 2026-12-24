@@ -42,6 +42,14 @@ class ChannelFieldCopy
                 'booking_amount_settings' => ['label' => __('Booking amount'), 'hint' => __('Decides how the booking total reaches the folio. To verify on staging.'), 'placeholder' => null],
                 'min_stay_type' => ['label' => __('Minimum stay counts from'), 'hint' => null, 'placeholder' => null],
             ],
+            'Hotelbeds' => [
+                'user' => ['label' => __('Username'), 'hint' => __('From the HSI credentials email Hotelbeds sends for a channel manager.'), 'placeholder' => null],
+                'password' => ['label' => __('Password'), 'hint' => null, 'placeholder' => null],
+                'min_stay_type' => ['label' => __('Minimum stay counts from'), 'hint' => null, 'placeholder' => null],
+                'update_availability' => ['label' => __('Send availability'), 'hint' => __('Turn off when the contract fixes the number of rooms.'), 'placeholder' => null],
+                'update_rates' => ['label' => __('Send prices'), 'hint' => __('Turn off when the contract fixes the prices.'), 'placeholder' => null],
+                'update_restrictions' => ['label' => __('Send restrictions'), 'hint' => null, 'placeholder' => null],
+            ],
             default => [],
         };
     }

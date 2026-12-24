@@ -18,6 +18,7 @@ class OtaChannelSeeder extends Seeder
             ['code' => 'hostelworld', 'channex_code' => 'Hostelworld', 'name' => 'Hostelworld', 'is_other' => false],
             ['code' => 'expedia', 'channex_code' => 'Expedia', 'name' => 'Expedia', 'is_other' => false],
             ['code' => 'airbnb', 'channex_code' => 'AirBNB', 'name' => 'Airbnb', 'is_other' => false],
+            ['code' => 'hotelbeds', 'channex_code' => 'Hotelbeds', 'name' => 'Hotelbeds', 'is_other' => false],
             ['code' => 'other', 'channex_code' => null, 'name' => 'Other', 'is_other' => true],
         ];
 

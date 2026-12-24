@@ -14,17 +14,18 @@ test('the seeder creates the starting channels and the locked Other row in order
         ['hostelworld', 'Hostelworld', 3, true, false],
         ['expedia', 'Expedia', 4, true, false],
         ['airbnb', 'Airbnb', 5, true, false],
-        ['other', 'Other', 6, true, true],
+        ['hotelbeds', 'Hotelbeds', 6, true, false],
+        ['other', 'Other', 7, true, true],
     ]);
 });
 
-test('running the seeder again keeps six rows and leaves a deactivated channel off', function () {
+test('running the seeder again keeps seven rows and leaves a deactivated channel off', function () {
     $this->seed(OtaChannelSeeder::class);
     OtaChannel::query()->where('code', 'expedia')->update(['is_active' => false]);
 
     $this->seed(OtaChannelSeeder::class);
 
-    expect(OtaChannel::query()->count())->toBe(6)
+    expect(OtaChannel::query()->count())->toBe(7)
         ->and(OtaChannel::query()->where('code', 'expedia')->value('is_active'))->toBeFalse();
 });
 
@@ -37,6 +38,7 @@ test('the seeder sets the Channex adapter codes and leaves Other without one', f
         'hostelworld' => 'Hostelworld',
         'expedia' => 'Expedia',
         'airbnb' => 'AirBNB',
+        'hotelbeds' => 'Hotelbeds',
         'other' => null,
     ]);
 });

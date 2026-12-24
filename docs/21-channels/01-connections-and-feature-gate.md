@@ -84,9 +84,10 @@ channel_help_requests   id, channel_connection_id, reason (ChannelHelpReason), m
 ota_channels   id, code (unique, lower), name, channex_code (nullable), sort_order, is_active, is_other, timestamps
 ```
 
-- Seeded: Agoda (`Agoda`), Booking.com (`BookingCom`), Hostelworld (`Hostelworld`), Expedia (`Expedia`), Airbnb (`AirBNB`) and **Other** (no code; `is_other`, cannot be renamed or deactivated).
+- Seeded: Agoda (`Agoda`), Booking.com (`BookingCom`), Hostelworld (`Hostelworld`), Expedia (`Expedia`), Airbnb (`AirBNB`), Hotelbeds (`Hotelbeds`) and **Other** (no code; `is_other`, cannot be renamed or deactivated).
+- A migration (2026-12-24) sets the Hotelbeds connection on a Hotelbeds channel an admin already added, or adds the channel at the end of the list. A connection an admin chose stays. It connects no property.
 - `channex_code` is the Channex adapter code from `GET /channels/list`. A channel without one shows "The Channel Manager does not offer this OTA yet. Connect in the Channel Manager by hand." Airbnb shows "Connect in the Channel Manager by hand (coming later)" until it is built.
-- The estatell team picks the adapter as **Connection** when adding or editing a channel on `/admin/channels`. `ChannelAdapterCatalogue` lists the adapters the connect and map pages can handle: `mapping_mode` `room_rate_multioccupancy` with a `hotel_id` or `hotel_code` param, 52 of the 68 on staging. The list is kept for a day. The connection cannot change while a property is connected to the channel.
+- The estatell team picks the adapter as **Connection**, a searchable combobox, when adding or editing a channel on `/admin/channels`. Empty means login only. `ChannelAdapterCatalogue` lists the adapters the connect and map pages can handle: `mapping_mode` `room_rate_multioccupancy` with a `hotel_id` or `hotel_code` param, 52 of the 68 on staging, plus Hotelbeds, which `GET /channels/list` leaves out on staging although `GET /channels/adapter?code=Hotelbeds` works. The list is kept for a day. The connection cannot change while a property is connected to the channel.
 - Not handled yet: Airbnb and Hopper Homes (a sign-in and a listing map), Ascend Travel and Yatra (a tree map), Google Hotel Search, Hopper, Hotel Point, Open Shopping and Reserva (no map), More.com and WeSpeak (no hotel ID), and the car hire companies. Connect those in Channex by hand.
 - Admins manage the list on the admin **Channels** page: add, edit (name and [logo](#channel-logo)), reorder, deactivate and set the Channex code. A channel used by a credential or a connection is never deleted. A deactivated channel stays on existing rows and leaves the owner's select.
 - Other keeps owners unblocked: the row asks for a **Channel name**. An admin can add a common one as a real channel later and move rows to it by hand.
@@ -125,11 +126,23 @@ Each channel except Other can have one logo. OTA booking sources use it in every
 
 ## Driver design
 
-- `ChannelManagerDriver` interface: `syncStructure`, `removeRatePlan`, `removeRoomType`, `pushRestrictions`, `pushAvailability`, `fetchRevisions`, `acknowledge`, plus the Channel API calls `adapter`, `testConnection(adapterCode, settings)`, `mappingDetails`, `createChannel`, `updateChannel`, `activate`, `deactivate`, `loadFutureReservations`.
+- `ChannelManagerDriver` interface: `syncStructure`, `removeRatePlan`, `removeRoomType`, `pushRestrictions`, `pushAvailability`, `fetchRevisions`, `acknowledge`, plus the Channel API calls `adapter`, `testConnection(adapterCode, settings)`, `connectionDetails(adapterCode, settings)`, `mappingDetails`, `createChannel`, `updateChannel`, `activate`, `deactivate`, `loadFutureReservations`.
 - `ChannelDriverManager` (a Laravel `Manager`) selects the driver per provider. `ChannexDriver` builds `adapter`, `syncStructure`, `removeRatePlan` and `removeRoomType`. Its other methods throw "Not built yet" until the commit that needs them.
 - Config lives in `config/services.php` under `channex`. The default base URL is staging; production is `https://app.channex.io/api/v1`.
 - The `channels` middleware alias (`EnsureChannelManagerIsActive`) returns 404 when the flag is off.
 - Channex pieces: `ChannexClient` (HTTP client, limiter, backoff; see [ARI sync](04-ari-sync.md#limits-and-failures)), `ChannexStructureMapper`, `ChannexAriPayloadBuilder`, `ChannexBookingMapper`, `ChannexChannelMapper`.
+
+## Contracts (Hotelbeds)
+
+Hotelbeds connects by login and contract, not by hotel ID. One connection takes one contract of one hotel.
+
+- `ChannelContractLoader` sends the username and password to `POST /channels/connection_details` and returns a `ChannelContractList`. It saves nothing.
+- Each `ChannelContract` holds the hotel name, the contract name and the three codes the connection needs: `hotel_code`, `contract_sequence` and `incoming_office_code`. The two numbers keep their type.
+- An empty login, a refused login, a login with no contracts and a busy Channel Manager each give the admin their own message. No message holds the password.
+- `ChannelContractSettings` names the adapters that connect this way and the three codes. The adapter descriptor does not list the codes, so the list is ours.
+- The Connect page reads the contracts, the admin picks one, and the codes go into `settings` with the rest. The password goes to `secrets`. See [Connect with a contract](07-admin-channels-tab.md#connect-with-a-contract-hotelbeds).
+- A property connects one contract, because `channel_connections` is unique per OTA. More contracts need a schema change.
+- To verify with a real login: how Channex answers a wrong password. Its docs do not show it, so any refusal counts as a refused login.
 
 ## Actions
 

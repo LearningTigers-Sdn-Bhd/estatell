@@ -241,3 +241,38 @@ function channexBookingDetails(): array
         ],
     ];
 }
+
+/** The Hotelbeds OTA channel, which connects by contract. */
+function hotelbedsChannel(array $attributes = []): OtaChannel
+{
+    return OtaChannel::factory()->create(['code' => 'hotelbeds', 'name' => 'Hotelbeds', 'channex_code' => 'Hotelbeds', ...$attributes]);
+}
+
+/**
+ * Answer `connection_details` with these hotels, in the shape of the Channex Hotelbeds guide.
+ *
+ * @param  list<array<string, mixed>>  $hotels
+ */
+function fakeHotelbedsHotels(array $hotels): void
+{
+    Http::preventStrayRequests();
+    Http::fake(['*/channels/connection_details' => Http::response(['data' => ['type' => 'connection_details', 'attributes' => ['hotels' => $hotels]]])]);
+}
+
+/**
+ * Answer the Channel API calls of the Hotelbeds connect flow: the adapter, test_connection and POST /channels.
+ */
+function fakeHotelbedsConnect(bool $connectionOk = true, int $createStatus = 201): void
+{
+    Http::preventStrayRequests();
+    Http::fake([
+        '*/channels/adapter*' => Http::response(['data' => ['code' => 'Hotelbeds', 'params' => [
+            'user' => ['position' => 0, 'type' => 'string', 'title' => 'Username'],
+            'password' => ['position' => 1, 'type' => 'password', 'title' => 'Password'],
+            'min_stay_type' => ['default' => 'Arrival', 'position' => 2, 'type' => 'select', 'options' => ['Arrival', 'Through'], 'title' => 'Min Stay Type'],
+            'update_rates' => ['default' => true, 'position' => 5, 'type' => 'boolean', 'title' => 'Grant Update Rates'],
+        ], 'rate_params' => ['room_id' => ['position' => 0, 'type' => 'string', 'title' => 'RoomId']]]]),
+        '*/channels/test_connection' => Http::response(['data' => ['success' => $connectionOk, 'errors' => null]]),
+        '*/channels' => Http::response($createStatus === 201 ? ['data' => ['id' => 'channel-7', 'attributes' => []]] : ['errors' => ['code' => 'validation_error']], $createStatus),
+    ]);
+}
