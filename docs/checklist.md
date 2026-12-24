@@ -1564,6 +1564,7 @@ Staff feedback: a 02:00 to 12:00 walk-in entered at 15:00 could not be booked, a
 - [x] `feat(channels): connect Hotelbeds by contract` — `ChannelContractSettings`, Get contracts and the contract select on the Connect page, `properties.channels.contracts`. Docs: [Connect with a contract](21-channels/07-admin-channels-tab.md#connect-with-a-contract-hotelbeds).
 - [x] `feat(channels): map Hotelbeds rooms` — one row per room on the map page, `room_id` only in the mapping. Docs: [Mappings](21-channels/02-mappings-and-capability.md#ota-mapping-channel-api).
 - [x] `feat(channels): offer Hotelbeds in the Connection list` — `ChannelAdapterCatalogue` adds the contract OTAs the provider's list leaves out. Docs: [Connections](21-channels/01-connections-and-feature-gate.md).
+- [x] `feat(channels): add Hotelbeds to the OTA channels` — a migration sets the connection on an existing Hotelbeds channel or adds the channel, and `OtaChannelSeeder` seeds it. Docs: [OTA channels](21-channels/01-connections-and-feature-gate.md#ota-channels).
 
 ### 22 Reports
 

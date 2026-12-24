@@ -84,7 +84,8 @@ channel_help_requests   id, channel_connection_id, reason (ChannelHelpReason), m
 ota_channels   id, code (unique, lower), name, channex_code (nullable), sort_order, is_active, is_other, timestamps
 ```
 
-- Seeded: Agoda (`Agoda`), Booking.com (`BookingCom`), Hostelworld (`Hostelworld`), Expedia (`Expedia`), Airbnb (`AirBNB`) and **Other** (no code; `is_other`, cannot be renamed or deactivated).
+- Seeded: Agoda (`Agoda`), Booking.com (`BookingCom`), Hostelworld (`Hostelworld`), Expedia (`Expedia`), Airbnb (`AirBNB`), Hotelbeds (`Hotelbeds`) and **Other** (no code; `is_other`, cannot be renamed or deactivated).
+- A migration (2026-12-24) sets the Hotelbeds connection on a Hotelbeds channel an admin already added, or adds the channel at the end of the list. A connection an admin chose stays. It connects no property.
 - `channex_code` is the Channex adapter code from `GET /channels/list`. A channel without one shows "The Channel Manager does not offer this OTA yet. Connect in the Channel Manager by hand." Airbnb shows "Connect in the Channel Manager by hand (coming later)" until it is built.
 - The estatell team picks the adapter as **Connection**, a searchable combobox, when adding or editing a channel on `/admin/channels`. Empty means login only. `ChannelAdapterCatalogue` lists the adapters the connect and map pages can handle: `mapping_mode` `room_rate_multioccupancy` with a `hotel_id` or `hotel_code` param, 52 of the 68 on staging, plus Hotelbeds, which `GET /channels/list` leaves out on staging although `GET /channels/adapter?code=Hotelbeds` works. The list is kept for a day. The connection cannot change while a property is connected to the channel.
 - Not handled yet: Airbnb and Hopper Homes (a sign-in and a listing map), Ascend Travel and Yatra (a tree map), Google Hotel Search, Hopper, Hotel Point, Open Shopping and Reserva (no map), More.com and WeSpeak (no hotel ID), and the car hire companies. Connect those in Channex by hand.
