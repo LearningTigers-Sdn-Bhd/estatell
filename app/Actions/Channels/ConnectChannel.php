@@ -10,6 +10,7 @@ use App\Models\OtaChannel;
 use App\Models\User;
 use App\Services\Channels\ChannelActionResult;
 use App\Services\Channels\ChannelConnectionChecker;
+use App\Services\Channels\ChannelContractSettings;
 use App\Services\Channels\ChannelDriverManager;
 use App\Services\Channels\ChannelHotelId;
 use App\Services\Channels\Channex\ChannexChannelMapper;
@@ -53,7 +54,9 @@ class ConnectChannel
         } catch (ChannexRetryLater) {
             return ChannelActionResult::failedForNow(__('The Channel Manager is busy or not reachable. Try again in a minute.'));
         } catch (ChannexRequestFailed) {
-            return ChannelActionResult::failed(__('The Channel Manager refused the :channel connection. The hotel ID may already be connected to another property.', ['channel' => $ota->name]));
+            return ChannelActionResult::failed(ChannelContractSettings::isUsedBy($ota->channex_code)
+                ? __('The Channel Manager refused the :channel connection. The contract may already be connected to another property.', ['channel' => $ota->name])
+                : __('The Channel Manager refused the :channel connection. The hotel ID may already be connected to another property.', ['channel' => $ota->name]));
         }
 
         $connection = ChannelConnection::query()->create([

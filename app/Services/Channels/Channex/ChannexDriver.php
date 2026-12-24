@@ -173,6 +173,13 @@ class ChannexDriver implements ChannelManagerDriver
         return ['success' => ($data['success'] ?? false) === true, 'errors' => $data['errors'] ?? null];
     }
 
+    public function connectionDetails(string $adapterCode, array $settings): array
+    {
+        $data = $this->client->post('/channels/connection_details', ['channel' => $adapterCode, 'settings' => $settings])['data'] ?? [];
+
+        return ['hotels' => array_values($data['attributes']['hotels'] ?? [])];
+    }
+
     public function mappingDetails(string $adapterCode, array $settings): array
     {
         return $this->client->post('/channels/mapping_details', ['channel' => $adapterCode, 'settings' => $settings])['data'] ?? [];

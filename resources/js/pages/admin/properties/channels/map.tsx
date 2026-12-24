@@ -149,7 +149,9 @@ export default function ChannelMap({
     const mapped = rows.filter((row) => row.estatell !== null);
     const unmapped = rows.filter((row) => row.estatell === null);
     const label = (row: Row) =>
-        `${row.roomTitle} · ${row.rateTitle}${row.occupancy ? `, ${row.occupancy} guests` : ''}`;
+        map.usesRates
+            ? `${row.roomTitle} · ${row.rateTitle}${row.occupancy ? `, ${row.occupancy} guests` : ''}`
+            : row.roomTitle;
 
     const setRows = (next: Row[]) => form.setData('rows', withPrimaries(next));
     const chooseRoom = (roomCode: string, value: string) => {
@@ -260,9 +262,11 @@ export default function ChannelMap({
                                         Mapping
                                     </h2>
                                     <p className="text-muted-foreground">
-                                        Rooms and rates from {map.otaName},
-                                        fetched just now. Check every line
-                                        before you save.
+                                        {map.usesRates
+                                            ? 'Rooms and rates'
+                                            : 'Rooms'}{' '}
+                                        from {map.otaName}, fetched just now.
+                                        Check every line before you save.
                                     </p>
                                 </header>
                                 <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
@@ -330,8 +334,9 @@ export default function ChannelMap({
                                                 ? 'line is'
                                                 : 'lines are'}{' '}
                                             not mapped. Unmapped {map.otaName}{' '}
-                                            rates cause booking errors. Map each
-                                            one, or remove it in the extranet.
+                                            {map.usesRates ? 'rates' : 'rooms'}{' '}
+                                            cause booking errors. Map each one,
+                                            or remove it in the extranet.
                                         </AlertDescription>
                                     </Alert>
                                 )}
@@ -411,11 +416,18 @@ export default function ChannelMap({
                                 <TableHeader>
                                     <TableRow>
                                         <TableHead>
-                                            {map.otaName} rate
+                                            {map.otaName}{' '}
+                                            {map.usesRates ? 'rate' : 'room'}
                                         </TableHead>
-                                        <TableHead>Guests</TableHead>
                                         <TableHead>
-                                            Estatell room · rate
+                                            {map.usesRates
+                                                ? 'Guests'
+                                                : 'Estatell room'}
+                                        </TableHead>
+                                        <TableHead>
+                                            {map.usesRates
+                                                ? 'Estatell room · rate'
+                                                : 'Rate plan'}
                                         </TableHead>
                                         {map.usesPrimary && (
                                             <TableHead>Primary</TableHead>
@@ -436,8 +448,11 @@ export default function ChannelMap({
                                                 }
                                                 className="py-6 text-center text-muted-foreground"
                                             >
-                                                {map.otaName} lists no rooms or
-                                                rates for this hotel.
+                                                {map.otaName} lists no{' '}
+                                                {map.usesRates
+                                                    ? 'rooms or rates'
+                                                    : 'rooms'}{' '}
+                                                for this hotel.
                                             </TableCell>
                                         </TableRow>
                                     )}
@@ -460,6 +475,107 @@ export default function ChannelMap({
                                                 label: option.ratePlan,
                                             })),
                                         ];
+                                        const roomSelect = (
+                                            <Select
+                                                items={roomItems}
+                                                value={
+                                                    rooms[row.roomCode] ?? NONE
+                                                }
+                                                onValueChange={(value) =>
+                                                    chooseRoom(
+                                                        row.roomCode,
+                                                        value as string,
+                                                    )
+                                                }
+                                            >
+                                                <SelectTrigger
+                                                    aria-label={`Estatell room for ${row.roomTitle}`}
+                                                    className="w-full bg-background"
+                                                >
+                                                    <SelectValue />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    <SelectGroup>
+                                                        {roomItems.map(
+                                                            (item) => (
+                                                                <SelectItem
+                                                                    key={
+                                                                        item.value
+                                                                    }
+                                                                    value={
+                                                                        item.value
+                                                                    }
+                                                                >
+                                                                    {item.label}
+                                                                </SelectItem>
+                                                            ),
+                                                        )}
+                                                    </SelectGroup>
+                                                </SelectContent>
+                                            </Select>
+                                        );
+                                        const planSelect = (
+                                            <Select
+                                                disabled={!rooms[row.roomCode]}
+                                                items={choices}
+                                                value={row.estatell ?? NONE}
+                                                onValueChange={(value) =>
+                                                    change(row.key, {
+                                                        estatell:
+                                                            value === NONE
+                                                                ? null
+                                                                : (value as string),
+                                                    })
+                                                }
+                                            >
+                                                <SelectTrigger
+                                                    aria-label={`Estatell room and rate for ${label(row)}`}
+                                                    className="w-full"
+                                                >
+                                                    <SelectValue />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    <SelectGroup>
+                                                        {choices.map(
+                                                            (choice) => (
+                                                                <SelectItem
+                                                                    key={
+                                                                        choice.value
+                                                                    }
+                                                                    value={
+                                                                        choice.value
+                                                                    }
+                                                                >
+                                                                    {
+                                                                        choice.label
+                                                                    }
+                                                                </SelectItem>
+                                                            ),
+                                                        )}
+                                                    </SelectGroup>
+                                                </SelectContent>
+                                            </Select>
+                                        );
+
+                                        if (!map.usesRates) {
+                                            return (
+                                                <TableRow key={row.key}>
+                                                    <TableCell className="font-medium">
+                                                        {row.roomTitle}{' '}
+                                                        <span className="font-normal text-muted-foreground">
+                                                            ({row.roomCode})
+                                                        </span>
+                                                    </TableCell>
+                                                    <TableCell className="min-w-56">
+                                                        {roomSelect}
+                                                    </TableCell>
+                                                    <TableCell className="min-w-56">
+                                                        {planSelect}
+                                                    </TableCell>
+                                                </TableRow>
+                                            );
+                                        }
+
                                         return (
                                             <Fragment key={row.key}>
                                                 {startsRoom && (
@@ -474,54 +590,7 @@ export default function ChannelMap({
                                                             </span>
                                                         </TableCell>
                                                         <TableCell className="bg-muted/50">
-                                                            <Select
-                                                                items={
-                                                                    roomItems
-                                                                }
-                                                                value={
-                                                                    rooms[
-                                                                        row
-                                                                            .roomCode
-                                                                    ] ?? NONE
-                                                                }
-                                                                onValueChange={(
-                                                                    value,
-                                                                ) =>
-                                                                    chooseRoom(
-                                                                        row.roomCode,
-                                                                        value as string,
-                                                                    )
-                                                                }
-                                                            >
-                                                                <SelectTrigger
-                                                                    aria-label={`Estatell room for ${row.roomTitle}`}
-                                                                    className="w-full bg-background"
-                                                                >
-                                                                    <SelectValue />
-                                                                </SelectTrigger>
-                                                                <SelectContent>
-                                                                    <SelectGroup>
-                                                                        {roomItems.map(
-                                                                            (
-                                                                                item,
-                                                                            ) => (
-                                                                                <SelectItem
-                                                                                    key={
-                                                                                        item.value
-                                                                                    }
-                                                                                    value={
-                                                                                        item.value
-                                                                                    }
-                                                                                >
-                                                                                    {
-                                                                                        item.label
-                                                                                    }
-                                                                                </SelectItem>
-                                                                            ),
-                                                                        )}
-                                                                    </SelectGroup>
-                                                                </SelectContent>
-                                                            </Select>
+                                                            {roomSelect}
                                                         </TableCell>
                                                         {Number(
                                                             map.usesPrimary,
@@ -552,61 +621,7 @@ export default function ChannelMap({
                                                         {row.occupancy ?? '—'}
                                                     </TableCell>
                                                     <TableCell className="min-w-64">
-                                                        <Select
-                                                            disabled={
-                                                                !rooms[
-                                                                    row.roomCode
-                                                                ]
-                                                            }
-                                                            items={choices}
-                                                            value={
-                                                                row.estatell ??
-                                                                NONE
-                                                            }
-                                                            onValueChange={(
-                                                                value,
-                                                            ) =>
-                                                                change(
-                                                                    row.key,
-                                                                    {
-                                                                        estatell:
-                                                                            value ===
-                                                                            NONE
-                                                                                ? null
-                                                                                : (value as string),
-                                                                    },
-                                                                )
-                                                            }
-                                                        >
-                                                            <SelectTrigger
-                                                                aria-label={`Estatell room and rate for ${label(row)}`}
-                                                                className="w-full"
-                                                            >
-                                                                <SelectValue />
-                                                            </SelectTrigger>
-                                                            <SelectContent>
-                                                                <SelectGroup>
-                                                                    {choices.map(
-                                                                        (
-                                                                            choice,
-                                                                        ) => (
-                                                                            <SelectItem
-                                                                                key={
-                                                                                    choice.value
-                                                                                }
-                                                                                value={
-                                                                                    choice.value
-                                                                                }
-                                                                            >
-                                                                                {
-                                                                                    choice.label
-                                                                                }
-                                                                            </SelectItem>
-                                                                        ),
-                                                                    )}
-                                                                </SelectGroup>
-                                                            </SelectContent>
-                                                        </Select>
+                                                        {planSelect}
                                                     </TableCell>
                                                     {map.usesPrimary && (
                                                         <TableCell>

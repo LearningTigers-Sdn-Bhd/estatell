@@ -239,7 +239,7 @@ test('admin writes go through when the switch is on and two-factor is confirmed'
     expect(OtaChannel::query()->where('code', 'trip_com')->exists())->toBeTrue();
 });
 
-test('the list offers the OTAs the Channel Manager can connect by hotel ID and mapping', function () {
+test('the list offers the OTAs the Channel Manager can connect by hotel ID and mapping, and Hotelbeds, which it leaves out', function () {
     config(['services.channex.base_url' => 'https://staging.channex.io/api/v1', 'services.channex.api_key' => 'secret-key']);
     $map = 'room_rate_multioccupancy';
     Http::fake(['*/channels/list' => Http::response(['data' => [
@@ -250,7 +250,7 @@ test('the list offers the OTAs the Channel Manager can connect by hotel ID and m
         ['code' => 'Expedia', 'title' => 'Expedia', 'mapping_mode' => $map, 'connection_params' => [], 'params' => ['hotel_id' => []]],
     ]])]);
 
-    expect(app(ChannelAdapterCatalogue::class)->options())->toBe([['value' => 'Expedia', 'label' => 'Expedia'], ['value' => 'Traveloka', 'label' => 'Traveloka']]);
+    expect(app(ChannelAdapterCatalogue::class)->options())->toBe([['value' => 'Expedia', 'label' => 'Expedia'], ['value' => 'Hotelbeds', 'label' => 'Hotelbeds'], ['value' => 'Traveloka', 'label' => 'Traveloka']]);
     app(ChannelAdapterCatalogue::class)->options();
     Http::assertSentCount(1);
 });
@@ -260,7 +260,16 @@ test('an OTA list that cannot be read gives no choices and is tried again', func
     Http::fakeSequence('*/channels/list')->push([], 422)->push(['data' => [['code' => 'Expedia', 'title' => 'Expedia', 'mapping_mode' => 'room_rate_multioccupancy', 'params' => ['hotel_id' => []]]]]);
 
     expect(app(ChannelAdapterCatalogue::class)->options())->toBe([])
-        ->and(app(ChannelAdapterCatalogue::class)->options())->toHaveCount(1);
+        ->and(array_column(app(ChannelAdapterCatalogue::class)->options(), 'value'))->toBe(['Expedia', 'Hotelbeds']);
+});
+
+test('Hotelbeds is offered once when the Channel Manager starts to list it', function () {
+    config(['services.channex.base_url' => 'https://staging.channex.io/api/v1', 'services.channex.api_key' => 'secret-key']);
+    Http::fake(['*/channels/list' => Http::response(['data' => [
+        ['code' => 'Hotelbeds', 'title' => 'Hotelbeds', 'mapping_mode' => 'room_rate_multioccupancy', 'params' => ['user' => [], 'hotel_code' => []]],
+    ]])]);
+
+    expect(app(ChannelAdapterCatalogue::class)->options())->toBe([['value' => 'Hotelbeds', 'label' => 'Hotelbeds']]);
 });
 
 test('a channel can be given a connection, and it cannot change while a property uses it', function () {

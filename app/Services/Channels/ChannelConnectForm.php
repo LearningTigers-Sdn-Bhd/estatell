@@ -41,7 +41,7 @@ class ChannelConnectForm
                 placeholder: $copy['placeholder'],
                 options: array_values($param['options'] ?? []),
                 default: is_bool($default) || is_int($default) || is_string($default) ? $default : null,
-                required: ChannelHotelId::isKey($name) || ($param['type'] ?? null) === 'password',
+                required: ChannelHotelId::isKey($name) || ($param['type'] ?? null) === 'password' || (ChannelContractSettings::isUsedBy($adapterCode) && in_array($name, ChannelContractSettings::LOGIN, true)),
                 hiddenWhenField: $rule['influence_field'] ?? null,
                 hiddenWhenValue: $rule === null ? null : ($rule['when'] ?? null),
             );

@@ -24,12 +24,24 @@ class ChannelConnectionChecker
             return new ChannelConnectionCheck(ChannelActionResult::failed(__(':channel is not offered by the Channel Manager yet. Connect it in the Channel Manager by hand.', ['channel' => $ota->name])));
         }
 
+        $usesContract = ChannelContractSettings::isUsedBy($ota->channex_code);
+        $checks = $usesContract ? __('the login and the contract') : __('the hotel ID');
         $driver = $this->drivers->forProvider(ChannelProvider::Channex);
 
         try {
             $adapter = $driver->adapter($ota->channex_code);
             $settings = $this->mapper->settings($adapter, $input);
             $secrets = $this->mapper->secretNames($adapter);
+
+            if ($usesContract) {
+                $contract = ChannelContractSettings::from($input);
+
+                if ($contract === null) {
+                    return new ChannelConnectionCheck(ChannelActionResult::failed(__('Choose a :channel contract first.', ['channel' => $ota->name])));
+                }
+
+                $settings = [...$settings, ...$contract];
+            }
 
             if (ChannelHotelId::from($settings) === null) {
                 return new ChannelConnectionCheck(ChannelActionResult::failed(__('Enter the :channel hotel ID first.', ['channel' => $ota->name])));
@@ -45,11 +57,11 @@ class ChannelConnectionChecker
         } catch (ChannexRetryLater) {
             return new ChannelConnectionCheck(ChannelActionResult::failedForNow(__('The Channel Manager is busy or not reachable. Try again in a minute.')));
         } catch (ChannexRequestFailed) {
-            return new ChannelConnectionCheck(ChannelActionResult::failed(__('The Channel Manager refused the :channel settings. Check the hotel ID, then test again.', ['channel' => $ota->name])));
+            return new ChannelConnectionCheck(ChannelActionResult::failed(__('The Channel Manager refused the :channel settings. Check :checks, then test again.', ['channel' => $ota->name, 'checks' => $checks])));
         }
 
         if (! $test['success']) {
-            return new ChannelConnectionCheck(ChannelActionResult::failed(__(':channel refused the connection. Choose our channel manager as the provider in the extranet, check the hotel ID, then test again.', ['channel' => $ota->name])));
+            return new ChannelConnectionCheck(ChannelActionResult::failed(__(':channel refused the connection. Choose our channel manager as the provider in the extranet, check :checks, then test again.', ['channel' => $ota->name, 'checks' => $checks])));
         }
 
         return new ChannelConnectionCheck(ChannelActionResult::ok(__(':channel sees the Channel Manager as the provider for hotel :hotel.', ['channel' => $ota->name, 'hotel' => ChannelHotelId::from($settings)])), $settings, $secrets);

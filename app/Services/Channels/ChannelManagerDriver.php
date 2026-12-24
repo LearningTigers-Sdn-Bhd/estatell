@@ -123,6 +123,18 @@ interface ChannelManagerDriver
     public function testConnection(string $adapterCode, array $settings): array;
 
     /**
+     * The hotels an OTA login can use, each with its `contracts`. For an OTA that connects by contract (Hotelbeds), this
+     * comes before the test. It needs no property and saves nothing. `hotels` follow Channex: `id`, `title`, `contracts`.
+     *
+     * @param  array<string, mixed>  $settings
+     * @return array{hotels: list<array<string, mixed>>}
+     *
+     * @throws ChannexRetryLater when the provider cannot take it now
+     * @throws ChannexRequestFailed when the provider refuses it
+     */
+    public function connectionDetails(string $adapterCode, array $settings): array;
+
+    /**
      * The OTA rooms and rates a connection can map to, read from the OTA with the connection settings. It needs no
      * channel at the provider. The shape follows Channex: `pricing_type` and `rooms`, each with its `rates`.
      *

@@ -52,11 +52,14 @@ export function ManagerMappings({
                                     <TableCell>{mapping.roomType}</TableCell>
                                     <TableCell>{mapping.ratePlan}</TableCell>
                                     <TableCell className="tabular-nums">
-                                        {mapping.occupancy}
+                                        {mapping.otaRateCode === ''
+                                            ? '—'
+                                            : mapping.occupancy}
                                     </TableCell>
                                     <TableCell className="tabular-nums">
-                                        {mapping.otaRoomCode} /{' '}
-                                        {mapping.otaRateCode}
+                                        {mapping.otaRateCode === ''
+                                            ? mapping.otaRoomCode
+                                            : `${mapping.otaRoomCode} / ${mapping.otaRateCode}`}
                                     </TableCell>
                                 </TableRow>
                             ))}

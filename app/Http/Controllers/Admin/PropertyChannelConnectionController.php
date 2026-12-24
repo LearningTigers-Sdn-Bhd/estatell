@@ -10,9 +10,11 @@ use App\Actions\Channels\PauseChannel;
 use App\Actions\Channels\SaveChannelMapping;
 use App\Actions\Channels\SetChannelUnmappedRatePlan;
 use App\Data\Channels\ChannelConnectPageData;
+use App\Data\Channels\ChannelContractData;
 use App\Data\Channels\ChannelMapPageData;
 use App\Enums\ChannelProvider;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Admin\ReadChannelContractsRequest;
 use App\Http\Requests\Admin\SaveChannelMappingRequest;
 use App\Http\Requests\Admin\SetChannelUnmappedRatePlanRequest;
 use App\Http\Requests\Admin\StoreChannelConnectionRequest;
@@ -23,6 +25,7 @@ use App\Models\Property;
 use App\Services\Channels\ChannelActionResult;
 use App\Services\Channels\ChannelConnectForm;
 use App\Services\Channels\ChannelConnectionChecker;
+use App\Services\Channels\ChannelContractLoader;
 use App\Services\Channels\ChannelDriverManager;
 use App\Services\Channels\ChannelMappingRows;
 use App\Services\Channels\ChannelOtaCatalogueLoader;
@@ -70,6 +73,20 @@ class PropertyChannelConnectionController extends Controller
         return Inertia::render('admin/properties/channels/connect', [
             'property' => ['code' => $property->code, 'name' => $property->name],
             'connect' => ChannelConnectPageData::forProperty($property, $otaChannel, $channelConnectForm->fields($otaChannel->channex_code, $adapter), $credential, $propertyOwners->firstFor($property)),
+        ]);
+    }
+
+    /**
+     * The contracts an OTA login can use, for an OTA that connects by contract. Nothing is saved.
+     */
+    public function contracts(ReadChannelContractsRequest $request, Property $property, OtaChannel $otaChannel, ChannelContractLoader $channelContractLoader): JsonResponse
+    {
+        $list = $channelContractLoader($otaChannel, $request->username(), $request->password());
+
+        return response()->json([
+            'ok' => $list->result->ok,
+            'message' => $list->result->message,
+            'contracts' => array_map(ChannelContractData::fromContract(...), $list->contracts),
         ]);
     }
 

@@ -9,7 +9,8 @@ use Illuminate\Support\Facades\Cache;
 
 /**
  * The OTAs the Connect and Map pages can connect: those the channel manager maps by room, rate and guests, and that
- * know the hotel by an ID. OTAs connected in another way (Airbnb's sign-in, Google, car hire) are left out.
+ * know the hotel by an ID, plus those that connect by contract (Hotelbeds), which the channel manager supports but leaves
+ * out of its list. OTAs connected in another way (Airbnb's sign-in, Google, car hire) are left out.
  */
 class ChannelAdapterCatalogue
 {
@@ -26,11 +27,23 @@ class ChannelAdapterCatalogue
      */
     public function options(): array
     {
-        return Cache::remember('channel-adapters', self::KEEP_SECONDS, $this->read(...)) ?? [];
+        $options = Cache::remember('channel-adapters', self::KEEP_SECONDS, $this->read(...)) ?? [];
+
+        if ($options === []) {
+            return [];
+        }
+
+        foreach (array_diff(ChannelContractSettings::ADAPTERS, array_column($options, 'value')) as $code) {
+            $options[] = ['value' => $code, 'label' => $code];
+        }
+
+        usort($options, fn (array $a, array $b): int => strcasecmp($a['label'], $b['label']));
+
+        return $options;
     }
 
     /**
-     * Null when the channel manager cannot be read or lists nothing, so the next call tries again.
+     * In the order of the channel manager. Null when it cannot be read or lists nothing, so the next call tries again.
      *
      * @return list<array{value: string, label: string}>|null
      */
@@ -46,7 +59,6 @@ class ChannelAdapterCatalogue
             fn (array $adapter): array => ['value' => (string) $adapter['code'], 'label' => (string) ($adapter['title'] ?? $adapter['code'])],
             array_values(array_filter($adapters, $this->isSupported(...))),
         );
-        usort($options, fn (array $a, array $b): int => strcasecmp($a['label'], $b['label']));
 
         return $options === [] ? null : $options;
     }
