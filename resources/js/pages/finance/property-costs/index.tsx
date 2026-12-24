@@ -28,6 +28,7 @@ type Props = CostOptions & {
     rooms: App.Data.OwnerStatements.OwnerStatementRoomOptionData[];
     currency: App.Data.Property.CurrencyData | null;
     canManage: boolean;
+    canManageCategories: boolean;
     month: string | null;
     months: EnumOption[];
     currentMonth: string;
@@ -39,6 +40,7 @@ export default function PropertyCostsIndex({
     rooms,
     currency,
     canManage,
+    canManageCategories,
     month,
     months,
     currentMonth,
@@ -122,6 +124,7 @@ export default function PropertyCostsIndex({
             )}
             {overlay?.kind === 'edit' && (
                 <PropertyCostForm
+                    canManageCategories={canManageCategories}
                     cost={overlay.cost}
                     rooms={rooms}
                     options={options}

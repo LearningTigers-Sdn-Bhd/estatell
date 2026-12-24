@@ -26,8 +26,13 @@ import {
 import { Spinner } from '@/components/ui/spinner';
 import { bulk } from '@/routes/rates/calendar';
 import { save as bulkSave } from '@/routes/rates/calendar/bulk';
-import { canSaveRange, nightsIn, rangePayload } from './rate-range';
-import type { RangePlan, RateRange } from './rate-range';
+import {
+    canSaveRange,
+    fixedPriceReason,
+    nightsIn,
+    rangePayload,
+} from './rate-range';
+import type { RangePage, RangePlan, RateRange } from './rate-range';
 import {
     emptyRestrictionChoices,
     restrictionsProblem,
@@ -42,7 +47,7 @@ const MAX_DAYS = 731;
 /**
  * Change the prices and restrictions of one room type over a date range, for one or more of its rate plans, and save
  * at once through `rates.calendar.bulk.save`. The Timeline opens it from its rate row: a click picks one night, a
- * drag picks several. See docs/18-front-desk/07-timeline-editing.md#rate-editing.
+ * drag picks several. The rate calendar opens it from a drag. See docs/18-front-desk/07-timeline-editing.md#rate-editing.
  */
 export function RateRangeSheet({
     target,
@@ -51,6 +56,7 @@ export function RateRangeSheet({
     today,
     currency,
     reload,
+    back,
     onChannelManager = false,
     onClose,
 }: {
@@ -62,6 +68,7 @@ export function RateRangeSheet({
     currency: App.Data.Property.CurrencyData | null;
     /** The props to reload after a save. */
     reload: string[];
+    back: RangePage;
     /** The property is on a channel manager, so a saved rate also goes to the OTAs. */
     onChannelManager?: boolean;
     onClose: () => void;
@@ -86,6 +93,7 @@ export function RateRangeSheet({
                         today={today}
                         currency={currency}
                         reload={reload}
+                        back={back}
                         onChannelManager={onChannelManager}
                         onSaved={onClose}
                     />
@@ -101,6 +109,7 @@ function RangeForm({
     today,
     currency,
     reload,
+    back,
     onChannelManager,
     onSaved,
 }: {
@@ -109,6 +118,7 @@ function RangeForm({
     today: string;
     currency: App.Data.Property.CurrencyData | null;
     reload: string[];
+    back: RangePage;
     onChannelManager: boolean;
     onSaved: () => void;
 }) {
@@ -131,6 +141,7 @@ function RangeForm({
         plans,
         prices,
         restrictions,
+        back,
     });
     const problem = restrictionsProblem(restrictions);
     const nights = nightsIn(from, to);
@@ -192,8 +203,8 @@ function RangeForm({
                         items={plans.map((plan) => ({
                             value: String(plan.id),
                             label: plan.name,
-                            description: plan.derived
-                                ? `Follows ${plan.followsName ?? 'another plan'}, restrictions only`
+                            description: fixedPriceReason(plan)
+                                ? `${fixedPriceReason(plan)}, restrictions only`
                                 : undefined,
                         }))}
                         value={planIds.map(String)}
@@ -223,13 +234,13 @@ function RangeForm({
                                 <MoneyInput
                                     id={`rate-range-price-${plan.id}`}
                                     value={
-                                        plan.derived
+                                        fixedPriceReason(plan)
                                             ? ''
                                             : (prices[plan.id] ?? '')
                                     }
                                     currency={currency}
                                     placeholder={plan.firstPrice ?? undefined}
-                                    disabled={plan.derived}
+                                    disabled={fixedPriceReason(plan) !== null}
                                     onChange={(amount) =>
                                         setPrices((current) => ({
                                             ...current,
@@ -237,11 +248,10 @@ function RangeForm({
                                         }))
                                     }
                                 />
-                                {plan.derived && (
+                                {fixedPriceReason(plan) && (
                                     <FieldDescription>
-                                        Follows{' '}
-                                        {plan.followsName ?? 'another plan'}.
-                                        Restrictions only.
+                                        {fixedPriceReason(plan)}. Restrictions
+                                        only.
                                     </FieldDescription>
                                 )}
                             </Field>

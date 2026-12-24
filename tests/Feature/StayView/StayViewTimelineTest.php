@@ -104,8 +104,8 @@ test('the rate row lists the nightly plans in order and leaves out package and d
             ->where('rates.0.ratePlanName', 'Walk-in')
             ->where('rates.0.derived', false)
             ->where('rates.0.roomTypeName', 'Deluxe')
-            ->where('rates.0.days.0', ['date' => '2026-10-14', 'amount' => '240.00', 'closed' => false])
-            ->where('rates.0.days.1', ['date' => '2026-10-15', 'amount' => '280.00', 'closed' => true])
+            ->where('rates.0.days.0', ['date' => '2026-10-14', 'amount' => '240.00', 'closed' => false, 'dynamicAmount' => null])
+            ->where('rates.0.days.1', ['date' => '2026-10-15', 'amount' => '280.00', 'closed' => true, 'dynamicAmount' => null])
             ->where('rates.1.ratePlanName', 'Corporate'));
 });
 

@@ -105,7 +105,7 @@ export function SettingsSelect({
     onValueChange,
 }: {
     name: string;
-    label: string;
+    label: ReactNode;
     value: string;
     options: EnumOption[];
     /** Called with the picked value, for a field that changes another field. The select stays uncontrolled. */

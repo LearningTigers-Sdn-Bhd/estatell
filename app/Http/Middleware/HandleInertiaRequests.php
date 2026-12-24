@@ -15,6 +15,8 @@ use App\Enums\PropertyStatus;
 use App\Enums\ThemePackage;
 use App\Features\AiAssistant;
 use App\Features\ChannelManager;
+use App\Features\DynamicRates;
+use App\Features\MarketCalendar;
 use App\Features\MykadReader;
 use App\Models\CompanyUser;
 use App\Models\Property;
@@ -126,6 +128,8 @@ class HandleInertiaRequests extends Middleware
             'showChatHandovers' => fn () => in_array(true, $this->chatInbox($request), true),
             'chatInbox' => fn () => $this->chatInbox($request),
             'mykadReaderOn' => fn () => $this->mykadReaderOn($request),
+            'marketCalendarOn' => fn () => $this->marketCalendarOn($request),
+            'dynamicRatesOn' => fn () => $this->dynamicRatesOn($request),
             ...($this->isOnboardingPage($request) ? ['onboarding' => fn () => $this->onboardingProgress($request)] : []),
         ];
     }
@@ -160,6 +164,28 @@ class HandleInertiaRequests extends Middleware
         $property = $request->route('property');
 
         return $property instanceof Property && Feature::for($property)->active(MykadReader::class);
+    }
+
+    /**
+     * Whether the rates pages show the Holidays and events tab: on a property page with the MarketCalendar feature on.
+     * See docs/08-rates/05-market-calendar.md#feature-flag.
+     */
+    private function marketCalendarOn(Request $request): bool
+    {
+        $property = $request->route('property');
+
+        return $property instanceof Property && Feature::for($property)->active(MarketCalendar::class);
+    }
+
+    /**
+     * Whether the rates pages show the Dynamic rates tab: on a property page with the DynamicRates feature on.
+     * See docs/08-rates/06-dynamic-rates.md#feature-flag.
+     */
+    private function dynamicRatesOn(Request $request): bool
+    {
+        $property = $request->route('property');
+
+        return $property instanceof Property && Feature::for($property)->active(DynamicRates::class);
     }
 
     /**

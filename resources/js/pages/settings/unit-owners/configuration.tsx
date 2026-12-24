@@ -1,96 +1,157 @@
 import { Head, router } from '@inertiajs/react';
-import { Eye } from 'lucide-react';
-import { useState } from 'react';
+import { Eye, ReceiptText } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { AutoSaveStatus } from '@/components/pms/auto-save-status';
 import type { EnumOption } from '@/components/pms/enum-select';
 import { PageHeader } from '@/components/pms/page-header';
 import { PanelHeading } from '@/components/pms/panel-heading';
-import { TabLinks } from '@/components/pms/tab-links';
-import { StatementSettingsCard } from '@/components/pms/unit-owners/statement-settings-card';
+import { CostCategories } from '@/components/pms/unit-owners/cost-categories';
+import { StatementExample } from '@/components/pms/unit-owners/statement-example';
+import { StatementSettingsFields } from '@/components/pms/unit-owners/statement-settings-fields';
+import type { SaveSetting } from '@/components/pms/unit-owners/statement-settings-fields';
+import { Workspace } from '@/components/pms/workspace';
 import {
-    ownerTabs,
-    ownerBreadcrumbs,
-} from '@/components/pms/unit-owners/owner-tabs';
+    Field,
+    FieldContent,
+    FieldDescription,
+    FieldLabel,
+} from '@/components/ui/field';
+import { Separator } from '@/components/ui/separator';
 import { Switch } from '@/components/ui/switch';
-import { Spinner } from '@/components/ui/spinner';
+import { configuration } from '@/routes/settings/unit-owners';
 import { update as updateAmounts } from '@/routes/settings/unit-owners/amounts';
 
+/**
+ * Owners › Configuration. The statement and portal settings and the cost categories, with an example split in the right rail. Every
+ * setting saves by itself.
+ */
 export default function Configuration({
     showAmounts,
     settings,
     revenueBases,
+    costCategories,
+    builtInCostCategories,
+    currency,
 }: {
     showAmounts: boolean;
     settings: App.Data.OwnerStatements.StatementSettingsData;
     revenueBases: EnumOption[];
+    costCategories: App.Data.OwnerStatements.CostCategoryRowData[];
+    builtInCostCategories: EnumOption[];
+    currency: App.Data.Property.CurrencyData | null;
 }) {
     const [pendingAmounts, setPendingAmounts] = useState<boolean | null>(null);
+    const [pendingSaves, setPendingSaves] = useState(0);
+    const saves = useRef(Promise.resolve());
+
+    const save: SaveSetting = (url, data, { onError, onFinish }) => {
+        setPendingSaves((count) => count + 1);
+        // A blur and the next click can save together. Refresh settings in write order.
+        saves.current = saves.current.then(
+            () =>
+                new Promise<void>((resolve) => {
+                    router.put(url, data, {
+                        async: true,
+                        only: ['settings', 'showAmounts'],
+                        preserveScroll: true,
+                        onError,
+                        onFinish: () => {
+                            setPendingSaves((count) => count - 1);
+                            onFinish();
+                            resolve();
+                        },
+                    });
+                }),
+        );
+    };
+
     function saveAmounts(visible: boolean) {
         setPendingAmounts(visible);
-        router.put(
+        save(
             updateAmounts.url(),
             { show_amounts: visible },
-            {
-                only: ['showAmounts'],
-                preserveScroll: true,
-                onFinish: () => setPendingAmounts(null),
-            },
+            { onFinish: () => setPendingAmounts(null) },
         );
     }
 
     return (
-        <div className="flex flex-1 flex-col gap-4 p-4">
+        <>
             <Head title="Unit owner configuration" />
-            <PageHeader
-                title="Unit owners"
-                description="Manage unit ownership, portal access and statement settings."
-            />
-            <TabLinks
-                tabs={ownerTabs()}
-                activeTab="configuration"
-                className="gap-5"
-                panelWidth="full"
-                panelClassName="max-w-3xl"
-            >
-                <div className="grid gap-4">
-                    <section className="grid min-w-0 gap-3 rounded-xl border bg-card p-1.5">
-                        <PanelHeading icon={Eye} title="Owner portal" />
-                        <div className="mx-2 mb-2 flex items-center gap-4 rounded-lg bg-muted/40 px-3 py-3">
-                            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                                <label
-                                    htmlFor="unit-owner-show-amounts"
-                                    className="text-sm font-medium"
+            <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto p-4 lg:overflow-hidden">
+                <PageHeader
+                    title="Unit owner configuration"
+                    description="How statements split the revenue, and what owners see in their portal."
+                />
+                <Workspace
+                    asideLabel="How it splits"
+                    asideWidth="wide"
+                    aside={
+                        <StatementExample
+                            settings={settings}
+                            currency={currency}
+                        />
+                    }
+                >
+                    <div className="flex flex-col gap-6 pb-6">
+                        <section className="flex flex-col gap-5">
+                            <PanelHeading
+                                icon={ReceiptText}
+                                title="Owner statements"
+                                description="How the monthly statement is worked out."
+                                actions={
+                                    <AutoSaveStatus saving={pendingSaves > 0} />
+                                }
+                            />
+                            <StatementSettingsFields
+                                settings={settings}
+                                revenueBases={revenueBases}
+                                save={save}
+                            />
+                        </section>
+                        <Separator />
+                        <CostCategories
+                            categories={costCategories}
+                            builtIn={builtInCostCategories}
+                        />
+                        <Separator />
+                        <section className="flex flex-col gap-5">
+                            <PanelHeading
+                                icon={Eye}
+                                title="Owner portal"
+                                description="What owners see when they sign in."
+                            />
+                            <div className="px-2">
+                                <Field
+                                    orientation="horizontal"
+                                    className="rounded-xl border p-3"
                                 >
-                                    Show room amounts to unit owners
-                                </label>
-                                <p
-                                    id="unit-owner-amounts-description"
-                                    className="text-sm text-muted-foreground"
-                                >
-                                    Room revenue before tax and fees. Not a
-                                    payout.
-                                </p>
+                                    <FieldContent>
+                                        <FieldLabel htmlFor="unit-owner-show-amounts">
+                                            Show room amounts to unit owners
+                                        </FieldLabel>
+                                        <FieldDescription id="unit-owner-amounts-description">
+                                            Room revenue before tax and fees.
+                                            Not a payout.
+                                        </FieldDescription>
+                                    </FieldContent>
+                                    <Switch
+                                        id="unit-owner-show-amounts"
+                                        aria-describedby="unit-owner-amounts-description"
+                                        checked={pendingAmounts ?? showAmounts}
+                                        disabled={pendingAmounts !== null}
+                                        onCheckedChange={saveAmounts}
+                                    />
+                                </Field>
                             </div>
-                            <div className="flex items-center gap-2">
-                                {pendingAmounts !== null && (
-                                    <Spinner aria-label="Saving amounts visibility" />
-                                )}
-                                <Switch
-                                    id="unit-owner-show-amounts"
-                                    aria-describedby="unit-owner-amounts-description"
-                                    checked={pendingAmounts ?? showAmounts}
-                                    disabled={pendingAmounts !== null}
-                                    onCheckedChange={saveAmounts}
-                                />
-                            </div>
-                        </div>
-                    </section>
-                    <StatementSettingsCard
-                        settings={settings}
-                        revenueBases={revenueBases}
-                    />
-                </div>
-            </TabLinks>
-        </div>
+                        </section>
+                    </div>
+                </Workspace>
+            </div>
+        </>
     );
 }
-Configuration.layout = { breadcrumbs: ownerBreadcrumbs('configuration') };
+
+Configuration.layout = {
+    variant: 'fixed',
+    breadcrumbs: [{ title: 'Configuration', href: configuration() }],
+};

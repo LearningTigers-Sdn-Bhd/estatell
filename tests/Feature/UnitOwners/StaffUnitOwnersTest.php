@@ -9,7 +9,7 @@ use App\Features\UnitOwners;
 use App\Models\BusinessDate;
 use App\Models\UnitOwner;
 use App\Models\User;
-use App\Navigation\SettingsNavigation;
+use App\Navigation\UnitOwnersNavigation;
 use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Pennant\Feature;
 use Spatie\Activitylog\Models\Activity;
@@ -108,21 +108,19 @@ test('the amounts switch defaults off and saves to the property settings', funct
 test('staff routes and navigation require permission and the feature', function () {
     Feature::for($this->property)->activate(DoorLocks::class);
     $this->get($this->url)->assertOk();
-    $nav = fn (User $user) => array_map(
-        fn ($item) => $item->title,
-        app(SettingsNavigation::class)->groups($this->property, $user)[0]->items,
-    );
-    expect($nav($this->staff))->toBe(['Details', 'Unit owners']);
+    $nav = fn (User $user): array => collect(app(UnitOwnersNavigation::class)->groups($this->property, $user))
+        ->flatMap(fn ($group) => $group->items)->pluck('title')->all();
+    expect($nav($this->staff))->toContain('Unit owners', 'Configuration');
 
     $withoutPermission = User::factory()->for($this->property)->withPermissions([PermissionEnum::RoomsView])->create();
     $this->actingAs($withoutPermission)->get($this->url)->assertForbidden();
     $this->post($this->url, unitOwnerPayload(['name' => 'Maple Suites']))->assertForbidden();
-    expect($nav($withoutPermission))->not->toContain('Unit owners');
+    expect($nav($withoutPermission))->toBe([]);
 
     Feature::for($this->property)->deactivate(UnitOwners::class);
     $this->actingAs($this->staff)->get($this->url)->assertNotFound();
     $this->put("$this->url/amounts", ['show_amounts' => true])->assertNotFound();
-    expect($nav($this->staff))->not->toContain('Unit owners');
+    expect($nav($this->staff))->toBe([]);
 });
 
 test('another property and its unit owner ids return 404', function () {

@@ -6,7 +6,10 @@ import { EmptyState } from '@/components/pms/empty-state';
 import type { DateGridHandle } from '@/components/pms/grid/date-grid';
 import { FullScreenButton } from '@/components/pms/grid/full-screen-button';
 import { HidingToolbar } from '@/components/pms/grid/hiding-toolbar';
-import { planOptions } from '@/components/pms/rate-calendar/calendar-model';
+import {
+    planOptions,
+    rangePlansOf,
+} from '@/components/pms/rate-calendar/calendar-model';
 import type { CalendarFilters } from '@/components/pms/rate-calendar/calendar-model';
 import {
     buildPendingPayload,
@@ -18,10 +21,12 @@ import { PendingChangesBar } from '@/components/pms/rate-calendar/pending-change
 import { RateCalendarGrid } from '@/components/pms/rate-calendar/rate-calendar-grid';
 import { RateCalendarToolbar } from '@/components/pms/rate-calendar/rate-calendar-toolbar';
 import { RateTabs, rateTabs } from '@/components/pms/rate-calendar/rate-tabs';
+import type { RateFeatures } from '@/components/pms/rate-calendar/rate-tabs';
 import { withTabCrumb } from '@/components/pms/tab-links';
 import { RatesEndingAlert } from '@/components/pms/rate-calendar/rates-ending-alert';
+import { RateRangeSheet } from '@/components/pms/rate-plans/rate-range-sheet';
+import type { RateRange } from '@/components/pms/rate-plans/rate-range-sheet';
 import { useFullScreen } from '@/hooks/use-full-screen';
-import { useScreenSize } from '@/hooks/use-screen-size';
 import { cn } from '@/lib/utils';
 import { calendar as calendarRoute } from '@/routes/rates';
 import { bulk, changes } from '@/routes/rates/calendar';
@@ -36,6 +41,7 @@ export default function RateCalendar({
     weekendDays,
     canManage,
     canManageInclusions,
+    ratesReachChannels,
 }: {
     calendar: App.Data.Rates.RateCalendarData;
     currency: App.Data.Property.CurrencyData;
@@ -43,7 +49,13 @@ export default function RateCalendar({
     weekendDays: number[];
     canManage: boolean;
     canManageInclusions: boolean;
+    /** The property is on a channel manager, so a saved rate also goes to the OTAs. */
+    ratesReachChannels: boolean;
 }) {
+    const [picked, setPicked] = useState<RateRange | null>(null);
+    const pickedRoomType = calendar.roomTypes.find(
+        (roomType) => roomType.id === picked?.roomTypeId,
+    );
     const gridRef = useRef<DateGridHandle>(null);
     const [filters, setFilters] = useState<CalendarFilters>({
         roomTypeId: '',
@@ -56,7 +68,6 @@ export default function RateCalendar({
     const [confirmDiscard, setConfirmDiscard] = useState(false);
     const [leaveUrl, setLeaveUrl] = useState<string | null>(null);
     const [fullScreen, setFullScreen] = useFullScreen();
-    const screen = useScreenSize();
     const pendingCount = useRef(0);
 
     pendingCount.current = pending.size;
@@ -160,9 +171,6 @@ export default function RateCalendar({
                                     <RatesEndingAlert
                                         ending={calendar.ending}
                                         canManage={canManage}
-                                        folded={
-                                            fullScreen || screen !== 'desktop'
-                                        }
                                     />
                                 )}
                                 <RateCalendarToolbar
@@ -182,6 +190,7 @@ export default function RateCalendar({
                                     )}
                                     filters={filters}
                                     onFiltersChange={setFilters}
+                                    canManage={canManage}
                                     fullScreenButton={
                                         <FullScreenButton
                                             fullScreen={fullScreen}
@@ -196,6 +205,7 @@ export default function RateCalendar({
                             gridRef={gridRef}
                             roomTypes={calendar.roomTypes}
                             dates={calendar.dates}
+                            marketDates={calendar.marketDates}
                             today={today}
                             weekendDays={weekendDays}
                             filters={filters}
@@ -208,6 +218,20 @@ export default function RateCalendar({
                                     stagePending(current, change),
                                 )
                             }
+                            onPickRange={setPicked}
+                        />
+                        <RateRangeSheet
+                            target={picked}
+                            roomTypeName={pickedRoomType?.name ?? ''}
+                            plansFor={(from) =>
+                                rangePlansOf(pickedRoomType, from)
+                            }
+                            today={today}
+                            currency={currency}
+                            reload={['calendar']}
+                            back="calendar"
+                            onChannelManager={ratesReachChannels}
+                            onClose={() => setPicked(null)}
                         />
                         <PendingChangesBar
                             count={pending.size}
@@ -244,13 +268,11 @@ export default function RateCalendar({
     );
 }
 
-RateCalendar.layout = (props: { canManage: boolean }) => ({
+RateCalendar.layout = (props: RateFeatures & { canManage: boolean }) => ({
     variant: 'fixed' as const,
-    breadcrumbs: props.canManage
-        ? withTabCrumb(
-              [{ title: 'Rate calendar', href: calendarRoute() }],
-              rateTabs(calendarRoute(), bulk()),
-              'calendar',
-          )
-        : [{ title: 'Rate calendar', href: calendarRoute() }],
+    breadcrumbs: withTabCrumb(
+        [{ title: 'Rate calendar', href: calendarRoute() }],
+        rateTabs(calendarRoute(), bulk(), props.canManage, props),
+        'calendar',
+    ),
 });

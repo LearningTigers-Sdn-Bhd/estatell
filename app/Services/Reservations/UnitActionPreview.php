@@ -859,6 +859,7 @@ class UnitActionPreview
             $unit->adults,
             $this->childAges($unit),
             1,
+            reservationId: $unit->reservation_id,
         ));
 
         if ($quote->isRefused()) {
@@ -994,6 +995,7 @@ class UnitActionPreview
                 $unit->adults,
                 $this->childAges($unit),
                 1,
+                reservationId: $unit->reservation_id,
             ));
 
             if ($quote->isRefused()) {

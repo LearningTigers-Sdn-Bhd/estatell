@@ -2,6 +2,7 @@
 
 namespace App\Services\Rates;
 
+use App\Data\Rates\MarketDateData;
 use App\Data\Rates\RateCalendarAvailabilityData;
 use App\Data\Rates\RateCalendarCellData;
 use App\Data\Rates\RateCalendarData;
@@ -11,6 +12,9 @@ use App\Data\Rates\RateCalendarRoomTypeData;
 use App\Data\Rates\RatePlanSavedPricesData;
 use App\Enums\PricingBasis;
 use App\Enums\Weekday;
+use App\Features\MarketCalendar;
+use App\Models\DynamicRateSetting;
+use App\Models\MarketDate;
 use App\Models\PackagePrice;
 use App\Models\Property;
 use App\Models\Rate;
@@ -22,10 +26,12 @@ use Brick\Money\Money;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Collection;
+use Laravel\Pennant\Feature;
 
 /**
  * Builds the rate calendar for a date range: a group per room type, a row per plan that sells it, and a cell per date
- * that has a price or a restriction. A derived plan shows its parent's price after the derivation. It reads only.
+ * that has a price or a restriction. A derived plan shows its parent's price after the derivation. A cell also has the
+ * price after `DynamicRates` when the occupancy changes it. It reads only.
  */
 class RateCalendarService
 {
@@ -33,6 +39,7 @@ class RateCalendarService
         private DerivedRateResolver $resolver,
         private RatesEndingCheck $ratesEndingCheck,
         private AvailabilityService $availabilityService,
+        private DynamicRates $dynamicRates,
     ) {}
 
     public function forRange(Property $property, CarbonInterface $from, CarbonInterface $to, CarbonInterface $today, string $currency): RateCalendarData
@@ -53,12 +60,13 @@ class RateCalendarService
             dates: $this->datesOf($start, $end),
             roomTypes: array_values($groups->all()),
             ending: $this->ending($plans, $roomTypes, $today),
+            marketDates: $this->marketDates($property, $start, $end),
         );
     }
 
     /**
      * The saved prices of one plan, even an archived one: a group for each active room type it sells, holding only
-     * that plan. A derived plan reads its parent's rates, so they are loaded too.
+     * that plan. A derived plan reads its parent's rates, so they are loaded too. Dynamic rates are left out.
      */
     public function forPlan(Property $property, RatePlan $ratePlan, CarbonInterface $from, CarbonInterface $to, string $currency): RatePlanSavedPricesData
     {
@@ -125,6 +133,8 @@ class RateCalendarService
             ->get()
             ->groupBy(fn (PackagePrice $price): string => $price->rate_plan_id.'-'.$price->room_type_id);
 
+        $dynamic = $only === null ? $this->dynamicRates->active($property) : null;
+        $occupancy = $dynamic === null ? [] : $this->dynamicRates->occupancy($roomTypes, $start, $end);
         $rows = [];
 
         foreach ($roomTypes as $roomType) {
@@ -132,7 +142,7 @@ class RateCalendarService
                 ->filter(fn (RatePlan $plan): bool => $plan->roomTypes->contains('id', $roomType->id))
                 ->map(fn (RatePlan $plan): RateCalendarPlanData => RateCalendarPlanData::fromModel(
                     $plan,
-                    $this->cells($plan, $roomType, $rates, $packagePrices, $start, $end, $currency),
+                    $this->cells($plan, $roomType, $rates, $packagePrices, $start, $end, $currency, $dynamic, $occupancy[$roomType->id] ?? []),
                 ))
                 ->all());
         }
@@ -156,9 +166,10 @@ class RateCalendarService
     /**
      * @param  \Illuminate\Support\Collection<string, Collection<int, Rate>>  $rates  Keyed by `{plan id}-{room type id}`.
      * @param  \Illuminate\Support\Collection<string, Collection<int, PackagePrice>>  $packagePrices  Keyed the same way.
+     * @param  array<string, int>  $occupancy  Percent by date of the room type, while `$dynamic` is set.
      * @return list<RateCalendarCellData>
      */
-    private function cells(RatePlan $plan, RoomType $roomType, \Illuminate\Support\Collection $rates, \Illuminate\Support\Collection $packagePrices, CarbonInterface $start, CarbonInterface $end, string $currency): array
+    private function cells(RatePlan $plan, RoomType $roomType, \Illuminate\Support\Collection $rates, \Illuminate\Support\Collection $packagePrices, CarbonInterface $start, CarbonInterface $end, string $currency, ?DynamicRateSetting $dynamic, array $occupancy): array
     {
         $own = $rates->get($plan->id.'-'.$roomType->id, new Collection);
 
@@ -170,8 +181,12 @@ class RateCalendarService
             return $this->packageCells($plan, $own, $packagePrices->get(($plan->parent_rate_plan_id ?? $plan->id).'-'.$roomType->id, new Collection), $start, $end, $currency);
         }
 
+        $dynamicAmount = $dynamic !== null && $this->dynamicRates->covers($dynamic, $plan->parent ?? $plan, $roomType->id)
+            ? fn (Rate $rate): ?string => $this->dynamicAmount($dynamic, $plan, $rate, $occupancy[$rate->date->toDateString()] ?? 0, $currency)
+            : fn (Rate $rate): ?string => null;
+
         if ($plan->parent_rate_plan_id === null) {
-            return array_values($own->map(fn (Rate $rate): RateCalendarCellData => RateCalendarCellData::fromRate($rate, $rate->amount))->all());
+            return array_values($own->map(fn (Rate $rate): RateCalendarCellData => RateCalendarCellData::fromRate($rate, $rate->amount, $dynamicAmount($rate)))->all());
         }
 
         $cells = [];
@@ -181,13 +196,14 @@ class RateCalendarService
                 $cells[$parentRate->date->toDateString()] = RateCalendarCellData::priceOnly(
                     $parentRate->date->toDateString(),
                     $this->derivedAmount($plan, $parentRate->date, $parentRate->amount, $currency),
+                    $dynamicAmount($parentRate),
                 );
             }
         }
 
         foreach ($own as $rate) {
             $date = $rate->date->toDateString();
-            $cells[$date] = RateCalendarCellData::fromRate($rate, ($cells[$date] ?? null)?->amount);
+            $cells[$date] = RateCalendarCellData::fromRate($rate, ($cells[$date] ?? null)?->amount, ($cells[$date] ?? null)?->dynamicAmount);
         }
 
         ksort($cells);
@@ -238,6 +254,45 @@ class RateCalendarService
         $night = NightPrice::of($date, Money::of($amount, $currency), $zero, $zero);
 
         return (string) $this->resolver->resolve($night, $plan, 1)->total()->getAmount();
+    }
+
+    /**
+     * The price of a date after its occupancy tier and holiday, from the rate of the plan or of the plan it follows. Null when the
+     * date has no price or nothing changes it.
+     */
+    private function dynamicAmount(DynamicRateSetting $dynamic, RatePlan $plan, Rate $rate, int $occupancy, string $currency): ?string
+    {
+        $percent = $rate->amount === null ? null : $this->dynamicRates->percent($dynamic, $occupancy, $rate->date);
+
+        if ($percent === null) {
+            return null;
+        }
+
+        $zero = Money::zero($currency);
+        $night = $this->resolver->percent(NightPrice::of($rate->date, Money::of($rate->amount, $currency), $zero, $zero), $percent);
+
+        return (string) $this->resolver->resolve($night, $plan, 1)->total()->getAmount();
+    }
+
+    /**
+     * The holidays and events in the range. None while the property's MarketCalendar feature is off.
+     *
+     * @return list<MarketDateData>
+     */
+    private function marketDates(Property $property, CarbonInterface $start, CarbonInterface $end): array
+    {
+        if (! Feature::for($property)->active(MarketCalendar::class)) {
+            return [];
+        }
+
+        return array_values(MarketDate::query()
+            ->overlapping($start, $end)
+            ->shownTo($property)
+            ->with(['calendar', 'states'])
+            ->orderBy('starts_on')->orderBy('name')->orderBy('id')
+            ->get()
+            ->map(fn (MarketDate $date): MarketDateData => MarketDateData::fromModel($date))
+            ->all());
     }
 
     /**

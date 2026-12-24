@@ -13,6 +13,7 @@ enum NavigationContext: string
     case FrontDesk = 'front-desk';
     case Products = 'products';
     case Pos = 'pos';
+    case UnitOwners = 'unit-owners';
     case Finance = 'finance';
     case Reports = 'reports';
     case ActivityLog = 'activity-log';
@@ -25,6 +26,7 @@ enum NavigationContext: string
         return match ($this) {
             self::FrontDesk => __('Front desk'),
             self::Pos => __('POS'),
+            self::UnitOwners => __('Owners'),
             self::Finance => __('Finance'),
             self::Products => __('Products'),
             self::Reports => __('Reports'),
@@ -43,6 +45,7 @@ enum NavigationContext: string
         return match ($this) {
             self::FrontDesk => 'concierge-bell',
             self::Pos => 'utensils',
+            self::UnitOwners => 'key-round',
             self::Finance => 'wallet',
             self::Products => 'package',
             self::Reports => 'chart-column',
@@ -79,6 +82,11 @@ enum NavigationContext: string
                 'settings.pos-outlets.*',
                 'settings.pos-api-clients.*',
                 'settings.pos.*',
+            ],
+            self::UnitOwners => [
+                'settings.unit-owners.*',
+                'finance.owner-statements.*',
+                'finance.property-costs.*',
             ],
             self::Finance => [
                 'finance.*',

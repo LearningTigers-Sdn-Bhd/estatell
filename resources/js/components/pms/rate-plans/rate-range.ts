@@ -25,15 +25,20 @@ export type RangePlan = {
     name: string;
     derived: boolean;
     followsName: string | null;
+    /** A package. Its price is for the whole stay and is set in Settings, so only restrictions change here. */
+    isPackage?: boolean;
     /** The price on the first night of the range, for the placeholder. Null when it has none or is not loaded. */
     firstPrice: string | null;
 };
+
+/** The page the sheet opened on. The save goes back to it. */
+export type RangePage = 'timeline' | 'calendar';
 
 /** The request of `rates.calendar.bulk.save` for one room type. */
 export type RangePayload = {
     from: string;
     to: string;
-    back: 'timeline';
+    back: RangePage;
     plans: {
         rate_plan_id: number;
         room_types: {
@@ -64,12 +69,23 @@ export function rangePlans(
         }));
 }
 
-/** The price typed for a plan that can take one, trimmed. A derived plan never sends a price. */
+/** Why a plan cannot take a price here, or null when it can. */
+export function fixedPriceReason(plan: RangePlan): string | null {
+    if (plan.derived) {
+        return `Follows ${plan.followsName ?? 'another plan'}`;
+    }
+
+    return plan.isPackage ? 'Package price is set in Settings' : null;
+}
+
+/** The price typed for a plan that can take one, trimmed. A derived or package plan never sends a price. */
 function priceOf(
     plan: RangePlan | undefined,
     prices: Record<number, string>,
 ): string {
-    return plan && !plan.derived ? (prices[plan.id] ?? '').trim() : '';
+    return plan && fixedPriceReason(plan) === null
+        ? (prices[plan.id] ?? '').trim()
+        : '';
 }
 
 /**
@@ -82,19 +98,21 @@ export function rangePayload({
     plans,
     prices,
     restrictions,
+    back,
 }: {
     range: RateRange;
     planIds: number[];
     plans: RangePlan[];
     prices: Record<number, string>;
     restrictions: RestrictionChoices;
+    back: RangePage;
 }): RangePayload {
     const restrictionsChange = hasRestrictionChanges(restrictions);
 
     return {
         from: range.from,
         to: range.to,
-        back: 'timeline',
+        back,
         plans: planIds
             .map((id) => {
                 const amount = priceOf(

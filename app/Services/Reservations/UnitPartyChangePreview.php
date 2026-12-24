@@ -100,7 +100,7 @@ class UnitPartyChangePreview
 
         // A package's nights beyond the package (Extend) are on another plan: they are quoted on it, run by run.
         foreach ($package === null ? [] : $this->extraRuns($unit, $nights) as $run) {
-            $quote = $this->rateQuoteService->quote(new RateQuoteRequest($run['plan'], $unit->roomType, $run['from'], $run['to'], $adults, $childAges));
+            $quote = $this->rateQuoteService->quote(new RateQuoteRequest($run['plan'], $unit->roomType, $run['from'], $run['to'], $adults, $childAges, reservationId: $unit->reservation_id));
 
             if ($quote->isRefused()) {
                 return UnitPartyPlan::refused((string) $quote->refusal);
@@ -119,6 +119,7 @@ class UnitPartyChangePreview
                 $unit->departure_date,
                 $adults,
                 $childAges,
+                reservationId: $unit->reservation_id,
             ));
 
             if ($quote->isRefused()) {

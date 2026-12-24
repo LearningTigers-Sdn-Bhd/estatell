@@ -241,8 +241,10 @@ export function formatAmount(amount: string | null): string {
         return '';
     }
 
-    return Number(amount).toLocaleString('en-US', {
-        minimumFractionDigits: 0,
+    const value = Number(amount);
+
+    return value.toLocaleString('en-US', {
+        minimumFractionDigits: Number.isInteger(value) ? 0 : 2,
         maximumFractionDigits: 2,
     });
 }
@@ -390,4 +392,79 @@ export function occupancyOn(roomTypes: RoomType[], date: string): OccupancyDay {
         units,
         percent: units === 0 ? 0 : Math.round((sold / units) * 100),
     };
+}
+
+export type MarketSegment = {
+    /** Every holiday and event on its days, in the order they are shown. The first one is on the row. */
+    dates: App.Data.Rates.MarketDateData[];
+    /** The index of its first day in the range, and how many days of the range it covers. */
+    start: number;
+    span: number;
+    /** How many of its dates are not shown anywhere in the range. */
+    hidden: number;
+};
+
+/**
+ * Puts the holidays and events on one row. A day shows its shortest date, a public holiday first, so the holiday
+ * interrupts the school break it falls in, and the break goes on after it.
+ */
+export function layoutMarketDates(
+    marketDates: App.Data.Rates.MarketDateData[],
+    dates: string[],
+): MarketSegment[] {
+    const length = (marketDate: App.Data.Rates.MarketDateData) =>
+        Date.parse(marketDate.endsOn) - Date.parse(marketDate.startsOn);
+    const isPublic = (marketDate: App.Data.Rates.MarketDateData) =>
+        marketDate.source === 'malaysia_public_holidays';
+    const shortestFirst = [...marketDates].sort(
+        (a, b) =>
+            length(a) - length(b) || Number(isPublic(b)) - Number(isPublic(a)),
+    );
+    const segments: Omit<MarketSegment, 'hidden'>[] = [];
+
+    dates.forEach((date, index) => {
+        const here = shortestFirst.filter(
+            (item) => item.startsOn <= date && item.endsOn >= date,
+        );
+
+        if (here.length === 0) {
+            return;
+        }
+
+        const last = segments.at(-1);
+
+        if (last?.dates[0] === here[0] && last.start + last.span === index) {
+            last.span++;
+            last.dates = shortestFirst.filter(
+                (item) => last.dates.includes(item) || here.includes(item),
+            );
+        } else {
+            segments.push({ dates: here, start: index, span: 1 });
+        }
+    });
+
+    const shown = new Set(segments.map((segment) => segment.dates[0]));
+
+    return segments.map((segment) => ({
+        ...segment,
+        hidden: segment.dates.filter((item) => !shown.has(item)).length,
+    }));
+}
+
+/**
+ * The plans the range sheet lists for a room type, with their saved price on the first night. A Day use plan is priced
+ * by the hour and edited on its own.
+ */
+export function rangePlansOf(roomType: RoomType | undefined, from: string) {
+    return (roomType?.plans ?? [])
+        .filter((plan) => plan.pricingBasis !== 'day_use')
+        .map((plan) => ({
+            id: plan.id,
+            name: plan.name,
+            derived: plan.derived,
+            followsName: plan.followsName,
+            isPackage: plan.pricingBasis === 'package',
+            firstPrice:
+                plan.cells.find((cell) => cell.date === from)?.amount ?? null,
+        }));
 }

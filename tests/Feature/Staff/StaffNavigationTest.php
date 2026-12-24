@@ -1,8 +1,10 @@
 <?php
 
+use App\Enums\PermissionEnum;
 use App\Features\AiAssistant;
 use App\Features\Facilities;
 use App\Features\Transportation;
+use App\Features\UnitOwners;
 use App\Models\BusinessDate;
 use App\Models\Property;
 use App\Models\PropertySetting;
@@ -199,3 +201,45 @@ test('pages keep their settings routes but open in their new context', function 
     'agent payments' => ['settings.agent-payments.edit', 'finance', 'Agent payments'],
     'booking sources' => ['settings.booking-sources.index', 'settings', 'Booking sources'],
 ]);
+
+test('the owners area holds every unit owner page and opens for their routes', function (string $routeName, string $title) {
+    $staff = User::factory()->owner()->create();
+    PropertySetting::factory()->for($staff->property)->create();
+    BusinessDate::factory()->create(['property_id' => $staff->property_id, 'date' => '2026-10-14']);
+    Feature::for($staff->property)->activate(UnitOwners::class);
+
+    $this->actingAs($staff)
+        ->get(route($routeName, $staff->property->code))
+        ->assertOk()
+        ->assertInertia(function (Assert $page) use ($title) {
+            $contexts = collect($page->toArray()['props']['navigation']['contexts']);
+            $items = collect($contexts->firstWhere('key', 'unit-owners')['groups'])->flatMap(fn (array $group): array => $group['items']);
+
+            expect($page->toArray()['props']['navigation']['active'])->toBe('unit-owners')
+                ->and($contexts->pluck('key')->all())->toBe(['front-desk', 'products', 'unit-owners', 'finance', 'reports', 'activity-log', 'settings'])
+                ->and($items->pluck('title')->all())->toBe(['Unit owners', 'Statements', 'Property costs', 'Configuration'])
+                ->and($items->where('active', true)->pluck('title')->all())->toBe([$title])
+                ->and(navGroup($page, 'finance', 'Unit owners'))->toBeNull()
+                ->and(navItem($page, 'settings', 'Unit owners'))->toBeNull();
+        });
+})->with([
+    'owners' => ['settings.unit-owners.index', 'Unit owners'],
+    'statements' => ['finance.owner-statements.index', 'Statements'],
+    'property costs' => ['finance.property-costs.index', 'Property costs'],
+    'configuration' => ['settings.unit-owners.configuration', 'Configuration'],
+]);
+
+test('staff who only view owner statements get the owners area without the setup pages', function () {
+    $property = Property::factory()->create();
+    Feature::for($property)->activate(UnitOwners::class);
+    $staff = User::factory()->for($property)->withPermissions([PermissionEnum::OwnerStatementsView])->create();
+
+    $this->actingAs($staff)
+        ->get(route('account.profile.edit'))
+        ->assertInertia(function (Assert $page) use ($property) {
+            $area = collect($page->toArray()['props']['navigation']['contexts'])->firstWhere('key', 'unit-owners');
+
+            expect($area['href'])->toBe("/p/{$property->code}/finance/owner-statements")
+                ->and(collect($area['groups'])->flatMap(fn (array $group): array => $group['items'])->pluck('title')->all())->toBe(['Statements', 'Property costs']);
+        });
+});

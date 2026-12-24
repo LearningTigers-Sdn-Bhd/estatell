@@ -17,6 +17,7 @@ use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\EInvoiceGuideController;
 use App\Http\Controllers\Admin\MailEventController;
 use App\Http\Controllers\Admin\MailTeamPauseController;
+use App\Http\Controllers\Admin\MarketCalendarController;
 use App\Http\Controllers\Admin\NearbyPlaceController;
 use App\Http\Controllers\Admin\OtaChannelController;
 use App\Http\Controllers\Admin\OwnerSetupLinkController;
@@ -173,6 +174,16 @@ Route::middleware(['auth', 'can:admin'])->prefix('admin')->name('admin.')->group
     Route::put('amenities/categories/order', [AmenityCategoryController::class, 'reorder'])->middleware('support.2fa')->name('amenities.categories.reorder');
     Route::put('amenities/categories/{amenityCategory}', [AmenityCategoryController::class, 'update'])->whereNumber('amenityCategory')->middleware('support.2fa')->name('amenities.categories.update');
     Route::delete('amenities/categories/{amenityCategory}', [AmenityCategoryController::class, 'destroy'])->whereNumber('amenityCategory')->middleware('support.2fa')->name('amenities.categories.destroy');
+
+    Route::get('market-calendar', [MarketCalendarController::class, 'index'])->name('market-calendar.index');
+    Route::get('market-calendar/history', [MarketCalendarController::class, 'history'])->name('market-calendar.history');
+    Route::post('market-calendar/sync', [MarketCalendarController::class, 'sync'])->middleware('support.2fa')->name('market-calendar.sync');
+    Route::post('market-calendar/calendars', [MarketCalendarController::class, 'storeCalendar'])->middleware('support.2fa')->name('market-calendar.calendars.store');
+    Route::put('market-calendar/calendars/{marketCalendar}', [MarketCalendarController::class, 'updateCalendar'])->whereNumber('marketCalendar')->middleware('support.2fa')->name('market-calendar.calendars.update');
+    Route::delete('market-calendar/calendars/{marketCalendar}', [MarketCalendarController::class, 'destroyCalendar'])->whereNumber('marketCalendar')->middleware('support.2fa')->name('market-calendar.calendars.destroy');
+    Route::post('market-calendar/dates', [MarketCalendarController::class, 'storeDate'])->middleware('support.2fa')->name('market-calendar.dates.store');
+    Route::put('market-calendar/dates/{marketDate}', [MarketCalendarController::class, 'updateDate'])->whereNumber('marketDate')->middleware('support.2fa')->name('market-calendar.dates.update');
+    Route::delete('market-calendar/dates/{marketDate}', [MarketCalendarController::class, 'destroyDate'])->whereNumber('marketDate')->middleware('support.2fa')->name('market-calendar.dates.destroy');
 
     Route::get('nearby-places', [NearbyPlaceController::class, 'index'])->name('nearby-places.index');
     Route::post('nearby-places', [NearbyPlaceController::class, 'store'])->middleware('support.2fa')->name('nearby-places.store');

@@ -9,14 +9,14 @@ use App\Models\SiteTemplate;
 use Illuminate\Database\Seeder;
 
 /**
- * The first two templates of the microsite repo, as Draft. An admin marks them Available once their code is deployed.
+ * The first templates of the microsite repo, as Draft. An admin marks them Available once their code is deployed.
  * Running it again leaves existing templates alone.
  */
 class SiteTemplateSeeder extends Seeder
 {
     public function run(SyncSiteTemplateSlots $syncSlots): void
     {
-        foreach (['island-resort' => 'Island resort', 'city-hotel' => 'City hotel'] as $key => $name) {
+        foreach (['island-resort' => 'Island resort', 'city-hotel' => 'City hotel', 'default' => 'Default'] as $key => $name) {
             if (SiteTemplate::query()->where('key', $key)->exists()) {
                 continue;
             }
@@ -29,7 +29,10 @@ class SiteTemplateSeeder extends Seeder
                 'allows_main_color' => true,
             ]);
 
-            $syncSlots($template, [
+            $syncSlots($template, $key === 'default' ? [
+                ['key' => 'logo', 'label' => 'Logo', 'required' => false],
+                ['key' => 'icon', 'label' => 'Icon', 'required' => false],
+            ] : [
                 ['key' => 'hero', 'label' => 'Hero image', 'required' => true],
                 ['key' => 'logo', 'label' => 'Logo', 'required' => false],
                 ['key' => 'about', 'label' => 'About image', 'required' => $key === 'island-resort'],

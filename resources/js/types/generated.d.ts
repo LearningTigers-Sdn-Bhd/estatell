@@ -4053,6 +4053,11 @@ migrationWindowDays: number,
 };
 }
 namespace OwnerStatements {
+export type CostCategoryRowData = {
+id: number,
+name: string,
+costs: number,
+};
 export type MonthOptionData = {
 value: string,
 label: string,
@@ -4174,7 +4179,7 @@ nights: number,
 revenue: string,
 costs: {
 name: string,
-category: App.Enums.PropertyCostCategory,
+category: string,
 amount: string,
 }[],
 costsTotal: string,
@@ -4192,7 +4197,7 @@ nights: number,
 revenue: string,
 costs: {
 name: string,
-category: App.Enums.PropertyCostCategory,
+category: string,
 amount: string,
 }[],
 costsTotal: string,
@@ -4246,7 +4251,7 @@ amount: string,
 export type PropertyCostRowData = {
 id: number,
 name: string,
-category: App.Enums.PropertyCostCategory,
+category: string,
 amount: string,
 recurrence: App.Enums.CostRecurrence,
 startsOn: string,
@@ -4279,10 +4284,21 @@ roomId: number,
 number: string,
 amount: string,
 };
+export type StatementExampleData = {
+roomRevenue: string,
+sourceName: string | null,
+commissionPercent: string,
+commission: string,
+costs: string,
+net: string,
+ownerAmount: string,
+operatorAmount: string,
+};
 export type StatementSettingsData = {
 revenueBase: App.Enums.OwnerRevenueBase,
 defaultSharePercent: string,
 otaSources: App.Data.OwnerStatements.OtaCommissionRowData[],
+example: App.Data.OwnerStatements.StatementExampleData,
 };
 }
 namespace Packages {
@@ -4541,13 +4557,22 @@ export type AdminContactEnquiryRowData = {
 id: number,
 receivedAt: string,
 hotelName: string,
-location: string,
+location: string | null,
 name: string,
 email: string,
 phone: string,
 roomCount: number,
-message: string,
+message: string | null,
 status: App.Data.Shared.BadgeData,
+source: App.Data.Shared.BadgeData,
+department: string | null,
+jobTitle: string | null,
+propertyType: string | null,
+locationCount: number | null,
+country: string | null,
+timeline: string | null,
+currentSystem: string | null,
+interests: string[],
 };
 export type AdminDashboardMonthData = {
 month: string,
@@ -5664,6 +5689,88 @@ isoWeekdays: number[],
 };
 }
 namespace Rates {
+export type DynamicRateCalendarData = {
+id: number,
+name: string,
+dates: App.Data.Rates.DynamicRateDateData[],
+};
+export type DynamicRateChoiceData = {
+id: number,
+label: string,
+};
+export type DynamicRateDateData = {
+id: number,
+name: string,
+startsOn: string,
+endsOn: string,
+};
+export type DynamicRateHolidayData = {
+calendarId: number,
+dateId: number | null,
+percent: string,
+};
+export type DynamicRateNightData = {
+date: string,
+occupancy: Record<number, number>,
+};
+export type DynamicRatePricesData = {
+ratePlanId: number,
+roomTypeId: number,
+label: string,
+amounts: Record<string, string>,
+};
+export type DynamicRateTierData = {
+occupancyFrom: number,
+percent: string,
+};
+export type DynamicRatesData = {
+enabled: boolean,
+tiers: App.Data.Rates.DynamicRateTierData[],
+holidays: App.Data.Rates.DynamicRateHolidayData[],
+ratePlanIds: number[],
+roomTypeIds: number[],
+};
+export type MarketCalendarData = {
+id: number,
+name: string,
+synced: boolean,
+remindsHotels: boolean,
+syncedAt: string | null,
+datesCount: number,
+ownedByProperty: boolean,
+takesDates: boolean,
+shown: boolean,
+deletable: boolean,
+};
+export type MarketDateData = {
+id: number,
+calendarId: number,
+calendar: string,
+source: App.Enums.HolidaySource | null,
+name: string,
+startsOn: string,
+endsOn: string,
+city: string | null,
+mayChange: boolean,
+states: string[],
+ownedByProperty: boolean,
+};
+export type MarketHistoryRowData = {
+id: number,
+createdAt: string,
+causerName: string,
+causerEmail: string | null,
+property: string | null,
+propertyCode: string | null,
+action: string,
+isCalendar: boolean,
+name: string,
+details: {
+label: string,
+from: string | null,
+to: string,
+}[],
+};
 export type NewRatePlanRoomTypeData = {
 id: number,
 name: string,
@@ -5729,6 +5836,7 @@ stopSell: boolean,
 occupancy: App.Data.Rates.RateCalendarOccupancyData[],
 arrivalNotAllowed: boolean,
 hours: App.Data.Rates.RateCalendarHourData[],
+dynamicAmount: string | null,
 };
 export type RateCalendarData = {
 from: string,
@@ -5736,6 +5844,7 @@ to: string,
 dates: string[],
 roomTypes: App.Data.Rates.RateCalendarRoomTypeData[],
 ending: App.Data.Rates.RateCalendarEndingData[],
+marketDates: App.Data.Rates.MarketDateData[],
 };
 export type RateCalendarEndingData = {
 ratePlanId: number,
@@ -8273,6 +8382,7 @@ export type DateRateData = {
 date: string,
 amount: string | null,
 closed: boolean,
+dynamicAmount: string | null,
 };
 export type DayUseData = {
 unitId: number,
@@ -8822,7 +8932,12 @@ export type ConciergeStep = 'identity' | 'card' | 'payment' | 'check_in' | 'key'
 export type ConfirmationLetterBlock = 'recipient' | 'stay_dates' | 'check_in_out_times' | 'rooms' | 'main_guest' | 'rate_plan' | 'inclusions' | 'external_reference' | 'itinerary' | 'total_price' | 'deposit_paid' | 'balance_due' | 'cancellation_policy' | 'payment_details';
 export type ConfirmationLetterSection = 'recipient' | 'booking' | 'footer';
 export type ConfirmationLetterTitle = 'confirmation_letter' | 'booking_confirmation' | 'reservation_confirmation';
+export type ContactEnquiryDepartment = 'management' | 'operations' | 'front_office' | 'sales_marketing' | 'finance' | 'it' | 'other';
+export type ContactEnquiryInterest = 'pms' | 'channel_manager' | 'website_design' | 'payment_gateway' | 'smart_locks' | 'self_check_in_kiosk' | 'self_check_in_system' | 'operations_consulting';
+export type ContactEnquiryPropertyType = 'homestay' | 'apartment' | 'villa' | 'guesthouse' | 'serviced_apartment' | 'hotel' | 'resort' | 'hostel' | 'other';
+export type ContactEnquirySource = 'estatell' | 'noddinggate';
 export type ContactEnquiryStatus = 'new' | 'contacted' | 'closed';
+export type ContactEnquiryTimeline = 'asap' | 'one_to_three_months' | 'three_to_six_months' | 'later' | 'exploring';
 export type ContentScoreBand = 'excellent' | 'good' | 'needs_attention' | 'at_risk';
 export type CostAllocation = 'equally' | 'by_nights';
 export type CostRecurrence = 'once' | 'monthly';
@@ -8870,6 +8985,7 @@ export type GuestRequestRefusal = 'invalid_transition' | 'stay_not_in_house' | '
 export type GuestRequestSource = 'in_person' | 'phone' | 'message' | 'concierge';
 export type GuestRequestStatus = 'open' | 'in_progress' | 'resolved' | 'cancelled';
 export type GuestRequestType = 'housekeeping' | 'maintenance' | 'complaint' | 'other' | 'refund';
+export type HolidaySource = 'malaysia_public_holidays' | 'malaysia_school_holidays';
 export type HousekeepingBulkAction = 'assign' | 'mark_clean' | 'mark_inspected' | 'set_priority' | 'clear_priority' | 'add_remark' | 'needs_maintenance';
 export type HousekeepingReason = 'departed' | 'stay_over';
 export type HousekeepingRefusal = 'out_of_service' | 'invalid_transition' | 'cleaning_in_progress' | 'cleaning_not_started';
@@ -8898,12 +9014,12 @@ export type ManualRowType = 'charge' | 'payment' | 'refund';
 export type MealType = 'breakfast' | 'lunch' | 'dinner' | 'other';
 export type MediaDisk = 'local' | 'r2';
 export type MissedArrivalPolicy = 'mark_no_show' | 'keep_as_late_arrival';
-export type NavigationContext = 'front-desk' | 'products' | 'pos' | 'finance' | 'reports' | 'activity-log' | 'settings' | 'group-front-desk' | 'group-reports';
+export type NavigationContext = 'front-desk' | 'products' | 'pos' | 'unit-owners' | 'finance' | 'reports' | 'activity-log' | 'settings' | 'group-front-desk' | 'group-reports';
 export type NearbyPlaceStatus = 'pending' | 'approved' | 'rejected';
 export type NotificationChannel = 'mail' | 'database';
 export type NotificationFeature = 'night_audit' | 'channel_manager' | 'booking_website' | 'company_portal' | 'guest_requests' | 'self_check_in' | 'housekeeping' | 'ai_assistant' | 'pos' | 'finance' | 'door_locks' | 'account_and_setup';
 export type NotificationInboxTab = 'all' | 'unread' | 'archived';
-export type NotificationType = 'night_audit_completed' | 'night_audit_exceptions' | 'night_audit_failed' | 'channel_booking_received' | 'channel_booking_cancelled' | 'channel_removal_blocked' | 'channel_booking_not_matched' | 'channel_guest_message' | 'channel_cancellation_not_applied' | 'online_booking_received' | 'online_booking_cancelled' | 'online_refund_needs_attention' | 'portal_booking_created' | 'portal_booking_cancelled' | 'portal_cancellation_requested' | 'payment_slip_received' | 'guest_request_received' | 'guest_request_assigned' | 'check_out_requested' | 'refund_requested' | 'self_checked_in' | 'walk_in_booked' | 'room_assigned' | 'room_needs_maintenance' | 'registration_card_link' | 'ai_thread_escalated' | 'ai_cap_nearly_reached' | 'ai_key_failing' | 'einvoice_rejected' | 'accounting_sync_failed' | 'door_key_failed' | 'onboarding_reminder' | 'go_live_approved' | 'go_live_rejected' | 'support_access_used' | 'dorm_strategy_changed' | 'nearby_place_removed' | 'email_health_warning';
+export type NotificationType = 'night_audit_completed' | 'night_audit_exceptions' | 'night_audit_failed' | 'channel_booking_received' | 'channel_booking_cancelled' | 'channel_removal_blocked' | 'channel_booking_not_matched' | 'channel_guest_message' | 'channel_cancellation_not_applied' | 'online_booking_received' | 'online_booking_cancelled' | 'online_refund_needs_attention' | 'portal_booking_created' | 'portal_booking_cancelled' | 'portal_cancellation_requested' | 'payment_slip_received' | 'guest_request_received' | 'guest_request_assigned' | 'check_out_requested' | 'refund_requested' | 'self_checked_in' | 'walk_in_booked' | 'room_assigned' | 'room_needs_maintenance' | 'registration_card_link' | 'ai_thread_escalated' | 'ai_cap_nearly_reached' | 'ai_key_failing' | 'einvoice_rejected' | 'accounting_sync_failed' | 'door_key_failed' | 'onboarding_reminder' | 'go_live_approved' | 'go_live_rejected' | 'support_access_used' | 'dorm_strategy_changed' | 'nearby_place_removed' | 'email_health_warning' | 'local_event_coming';
 export type OccupancyPosition = 'top' | 'bottom';
 export type OldFolioMode = 'one_amount' | 'copy_line_by_line';
 export type OldFolioRowKind = 'room' | 'charge' | 'tax' | 'payment';
@@ -8944,7 +9060,7 @@ export type PdfTableStyle = 'minimal' | 'lined' | 'shaded';
 export type PerformancePreset = '7d' | '30d' | 'month' | 'last-month' | '12m';
 export type PermissionEnum = 'front-desk.view' | 'front-desk.check-in' | 'front-desk.check-out' | 'front-desk.check-in-without-card' | 'front-desk.waive-fees' | 'front-desk.undo-check-in' | 'front-desk.undo-check-out' | 'registration-card.sign' | 'registration-card.send-link' | 'registration-card.void' | 'reservations.view' | 'reservations.manage' | 'reservations.change-price' | 'events.view' | 'events.manage' | 'facilities.book' | 'rates.view' | 'rates.manage' | 'rates.override-restrictions' | 'channel.view' | 'channel.reply' | 'guests.view' | 'guests.manage' | 'guests.blacklist' | 'guests.view-documents' | 'guests.merge' | 'guests.anonymize' | 'guest-requests.view' | 'guest-requests.manage' | 'guest-requests.resolve' | 'ai-chats.close' | 'folio.post-charge' | 'folio.reverse' | 'folio.transfer' | 'folio.discount' | 'folio.discount-open' | 'folio.close' | 'folio.reopen' | 'folio.print-voucher' | 'folio.manual' | 'folio.view-manual-entries' | 'folio.waive-tax' | 'payment.record' | 'payment.refund' | 'payment.refund-other-method' | 'rooms.view' | 'rooms.manage' | 'rooms.block' | 'housekeeping.view' | 'housekeeping.update' | 'housekeeping.inspect' | 'housekeeping.edit-times' | 'night-audit.run' | 'night-audit.force' | 'night-audit.receive-report' | 'reports.view' | 'company.view' | 'company.manage' | 'company.credit-override' | 'city-ledger.invoice' | 'city-ledger.credit-note' | 'city-ledger.payment' | 'city-ledger.allocate' | 'einvoice.view' | 'einvoice.manage' | 'payouts.view' | 'owner_statements.view' | 'owner_statements.manage' | 'pos.view' | 'pos.manage' | 'pos.resolve' | 'meals.redeem' | 'pos.sell' | 'pos.shift' | 'pos.void' | 'pos.discount' | 'pos.refund' | 'pos.kds' | 'pos.menu' | 'pos.inventory' | 'pos.hardware' | 'pos.reports' | 'settings.manage' | 'notification.manage' | 'registration-card.manage-terms' | 'booking-website.manage' | 'booking-website.publish' | 'booking-website.api' | 'booking-website.payment-mode' | 'staff.view' | 'staff.manage' | 'roles.manage';
 export type PlaceDistanceKind = 'walk' | 'road' | 'straight_line';
-export type PlatformFeature = 'channel-manager' | 'transportation' | 'accounting-integration' | 'door-locks' | 'e-invoicing' | 'kiosks' | 'booking-engine' | 'concierge' | 'bed-room-types' | 'pos' | 'facilities' | 'ai-assistant' | 'unit-owners' | 'mykad-reader';
+export type PlatformFeature = 'channel-manager' | 'transportation' | 'accounting-integration' | 'door-locks' | 'e-invoicing' | 'kiosks' | 'booking-engine' | 'concierge' | 'bed-room-types' | 'pos' | 'facilities' | 'ai-assistant' | 'unit-owners' | 'mykad-reader' | 'market-calendar' | 'dynamic-rates';
 export type PolicyChargeMode = 'free' | 'fixed_amount' | 'percentage';
 export type PolicyRateBasis = 'booked_rate' | 'current_rate';
 export type PolicyScope = 'first_night' | 'whole_stay' | 'unused_nights' | 'one_charge' | 'nightly';

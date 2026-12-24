@@ -1,4 +1,5 @@
-import { Ban, Info, Link2 } from 'lucide-react';
+import { usePage } from '@inertiajs/react';
+import { Ban, Info, Link2, TrendingUp } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
     Popover,
@@ -9,7 +10,14 @@ import {
 /**
  * An icon button that opens what the markers in a rate calendar cell mean.
  */
-export function RateCalendarLegend() {
+export function RateCalendarLegend({
+    canManage = false,
+}: {
+    /** Whether prices can be changed on this page. */
+    canManage?: boolean;
+}) {
+    const { dynamicRatesOn } = usePage().props;
+
     return (
         <Popover>
             <PopoverTrigger
@@ -73,7 +81,21 @@ export function RateCalendarLegend() {
                         </span>
                         Price follows the parent plan
                     </li>
+                    {dynamicRatesOn && (
+                        <li className="flex items-center gap-2">
+                            <span aria-hidden className="flex w-10">
+                                <TrendingUp className="size-4 text-info" />
+                            </span>
+                            Dynamic rate: changed by occupancy or a holiday
+                        </li>
+                    )}
                 </ul>
+                {canManage && (
+                    <p className="border-t pt-3 text-sm text-muted-foreground">
+                        Click a price to change one night. Drag over prices to
+                        change several nights and plans.
+                    </p>
+                )}
             </PopoverContent>
         </Popover>
     );

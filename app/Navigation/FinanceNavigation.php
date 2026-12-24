@@ -8,7 +8,6 @@ use App\Enums\PermissionEnum;
 use App\Features\AccountingIntegration;
 use App\Features\EInvoicing;
 use App\Features\Pos;
-use App\Features\UnitOwners;
 use App\Models\Property;
 use App\Models\User;
 use App\Services\Commissions\PropertyPayouts;
@@ -79,21 +78,6 @@ class FinanceNavigation
             ) : null,
         ]));
 
-        $ownerStatements = Feature::for($property)->active(UnitOwners::class) && $user->can(PermissionEnum::OwnerStatementsView->value) ? [
-            new NavItemData(
-                title: __('Owner statements'),
-                href: route('finance.owner-statements.index', ['property' => $property->code], absolute: false),
-                icon: 'file-text',
-                active: request()->routeIs('finance.owner-statements.*'),
-            ),
-            new NavItemData(
-                title: __('Property costs'),
-                href: route('finance.property-costs.index', ['property' => $property->code], absolute: false),
-                icon: 'receipt',
-                active: request()->routeIs('finance.property-costs.*'),
-            ),
-        ] : [];
-
         $managesSettings = $user->can(PermissionEnum::SettingsManage->value);
         $setup = array_values(array_filter([
             $managesSettings ? new NavItemData(
@@ -126,7 +110,6 @@ class FinanceNavigation
             new NavGroupData(label: __('City ledger'), items: $cityLedger),
             new NavGroupData(label: __('POS'), items: $pos),
             new NavGroupData(label: __('E-invoicing'), items: $eInvoices),
-            new NavGroupData(label: __('Unit owners'), items: $ownerStatements),
             new NavGroupData(label: __('Estatell'), items: $this->showsPayouts($property, $user) ? [
                 new NavItemData(
                     title: __('Payouts'),

@@ -15,7 +15,8 @@ use Brick\Math\RoundingMode;
 final class StatementBreakdown
 {
     /**
-     * Costs of all units added up by category: the usual categories always, the rest only when they have an amount.
+     * Costs of all units added up by category: the usual categories always, the rest only when they have an
+     * amount, then the property's own categories, with Other last.
      *
      * @param  list<SnapshotLine>  $lines
      * @return list<array{category: string, label: string, amount: string}>
@@ -35,9 +36,18 @@ final class StatementBreakdown
             if ($category->onEveryStatement() || $amount->isGreaterThan(0)) {
                 $rows[] = ['category' => $category->value, 'label' => $category->label(), 'amount' => (string) $amount->toScale(2)];
             }
+            unset($sums[$category->value]);
         }
 
-        return $rows;
+        ksort($sums, SORT_STRING);
+        foreach ($sums as $name => $amount) {
+            // PHP turns a numeric name such as "2027" into an integer key.
+            $rows[] = ['category' => (string) $name, 'label' => (string) $name, 'amount' => (string) $amount->toScale(2)];
+        }
+
+        $isOther = fn (array $row): bool => $row['category'] === PropertyCostCategory::Other->value;
+
+        return [...array_values(array_filter($rows, fn (array $row): bool => ! $isOther($row))), ...array_values(array_filter($rows, $isOther))];
     }
 
     /**

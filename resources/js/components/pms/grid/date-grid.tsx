@@ -55,7 +55,15 @@ type Props<Row extends GridRow> = {
     /** A row that stays under the date header while the rows scroll: the label, then a cell for each date. */
     renderPinnedLabel?: () => ReactNode;
     renderPinnedCell?: (column: DateColumn) => ReactNode;
+    /** A layer over the cells of the pinned row, for bars that cover several dates. Works like `renderRowOverlay`. */
+    renderPinnedOverlay?: (layout: {
+        labelWidth: number;
+        columnWidth: number;
+        /** Where a sticky name stops: after the label column when it stays in view. */
+        stickyLeft: number;
+    }) => ReactNode;
     pinnedHeight?: number;
+    pinnedSurface?: 'header' | 'cell';
     /**
      * A layer drawn over the cells of a plain row, for a bar that covers several dates. A bar starting in column `i`
      * is `left: labelWidth + i * columnWidth` wide `n * columnWidth`. The layer lets clicks through, so a bar sets
@@ -120,7 +128,9 @@ export function DateGrid<Row extends GridRow>({
     footerHeight = 44,
     renderPinnedLabel,
     renderPinnedCell,
+    renderPinnedOverlay,
     pinnedHeight = 64,
+    pinnedSurface = 'header',
     renderRowOverlay,
     stickyGroups = false,
     'aria-label': ariaLabel,
@@ -247,8 +257,11 @@ export function DateGrid<Row extends GridRow>({
     const narrow = columnWidth < 64;
     const rowsHeight = rowVirtualizer.getTotalSize();
     const hasFooter = renderFooterCell !== undefined;
-    const hasPinned = renderPinnedCell !== undefined;
+    const hasPinned =
+        renderPinnedCell !== undefined || renderPinnedOverlay !== undefined;
     const pinnedOffset = hasPinned ? pinnedHeight : 0;
+    const pinnedBackground =
+        pinnedSurface === 'cell' ? 'bg-grid-surface' : 'bg-grid-header';
     const virtualColumns = columnVirtualizer.getVirtualItems();
 
     const rowTop = useMemo(() => {
@@ -453,7 +466,10 @@ export function DateGrid<Row extends GridRow>({
                 {hasPinned && (
                     <div
                         role="row"
-                        className="sticky z-20 shrink-0 border-b border-grid-line bg-grid-header"
+                        className={cn(
+                            'sticky z-20 shrink-0 border-b border-grid-line',
+                            pinnedBackground,
+                        )}
                         style={{
                             top: headerHeight,
                             width: totalWidth,
@@ -463,7 +479,8 @@ export function DateGrid<Row extends GridRow>({
                         <div
                             role="rowheader"
                             className={cn(
-                                'sticky z-10 flex h-full items-center border-r border-grid-line bg-grid-header px-3',
+                                'sticky z-10 flex h-full items-center border-r border-grid-line px-3',
+                                pinnedBackground,
                             )}
                             style={labelStyle}
                         >
@@ -485,10 +502,19 @@ export function DateGrid<Row extends GridRow>({
                                         width: virtualColumn.size,
                                     }}
                                 >
-                                    {renderPinnedCell(column)}
+                                    {renderPinnedCell?.(column)}
                                 </div>
                             );
                         })}
+                        {renderPinnedOverlay && (
+                            <div className="pointer-events-none absolute inset-0">
+                                {renderPinnedOverlay({
+                                    labelWidth,
+                                    columnWidth,
+                                    stickyLeft: pinned ? labelWidth : 0,
+                                })}
+                            </div>
+                        )}
                     </div>
                 )}
                 {stuck && (

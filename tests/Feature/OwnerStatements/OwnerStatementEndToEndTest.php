@@ -41,7 +41,7 @@ function endToEndWorld(OwnerRevenueBase $base): array
 
     makePropertyCost($property, ['starts_on' => '2026-05-10']);
     makePropertyCost($property, [
-        'name' => 'Utilities', 'category' => PropertyCostCategory::Utilities, 'amount' => '1550.00',
+        'name' => 'Utilities', 'category' => PropertyCostCategory::Utilities->value, 'amount' => '1550.00',
         'recurrence' => CostRecurrence::Monthly, 'starts_on' => '2026-01-01', 'allocation' => CostAllocation::ByNights,
     ]);
 

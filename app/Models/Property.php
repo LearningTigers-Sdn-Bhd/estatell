@@ -392,6 +392,26 @@ class Property extends Model implements FeatureScopeSerializeable, HasMedia
         return $this->hasMany(TermsDocument::class);
     }
 
+    /**
+     * The calendars the property keeps itself, without the shared ones.
+     *
+     * @return HasMany<MarketCalendar, $this>
+     */
+    public function marketCalendars(): HasMany
+    {
+        return $this->hasMany(MarketCalendar::class);
+    }
+
+    /**
+     * The holidays and events the property added, in its own calendars and the shared ones.
+     *
+     * @return HasMany<MarketDate, $this>
+     */
+    public function marketDates(): HasMany
+    {
+        return $this->hasMany(MarketDate::class);
+    }
+
     /** @return HasMany<RatePlan, $this> */
     public function ratePlans(): HasMany
     {
@@ -490,6 +510,18 @@ class Property extends Model implements FeatureScopeSerializeable, HasMedia
     public function propertyCosts(): HasMany
     {
         return $this->hasMany(PropertyCost::class);
+    }
+
+    /** @return HasMany<CustomCostCategory, $this> */
+    public function customCostCategories(): HasMany
+    {
+        return $this->hasMany(CustomCostCategory::class);
+    }
+
+    /** @return HasMany<HiddenCostCategory, $this> */
+    public function hiddenCostCategories(): HasMany
+    {
+        return $this->hasMany(HiddenCostCategory::class);
     }
 
     /**
@@ -714,6 +746,12 @@ class Property extends Model implements FeatureScopeSerializeable, HasMedia
     public function bookingSummarySetting(): HasOne
     {
         return $this->hasOne(BookingSummarySetting::class);
+    }
+
+    /** @return HasOne<DynamicRateSetting, $this> */
+    public function dynamicRateSetting(): HasOne
+    {
+        return $this->hasOne(DynamicRateSetting::class);
     }
 
     /** @return HasOne<TimelineSetting, $this> */

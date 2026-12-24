@@ -104,6 +104,11 @@ export type PlanOnDate = {
     day: Day | undefined;
 };
 
+/** The price guests pay now: the dynamic rate when the occupancy changes the saved one. */
+function currentAmount(day: Day | undefined): string | null {
+    return day?.dynamicAmount ?? day?.amount ?? null;
+}
+
 /** The price of every plan that sells a room type on one date, in the property's order. */
 export function plansOnDate(
     rates: Row[],
@@ -122,13 +127,14 @@ export function plansOnDate(
             row.derived && row.followsName !== null
                 ? {
                       name: row.followsName,
-                      amount:
+                      amount: currentAmount(
                           dayOf(
                               rows.find(
                                   (parent) =>
                                       parent.ratePlanId === row.followsId,
                               ),
-                          )?.amount ?? null,
+                          ),
+                      ),
                       derivation: row.derivation,
                       value: row.derivationValue,
                   }

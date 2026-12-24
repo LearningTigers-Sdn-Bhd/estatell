@@ -232,7 +232,7 @@ export function NightlyRateCell({
                 day.closed && 'text-grid-muted-foreground line-through',
             )}
         >
-            {formatNightly(day.amount, currency)}
+            {formatNightly(day.dynamicAmount ?? day.amount, currency)}
             {day.closed && <span className="sr-only"> (stop sell)</span>}
         </div>
     );
@@ -485,7 +485,10 @@ function PlanPrice({
                 )}
             >
                 {plan.day?.amount
-                    ? formatNightly(plan.day.amount, currency)
+                    ? formatNightly(
+                          plan.day.dynamicAmount ?? plan.day.amount,
+                          currency,
+                      )
                     : '–'}
                 {plan.day?.closed && (
                     <span className="sr-only"> (stop sell)</span>

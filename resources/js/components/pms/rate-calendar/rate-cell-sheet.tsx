@@ -210,6 +210,8 @@ function CellForm({
                             />
                             <FieldDescription>
                                 {price.hint(roomType)}
+                                {cell?.dynamicAmount &&
+                                    ` Dynamic rates now sell it at ${formatAmount(cell.dynamicAmount)} ${currency}.`}
                             </FieldDescription>
                         </Field>
                         {plan.pricingBasis !== 'per_bed' &&
@@ -309,7 +311,7 @@ function CellForm({
                         <FieldLegend>Price</FieldLegend>
                         <p className="text-sm">
                             {plan.derived
-                                ? `${cell?.amount ? formatAmount(cell.amount) : 'No price'} ${currency}, calculated from ${plan.followsName}.`
+                                ? `${cell?.amount ? formatAmount(cell.dynamicAmount ?? cell.amount) : 'No price'} ${currency}, calculated from ${plan.followsName}.`
                                 : cell?.amount
                                   ? `${formatAmount(cell.amount)} ${currency} for the ${nightsLabel(plan.fixedNights ?? 0)}, ${plan.packageUnit === 'per_room' ? 'for the room' : 'for each adult'}, for guests arriving on this date.${cell.arrivalNotAllowed ? ' The package cannot start on this weekday.' : ''}`
                                   : 'No package price covers this arrival date.'}

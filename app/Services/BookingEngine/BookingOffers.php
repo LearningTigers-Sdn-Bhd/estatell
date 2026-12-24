@@ -14,6 +14,7 @@ use App\Models\RoomType;
 use App\Services\Availability\AvailabilityService;
 use App\Services\Availability\NightAvailability;
 use App\Services\Property\GuestAges;
+use App\Services\Rates\DynamicRates;
 use App\Services\Rates\RateQuoteRequest;
 use App\Services\Rates\RateQuoteService;
 use App\Services\Rates\RestrictionCheck;
@@ -194,7 +195,7 @@ class BookingOffers
 
         $unitAdults = $isBed ? 1 : $adults;
         $unitChildAges = $isBed ? [] : $childAges;
-        $quote = $this->rateQuoteService->quote(new RateQuoteRequest($plan, $roomType, $arrival, $departure, $unitAdults, $unitChildAges, 1));
+        $quote = $this->rateQuoteService->quote(new RateQuoteRequest($plan, $roomType, $arrival, $departure, $unitAdults, $unitChildAges, 1, occupancy: $nights === [] ? null : DynamicRates::percents($nights)));
 
         if ($quote->isRefused()) {
             return $blocked((string) $quote->refusal, $this->refusals->message((string) $quote->refusal, $quote->refusalDate));

@@ -1,69 +1,194 @@
 import { Form, Link } from '@inertiajs/react';
 import { ArrowLeft, ArrowRight, Check, LockKeyhole } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import InputError from '@/components/input-error';
 import { Navbar } from '@/components/landing/navbar';
 import { PageMeta } from '@/components/landing/seo';
 import { Container } from '@/components/landing/ui';
+import { CountrySelect } from '@/components/pms/country-select';
+import { EnumSelect } from '@/components/pms/enum-select';
+import type { EnumOption } from '@/components/pms/enum-select';
+import { Stepper } from '@/components/pms/stepper';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
+import { cn } from '@/lib/utils';
 import { contact, home, privacy, terms } from '@/routes';
 import { store } from '@/routes/contact';
 
 type Props = {
     sent: boolean;
+    departments: EnumOption[];
+    interests: EnumOption[];
+    propertyTypes: EnumOption[];
+    timelines: EnumOption[];
+    countries: EnumOption[];
 };
 
 const description =
     'Share a few details and what you need. The Estatell team will get back to you.';
 
-const fields = [
+const steps = [
     {
-        name: 'hotel_name',
-        label: 'Hotel name',
-        autoComplete: 'organization',
-        placeholder: 'e.g. The Riverside Hotel',
+        label: 'Needs',
+        title: 'What do you need?',
+        hint: 'Pick everything you would like priced.',
+        greeting: 'Welcome! How can we help?',
+        fields: ['interests', 'timeline', 'current_system'],
     },
     {
-        name: 'location',
-        label: 'Location / address',
-        autoComplete: 'street-address',
-        placeholder: 'e.g. Kuching, Sarawak',
+        label: 'Property',
+        title: 'Tell us about your property.',
+        hint: 'So the quote fits its size.',
+        greeting: 'Lovely! Where do you host?',
+        fields: [
+            'property_type',
+            'hotel_name',
+            'room_count',
+            'location_count',
+            'country_code',
+            'location',
+        ],
     },
     {
-        name: 'name',
-        label: 'Your name',
-        autoComplete: 'name',
-        placeholder: 'e.g. Alex Tan',
+        label: 'Contact',
+        title: 'How do we reach you?',
+        hint: 'Last step. We’ll reply by email or phone.',
+        greeting: 'Almost done!',
+        fields: [
+            'name',
+            'email',
+            'phone',
+            'department',
+            'job_title',
+            'message',
+            'website',
+        ],
     },
-    {
-        name: 'email',
-        label: 'Email address',
-        type: 'email',
-        autoComplete: 'email',
-        placeholder: 'you@yourhotel.com',
-    },
-    {
-        name: 'phone',
-        label: 'Mobile number',
-        type: 'tel',
-        autoComplete: 'tel',
-        placeholder: 'e.g. +60 12 345 6789',
-    },
-    {
-        name: 'room_count',
-        label: 'Number of rooms',
-        type: 'number',
-        min: 1,
-        max: 9999,
-        inputMode: 'numeric' as const,
-        placeholder: 'e.g. 24',
-    },
-] as const;
+];
 
-export default function Contact({ sent }: Props) {
+type FieldProps = {
+    id: string;
+    label: string;
+    error?: string;
+    required?: boolean;
+    className?: string;
+    children: ReactNode;
+};
+
+function FormField({
+    id,
+    label,
+    error,
+    required = false,
+    className,
+    children,
+}: FieldProps) {
+    return (
+        <div className={cn('grid min-w-0 content-start gap-2', className)}>
+            <Label htmlFor={id}>
+                {label}
+                {!required && (
+                    <span className="font-normal text-foreground/60">
+                        (optional)
+                    </span>
+                )}
+            </Label>
+            {children}
+            <InputError id={`${id}-error`} message={error} />
+        </div>
+    );
+}
+
+type TextFieldProps = Omit<ComponentProps<typeof Input>, 'id' | 'name'> & {
+    name: string;
+    label: string;
+    error?: string;
+};
+
+function TextField({
+    name,
+    label,
+    error,
+    required,
+    className,
+    ...input
+}: TextFieldProps) {
+    return (
+        <FormField
+            id={name}
+            label={label}
+            error={error}
+            required={required}
+            className={className}
+        >
+            <Input
+                id={name}
+                name={name}
+                required={required}
+                aria-invalid={!!error}
+                aria-describedby={error ? `${name}-error` : undefined}
+                className="h-11"
+                {...input}
+            />
+        </FormField>
+    );
+}
+
+export default function Contact({
+    sent,
+    departments,
+    interests,
+    propertyTypes,
+    timelines,
+    countries,
+}: Props) {
+    const [country, setCountry] = useState('MY');
+    const [step, setStep] = useState(0);
+    const [missing, setMissing] = useState<Record<string, string>>({});
+    const heading = useRef<HTMLHeadingElement>(null);
+    const openedStep = useRef(0);
+
+    useEffect(() => {
+        if (openedStep.current !== step) {
+            openedStep.current = step;
+            heading.current?.focus();
+        }
+    }, [step]);
+
+    /** Checks the open step only. The browser checks the inputs; the pickers have no native check, so they are read here. */
+    function next(form: HTMLFormElement) {
+        const data = new FormData(form);
+        const found: Record<string, string> = {};
+
+        if (step === 0 && !data.has('interests[]')) {
+            found.interests = 'Pick at least one.';
+        }
+
+        if (step === 1 && !data.get('property_type')) {
+            found.property_type = 'Pick a property type.';
+        }
+
+        if (step === 1 && !data.get('country_code')) {
+            found.country_code = 'Pick a country.';
+        }
+
+        setMissing(found);
+
+        const inputs = form.querySelectorAll<HTMLInputElement>(
+            `[data-step="${step}"] input`,
+        );
+        const valid = [...inputs].every((input) => input.reportValidity());
+
+        if (valid && Object.keys(found).length === 0) {
+            setStep(step + 1);
+        }
+    }
+
     return (
         <>
             <PageMeta
@@ -97,7 +222,7 @@ export default function Contact({ sent }: Props) {
                                 Tell us about your property. We’ll help you find
                                 a simpler way to run it.
                             </p>
-                            <div className="relative mx-auto mt-5 max-w-56">
+                            <div className="relative mx-auto mt-5 max-w-56 max-lg:hidden">
                                 <div
                                     aria-hidden="true"
                                     className="absolute inset-x-4 top-12 bottom-8 rounded-full bg-primary/10"
@@ -106,7 +231,7 @@ export default function Contact({ sent }: Props) {
                                     <p>
                                         {sent
                                             ? 'Thank you! Our team will be in touch.'
-                                            : 'Welcome! How can we help?'}
+                                            : steps[step].greeting}
                                     </p>
                                 </div>
                                 <img
@@ -157,169 +282,449 @@ export default function Contact({ sent }: Props) {
                                 </div>
                             ) : (
                                 <>
-                                    <div className="mb-5">
-                                        <p className="text-xs font-semibold tracking-widest text-foreground/70 uppercase">
-                                            Let’s get to know you
-                                        </p>
-                                        <h2
-                                            id="enquiry-heading"
-                                            className="mt-2 text-2xl font-medium tracking-tight sm:text-3xl"
-                                        >
-                                            Tell us about your hotel.
-                                        </h2>
-                                        <p className="mt-2 text-sm leading-relaxed text-foreground/70">
-                                            A few details to get the
-                                            conversation started.
-                                        </p>
-                                    </div>
+                                    <Stepper
+                                        steps={steps.map(({ label }) => label)}
+                                        current={step}
+                                        label="Enquiry steps"
+                                    />
+                                    <h2
+                                        id="enquiry-heading"
+                                        ref={heading}
+                                        tabIndex={-1}
+                                        className="mt-5 text-2xl font-medium tracking-tight outline-none sm:text-3xl"
+                                    >
+                                        {steps[step].title}
+                                    </h2>
+                                    <p className="mt-1 mb-5 text-sm leading-relaxed text-foreground/70">
+                                        {steps[step].hint}
+                                    </p>
                                     <Form
                                         {...store.form()}
                                         disableWhileProcessing
-                                    >
-                                        {({ processing, errors }) => (
-                                            <div className="grid gap-4">
-                                                <fieldset className="min-w-0">
-                                                    <legend className="sr-only">
-                                                        Your property and
-                                                        contact details
-                                                    </legend>
-                                                    <div className="grid gap-4 sm:grid-cols-2">
-                                                        {fields.map(
-                                                            ({
-                                                                name,
-                                                                label,
-                                                                ...input
-                                                            }) => (
-                                                                <div
-                                                                    key={name}
-                                                                    className="grid min-w-0 gap-2"
-                                                                >
-                                                                    <Label
-                                                                        htmlFor={
-                                                                            name
-                                                                        }
-                                                                    >
-                                                                        {label}
-                                                                    </Label>
-                                                                    <Input
-                                                                        id={
-                                                                            name
-                                                                        }
-                                                                        name={
-                                                                            name
-                                                                        }
-                                                                        required
-                                                                        aria-invalid={
-                                                                            !!errors[
-                                                                                name
-                                                                            ]
-                                                                        }
-                                                                        aria-describedby={
-                                                                            errors[
-                                                                                name
-                                                                            ]
-                                                                                ? `${name}-error`
-                                                                                : undefined
-                                                                        }
-                                                                        className="h-11"
-                                                                        {...input}
-                                                                    />
-                                                                    <InputError
-                                                                        id={`${name}-error`}
-                                                                        message={
-                                                                            errors[
-                                                                                name
-                                                                            ]
-                                                                        }
-                                                                    />
-                                                                </div>
+                                        onChange={() => setMissing({})}
+                                        onError={(errors) => {
+                                            setMissing({});
+                                            const failed = steps.findIndex(
+                                                ({ fields }) =>
+                                                    Object.keys(errors).some(
+                                                        (key) =>
+                                                            fields.includes(
+                                                                key.split(
+                                                                    '.',
+                                                                )[0],
                                                             ),
+                                                    ),
+                                            );
+
+                                            if (failed >= 0) {
+                                                setStep(failed);
+                                            }
+                                        }}
+                                    >
+                                        {({
+                                            processing,
+                                            errors: serverErrors,
+                                        }) => {
+                                            const errors: Partial<
+                                                Record<string, string>
+                                            > = { ...serverErrors, ...missing };
+
+                                            return (
+                                                <div className="grid gap-6">
+                                                    <fieldset
+                                                        data-step={0}
+                                                        hidden={step !== 0}
+                                                        aria-labelledby="enquiry-heading"
+                                                        className="min-w-0 sm:min-h-80"
+                                                    >
+                                                        <div className="grid grid-cols-2 gap-2">
+                                                            {interests.map(
+                                                                (interest) => (
+                                                                    <Label
+                                                                        key={
+                                                                            interest.value
+                                                                        }
+                                                                        className="min-h-11 cursor-pointer rounded-lg border border-border px-3 py-2 leading-snug font-normal hyphens-auto has-data-checked:border-primary has-data-checked:bg-primary/5"
+                                                                    >
+                                                                        <Checkbox
+                                                                            name="interests[]"
+                                                                            value={
+                                                                                interest.value
+                                                                            }
+                                                                            aria-invalid={
+                                                                                !!errors.interests
+                                                                            }
+                                                                        />
+                                                                        {
+                                                                            interest.label
+                                                                        }
+                                                                    </Label>
+                                                                ),
+                                                            )}
+                                                        </div>
+                                                        <InputError
+                                                            id="interests-error"
+                                                            className="mt-2"
+                                                            message={
+                                                                errors.interests
+                                                            }
+                                                        />
+                                                        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                                                            <FormField
+                                                                id="timeline"
+                                                                label="When to go live"
+                                                                error={
+                                                                    errors.timeline
+                                                                }
+                                                            >
+                                                                <EnumSelect
+                                                                    id="timeline"
+                                                                    name="timeline"
+                                                                    options={
+                                                                        timelines
+                                                                    }
+                                                                    placeholder="Select…"
+                                                                    aria-invalid={
+                                                                        !!errors.timeline
+                                                                    }
+                                                                    className="h-11! w-full"
+                                                                />
+                                                            </FormField>
+                                                            <TextField
+                                                                name="current_system"
+                                                                label="Current system"
+                                                                placeholder="e.g. Excel, another PMS"
+                                                                maxLength={150}
+                                                                error={
+                                                                    errors.current_system
+                                                                }
+                                                            />
+                                                        </div>
+                                                    </fieldset>
+                                                    <fieldset
+                                                        data-step={1}
+                                                        hidden={step !== 1}
+                                                        aria-labelledby="enquiry-heading"
+                                                        className="min-w-0 sm:min-h-80"
+                                                    >
+                                                        <div className="grid gap-4 sm:grid-cols-2">
+                                                            <FormField
+                                                                id="property_type"
+                                                                label="Property type"
+                                                                required
+                                                                error={
+                                                                    errors.property_type
+                                                                }
+                                                            >
+                                                                <EnumSelect
+                                                                    id="property_type"
+                                                                    name="property_type"
+                                                                    options={
+                                                                        propertyTypes
+                                                                    }
+                                                                    placeholder="Select…"
+                                                                    aria-invalid={
+                                                                        !!errors.property_type
+                                                                    }
+                                                                    className="h-11! w-full"
+                                                                />
+                                                            </FormField>
+                                                            <TextField
+                                                                name="hotel_name"
+                                                                label="Property name"
+                                                                autoComplete="organization"
+                                                                placeholder="e.g. The Riverside Hotel"
+                                                                maxLength={150}
+                                                                required
+                                                                error={
+                                                                    errors.hotel_name
+                                                                }
+                                                            />
+                                                            <TextField
+                                                                name="room_count"
+                                                                label="Number of rooms / units"
+                                                                type="number"
+                                                                inputMode="numeric"
+                                                                min={1}
+                                                                max={9999}
+                                                                placeholder="e.g. 24"
+                                                                required
+                                                                error={
+                                                                    errors.room_count
+                                                                }
+                                                            />
+                                                            <TextField
+                                                                name="location_count"
+                                                                label="Number of locations"
+                                                                type="number"
+                                                                inputMode="numeric"
+                                                                min={1}
+                                                                max={9999}
+                                                                placeholder="e.g. 1"
+                                                                required
+                                                                error={
+                                                                    errors.location_count
+                                                                }
+                                                            />
+                                                            <FormField
+                                                                id="country_code"
+                                                                label="Country"
+                                                                required
+                                                                error={
+                                                                    errors.country_code
+                                                                }
+                                                            >
+                                                                <CountrySelect
+                                                                    id="country_code"
+                                                                    name="country_code"
+                                                                    value={
+                                                                        country
+                                                                    }
+                                                                    onValueChange={
+                                                                        setCountry
+                                                                    }
+                                                                    options={
+                                                                        countries
+                                                                    }
+                                                                    invalid={
+                                                                        !!errors.country_code
+                                                                    }
+                                                                    className="h-11"
+                                                                />
+                                                            </FormField>
+                                                            <TextField
+                                                                name="location"
+                                                                label="State / city"
+                                                                placeholder="e.g. Kuching, Sarawak"
+                                                                maxLength={255}
+                                                                error={
+                                                                    errors.location
+                                                                }
+                                                            />
+                                                        </div>
+                                                    </fieldset>
+                                                    <fieldset
+                                                        data-step={2}
+                                                        hidden={step !== 2}
+                                                        aria-labelledby="enquiry-heading"
+                                                        className="min-w-0 sm:min-h-80"
+                                                    >
+                                                        <div className="grid gap-4 sm:grid-cols-2">
+                                                            <TextField
+                                                                name="name"
+                                                                label="Your name"
+                                                                autoComplete="name"
+                                                                maxLength={120}
+                                                                required
+                                                                error={
+                                                                    errors.name
+                                                                }
+                                                                className="sm:col-span-2"
+                                                            />
+                                                            <TextField
+                                                                name="email"
+                                                                label="Email address"
+                                                                type="email"
+                                                                autoComplete="email"
+                                                                placeholder="you@yourproperty.com"
+                                                                maxLength={255}
+                                                                required
+                                                                error={
+                                                                    errors.email
+                                                                }
+                                                            />
+                                                            <TextField
+                                                                name="phone"
+                                                                label="Mobile number"
+                                                                type="tel"
+                                                                autoComplete="tel"
+                                                                placeholder="e.g. +60 12 345 6789"
+                                                                maxLength={30}
+                                                                required
+                                                                error={
+                                                                    errors.phone
+                                                                }
+                                                            />
+                                                            <FormField
+                                                                id="department"
+                                                                label="Department"
+                                                                required
+                                                                error={
+                                                                    errors.department
+                                                                }
+                                                            >
+                                                                <EnumSelect
+                                                                    id="department"
+                                                                    name="department"
+                                                                    options={
+                                                                        departments
+                                                                    }
+                                                                    placeholder="Select…"
+                                                                    aria-invalid={
+                                                                        !!errors.department
+                                                                    }
+                                                                    className="h-11! w-full"
+                                                                />
+                                                            </FormField>
+                                                            <TextField
+                                                                name="job_title"
+                                                                label="Job title"
+                                                                autoComplete="organization-title"
+                                                                placeholder="e.g. General Manager"
+                                                                maxLength={120}
+                                                                required
+                                                                error={
+                                                                    errors.job_title
+                                                                }
+                                                            />
+                                                            <FormField
+                                                                id="message"
+                                                                label="Remarks and message"
+                                                                error={
+                                                                    errors.message
+                                                                }
+                                                                className="sm:col-span-2"
+                                                            >
+                                                                <Textarea
+                                                                    id="message"
+                                                                    name="message"
+                                                                    rows={2}
+                                                                    maxLength={
+                                                                        2000
+                                                                    }
+                                                                    placeholder="Anything that helps us quote: number of doors, deadlines, questions"
+                                                                    aria-invalid={
+                                                                        !!errors.message
+                                                                    }
+                                                                    aria-describedby={
+                                                                        errors.message
+                                                                            ? 'message-error'
+                                                                            : undefined
+                                                                    }
+                                                                />
+                                                            </FormField>
+                                                        </div>
+                                                    </fieldset>
+
+                                                    {/* Honeypot: people never see it, bots fill it. */}
+                                                    <div
+                                                        aria-hidden="true"
+                                                        className="hidden"
+                                                    >
+                                                        <label htmlFor="website">
+                                                            Leave this empty
+                                                        </label>
+                                                        <input
+                                                            id="website"
+                                                            name="website"
+                                                            type="text"
+                                                            tabIndex={-1}
+                                                            autoComplete="off"
+                                                        />
+                                                    </div>
+                                                    <InputError
+                                                        message={errors.website}
+                                                    />
+
+                                                    <div className="flex gap-3">
+                                                        {step > 0 && (
+                                                            <Button
+                                                                type="button"
+                                                                variant="outline"
+                                                                size="lg"
+                                                                className="h-12 rounded-xl px-3 sm:px-5"
+                                                                disabled={
+                                                                    processing
+                                                                }
+                                                                onClick={() =>
+                                                                    setStep(
+                                                                        step -
+                                                                            1,
+                                                                    )
+                                                                }
+                                                            >
+                                                                <ArrowLeft
+                                                                    className="size-4"
+                                                                    aria-hidden="true"
+                                                                />
+                                                                Back
+                                                            </Button>
+                                                        )}
+                                                        {step <
+                                                        steps.length - 1 ? (
+                                                            <Button
+                                                                key="next"
+                                                                type="button"
+                                                                size="lg"
+                                                                className="ml-auto h-12 rounded-xl px-4 sm:min-w-36 sm:px-6"
+                                                                onClick={(
+                                                                    event,
+                                                                ) =>
+                                                                    event
+                                                                        .currentTarget
+                                                                        .form &&
+                                                                    next(
+                                                                        event
+                                                                            .currentTarget
+                                                                            .form,
+                                                                    )
+                                                                }
+                                                            >
+                                                                Continue
+                                                                <ArrowRight
+                                                                    className="size-4"
+                                                                    aria-hidden="true"
+                                                                />
+                                                            </Button>
+                                                        ) : (
+                                                            <Button
+                                                                key="send"
+                                                                type="submit"
+                                                                size="lg"
+                                                                className="ml-auto h-12 rounded-xl px-4 sm:min-w-36 sm:px-6"
+                                                                disabled={
+                                                                    processing
+                                                                }
+                                                                focusableWhenDisabled
+                                                            >
+                                                                {processing && (
+                                                                    <Spinner data-icon="inline-start" />
+                                                                )}
+                                                                Send enquiry
+                                                                <ArrowRight
+                                                                    className="size-4"
+                                                                    aria-hidden="true"
+                                                                />
+                                                            </Button>
                                                         )}
                                                     </div>
-                                                </fieldset>
-
-                                                <div className="grid gap-2">
-                                                    <Label htmlFor="message">
-                                                        How can we help?
-                                                    </Label>
-                                                    <Textarea
-                                                        id="message"
-                                                        name="message"
-                                                        rows={3}
-                                                        placeholder="Tell us what you’re looking for…"
-                                                        maxLength={2000}
-                                                        required
-                                                        aria-invalid={
-                                                            !!errors.message
-                                                        }
-                                                        aria-describedby={
-                                                            errors.message
-                                                                ? 'message-error'
-                                                                : undefined
-                                                        }
-                                                    />
-                                                    <InputError
-                                                        id="message-error"
-                                                        message={errors.message}
-                                                    />
-                                                </div>
-
-                                                {/* Honeypot: people never see it, bots fill it. */}
-                                                <div
-                                                    aria-hidden="true"
-                                                    className="hidden"
-                                                >
-                                                    <label htmlFor="website">
-                                                        Leave this empty
-                                                    </label>
-                                                    <input
-                                                        id="website"
-                                                        name="website"
-                                                        type="text"
-                                                        tabIndex={-1}
-                                                        autoComplete="off"
-                                                    />
-                                                </div>
-                                                <InputError
-                                                    message={errors.website}
-                                                />
-
-                                                <Button
-                                                    type="submit"
-                                                    size="lg"
-                                                    className="h-12 w-full rounded-xl"
-                                                    disabled={processing}
-                                                    focusableWhenDisabled
-                                                >
-                                                    {processing && (
-                                                        <Spinner data-icon="inline-start" />
+                                                    {step ===
+                                                        steps.length - 1 && (
+                                                        <p className="flex items-start justify-center gap-2 text-xs leading-relaxed text-foreground/60">
+                                                            <LockKeyhole
+                                                                className="mt-0.5 size-3.5 shrink-0"
+                                                                aria-hidden="true"
+                                                            />
+                                                            <span>
+                                                                We’ll use your
+                                                                details to
+                                                                respond to your
+                                                                enquiry. Read
+                                                                our{' '}
+                                                                <Link
+                                                                    href={privacy()}
+                                                                    className="underline underline-offset-4 hover:text-foreground"
+                                                                >
+                                                                    Privacy
+                                                                    Policy
+                                                                </Link>
+                                                                .
+                                                            </span>
+                                                        </p>
                                                     )}
-                                                    Send enquiry
-                                                    <ArrowRight
-                                                        className="size-4"
-                                                        aria-hidden="true"
-                                                    />
-                                                </Button>
-                                                <p className="flex items-start justify-center gap-2 text-xs leading-relaxed text-foreground/60">
-                                                    <LockKeyhole
-                                                        className="mt-0.5 size-3.5 shrink-0"
-                                                        aria-hidden="true"
-                                                    />
-                                                    <span>
-                                                        We’ll use your details
-                                                        to respond to your
-                                                        enquiry. Read our{' '}
-                                                        <Link
-                                                            href={privacy()}
-                                                            className="underline underline-offset-4 hover:text-foreground"
-                                                        >
-                                                            Privacy Policy
-                                                        </Link>
-                                                        .
-                                                    </span>
-                                                </p>
-                                            </div>
-                                        )}
+                                                </div>
+                                            );
+                                        }}
                                     </Form>
                                 </>
                             )}

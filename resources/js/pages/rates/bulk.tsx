@@ -4,6 +4,7 @@ import { CalendarRange, Info } from 'lucide-react';
 import { EmptyState } from '@/components/pms/empty-state';
 import { PageHeader } from '@/components/pms/page-header';
 import { RateTabs, rateTabs } from '@/components/pms/rate-calendar/rate-tabs';
+import type { RateFeatures } from '@/components/pms/rate-calendar/rate-tabs';
 import { withTabCrumb } from '@/components/pms/tab-links';
 import {
     BulkEditForm,
@@ -190,11 +191,11 @@ export default function RateBulkEdit({
     );
 }
 
-RateBulkEdit.layout = {
-    variant: 'fixed',
+RateBulkEdit.layout = (props: RateFeatures) => ({
+    variant: 'fixed' as const,
     breadcrumbs: withTabCrumb(
         [{ title: 'Rate calendar', href: calendar() }],
-        rateTabs(calendar(), bulk()),
+        rateTabs(calendar(), bulk(), true, props),
         'bulk',
     ),
-};
+});

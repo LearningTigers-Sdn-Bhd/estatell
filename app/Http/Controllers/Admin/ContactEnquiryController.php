@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Actions\Platform\DeleteContactEnquiry;
 use App\Actions\Platform\UpdateContactEnquiryStatus;
 use App\Data\Platform\AdminContactEnquiryRowData;
+use App\Enums\ContactEnquirySource;
 use App\Enums\ContactEnquiryStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\UpdateContactEnquiryStatusRequest;
@@ -19,7 +20,7 @@ use Spatie\LaravelData\PaginatedDataCollection;
 class ContactEnquiryController extends Controller
 {
     /**
-     * List the enquiries with search, a status filter and sorting in the URL.
+     * List the enquiries with search, status and source filters, and sorting in the URL.
      */
     public function index(Request $request, ContactEnquiryDirectory $enquiries): Response
     {
@@ -29,9 +30,11 @@ class ContactEnquiryController extends Controller
             'filters' => [
                 'search' => $request->string('filter.search')->toString(),
                 'status' => $request->string('filter.status')->toString(),
+                'source' => $request->string('filter.source')->toString(),
             ],
             'sort' => $request->string('sort', '-created_at')->toString(),
             'statuses' => ContactEnquiryStatus::options(),
+            'sources' => ContactEnquirySource::options(),
         ]);
     }
 

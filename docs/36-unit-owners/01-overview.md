@@ -33,7 +33,7 @@ Terms follow the [Glossary](../overview.md#glossary).
 | Area                | Decision                                                                                                                                                                                                    |
 | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | One building        | One `Property`. Each unit is a `Room`. No new unit table. The unit number is the room number                                                                                                                |
-| Who sets it up      | Staff with `settings.manage`, on **Settings › Property › Unit owners**. No new permission                                                                                                                   |
+| Who sets it up      | Staff with `settings.manage`, on **Owners › Unit owners**. No new permission                                                                                                                                |
 | Owner record        | `unit_owners`: name, phone, notes. One per owner per property. Archived, never deleted                                                                                                                      |
 | Ownership           | `room_owner_contracts` with `starts_on` and `ends_on` (nullable). One owner per room at a time, enforced by the database. An owner may hold many rooms. No co-owners                                        |
 | Handover            | Staff end the old ownership, then add the new one. The old owner keeps the history of their own dates. The new owner sees nothing before their `starts_on`                                                  |
@@ -73,7 +73,7 @@ Pennant feature `UnitOwners` (`App\Features\UnitOwners`, `#[Name('unit-owners')]
 | File                               | Covers                                                                          |
 | ---------------------------------- | ------------------------------------------------------------------------------- |
 | [Data model](02-data-model.md)     | Tables, constraints, enums, models, the fifth user kind                         |
-| [Staff pages](03-staff-pages.md)   | Settings › Unit owners, Actions, login rules, staff routes                      |
+| [Staff pages](03-staff-pages.md)   | Owners › Unit owners and Configuration, Actions, login rules, staff routes      |
 | [Owner portal](04-owner-portal.md) | Access, isolation, pages, props, owner routes                                   |
 | [Build plan](05-build-plan.md)     | Streams for parallel agents, file ownership, shared contracts, tests, checklist |
 

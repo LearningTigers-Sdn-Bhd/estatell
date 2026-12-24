@@ -14,5 +14,6 @@ class StatementSettingsData extends Data
         public OwnerRevenueBase $revenueBase,
         public string $defaultSharePercent,
         public array $otaSources,
+        public StatementExampleData $example,
     ) {}
 }

@@ -3,6 +3,7 @@ import {
     buildRows,
     cellFlags,
     fitMarkers,
+    layoutMarketDates,
     formatAmount,
     activePreset,
     addDays,
@@ -33,6 +34,7 @@ const cell = (overrides: Partial<Cell> = {}): Cell => ({
     occupancy: [],
     arrivalNotAllowed: false,
     hours: [],
+    dynamicAmount: null,
     ...overrides,
 });
 
@@ -155,7 +157,7 @@ test('a cell always shows its first restriction', () => {
 
 test('formats prices without trailing zeros', () => {
     expect(formatAmount('180.00')).toBe('180');
-    expect(formatAmount('180.50')).toBe('180.5');
+    expect(formatAmount('180.50')).toBe('180.50');
     expect(formatAmount('1234.00')).toBe('1,234');
     expect(formatAmount(null)).toBe('');
 });
@@ -344,4 +346,64 @@ test('availability is indexed by date', () => {
     const type = { ...roomTypes[0], availability: [night('2026-10-05', 4, 1)] };
 
     expect(indexAvailability(type).get('2026-10-05')?.open).toBe(3);
+});
+
+const holidayRange = ['2026-12-24', '2026-12-25', '2026-12-26', '2026-12-27'];
+const marketDate = (name: string, startsOn: string, endsOn = startsOn) =>
+    ({
+        name,
+        startsOn,
+        endsOn,
+        calendarId: 1,
+    }) as App.Data.Rates.MarketDateData;
+
+const summary = (marketDates: App.Data.Rates.MarketDateData[]) =>
+    layoutMarketDates(marketDates, holidayRange).map((segment) => [
+        segment.dates.map((item) => item.name),
+        segment.start,
+        segment.span,
+        segment.hidden,
+    ]);
+
+test('a holiday interrupts the school break it falls in, which goes on after it', () => {
+    expect(
+        summary([
+            marketDate('School break', '2026-12-05', '2026-12-31'),
+            marketDate('Christmas', '2026-12-25'),
+            marketDate('New year', '2027-01-01'),
+        ]),
+    ).toEqual([
+        [['School break'], 0, 1, 0],
+        [['Christmas', 'School break'], 1, 1, 0],
+        [['School break'], 2, 2, 0],
+    ]);
+});
+
+test('a public holiday is shown before an event of the same length', () => {
+    expect(
+        summary([
+            marketDate('Concert', '2026-12-25'),
+            {
+                ...marketDate('Christmas', '2026-12-25'),
+                source: 'malaysia_public_holidays',
+            },
+        ]),
+    ).toEqual([[['Christmas', 'Concert'], 1, 1, 1]]);
+});
+
+test('dates shown nowhere in the range are counted', () => {
+    expect(
+        summary([
+            marketDate('Fair', '2026-12-25', '2026-12-26'),
+            marketDate('Concert', '2026-12-25', '2026-12-26'),
+            marketDate('Expo', '2026-12-26', '2026-12-28'),
+        ]),
+    ).toEqual([
+        [['Fair', 'Concert', 'Expo'], 1, 2, 1],
+        [['Expo'], 3, 1, 0],
+    ]);
+});
+
+test('no holidays or events take no row', () => {
+    expect(layoutMarketDates([], holidayRange)).toEqual([]);
 });

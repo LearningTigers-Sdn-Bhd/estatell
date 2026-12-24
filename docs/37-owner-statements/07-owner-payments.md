@@ -6,7 +6,7 @@ Where an owner is paid, and whether the operator has paid them. Kept small on pu
 
 - One `unit_owner_bank_accounts` row per unit owner: bank name, account name, account number, optional SWIFT code.
 - The account number is encrypted (CipherSweet). It is shown in full to the owner and to staff with Owner statements › Manage, and masked (`••••1234`) everywhere else, including the history and payment snapshots.
-- **Both sides edit it.** The owner in the owner portal (`/owner/{property}/bank`, no id in the request, so it is always their own), staff in Settings › Unit owners (row menu › Bank details, needs Settings › Manage). The statement page shows the bank read-only next to the payment form.
+- **Both sides edit it.** The owner in the owner portal (`/owner/{property}/bank`, no id in the request, so it is always their own), staff in Owners › Unit owners (row menu › Bank details, needs Settings › Manage). The statement page shows the bank read-only next to the payment form.
 - Staff with only Owner statements › View see the number masked on the statement page. Support "view as" sessions can read bank details but never edit them (`settings.unit-owners.bank.update` is blocked), because they decide where a payout goes.
 - **Every real change is logged** in the activity log (`unit-owner.bank-account-changed`) with `by` = `owner` or `operator`, who did it, and old and new values per field. A save with no change logs nothing. Both sides see the last 10 changes.
 

@@ -28,4 +28,15 @@ class GuestName
 
         return mb_substr(implode(' ', $words), 0, 150);
     }
+
+    /**
+     * Whether every word typed is a full word of the name, in any order. Name particles are ignored on both sides, so
+     * "binti" alone is never enough.
+     */
+    public function isPartOf(string $typed, string $name): bool
+    {
+        $words = array_filter(explode(' ', $this->key($typed)));
+
+        return $words !== [] && array_diff($words, explode(' ', $this->key($name))) === [];
+    }
 }

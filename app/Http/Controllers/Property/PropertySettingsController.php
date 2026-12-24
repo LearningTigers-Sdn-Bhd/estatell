@@ -32,6 +32,7 @@ use App\Models\PropertyAgeGroup;
 use App\Services\BookingEngine\GoogleMapsLink;
 use App\Services\BookingEngine\InvalidMapsLink;
 use App\Services\Property\CurrencyOptions;
+use App\Services\Property\MalaysianStates;
 use App\Services\Property\SettingsLock;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Validation\ValidationException;
@@ -49,6 +50,7 @@ class PropertySettingsController extends Controller
     {
         return $this->renderTab($property, $settingsLock, 'profile', [
             'profile' => PropertyProfileData::fromModel($property),
+            'stateOptions' => $property->country_code === 'MY' ? MalaysianStates::options() : [],
         ]);
     }
 

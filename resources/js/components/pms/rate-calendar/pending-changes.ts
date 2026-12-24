@@ -71,6 +71,11 @@ export function applyPending(
         amount: priced
             ? twoDecimals(current.amount.trim())
             : (cell?.amount ?? null),
+        // The server prices a new amount at the occupancy once it is saved.
+        dynamicAmount:
+            priced && twoDecimals(current.amount.trim()) !== cell?.amount
+                ? null
+                : (cell?.dynamicAmount ?? null),
         occupancy: priced
             ? Object.entries(current.occupancy)
                   .filter(([, amount]) => amount.trim() !== '')
