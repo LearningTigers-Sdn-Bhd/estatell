@@ -4,6 +4,7 @@ use App\Actions\FrontDesk\CancelUnits;
 use App\Actions\FrontDesk\CancelUnitsResult;
 use App\Actions\FrontDesk\UnitStayResult;
 use App\Enums\DefaultRoleEnum;
+use App\Enums\PolicyChargeMode;
 use App\Enums\PolicyScope;
 use App\Enums\ReservationStatus;
 use App\Enums\SystemTransactionCode;
@@ -80,6 +81,13 @@ function crSetup(int $count = 2, DefaultRoleEnum $role = DefaultRoleEnum::Owner)
 function crCancel(array $setup, ?array $unitIds = null, bool $doNotCharge = false, ?string $reason = null, bool $removeAddOns = false, array $expectedFees = []): CancelUnitsResult
 {
     return app(CancelUnits::class)($setup['user'], $setup['reservation'], $unitIds ?? array_map(fn (ReservationUnit $unit): int => $unit->id, $setup['units']), $doNotCharge, $reason, $removeAddOns, $expectedFees);
+}
+
+/** A tax on the cancellation fee that only foreign guests pay. */
+function crForeignOnlyTax(Property $property): void
+{
+    $tax = Tax::factory()->for($property)->create(['foreign_guests_only' => true]);
+    $tax->applicableTransactionCodes()->attach($property->transactionCodes()->where('system_key', SystemTransactionCode::CancellationRevenue->value)->firstOrFail());
 }
 
 /** @param array{property: Property, reservation: Reservation} $setup */
@@ -224,6 +232,36 @@ test('the preview gives each fee with tax and the money held', function () {
         ->assertJsonPath('rows.1.canCancel', true);
 
     expect(Activity::query()->count())->toBe(0)->and(FolioLine::query()->whereNull('parent_line_id')->count())->toBe(2);
+});
+
+test('a room with no fee cancels without the nationality a foreign-only tax needs', function () {
+    $setup = crSetup(1);
+    crForeignOnlyTax($setup['property']);
+    $setup['reservation']->booker->update(['nationality_code' => null]);
+    RoomRevenuePolicy::query()->where('property_id', $setup['property']->id)->update(['charge_mode' => PolicyChargeMode::Free, 'amount' => null]);
+
+    $this->actingAs($setup['user'])->postJson(crUrl($setup, 'cancel-preview'))
+        ->assertOk()
+        ->assertJsonPath('rows.0.canCancel', true)
+        ->assertJsonPath('rows.0.feeTotal', '0.00')
+        ->assertJsonPath('rows.0.note', null);
+
+    $this->post(crUrl($setup, 'cancel'), ['unit_ids' => [$setup['units'][0]->id], 'expected_fees' => [$setup['units'][0]->id => '0.00']])
+        ->assertSessionHasNoErrors();
+
+    expect($setup['units'][0]->fresh()->status)->toBe(UnitStatus::Cancelled)
+        ->and(FolioLine::query()->count())->toBe(0);
+});
+
+test('a room with a fee still needs the nationality a foreign-only tax needs', function () {
+    $setup = crSetup(1);
+    crForeignOnlyTax($setup['property']);
+    $setup['reservation']->booker->update(['nationality_code' => null]);
+
+    $this->actingAs($setup['user'])->postJson(crUrl($setup, 'cancel-preview'))
+        ->assertOk()
+        ->assertJsonPath('rows.0.canCancel', false)
+        ->assertJsonPath('rows.0.note', "Add the guest's nationality first. The cancellation fee has a tax that depends on it.");
 });
 
 test('the cancel route cancels the ticked units and toasts', function () {
