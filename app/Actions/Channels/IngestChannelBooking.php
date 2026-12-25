@@ -29,6 +29,7 @@ use App\Models\OtaChannel;
 use App\Models\Property;
 use App\Models\Reservation;
 use App\Models\ReservationUnit;
+use App\Models\UnitNight;
 use App\Models\User;
 use App\Notifications\ChannelBookingCancelled;
 use App\Notifications\ChannelBookingReceived;
@@ -36,6 +37,8 @@ use App\Services\Channels\ChannelActionResult;
 use App\Services\Channels\ChannelDriverManager;
 use App\Services\Channels\ChannelRevisionMapper;
 use App\Services\Channels\ChannelRevisionRefused;
+use App\Services\Channels\ChannelRoomMatch;
+use App\Services\Channels\ChannelRoomMatcher;
 use App\Services\Channels\ChannelUnmappedRates;
 use App\Services\Channels\Channex\ChannexRequestFailed;
 use App\Services\Channels\Channex\ChannexRetryLater;
@@ -50,6 +53,7 @@ class IngestChannelBooking
 {
     public function __construct(
         private ChannelRevisionMapper $mapper,
+        private ChannelRoomMatcher $roomMatcher,
         private ChannelUnmappedRates $unmappedRates,
         private PropertyOwners $propertyOwners,
         private GuestMatcher $guestMatcher,
@@ -78,7 +82,7 @@ class IngestChannelBooking
      * acknowledged: a revision that is saved but not yet acknowledged only repeats the acknowledgement, so nothing is
      * booked twice. A refused revision keeps its `error`, is not acknowledged, and shows on the admin Channels tab. A
      * New revision creates a reservation with one unit for each room; a Modified one moves the units to the new rooms
-     * and dates (matched in order), and a kept room takes the revision's guests through `ChangeUnitParty`, so the
+     * and dates (`ChannelRoomMatcher`), and a kept room takes the revision's guests through `ChangeUnitParty`, so the
      * manifest, meals and per-guest add-ons such as a jetty fee follow; a Cancelled one cancels the units without a fee, and is accepted even when that is not possible (staff are told). OTA bookings are always
      * accepted: availability, restrictions and missing prices do not refuse them. The reservation is created by the
      * property's owner. A New or Modified revision the OTA collected posts what is still due as an OTA collected payment
@@ -105,7 +109,11 @@ class IngestChannelBooking
             if ($saved['manual'] !== null) {
                 $this->askStaff($revision, $saved['reservation'], $saved['channel_name'], $saved['manual']);
             } elseif ($saved['reservation'] !== null) {
-                $this->notify($saved['reservation'], $revision->kind, $saved['channel_name']);
+                $this->notify($saved['reservation'], $saved['kind'], $saved['channel_name']);
+            }
+
+            if ($saved['guess'] !== null && $saved['reservation'] !== null) {
+                $this->askWhichRoom($revision, $saved['reservation'], $saved['channel_name'], $saved['guess']);
             }
         }
 
@@ -136,9 +144,11 @@ class IngestChannelBooking
     }
 
     /**
-     * `manual` says why a cancellation could not be applied, for the staff. It is null when all is saved.
+     * `manual` says why a cancellation could not be applied, for the staff. It is null when all is saved. `guess` says
+     * which room was cancelled when more than one fitted. `kind` is Cancelled for a Modified revision whose rooms are
+     * all cancelled.
      *
-     * @return array{reservation: Reservation|null, channel_name: string, manual: string|null}
+     * @return array{reservation: Reservation|null, channel_name: string, kind: RevisionKind, manual: string|null, guess: string|null}
      *
      * @throws ChannelRevisionRefused
      */
@@ -157,22 +167,27 @@ class IngestChannelBooking
             throw new ChannelRevisionRefused(__('The earlier revision of this booking is not saved yet.'));
         }
 
-        if ($revision->kind === RevisionKind::Cancelled) {
+        $kind = $existing !== null && $this->mapper->allRoomsCancelled($payload) ? RevisionKind::Cancelled : $revision->kind;
+        $manual = null;
+        $guess = null;
+
+        if ($kind === RevisionKind::Cancelled) {
             $manual = $existing === null ? __('The booking is not in estatell under this number.') : $this->cancel($actor, $existing, $channelName);
             $reservation = $existing;
         } else {
             $this->guardCurrency($property, $payload);
             $lines = $this->mapper->units($revision->channelProperty, $payload, $channelName);
-            $reservation = $existing === null
-                ? $this->create($actor, $property, $payload, $lines, $channel, $otaName, $this->unmappedRates->note($revision->channelProperty, $payload, $channelName))
+            $reservation = $existing ?? $this->create($actor, $property, $payload, $lines, $channel, $otaName, $this->unmappedRates->note($revision->channelProperty, $payload, $channelName));
+            ['unit_ids' => $unitIds, 'guess' => $guess] = $existing === null
+                ? ['unit_ids' => [], 'guess' => null]
                 : $this->modify($actor, $existing, $lines, $this->mapper->rooms($revision->channelProperty, $payload), $channelName);
             ($this->updateReservationOtaCommission)($actor, $reservation, $this->mapper->otaCommission($payload));
-            ($this->postOtaCollectedPayment)($actor, $reservation, $revision);
+            ($this->postOtaCollectedPayment)($actor, $reservation, $revision, $unitIds);
         }
 
         $revision->update(['processed_at' => now(), 'reservation_id' => $reservation?->id, 'error' => null]);
 
-        return ['reservation' => $reservation, 'channel_name' => $channelName, 'manual' => $manual ?? null];
+        return ['reservation' => $reservation, 'channel_name' => $channelName, 'kind' => $kind, 'manual' => $manual, 'guess' => $guess];
     }
 
     private function existingReservation(ChannelBookingRevision $revision): ?Reservation
@@ -239,11 +254,12 @@ class IngestChannelBooking
     }
 
     /**
-     * Match the units of the reservation to the rooms of the revision in order. A unit with another room type or rate
-     * plan is cancelled and replaced, one with other dates keeps its room and changes dates, a room with no unit is
-     * added, and a unit with no room is cancelled. Nothing is charged for the changes: the channel decides. An added or replaced unit gets the booker as
-     * primary guest. With `auto_assign_rooms` on, an added or replaced unit, and a Confirmed unit whose date change left a night without a room, gets one from
-     * `AutoAssignBookedUnit`. A kept
+     * Move the units of the reservation to the rooms of the revision, as `ChannelRoomMatcher` pairs them. A unit with
+     * other dates keeps its room and changes dates, a room with no unit is added, and a unit with no room is cancelled.
+     * So a room with another type or rate plan replaces its unit. New rooms are added before old ones are cancelled,
+     * because cancelling the last unit closes the reservation. Nothing is charged for the changes: the channel decides.
+     * An added unit gets the booker as primary guest. With `auto_assign_rooms` on, an added unit, and a Confirmed unit
+     * whose date change left a night without a room, gets one from `AutoAssignBookedUnit`. A kept
      * unit is then priced as the channel says: each night that differs from the revision's day amount (or from the
      * room amount spread over the nights, when the revision has no days) gets that price through `ChangeNightPrice`,
      * so the reservation total matches the OTA. A night that estatell cannot reprice is left as it is: the booking is
@@ -251,53 +267,81 @@ class IngestChannelBooking
      *
      * @param  list<NewUnitData>  $lines
      * @param  array<int, array<string, mixed>>  $rooms  The rooms of the revision, in the order of `$lines`.
+     * @return array{unit_ids: list<int>, guess: string|null} The unit of each room in order, and what staff must check when a cancelled unit was a guess.
      *
      * @throws ChannelRevisionRefused
      */
-    private function modify(User $actor, Reservation $reservation, array $lines, array $rooms, string $channelName): Reservation
+    private function modify(User $actor, Reservation $reservation, array $lines, array $rooms, string $channelName): array
     {
-        $units = $reservation->units()->whereIn('status', [UnitStatus::Confirmed, UnitStatus::CheckedIn])->orderBy('id')->get()->values();
+        $units = $reservation->units()->whereIn('status', [UnitStatus::Confirmed, UnitStatus::CheckedIn])->with(['nights.room', 'nights.bed', 'roomType'])->orderBy('id')->get();
         $reason = __('Changed on :channel', ['channel' => $channelName]);
+        $match = $this->roomMatcher->match($units, $lines, $rooms);
+        $guess = $match->guessed === [] ? null : $this->describeGuess($match);
+        $unitIds = [];
+        $added = [];
 
         foreach ($lines as $index => $line) {
-            $unit = $units->get($index);
+            $unit = $match->kept[$index] ?? null;
 
             if ($unit === null) {
-                $this->addLine($actor, $reservation, $line, $index);
-
-                continue;
+                $added[] = $unit = $this->addLine($actor, $reservation, $line, $index);
+            } else {
+                $this->updateKept($actor, $unit, $line, $rooms[$index] ?? [], $reason);
             }
 
-            if ($unit->room_type_id !== $line->roomTypeId || $unit->rate_plan_id !== $line->ratePlanId) {
-                $this->cancelLive($actor, $reservation, [$unit->id], $reason);
-                $this->addLine($actor, $reservation, $line, $index);
-
-                continue;
-            }
-
-            if (! $unit->arrival_date->equalTo($line->arrivalDate) || ! $unit->departure_date->equalTo($line->departureDate)) {
-                $result = ($this->changeUnitDates)($actor, $unit, $line->arrivalDate, $line->departureDate, true, $reason, null, $reason);
-
-                if ($result->isRefused()) {
-                    throw new ChannelRevisionRefused(__('estatell refused the date change (:code).', ['code' => $result->refusal]));
-                }
-
-                if ($result->unassignedNights > 0) {
-                    ($this->autoAssignBookedUnit)($actor, $unit->refresh());
-                }
-            }
-
-            $this->syncParty($actor, $unit->refresh(), $line);
-            $this->repriceNights($actor, $unit, $line, $rooms[$index] ?? [], $reason);
+            $unitIds[] = $unit->id;
         }
 
-        $surplus = array_values($units->slice(count($lines))->map(fn (ReservationUnit $surplusUnit): int => $surplusUnit->id)->all());
-
-        if ($surplus !== []) {
-            $this->cancelLive($actor, $reservation, $surplus, $reason);
+        if ($match->removed !== []) {
+            $this->cancelLive($actor, $reservation, array_map(fn (ReservationUnit $unit): int => $unit->id, $match->removed), $reason);
         }
 
-        return $reservation;
+        foreach ($added as $unit) {
+            ($this->autoAssignBookedUnit)($actor, $unit->refresh());
+        }
+
+        return ['unit_ids' => $unitIds, 'guess' => $guess];
+    }
+
+    /**
+     * Give a kept unit the dates, guests and prices of its room.
+     *
+     * @param  array<string, mixed>  $room
+     *
+     * @throws ChannelRevisionRefused
+     */
+    private function updateKept(User $actor, ReservationUnit $unit, NewUnitData $line, array $room, string $reason): void
+    {
+        if (! $unit->arrival_date->equalTo($line->arrivalDate) || ! $unit->departure_date->equalTo($line->departureDate)) {
+            $result = ($this->changeUnitDates)($actor, $unit, $line->arrivalDate, $line->departureDate, true, $reason, null, $reason);
+
+            if ($result->isRefused()) {
+                throw new ChannelRevisionRefused(__('estatell refused the date change (:code).', ['code' => $result->refusal]));
+            }
+
+            if ($result->unassignedNights > 0) {
+                ($this->autoAssignBookedUnit)($actor, $unit->refresh());
+            }
+        }
+
+        $this->syncParty($actor, $unit->refresh(), $line);
+        $this->repriceNights($actor, $unit, $line, $room, $reason);
+    }
+
+    /**
+     * The rooms cancelled by a guess, for the staff. Read before the cancel, which takes the room off the unit.
+     */
+    private function describeGuess(ChannelRoomMatch $match): string
+    {
+        $label = function (ReservationUnit $unit): string {
+            $numbers = $unit->nights->map(fn (UnitNight $night): ?string => $night->room === null ? null : trim($night->room->number.' '.$night->bed?->label))->filter()->unique()->implode(', ');
+
+            return $unit->roomType->name.($numbers === '' ? '' : ' '.$numbers);
+        };
+
+        return __('More than one room fitted the change, so Estatell chose. Check that the right room was cancelled: :rooms.', [
+            'rooms' => implode('; ', array_map($label, $match->guessed)),
+        ]);
     }
 
     /**
@@ -355,24 +399,25 @@ class IngestChannelBooking
     }
 
     /**
+     * Add a room of the revision. The caller gives it a room number after the removed units are cancelled.
+     *
      * @throws ChannelRevisionRefused
      */
-    private function addLine(User $actor, Reservation $reservation, NewUnitData $line, int $index): void
+    private function addLine(User $actor, Reservation $reservation, NewUnitData $line, int $index): ReservationUnit
     {
         $result = ($this->addUnit)($actor, $reservation, $line, $index, fromChannel: true);
 
-        if ($result->isRefused()) {
+        if ($result->unit === null) {
             throw new ChannelRevisionRefused(__('estatell refused room :number (:code).', ['number' => $index + 1, 'code' => $result->refusal]));
         }
 
-        if ($result->unit !== null) {
-            if ($reservation->booker !== null) {
-                ($this->attachGuest)($actor, $result->unit, $reservation->booker);
-            }
-
-            ($this->autoAssignBookedUnit)($actor, $result->unit->refresh());
-            $this->addChannelAddOns($actor, $result->unit);
+        if ($reservation->booker !== null) {
+            ($this->attachGuest)($actor, $result->unit, $reservation->booker);
         }
+
+        $this->addChannelAddOns($actor, $result->unit->refresh());
+
+        return $result->unit;
     }
 
     /**
@@ -463,6 +508,22 @@ class IngestChannelBooking
             $reservation === null
                 ? route('reservations.index', ['property' => $property->code])
                 : route('reservations.show', ['property' => $property->code, 'reservation' => $reservation->id]),
+        );
+    }
+
+    /**
+     * Tell the reservation staff that the OTA changed the rooms and estatell had to choose which one to cancel.
+     */
+    private function askWhichRoom(ChannelBookingRevision $revision, Reservation $reservation, string $channelName, string $guess): void
+    {
+        $property = $revision->channelProperty->property;
+
+        ($this->notifyConnectionProblem)(
+            $property,
+            NotificationType::ChannelCancellationNotApplied,
+            __(':channel changed a booking. Check the room', ['channel' => $channelName]),
+            implode(' ', [(string) ($revision->payload['unique_id'] ?? $revision->external_booking_id).'.', $guess]),
+            route('reservations.show', ['property' => $property->code, 'reservation' => $reservation->id]),
         );
     }
 

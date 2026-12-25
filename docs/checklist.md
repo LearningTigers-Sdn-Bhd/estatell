@@ -1566,6 +1566,7 @@ Staff feedback: a 02:00 to 12:00 walk-in entered at 15:00 could not be booked, a
 - [x] `feat(channels): map Hotelbeds rooms` — one row per room on the map page, `room_id` only in the mapping. Docs: [Mappings](21-channels/02-mappings-and-capability.md#ota-mapping-channel-api).
 - [x] `feat(channels): offer Hotelbeds in the Connection list` — `ChannelAdapterCatalogue` adds the contract OTAs the provider's list leaves out. Docs: [Connections](21-channels/01-connections-and-feature-gate.md).
 - [x] `feat(channels): add Hotelbeds to the OTA channels` — a migration sets the connection on an existing Hotelbeds channel or adds the channel, and `OtaChannelSeeder` seeds it. Docs: [OTA channels](21-channels/01-connections-and-feature-gate.md#ota-channels).
+- [x] `fix(channels): cancel the right room when an OTA removes one` — `ChannelRoomMatcher` pairs rooms by type, plan, dates and price before order, `is_cancelled` rooms count as removed, staff are told when the cancelled room was a guess, and a one-room booking can move to another type or plan. Docs: [Matching rooms](21-channels/05-booking-ingestion.md#matching-rooms).
 
 ### 22 Reports
 
