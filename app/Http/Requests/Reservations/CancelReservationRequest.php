@@ -12,6 +12,8 @@ use Illuminate\Foundation\Http\FormRequest;
  */
 class CancelReservationRequest extends FormRequest
 {
+    use ConfirmsCancelledOnOta;
+
     /**
      * The `can:reservations.manage` route middleware authorizes this request.
      */
@@ -33,6 +35,7 @@ class CancelReservationRequest extends FormRequest
             'do_not_charge' => ['boolean'],
             'reason' => ['nullable', 'string', 'max:500'],
             'remove_add_ons' => ['boolean'],
+            ...$this->cancelledOnOtaRules(),
         ];
     }
 

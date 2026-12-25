@@ -3,6 +3,10 @@ import { useEffect, useState } from 'react';
 import { DateText } from '@/components/pms/date-text';
 import { FormOverlay } from '@/components/pms/form-overlay';
 import { MoneyText } from '@/components/pms/money-text';
+import {
+    OtaCancelledField,
+    OtaCancelNotice,
+} from '@/components/pms/reservations/ota-cancel-notice';
 import { useUnitPreview } from '@/components/pms/reservations/use-unit-preview';
 import { KEEP_OPTIONS } from '@/components/pms/use-form-options';
 import { useFreshOnOpen } from '@/components/pms/use-fresh-on-open';
@@ -59,6 +63,7 @@ function CancelReservationForm({
         do_not_charge: false,
         reason: defaultReason,
         remove_add_ons: false,
+        cancelled_on_ota: false,
     });
     const { data } = form;
     const errors = form.errors as Record<string, string | undefined>;
@@ -82,6 +87,10 @@ function CancelReservationForm({
         0,
     );
     const addOns = chosen.reduce((sum, row) => sum + row.unpostedAddOns, 0);
+    const otaNotice = preview?.otaNotice ?? null;
+    const wholeBooking =
+        preview?.liveUnitIds.every((id) => selected.includes(id)) ?? true;
+    const confirmed = otaNotice === null || data.cancelled_on_ota;
     const label =
         selected.length === 1
             ? 'Cancel 1 room'
@@ -95,12 +104,15 @@ function CancelReservationForm({
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [errors.expected_fee]);
 
-    const toggle = (unitId: number, checked: boolean) =>
+    // Other rooms need a new answer to "Already cancelled on the OTA".
+    const toggle = (unitId: number, checked: boolean) => {
         setPicked(
             checked
                 ? [...selected, unitId]
                 : selected.filter((id) => id !== unitId),
         );
+        form.setData('cancelled_on_ota', false);
+    };
 
     const submit = () => {
         form.transform((values) => ({
@@ -119,7 +131,10 @@ function CancelReservationForm({
     };
 
     const blocked =
-        preview === null || preview.error !== null || selected.length === 0;
+        preview === null ||
+        preview.error !== null ||
+        selected.length === 0 ||
+        !confirmed;
 
     return (
         <FormOverlay
@@ -190,6 +205,12 @@ function CancelReservationForm({
                         <p className="text-sm text-destructive">
                             {preview.error}
                         </p>
+                    )}
+                    {otaNotice !== null && eligible.length > 0 && (
+                        <OtaCancelNotice
+                            notice={otaNotice}
+                            wholeBooking={wholeBooking}
+                        />
                     )}
                     {preview.facilityBookings > 0 &&
                         preview.liveUnitIds.length > 0 &&
@@ -273,6 +294,22 @@ function CancelReservationForm({
                         ))}
                     </div>
                     <FieldError>{errors.unit_ids}</FieldError>
+                    {otaNotice !== null && eligible.length > 0 && (
+                        <OtaCancelledField
+                            id="cancel-reservation-cancelled_on_ota"
+                            notice={otaNotice}
+                            wholeBooking={wholeBooking}
+                            checked={data.cancelled_on_ota}
+                            onCheckedChange={(checked) =>
+                                form.setData('cancelled_on_ota', checked)
+                            }
+                            error={errors.cancelled_on_ota}
+                        />
+                    )}
+                </>
+            )}
+            {preview !== null && confirmed && (
+                <>
                     {preview.freeUntilDays !== null && (
                         <p className="text-sm text-muted-foreground">
                             Cancellation policy: free until{' '}
@@ -440,7 +477,7 @@ function CancelReservationForm({
 /**
  * Cancels several units of a reservation in one step, all or nothing. A Confirmed unit is ticked by default; the
  * fees are read-only text from the server and the form sends the ticked units, the fee it showed for each and the
- * choices, never an amount.
+ * choices, never an amount. A booking made on an OTA first asks staff to confirm it is cancelled there.
  */
 export function CancelReservationDialog(props: Props) {
     return (

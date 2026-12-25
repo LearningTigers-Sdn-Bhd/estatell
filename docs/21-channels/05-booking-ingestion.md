@@ -146,6 +146,10 @@ Booking.com and Expedia support `load_future_reservations`. **Import future book
 - How the virtual card balance compares with the booking `amount`.
 - Whether `amount` includes tax and the OTA commission, per OTA.
 
+## Cancelling from estatell
+
+Cancelling here never cancels the booking on the OTA. The cancel forms ask staff to cancel there first: see [OTA bookings](../18-front-desk/01-check-in-and-check-out.md#ota-bookings).
+
 ## Open
 
 - A night that cannot be repriced on a Modified booking (a refusal from `ChangeNightPrice`) keeps its old price without any alert, so the total can differ from the OTA. A refusal needs a property with no room revenue code, a folio that cannot take the correction, or a tourism tax property and a guest with no nationality (`nationality_required`, seen on staging 2026-11-25: an OTA guest often has none).

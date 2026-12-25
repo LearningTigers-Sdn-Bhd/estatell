@@ -3,6 +3,10 @@ import { useEffect } from 'react';
 import { DateText } from '@/components/pms/date-text';
 import { FormOverlay } from '@/components/pms/form-overlay';
 import { MoneyText } from '@/components/pms/money-text';
+import {
+    OtaCancelledField,
+    OtaCancelNotice,
+} from '@/components/pms/reservations/ota-cancel-notice';
 import { useUnitPreview } from '@/components/pms/reservations/use-unit-preview';
 import { KEEP_OPTIONS } from '@/components/pms/use-form-options';
 import { useFreshOnOpen } from '@/components/pms/use-fresh-on-open';
@@ -72,6 +76,7 @@ function UnitPolicyFeeForm({
         reason: '',
         remove_add_ons: false,
         expected_fee: '',
+        cancelled_on_ota: false,
     });
     const { data, errors } = form;
 
@@ -85,6 +90,10 @@ function UnitPolicyFeeForm({
 
     const isFree = preview?.fee === null || Number(preview?.fee) === 0;
     const showWaive = canWaiveFees && preview !== null && !isFree;
+    const otaNotice = preview?.otaNotice ?? null;
+    const wholeBooking = preview?.isLastLiveUnit ?? true;
+    const confirmed = otaNotice === null || data.cancelled_on_ota;
+    const blocked = preview === null || preview.error !== null || !confirmed;
     const onlineRefund =
         kind === 'cancel' && preview !== null
             ? showWaive && data.do_not_charge
@@ -130,7 +139,7 @@ function UnitPolicyFeeForm({
             submitLabel={text.title}
             submitVariant="destructive"
             processing={form.processing}
-            submitDisabled={preview === null || preview.error !== null}
+            submitDisabled={blocked}
             loading={preview === null}
             footer={
                 <>
@@ -144,11 +153,7 @@ function UnitPolicyFeeForm({
                     <Button
                         type="submit"
                         variant="destructive"
-                        disabled={
-                            form.processing ||
-                            preview === null ||
-                            preview.error !== null
-                        }
+                        disabled={form.processing || blocked}
                         focusableWhenDisabled
                     >
                         {form.processing && (
@@ -159,7 +164,25 @@ function UnitPolicyFeeForm({
                 </>
             }
         >
-            {preview !== null && (
+            {otaNotice !== null && (
+                <>
+                    <OtaCancelNotice
+                        notice={otaNotice}
+                        wholeBooking={wholeBooking}
+                    />
+                    <OtaCancelledField
+                        id="unit-cancelled_on_ota"
+                        notice={otaNotice}
+                        wholeBooking={wholeBooking}
+                        checked={data.cancelled_on_ota}
+                        onCheckedChange={(checked) =>
+                            form.setData('cancelled_on_ota', checked)
+                        }
+                        error={errors.cancelled_on_ota}
+                    />
+                </>
+            )}
+            {preview !== null && confirmed && (
                 <>
                     {preview.error !== null ? (
                         <p className="text-sm text-destructive">
@@ -307,7 +330,7 @@ function UnitPolicyFeeForm({
 /**
  * Cancel unit and Mark no-show: the policy fee as read-only text from the server, Do not charge for staff with
  * `front-desk.waive-fees`, a reason and Also remove add-ons. The form sends choices and the fee it showed, never an
- * amount.
+ * amount. Cancelling a booking made on an OTA first asks staff to confirm it is cancelled there.
  */
 export function UnitPolicyFeeDialog(props: Props) {
     return (

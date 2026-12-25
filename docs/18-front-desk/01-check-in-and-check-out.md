@@ -441,6 +441,23 @@ One Dialog cancels several units, so a group is not cancelled one Dialog at a ti
 - Route `POST …/{reservation}/cancel` (`reservations.cancel`), `reservations.manage`; Do not charge is passed only with `front-desk.waive-fees`.
 - No **No-show all**: the night audit's missed arrivals step marks no-shows.
 
+### OTA bookings
+
+estatell cannot cancel a booking on an OTA: Channex only passes the OTA's own cancellation to us. So Cancel reservation and Cancel unit ask staff to cancel on the OTA first (decided 2026-12-26).
+
+| Rule          | Detail                                                                                                                                                                   |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Which         | A reservation whose booking source has the type OTA. Direct, walk-in, company and booking engine bookings see no change                                                  |
+| Notice        | Names the OTA and shows its booking number with **Copy**: `ota_reservation_code` of the newest saved revision, or else the External reference                            |
+| Linked        | The booking has a saved revision and the property is on the channel manager. The OTA's cancellation then arrives by itself. Otherwise the notice says to cancel here too |
+| Whole or part | When other live rooms stay, the notice says **Remove this on {OTA} first**, because the next change from the OTA can add the room back                                   |
+| Tick          | **Already cancelled on {OTA}** (or **Already removed on {OTA}**). The fee, reason and Cancel button wait for it. Ticking other rooms clears it                           |
+| Server        | `ConfirmsCancelledOnOta` refuses `cancelled_on_ota` when it is not accepted, and leaves it out for any other booking                                                     |
+| Log           | `cancelled_on_ota` on `reservation.unit_cancelled` and `reservation.cancelled`                                                                                           |
+| No-show       | No notice and no tick                                                                                                                                                    |
+
+`OtaCancelNotice` (`app/Services/Reservations/`) builds the notice, and `ChannelBookingLink` (`app/Services/Channels/`) reads the revisions. The previews send it as `otaNotice`.
+
 ### Cancel, void and undo
 
 |              | Cancel                                   | Void (later)                                                                                               | Undo check-in                                  | Undo check-out                                                               |

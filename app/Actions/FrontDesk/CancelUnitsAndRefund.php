@@ -23,12 +23,12 @@ class CancelUnitsAndRefund
      * @param  list<int>  $unitIds
      * @param  array<int, string|null>  $expectedFees
      */
-    public function __invoke(User $actor, Reservation $reservation, array $unitIds, bool $canRefund, bool $doNotCharge = false, ?string $reason = null, bool $removeAddOns = false, array $expectedFees = []): CancelUnitsResult
+    public function __invoke(User $actor, Reservation $reservation, array $unitIds, bool $canRefund, bool $doNotCharge = false, ?string $reason = null, bool $removeAddOns = false, array $expectedFees = [], bool $cancelledOnOta = false): CancelUnitsResult
     {
         DB::beginTransaction();
 
         try {
-            $result = ($this->cancelUnits)($actor, $reservation, $unitIds, $doNotCharge, $reason, $removeAddOns, $expectedFees);
+            $result = ($this->cancelUnits)($actor, $reservation, $unitIds, $doNotCharge, $reason, $removeAddOns, $expectedFees, $cancelledOnOta);
 
             if ($result->isRefused()) {
                 DB::rollBack();
