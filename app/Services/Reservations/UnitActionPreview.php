@@ -664,7 +664,8 @@ class UnitActionPreview
     /**
      * The rows of the Cancel reservation form: every unit with its cancellation fee (before and after tax) on the
      * business date, the money held on the reservation and the company portal request. Only a Confirmed unit can be
-     * ticked. The fee is the figure `CancelUnit` computes, so the Dialog and a Cancel unit agree.
+     * ticked. The fee is the figure `CancelUnit` computes, so the Dialog and a Cancel unit agree. No fee means no tax, so only
+     * a unit with a fee needs the guest's nationality for a foreign-only tax.
      */
     public function cancelAll(Reservation $reservation, bool $canRefund = false): CancelAllPreviewData
     {
@@ -714,10 +715,12 @@ class UnitActionPreview
             }
 
             $charge = $this->policyChargeCalculator->calculate($policy, $unit);
-            $tax = $this->taxCalculator->calculate($property, $code, $charge->amount, '1', $this->unitNationality->for($unit));
+            $tax = $charge->isFree() ? null : $this->taxCalculator->calculate($property, $code, $charge->amount, '1', $this->unitNationality->for($unit));
 
-            if (! $tax->isCalculated()) {
-                $row['note'] = $this->refusals->message((string) $tax->refusalReason);
+            if ($tax !== null && ! $tax->isCalculated()) {
+                $row['note'] = $tax->refusalReason === TaxCalculator::REFUSAL_NATIONALITY_REQUIRED
+                    ? __('Add the guest\'s nationality first. The cancellation fee has a tax that depends on it.')
+                    : $this->refusals->message((string) $tax->refusalReason);
                 $rows[] = $row;
 
                 continue;
@@ -725,7 +728,7 @@ class UnitActionPreview
 
             $row['canCancel'] = true;
             $row['fee'] = (string) $charge->amount->getAmount();
-            $row['feeTotal'] = $charge->isFree() ? '0.00' : (string) $tax->grossAmount->getAmount();
+            $row['feeTotal'] = $tax === null ? '0.00' : (string) $tax->grossAmount->getAmount();
             $row['withinFreeWindow'] = $charge->withinFreeWindow;
             $row['unpostedAddOns'] = (int) $unit->unposted_add_ons_count;
 
