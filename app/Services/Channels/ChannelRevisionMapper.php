@@ -89,7 +89,7 @@ class ChannelRevisionMapper
      * per guest: an OTA may send three backpackers as one room with three adults, while BedAsUnit sells one bed per
      * room. Adults and children each take a bed; infants share one. Each bed gets one guest name, when the room has
      * it, and an equal share of the amount and of each night's price, a cent more on the first beds until it adds up.
-     * Every other room is returned as it is, in order. `units()`, a modification and the OTA payment shares all read
+     * Every other room is returned as it is, in order. A room the OTA marks as cancelled (`is_cancelled`) is left out. `units()`, a modification and the OTA payment shares all read
      * this list, so a room keeps its place across revisions. See docs/21-channels/03-dorm-strategies.md.
      *
      * @param  array<string, mixed>  $payload
@@ -101,6 +101,35 @@ class ChannelRevisionMapper
     }
 
     /**
+     * Whether the revision has rooms and the OTA marks every one as cancelled.
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    public function allRoomsCancelled(array $payload): bool
+    {
+        $rooms = $this->payloadRooms($payload);
+
+        return $rooms !== [] && array_all($rooms, $this->isCancelled(...));
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     * @return list<array<string, mixed>>
+     */
+    private function payloadRooms(array $payload): array
+    {
+        return is_array($payload['rooms'] ?? null) ? array_values(array_filter($payload['rooms'], is_array(...))) : [];
+    }
+
+    /**
+     * @param  array<string, mixed>  $room
+     */
+    private function isCancelled(array $room): bool
+    {
+        return ($room['is_cancelled'] ?? false) === true;
+    }
+
+    /**
      * `rooms()` with the mappings for unmapped rates already read, so `units()` reads them once.
      *
      * @param  array<string, mixed>  $payload
@@ -109,7 +138,7 @@ class ChannelRevisionMapper
      */
     private function split(ChannelProperty $channelProperty, array $payload, array $fallbacks): array
     {
-        $rooms = is_array($payload['rooms'] ?? null) ? array_values(array_filter($payload['rooms'], is_array(...))) : [];
+        $rooms = array_values(array_filter($this->payloadRooms($payload), fn (array $room): bool => ! $this->isCancelled($room)));
         $bedPlans = ChannelRatePlanMapping::query()
             ->where('channel_property_id', $channelProperty->id)
             ->whereIn('external_rate_plan_id', array_values(array_filter(array_column($rooms, 'rate_plan_id'))))

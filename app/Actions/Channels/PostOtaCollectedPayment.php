@@ -39,9 +39,12 @@ class PostOtaCollectedPayment
      * all. A unit's money goes to the folio that takes its Room charges: the Master folio, or the unit's own folio.
      * Payments to the same folio are posted as one, with the purpose Advance, no receipt number and the key
      * `ota-collected:{revision_id}:{n}`. A refused payment does not refuse the booking: it opens an
-     * `OtaPaymentNotPosted` alert, and staff record the money by hand. See docs/21-channels/05-booking-ingestion.md.
+     * `OtaPaymentNotPosted` alert, and staff record the money by hand. `$unitIds` is the unit of each room, in the order
+     * of the revision's rooms; empty for a new booking, whose units are in that order already. See docs/21-channels/05-booking-ingestion.md.
+     *
+     * @param  list<int>  $unitIds
      */
-    public function __invoke(User $actor, Reservation $reservation, ChannelBookingRevision $revision): void
+    public function __invoke(User $actor, Reservation $reservation, ChannelBookingRevision $revision, array $unitIds = []): void
     {
         $otaPayment = $this->mapper->otaPayment($revision->payload, $revision->channelProperty);
 
@@ -51,7 +54,8 @@ class PostOtaCollectedPayment
 
         $collected = $this->collected($reservation);
         $due = BigDecimal::of($otaPayment['amount'])->minus($collected);
-        $units = $reservation->units()->whereIn('status', [UnitStatus::Confirmed, UnitStatus::CheckedIn])->orderBy('id')->get()->values();
+        $units = $reservation->units()->whereIn('status', [UnitStatus::Confirmed, UnitStatus::CheckedIn])->orderBy('id')->get()
+            ->sortBy(fn (ReservationUnit $unit): int => (int) array_search($unit->id, $unitIds, true))->values();
 
         if (! $due->isPositive() || $units->isEmpty()) {
             return;

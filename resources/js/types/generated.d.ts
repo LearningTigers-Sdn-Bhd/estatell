@@ -7139,6 +7139,7 @@ at: string,
 error: string | null,
 facilityBookings: number,
 liveUnitIds: number[],
+otaNotice: App.Data.Reservations.OtaCancelNoticeData | null,
 };
 export type ChargeCodeOptionData = {
 id: number,
@@ -7588,6 +7589,12 @@ id: number,
 date: string,
 amount: string,
 charged: boolean,
+};
+export type OtaCancelNoticeData = {
+otaName: string,
+bookingNumber: string | null,
+propertyId: string | null,
+isLinked: boolean,
 };
 export type PackageActivityOptionData = {
 id: number,
@@ -8046,6 +8053,8 @@ error: string | null,
 onlineRefund: string,
 onlineRefundWaived: string,
 facilityBookingsToCancel: number,
+otaNotice: App.Data.Reservations.OtaCancelNoticeData | null,
+isLastLiveUnit: boolean,
 };
 export type UnitLateCheckOutPreviewData = {
 fee: string | null,

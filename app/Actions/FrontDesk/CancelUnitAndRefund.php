@@ -20,12 +20,12 @@ class CancelUnitAndRefund
      * false for a user without `payment.refund`, and the credit then stays on the folio, as at check-out.
      * See docs/29-booking-engine/05-cancel-and-refund.md#cases.
      */
-    public function __invoke(User $actor, ReservationUnit $unit, bool $canRefund, bool $doNotCharge = false, ?string $reason = null, ?string $expectedFee = null, bool $removeAddOns = false): UnitStayResult
+    public function __invoke(User $actor, ReservationUnit $unit, bool $canRefund, bool $doNotCharge = false, ?string $reason = null, ?string $expectedFee = null, bool $removeAddOns = false, bool $cancelledOnOta = false): UnitStayResult
     {
         DB::beginTransaction();
 
         try {
-            $result = ($this->cancelUnit)($actor, $unit, $doNotCharge, $reason, $expectedFee, $removeAddOns);
+            $result = ($this->cancelUnit)($actor, $unit, $doNotCharge, $reason, $expectedFee, $removeAddOns, $cancelledOnOta);
 
             if ($result->isRefused()) {
                 DB::rollBack();

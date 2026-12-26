@@ -133,7 +133,7 @@ enum NotificationType: string
             self::ChannelRemovalBlocked => __('An archive was stopped because an OTA still uses it. To the staff member who archived.'),
             self::ChannelBookingNotMatched => __('An OTA booking was not saved because its room or rate is not linked. To staff who manage reservations.'),
             self::ChannelGuestMessage => __('A guest wrote on Booking.com or Expedia. To staff who reply to OTA guests.'),
-            self::ChannelCancellationNotApplied => __('An OTA cancelled a booking and estatell could not cancel it here. To staff who manage reservations.'),
+            self::ChannelCancellationNotApplied => __('An OTA cancelled a booking or a room, and Estatell could not cancel it here or had to choose the room. To staff who manage reservations.'),
             self::OnlineBookingReceived => __('A guest booked on your booking website. To staff who manage reservations.'),
             self::OnlineBookingCancelled => __('A guest cancelled on your booking website. To staff who manage reservations.'),
             self::OnlineRefundNeedsAttention => __('An online refund failed or a late payment was refunded. To staff who can refund.'),

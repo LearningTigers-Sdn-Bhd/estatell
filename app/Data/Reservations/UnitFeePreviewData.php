@@ -9,6 +9,8 @@ use Spatie\LaravelData\Data;
  * sent back as an amount), the free window of a cancellation and how many add-ons "Also remove add-ons" would delete.
  * `onlineRefund` is what a cancel gives back through Curlec, and `onlineRefundWaived` the same with Do not charge.
  * `facilityBookingsToCancel` is how many facility bookings are cancelled too, because this is the last live unit.
+ * `otaNotice` is set when a cancel is for a booking made on an OTA, and never for a no-show. `isLastLiveUnit` tells whether the
+ * cancel ends the whole booking.
  */
 class UnitFeePreviewData extends Data
 {
@@ -22,6 +24,8 @@ class UnitFeePreviewData extends Data
         public string $onlineRefund = '0.00',
         public string $onlineRefundWaived = '0.00',
         public int $facilityBookingsToCancel = 0,
+        public ?OtaCancelNoticeData $otaNotice = null,
+        public bool $isLastLiveUnit = false,
     ) {}
 
     public static function refused(string $error): self
