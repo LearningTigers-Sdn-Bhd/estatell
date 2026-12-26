@@ -23,7 +23,7 @@ class CancelUnits
      * the reservation is ignored, and no unit left is refused (`no_units_selected`). `$expectedFees` maps a unit id to
      * the fee the form showed (a decimal string, before tax); `CancelUnit` refuses `fee_changed` when it differs.
      * `$doNotCharge` and `$reason` apply to every unit, and the route passes Do not charge only with
-     * `front-desk.waive-fees`. Each unit keeps its own `reservation.unit_cancelled` entry, and one
+     * `front-desk.waive-fees`. `$cancelledOnOta` is logged only, as in `CancelUnit`. Each unit keeps its own `reservation.unit_cancelled` entry, and one
      * `reservation.cancelled` entry holds the count, the total fee, the reason and whether a company portal
      * cancellation request was resolved (`cancellation_requested_at` is cleared). Permissions are checked by the
      * route. `$actor` is null when the guest cancels online, and the log then has no causer.
@@ -32,7 +32,7 @@ class CancelUnits
      * @param  list<int>  $unitIds
      * @param  array<int, string|null>  $expectedFees
      */
-    public function __invoke(?User $actor, Reservation $reservation, array $unitIds, bool $doNotCharge = false, ?string $reason = null, bool $removeAddOns = false, array $expectedFees = []): CancelUnitsResult
+    public function __invoke(?User $actor, Reservation $reservation, array $unitIds, bool $doNotCharge = false, ?string $reason = null, bool $removeAddOns = false, array $expectedFees = [], bool $cancelledOnOta = false): CancelUnitsResult
     {
         $units = $reservation->units()->whereIn('id', $unitIds)->with(['roomType', 'nights.room', 'nights.bed'])->orderBy('id')->get();
 
@@ -49,7 +49,7 @@ class CancelUnits
 
             foreach ($units as $unit) {
                 /** @var ReservationUnit $unit */
-                $result = ($this->cancelUnit)($actor, $unit, $doNotCharge, $reason, $expectedFees[$unit->id] ?? null, $removeAddOns);
+                $result = ($this->cancelUnit)($actor, $unit, $doNotCharge, $reason, $expectedFees[$unit->id] ?? null, $removeAddOns, $cancelledOnOta);
 
                 if ($result->isRefused()) {
                     DB::rollBack();
@@ -83,6 +83,7 @@ class CancelUnits
                     'total_fee' => (string) $total->toScale(2),
                     'did_not_charge' => $doNotCharge,
                     'reason' => $reason,
+                    'cancelled_on_ota' => $cancelledOnOta,
                     'resolved_cancellation_request' => $resolved,
                     'cancellation_requested_by' => $requestedBy,
                 ])

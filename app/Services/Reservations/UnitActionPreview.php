@@ -115,6 +115,7 @@ class UnitActionPreview
         private CancelledUnitRefund $cancelledUnitRefund,
         private PackageStayDates $packageStayDates,
         private StayChangePreview $stayChangePreview,
+        private OtaCancelNotice $otaCancelNotice,
     ) {}
 
     /**
@@ -772,6 +773,7 @@ class UnitActionPreview
             null,
             $this->facilityBookings->liveCount($reservation),
             $liveUnitIds,
+            $this->otaCancelNotice->for($reservation),
         );
     }
 
@@ -794,6 +796,8 @@ class UnitActionPreview
         }
 
         $charge = $this->policyChargeCalculator->calculate($policy, $unit);
+        $reservation = $unit->reservation()->firstOrFail();
+        $isLastLiveUnit = $this->isLastLiveUnit($unit);
         [$onlineRefund, $onlineRefundWaived] = $isCancellation && $canRefund ? $this->onlineRefunds($unit, $charge) : ['0.00', '0.00'];
 
         return new UnitFeePreviewData(
@@ -805,23 +809,23 @@ class UnitActionPreview
             error: null,
             onlineRefund: $onlineRefund,
             onlineRefundWaived: $onlineRefundWaived,
-            facilityBookingsToCancel: $this->facilityBookingsToCancel($unit),
+            facilityBookingsToCancel: $isLastLiveUnit ? $this->facilityBookings->liveCount($reservation) : 0,
+            otaNotice: $isCancellation ? $this->otaCancelNotice->for($reservation) : null,
+            isLastLiveUnit: $isLastLiveUnit,
         );
     }
 
     /**
-     * The live facility bookings the cancel or no-show of this unit also cancels: all of them when no other unit of
-     * the reservation is live (not Cancelled or No-show), otherwise none.
+     * Whether no other unit of the reservation is live (not Cancelled or No-show). The cancel or no-show of this unit
+     * then ends the whole booking, and cancels its live facility bookings too.
      */
-    private function facilityBookingsToCancel(ReservationUnit $unit): int
+    private function isLastLiveUnit(ReservationUnit $unit): bool
     {
-        $otherLiveUnit = ReservationUnit::query()
+        return ReservationUnit::query()
             ->where('reservation_id', $unit->reservation_id)
             ->whereKeyNot($unit->id)
             ->whereNotIn('status', [UnitStatus::Cancelled->value, UnitStatus::NoShow->value])
-            ->exists();
-
-        return $otherLiveUnit ? 0 : $this->facilityBookings->liveCount($unit->reservation()->firstOrFail());
+            ->doesntExist();
     }
 
     /**

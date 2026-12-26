@@ -42,11 +42,12 @@ class CancelUnit
      * refuses with `fee_changed`. `$doNotCharge` posts no fee and needs a `$reason`; the route passes it only for a
      * user with `front-desk.waive-fees`. `$removeAddOns` deletes the unit's unposted add-ons with
      * `RemoveUnpostedAddOns`; a posted add-on stays, and the correction is `ReverseLine`.
+     * `$cancelledOnOta` is logged only: staff said that the OTA already cancelled the room (`OtaCancelNotice`).
      * Permissions are checked by the route. See docs/18-front-desk/01-check-in-and-check-out.md.
      */
-    public function __invoke(?User $actor, ReservationUnit $unit, bool $doNotCharge = false, ?string $reason = null, ?string $expectedFee = null, bool $removeAddOns = false): UnitStayResult
+    public function __invoke(?User $actor, ReservationUnit $unit, bool $doNotCharge = false, ?string $reason = null, ?string $expectedFee = null, bool $removeAddOns = false, bool $cancelledOnOta = false): UnitStayResult
     {
-        return DB::transaction(function () use ($actor, $unit, $doNotCharge, $reason, $expectedFee, $removeAddOns): UnitStayResult {
+        return DB::transaction(function () use ($actor, $unit, $doNotCharge, $reason, $expectedFee, $removeAddOns, $cancelledOnOta): UnitStayResult {
             $locked = ReservationUnit::query()->lockForUpdate()->findOrFail($unit->id);
 
             if (! $locked->status->canTransitionTo(UnitStatus::Cancelled)) {
@@ -111,6 +112,7 @@ class CancelUnit
                     'did_not_charge' => $doNotCharge,
                     'within_free_window' => $charge->withinFreeWindow,
                     'reason' => $reason,
+                    'cancelled_on_ota' => $cancelledOnOta,
                     'removed_add_on_ids' => $removedAddOnIds,
                     'released_room_ids' => $released['room_ids'],
                     'released_bed_ids' => $released['bed_ids'],

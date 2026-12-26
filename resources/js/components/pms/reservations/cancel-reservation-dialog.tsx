@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { DateText } from '@/components/pms/date-text';
 import { FormOverlay } from '@/components/pms/form-overlay';
 import { MoneyText } from '@/components/pms/money-text';
+import { OtaCancelNotice } from '@/components/pms/reservations/ota-cancel-notice';
 import { useUnitPreview } from '@/components/pms/reservations/use-unit-preview';
 import { KEEP_OPTIONS } from '@/components/pms/use-form-options';
 import { useFreshOnOpen } from '@/components/pms/use-fresh-on-open';
@@ -55,6 +56,7 @@ function CancelReservationForm({
         open,
     );
     const [picked, setPicked] = useState<number[] | null>(null);
+    const [cancellingHere, setCancellingHere] = useState(false);
     const form = useForm({
         do_not_charge: false,
         reason: defaultReason,
@@ -82,6 +84,10 @@ function CancelReservationForm({
         0,
     );
     const addOns = chosen.reduce((sum, row) => sum + row.unpostedAddOns, 0);
+    const otaNotice = eligible.length > 0 ? (preview?.otaNotice ?? null) : null;
+    const noteOnly = otaNotice !== null && !cancellingHere;
+    const wholeBooking =
+        preview?.liveUnitIds.every((id) => selected.includes(id)) ?? true;
     const label =
         selected.length === 1
             ? 'Cancel 1 room'
@@ -105,6 +111,7 @@ function CancelReservationForm({
     const submit = () => {
         form.transform((values) => ({
             ...values,
+            cancelled_on_ota: otaNotice !== null && cancellingHere,
             do_not_charge: waive,
             unit_ids: selected,
             expected_fees: Object.fromEntries(
@@ -119,7 +126,10 @@ function CancelReservationForm({
     };
 
     const blocked =
-        preview === null || preview.error !== null || selected.length === 0;
+        preview === null ||
+        preview.error !== null ||
+        selected.length === 0 ||
+        noteOnly;
 
     return (
         <FormOverlay
@@ -142,19 +152,21 @@ function CancelReservationForm({
                         variant="outline"
                         onClick={() => onOpenChange(false)}
                     >
-                        Keep reservation
+                        {noteOnly ? 'Close' : 'Keep reservation'}
                     </Button>
-                    <Button
-                        type="submit"
-                        variant="destructive"
-                        disabled={form.processing || blocked}
-                        focusableWhenDisabled
-                    >
-                        {form.processing && (
-                            <Spinner data-icon="inline-start" />
-                        )}
-                        {selected.length === 0 ? 'Cancel rooms' : label}
-                    </Button>
+                    {!noteOnly && (
+                        <Button
+                            type="submit"
+                            variant="destructive"
+                            disabled={form.processing || blocked}
+                            focusableWhenDisabled
+                        >
+                            {form.processing && (
+                                <Spinner data-icon="inline-start" />
+                            )}
+                            {selected.length === 0 ? 'Cancel rooms' : label}
+                        </Button>
+                    )}
                 </>
             }
         >
@@ -184,7 +196,16 @@ function CancelReservationForm({
                     </AlertDescription>
                 </Alert>
             )}
-            {preview !== null && (
+            {otaNotice !== null && (
+                <OtaCancelNotice
+                    notice={otaNotice}
+                    wholeBooking={wholeBooking}
+                    onStillHere={
+                        noteOnly ? () => setCancellingHere(true) : undefined
+                    }
+                />
+            )}
+            {preview !== null && !noteOnly && (
                 <>
                     {preview.error !== null && (
                         <p className="text-sm text-destructive">
@@ -273,6 +294,7 @@ function CancelReservationForm({
                         ))}
                     </div>
                     <FieldError>{errors.unit_ids}</FieldError>
+                    <FieldError>{errors.cancelled_on_ota}</FieldError>
                     {preview.freeUntilDays !== null && (
                         <p className="text-sm text-muted-foreground">
                             Cancellation policy: free until{' '}
@@ -440,7 +462,8 @@ function CancelReservationForm({
 /**
  * Cancels several units of a reservation in one step, all or nothing. A Confirmed unit is ticked by default; the
  * fees are read-only text from the server and the form sends the ticked units, the fee it showed for each and the
- * choices, never an amount.
+ * choices, never an amount. A booking made on an OTA shows only the note to cancel it there, with a link
+ * to the form for a booking that is already cancelled there.
  */
 export function CancelReservationDialog(props: Props) {
     return (

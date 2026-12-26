@@ -441,6 +441,38 @@ One Dialog cancels several units, so a group is not cancelled one Dialog at a ti
 - Route `POST …/{reservation}/cancel` (`reservations.cancel`), `reservations.manage`; Do not charge is passed only with `front-desk.waive-fees`.
 - No **No-show all**: the night audit's missed arrivals step marks no-shows.
 
+### OTA bookings
+
+estatell cannot cancel a booking on an OTA: Channex only passes the OTA's own cancellation to us. So for an OTA booking, Cancel reservation and Cancel unit show only a note to cancel it on the OTA, with a small link for a booking that is stuck here (decided 2026-12-26).
+
+```
+┌ Cancel reservation ───────────────────────────┐
+│ ⚠ Cancel this booking on Agoda                │
+│   When Agoda cancels it, Estatell will        │
+│   automatically receive the cancellation and  │
+│   update it here.                             │
+│   Agoda booking no. 123456789 [Copy]          │
+│   Agoda property ID 1234567 [Copy]            │
+│   Already cancelled on Agoda but still here?  │
+│                                       [Close] │
+└───────────────────────────────────────────────┘
+```
+
+| Rule          | Detail                                                                                                                                                                                                                                                                                                                                                              |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Which         | A reservation whose booking source has the type OTA. Direct, walk-in, company and booking engine bookings see no change                                                                                                                                                                                                                                             |
+| Notice        | Names the OTA and shows its booking number with **Copy**: `ota_reservation_code` of the newest saved revision, or else the External reference                                                                                                                                                                                                                       |
+| Property ID   | The hotel's ID on the OTA with **Copy**, because staff need it when they call the OTA: from the connection, or else the OTA login the owner handed over. Left out when neither has one, and on the Other channel                                                                                                                                                    |
+| Linked        | The booking has a saved revision and the property is on the channel manager. The OTA's cancellation then arrives by itself. Otherwise the notice says to cancel here too                                                                                                                                                                                            |
+| Whole or part | When other live rooms stay, the notice says **Remove this on {OTA}**                                                                                                                                                                                                                                                                                                |
+| Link          | **Already cancelled on {OTA} but still here?** opens the form. The click is the confirmation: there is no tick box (decided 2026-12-26). The OTA's cancellation can fail to arrive, for example when the OTA connection was removed, and the booking would hold its room for ever. A booking that is not linked says **Already cancelled on {OTA}? Cancel it here** |
+| Warning       | Replaces the note above the open form: **Only if {OTA} already cancelled it** (or **removed**), with what happens when it did not                                                                                                                                                                                                                                   |
+| Server        | The open form sends `cancelled_on_ota`. `ConfirmsCancelledOnOta` refuses an OTA booking without it, and leaves it out for any other booking                                                                                                                                                                                                                         |
+| Log           | `cancelled_on_ota` on `reservation.unit_cancelled` and `reservation.cancelled`                                                                                                                                                                                                                                                                                      |
+| No-show       | No notice and no confirmation                                                                                                                                                                                                                                                                                                                                       |
+
+`OtaCancelNotice` (`app/Services/Reservations/`) builds the notice, and `ChannelBookingLink` (`app/Services/Channels/`) reads the revisions. The previews send it as `otaNotice`.
+
 ### Cancel, void and undo
 
 |              | Cancel                                   | Void (later)                                                                                               | Undo check-in                                  | Undo check-out                                                               |

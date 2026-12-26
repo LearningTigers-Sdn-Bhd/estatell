@@ -47,7 +47,7 @@ IngestChannelBooking ── CreateReservation(fromChannel: true), booking source
     - `EnsureOtaBookingSource` gives the property's OTA [booking source](../12-reservations/11-booking-sources.md) for the revision's channel, and creates it when missing. The reservation gets its `booking_source_id` and `external_reference`. Manual and ingested bookings for the same OTA share one source.
     - The OTA is found by its adapter code (`ota_channels.channex_code`), because live revisions send `CTrip`, not `Trip.com`. Our name for it is tried next, then **Other**. Bookings saved before this keep the source they have (decided 2026-12-11 13:39 GMT+8).
     - The reservation's `external_reference` is the Channex `unique_id` (for example `BDC-9996013801`). A later revision finds the reservation through the earlier revision of the same `external_booking_id`. A Modified revision whose earlier revision is not saved fails until that one is saved.
-    - Modified: the rooms of the revision are matched to the live units in order. A unit with another room type or rate plan is cancelled and replaced, a unit with other dates changes dates (`ChangeUnitDates`), a room with no unit is added, and a unit with no room is cancelled. Nothing is charged for these changes. A kept unit with other adults or children takes the revision's guests through `ChangeUnitParty` (`channelRevision`), so the manifest, meals and per-guest add-ons such as a jetty fee follow; see [Change guests](../12-reservations/14-change-guests.md#channel-bookings).
+    - Modified: the rooms of the revision are matched to the live units (see [Matching rooms](#matching-rooms)). A unit with other dates changes dates (`ChangeUnitDates`), a room with no unit is added, and a unit with no room is cancelled. So a room with another type or rate plan replaces its unit. New rooms are added before old ones are cancelled, because cancelling the last unit closes the reservation. Nothing is charged for these changes. A kept unit with other adults or children takes the revision's guests through `ChangeUnitParty` (`channelRevision`), so the manifest, meals and per-guest add-ons such as a jetty fee follow; see [Change guests](../12-reservations/14-change-guests.md#channel-bookings).
     - Modified prices: a kept unit is then priced as the OTA says, so the reservation total matches the OTA. Each night of the unit takes the revision room's `days` amount for its date, when the revision has an amount for every night. Otherwise the room `amount` is spread over the nights, as a new booking does (the last night takes the remainder). A night that already has that price is skipped. The other nights are changed through `ChangeNightPrice` (reason "Changed on {channel}"), so a night the night audit has already charged is reversed and posted again at the new price, and the change shows in the activity log. This covers nights added by a longer stay and nights whose price the OTA changed. A night that `ChangeNightPrice` refuses (for example a property with no room revenue code) keeps its price and the revision is still saved and acknowledged. A replaced or added unit is priced like a new one (override total spread over the nights).
     - Cancelled: every Confirmed unit is cancelled with no fee (`CancelUnits`, do not charge). A cancellation is always accepted, because the OTA has already cancelled (decided 2026-12-11 10:21 GMT+8). When estatell cannot apply it (the booking is not here, the guest is checked in or has stayed, or the cancel is refused), nothing else changes, a **Cancellation not applied** alert opens and reservation staff get `ChannelCancellationNotApplied` with what to check.
     - OTA collected: see [OTA collected payments](#ota-collected-payments).
@@ -55,6 +55,21 @@ IngestChannelBooking ── CreateReservation(fromChannel: true), booking source
 4. A revision that fails never stops the others: an unexpected error is logged and kept as `error`, and one that cannot be read (no id, no booking, unknown status) opens a **Not acknowledged booking** alert. A feed Channex refuses (a bad key) is logged and shown as the property's last error.
 5. A failed revision is skipped and acknowledged when a newer revision of the same booking is saved, because the newer one holds the whole booking and the old one would put old dates or prices back (decided 2026-12-11 10:04 GMT+8).
 6. A failed revision keeps `error`, is not acknowledged, and shows on the admin Channels tab. Channex then also sends `non_acked_booking`.
+
+## Matching rooms
+
+Channex gives a room no id that stays the same: `booking_room_id` changes on every revision. So `ChannelRoomMatcher` finds the unit of each room by what it is (decided 2026-12-26). Before this, rooms were matched in order only, so removing the first of two rooms cancelled the second.
+
+| Step | A unit fits a room when it has the same            |
+| ---- | -------------------------------------------------- |
+| 1    | Room type, rate plan, dates and price              |
+| 2    | Room type, rate plan and dates (the price changed) |
+| 3    | Room type and rate plan (the dates changed)        |
+
+- Each step runs for all rooms before the next one. The price is the unit's night total against the room `amount` or the total of its `days`.
+- When units fit equally well, the unit in the room's own place is kept. When there are more units than rooms, a checked-in unit is kept first, then the first in order.
+- **Guess:** a cancelled unit that fits a kept room just as well as the kept unit was a guess. The booking is saved, and reservation staff get `ChannelCancellationNotApplied` with the cancelled room to check. No alert is sent when only one room fits.
+- A room with `is_cancelled` true counts as removed. When every room of a Modified revision has it, the revision is handled as Cancelled. Not seen on live data yet (checked 2026-12-26).
 
 ## Unmapped OTA rates
 
@@ -99,7 +114,7 @@ A New or Modified revision with `payment_collect` = `ota` (the guest already pai
 
 - **Amount:** the booking `amount`, the booking total as the channel sends it. Channex calls it "Total booking amount"; whether it includes tax and the OTA commission depends on the OTA's settings (for example Expedia's Payout or Total amount, Agoda's Inclusive or Inclusive with commissions). Room charges come from the same booking, so the folio still balances. `ota_commission` and the virtual card balance are not used.
 - **What is posted:** only what is still due: the booking amount minus the OTA collected money already on the reservation (Completed payments minus their refunds). Money staff recorded by hand is not posted again. A Modified revision with a higher amount posts the difference; a lower amount posts nothing, and staff refund the difference by hand.
-- **Folio:** with nothing collected yet, each room's `amount` goes to its unit, matching rooms to live units in order, when the revision has one amount per live unit. The rest of the booking amount goes to the first unit. Otherwise the first unit takes it all. A unit's money goes to the folio that takes its Room charges: the Master folio (MasterPays group), or the unit's own folio. Money for the same folio is one payment.
+- **Folio:** with nothing collected yet, each room's `amount` goes to its unit, with rooms paired to units as in [Matching rooms](#matching-rooms), when the revision has one amount per live unit. The rest of the booking amount goes to the first unit. Otherwise the first unit takes it all. A unit's money goes to the folio that takes its Room charges: the Master folio (MasterPays group), or the unit's own folio. Money for the same folio is one payment.
 - **Payment:** `RecordPayment` with the property's OTA collected method, purpose Advance, the business date, and the key `ota-collected:{revision_id}:{n}`. It takes no surcharge and has no receipt number (`issueReceipt` off, see [Payments](../14-payments/01-payments-and-refunds.md#rules)).
 - **Reference:** `Virtual card · charge from {virtual_card_effective_date}` (or `Virtual card`) when `guarantee.is_virtual` is true, `Bank transfer` when `payment_type` is `bank_transfer`, otherwise empty. It tells staff how the OTA pays the property. No card details are read.
 - **Refused payment:** the booking is still saved and acknowledged. The payment is skipped and an **OTA payment not posted** alert opens with the amount and the refusal code (for example `no_business_date`, or `method_not_available` when the OTA collected method is off). Staff record it in the Record payment Dialog.
@@ -145,6 +160,10 @@ Booking.com and Expedia support `load_future_reservations`. **Import future book
 - Whether Booking.com virtual card bookings arrive with `payment_collect` = `ota`, or with `property` and `guarantee.is_virtual` = true.
 - How the virtual card balance compares with the booking `amount`.
 - Whether `amount` includes tax and the OTA commission, per OTA.
+
+## Cancelling from estatell
+
+Cancelling here never cancels the booking on the OTA. For an OTA booking the cancel forms show a note to cancel it there, and a link for a booking whose cancellation did not arrive: see [OTA bookings](../18-front-desk/01-check-in-and-check-out.md#ota-bookings).
 
 ## Open
 

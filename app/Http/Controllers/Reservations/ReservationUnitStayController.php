@@ -30,6 +30,7 @@ use App\Enums\PermissionEnum;
 use App\Enums\SystemTransactionCode;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Reservations\CancelReservationRequest;
+use App\Http\Requests\Reservations\CancelUnitRequest;
 use App\Http\Requests\Reservations\ChangeGroupDatesRequest;
 use App\Http\Requests\Reservations\ChangeUnitDatesRequest;
 use App\Http\Requests\Reservations\CheckInAllRequest;
@@ -253,9 +254,9 @@ class ReservationUnitStayController extends Controller
     /**
      * Cancel one unit and post the cancellation fee. A refusal goes back to the Dialog as an error.
      */
-    public function cancel(UnitPolicyFeeRequest $request, Property $property, Reservation $reservation, ReservationUnit $unit, CancelUnitAndRefund $cancelUnit, ReservationRefusals $refusals): RedirectResponse
+    public function cancel(CancelUnitRequest $request, Property $property, Reservation $reservation, ReservationUnit $unit, CancelUnitAndRefund $cancelUnit, ReservationRefusals $refusals): RedirectResponse
     {
-        $result = $cancelUnit($request->user(), $unit, $request->user()->can(PermissionEnum::PaymentRefund->value), $request->doNotCharge(), $request->reason(), $request->expectedFee(), $request->boolean('remove_add_ons'));
+        $result = $cancelUnit($request->user(), $unit, $request->user()->can(PermissionEnum::PaymentRefund->value), $request->doNotCharge(), $request->reason(), $request->expectedFee(), $request->boolean('remove_add_ons'), $request->cancelledOnOta());
 
         return $this->respond($property, $reservation, $result->refusal, $refusals, __('Unit cancelled.'));
     }
@@ -266,7 +267,7 @@ class ReservationUnitStayController extends Controller
      */
     public function cancelAll(CancelReservationRequest $request, Property $property, Reservation $reservation, CancelUnitsAndRefund $cancelUnits, ReservationRefusals $refusals): RedirectResponse
     {
-        $result = $cancelUnits($request->user(), $reservation, $request->unitIds(), $request->user()->can(PermissionEnum::PaymentRefund->value), $request->doNotCharge(), $request->reason(), $request->boolean('remove_add_ons'), $request->expectedFees());
+        $result = $cancelUnits($request->user(), $reservation, $request->unitIds(), $request->user()->can(PermissionEnum::PaymentRefund->value), $request->doNotCharge(), $request->reason(), $request->boolean('remove_add_ons'), $request->expectedFees(), $request->cancelledOnOta());
         $page = route('reservations.show', ['property' => $property, 'reservation' => $reservation]);
 
         if ($result->isRefused()) {

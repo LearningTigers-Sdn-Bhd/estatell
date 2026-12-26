@@ -1489,6 +1489,7 @@ Branch `feat/portal-booking-tabs`. Planned on 2026-11-11 after Sand Bay asked ho
 - [x] `docs(front-desk): plan the plan select in check out as day use` — the Plan select, No plan, the Start · Hours · End group and the Charged line in Check out as day use, and these items.
 - [x] `feat(front-desk): pick the plan when checking out as day use` — `CheckOutAsDayUseQuote` quotes every active Day use plan on the room type and picks the first that prices the stay, else No plan; `rate_plan_id` (`rate_plan_not_linked`) and `no_plan` on the request; an explicit plan that cannot price refuses with its quote refusal; No plan keeps `rate_plan_id`; `planOptions`, `perNightPlanName` and `planNote` in the preview; tests for the default, the fallback to No plan, an explicit plan, a refused explicit plan and no Day use plan. Docs: [Check out as day use](18-front-desk/01-check-in-and-check-out.md#check-out-as-day-use).
 - [x] `feat(front-desk): add the plan select and time group to the day use check-out dialog` — the Plan select with disabled plans and their reasons, No plan with "Keeps …", the ⓘ note, the staff choice kept across previews, no select without a Day use plan, `amount_required` shown only after save, "Reason (optional)", the Start · Hours · End input group and the Charged line. Needs: pick the plan when checking out as day use. Docs: [Check out as day use](18-front-desk/01-check-in-and-check-out.md#check-out-as-day-use).
+- [x] `feat(reservations): ask staff to cancel on the OTA first` — a note with the OTA's booking number in place of the form in Cancel reservation and Cancel unit, a link to the form for a booking that is still here, the server check (`ConfirmsCancelledOnOta`), `OtaCancelNotice`, `ChannelBookingLink` and `cancelled_on_ota` in the log. Docs: [OTA bookings](18-front-desk/01-check-in-and-check-out.md#ota-bookings).
 
 ### Walk-in
 
@@ -1565,6 +1566,7 @@ Staff feedback: a 02:00 to 12:00 walk-in entered at 15:00 could not be booked, a
 - [x] `feat(channels): map Hotelbeds rooms` — one row per room on the map page, `room_id` only in the mapping. Docs: [Mappings](21-channels/02-mappings-and-capability.md#ota-mapping-channel-api).
 - [x] `feat(channels): offer Hotelbeds in the Connection list` — `ChannelAdapterCatalogue` adds the contract OTAs the provider's list leaves out. Docs: [Connections](21-channels/01-connections-and-feature-gate.md).
 - [x] `feat(channels): add Hotelbeds to the OTA channels` — a migration sets the connection on an existing Hotelbeds channel or adds the channel, and `OtaChannelSeeder` seeds it. Docs: [OTA channels](21-channels/01-connections-and-feature-gate.md#ota-channels).
+- [x] `fix(channels): cancel the right room when an OTA removes one` — `ChannelRoomMatcher` pairs rooms by type, plan, dates and price before order, `is_cancelled` rooms count as removed, staff are told when the cancelled room was a guess, and a one-room booking can move to another type or plan. Docs: [Matching rooms](21-channels/05-booking-ingestion.md#matching-rooms).
 
 ### 22 Reports
 
