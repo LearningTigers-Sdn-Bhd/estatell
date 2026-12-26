@@ -5,6 +5,30 @@ import { useClipboard } from '@/hooks/use-clipboard';
 
 type Notice = App.Data.Reservations.OtaCancelNoticeData;
 
+function CopyLine({ label, value }: { label: string; value: string }) {
+    const [copied, copy] = useClipboard();
+
+    return (
+        <span className="flex flex-wrap items-center gap-2">
+            {label} {value}
+            <Button
+                type="button"
+                variant="outline"
+                size="xs"
+                aria-label={`Copy ${label}`}
+                onClick={() => copy(value)}
+            >
+                {copied === null ? (
+                    <Copy data-icon="inline-start" />
+                ) : (
+                    <Check data-icon="inline-start" />
+                )}
+                {copied === null ? 'Copy' : 'Copied'}
+            </Button>
+        </span>
+    );
+}
+
 /**
  * Tells staff to cancel on the OTA, because Estatell cannot cancel a booking there. `wholeBooking` is false when other
  * rooms of the booking stay. With `onStillHere` it is the note alone, ending with the link that opens the cancel form
@@ -19,8 +43,7 @@ export function OtaCancelNotice({
     wholeBooking: boolean;
     onStillHere?: () => void;
 }) {
-    const [copied, copy] = useClipboard();
-    const { otaName, bookingNumber, isLinked } = notice;
+    const { otaName, bookingNumber, propertyId, isLinked } = notice;
     const cancelled = wholeBooking ? 'cancelled' : 'removed';
     const note = {
         title: `${wholeBooking ? 'Cancel this booking' : 'Remove this'} on ${otaName}${isLinked ? '' : ' first'}`,
@@ -44,23 +67,21 @@ export function OtaCancelNotice({
             <AlertTitle>{onStillHere ? note.title : warning.title}</AlertTitle>
             <AlertDescription className="flex flex-col gap-2">
                 <span>{onStillHere ? note.text : warning.text}</span>
-                {bookingNumber !== null && (
-                    <span className="flex flex-wrap items-center gap-2 text-foreground">
-                        {otaName} booking no. {bookingNumber}
-                        <Button
-                            type="button"
-                            variant="outline"
-                            size="xs"
-                            onClick={() => copy(bookingNumber)}
-                        >
-                            {copied === null ? (
-                                <Copy data-icon="inline-start" />
-                            ) : (
-                                <Check data-icon="inline-start" />
-                            )}
-                            {copied === null ? 'Copy' : 'Copied'}
-                        </Button>
-                    </span>
+                {(bookingNumber !== null || propertyId !== null) && (
+                    <div className="flex flex-col gap-1 text-foreground">
+                        {bookingNumber !== null && (
+                            <CopyLine
+                                label={`${otaName} booking no.`}
+                                value={bookingNumber}
+                            />
+                        )}
+                        {propertyId !== null && (
+                            <CopyLine
+                                label={`${otaName} property ID`}
+                                value={propertyId}
+                            />
+                        )}
+                    </div>
                 )}
                 {onStillHere && (
                     <Button

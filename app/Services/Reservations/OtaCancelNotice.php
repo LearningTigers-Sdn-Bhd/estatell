@@ -27,6 +27,7 @@ class OtaCancelNotice
         return new OtaCancelNoticeData(
             otaName: $otaName,
             bookingNumber: $this->channelBookingLink->otaBookingNumber($reservation) ?? $reservation->external_reference,
+            propertyId: $this->channelBookingLink->otaPropertyId($reservation),
             isLinked: $this->channelBookingLink->isLinked($reservation),
         );
     }

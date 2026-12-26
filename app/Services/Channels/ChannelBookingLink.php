@@ -4,6 +4,8 @@ namespace App\Services\Channels;
 
 use App\Enums\ChannelPropertyStatus;
 use App\Models\ChannelBookingRevision;
+use App\Models\ChannelConnection;
+use App\Models\PropertyOtaCredential;
 use App\Models\Reservation;
 
 /**
@@ -33,5 +35,29 @@ class ChannelBookingLink
         $number = $payload['ota_reservation_code'] ?? null;
 
         return filled($number) ? (string) $number : null;
+    }
+
+    /**
+     * The hotel's ID on the OTA the reservation was booked on: from the connection, or else from the login the owner
+     * handed over, as the Channel Manager page shows it. Null when neither has one, or the source is on the Other channel.
+     */
+    public function otaPropertyId(Reservation $reservation): ?string
+    {
+        $channel = $reservation->loadMissing('bookingSource.otaChannel')->bookingSource->otaChannel;
+
+        if ($channel === null || $channel->is_other) {
+            return null;
+        }
+
+        $connection = ChannelConnection::query()
+            ->whereRelation('channelProperty', 'property_id', $reservation->property_id)
+            ->where('ota_channel_id', $channel->id)
+            ->first();
+
+        return ($connection === null ? null : ChannelHotelId::from($connection->settings ?? []))
+            ?? PropertyOtaCredential::query()
+                ->where('property_id', $reservation->property_id)
+                ->where('ota_channel_id', $channel->id)
+                ->value('property_code');
     }
 }

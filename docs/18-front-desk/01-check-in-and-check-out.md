@@ -452,6 +452,7 @@ estatell cannot cancel a booking on an OTA: Channex only passes the OTA's own ca
 │   automatically receive the cancellation and  │
 │   update it here.                             │
 │   Agoda booking no. 123456789 [Copy]          │
+│   Agoda property ID 1234567 [Copy]            │
 │   Already cancelled on Agoda but still here?  │
 │                                       [Close] │
 └───────────────────────────────────────────────┘
@@ -461,6 +462,7 @@ estatell cannot cancel a booking on an OTA: Channex only passes the OTA's own ca
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Which         | A reservation whose booking source has the type OTA. Direct, walk-in, company and booking engine bookings see no change                                                                                                                                                                                                                                             |
 | Notice        | Names the OTA and shows its booking number with **Copy**: `ota_reservation_code` of the newest saved revision, or else the External reference                                                                                                                                                                                                                       |
+| Property ID   | The hotel's ID on the OTA with **Copy**, because staff need it when they call the OTA: from the connection, or else the OTA login the owner handed over. Left out when neither has one, and on the Other channel                                                                                                                                                    |
 | Linked        | The booking has a saved revision and the property is on the channel manager. The OTA's cancellation then arrives by itself. Otherwise the notice says to cancel here too                                                                                                                                                                                            |
 | Whole or part | When other live rooms stay, the notice says **Remove this on {OTA}**                                                                                                                                                                                                                                                                                                |
 | Link          | **Already cancelled on {OTA} but still here?** opens the form. The click is the confirmation: there is no tick box (decided 2026-12-26). The OTA's cancellation can fail to arrive, for example when the OTA connection was removed, and the booking would hold its room for ever. A booking that is not linked says **Already cancelled on {OTA}? Cancel it here** |

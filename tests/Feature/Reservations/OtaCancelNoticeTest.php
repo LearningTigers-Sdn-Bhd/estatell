@@ -7,7 +7,9 @@ use App\Enums\SystemTransactionCode;
 use App\Enums\UnitStatus;
 use App\Models\BookingSource;
 use App\Models\BusinessDate;
+use App\Models\ChannelConnection;
 use App\Models\OtaChannel;
+use App\Models\PropertyOtaCredential;
 use App\Models\Reservation;
 use App\Models\RoomRevenuePolicy;
 use App\Models\TransactionCode;
@@ -34,7 +36,19 @@ beforeEach(function () {
 test('the cancel reservation form names the OTA and its booking number for a channel booking', function () {
     ($this->send)('reservations.cancel-preview')
         ->assertOk()
-        ->assertJsonPath('otaNotice', ['otaName' => 'Booking.com', 'bookingNumber' => '9996013801', 'isLinked' => true]);
+        ->assertJsonPath('otaNotice', ['otaName' => 'Booking.com', 'bookingNumber' => '9996013801', 'propertyId' => null, 'isLinked' => true]);
+});
+
+test('the notice shows the ID of the hotel on the OTA, from the connection before the login the owner handed over', function () {
+    $channel = OtaChannel::query()->where('name', 'Booking.com')->sole();
+    PropertyOtaCredential::factory()->create(['property_id' => $this->setup['property']->id, 'ota_channel_id' => $channel->id, 'property_code' => '555']);
+    ChannelConnection::factory()->create(['ota_channel_id' => $channel->id, 'settings' => ['hotel_id' => 'another-hotel']]);
+
+    ($this->send)('reservations.cancel-preview')->assertJsonPath('otaNotice.propertyId', '555');
+
+    ChannelConnection::factory()->create(['channel_property_id' => $this->setup['channelProperty']->id, 'ota_channel_id' => $channel->id, 'settings' => ['hotel_id' => '1234567']]);
+
+    ($this->send)('reservations.cancel-preview')->assertJsonPath('otaNotice.propertyId', '1234567');
 });
 
 test('a channel booking is not linked once the property is off the channel manager', function () {
@@ -52,7 +66,7 @@ test('an OTA booking typed in by hand shows its reference and is not linked', fu
     ]);
 
     ($this->send)('reservations.cancel-preview', parameters: ['reservation' => $manual->id])
-        ->assertJsonPath('otaNotice', ['otaName' => 'Traveloka', 'bookingNumber' => 'TVL-77', 'isLinked' => false]);
+        ->assertJsonPath('otaNotice', ['otaName' => 'Traveloka', 'bookingNumber' => 'TVL-77', 'propertyId' => null, 'isLinked' => false]);
 });
 
 test('a booking not made on an OTA has no notice and cancels without a confirmation', function () {

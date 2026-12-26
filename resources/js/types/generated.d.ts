@@ -7593,6 +7593,7 @@ charged: boolean,
 export type OtaCancelNoticeData = {
 otaName: string,
 bookingNumber: string | null,
+propertyId: string | null,
 isLinked: boolean,
 };
 export type PackageActivityOptionData = {
