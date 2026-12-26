@@ -27,8 +27,8 @@ export function OtaCancelNotice({
         text: !isLinked
             ? `Then cancel it here too. Estatell won't get the cancellation from ${otaName}.`
             : wholeBooking
-              ? `When ${otaName} cancels it, Estatell cancels it automatically.`
-              : `When ${otaName} removes it, Estatell cancels it here automatically.`,
+              ? `When ${otaName} cancels it, Estatell will automatically receive the cancellation and update it here.`
+              : `When ${otaName} removes it, Estatell will automatically receive the change and update it here.`,
     };
     const warning = {
         title: `Only if ${otaName} already ${cancelled} it`,

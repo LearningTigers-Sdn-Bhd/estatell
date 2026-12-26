@@ -448,8 +448,9 @@ estatell cannot cancel a booking on an OTA: Channex only passes the OTA's own ca
 ```
 ┌ Cancel reservation ───────────────────────────┐
 │ ⚠ Cancel this booking on Agoda                │
-│   When Agoda cancels it, Estatell cancels it  │
-│   automatically.                              │
+│   When Agoda cancels it, Estatell will        │
+│   automatically receive the cancellation and  │
+│   update it here.                             │
 │   Agoda booking no. 123456789 [Copy]          │
 │   Already cancelled on Agoda but still here?  │
 │                                       [Close] │
