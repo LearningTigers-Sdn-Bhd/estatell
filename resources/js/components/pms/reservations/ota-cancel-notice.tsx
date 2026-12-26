@@ -5,6 +5,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import {
     Field,
     FieldContent,
+    FieldDescription,
     FieldError,
     FieldLabel,
 } from '@/components/ui/field';
@@ -13,34 +14,38 @@ import { useClipboard } from '@/hooks/use-clipboard';
 type Notice = App.Data.Reservations.OtaCancelNoticeData;
 
 /**
- * Tells staff to cancel on the OTA first, because Estatell cannot cancel a booking there. `wholeBooking` is false when
- * other rooms of the booking stay.
+ * Tells staff to cancel on the OTA, because Estatell cannot cancel a booking there. `wholeBooking` is false when other
+ * rooms of the booking stay. With `onStillHere` it ends with the link that opens the rest of the cancel form, for a
+ * booking the OTA already cancelled and Estatell did not hear about.
  */
 export function OtaCancelNotice({
     notice,
     wholeBooking,
+    onStillHere,
 }: {
     notice: Notice;
     wholeBooking: boolean;
+    onStillHere?: () => void;
 }) {
     const [copied, copy] = useClipboard();
     const { otaName, bookingNumber, isLinked } = notice;
+    const cancelled = wholeBooking ? 'cancelled' : 'removed';
 
     return (
         <Alert>
             <TriangleAlert aria-hidden className="text-warning-text!" />
             <AlertTitle>
-                {wholeBooking
-                    ? `Cancel this booking on ${otaName} first`
-                    : `Remove this on ${otaName} first`}
+                {wholeBooking ? 'Cancel this booking' : 'Remove this'} on{' '}
+                {otaName}
+                {isLinked ? '' : ' first'}
             </AlertTitle>
             <AlertDescription className="flex flex-col gap-2">
                 <span>
                     {!isLinked
                         ? `Then cancel it here too. Estatell won't get the cancellation from ${otaName}.`
                         : wholeBooking
-                          ? `If you cancel only here, the guest still has the booking on ${otaName} and the room can be sold again. When ${otaName} cancels, Estatell cancels it by itself.`
-                          : `If you cancel only here, the next change from ${otaName} can add it back.`}
+                          ? `When ${otaName} cancels it, Estatell cancels it automatically.`
+                          : `When ${otaName} removes it, Estatell cancels it here automatically.`}
                 </span>
                 {bookingNumber !== null && (
                     <span className="flex flex-wrap items-center gap-2 text-foreground">
@@ -59,6 +64,19 @@ export function OtaCancelNotice({
                             {copied === null ? 'Copy' : 'Copied'}
                         </Button>
                     </span>
+                )}
+                {onStillHere && (
+                    <Button
+                        type="button"
+                        variant="link"
+                        size="sm"
+                        className="h-auto self-start p-0 text-left whitespace-normal"
+                        onClick={onStillHere}
+                    >
+                        {isLinked
+                            ? `Already ${cancelled} on ${otaName} but still here?`
+                            : `Already ${cancelled} on ${otaName}? Cancel it here`}
+                    </Button>
                 )}
             </AlertDescription>
         </Alert>
@@ -96,6 +114,12 @@ export function OtaCancelledField({
                             Already {wholeBooking ? 'cancelled' : 'removed'} on{' '}
                             {notice.otaName}
                         </span>
+                        <FieldDescription>
+                            {wholeBooking || !notice.isLinked
+                                ? `If it is still active on ${notice.otaName}, the guest keeps that booking and the room can be sold again.`
+                                : `If it is still on ${notice.otaName}, the next change from ${notice.otaName} can add it back.`}{' '}
+                            This is logged with your name.
+                        </FieldDescription>
                     </FieldContent>
                 </Field>
             </FieldLabel>

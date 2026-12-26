@@ -163,7 +163,7 @@ Booking.com and Expedia support `load_future_reservations`. **Import future book
 
 ## Cancelling from estatell
 
-Cancelling here never cancels the booking on the OTA. The cancel forms ask staff to cancel there first: see [OTA bookings](../18-front-desk/01-check-in-and-check-out.md#ota-bookings).
+Cancelling here never cancels the booking on the OTA. For an OTA booking the cancel forms show a note to cancel it there, and a link for a booking whose cancellation did not arrive: see [OTA bookings](../18-front-desk/01-check-in-and-check-out.md#ota-bookings).
 
 ## Open
 

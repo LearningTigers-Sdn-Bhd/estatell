@@ -443,18 +443,30 @@ One Dialog cancels several units, so a group is not cancelled one Dialog at a ti
 
 ### OTA bookings
 
-estatell cannot cancel a booking on an OTA: Channex only passes the OTA's own cancellation to us. So Cancel reservation and Cancel unit ask staff to cancel on the OTA first (decided 2026-12-26).
+estatell cannot cancel a booking on an OTA: Channex only passes the OTA's own cancellation to us. So for an OTA booking, Cancel reservation and Cancel unit show only a note to cancel it on the OTA, with a small link for a booking that is stuck here (decided 2026-12-26).
 
-| Rule          | Detail                                                                                                                                                                   |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Which         | A reservation whose booking source has the type OTA. Direct, walk-in, company and booking engine bookings see no change                                                  |
-| Notice        | Names the OTA and shows its booking number with **Copy**: `ota_reservation_code` of the newest saved revision, or else the External reference                            |
-| Linked        | The booking has a saved revision and the property is on the channel manager. The OTA's cancellation then arrives by itself. Otherwise the notice says to cancel here too |
-| Whole or part | When other live rooms stay, the notice says **Remove this on {OTA} first**, because the next change from the OTA can add the room back                                   |
-| Tick          | **Already cancelled on {OTA}** (or **Already removed on {OTA}**). The fee, reason and Cancel button wait for it. Ticking other rooms clears it                           |
-| Server        | `ConfirmsCancelledOnOta` refuses `cancelled_on_ota` when it is not accepted, and leaves it out for any other booking                                                     |
-| Log           | `cancelled_on_ota` on `reservation.unit_cancelled` and `reservation.cancelled`                                                                                           |
-| No-show       | No notice and no tick                                                                                                                                                    |
+```
+┌ Cancel reservation ───────────────────────────┐
+│ ⚠ Cancel this booking on Agoda                │
+│   When Agoda cancels it, Estatell cancels it  │
+│   automatically.                              │
+│   Agoda booking no. 123456789 [Copy]          │
+│   Already cancelled on Agoda but still here?  │
+│                                       [Close] │
+└───────────────────────────────────────────────┘
+```
+
+| Rule          | Detail                                                                                                                                                                                                                                                                                                                                  |
+| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Which         | A reservation whose booking source has the type OTA. Direct, walk-in, company and booking engine bookings see no change                                                                                                                                                                                                                 |
+| Notice        | Names the OTA and shows its booking number with **Copy**: `ota_reservation_code` of the newest saved revision, or else the External reference                                                                                                                                                                                           |
+| Linked        | The booking has a saved revision and the property is on the channel manager. The OTA's cancellation then arrives by itself. Otherwise the notice says to cancel here too                                                                                                                                                                |
+| Whole or part | When other live rooms stay, the notice says **Remove this on {OTA}**                                                                                                                                                                                                                                                                    |
+| Link          | **Already cancelled on {OTA} but still here?** opens the form: the rooms, the tick, then the fee and reason. The OTA's cancellation can fail to arrive, for example when the OTA connection was removed, and the booking would hold its room for ever. A booking that is not linked says **Already cancelled on {OTA}? Cancel it here** |
+| Tick          | **Already cancelled on {OTA}** (or **Already removed on {OTA}**), with what happens when it is not true. The fee, reason and Cancel button wait for it. Ticking other rooms clears it                                                                                                                                                   |
+| Server        | `ConfirmsCancelledOnOta` refuses `cancelled_on_ota` when it is not accepted, and leaves it out for any other booking                                                                                                                                                                                                                    |
+| Log           | `cancelled_on_ota` on `reservation.unit_cancelled` and `reservation.cancelled`                                                                                                                                                                                                                                                          |
+| No-show       | No notice and no tick                                                                                                                                                                                                                                                                                                                   |
 
 `OtaCancelNotice` (`app/Services/Reservations/`) builds the notice, and `ChannelBookingLink` (`app/Services/Channels/`) reads the revisions. The previews send it as `otaNotice`.
 
