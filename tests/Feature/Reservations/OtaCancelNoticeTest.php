@@ -55,7 +55,7 @@ test('an OTA booking typed in by hand shows its reference and is not linked', fu
         ->assertJsonPath('otaNotice', ['otaName' => 'Traveloka', 'bookingNumber' => 'TVL-77', 'isLinked' => false]);
 });
 
-test('a booking not made on an OTA has no notice and cancels without the tick', function () {
+test('a booking not made on an OTA has no notice and cancels without a confirmation', function () {
     ($this->useSource)(BookingSource::factory()->for($this->setup['property'])->create(), null);
 
     ($this->send)('reservations.cancel-preview')->assertJsonPath('otaNotice', null);
@@ -67,7 +67,7 @@ test('a booking not made on an OTA has no notice and cancels without the tick', 
 
 test('cancelling an OTA reservation is refused until staff confirm it is cancelled there', function () {
     ($this->send)('reservations.cancel', ['unit_ids' => $this->unitIds])
-        ->assertSessionHasErrors(['cancelled_on_ota' => 'Cancel it on Booking.com first, then tick this box.']);
+        ->assertSessionHasErrors(['cancelled_on_ota' => 'Cancel it on Booking.com first.']);
     expect(($this->confirmed)())->toBe(2);
 
     ($this->send)('reservations.cancel', ['unit_ids' => $this->unitIds, 'cancelled_on_ota' => true])->assertSessionHasNoErrors();
@@ -94,7 +94,7 @@ test('cancelling one unit of an OTA booking is refused until staff confirm it is
     ($this->send)('reservations.units.cancel-preview', parameters: ['unit' => $this->unitIds[1]])->assertJsonPath('isLastLiveUnit', true);
 });
 
-test('a no-show of an OTA booking has no notice and needs no tick', function () {
+test('a no-show of an OTA booking has no notice and needs no confirmation', function () {
     $property = $this->setup['property'];
     TransactionCode::factory()->for($property)->system(SystemTransactionCode::NoShowRevenue)->create();
     RoomRevenuePolicy::factory()->for($property)->fixed('75.00')->forCode(SystemTransactionCode::NoShowRevenue, PolicyScope::WholeStay)->create();

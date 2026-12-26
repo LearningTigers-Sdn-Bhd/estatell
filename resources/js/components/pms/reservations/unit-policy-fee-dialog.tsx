@@ -3,10 +3,7 @@ import { useEffect, useState } from 'react';
 import { DateText } from '@/components/pms/date-text';
 import { FormOverlay } from '@/components/pms/form-overlay';
 import { MoneyText } from '@/components/pms/money-text';
-import {
-    OtaCancelledField,
-    OtaCancelNotice,
-} from '@/components/pms/reservations/ota-cancel-notice';
+import { OtaCancelNotice } from '@/components/pms/reservations/ota-cancel-notice';
 import { useUnitPreview } from '@/components/pms/reservations/use-unit-preview';
 import { KEEP_OPTIONS } from '@/components/pms/use-form-options';
 import { useFreshOnOpen } from '@/components/pms/use-fresh-on-open';
@@ -76,9 +73,9 @@ function UnitPolicyFeeForm({
         reason: '',
         remove_add_ons: false,
         expected_fee: '',
-        cancelled_on_ota: false,
     });
-    const { data, errors } = form;
+    const { data } = form;
+    const errors = form.errors as Record<string, string | undefined>;
     const [cancellingHere, setCancellingHere] = useState(false);
 
     useEffect(() => {
@@ -94,8 +91,7 @@ function UnitPolicyFeeForm({
     const otaNotice = preview?.otaNotice ?? null;
     const noteOnly = otaNotice !== null && !cancellingHere;
     const wholeBooking = preview?.isLastLiveUnit ?? true;
-    const confirmed = otaNotice === null || data.cancelled_on_ota;
-    const blocked = preview === null || preview.error !== null || !confirmed;
+    const blocked = preview === null || preview.error !== null || noteOnly;
     const onlineRefund =
         kind === 'cancel' && preview !== null
             ? showWaive && data.do_not_charge
@@ -106,6 +102,7 @@ function UnitPolicyFeeForm({
     const submit = () => {
         form.transform((values) => ({
             ...values,
+            cancelled_on_ota: otaNotice !== null && cancellingHere,
             do_not_charge: showWaive && values.do_not_charge,
             expected_fee: preview?.fee ?? '',
         }));
@@ -177,19 +174,8 @@ function UnitPolicyFeeForm({
                     }
                 />
             )}
-            {otaNotice !== null && !noteOnly && (
-                <OtaCancelledField
-                    id="unit-cancelled_on_ota"
-                    notice={otaNotice}
-                    wholeBooking={wholeBooking}
-                    checked={data.cancelled_on_ota}
-                    onCheckedChange={(checked) =>
-                        form.setData('cancelled_on_ota', checked)
-                    }
-                    error={errors.cancelled_on_ota}
-                />
-            )}
-            {preview !== null && confirmed && (
+            <FieldError>{errors.cancelled_on_ota}</FieldError>
+            {preview !== null && !noteOnly && (
                 <>
                     {preview.error !== null ? (
                         <p className="text-sm text-destructive">

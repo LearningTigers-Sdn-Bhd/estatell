@@ -42,7 +42,7 @@ class CancelUnit
      * refuses with `fee_changed`. `$doNotCharge` posts no fee and needs a `$reason`; the route passes it only for a
      * user with `front-desk.waive-fees`. `$removeAddOns` deletes the unit's unposted add-ons with
      * `RemoveUnpostedAddOns`; a posted add-on stays, and the correction is `ReverseLine`.
-     * `$cancelledOnOta` is logged only: staff ticked that the OTA already cancelled the room (`OtaCancelNotice`).
+     * `$cancelledOnOta` is logged only: staff said that the OTA already cancelled the room (`OtaCancelNotice`).
      * Permissions are checked by the route. See docs/18-front-desk/01-check-in-and-check-out.md.
      */
     public function __invoke(?User $actor, ReservationUnit $unit, bool $doNotCharge = false, ?string $reason = null, ?string $expectedFee = null, bool $removeAddOns = false, bool $cancelledOnOta = false): UnitStayResult
