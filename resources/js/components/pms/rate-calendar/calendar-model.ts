@@ -214,6 +214,63 @@ export function fitMarkers(
     return { shown: markers.slice(0, count), hidden: markers.length - count };
 }
 
+type GuestPrice = App.Data.Rates.RateCalendarGuestPriceData;
+
+/** Whether the price is for any number of guests. */
+function isForAnyGuests({ minPax, maxPax }: GuestPrice): boolean {
+    return (minPax ?? 1) === 1 && maxPax === null;
+}
+
+/** The guests a package price is for: "1 guest", "3–5 guests", "6 or more guests" or "Any number of guests". */
+export function guestRangeLabel(price: GuestPrice): string {
+    const min = price.minPax ?? 1;
+
+    if (isForAnyGuests(price)) {
+        return 'Any number of guests';
+    }
+
+    if (price.maxPax === null) {
+        return `${min} or more guests`;
+    }
+
+    if (min === price.maxPax) {
+        return min === 1 ? '1 guest' : `${min} guests`;
+    }
+
+    return `${min}–${price.maxPax} guests`;
+}
+
+/**
+ * The small line under a package price: the guests it is for, and how many other guest prices the date has, for example
+ * "2 guests +2". Null for a price for any number of guests, and for a plan that is not a package.
+ */
+export function guestNote(cell: Cell): string | null {
+    const [first, ...others] = cell.guestPrices;
+
+    if (!first || isForAnyGuests(first)) {
+        return null;
+    }
+
+    const label =
+        first.maxPax === null
+            ? `${first.minPax}+ guests`
+            : guestRangeLabel(first);
+
+    return others.length === 0 ? label : `${label} +${others.length}`;
+}
+
+/** Every guest price of a package date, for the hover text. Null when there is no guest range to tell. */
+export function guestPricesText(cell: Cell): string | null {
+    return guestNote(cell) === null
+        ? null
+        : cell.guestPrices
+              .map(
+                  (price) =>
+                      `${guestRangeLabel(price)} ${formatAmount(price.amount)}`,
+              )
+              .join(', ');
+}
+
 /** How many nights a package stay lasts, for example "2 nights". */
 export function nightsLabel(nights: number): string {
     return `${nights} ${nights === 1 ? 'night' : 'nights'}`;

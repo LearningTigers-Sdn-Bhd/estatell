@@ -68,6 +68,7 @@ export function applyPending(
         date: change.target.date,
         arrivalNotAllowed: cell?.arrivalNotAllowed ?? false,
         hours: cell?.hours ?? [],
+        guestPrices: cell?.guestPrices ?? [],
         amount: priced
             ? twoDecimals(current.amount.trim())
             : (cell?.amount ?? null),

@@ -30,6 +30,8 @@ import {
     buildRows,
     cellFlags,
     fitMarkers,
+    guestNote,
+    guestPricesText,
     formatAmount,
     indexAvailability,
     indexCells,
@@ -72,12 +74,13 @@ export function cellTitle(
     stayNights: number | null = null,
 ): string {
     const hours = cell.hours ?? [];
+    const guestPrices = guestPricesText(cell);
     const parts = [
         hours.length > 0
             ? `from ${formatAmount(cell.amount)} (${hours.map((price) => `${price.hours}h ${formatAmount(price.amount)}`).join(', ')})`
             : cell.amount === null
               ? null
-              : `${formatAmount(cell.dynamicAmount ?? cell.amount)}${derived ? ' (follows parent)' : ''}${stayNights === null ? '' : ` for ${nightsLabel(stayNights)}`}`,
+              : `${guestPrices ?? formatAmount(cell.dynamicAmount ?? cell.amount)}${derived ? ' (follows parent)' : ''}${stayNights === null ? '' : `${guestPrices === null ? '' : ','} for ${nightsLabel(stayNights)}`}`,
         cell.dynamicAmount
             ? `dynamic rate, ${formatAmount(cell.amount)} is the saved rate`
             : null,
@@ -117,6 +120,8 @@ export function RateCell({
     }
 
     const { shown, hidden } = fitMarkers(cell, width);
+    // There is room for one line under the price, so the restrictions take it. The hover text has both.
+    const guests = shown.length === 0 ? guestNote(cell) : null;
 
     return (
         <div
@@ -166,6 +171,11 @@ export function RateCell({
                             /{stayNights}N
                         </span>
                     )}
+                </span>
+            )}
+            {guests !== null && (
+                <span aria-hidden className="text-grid-muted-foreground">
+                    {guests}
                 </span>
             )}
             {shown.length > 0 && (
@@ -531,6 +541,7 @@ export function RateCalendarGrid({
                 <RateCellSheet
                     editing={editing}
                     currency={currency}
+                    canEditPackagePrices={canManageInclusions}
                     onApply={onStage}
                     onClose={() => setEditing(null)}
                 />

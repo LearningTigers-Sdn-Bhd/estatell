@@ -62,7 +62,7 @@ Price sheets often price a package by the size of the group ("2 pax", "3–5 pax
 - The party is the **whole booking on the plan**, over all its rooms: `CreateReservation` and the booking form quote (`party`) pass it, and the package booking page prices every room with it. Change guests prices the whole booking too (see [Party changes](#party-changes)). Reinstate prices a unit with its own guests.
 - A row's **child amount** for an age group (`package_price_child_amounts`) is that child's price for the stay and wins over the plan's child price. A group with no row amount uses the plan's child price. This also gives a different child price per room type (Civet sheet).
 - A package that follows another reads the parent's rows, tiers and child amounts.
-- The rate calendar and the derivation preview show the row for the fewest guests. Channels price each occupancy (one room of that many adults) from the row whose range holds it.
+- The rate calendar and the Saved prices tab show the price for the fewest guests, with its guest range and how many other prices the date has under it ("2 guests +2"). Hovering lists them all. See [the rate calendar](../08-rates/02-daily-rates-and-restrictions.md#the-rate-calendar). The derivation preview shows only the row for the fewest guests. Channels price each occupancy (one room of that many adults) from the row whose range holds it.
 
 ## Solo travellers and room minimums
 
