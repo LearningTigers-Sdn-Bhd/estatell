@@ -8,7 +8,7 @@ type ShareImage = { name: string; alt: string } | { url: string; alt: string };
 
 const defaultImage: ShareImage = {
     name: 'home',
-    alt: 'Estatell. Your hotel. One connected core.',
+    alt: 'Estatell. Hotel PMS, channel manager and booking engine in one system.',
 };
 
 const brandSuffix = ' | Estatell';

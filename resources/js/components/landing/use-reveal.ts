@@ -1,7 +1,5 @@
 import { useLayoutEffect, useRef } from 'react';
 
-const WELCOME_MS = 1850;
-
 export function prefersReducedMotion(): boolean {
     return (
         typeof window !== 'undefined' &&
@@ -246,7 +244,7 @@ export function slideBookingsIn(row: Element, direction: 1 | -1) {
     );
 }
 
-/** Staged entrance of the hero copy, stats and illustration. Waits for the welcome curtain when it plays. */
+/** Staged entrance of the service and audience page hero copy. The home hero does not use it: see welcome-screen.tsx. */
 export function useHeroTimeline() {
     const ref = useRef<HTMLDivElement>(null);
 
@@ -257,16 +255,10 @@ export function useHeroTimeline() {
             return;
         }
 
-        const base = playsWelcome() ? WELCOME_MS : 0;
         const steps: [string, number, string][] = [
             ['[data-hero-eyebrow]', 150, 'opacity-0 translate-y-2'],
             ['[data-hero-headline]', 300, 'opacity-0 translate-y-6'],
             ['[data-hero-lede]', 700, 'opacity-0 translate-y-3'],
-            ['[data-hero-cta] > a', 950, 'opacity-0 translate-y-3'],
-            ['[data-hero-stats] > div', 1150, 'opacity-0 translate-y-4'],
-            ['.hotel-foundation', 200, 'opacity-0 translate-y-6'],
-            ['.hotel-floor', 400, 'opacity-0 translate-y-7'],
-            ['.hotel-note', 1300, 'opacity-0 translate-y-2'],
         ];
         const motion = [
             'transition-[opacity,translate]',
@@ -282,7 +274,7 @@ export function useHeroTimeline() {
                 ?.querySelectorAll<HTMLElement>(selector)
                 .forEach((target, index) => {
                     target.classList.add(...hide, ...motion);
-                    target.style.transitionDelay = `${base + at + index * 150}ms`;
+                    target.style.transitionDelay = `${at + index * 150}ms`;
                     applied.push(target);
                     requestAnimationFrame(() =>
                         requestAnimationFrame(() =>

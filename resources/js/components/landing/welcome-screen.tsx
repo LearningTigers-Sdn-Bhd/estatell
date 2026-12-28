@@ -80,6 +80,17 @@ function play(screen: HTMLElement, onDone: () => void) {
             duration: 650,
             easing: 'cubic-bezier(0.65, 0, 0.35, 1)',
         },
+        // The hero picture rises as the curtain opens. It is only hidden while the curtain covers it.
+        {
+            target: document.querySelector('[data-welcome-rise]'),
+            keyframes: [
+                { opacity: 0, translate: '0 1.5rem' },
+                { opacity: 1, translate: '0 0' },
+            ],
+            delay: 1800,
+            duration: 800,
+            easing: 'cubic-bezier(0.65, 0, 0.35, 1)',
+        },
     ];
     const animations = steps.flatMap(
         ({ target, keyframes, delay, duration, easing }) =>
@@ -120,12 +131,25 @@ export function WelcomeScreen() {
         let stop = () => {};
         const dismiss = () => setActive(false);
 
+        // A page opened in a background tab waits for the visitor, so the screen never plays unseen.
+        const visible = new Promise<void>((resolve) => {
+            if (!document.hidden) {
+                resolve();
+            } else {
+                document.addEventListener('visibilitychange', () => resolve(), {
+                    once: true,
+                });
+            }
+        });
+
         // The letters stay hidden until the logo font is ready, so the fallback font never shows. A slow network
         // does not hold the screen: it starts after 1 second either way, and a failed font load starts it at once.
-        void Promise.race([
+        const fontReady = Promise.race([
             document.fonts.load('800 1em Poppins').catch(() => []),
             new Promise((resolve) => setTimeout(resolve, 1000)),
-        ]).then(() => {
+        ]);
+
+        void Promise.all([visible, fontReady]).then(() => {
             if (!cancelled) {
                 stop = play(screen, () => setActive(false));
             }
@@ -151,6 +175,8 @@ export function WelcomeScreen() {
             ref={screenRef}
             data-welcome-screen
             aria-hidden="true"
+            // A click or tap must not move focus, which would dismiss the screen. Keyboard focus still skips it.
+            onMouseDown={(event) => event.preventDefault()}
             className="dark fixed inset-0 z-50 grid place-items-center overflow-hidden text-foreground motion-reduce:hidden"
         >
             {Object.entries(panels).map(([name, position]) => (
