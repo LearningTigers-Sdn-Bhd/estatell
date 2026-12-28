@@ -11,7 +11,7 @@ use Illuminate\Database\QueryException;
 use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Activitylog\Models\Activity;
 
-test('the seeder adds every standard template as a draft with the slots its code shows', function () {
+test('the seeder adds every standard template as available with the slots its code shows', function () {
     $this->seed(SiteTemplateSeeder::class);
 
     $templates = SiteTemplate::query()->with('slots')->get();
@@ -24,7 +24,7 @@ test('the seeder adds every standard template as a draft with the slots its code
         'hostel' => ['hero', 'footer', 'logo', 'icon'],
         'greenery-forest' => ['hero', 'logo', 'icon'],
     ])
-        ->and($templates->every(fn (SiteTemplate $template): bool => $template->status === SiteTemplateStatus::Draft && $template->allows_main_color))->toBeTrue()
+        ->and($templates->every(fn (SiteTemplate $template): bool => $template->status === SiteTemplateStatus::Available && $template->allows_main_color))->toBeTrue()
         ->and(SiteTemplateSlot::query()->where('required', true)->distinct()->pluck('key')->all())->toBe(['hero']);
 });
 
@@ -47,6 +47,18 @@ test('running the seeder on existing templates only corrects their slots', funct
         ->and($template->slots->first()->id)->toBe($hero->id)
         ->and($custom->slots()->pluck('key')->all())->toBe(['about'])
         ->and(SiteTemplate::query()->count())->toBe(7);
+});
+
+test('the seeder makes a draft standard template available and leaves retired and custom ones', function () {
+    $draft = SiteTemplate::factory()->draft()->create(['key' => 'city-hotel']);
+    $retired = SiteTemplate::factory()->create(['key' => 'hostel', 'status' => SiteTemplateStatus::Retired]);
+    $custom = SiteTemplate::factory()->draft()->custom()->create(['key' => 'pearl']);
+
+    $this->seed(SiteTemplateSeeder::class);
+
+    expect($draft->refresh()->status)->toBe(SiteTemplateStatus::Available)
+        ->and($retired->refresh()->status)->toBe(SiteTemplateStatus::Retired)
+        ->and($custom->refresh()->status)->toBe(SiteTemplateStatus::Draft);
 });
 
 test('the database refuses a custom template without a property and a standard one with a property', function () {

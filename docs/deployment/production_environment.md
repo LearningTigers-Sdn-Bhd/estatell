@@ -38,10 +38,10 @@ Deploy Estatell and the microsite first. Then run this command in the production
 php artisan db:seed --class=SiteTemplateSeeder --force --no-interaction
 ```
 
-- It adds the missing templates as Draft, and makes the image slots of the standard templates match their code. See [Template registry](../29-booking-engine/08-microsite.md#template-registry).
-- Do not run it before the microsite deploy. A removed slot, such as About image, stops showing at once, and the old pages still use it.
-- Then preview each Draft in Admin › Booking website templates and make it Available.
-- It is safe to run again.
+- It makes all six standard templates Available, except a Retired one, and makes the image slots of the standard templates match their code. See [Template registry](../29-booking-engine/08-microsite.md#template-registry).
+- Do not run it before the microsite deploy. Hotels can pick the templates at once, and a template with no code there shows the plain default. A removed slot, such as About image, stops showing at once, and the old pages still use it.
+- Then check the list in Admin › Booking website templates.
+- Running it again makes a template that an admin put back to Draft Available again. Retire a template to keep hotels from picking it.
 
 ## Search visibility
 

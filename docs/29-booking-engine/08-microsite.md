@@ -81,8 +81,8 @@ site_template_slots   id, site_template_id, key, label, required, position, time
 - The key, type and property are set when the template is added and never change, because sites use them. An admin can change the name, preview link and slots.
 - `allows_main_color` says whether the Design tab offers the main colour. When it is off, a saved colour is cleared. The seeded templates allow it.
 - `preview_url` is where an admin checks a Draft before making it Available. The microsite repo does not exist yet, so it is a plain link.
-- `SiteTemplateSeeder` holds the six standard templates and the image slots their code shows. It adds a missing template as Draft, with a main colour allowed. An admin previews it, then marks it Available.
-- Running the seeder again only makes the slots match its list. Names, statuses, colours and preview links stay as the admin left them, and Custom templates are not touched. A slot added by hand to a standard template is removed, so change the seeder when a template's code shows another image.
+- `SiteTemplateSeeder` holds the six standard templates and the image slots their code shows. It adds a missing template as Available, with a main colour allowed, and makes a Draft one Available. A Retired one stays retired.
+- Running the seeder again also makes the slots match its list. Names, colours and preview links stay as the admin left them, and Custom templates are not touched. A slot added by hand to a standard template is removed, so change the seeder when a template's code shows another image.
 - The demo seeder runs it. On production run it by hand, after the microsite deploy: see [Booking website templates](../deployment/production_environment.md#booking-website-templates).
 - The checklist only blocks publishing, so a site already published stays online when a slot becomes required. The Icon is the small image in the browser tab, and a site with none uses the plain estatell icon from the microsite.
 - Each template sets its own slots, because its code decides which images it can show. There are no system default slots.

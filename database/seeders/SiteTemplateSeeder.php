@@ -10,10 +10,11 @@ use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
 /**
- * The standard templates of the microsite repo and the image slots their code shows. A missing template is added as Draft,
- * and an admin marks it Available after a preview. Running it again only makes the slots match this list: names, statuses,
- * colours and preview links stay as the admin left them. Run it after the microsite deploy, because a slot that leaves the
- * list stops showing at once. See docs/29-booking-engine/08-microsite.md#template-registry.
+ * The standard templates of the microsite repo and the image slots their code shows. A missing template is added as
+ * Available, and a Draft one becomes Available. A Retired one stays retired. Running it again also makes the slots match this
+ * list; names, colours and preview links stay as the admin left them. Run it after the microsite deploy, because hotels can
+ * pick the templates at once and a slot that leaves the list stops showing. See
+ * docs/29-booking-engine/08-microsite.md#template-registry.
  */
 class SiteTemplateSeeder extends Seeder
 {
@@ -38,9 +39,13 @@ class SiteTemplateSeeder extends Seeder
                 $template = SiteTemplate::query()->firstOrCreate(['key' => $key], [
                     'name' => $name,
                     'type' => SiteTemplateType::Standard,
-                    'status' => SiteTemplateStatus::Draft,
+                    'status' => SiteTemplateStatus::Available,
                     'allows_main_color' => true,
                 ]);
+
+                if ($template->status === SiteTemplateStatus::Draft) {
+                    $template->update(['status' => SiteTemplateStatus::Available]);
+                }
 
                 $syncSlots($template, array_map(
                     fn (string $slot): array => ['key' => $slot, 'label' => self::LABELS[$slot], 'required' => $slot === 'hero'],
