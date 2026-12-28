@@ -27,10 +27,15 @@ final class DateRange
     }
 
     /**
-     * "12–15 Oct" or "28 Oct – 2 Nov", with the years only across years. A unit line of the Rooms block.
+     * "12–15 Oct" or "28 Oct – 2 Nov", with the years only across years. One day is "20 Oct" (a day use). A unit line of
+     * the Rooms block.
      */
     public static function short(CarbonImmutable $from, CarbonImmutable $to): string
     {
+        if ($from->isSameDay($to)) {
+            return $from->format('j M');
+        }
+
         if (! $from->isSameYear($to)) {
             return $from->format('j M Y').' – '.$to->format('j M Y');
         }

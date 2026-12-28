@@ -3,6 +3,7 @@
 use App\Actions\Reservations\SeedConfirmationLetter;
 use App\Enums\DefaultRoleEnum;
 use App\Enums\PropertyType;
+use App\Enums\StayType;
 use App\Enums\SystemTransactionCode;
 use App\Models\Company;
 use App\Models\Guest;
@@ -89,6 +90,22 @@ test('the booking summary prints a part per lodge, the trip total and the trip b
     expect($trip->parts)->toHaveCount(2)
         ->and($trip->balanceDue)->toBe($trip->total)
         ->and($html)->toContain('Your trip', 'Tanini Sepilok', 'Tanini Kinabatangan', 'Trip total', number_format((float) $trip->total, 2));
+});
+
+test('a stay that ends on its arrival day prints one date in the trip table', function () {
+    [$setup, $sepilokStay, $kinabatanganStay] = bookedTrip();
+    $unit = $kinabatanganStay->units()->sole();
+    $unit->forceFill(['stay_type' => StayType::DayUse, 'departure_date' => $unit->arrival_date])->save();
+    $day = $unit->arrival_date;
+
+    $html = view('pdf.booking-summary', [
+        'summary' => app(BookingSummary::class)->for($setup['sepilok'], $sepilokStay, forPrint: true),
+        'trip' => app(TripSummary::class)->for($setup['sepilok'], $sepilokStay),
+        'print' => app(PrintProfile::class)->for($setup['sepilok']->fresh()),
+    ])->render();
+
+    expect($html)->toContain('<td class="muted nowrap">'.$day->format('j M').'</td>')
+        ->not->toContain($day->format('j').'–'.$day->format('j M'));
 });
 
 test('the printed Stay covers the whole trip, not only the dates at this lodge', function () {
