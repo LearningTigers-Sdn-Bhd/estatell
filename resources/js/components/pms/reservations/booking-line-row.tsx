@@ -1,4 +1,3 @@
-import { Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo } from 'react';
 import { EnumSelect } from '@/components/pms/enum-select';
 import { BookingQuoteCell } from '@/components/pms/booking-quote-cell';
@@ -11,15 +10,22 @@ import {
     resizeAges,
     resizeBeds,
     roomTypeOf,
+    nightsBetween,
 } from '@/components/pms/reservations/booking-lines';
 import type {
     BookingLine,
     QuoteParty,
 } from '@/components/pms/reservations/booking-lines';
+import {
+    canChangePrice,
+    lineError,
+    lineHint,
+} from '@/components/pms/reservations/line-price';
+import { LinePriceRow } from '@/components/pms/reservations/line-price-row';
 import { useBookingQuote } from '@/components/pms/reservations/use-booking-quote';
-import { Button } from '@/components/ui/button';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { cn } from '@/lib/utils';
 
 /**
  * The columns of a line from `lg`: room type, rate plan, room or beds, adults, children, rate and remove. The header row in
@@ -130,7 +136,6 @@ export function BookingLineRow({
     const beds = isBed
         ? resizeBeds(line.bed_ids, Number.parseInt(line.beds, 10) || 1)
         : [];
-    const quoteErrors = quote ? Object.values(quote.errors) : [];
 
     useEffect(() => {
         onQuote(line.key, quote);
@@ -140,6 +145,16 @@ export function BookingLineRow({
 
     const bedCount = Number.parseInt(line.beds, 10) || 1;
     const wholeDorm = isBed && (line.whole_room_id ?? '') !== '';
+    const nights = nightsBetween(arrival, departure);
+    const problem = lineError(
+        quote,
+        isBed ? bedCount : 1,
+        'No unit is free for these dates.',
+    );
+    const showsPrice =
+        loading ||
+        canChangePrice(quote, line.override_total) ||
+        (quotable && problem === null);
     const onWholeDorm = useCallback(
         (roomId: string, count: number) =>
             onChange(
@@ -289,100 +304,71 @@ export function BookingLineRow({
                         />
                         <FieldError>{error('room_id')}</FieldError>
                     </Field>
-                    <Field data-invalid={!!error('adults')}>
-                        <FieldLabel
-                            htmlFor={`line-${index}-adults`}
-                            className="2xl:sr-only"
-                        >
-                            Adults
-                        </FieldLabel>
-                        <Input
-                            id={`line-${index}-adults`}
-                            type="number"
-                            min={1}
-                            max={99}
-                            aria-label="Adults"
-                            title={
-                                roomType
-                                    ? `Up to ${roomType.maxAdults}`
-                                    : undefined
-                            }
-                            value={line.adults}
-                            onChange={(event) =>
-                                onChange({ adults: event.target.value })
-                            }
-                            aria-invalid={!!error('adults')}
-                        />
-                        <FieldError>{error('adults')}</FieldError>
-                    </Field>
-                    <Field>
-                        <FieldLabel
-                            htmlFor={`line-${index}-children`}
-                            className="2xl:sr-only"
-                        >
-                            Children
-                        </FieldLabel>
-                        <Input
-                            id={`line-${index}-children`}
-                            type="number"
-                            min={0}
-                            max={20}
-                            aria-label="Children"
-                            title={
-                                roomType
-                                    ? `Up to ${roomType.maxChildren}`
-                                    : undefined
-                            }
-                            value={line.child_ages.length}
-                            onChange={(event) =>
-                                onChange({
-                                    child_ages: resizeAges(
-                                        line.child_ages,
-                                        Number.parseInt(
-                                            event.target.value,
-                                            10,
-                                        ) || 0,
-                                    ),
-                                })
-                            }
-                        />
-                    </Field>
+                    <div className="grid grid-cols-2 gap-3 2xl:contents">
+                        <Field data-invalid={!!error('adults')}>
+                            <FieldLabel
+                                htmlFor={`line-${index}-adults`}
+                                className="2xl:sr-only"
+                            >
+                                Adults
+                            </FieldLabel>
+                            <Input
+                                id={`line-${index}-adults`}
+                                type="number"
+                                min={1}
+                                max={99}
+                                aria-label="Adults"
+                                title={
+                                    roomType
+                                        ? `Up to ${roomType.maxAdults}`
+                                        : undefined
+                                }
+                                value={line.adults}
+                                onChange={(event) =>
+                                    onChange({ adults: event.target.value })
+                                }
+                                aria-invalid={!!error('adults')}
+                            />
+                            <FieldError>{error('adults')}</FieldError>
+                        </Field>
+                        <Field>
+                            <FieldLabel
+                                htmlFor={`line-${index}-children`}
+                                className="2xl:sr-only"
+                            >
+                                Children
+                            </FieldLabel>
+                            <Input
+                                id={`line-${index}-children`}
+                                type="number"
+                                min={0}
+                                max={20}
+                                aria-label="Children"
+                                title={
+                                    roomType
+                                        ? `Up to ${roomType.maxChildren}`
+                                        : undefined
+                                }
+                                value={line.child_ages.length}
+                                onChange={(event) =>
+                                    onChange({
+                                        child_ages: resizeAges(
+                                            line.child_ages,
+                                            Number.parseInt(
+                                                event.target.value,
+                                                10,
+                                            ) || 0,
+                                        ),
+                                    })
+                                }
+                            />
+                        </Field>
+                    </div>
                 </>
             )}
 
-            <div className="flex items-center justify-between 2xl:justify-end">
-                <BookingQuoteCell
-                    quote={quote}
-                    goLiveDate={goLiveDate}
-                    loading={loading}
-                    currency={currency}
-                    overrideTotal={line.override_total}
-                    overrideReason={line.override_reason}
-                    overrideLabel={
-                        wholeDorm
-                            ? 'Stay total of the whole dorm'
-                            : 'Stay total of one unit'
-                    }
-                    onOverrideChange={onChange}
-                    errors={errors}
-                    index={index}
-                />
-            </div>
-            <div className="flex items-center justify-end">
-                <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label="Remove this line"
-                    disabled={!canRemove}
-                    onClick={onRemove}
-                >
-                    <Trash2 />
-                </Button>
-            </div>
-
             {isBed && !wholeDorm && (
-                <div className="grid gap-3 sm:grid-cols-2 2xl:col-span-full 2xl:grid-cols-3">
+                <div className="col-span-full grid gap-3 sm:grid-cols-2 2xl:order-1 2xl:grid-cols-3">
                     {beds.map((bedId, bed) => (
                         <Field
                             key={bed}
@@ -418,7 +404,7 @@ export function BookingLineRow({
 
             {!isBed && line.child_ages.length > 0 && (
                 <Field
-                    className="2xl:col-span-full"
+                    className="col-span-full 2xl:order-1"
                     data-invalid={agesError !== undefined}
                 >
                     <FieldLabel>Children's ages</FieldLabel>
@@ -453,20 +439,39 @@ export function BookingLineRow({
                 </Field>
             )}
 
-            {quoteErrors.length > 0 && (
-                <p className="text-sm text-destructive 2xl:col-span-full">
-                    {quoteErrors.join(' ')}
-                </p>
-            )}
-            {quote &&
-                quoteErrors.length === 0 &&
-                quote.available < (isBed ? bedCount : 1) && (
-                    <p className="text-sm text-destructive 2xl:col-span-full">
-                        {quote.available === 0
-                            ? 'No unit is free for these dates.'
-                            : `Only ${quote.available} free for these dates.`}
-                    </p>
-                )}
+            <LinePriceRow
+                error={problem}
+                label={
+                    !quotable
+                        ? lineHint(line, false)
+                        : goLiveDate === null
+                          ? `Price for ${nights} ${nights === 1 ? 'night' : 'nights'}`
+                          : 'Price'
+                }
+                canRemove={canRemove}
+                onRemove={onRemove}
+            >
+                <div className={cn(!showsPrice && 'max-2xl:hidden')}>
+                    <BookingQuoteCell
+                        quote={quote}
+                        goLiveDate={goLiveDate}
+                        loading={loading}
+                        currency={currency}
+                        overrideTotal={line.override_total}
+                        overrideReason={line.override_reason}
+                        overrideLabel={
+                            wholeDorm
+                                ? 'Stay total of the whole dorm'
+                                : 'Stay total of one unit'
+                        }
+                        onOverrideChange={onChange}
+                        canOverride={canChangePrice(quote, line.override_total)}
+                        emptyText={problem === null ? undefined : null}
+                        errors={errors}
+                        index={index}
+                    />
+                </div>
+            </LinePriceRow>
         </div>
     );
 }
