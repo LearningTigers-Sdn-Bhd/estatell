@@ -11,26 +11,42 @@ use Illuminate\Database\QueryException;
 use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Activitylog\Models\Activity;
 
-test('the seeder adds the draft templates once', function () {
-    $this->seed(SiteTemplateSeeder::class);
-    SiteTemplate::query()->where('key', 'city-hotel')->firstOrFail()->update(['status' => SiteTemplateStatus::Available]);
+test('the seeder adds every standard template as a draft with the slots its code shows', function () {
     $this->seed(SiteTemplateSeeder::class);
 
-    expect(SiteTemplate::query()->count())->toBe(3)
-        ->and(SiteTemplate::query()->where('key', 'island-resort')->firstOrFail()->slots)->toHaveCount(4)
-        ->and(SiteTemplate::query()->where('key', 'default')->firstOrFail()->allows_main_color)->toBeTrue()
-        ->and(SiteTemplate::query()->where('key', 'default')->firstOrFail()->slots()->where('required', true)->exists())->toBeFalse()
-        ->and(SiteTemplate::query()->where('key', 'city-hotel')->firstOrFail()->status)->toBe(SiteTemplateStatus::Available);
+    $templates = SiteTemplate::query()->with('slots')->get();
+
+    expect($templates->mapWithKeys(fn (SiteTemplate $template): array => [$template->key => $template->slots->pluck('key')->all()])->all())->toEqual([
+        'island-resort' => ['hero', 'footer', 'icon'],
+        'city-hotel' => ['hero', 'logo', 'icon'],
+        'default' => ['logo', 'icon'],
+        'boutique-hotel' => ['hero', 'footer', 'logo', 'icon'],
+        'hostel' => ['hero', 'footer', 'logo', 'icon'],
+        'greenery-forest' => ['hero', 'logo', 'icon'],
+    ])
+        ->and($templates->every(fn (SiteTemplate $template): bool => $template->status === SiteTemplateStatus::Draft && $template->allows_main_color))->toBeTrue()
+        ->and(SiteTemplateSlot::query()->where('required', true)->distinct()->pluck('key')->all())->toBe(['hero']);
 });
 
-test('the seeder requires the about image only for island resort', function () {
+test('running the seeder on existing templates only corrects their slots', function () {
+    $template = SiteTemplate::factory()->create(['key' => 'island-resort', 'name' => 'Island', 'status' => SiteTemplateStatus::Available, 'allows_main_color' => false]);
+    $hero = SiteTemplateSlot::factory()->required()->create(['site_template_id' => $template->id, 'key' => 'hero', 'label' => 'Hero image']);
+    SiteTemplateSlot::factory()->required()->create(['site_template_id' => $template->id, 'key' => 'about', 'label' => 'About image']);
+    $custom = SiteTemplate::factory()->custom()->create(['key' => 'pearl']);
+    SiteTemplateSlot::factory()->create(['site_template_id' => $custom->id, 'key' => 'about', 'label' => 'About image']);
+
+    $this->seed(SiteTemplateSeeder::class);
     $this->seed(SiteTemplateSeeder::class);
 
-    $required = fn (string $key): bool => SiteTemplate::query()->where('key', $key)->firstOrFail()
-        ->slots()->where('key', 'about')->firstOrFail()->required;
+    $template->refresh();
 
-    expect($required('island-resort'))->toBeTrue()
-        ->and($required('city-hotel'))->toBeFalse();
+    expect($template->name)->toBe('Island')
+        ->and($template->status)->toBe(SiteTemplateStatus::Available)
+        ->and($template->allows_main_color)->toBeFalse()
+        ->and($template->slots->pluck('key')->all())->toBe(['hero', 'footer', 'icon'])
+        ->and($template->slots->first()->id)->toBe($hero->id)
+        ->and($custom->slots()->pluck('key')->all())->toBe(['about'])
+        ->and(SiteTemplate::query()->count())->toBe(7);
 });
 
 test('the database refuses a custom template without a property and a standard one with a property', function () {

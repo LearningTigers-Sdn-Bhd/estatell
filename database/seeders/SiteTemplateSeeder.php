@@ -7,37 +7,46 @@ use App\Enums\SiteTemplateStatus;
 use App\Enums\SiteTemplateType;
 use App\Models\SiteTemplate;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
 
 /**
- * The first templates of the microsite repo, as Draft. An admin marks them Available once their code is deployed.
- * Running it again leaves existing templates alone.
+ * The standard templates of the microsite repo and the image slots their code shows. A missing template is added as Draft,
+ * and an admin marks it Available after a preview. Running it again only makes the slots match this list: names, statuses,
+ * colours and preview links stay as the admin left them. Run it after the microsite deploy, because a slot that leaves the
+ * list stops showing at once. See docs/29-booking-engine/08-microsite.md#template-registry.
  */
 class SiteTemplateSeeder extends Seeder
 {
+    /**
+     * @var array<string, array{name: string, slots: list<string>}>
+     */
+    private const array TEMPLATES = [
+        'island-resort' => ['name' => 'Island resort', 'slots' => ['hero', 'footer', 'icon']],
+        'city-hotel' => ['name' => 'City hotel', 'slots' => ['hero', 'logo', 'icon']],
+        'default' => ['name' => 'Default', 'slots' => ['logo', 'icon']],
+        'boutique-hotel' => ['name' => 'Boutique hotel', 'slots' => ['hero', 'footer', 'logo', 'icon']],
+        'hostel' => ['name' => 'Hostel', 'slots' => ['hero', 'footer', 'logo', 'icon']],
+        'greenery-forest' => ['name' => 'Greenery forest', 'slots' => ['hero', 'logo', 'icon']],
+    ];
+
+    private const array LABELS = ['hero' => 'Hero image', 'footer' => 'Footer image', 'logo' => 'Logo', 'icon' => 'Icon'];
+
     public function run(SyncSiteTemplateSlots $syncSlots): void
     {
-        foreach (['island-resort' => 'Island resort', 'city-hotel' => 'City hotel', 'default' => 'Default'] as $key => $name) {
-            if (SiteTemplate::query()->where('key', $key)->exists()) {
-                continue;
+        DB::transaction(function () use ($syncSlots): void {
+            foreach (self::TEMPLATES as $key => ['name' => $name, 'slots' => $slots]) {
+                $template = SiteTemplate::query()->firstOrCreate(['key' => $key], [
+                    'name' => $name,
+                    'type' => SiteTemplateType::Standard,
+                    'status' => SiteTemplateStatus::Draft,
+                    'allows_main_color' => true,
+                ]);
+
+                $syncSlots($template, array_map(
+                    fn (string $slot): array => ['key' => $slot, 'label' => self::LABELS[$slot], 'required' => $slot === 'hero'],
+                    $slots,
+                ));
             }
-
-            $template = SiteTemplate::query()->create([
-                'key' => $key,
-                'name' => $name,
-                'type' => SiteTemplateType::Standard,
-                'status' => SiteTemplateStatus::Draft,
-                'allows_main_color' => true,
-            ]);
-
-            $syncSlots($template, $key === 'default' ? [
-                ['key' => 'logo', 'label' => 'Logo', 'required' => false],
-                ['key' => 'icon', 'label' => 'Icon', 'required' => false],
-            ] : [
-                ['key' => 'hero', 'label' => 'Hero image', 'required' => true],
-                ['key' => 'logo', 'label' => 'Logo', 'required' => false],
-                ['key' => 'about', 'label' => 'About image', 'required' => $key === 'island-resort'],
-                ['key' => 'icon', 'label' => 'Icon', 'required' => false],
-            ]);
-        }
+        });
     }
 }

@@ -57,7 +57,8 @@ Planned on 2026-12-23. Estatell's part of the microsite template update; deploy 
 
 - [x] `feat(booking-engine): find any booking by its reference` — `reference` with `email_or_name` on `bookings/find`, in `GuestBookingLookup`. A website booking opens with the email only. OTA and staff bookings answer with view-only details. The older `short_code` and `email` pair still works. `BookingLookupLockout` also limits failures per number and bookings found per address. Docs: [View-only bookings](29-booking-engine/02-api.md#view-only-bookings).
 - [x] `feat(booking-engine): add the default template to the registry` — a Draft row in `SiteTemplateSeeder`, with a main colour allowed. Docs: [Template registry](29-booking-engine/08-microsite.md#template-registry).
-- [ ] On production, an admin adds the `default` row by hand, and marks it Available once its new pages are live.
+- [x] `feat(booking-engine): seed every microsite template` — all six standard templates in `SiteTemplateSeeder`, with the image slots their new pages show. Docs: [Template registry](29-booking-engine/08-microsite.md#template-registry).
+- [ ] On production, run `SiteTemplateSeeder` after the microsite deploy, then an admin previews the Draft templates and marks them Available. See [Booking website templates](deployment/production_environment.md#booking-website-templates).
 
 ### Channel logos
 
