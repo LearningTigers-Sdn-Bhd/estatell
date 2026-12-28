@@ -30,6 +30,19 @@ php artisan db:seed --class=AmenitySeeder --force --no-interaction
 - An amenity an admin renamed comes back under its old name if the command runs again. Retire the extra row if this happens.
 - Do not run plain `db:seed` in production. `DatabaseSeeder` also creates a `test@example.com` user.
 
+## Booking website templates
+
+Deploy Estatell and the microsite first. Then run this command in the production `web` container:
+
+```sh
+php artisan db:seed --class=SiteTemplateSeeder --force --no-interaction
+```
+
+- It makes all six standard templates Available, except a Retired one, and makes the image slots of the standard templates match their code. See [Template registry](../29-booking-engine/08-microsite.md#template-registry).
+- Do not run it before the microsite deploy. Hotels can pick the templates at once, and a template with no code there shows the plain default. A removed slot, such as About image, stops showing at once, and the old pages still use it.
+- Then check the list in Admin › Booking website templates.
+- Running it again makes a template that an admin put back to Draft Available again. Retire a template to keep hotels from picking it.
+
 ## Search visibility
 
 The public pages (home, `/services/*`, terms, privacy) must reach crawlers and AI answer engines as finished HTML. Most of them do not run JavaScript, so a browser-only render shows them an empty page.

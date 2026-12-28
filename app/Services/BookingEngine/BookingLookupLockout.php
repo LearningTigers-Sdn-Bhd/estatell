@@ -82,7 +82,7 @@ class BookingLookupLockout
 
     private function addressKey(Property $property, string $guestIp): string
     {
-        return 'booking-lookup-failures:'.$property->id.':'.$this->hash($this->network($guestIp));
+        return 'booking-lookup-failures:'.$property->id.':'.$this->hash(GuestNetwork::of($guestIp));
     }
 
     /**
@@ -97,24 +97,7 @@ class BookingLookupLockout
 
     private function foundKey(Property $property, string $guestIp): string
     {
-        return 'booking-lookup-found:'.$property->id.':'.$this->hash($this->network($guestIp));
-    }
-
-    /**
-     * One home or phone has a whole IPv6 /64 network and can change its address in it at will, so the network counts as one
-     * guest address. An IPv4 address written as IPv6 counts as the IPv4 address.
-     */
-    private function network(string $guestIp): string
-    {
-        $packed = inet_pton($guestIp);
-
-        if ($packed === false || strlen($packed) === 4) {
-            return $guestIp;
-        }
-
-        return str_starts_with($packed, str_repeat("\0", 10)."\xff\xff")
-            ? (string) inet_ntop(substr($packed, 12))
-            : (string) inet_ntop(substr($packed, 0, 8).str_repeat("\0", 8));
+        return 'booking-lookup-found:'.$property->id.':'.$this->hash(GuestNetwork::of($guestIp));
     }
 
     private function hash(string $value): string
