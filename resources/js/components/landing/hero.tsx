@@ -1,11 +1,39 @@
-import { ArrowRight } from 'lucide-react';
-import { useHeroTimeline } from './use-reveal';
-import { LivingHotel } from './living-hotel';
+import {
+    ArrowRight,
+    BedDouble,
+    CalendarCheck,
+    KeyRound,
+    MessageCircle,
+} from 'lucide-react';
+import { whatsappUrl } from './closing';
 import { WelcomeScreen } from './welcome-screen';
 
-export function Hero() {
-    const containerRef = useHeroTimeline();
+/** Only facts the product backs up: update these when they change. */
+const proofs = [
+    {
+        value: 'Live in hours',
+        label: 'We configure your rooms, rates and channels',
+    },
+    { value: '9+ OTAs', label: 'Two-way sync of rates and rooms' },
+    { value: 'LHDN e-invoice', label: 'Sent to MyInvois from the PMS' },
+];
 
+/** Only integrations that work today. */
+const partners = [
+    { name: 'TTLock', logo: 'ttlock' },
+    { name: 'eLock', logo: 'elock' },
+    { name: 'Bukku Accounting', logo: 'bukku' },
+    { name: 'QNE Accounting', logo: 'qne' },
+    { name: 'LHDN MyInvois', logo: 'lhdn' },
+];
+
+const statuses = [
+    { label: 'Booking confirmed', icon: CalendarCheck },
+    { label: 'Room ready', icon: BedDouble },
+    { label: 'Guest checked in', icon: KeyRound },
+];
+
+export function Hero() {
     return (
         <>
             <WelcomeScreen />
@@ -15,62 +43,39 @@ export function Hero() {
             >
                 <img
                     src="/images/landing/boutique-hotel-lobby.webp"
+                    srcSet="/images/landing/boutique-hotel-lobby-sm.webp 836w, /images/landing/boutique-hotel-lobby.webp 1672w"
+                    sizes="100vw"
                     alt=""
-                    className="hero-background absolute inset-0 size-full object-cover object-[60%_center]"
-                />
-                <div
-                    aria-hidden="true"
-                    className="absolute inset-0 bg-background/45"
-                />
-                <div
-                    aria-hidden="true"
-                    className="absolute inset-0 bg-gradient-to-r from-background/95 via-background/65 to-background/15"
-                />
-                <div
-                    aria-hidden="true"
-                    className="absolute inset-0 bg-gradient-to-t from-background via-transparent to-background/20"
+                    className="absolute inset-0 size-full object-cover object-[60%_center] opacity-15"
                 />
 
-                <div
-                    ref={containerRef}
-                    className="relative mx-auto flex w-full max-w-7xl flex-1 flex-col justify-center px-5 pt-28 pb-8 sm:px-8 sm:pt-32 sm:pb-10 [@media(max-height:600px)]:pt-24"
-                >
-                    <div className="grid items-center gap-5 lg:grid-cols-[1fr_1fr] lg:gap-8 [@media(max-height:699px)]:grid-cols-1">
-                        <div className="max-w-xl min-w-0">
-                            <p
-                                data-hero-eyebrow
-                                className="text-xs font-medium tracking-widest text-chart-1 uppercase"
-                            >
+                <div className="relative mx-auto flex w-full max-w-7xl flex-1 flex-col justify-center px-5 pt-28 pb-18 sm:px-8 lg:pt-32">
+                    <div className="grid items-center gap-10 lg:grid-cols-2 lg:gap-6 xl:grid-cols-12 xl:gap-8">
+                        <div className="max-w-xl min-w-0 xl:col-span-5">
+                            <p className="text-xs font-medium tracking-widest text-chart-1 uppercase">
                                 The hotel operating core
                             </p>
                             <h1
                                 id="hero-heading"
-                                data-hero-headline
-                                className="mt-5 text-[clamp(2.5rem,5vw,4.5rem)] leading-none font-medium tracking-tighter text-foreground [@media(max-height:600px)]:text-4xl"
+                                className="mt-4 flex flex-col gap-1 text-3xl leading-none font-medium tracking-tighter text-foreground sm:text-[clamp(2.5rem,4vw,3.25rem)]"
                             >
-                                Your hotel.
-                                <br />
+                                <span>Hotel PMS, </span>
+                                <span>channel manager </span>
+                                <span>and booking engine </span>
                                 <span className="text-chart-1">
-                                    One connected core.
+                                    in one system
                                 </span>
                             </h1>
-                            <p
-                                data-hero-lede
-                                className="mt-6 max-w-md text-base leading-relaxed text-foreground/75"
-                            >
-                                Run your hotel from one system, not five.
-                                Property Management, Channel Manager and Booking
-                                Engine — unified with AI, automation and
-                                self-service. Built for independent & boutique
-                                hotels — architected to scale to hotel groups.
+                            <p className="mt-5 max-w-lg text-base leading-relaxed text-foreground/85">
+                                Run your hotel from one system, not five: PMS,
+                                channel manager, booking engine, check-in and
+                                messaging. AI is built in, for budget hotels,
+                                boutique stays and resorts.
                             </p>
-                            <div
-                                data-hero-cta
-                                className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-3"
-                            >
+                            <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
                                 <a
                                     href="#contact"
-                                    className="inline-flex min-h-12 w-full items-center justify-center gap-3 rounded-full bg-chart-1 px-4 py-3 text-sm font-medium text-background transition-colors hover:bg-foreground motion-reduce:transition-none sm:w-auto sm:gap-4 sm:px-5"
+                                    className="inline-flex min-h-12 items-center justify-center gap-3 rounded-full bg-chart-1 px-5 py-3 text-sm font-medium text-background transition-colors hover:bg-foreground motion-reduce:transition-none"
                                 >
                                     Book a 20-minute walkthrough
                                     <ArrowRight
@@ -78,35 +83,94 @@ export function Hero() {
                                         aria-hidden="true"
                                     />
                                 </a>
+                                <a
+                                    href={whatsappUrl}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-foreground/40 px-5 py-3 text-sm font-medium text-foreground transition-colors hover:bg-foreground/10 motion-reduce:transition-none"
+                                >
+                                    <MessageCircle
+                                        className="size-4 shrink-0"
+                                        aria-hidden="true"
+                                    />
+                                    WhatsApp us
+                                </a>
                             </div>
+                            <p className="mt-3 text-sm text-foreground/75">
+                                Set up in hours, with training included.
+                            </p>
                         </div>
-
-                        <div className="mx-auto hidden w-44 min-w-0 sm:w-56 lg:block lg:w-[min(100%,54dvh)] [@media(max-height:699px)]:hidden [@media(min-height:850px)]:block">
-                            <LivingHotel />
-                        </div>
+                        <figure
+                            data-welcome-rise
+                            className="mx-auto w-full max-w-3xl min-w-0 overflow-hidden rounded-xl bg-footer shadow-xl ring-1 ring-foreground/15 xl:col-span-7"
+                        >
+                            <img
+                                src="/images/landing/room-calendar.webp"
+                                srcSet="/images/landing/room-calendar-sm.webp 800w, /images/landing/room-calendar.webp 1440w"
+                                sizes="(min-width: 1280px) 42rem, (min-width: 1024px) 46vw, (min-width: 832px) 47rem, 100vw"
+                                alt="Estatell room calendar showing bookings, room status and occupancy for each night"
+                                width={1440}
+                                height={900}
+                                className="h-auto w-full"
+                            />
+                            <figcaption>
+                                <ol className="grid grid-cols-3 divide-x divide-foreground/15 py-4 text-xs font-medium text-foreground/90 xl:text-sm">
+                                    {statuses.map(({ label, icon: Icon }) => (
+                                        <li
+                                            key={label}
+                                            className="flex flex-col items-center justify-center gap-2 px-1 text-center text-balance sm:flex-row"
+                                        >
+                                            <Icon
+                                                aria-hidden="true"
+                                                className="size-4 shrink-0 text-chart-1"
+                                            />
+                                            {label}
+                                        </li>
+                                    ))}
+                                </ol>
+                            </figcaption>
+                        </figure>
                     </div>
 
-                    <div
-                        data-hero-stats
-                        className="mt-10 grid max-w-xl grid-cols-3 gap-3 border-t border-border pt-5 sm:gap-8 [@media(max-height:600px)]:mt-6"
-                    >
-                        {[
-                            { value: '3-in-1', label: 'Core systems' },
-                            { value: '24/7', label: 'AI coverage' },
-                            { value: '9+', label: 'OTA channels' },
-                        ].map((stat) => (
-                            <div
-                                key={stat.label}
-                                className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:gap-3"
-                            >
-                                <span className="text-xl font-medium tracking-tight text-foreground">
-                                    {stat.value}
-                                </span>
-                                <span className="text-xs text-foreground/75 sm:text-sm">
-                                    {stat.label}
-                                </span>
+                    <dl className="mt-12 grid gap-5 border-y border-foreground/15 py-6 sm:grid-cols-3 sm:gap-8 lg:mt-14">
+                        {proofs.map((proof) => (
+                            <div key={proof.value}>
+                                <dt className="text-2xl font-medium tracking-tight text-foreground">
+                                    {proof.value}
+                                </dt>
+                                <dd className="mt-1 text-sm text-foreground/85">
+                                    {proof.label}
+                                </dd>
                             </div>
                         ))}
+                    </dl>
+                    <div className="mt-6 flex flex-col gap-4 lg:flex-row lg:items-center lg:gap-12">
+                        <p
+                            id="hero-partners"
+                            className="shrink-0 text-sm text-foreground/75"
+                        >
+                            Works with
+                        </p>
+                        <ul
+                            aria-labelledby="hero-partners"
+                            className="grid flex-1 grid-cols-2 gap-x-3 gap-y-4 text-xs font-medium text-foreground/85 sm:text-sm md:flex md:items-center md:justify-between"
+                        >
+                            {partners.map(({ name, logo }) => (
+                                <li
+                                    key={logo}
+                                    className="flex items-center gap-2"
+                                >
+                                    <img
+                                        src={`/images/landing/partners/${logo}.webp`}
+                                        alt=""
+                                        width={20}
+                                        height={20}
+                                        className="size-5 shrink-0 object-contain opacity-85 mix-blend-screen"
+                                    />
+                                    {name}
+                                </li>
+                            ))}
+                        </ul>
                     </div>
                 </div>
             </section>

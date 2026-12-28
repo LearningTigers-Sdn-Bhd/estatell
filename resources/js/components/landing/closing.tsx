@@ -7,7 +7,7 @@ import { useScrollReveal, useScrollRise } from './use-reveal';
 import { contact, privacy, terms } from '@/routes';
 import { index as blog } from '@/routes/blog';
 
-const whatsappUrl =
+export const whatsappUrl =
     'https://wa.me/601162023988?text=%5Bweb%5D-Hi-I-would-like-to-know-more-about-Estatell';
 
 const contacts = [
