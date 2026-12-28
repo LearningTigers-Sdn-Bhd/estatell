@@ -83,13 +83,21 @@ The two supplements are worked out by `PackageSupplements` (`app/Services/Rates/
 
 ## Built first slice
 
-Staff with `settings.manage` use the Pricing tab of a package plan (`settings.rate-plans.pricing.edit`, `settings.rate-plans.pricing.package.update`). `SavePackagePricing` in `app/Actions/Rates/` replaces the prices and the weekdays in one transaction. Price rows with an `id` are updated, new rows are added and rows left out are removed.
+Staff with `settings.manage` use the Pricing tab of a package plan (`settings.rate-plans.pricing.edit`, `settings.rate-plans.pricing.package.update`). `SavePackagePricing` in `app/Actions/Rates/` replaces the prices and the weekdays in one transaction. Price rows with an `id` are updated, new rows are added and rows left out are removed. A refused save always shows a toast, "Pricing not saved." and the reason, as well as the error beside the field.
 
 - **Refused:** an archived plan, a plan that is not a package, a price `id` from another plan, a room type the plan does not sell, and overlapping periods. A save that changes nothing is not logged.
 - **Quotes:** `PackagePricing` prices the stay, see [Pricing strategies](../08-rates/03-pricing-strategies.md). The quote is refused when the nights are not `fixed_nights`, no period holds the arrival date, or the stay price is less than the inclusions.
 - **Arrival weekdays:** `RestrictionCheck` reports an arrival on a day that is not allowed. The quote does not check it.
 - **Booking form:** departure is locked to arrival + `fixed_nights`.
 - **Other endpoints:** the nightly pricing form is closed to Package plans. Dates and guests change as in [Changes after booking](#changes-after-booking). Derivation is open to a package only as a percent of a package parent with the same unit and nights.
+
+### Removed room types
+
+Removing a room type from a package, or archiving it, keeps its price rows and child amounts. They are not sold and the Pricing rules tab does not show them (`PackageKeptPrices`).
+
+- A save keeps the rows of every room type the tab does not show. The form also sends the room types it showed (`room_type_ids`), so a page opened before a room type was added back does not remove its prices.
+- The toast on the Room types tab names them: "The prices of Garden Villa are kept and come back if you add it again." When it is added again: "The earlier prices of Garden Villa are back. Check them in Pricing rules." New bookings can use them at once.
+- Following another package still deletes all of the package's own prices, the kept ones too. The warning before that also shows when only kept prices are left (`hasOwnPrices`).
 
 ## Changes after booking
 

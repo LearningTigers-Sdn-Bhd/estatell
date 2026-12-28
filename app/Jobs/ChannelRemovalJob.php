@@ -22,6 +22,7 @@ use App\Models\RoomType;
 use App\Models\User;
 use App\Notifications\ChannelRemovalBlocked;
 use App\Services\Channels\ChannelActionResult;
+use App\Services\Packages\PackageKeptPrices;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Cache;
@@ -53,7 +54,7 @@ class ChannelRemovalJob implements ShouldQueue
         public readonly array $removedRoomTypeIds = [],
     ) {}
 
-    public function handle(RemoveChannelRatePlan $removeRatePlan, RemoveChannelRoomType $removeRoomType, ArchiveRatePlan $archiveRatePlan, ArchiveRoomType $archiveRoomType, SyncRatePlanRoomTypes $syncRoomTypes, RecordChannelAlert $recordAlert, RecordChannelRemovalProgress $recordProgress): void
+    public function handle(RemoveChannelRatePlan $removeRatePlan, RemoveChannelRoomType $removeRoomType, ArchiveRatePlan $archiveRatePlan, ArchiveRoomType $archiveRoomType, SyncRatePlanRoomTypes $syncRoomTypes, PackageKeptPrices $keptPrices, RecordChannelAlert $recordAlert, RecordChannelRemovalProgress $recordProgress): void
     {
         $actor = User::query()->find($this->actorId);
         $subject = $this->kind === ChannelRemovalKind::RoomType ? RoomType::query()->find($this->subjectId) : RatePlan::query()->find($this->subjectId);
@@ -80,6 +81,7 @@ class ChannelRemovalJob implements ShouldQueue
             return;
         }
 
+        $before = $subject instanceof RatePlan ? array_values($subject->roomTypes()->active()->pluck('room_types.id')->all()) : [];
         $done = match (true) {
             $subject instanceof RoomType => $archiveRoomType($actor, $subject),
             $this->kind === ChannelRemovalKind::RatePlan => $archiveRatePlan($actor, $subject),
@@ -87,7 +89,7 @@ class ChannelRemovalJob implements ShouldQueue
         };
 
         if ($done) {
-            $recordProgress($actor->id, $this->kind, $this->subjectId, $subject->name, ChannelRemovalState::Done, $this->kind === ChannelRemovalKind::Unlink ? __('Room types saved.') : __(':name archived.', ['name' => $subject->name]));
+            $recordProgress($actor->id, $this->kind, $this->subjectId, $subject->name, ChannelRemovalState::Done, $this->kind === ChannelRemovalKind::Unlink ? $keptPrices->savedMessage($subject, $before, $this->wantedRoomTypeIds) : __(':name archived.', ['name' => $subject->name]));
         } else {
             $this->block($actor, $subject, __('It was removed from the channels, but the change could not be applied. Open it and try again.'), $recordAlert);
             $recordProgress($actor->id, $this->kind, $this->subjectId, $subject->name, ChannelRemovalState::Blocked, __('It was removed from the channels, but the change could not be applied. Open it and try again.'));
