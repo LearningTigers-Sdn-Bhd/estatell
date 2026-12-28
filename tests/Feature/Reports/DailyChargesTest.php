@@ -406,6 +406,15 @@ test('the bucket filter narrows the rows and the totals, and the search covers t
         ->and(dcRows($setup, '2026-10-13', '2026-10-13', ['bucket' => ChargeBucket::Fees, 'search' => 'no such guest']))->toBe([]);
 });
 
+test('the search also covers the folio number', function () {
+    $setup = dcSetup();
+    dcCharge($setup, $setup['room'], '100.00');
+    $folio = dcRows($setup, '2026-10-13', '2026-10-13')[0]->folio;
+
+    expect($folio)->not->toBe('')
+        ->and(dcRows($setup, '2026-10-13', '2026-10-13', ['search' => strtolower($folio)]))->toHaveCount(1);
+});
+
 test('the page sends the rows, the totals and the filters, and keeps them in the URL', function () {
     $setup = dcSetup();
     dcCharge($setup, $setup['room'], '100.00');

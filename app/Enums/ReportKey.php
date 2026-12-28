@@ -314,12 +314,20 @@ enum ReportKey: string
     }
 
     /**
-     * Whether the report takes `?bucket` (a charge bucket) and `?search` (a booking number or guest name). Other
-     * reports ignore them.
+     * Whether the report takes `?bucket` (a charge bucket). Other reports ignore it.
      */
     public function hasChargeFilters(): bool
     {
         return $this === self::DailyCharges;
+    }
+
+    /**
+     * Whether the report takes `?search`: the reports whose rows carry a receipt, invoice, folio or booking number.
+     * Its rows implement `SearchableReportRow` and its `rows()` runs `ReportSearch`. Other reports ignore it.
+     */
+    public function hasSearch(): bool
+    {
+        return in_array($this, [self::Payments, self::FolioLedger, self::DepositLiability, self::OutstandingBalance, self::DailyCharges], true);
     }
 
     /**

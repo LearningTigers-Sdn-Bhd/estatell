@@ -217,6 +217,22 @@ Client request, 2026-12-09. The Occupancy page has two tabs (`TabbedReport::Occu
 - **Column `refund_of`** ("Original receipt", hidden by default): the receipt number of the refunded payment, empty for any other row. The `refundOf` relation is eager-loaded, so there is no N+1.
 - **No shift time window.** A cash-up is by business date and staff member only.
 
+### Built: Report search
+
+A search box in the toolbar of the reports whose rows carry a document number (added 2026-12-28). Staff type part of a number or a name, and the report keeps the matching rows.
+
+| Report                                       | The search looks in                                                                             |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Payments and Daily report › Cashier activity | Receipt no., Invoice no., Folio no., reservation or company, guest, reference, original receipt |
+| Folio ledger                                 | Folio no., reservation, guest / payer                                                           |
+| Outstanding balance and Deposit liability    | Folio no., reservation, payer                                                                   |
+| Daily report › Charges                       | Booking no., guest / payer, folio no.                                                           |
+
+- `ReportKey::hasSearch()` lists these reports. `ReportFiltersRequest` takes `search` (at most 100 characters, trimmed; empty is no search) for them and other reports ignore it. It is `ReportFilters::$search`.
+- Each row class implements `SearchableReportRow::searchTexts()`, and the report's `rows()` runs `ReportSearch::filter()` on the built rows: a case-insensitive substring match, so `%` and `_` match literally. Because it runs in `rows()`, it narrows every page, the total row, the summary under the table (Payments by method and by staff) and the exports.
+- The page sends `search` (`''` when empty). `ReportScreen` shows the box when the prop is set, debounced like other `FilterBar` searches. It stays in the URL, the exports and the layout preview, and changing it clears the row selection.
+- Grouped reports (Revenue, Tax, Daily report › Revenue) have no search: their rows are dates or codes, not documents.
+
 ### Built: Meal counts
 
 - **Meal counts** (`date` is the default sort, 31 days, Portrait, Kitchen, icon `utensils`). Columns: `date`, `meal`, `adults`, `children`, `total`, all visible by default. One row for each date and meal period that has guests; the row key is `{date}:{meal_period_id}` (`2026-10-07:3`). Rows come in date order and, inside a date, in the order of the meal start times.

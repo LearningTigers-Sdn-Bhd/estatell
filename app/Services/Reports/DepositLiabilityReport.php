@@ -17,7 +17,10 @@ use Brick\Math\RoundingMode;
  */
 class DepositLiabilityReport implements HasNote, HasTotals, Report
 {
-    public function __construct(private FolioReportRows $folioRows) {}
+    public function __construct(
+        private FolioReportRows $folioRows,
+        private ReportSearch $search,
+    ) {}
 
     /**
      * @param  list<int|string>|null  $rowKeys  Folio ids.
@@ -25,10 +28,10 @@ class DepositLiabilityReport implements HasNote, HasTotals, Report
      */
     public function rows(Property $property, ReportFilters $filters, ?array $rowKeys = null): array
     {
-        return array_map(
+        return $this->search->filter(array_map(
             fn (FolioReportEntry $entry): DepositLiabilityRow => DepositLiabilityRow::fromEntry($entry),
             $this->folioRows->entries($property, $filters, false, $rowKeys),
-        );
+        ), $filters->search);
     }
 
     public function note(Property $property, ReportFilters $filters): ?string

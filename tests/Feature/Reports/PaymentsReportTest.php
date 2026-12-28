@@ -220,6 +220,66 @@ test('a folio payment row has its guest, folio, invoice, reference and notes', f
             && $row($rows->all(), "p:{$other->id}")['invoice'] === 'INV-7376'));
 });
 
+test('the search finds a receipt, folio or invoice number and narrows the totals, the summary and the exports', function () {
+    [$user, $property] = reportSetup();
+    $card = PaymentMethod::factory()->create(['property_id' => $property->id, 'name' => 'Card']);
+    $wanted = reportPayment($property, $card, '120.00', '2026-10-10', extra: ['receipt_number' => 'RC-55501']);
+    $wanted->folio->update(['number' => 'F-7001', 'invoice_number' => 'INV-9001']);
+    reportPayment($property, $card, '80.00', '2026-10-10');
+    $query = '?from=2026-10-10&to=2026-10-10&search=';
+
+    foreach (['rc-555', 'F-7001', 'inv-9001'] as $search) {
+        $this->actingAs($user)->get(paymentsUrl($property, $query.urlencode($search)))->assertInertia(fn (Assert $page) => $page
+            ->where('search', $search)
+            ->where('rows.data', fn ($rows) => collect($rows)->pluck('key')->all() === ["p:{$wanted->id}"])
+            ->where('totals.figures.amount', '120.00')
+            ->where('breakdown.rows', [['Card', '1', '120.00', '0.00', '120.00']]));
+    }
+
+    $this->actingAs($user)->get(paymentsUrl($property, $query.'%'))->assertInertia(fn (Assert $page) => $page->where('rows.meta.total', 0));
+    $this->actingAs($user)->get(paymentsUrl($property, '?from=2026-10-10&to=2026-10-10'))->assertInertia(fn (Assert $page) => $page
+        ->where('search', '')
+        ->where('rows.meta.total', 2));
+    $this->actingAs($user)->get(paymentsUrl($property, $query.str_repeat('a', 101)))->assertSessionHasErrors('search');
+
+    $csv = $this->actingAs($user)->post("/p/{$property->code}/reports/payments/spreadsheet", [
+        'from' => '2026-10-10',
+        'to' => '2026-10-10',
+        'format' => 'csv',
+        'search' => 'INV-9001',
+    ])->streamedContent();
+
+    expect(array_filter(explode("\n", $csv)))->toHaveCount(3);
+});
+
+test('the search adds no queries, however many rows it checks', function () {
+    [, $property] = reportSetup();
+    paymentsData($property);
+    $property->refresh();
+    $report = app(PaymentsReport::class);
+    $count = function (?string $search) use ($report, $property): int {
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $report->rows($property, new ReportFilters('2026-10-08', '2026-10-10', search: $search));
+
+        return count(DB::getQueryLog());
+    };
+
+    expect($count('R-'))->toBe($count(null))
+        ->and($count('no such receipt'))->toBe($count(null));
+});
+
+test('Daily report › Cashier activity takes the search', function () {
+    [$user, $property] = reportSetup();
+    $card = PaymentMethod::factory()->create(['property_id' => $property->id]);
+    $wanted = reportPayment($property, $card, '120.00', '2026-10-10', extra: ['receipt_number' => 'RC-55501']);
+    reportPayment($property, $card, '80.00', '2026-10-10');
+
+    $this->actingAs($user)->get("/p/{$property->code}/reports/daily-report?tab=cashier&from=2026-10-10&to=2026-10-10&search=RC-555")->assertInertia(fn (Assert $page) => $page
+        ->where('search', 'RC-555')
+        ->where('rows.data', fn ($rows) => collect($rows)->pluck('key')->all() === ["p:{$wanted->id}"]));
+});
+
 test('a refund row shows its reference, its reason and its notes in Reference / notes', function () {
     [$user, $property] = reportSetup();
     $card = PaymentMethod::factory()->create(['property_id' => $property->id]);

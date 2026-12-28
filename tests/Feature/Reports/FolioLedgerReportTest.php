@@ -143,6 +143,23 @@ test('other reports ignore the code', function () {
     $this->actingAs($user)->get("/p/{$property->code}/reports/revenue?code=NOPE")->assertOk();
 });
 
+test('the search keeps the lines of a folio or booking number and narrows the totals', function () {
+    [$user, $property] = reportSetup();
+    $data = ledgerData($property);
+    $data['folio']->update(['number' => 'F-4242']);
+    $other = Folio::factory()->create(['property_id' => $property->id, 'number' => 'F-1111']);
+    ledgerLine($other, $data['room'], '500.00', '2026-10-09');
+
+    $this->actingAs($user)->get(ledgerUrl($property, '?from=2026-10-01&to=2026-10-10&search=f-4242'))->assertInertia(fn (Assert $page) => $page
+        ->where('search', 'f-4242')
+        ->where('rows.meta.total', 4)
+        ->where('totals.figures.amount', '280.00'));
+    $this->actingAs($user)->get(ledgerUrl($property, '?from=2026-10-01&to=2026-10-10'))->assertInertia(fn (Assert $page) => $page
+        ->where('search', '')
+        ->where('rows.meta.total', 5));
+    $this->actingAs($user)->get("/p/{$property->code}/reports/revenue?search=".str_repeat('a', 101))->assertOk();
+});
+
 test('the PDF and CSV keep the code and sum only the selected rows', function () {
     [$user, $property] = reportSetup();
     $lines = ledgerData($property)['lines'];

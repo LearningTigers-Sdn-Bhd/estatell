@@ -411,6 +411,8 @@ export default function DailyReport({ tab, tabs, ...props }: Props) {
                                 staff={props.staff}
                                 staffOptions={props.staffOptions}
                                 refundsOnly={props.refundsOnly}
+                                search={props.search ?? ''}
+                                searchPlaceholder="Receipt, invoice, folio or booking no."
                                 embedded
                                 query={{ tab }}
                                 cells={paymentCells}
@@ -443,6 +445,7 @@ export default function DailyReport({ tab, tabs, ...props }: Props) {
                                 bucket={props.bucket}
                                 bucketOptions={props.bucketOptions}
                                 search={props.search ?? ''}
+                                searchPlaceholder="Booking or folio no., or guest name"
                                 embedded
                                 query={{ tab }}
                                 cells={charges?.cells}

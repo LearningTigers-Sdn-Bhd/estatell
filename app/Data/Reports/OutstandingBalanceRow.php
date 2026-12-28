@@ -12,7 +12,7 @@ use Spatie\LaravelData\Data;
  * keys of `ReportKey::OutstandingBalance`. `key` is the folio id. `payments` is negative (paid minus refunded), so
  * `charges + payments = balance`. `days` is empty until the departure date has come.
  */
-class OutstandingBalanceRow extends Data implements ReportRow
+class OutstandingBalanceRow extends Data implements ReportRow, SearchableReportRow
 {
     public function __construct(
         public int $key,
@@ -27,6 +27,14 @@ class OutstandingBalanceRow extends Data implements ReportRow
         public string $balance,
         public ?int $days,
     ) {}
+
+    /**
+     * @return list<string|null>
+     */
+    public function searchTexts(): array
+    {
+        return [$this->folio, $this->reservation, $this->payer];
+    }
 
     /**
      * @return array<string, string>
