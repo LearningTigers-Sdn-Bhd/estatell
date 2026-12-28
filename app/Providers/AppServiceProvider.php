@@ -20,6 +20,7 @@ use App\Actions\Platform\RecordImpersonationEnd;
 use App\Actions\Pos\IssueRoomQrSession;
 use App\Actions\Pos\RevokeRoomQrSessions;
 use App\Actions\Webhooks\TriggerWebhook;
+use App\Enums\BookingClientType;
 use App\Enums\MailStatus;
 use App\Enums\PartnerStatus;
 use App\Enums\PermissionEnum;
@@ -45,6 +46,7 @@ use App\Models\PropertyGroup;
 use App\Models\RatePlan;
 use App\Models\RoomType;
 use App\Models\User;
+use App\Services\BookingEngine\GuestNetwork;
 use App\Services\Notifications\MailActorResolver;
 use App\Services\Notifications\MillionSendTransport;
 use App\Services\Platform\Impersonation;
@@ -191,7 +193,7 @@ class AppServiceProvider extends ServiceProvider
                 Limit::perMinute(600)->by('booking-placement:'.$site),
             ];
         });
-        RateLimiter::for('api-token', function (Request $request): Limit {
+        RateLimiter::for('api-token', function (Request $request): Limit|array {
             $kiosk = $request->attributes->get('kiosk');
             $client = $request->attributes->get('booking_client');
             $aiConnection = $request->attributes->get('ai_connection');
@@ -201,9 +203,20 @@ class AppServiceProvider extends ServiceProvider
             }
 
             if ($client instanceof BookingClient) {
+                $token = $client->currentAccessToken()->getKey();
                 $property = $request->route('code') ?? $request->route('slug');
+                $guestIp = filter_var($request->header('X-Guest-IP'), FILTER_VALIDATE_IP);
 
-                return Limit::perMinute(120)->by('booking:'.$client->currentAccessToken()->getKey().':'.mb_strtolower((string) $property));
+                // A hold or booking path names no property, so the guests of every microsite would share one limit. Only
+                // the microsite's header is trusted. The guest comes first, so a blocked guest uses none of the shared limit.
+                if ($property === null && $guestIp !== false && $client->type === BookingClientType::Microsite) {
+                    return [
+                        Limit::perMinute(120)->by('booking-guest:'.$token.':'.GuestNetwork::of($guestIp)),
+                        Limit::perMinute(1200)->by('booking-guests:'.$token),
+                    ];
+                }
+
+                return Limit::perMinute(120)->by('booking:'.$token.':'.mb_strtolower((string) $property));
             }
 
             return Limit::perMinute(120)->by($kiosk instanceof Kiosk ? 'kiosk:'.$kiosk->id : (string) $request->ip());
