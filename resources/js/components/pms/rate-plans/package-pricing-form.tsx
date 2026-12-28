@@ -1,7 +1,8 @@
 import { useForm } from '@inertiajs/react';
-import { Plus, Trash2 } from 'lucide-react';
+import { Plus, Trash2, TriangleAlert } from 'lucide-react';
 import { DateRangePicker } from '@/components/pms/date-range-picker';
 import { EmptyState } from '@/components/pms/empty-state';
+import { packageGuestGaps } from '@/components/pms/rate-plans/package-guest-gaps';
 import { UnsavedChangesDialog } from '@/components/pms/unsaved-changes-dialog';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -268,6 +269,7 @@ export function PackagePricingForm({
                 // A room's fewest paying guests: a per-guest package's room, not a bed or a tour.
                 const roomMinimum =
                     perGuest && !isDayTour && roomType.sellUnit === 'room';
+                const guestGaps = packageGuestGaps(group.map(({ row }) => row));
 
                 return (
                     <section
@@ -294,6 +296,18 @@ export function PackagePricingForm({
                                     ' A child price is for the stay; leave it empty to use the Children tab.'}
                             </p>
                         </div>
+                        {guestGaps.map((message) => (
+                            <p
+                                key={message}
+                                className="flex items-start gap-1.5 text-sm text-warning-text"
+                            >
+                                <TriangleAlert
+                                    aria-hidden
+                                    className="mt-0.5 size-4 shrink-0"
+                                />
+                                {message}
+                            </p>
+                        ))}
                         <div className="overflow-auto rounded-lg border">
                             <Table>
                                 {group.length > 0 && (
