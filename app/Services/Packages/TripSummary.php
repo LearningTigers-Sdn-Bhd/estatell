@@ -26,7 +26,10 @@ class TripSummary
 {
     public function __construct(private BookingSummary $bookingSummary, private AmountInWords $amountInWords) {}
 
-    public function for(Property $property, Reservation $reservation, bool $withPrices = true): ?TripSummaryDocument
+    /**
+     * @param  bool  $forPrint  True adds the tax notes of every stay, which the PDF prints under the trip total.
+     */
+    public function for(Property $property, Reservation $reservation, bool $withPrices = true, bool $forPrint = false): ?TripSummaryDocument
     {
         $own = $reservation->packageStay;
 
@@ -38,12 +41,13 @@ class TripSummary
         $showPrices = $withPrices || $links->every(fn (PackageStay $link): bool => $link->reservation->company_id === null);
         $parts = [];
         $payments = [];
+        $taxNotes = [];
         $total = $paid = $billed = BigDecimal::zero();
 
         foreach ($links as $link) {
             $stayProperty = $link->property_id === $property->id ? $property : $link->property;
             $stay = $link->reservation_id === $reservation->id ? $reservation : $link->reservation;
-            $summary = $this->bookingSummary->for($stayProperty, $stay);
+            $summary = $this->bookingSummary->for($stayProperty, $stay, forPrint: $forPrint);
             $units = $stay->units()->get(['arrival_date', 'departure_date', 'status']);
             $live = $units->filter(fn ($unit): bool => $unit->status->holdsInventory());
             $dated = $live->isEmpty() ? $units : $live;
@@ -68,6 +72,7 @@ class TripSummary
 
             if ($showPrices) {
                 $payments = [...$payments, ...array_filter($summary->payments, fn (DocumentPayment $payment): bool => $payment->billing !== DocumentPayment::BILLING_TRIP_SETTLEMENT)];
+                $taxNotes = [...$taxNotes, ...$summary->taxNotes];
                 $total = $total->plus($summary->total() ?? '0');
                 $paid = $paid->plus($summary->paid ?? '0');
                 $billed = $billed->plus($summary->billed ?? '0');
@@ -108,6 +113,7 @@ class TripSummary
             billed: $showPrices ? (string) $billed->toScale(2) : null,
             balanceDue: $showPrices ? (string) $balance : null,
             balanceInWords: $showPrices && $property->bookingSummarySetting->show_amount_in_words ? $this->amountInWords->for((string) $balance, $property->settings->currency) : null,
+            taxNotes: array_values(array_unique($taxNotes)),
         );
     }
 

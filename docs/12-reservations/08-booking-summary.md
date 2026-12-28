@@ -128,6 +128,8 @@ The rows below go through the shared [line grouper](../02-property/05-printing-s
 - A posted night and Scheduled nights with the same description and price merge into one row, for example one posted and two to come print "Room, 3 nights × 250.00".
 
 - **Tax waivers**: under the charges, one small note per waived tax of the reservation's units, "Tourism tax paid by Trip.com (ref 1128000012345678)." Only `forPrint` with prices reads them, so the reservation page runs no extra query ([Tax waivers](../06-catalogues/03-taxes.md#tax-waivers)).
+- **Guest nationality missing**: the taxes for foreign guests only are left out of the charges and the Total, and every other tax prints. One small note per tax left out: "Tourism tax not included: guest nationality missing." ([Missing nationality](../06-catalogues/03-taxes.md#missing-nationality)). The PDF, the Excel and the event summary print it.
+- **Trip**: the PDF prints the tax notes of every stay once, under the Trip total.
 
 ### Payments
 

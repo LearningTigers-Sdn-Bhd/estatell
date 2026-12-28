@@ -2,6 +2,7 @@
 
 namespace App\Services\Events;
 
+use App\Data\Folio\FolioRowData;
 use App\Enums\EventStatus;
 use App\Enums\FacilityBookingStatus;
 use App\Enums\FolioStatus;
@@ -12,6 +13,7 @@ use App\Models\Folio;
 use App\Models\FolioLine;
 use App\Models\Property;
 use App\Services\Catalogues\BankAccountLines;
+use App\Services\Catalogues\UnknownNationalityTaxes;
 use App\Services\Folio\DateRange;
 use App\Services\Folio\DocumentLineGroup;
 use App\Services\Folio\DocumentLineGroups;
@@ -44,6 +46,7 @@ class EventBookingSummary
         private AmountInWords $amountInWords,
         private BankAccountLines $bankAccountLines,
         private BillToLines $billToLines,
+        private UnknownNationalityTaxes $unknownNationalityTaxes,
     ) {}
 
     /**
@@ -59,11 +62,13 @@ class EventBookingSummary
         $folios = $this->folios($property, $event);
 
         $lines = null;
+        $blocks = [];
         $payments = [];
         $paid = $billed = $balance = $words = null;
 
         if ($showPrices) {
-            $lines = $this->withoutHeadings($this->documentLines->group($this->rows($property, $folios), DocumentLineOptions::forEventBookingSummary($settings)));
+            $blocks = $this->scheduledRows->forFacilityBookings($property, array_values($folios->where('status', FolioStatus::Open)->modelKeys()));
+            $lines = $this->withoutHeadings($this->documentLines->group($this->rows($property, $folios, $blocks), DocumentLineOptions::forEventBookingSummary($settings)));
             [$payments, $paid, $billed] = $this->paymentRows->for($property, $folios, $event->payerCompany?->name);
 
             if ($lines->groups !== [] || $lines->taxes !== [] || $payments !== []) {
@@ -91,6 +96,7 @@ class EventBookingSummary
             paymentDetails: $showPrices && $settings->show_payment_details && filled($property->printSetting->bank_details) ? $property->printSetting->bank_details : null,
             bankAccounts: $showPrices && $settings->show_payment_details ? $this->bankAccountLines->for($property) : [],
             roomsHeading: 'Facilities',
+            taxNotes: $this->unknownNationalityTaxes->notes($blocks),
         );
     }
 
@@ -114,9 +120,10 @@ class EventBookingSummary
      * The posted lines of the folios, then the Scheduled facility bookings of the Open ones.
      *
      * @param  EloquentCollection<int, Folio>  $folios
+     * @param  list<array{date: string, rows: list<FolioRowData>, ...}>  $blocks  The Scheduled facility bookings.
      * @return list<DocumentRow>
      */
-    private function rows(Property $property, EloquentCollection $folios): array
+    private function rows(Property $property, EloquentCollection $folios, array $blocks): array
     {
         $lines = FolioLine::query()->whereIn('folio_id', $folios->modelKeys())->orderBy('posting_date')->orderBy('id')->get();
         $entries = [];
@@ -125,7 +132,7 @@ class EventBookingSummary
             $entries[] = ['sort' => [$row->date->toDateString(), 0, count($entries)], 'row' => $row];
         }
 
-        foreach ($this->scheduledRows->forFacilityBookings($property, array_values($folios->where('status', FolioStatus::Open)->modelKeys())) as $block) {
+        foreach ($blocks as $block) {
             foreach ($block['rows'] as $row) {
                 $entries[] = [
                     'sort' => [$block['date'], 1, count($entries)],

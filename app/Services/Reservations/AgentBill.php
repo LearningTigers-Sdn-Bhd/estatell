@@ -6,12 +6,11 @@ use App\Data\Reservations\AgentBillData;
 use App\Enums\FolioStatus;
 use App\Enums\SystemTransactionCode;
 use App\Enums\TransactionKind;
-use App\Enums\UnitStatus;
 use App\Models\Folio;
 use App\Models\FolioLine;
 use App\Models\Reservation;
-use App\Models\Tax;
 use App\Models\TransactionCode;
+use App\Services\Catalogues\UnknownNationalityTaxes;
 use App\Services\Folio\ScheduledFolioRows;
 use Brick\Math\BigDecimal;
 
@@ -23,7 +22,7 @@ use Brick\Math\BigDecimal;
  */
 class AgentBill
 {
-    public function __construct(private ScheduledFolioRows $scheduledFolioRows, private UnitNationality $unitNationality) {}
+    public function __construct(private ScheduledFolioRows $scheduledFolioRows, private UnknownNationalityTaxes $unknownNationalityTaxes) {}
 
     public function for(Reservation $reservation): AgentBillData
     {
@@ -53,7 +52,9 @@ class AgentBill
             $this->add($parts[$part], $line->kind, $this->label($line->description, $line->kind, $line->transactionCode), $line->quantity, (string) $line->amount);
         }
 
-        foreach ($this->scheduledFolioRows->forReservation($reservation->property, $reservation, []) as $block) {
+        $blocks = $this->scheduledFolioRows->forReservation($reservation->property, $reservation, []);
+
+        foreach ($blocks as $block) {
             $part = $block['target'] !== null && $folios->get($block['target'])?->payer_company_id !== null ? 'agent' : 'guest';
 
             foreach ($block['rows'] as $row) {
@@ -72,24 +73,8 @@ class AgentBill
             guestLines: $guest['lines'],
             guestTotal: $guest['total'],
             total: (string) BigDecimal::of($agent['total'])->plus($guest['total'])->toScale(2),
-            nationalityMissing: $this->nationalityMissing($reservation),
+            taxesLeftOut: $this->unknownNationalityTaxes->names($blocks),
         );
-    }
-
-    /**
-     * Whether a room still to arrive has no nationality while a tax depends on it: that tax cannot show until it is set.
-     */
-    private function nationalityMissing(Reservation $reservation): bool
-    {
-        $hasForeignTax = Tax::query()->where('property_id', $reservation->property_id)->where('enabled', true)->where('foreign_guests_only', true)->exists();
-
-        if (! $hasForeignTax) {
-            return false;
-        }
-
-        $units = $reservation->units()->where('status', UnitStatus::Confirmed->value)->get();
-
-        return in_array(null, $this->unitNationality->forUnits($units), true);
     }
 
     /**

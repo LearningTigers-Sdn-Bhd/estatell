@@ -15,6 +15,7 @@ use App\Models\ReservationUnit;
 use App\Models\UnitAddOn;
 use App\Services\Catalogues\BankAccountLines;
 use App\Services\Catalogues\TaxWaiverNotes;
+use App\Services\Catalogues\UnknownNationalityTaxes;
 use App\Services\Folio\DateRange;
 use App\Services\Folio\DocumentLineOptions;
 use App\Services\Folio\DocumentLines;
@@ -45,13 +46,14 @@ class BookingSummary
         private StayLabel $stayLabel,
         private BankAccountLines $bankAccountLines,
         private TaxWaiverNotes $taxWaiverNotes,
+        private UnknownNationalityTaxes $unknownNationalityTaxes,
         private BillToLines $billToLines,
         private CancellationPolicyTexts $cancellationPolicyTexts,
     ) {}
 
     /**
      * @param  bool  $withPrices  False asks for the print without prices. A reservation with no company ignores it.
-     * @param  bool  $forPrint  True adds the bank accounts the PDF prints. The reservation page reads only the money, so it
+     * @param  bool  $forPrint  True adds the bank accounts and the tax notes the PDF prints. The reservation page reads only the money, so it
      *                          leaves this off and runs no extra query.
      */
     public function for(Property $property, Reservation $reservation, bool $withPrices = true, bool $forPrint = false): BookingSummaryDocument
@@ -70,12 +72,18 @@ class BookingSummary
         $to = $dated->isEmpty() ? null : CarbonImmutable::parse($dated->max(fn (ReservationUnit $unit): string => $unit->departure_date->toDateString()));
 
         $lines = null;
+        $blocks = [];
         $payments = [];
         $paid = $billed = $balance = $words = null;
 
         if ($showPrices) {
-            $lines = $this->documentLines->group($this->rows($property, $reservation, $units, $places), DocumentLineOptions::forBookingSummary($settings));
-            [$payments, $paid, $billed] = $this->paymentRows->for($property, $this->folios($property, $reservation), $reservation->company?->name);
+            $folios = $this->folios($property, $reservation);
+            $blocks = [
+                ...$this->scheduledRows->forReservation($property, $reservation, []),
+                ...$this->scheduledRows->forFacilityBookings($property, array_values($folios->where('status', FolioStatus::Open)->modelKeys())),
+            ];
+            $lines = $this->documentLines->group($this->rows($property, $folios, $blocks, $units, $places), DocumentLineOptions::forBookingSummary($settings));
+            [$payments, $paid, $billed] = $this->paymentRows->for($property, $folios, $reservation->company?->name);
 
             if ($lines->groups !== [] || $lines->taxes !== [] || $payments !== []) {
                 $balance = (string) BigDecimal::of($lines->total)->minus($paid)->minus($billed)->toScale(2);
@@ -101,7 +109,7 @@ class BookingSummary
             cancellationPolicy: $settings->show_cancellation_policy ? $this->cancellationPolicyTexts->for($property, $property->settings->default_locale) : [],
             paymentDetails: $showPrices && $settings->show_payment_details && filled($property->printSetting->bank_details) ? $property->printSetting->bank_details : null,
             bankAccounts: $showPrices && $settings->show_payment_details && $forPrint ? $this->bankAccountLines->for($property) : [],
-            taxNotes: $showPrices && $forPrint ? $this->taxWaiverNotes->for($units) : [],
+            taxNotes: $showPrices && $forPrint ? [...$this->taxWaiverNotes->for($units), ...$this->unknownNationalityTaxes->notes($blocks)] : [],
         );
     }
 
@@ -120,17 +128,14 @@ class BookingSummary
     }
 
     /**
+     * @param  EloquentCollection<int, Folio>  $folios
+     * @param  list<array{unit: int, date: string, rows: list<FolioRowData>, ...}>  $blocks  The Scheduled blocks.
      * @param  EloquentCollection<int, ReservationUnit>  $units
      * @param  array<int, array{place: ?string, room: string, heading: string, summary: string}>  $places
      * @return list<DocumentRow>
      */
-    private function rows(Property $property, Reservation $reservation, Collection $units, array $places): array
+    private function rows(Property $property, Collection $folios, array $blocks, Collection $units, array $places): array
     {
-        $folios = $this->folios($property, $reservation);
-        $blocks = [
-            ...$this->scheduledRows->forReservation($property, $reservation, []),
-            ...$this->scheduledRows->forFacilityBookings($property, array_values($folios->where('status', FolioStatus::Open)->modelKeys())),
-        ];
         $lines = FolioLine::query()->whereIn('folio_id', $folios->modelKeys())->orderBy('posting_date')->orderBy('id')->get();
         $addOns = UnitAddOn::query()->whereIn('reservation_unit_id', $units->modelKeys())->with('chargeItem')->get()->keyBy('id');
         $order = array_flip($units->modelKeys());
@@ -145,7 +150,6 @@ class BookingSummary
             $nightly = str_starts_with($head, 'night:') || (str_starts_with($head, 'addon:') && FolioDocumentRows::isNightlyAddOn($addOns->get((int) substr($head, 6))));
 
             foreach ($block['rows'] as $row) {
-                /** @var FolioRowData $row */
                 $unitId = $block['unit'] === 0 ? null : $block['unit'];
                 $entries[] = [
                     'sort' => [$unitId === null ? PHP_INT_MAX : ($order[$unitId] ?? PHP_INT_MAX), $block['date'], 1, count($entries)],

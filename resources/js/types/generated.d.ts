@@ -7026,7 +7026,7 @@ amount: string,
 }[],
 guestTotal: string,
 total: string,
-nationalityMissing: boolean,
+taxesLeftOut: string[],
 };
 export type ArrivalImportRowData = {
 line: number,

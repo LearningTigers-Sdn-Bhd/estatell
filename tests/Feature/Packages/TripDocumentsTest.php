@@ -4,8 +4,10 @@ use App\Actions\Reservations\SeedConfirmationLetter;
 use App\Enums\PropertyType;
 use App\Enums\SystemTransactionCode;
 use App\Models\Company;
+use App\Models\Guest;
 use App\Models\Property;
 use App\Models\Reservation;
+use App\Models\Tax;
 use App\Models\TransactionCode;
 use App\Services\Packages\TripSummary;
 use App\Services\Property\PrintProfile;
@@ -82,6 +84,25 @@ test('the booking summary prints a part per lodge, the trip total and the trip b
     expect($trip->parts)->toHaveCount(2)
         ->and($trip->balanceDue)->toBe($trip->total)
         ->and($html)->toContain('Your trip', 'Tanini Sepilok', 'Tanini Kinabatangan', 'Trip total MYR', number_format((float) $trip->total, 2));
+});
+
+test('the trip print notes a tax left out at any lodge once, under the trip total', function () {
+    [$setup, $sepilokStay] = bookedTrip();
+
+    foreach (['sepilok', 'kinabatangan'] as $lodge) {
+        Tax::factory()->for($setup[$lodge])->create(['name' => 'Visitor levy', 'foreign_guests_only' => true])
+            ->applicableTransactionCodes()->attach(TransactionCode::query()->where('property_id', $setup[$lodge]->id)->where('system_key', SystemTransactionCode::RoomRevenue)->sole());
+    }
+
+    Guest::query()->update(['nationality_code' => null]);
+
+    $html = view('pdf.booking-summary', [
+        'summary' => app(BookingSummary::class)->for($setup['sepilok'], $sepilokStay, forPrint: true),
+        'trip' => app(TripSummary::class)->for($setup['sepilok'], $sepilokStay, forPrint: true),
+        'print' => app(PrintProfile::class)->for($setup['sepilok']->fresh()),
+    ])->render();
+
+    expect(substr_count($html, 'Visitor levy not included: guest nationality missing.'))->toBe(1);
 });
 
 test('a reservation in no trip keeps its own letter and summary', function () {

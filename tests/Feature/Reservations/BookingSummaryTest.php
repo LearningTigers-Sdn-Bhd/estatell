@@ -37,6 +37,7 @@ use App\Models\Room;
 use App\Models\RoomRevenuePolicy;
 use App\Models\Tax;
 use App\Models\TransactionCode;
+use App\Models\UnitAddOn;
 use App\Models\UnitGuest;
 use App\Models\UnitNight;
 use App\Models\User;
@@ -695,6 +696,63 @@ test('the printed summary notes each waived tax once, and the page summary reads
         'Service tax 8% paid by the guest (receipt TTX-88231).',
     ])
         ->and(bsSummary($setup)->taxNotes)->toBe([]);
+});
+
+/** A foreign-only tax of 10.00 a night on the room, next to the 8% tax of `bsSetup()`. */
+function bsForeignTax(array $setup, array $attributes = []): Tax
+{
+    $tax = Tax::factory()->for($setup['property'])->create(['rate' => '10.00', 'rate_type' => TaxRateType::Flat, 'is_inclusive' => false, 'foreign_guests_only' => true, 'name' => 'Visitor levy', ...$attributes]);
+    $tax->applicableTransactionCodes()->attach($setup['room']);
+
+    return $tax;
+}
+
+test('a missing nationality leaves out only the foreign-guest tax, with a note', function (?string $nationality, string $total, array $taxes, array $notes) {
+    $setup = bsSetup();
+    $setup['property']->forceFill(['country_code' => 'MY'])->save();
+    bsForeignTax($setup);
+    bsUnit($setup['reservation'], 2);
+    $setup['reservation']->booker->update(['nationality_code' => $nationality]);
+
+    $summary = bsSummary($setup, forPrint: true);
+
+    expect($summary->total())->toBe($total)
+        ->and($summary->balanceDue)->toBe($total)
+        ->and(collect($summary->lines->taxes)->pluck('label')->all())->toBe($taxes)
+        ->and($summary->taxNotes)->toBe($notes);
+})->with([
+    'no nationality' => [null, '216.00', ['Service tax 8%'], ['Visitor levy not included: guest nationality missing.']],
+    'a local guest' => ['MY', '216.00', ['Service tax 8%'], []],
+    'a foreign guest' => ['DE', '236.00', ['Service tax 8%', 'Visitor levy'], []],
+]);
+
+test('no note names a foreign-guest tax that is waived, disabled or on no charge of the stay', function (Closure $change) {
+    $setup = bsSetup();
+    $tax = bsForeignTax($setup);
+    $unit = bsUnit($setup['reservation']);
+    $setup['reservation']->booker->update(['nationality_code' => null]);
+    $change($tax, $unit);
+
+    expect(collect(bsSummary($setup, forPrint: true)->taxNotes)->filter(fn (string $note): bool => str_contains($note, 'not included'))->all())->toBe([]);
+})->with([
+    'waived' => [fn (Tax $tax, ReservationUnit $unit) => ReservationUnitTaxWaiver::factory()->create(['reservation_unit_id' => $unit->id, 'tax_id' => $tax->id])],
+    'disabled' => [fn (Tax $tax, ReservationUnit $unit) => $tax->update(['enabled' => false])],
+    'on another charge' => [fn (Tax $tax, ReservationUnit $unit) => $tax->applicableTransactionCodes()->detach()],
+]);
+
+test('an add-on keeps its normal tax while the nationality is missing', function () {
+    $setup = bsSetup();
+    $unit = bsUnit($setup['reservation'], 1);
+    $addOn = UnitAddOn::factory()->create(['reservation_unit_id' => $unit->id, 'quantity' => 1, 'unit_amount' => '50.00', 'service_date' => '2026-10-10']);
+    $code = $addOn->chargeItem->transactionCode;
+    Tax::query()->where('property_id', $setup['property']->id)->sole()->applicableTransactionCodes()->attach($code);
+    bsForeignTax($setup)->applicableTransactionCodes()->sync([$code->id]);
+    $setup['reservation']->booker->update(['nationality_code' => null]);
+
+    $summary = bsSummary($setup, forPrint: true);
+
+    expect($summary->total())->toBe('162.00')
+        ->and($summary->taxNotes)->toBe(['Visitor levy not included: guest nationality missing.']);
 });
 
 /**

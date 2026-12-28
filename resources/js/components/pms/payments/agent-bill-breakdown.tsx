@@ -1,4 +1,5 @@
 import { MoneyText } from '@/components/pms/money-text';
+import { TaxesLeftOutNote } from '@/components/pms/taxes-left-out-note';
 
 type Line = App.Data.Reservations.AgentBillData['agentLines'][number];
 
@@ -17,12 +18,7 @@ export function AgentBillBreakdown({
 }) {
     return (
         <div className="flex flex-col gap-3 text-sm">
-            {bill.nationalityMissing && (
-                <p className="rounded-md bg-muted px-3 py-2">
-                    A guest has no nationality yet, so tourism tax is not
-                    included. Foreign guests pay it.
-                </p>
-            )}
+            <TaxesLeftOutNote taxes={bill.taxesLeftOut} />
             <BillPart
                 title={agentLabel}
                 lines={bill.agentLines}

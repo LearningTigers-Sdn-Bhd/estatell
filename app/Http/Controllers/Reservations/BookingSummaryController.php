@@ -30,7 +30,7 @@ class BookingSummaryController extends Controller
 
         return $printedPdf->make($property, 'pdf.booking-summary', [
             'summary' => $summary,
-            'trip' => $trips->hasOtherStays($reservation) ? $trips->for($property, $reservation, $request->boolean('prices', true)) : null,
+            'trip' => $trips->hasOtherStays($reservation) ? $trips->for($property, $reservation, $request->boolean('prices', true), forPrint: true) : null,
         ])->stream($property->bookingSummarySetting->title->fileName($reservation->reference));
     }
 

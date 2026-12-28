@@ -37,6 +37,17 @@ Names and short codes are unique within a property, ignoring case. A custom tax 
 - Rounding uses the property currency. Any inclusive rounding remainder goes to the last percentage tax in tax-ID order.
 - A foreign-only tax refuses calculation when nationality is missing. Inclusive flat taxes refuse calculation when they exceed the entered amount.
 
+### Missing nationality
+
+What happens to a charge with a **Foreign guests only** tax while the guest has no nationality:
+
+| Where                                        | Result                                                           |
+| -------------------------------------------- | ---------------------------------------------------------------- |
+| Posting (night audit, check-in, Post charge) | Refused with `nationality_required`. Nothing is written.         |
+| Charges not posted yet (Scheduled rows)      | Only the foreign-only taxes are left out. Every other tax shows. |
+
+`UnknownNationalityTaxes` holds the second rule. It goes by `foreign_guests_only`, never by the tax's name. `ScheduledFolioRows` uses it for nights, day use, add-ons and facility bookings, so the folio page, the [booking summary](../12-reservations/08-booking-summary.md), the agent bill, Collect now and the credit check agree. Each Scheduled block names the taxes it left out in `taxesLeftOut`. A waived, disabled or unlinked tax is never named.
+
 ## Rules
 
 - The tax form only describes the tax. It does not choose charges.
