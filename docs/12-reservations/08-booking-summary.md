@@ -67,14 +67,15 @@ The [letterhead](../02-property/05-printing-settings.md#letterhead-and-footer). 
 
 ### Info strip
 
-One row of cells. A cell with no value is left out, and the others share the width, so the strip has 2 to 4 cells. There is no column setting.
+One row of cells. A cell with no value is left out, and the others share the width, so the strip has 2 to 5 cells. There is no column setting.
 
-| Cell      | Value                                                                                                                                             |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Bill to   | The company (`company_id`), else the booker. With **Bill-to address** or **Company tax numbers** on, their lines print under the name (see below) |
-| Stay      | Earliest arrival to latest departure of the live units, and the nights between them                                                               |
-| Booked on | `created_at`, as a date in the property time zone                                                                                                 |
-| Your ref  | `external_reference` (the OTA booking number or the company reference), only when it is set                                                       |
+| Cell      | Value                                                                                                                                                                                                                                                               |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Bill to   | The company (`company_id`), else the booker. With **Bill-to address** or **Company tax numbers** on, their lines print under the name (see below)                                                                                                                   |
+| Guest     | Only when a company pays: the main guest of the first room, then how many other guests are named ("Anna Weber +2 more"). A guest in two rooms counts once. Left out when no room has a guest; the booker is never used, because they may be the company's own staff |
+| Stay      | Earliest arrival to latest departure of the live units, and the nights between them                                                                                                                                                                                 |
+| Booked on | `created_at`, as a date in the property time zone                                                                                                                                                                                                                   |
+| Your ref  | `external_reference` (the OTA booking number or the company reference), only when it is set                                                                                                                                                                         |
 
 Two switches on the General tab, under **Bill to**, both default on and independent (decided 2026-12-02; the migration turns them on for existing properties too). `BillToLines` (`app/Services/Reservations/`) builds the lines; the event booking summary uses it for the event payer.
 

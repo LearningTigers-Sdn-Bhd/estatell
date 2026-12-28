@@ -98,7 +98,7 @@ class BookingSummary
             currency: $property->settings->currency,
             stamp: $this->stamp($reservation, $units),
             showPrices: $showPrices,
-            strip: $this->strip($reservation, $from, $to, $timeZone, $this->stayLabel->forUnits($dated), $this->billToLines->for($reservation->company, $reservation->booker, $settings)),
+            strip: $this->strip($reservation, $dated, $from, $to, $timeZone, $this->stayLabel->forUnits($dated), $this->billToLines->for($reservation->company, $reservation->booker, $settings)),
             rooms: array_values($units->map(fn (ReservationUnit $unit): string => $this->roomLine($unit, $places[$unit->id]['place'], $from, $to, $showPrices))->all()),
             lines: $lines,
             payments: $payments,
@@ -190,13 +190,15 @@ class BookingSummary
     }
 
     /**
+     * @param  EloquentCollection<int, ReservationUnit>  $units  The live units, or every unit when none is live.
      * @param  list<string>  $billToLines  Printed under the payer's name.
      * @return list<array{label: string, value: string, lines: list<string>}>
      */
-    private function strip(Reservation $reservation, ?CarbonImmutable $from, ?CarbonImmutable $to, string $timeZone, ?string $dayUseLabel, array $billToLines): array
+    private function strip(Reservation $reservation, Collection $units, ?CarbonImmutable $from, ?CarbonImmutable $to, string $timeZone, ?string $dayUseLabel, array $billToLines): array
     {
         $cells = [
             [__('Bill to'), $reservation->company->name ?? $reservation->booker->full_name, $billToLines],
+            [__('Guest'), $reservation->company === null ? '' : $this->guestNames($units)],
             [__('Stay'), $from === null || $to === null ? '' : ($dayUseLabel !== null ? $from->format('d M Y').' · '.$dayUseLabel : DateRange::long($from, $to).' · '.trans_choice(':count night|:count nights', (int) $from->diffInDays($to)))],
             [__('Booked on'), $reservation->created_at->setTimezone($timeZone)->format('d M Y')],
             [__('Your ref'), trim((string) $reservation->external_reference)],
@@ -206,6 +208,23 @@ class BookingSummary
             fn (array $cell): array => ['label' => $cell[0], 'value' => $cell[1], 'lines' => $cell[2] ?? []],
             array_filter($cells, fn (array $cell): bool => filled($cell[1])),
         ));
+    }
+
+    /**
+     * Who stays, for a proforma a company pays: the main guest of the first unit that has one, then how many other
+     * guests are named ("Anna Weber +2 more"). A guest in two units counts once. Empty when no unit has a guest: the
+     * booker may be the company's own staff, so it is never used here.
+     *
+     * @param  EloquentCollection<int, ReservationUnit>  $units
+     */
+    private function guestNames(Collection $units): string
+    {
+        $guests = $units
+            ->flatMap(fn (ReservationUnit $unit): Collection => $unit->guests->sortByDesc('is_primary')->values())
+            ->unique('guest_id');
+        $first = (string) $guests->first()?->guest?->full_name;
+
+        return $guests->count() > 1 ? __(':name +:count more', ['name' => $first, 'count' => $guests->count() - 1]) : $first;
     }
 
     private function roomLine(ReservationUnit $unit, ?string $place, ?CarbonImmutable $from, ?CarbonImmutable $to, bool $showPrices): string

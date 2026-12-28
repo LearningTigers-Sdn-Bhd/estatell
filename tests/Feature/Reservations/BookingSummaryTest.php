@@ -16,6 +16,7 @@ use App\Enums\PolicyScope;
 use App\Enums\SystemTransactionCode;
 use App\Enums\TaxRateType;
 use App\Enums\TransactionKind;
+use App\Enums\UnitStatus;
 use App\Models\ArInvoice;
 use App\Models\BusinessDate;
 use App\Models\Company;
@@ -401,6 +402,44 @@ test('the info strip leaves out an empty cell and shows the company, the stay an
     $full = bsSummary($setup);
 
     expect(collect($full->strip)->pluck('value', 'label')->all())->toMatchArray(['Bill to' => 'Acme Sdn Bhd', 'Your ref' => 'PO-7781']);
+});
+
+test('a company-paid summary names the first guest and counts the others once', function () {
+    $setup = bsSetup();
+    $setup['reservation']->forceFill(['company_id' => Company::factory()->for($setup['property'])->create()->id])->save();
+    $first = bsUnit($setup['reservation']);
+    $second = bsUnit($setup['reservation']);
+    $guestCell = fn (bool $prices = true): ?string => collect(bsSummary($setup, $prices)->strip)->firstWhere('label', 'Guest')['value'] ?? null;
+    $attach = fn (ReservationUnit $unit, Guest $guest, bool $primary): bool => (new UnitGuest)->forceFill(['reservation_unit_id' => $unit->id, 'guest_id' => $guest->id, 'is_primary' => $primary])->save();
+    $anna = Guest::factory()->create(['property_id' => $setup['property']->id, 'full_name' => 'Anna Weber']);
+
+    expect($guestCell())->toBeNull();
+
+    $attach($first, Guest::factory()->create(['property_id' => $setup['property']->id, 'full_name' => 'Ben Weber']), false);
+    $attach($first, $anna, true);
+    $attach($second, $anna, true);
+
+    expect($guestCell())->toBe('Anna Weber +1 more');
+
+    $attach($second, Guest::factory()->create(['property_id' => $setup['property']->id]), false);
+
+    expect($guestCell())->toBe('Anna Weber +2 more')
+        ->and($guestCell(false))->toBe('Anna Weber +2 more')
+        ->and(collect(bsSummary($setup)->strip)->pluck('label')->take(3)->all())->toBe(['Bill to', 'Guest', 'Stay']);
+});
+
+test('the Guest cell shows one name alone, and never without a company or for a cancelled room', function () {
+    $setup = bsSetup();
+    bsGuest(bsUnit($setup['reservation']), 'Anna Weber');
+    $cancelled = bsUnit($setup['reservation']);
+    bsGuest($cancelled, 'Carl Weber');
+    $cancelled->forceFill(['status' => UnitStatus::Cancelled])->save();
+
+    expect(collect(bsSummary($setup)->strip)->pluck('label')->all())->not->toContain('Guest');
+
+    $setup['reservation']->forceFill(['company_id' => Company::factory()->for($setup['property'])->create()->id])->save();
+
+    expect(collect(bsSummary($setup)->strip)->pluck('value', 'label')->get('Guest'))->toBe('Anna Weber');
 });
 
 test('the bill-to address and the company tax numbers print under the payer by default, each by its own switch', function () {
