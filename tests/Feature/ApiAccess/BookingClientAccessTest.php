@@ -13,6 +13,7 @@ use App\Models\PropertyBookingSite;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Testing\TestResponse;
 use Laravel\Pennant\Feature;
 use Laravel\Sanctum\PersonalAccessToken;
 use Spatie\Activitylog\Models\Activity;
@@ -138,6 +139,65 @@ it('counts the rate limit per token and property', function () {
     bookingApiGet('properties/'.$second->code)->assertOk();
     bookingApiGet('properties')->assertOk();
 });
+
+/**
+ * A hold or booking path has no property. An unknown token answers 404, so anything but 429 passed the limit.
+ */
+function getFromGuest(string $path, ?string $guestIp): TestResponse
+{
+    return test()->getJson('/api/booking/v1/'.$path, ['Authorization' => 'Bearer '.BOOKING_API_TOKEN, ...($guestIp === null ? [] : ['X-Guest-IP' => $guestIp])]);
+}
+
+it('counts hold and booking calls per guest of the microsite', function () {
+    bookingMicrositeClient();
+
+    foreach (range(1, 60) as $request) {
+        getFromGuest('holds/unknown', '203.0.113.10')->assertNotFound();
+        getFromGuest('bookings/unknown', '203.0.113.10')->assertNotFound();
+    }
+
+    getFromGuest('holds/unknown', '203.0.113.10')->assertTooManyRequests()->assertJsonPath('error.code', 'rate_limited');
+    getFromGuest('bookings/unknown', '203.0.113.10')->assertTooManyRequests();
+    getFromGuest('holds/unknown', '203.0.113.11')->assertNotFound();
+    getFromGuest('holds/unknown', null)->assertNotFound();
+});
+
+it('counts one IPv6 network as one guest', function () {
+    bookingMicrositeClient();
+
+    foreach (range(1, 120) as $request) {
+        getFromGuest('holds/unknown', '2001:db8:1:2::'.dechex($request))->assertNotFound();
+    }
+
+    getFromGuest('holds/unknown', '2001:db8:1:2:aaaa::9')->assertTooManyRequests();
+    getFromGuest('holds/unknown', '2001:db8:1:3::1')->assertNotFound();
+});
+
+it('caps the hold and booking calls of all the microsite\'s guests together', function () {
+    bookingMicrositeClient();
+
+    foreach (range(1, 1200) as $request) {
+        getFromGuest('holds/unknown', '203.0.113.'.($request % 20))->assertNotFound();
+    }
+
+    getFromGuest('holds/unknown', '198.51.100.1')->assertTooManyRequests();
+});
+
+it('shares one limit per token for hold calls when the guest address is missing or not trusted', function (bool $microsite, ?string $firstIp, ?string $secondIp) {
+    $microsite
+        ? bookingMicrositeClient()
+        : BookingClient::factory()->apiOnly(Property::factory()->create())->withToken(BOOKING_API_TOKEN)->create();
+
+    foreach (range(1, 120) as $request) {
+        getFromGuest('holds/unknown', $firstIp)->assertNotFound();
+    }
+
+    getFromGuest('holds/unknown', $secondIp)->assertTooManyRequests();
+})->with([
+    'a microsite with no address' => [true, null, null],
+    'a microsite with a bad address' => [true, 'unknown', 'other'],
+    'an API only client' => [false, '203.0.113.10', '203.0.113.11'],
+]);
 
 it('refuses an API only client with no property, and a microsite client with one', function () {
     $property = Property::factory()->create();

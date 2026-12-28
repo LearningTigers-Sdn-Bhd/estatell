@@ -56,7 +56,7 @@ The microsite repo owns its own settings. These names are a proposal until that 
 | `ESTATELL_API_URL`   | `http://localhost:8000/api/booking/v1` |
 | `ESTATELL_API_TOKEN` | The token from step 2                  |
 
-Every server call sends `Authorization: Bearer {token}`. Creating a hold also needs `X-Guest-IP`, because the microsite client must send it. Locally, send `127.0.0.1`. Writes take an `Idempotency-Key`: a new key for each new attempt, the same key for a retry.
+Every server call sends `Authorization: Bearer {token}`. Creating a hold also needs `X-Guest-IP`, because the microsite client must send it. The microsite sends it on every hold, payment and booking call too, so each guest has their own [limit](../28-api-access/04-booking-engine-microsite.md#limits). Locally, send `127.0.0.1`. Writes take an `Idempotency-Key`: a new key for each new attempt, the same key for a retry.
 
 Check the token works. Use the slug of the property you published:
 
