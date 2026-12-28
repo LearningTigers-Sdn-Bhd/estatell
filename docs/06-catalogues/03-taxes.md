@@ -46,7 +46,7 @@ What happens to a charge with a **Foreign guests only** tax while the guest has 
 | Posting (night audit, check-in, Post charge) | Refused with `nationality_required`. Nothing is written.         |
 | Charges not posted yet (Scheduled rows)      | Only the foreign-only taxes are left out. Every other tax shows. |
 
-`UnknownNationalityTaxes` holds the second rule. It goes by `foreign_guests_only`, never by the tax's name. `ScheduledFolioRows` uses it for nights, day use, add-ons and facility bookings, so the folio page, the [booking summary](../12-reservations/08-booking-summary.md), the agent bill, Collect now and the credit check agree. Each Scheduled block names the taxes it left out in `taxesLeftOut`. A waived, disabled or unlinked tax is never named.
+`UnknownNationalityTaxes` holds the second rule. It goes by `foreign_guests_only`, never by the tax's name. `ScheduledFolioRows` uses it for nights, day use, add-ons and facility bookings, so the folio page, the [booking summary](../12-reservations/08-booking-summary.md), the agent bill, Collect now and the credit check agree. Each Scheduled block names the taxes it left out in `taxesLeftOut`. A waived, disabled or unlinked tax is never named, nor on a dorm bed a tax whose [Rate per dorm bed](#dorm-beds) is 0.
 
 ## Rules
 

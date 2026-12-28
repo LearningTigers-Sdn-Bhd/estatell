@@ -14,6 +14,7 @@ use App\Enums\DocumentDetailLevel;
 use App\Enums\Locale;
 use App\Enums\PermissionEnum;
 use App\Enums\PolicyScope;
+use App\Enums\SellUnit;
 use App\Enums\SystemTransactionCode;
 use App\Enums\TaxRateType;
 use App\Enums\TransactionKind;
@@ -804,6 +805,19 @@ test('no note names a foreign-guest tax that is waived, disabled or on no charge
     'waived' => [fn (Tax $tax, ReservationUnit $unit) => ReservationUnitTaxWaiver::factory()->create(['reservation_unit_id' => $unit->id, 'tax_id' => $tax->id])],
     'disabled' => [fn (Tax $tax, ReservationUnit $unit) => $tax->update(['enabled' => false])],
     'on another charge' => [fn (Tax $tax, ReservationUnit $unit) => $tax->applicableTransactionCodes()->detach()],
+]);
+
+test('a dorm bed gets the missing nationality note only for a tax that beds pay', function (?string $bedRate, array $notes) {
+    $setup = bsSetup();
+    bsForeignTax($setup, ['bed_rate' => $bedRate]);
+    bsUnit($setup['reservation'], 1)->roomType->update(['sell_unit' => SellUnit::Bed]);
+    $setup['reservation']->booker->update(['nationality_code' => null]);
+
+    expect(bsSummary($setup, forPrint: true)->taxNotes)->toBe($notes);
+})->with([
+    'beds are left out' => ['0.00', []],
+    'beds pay their own rate' => ['5.00', ['Visitor levy not included: guest nationality missing.']],
+    'beds pay like a room' => [null, ['Visitor levy not included: guest nationality missing.']],
 ]);
 
 test('an add-on keeps its normal tax while the nationality is missing', function () {

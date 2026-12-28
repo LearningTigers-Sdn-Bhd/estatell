@@ -21,6 +21,7 @@ use App\Models\Tax;
 use App\Models\TransactionCode;
 use App\Models\UnitAddOn;
 use App\Models\UnitNight;
+use App\Services\Catalogues\BedTaxRates;
 use App\Services\Catalogues\TaxCalculationResult;
 use App\Services\Catalogues\TaxCalculator;
 use App\Services\Catalogues\TaxWaivers;
@@ -58,6 +59,7 @@ class ScheduledFolioRows
         private UnitNationality $unitNationality,
         private FacilityBookingCharge $facilityBookingCharge,
         private TaxWaivers $taxWaivers,
+        private BedTaxRates $bedTaxRates,
         private UnknownNationalityTaxes $unknownNationalityTaxes,
     ) {}
 
@@ -113,7 +115,7 @@ class ScheduledFolioRows
             $nationality = $nationalities[$unit->id] ?? null;
             $this->propertyTaxes ??= $this->nightChargeQuote->propertyTaxes($property);
             $knownTaxes = $this->unknownNationalityTaxes->known($this->propertyTaxes, $nationality);
-            $unitTaxes = $this->taxWaivers->without($this->propertyTaxes, $unit);
+            $unitTaxes = $this->bedTaxRates->for($this->taxWaivers->without($this->propertyTaxes, $unit), $unit);
 
             if ($unit->stay_type === StayType::DayUse && $unit->dayUse !== null && $dayUseCode !== null && ! $posted->has('dayuse:'.$unit->id)) {
                 $quote = $this->dayUseChargeQuote->quote($property, $knownTaxes, $unit, $unit->dayUse, $dayUseCode, $nationality);
