@@ -76,11 +76,20 @@
                 </tr>
             </thead>
             @foreach ($trip !== null ? $trip->parts : [] as $part)
-                <tr @class(['rule' => $part->rooms === []])>
+                @php
+                    // One room shares the row of its lodge, so the guest and pax line up with the name. Several rooms follow in rows of their own.
+                    $only = count($part->rooms) === 1 ? $part->rooms[0] : null;
+                    $more = $only === null ? $part->rooms : [];
+                @endphp
+                <tr @class(['rule' => $more === []])>
                     <td class="muted nowrap">{{ \App\Services\Folio\DateRange::short($part->arrival, $part->departure) }}</td>
-                    <td colspan="3">
+                    <td>
                         <strong>{{ $part->name }}</strong>
                         @if ($part->stamp !== null) <span style="color: #b3261e;">{{ $part->stamp }}</span> @endif
+                        @if ($only !== null)
+                            <div>{{ $only->name }}</div>
+                            @if ($only->note !== null)<div class="small muted">{{ $only->note }}</div>@endif
+                        @endif
                         @if ($part->reference !== null || $part->confirmationNumber !== null)
                             <div class="small muted">{{ $part->reference ?? __('Conf. :number', ['number' => $part->confirmationNumber]) }}</div>
                         @endif
@@ -88,13 +97,15 @@
                             <div class="small muted">{{ __('Included in the package price') }}</div>
                         @endif
                     </td>
+                    <td>{{ $only?->detail }}</td>
+                    <td>{{ $only?->quantity }}</td>
                 </tr>
-                @foreach ($part->rooms as $room)
+                @foreach ($more as $room)
                     <tr @class(['rule' => $loop->last])>
-                        <td class="muted nowrap">{{ $room->ownDates ? $room->dates : '' }}</td>
-                        <td>{{ $room->name }}@if ($room->note !== null)<div class="small muted">{{ $room->note }}</div>@endif</td>
-                        <td>{{ $room->detail }}</td>
-                        <td>{{ $room->quantity }}</td>
+                        <td class="muted nowrap" style="padding-top: 0;">{{ $room->ownDates ? $room->dates : '' }}</td>
+                        <td style="padding-top: 0;">{{ $room->name }}@if ($room->note !== null)<div class="small muted">{{ $room->note }}</div>@endif</td>
+                        <td style="padding-top: 0;">{{ $room->detail }}</td>
+                        <td style="padding-top: 0;">{{ $room->quantity }}</td>
                     </tr>
                 @endforeach
             @endforeach
