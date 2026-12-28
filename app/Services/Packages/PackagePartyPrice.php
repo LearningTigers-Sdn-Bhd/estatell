@@ -36,7 +36,7 @@ class PackagePartyPrice
      * @param  Collection<int, UnitNight>  $nights  The unit's nights.
      * @param  Collection<string, mixed>  $charged  The keys `night:{id}` of the charged nights.
      * @param  list<int>  $childAges
-     * @return array{amounts: array<int, string>, refusal: string|null}|null
+     * @return array{amounts: array<int, string>, refusal: string|null, detail?: string|null}|null
      */
     public function plan(ReservationUnit $unit, Collection $nights, Collection $charged, int $adults, array $childAges): ?array
     {
@@ -64,7 +64,7 @@ class PackagePartyPrice
         $after = $this->priceQuote->lines($plan, $start, $this->lines($units, $unit->id, $adults, $childAges));
 
         if ($before['refusal'] !== null || $after['refusal'] !== null) {
-            return ['amounts' => [], 'refusal' => (string) ($after['refusal'] ?? $before['refusal'])];
+            return ['amounts' => [], 'refusal' => (string) ($after['refusal'] ?? $before['refusal']), 'detail' => $after['refusal'] !== null ? $after['detail'] : $before['detail']];
         }
 
         $difference = Money::sum(...$after['totals'])->minus(Money::sum(...$before['totals']));

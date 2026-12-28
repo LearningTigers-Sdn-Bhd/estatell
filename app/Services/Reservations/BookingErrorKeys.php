@@ -40,7 +40,7 @@ class BookingErrorKeys
             return ['activities.'.$result->activityIndex => $this->facilityRefusals->message(FacilityBookingResult::refused((string) $result->refusal, $result->activityName))];
         }
 
-        $errors = $this->refusals->errors((string) $result->refusal, $result->date, $canOverrideRestrictions);
+        $errors = $this->refusals->errors((string) $result->refusal, $result->date, $canOverrideRestrictions, $result->detail);
         $field = (string) array_key_first($errors);
         $message = $errors[$field];
 

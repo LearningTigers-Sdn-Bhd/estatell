@@ -89,7 +89,7 @@ class UnitPartyChangePreview
         $package = $fromChannel ? null : $this->packagePartyPrice->plan($unit, $nights, $charged, $adults, $childAges);
 
         if ($package !== null && $package['refusal'] !== null) {
-            return UnitPartyPlan::refused($package['refusal']);
+            return UnitPartyPlan::refused($package['refusal'], $package['detail'] ?? null);
         }
 
         foreach ($package['amounts'] ?? [] as $nightId => $amount) {
@@ -103,7 +103,7 @@ class UnitPartyChangePreview
             $quote = $this->rateQuoteService->quote(new RateQuoteRequest($run['plan'], $unit->roomType, $run['from'], $run['to'], $adults, $childAges, reservationId: $unit->reservation_id));
 
             if ($quote->isRefused()) {
-                return UnitPartyPlan::refused((string) $quote->refusal);
+                return UnitPartyPlan::refused((string) $quote->refusal, $quote->refusalDetail);
             }
 
             foreach ($quote->nights as $price) {
@@ -123,7 +123,7 @@ class UnitPartyChangePreview
             ));
 
             if ($quote->isRefused()) {
-                return UnitPartyPlan::refused((string) $quote->refusal);
+                return UnitPartyPlan::refused((string) $quote->refusal, $quote->refusalDetail);
             }
 
             foreach ($quote->nights as $price) {

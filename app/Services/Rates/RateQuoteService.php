@@ -37,7 +37,7 @@ class RateQuoteService
         try {
             $priced = $this->priceNights($request);
         } catch (QuoteRefused $refused) {
-            return RateQuote::refused($refused->reason, $refused->date);
+            return RateQuote::refused($refused->reason, $refused->date, $refused->detail);
         }
 
         $request->ratePlan->loadMissing('stayDiscounts');
@@ -217,7 +217,7 @@ class RateQuoteService
         $pricingPlan->loadMissing('childPrices');
         [$adults, $childAgeGroupIds] = $this->splitGuests($request);
 
-        return new StayContext($pricingPlan, $request->roomType, $adults, $childAgeGroupIds, $request->beds, $currency, $this->payingPax($request, $pricingPlan), $adults === 1 && $this->hasOlderChild($pricingPlan->property_id, $childAgeGroupIds));
+        return new StayContext($pricingPlan, $request->roomType, $adults, $childAgeGroupIds, $request->beds, $currency, $this->payingPax($request, $pricingPlan), $adults === 1 && $this->hasOlderChild($pricingPlan->property_id, $childAgeGroupIds), ($request->party->childAges ?? $request->childAges) !== []);
     }
 
     /**

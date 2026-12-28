@@ -10,7 +10,7 @@ use Carbon\CarbonInterface;
  * of the codes of that step's Action, or one of the booking codes below. `lineIndex`, `guestIndex` and `unitIndex`
  * point at the line, guest tab or unit that caused it, and `date` at the night. `leg` names the
  * leg that was refused (`boat.in`, `road.out`), and `activityIndex` the package activity, with `activityName` its
- * facility.
+ * facility. `detail` is the staff message naming the priced guest ranges (`package_price_missing`).
  */
 class BookingResult
 {
@@ -54,6 +54,7 @@ class BookingResult
         public readonly ?string $leg = null,
         public readonly ?int $activityIndex = null,
         public readonly ?string $activityName = null,
+        public readonly ?string $detail = null,
     ) {}
 
     public static function created(Reservation $reservation): self
@@ -61,9 +62,9 @@ class BookingResult
         return new self($reservation, null, null, null, null, null);
     }
 
-    public static function refused(string $refusal, ?int $lineIndex = null, ?int $guestIndex = null, ?int $unitIndex = null, ?CarbonInterface $date = null, ?string $leg = null): self
+    public static function refused(string $refusal, ?int $lineIndex = null, ?int $guestIndex = null, ?int $unitIndex = null, ?CarbonInterface $date = null, ?string $leg = null, ?string $detail = null): self
     {
-        return new self(null, $refusal, $lineIndex, $guestIndex, $unitIndex, $date, $leg);
+        return new self(null, $refusal, $lineIndex, $guestIndex, $unitIndex, $date, $leg, detail: $detail);
     }
 
     /**

@@ -33,7 +33,8 @@ class ReservationRefusals
 
     /**
      * The errors to flash back to a form, keyed by field name. `$detail` is the amount held (`master_has_payments`, as
-     * `MYR 1,000.00`) or the invoice number (`master_has_ar_invoice`).
+     * `MYR 1,000.00`), the invoice number (`master_has_ar_invoice`) or the message naming the priced guest ranges
+     * (`package_price_missing`).
      *
      * @return array<string, string>
      */
@@ -180,9 +181,10 @@ class ReservationRefusals
     }
 
     /**
-     * The message of a refused Change guests: its own codes, else the shared unit and quote messages.
+     * The message of a refused Change guests: its own codes, else the shared unit and quote messages. `$detail` names the
+     * priced guest ranges (`package_price_missing`).
      */
-    public function partyMessage(string $code): string
+    public function partyMessage(string $code, ?string $detail = null): string
     {
         return match ($code) {
             UnitPartyChangePreview::REFUSAL_UNIT_NOT_OPEN => __('Only a confirmed or checked-in room can change its guests.'),
@@ -191,7 +193,7 @@ class ReservationRefusals
             UnitPartyChangePreview::REFUSAL_TOO_MANY_GUESTS => __('This room type takes fewer guests.'),
             UnitPartyChangePreview::REFUSAL_NOTHING_CHANGED => __('The guests are the same as now.'),
             PackagePartyPrice::REFUSAL_NIGHTS_CHARGED => __('Every package night is charged. Post the difference as a charge on the folio.'),
-            RateQuote::REFUSAL_PACKAGE_PRICE_MISSING => __('The package has no price for this party. Check its pax tiers in Settings › Rate plans.'),
+            RateQuote::REFUSAL_PACKAGE_PRICE_MISSING => $detail ?? __('The package has no price for this party. Check its pax tiers in Settings › Rate plans.'),
             RateQuote::REFUSAL_PACKAGE_MIN_GUESTS => __('This room type needs more guests for this package price.'),
             default => (string) array_values($this->unitErrors($code))[0],
         };
@@ -342,7 +344,7 @@ class ReservationRefusals
             RateQuote::REFUSAL_ROOM_TYPE_NOT_SOLD => ['room_type_id', __('This room type is not sold on this rate plan.')],
             RateQuote::REFUSAL_STAY_LENGTH_MISMATCH => ['departure_date', __('This package sells a fixed number of nights.')],
             RateQuote::REFUSAL_RATE_MISSING => [self::FORM, $day === '' ? __('No rate is set for these dates.') : __('No rate is set for :date.', ['date' => $day])],
-            RateQuote::REFUSAL_PACKAGE_PRICE_MISSING => [self::FORM, __('The package has no price for these dates.')],
+            RateQuote::REFUSAL_PACKAGE_PRICE_MISSING => [self::FORM, $detail ?? __('The package has no price for these dates.')],
             RateQuote::REFUSAL_PACKAGE_MIN_GUESTS => ['adults', __('This room type needs more guests for this package price.')],
             RateQuote::REFUSAL_PACKAGE_BELOW_INCLUSIONS => [self::FORM, __('The package price is less than its inclusions.')],
             RateQuote::REFUSAL_RATE_BELOW_INCLUSIONS => [self::FORM, $day === '' ? __('The rate is less than its inclusions.') : __('The rate on :date is less than its inclusions.', ['date' => $day])],

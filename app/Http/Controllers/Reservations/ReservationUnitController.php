@@ -47,7 +47,7 @@ class ReservationUnitController extends Controller
 
         if ($result->isRefused()) {
             return back(fallback: $this->page($property, $reservation))->withErrors(
-                $refusals->errors((string) $result->refusal, $result->date, $request->user()->can(PermissionEnum::RatesOverrideRestrictions->value)),
+                $refusals->errors((string) $result->refusal, $result->date, $request->user()->can(PermissionEnum::RatesOverrideRestrictions->value), $result->detail),
             );
         }
 

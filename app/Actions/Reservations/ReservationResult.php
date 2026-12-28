@@ -94,7 +94,7 @@ class ReservationResult
         public readonly ?CarbonInterface $date,
         /** @var list<int> */
         public readonly array $unitsWithPostedRoomLines = [],
-        /** The amount held (`master_has_payments`) or the invoice number (`master_has_ar_invoice`). */
+        /** The amount held (`master_has_payments`), the invoice number (`master_has_ar_invoice`) or the staff message naming the priced guest ranges (`package_price_missing`). */
         public readonly ?string $detail = null,
         /** @var array<int, string> */
         public readonly array $unitAdvances = [],

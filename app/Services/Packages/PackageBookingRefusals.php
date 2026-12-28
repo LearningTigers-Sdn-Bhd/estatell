@@ -44,7 +44,7 @@ class PackageBookingRefusals
             PackageBookingResult::REFUSAL_RESERVATION_NOT_LIVE => __('This booking has no live rooms to copy. Book the stay as a new trip.'),
             PackageBookingResult::REFUSAL_ROOM_TOO_SMALL => __('The guests do not fit in one room of this type. Pick a bigger room type, or book the stay as a new trip.'),
             BookingResult::REFUSAL_REASON_REQUIRED => $result->legIndex === null ? __('Say why the package price changed.') : __('Say why the price changed.'),
-            default => (string) (current($this->reservationRefusals->errors((string) $result->refusal, $booking?->date, false)) ?: __('The package could not be booked.')),
+            default => (string) (current($this->reservationRefusals->errors((string) $result->refusal, $booking?->date, false, $result->detail)) ?: __('The package could not be booked.')),
         };
 
         return match (true) {

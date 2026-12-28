@@ -35,7 +35,7 @@ use Carbon\CarbonImmutable;
  */
 class PackagePricing implements StayPricing
 {
-    public function __construct(private InclusionAllocator $inclusionAllocator, private PackageSupplements $supplements) {}
+    public function __construct(private InclusionAllocator $inclusionAllocator, private PackageSupplements $supplements, private PackageGuestGap $guestGap) {}
 
     public function priceStay(StayContext $stay, CarbonImmutable $arrival, CarbonImmutable $departure): array
     {
@@ -140,13 +140,10 @@ class PackagePricing implements StayPricing
     {
         return PackagePrice::query()
             ->with('childAmounts')
-            ->where('rate_plan_id', $stay->ratePlan->id)
-            ->when($stay->roomType->exists, fn ($rows) => $rows->where('room_type_id', $stay->roomType->id), fn ($rows) => $rows->whereNull('room_type_id'))
-            ->where('arrival_from', '<=', $arrival->toDateString())
-            ->where('arrival_to', '>=', $arrival->toDateString())
+            ->forStay($stay->ratePlan, $stay->roomType, $arrival)
             ->where(fn ($query) => $query->whereNull('min_pax')->orWhere('min_pax', '<=', $stay->partyPax))
             ->where(fn ($query) => $query->whereNull('max_pax')->orWhere('max_pax', '>=', $stay->partyPax))
-            ->first() ?? throw new QuoteRefused(RateQuote::REFUSAL_PACKAGE_PRICE_MISSING, $arrival);
+            ->first() ?? throw new QuoteRefused(RateQuote::REFUSAL_PACKAGE_PRICE_MISSING, $arrival, $this->guestGap->message($stay, $arrival));
     }
 
     /**

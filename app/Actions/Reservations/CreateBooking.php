@@ -78,7 +78,7 @@ class CreateBooking
                 ), $fromChannel, $allowPastArrival);
 
                 if ($result->isRefused()) {
-                    throw new BookingRefused(BookingResult::refused((string) $result->refusal, lineIndex: $result->lineIndex, date: $result->date, leg: $result->leg));
+                    throw new BookingRefused(BookingResult::refused((string) $result->refusal, lineIndex: $result->lineIndex, date: $result->date, leg: $result->leg, detail: $result->detail));
                 }
 
                 $reservation = $result->reservation;
