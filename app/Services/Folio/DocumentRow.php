@@ -40,4 +40,9 @@ final readonly class DocumentRow
         public ?string $taxNumber = null,
         public ?string $unitSummary = null,
     ) {}
+
+    public function withDescription(string $description): self
+    {
+        return new self(...[...get_object_vars($this), 'description' => $description]);
+    }
 }

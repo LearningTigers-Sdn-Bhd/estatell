@@ -26,5 +26,7 @@ final readonly class TripSummaryDocument
         public ?string $balanceDue,
         public ?string $balanceInWords,
         public array $taxNotes = [],
+        /** The dates and nights of the whole trip: "3–5 Jan 2027, 2 nights". */
+        public string $stay = '',
     ) {}
 }

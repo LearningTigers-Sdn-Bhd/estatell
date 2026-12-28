@@ -224,7 +224,7 @@ test('the Summary level prints one row per unit before tax and one Other charges
     expect($groups->groups)->toHaveCount(1)
         ->and($groups->groups[0]->heading)->toBeNull()
         ->and($groups->showRoomColumn)->toBeFalse()
-        ->and(collect($rows)->map->text()->all())->toBe(['Room 103 · Deluxe King · 2 nights', 'Unit 2 · 1 night', 'Other charges'])
+        ->and(collect($rows)->map->text()->all())->toBe(['Room 103 · Deluxe King, 2 nights', 'Unit 2, 1 night', 'Other charges'])
         ->and(collect($rows)->map->amount->all())->toBe(['840.00', '200.00', '120.00'])
         ->and($rows[0]->dateFrom->toDateString())->toBe('2026-10-12')
         ->and($rows[0]->dateTo->toDateString())->toBe('2026-10-14')

@@ -68,6 +68,7 @@ class TripSummary
                 isPartner: $link->role === PackageStayRole::Partner,
                 isThirdParty: false,
                 confirmationNumber: null,
+                isCancelled: $stay->status === ReservationStatus::Cancelled,
             );
 
             if ($showPrices) {
@@ -114,7 +115,28 @@ class TripSummary
             balanceDue: $showPrices ? (string) $balance : null,
             balanceInWords: $showPrices && $property->bookingSummarySetting->show_amount_in_words ? $this->amountInWords->for((string) $balance, $property->settings->currency) : null,
             taxNotes: array_values(array_unique($taxNotes)),
+            stay: $this->stay($parts),
         );
+    }
+
+    /**
+     * The first arrival to the last departure of the stays that are not cancelled, or of every stay when all are.
+     *
+     * @param  list<TripSummaryPart>  $parts
+     */
+    private function stay(array $parts): string
+    {
+        $live = array_filter($parts, fn (TripSummaryPart $part): bool => ! $part->isCancelled) ?: $parts;
+
+        if ($live === []) {
+            return '';
+        }
+
+        $arrival = min(array_map(fn (TripSummaryPart $part): CarbonImmutable => $part->arrival, $live));
+        $departure = max(array_map(fn (TripSummaryPart $part): CarbonImmutable => $part->departure, $live));
+        $nights = (int) $arrival->diffInDays($departure);
+
+        return DateRange::long($arrival, $departure).($nights === 0 ? '' : ', '.trans_choice(':count night|:count nights', $nights));
     }
 
     /**

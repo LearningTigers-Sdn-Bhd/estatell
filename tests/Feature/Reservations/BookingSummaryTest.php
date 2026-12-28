@@ -10,6 +10,7 @@ use App\Actions\NightAudit\PostRoomCharges;
 use App\Data\Folio\NewChargeData;
 use App\Enums\BookingSummaryTitle;
 use App\Enums\DefaultRoleEnum;
+use App\Enums\DocumentDetailLevel;
 use App\Enums\Locale;
 use App\Enums\PermissionEnum;
 use App\Enums\PolicyScope;
@@ -305,7 +306,7 @@ test('payments list the receipt and method, a refund on its own row and the city
 
     expect(collect($summary->payments)->map(fn ($row) => [$row->receiptNumber, $row->text, $row->amount])->all())->toEqualCanonicalizing([
         ['R-1002', 'Bank transfer', '-40.00'],
-        [null, 'Refund · Bank transfer', '10.00'],
+        [null, 'Refund, Bank transfer', '10.00'],
         [null, 'Billed to Acme Sdn Bhd, invoice '.$invoice->number, '-70.00'],
     ])
         ->and($summary->strip)->toHaveCount(2);
@@ -338,7 +339,7 @@ test('a reversed line and its reversal are left out and a cancelled unit shows i
 
     expect($texts)->not->toContain('Wrong charge')
         ->and($texts)->toContain('Cancellation fee')
-        ->and($headings)->toContain($cancelled->roomType->name.' (Cancelled) · Lee Mei Ling')
+        ->and($headings)->toContain($cancelled->roomType->name.' (Cancelled), Lee Mei Ling')
         ->and($summary->rooms)->toHaveCount(2)
         ->and($fee->exists)->toBeTrue();
 });
@@ -352,7 +353,7 @@ test('a posted night and scheduled nights at the same price merge into one row',
     $rows = collect(bsSummary($setup)->lines->groups[0]->rows);
 
     expect($rows)->toHaveCount(1)
-        ->and($rows[0]->text())->toStartWith('Room')->toEndWith('3 nights × 100.00')
+        ->and($rows[0]->text())->toBe($unit->ratePlan->name.', 3 nights × 100.00')
         ->and($rows[0]->amount)->toBe('300.00');
 });
 
@@ -381,9 +382,9 @@ test('rooms and group headings name the room and the primary guest, and an unass
 
     $summary = bsSummary($setup);
 
-    expect($summary->rooms[0])->toContain('Room 103')->toContain($assigned->roomType->name)->toContain($assigned->ratePlan->name)->toContain('Tan Wei Ming, 2 adults')
-        ->and($summary->rooms[1])->not->toContain('Room ')
-        ->and(collect($summary->lines->groups)->map->heading->all())->toBe(['Room 103 · Tan Wei Ming', $open->roomType->name]);
+    expect([$summary->rooms[0]->dates, $summary->rooms[0]->name, $summary->rooms[0]->detail, $summary->rooms[0]->quantity])->toBe(['10–12 Oct', 'Room 103, '.$assigned->roomType->name, 'Tan Wei Ming', '2 adults'])
+        ->and($summary->rooms[1]->name)->toBe($open->roomType->name)
+        ->and(collect($summary->lines->groups)->map->heading->all())->toBe(['Room 103, Tan Wei Ming', $open->roomType->name]);
 });
 
 test('the info strip leaves out an empty cell and shows the company, the stay and the reference', function () {
@@ -395,7 +396,7 @@ test('the info strip leaves out an empty cell and shows the company, the stay an
 
     expect($labels)->toBe(['Bill to', 'Stay', 'Booked on'])
         ->and($plain->strip[0]['value'])->toBe($setup['reservation']->booker->full_name)
-        ->and($plain->strip[1]['value'])->toBe('10–13 Oct 2026 · 3 nights');
+        ->and($plain->strip[1]['value'])->toBe('10–13 Oct 2026, 3 nights');
 
     $company = Company::factory()->for($setup['property'])->create(['name' => 'Acme Sdn Bhd']);
     $setup['reservation']->forceFill(['company_id' => $company->id, 'external_reference' => 'PO-7781'])->save();
@@ -413,7 +414,8 @@ test('a company-paid summary names the first guest and counts the others once', 
     $attach = fn (ReservationUnit $unit, Guest $guest, bool $primary): bool => (new UnitGuest)->forceFill(['reservation_unit_id' => $unit->id, 'guest_id' => $guest->id, 'is_primary' => $primary])->save();
     $anna = Guest::factory()->create(['property_id' => $setup['property']->id, 'full_name' => 'Anna Weber']);
 
-    expect($guestCell())->toBeNull();
+    expect($guestCell())->toBeNull()
+        ->and(collect(bsSummary($setup)->strip)->firstWhere('label', 'Booked by')['value'])->toBe($setup['reservation']->booker->full_name);
 
     $attach($first, Guest::factory()->create(['property_id' => $setup['property']->id, 'full_name' => 'Ben Weber']), false);
     $attach($first, $anna, true);
@@ -425,7 +427,7 @@ test('a company-paid summary names the first guest and counts the others once', 
 
     expect($guestCell())->toBe('Anna Weber +2 more')
         ->and($guestCell(false))->toBe('Anna Weber +2 more')
-        ->and(collect(bsSummary($setup)->strip)->pluck('label')->take(3)->all())->toBe(['Bill to', 'Guest', 'Stay']);
+        ->and(collect(bsSummary($setup)->strip)->pluck('label')->all())->toBe(['Bill to', 'Stay', 'Booked on', 'Guest']);
 });
 
 test('the Guest cell shows one name alone, and never without a company or for a cancelled room', function () {
@@ -516,7 +518,7 @@ test('payment details and the amount in words print under the balance when switc
 
     PropertyBankAccount::factory()->for($setup['property'])->create(['bank_name' => 'CIMB Bank', 'account_name' => 'Seaview Hospitality Sdn Bhd', 'account_number' => '8001 2233 44', 'swift_code' => 'CIBBMYKL']);
 
-    expect(bsSummary($setup, forPrint: true)->bankAccounts)->toBe(['CIMB Bank · Seaview Hospitality Sdn Bhd · 8001 2233 44 · SWIFT CIBBMYKL'])
+    expect(bsSummary($setup, forPrint: true)->bankAccounts)->toBe(['CIMB Bank, Seaview Hospitality Sdn Bhd, 8001 2233 44, SWIFT CIBBMYKL'])
         ->and(bsSummary($setup)->bankAccounts)->toBe([]);
 
     $setup['property']->bookingSummarySetting->forceFill(['show_payment_details' => false])->save();
@@ -556,7 +558,7 @@ test('the Summary level prints one row per unit with its room type and nights', 
     expect($summary->lines->groups)->toHaveCount(1)
         ->and($summary->lines->groups[0]->heading)->toBeNull()
         ->and($summary->lines->groups[0]->rows)->toHaveCount(1)
-        ->and($row->text())->toBe('Room 103 · '.$unit->roomType->name.' · 3 nights')
+        ->and($row->text())->toBe('Room 103, '.$unit->roomType->name.', 3 nights')
         ->and($row->amount)->toBe('340.00');
 });
 
@@ -589,15 +591,40 @@ test('without prices no amount is held, and the request is ignored without a com
         ->and($plain->rooms)->toHaveCount(1);
 });
 
-test('the Rooms lines leave out the rate plan without prices and keep it with prices', function () {
+test('the rooms name the rate plan at the Summary level only, and never without prices', function () {
     $setup = bsSetup();
     $unit = bsUnit($setup['reservation'], 2);
     $company = Company::factory()->for($setup['property'])->create();
     $setup['reservation']->forceFill(['company_id' => $company->id])->save();
     $plan = $unit->ratePlan->name;
 
-    expect(bsSummary($setup, false)->rooms[0])->not->toContain($plan)
-        ->and(bsSummary($setup, true)->rooms[0])->toContain($plan);
+    expect(bsSummary($setup)->rooms[0]->note)->toBeNull();
+
+    $setup['property']->bookingSummarySetting->forceFill(['detail_level' => DocumentDetailLevel::Summary])->save();
+
+    expect(bsSummary($setup)->rooms[0]->note)->toBe($plan)
+        ->and(bsSummary($setup, false)->rooms[0]->note)->toBeNull();
+});
+
+test('the print puts the room and guest under the charge, each tax on its own row, and no middle dot under the letterhead', function () {
+    $setup = bsSetup();
+    $unit = bsUnit($setup['reservation'], 2, '100.00', '103');
+    bsGuest($unit, 'Tan Wei Ming');
+    $setup['property']->forceFill(['country_code' => 'MY'])->save();
+    bsForeignTax($setup);
+    Guest::query()->update(['nationality_code' => 'DE']);
+
+    $html = view('pdf.booking-summary', [
+        'summary' => bsSummary($setup, forPrint: true),
+        'trip' => null,
+        'print' => app(PrintProfile::class)->for($setup['property']->fresh()),
+    ])->render();
+    $content = substr($html, (int) strpos($html, 'Bill to'));
+
+    expect(preg_replace('/\s+/', ' ', strip_tags($content)))
+        ->toContain($unit->ratePlan->name.', 2 nights × 100.00 Room 103, Tan Wei Ming 200.00')
+        ->toContain('Service tax 8%', 'Visitor levy', 'Total', 'Balance due')
+        ->not->toContain('·');
 });
 
 test('the summary prints no tax numbers', function () {
@@ -687,7 +714,7 @@ test('a reservation of no-shows is stamped, lists every unit and prints no total
 
     expect($summary->stamp)->toBe('NO-SHOW')
         ->and($summary->rooms)->toHaveCount(2)
-        ->and($summary->rooms)->each->toEndWith('No-show')
+        ->and(collect($summary->rooms)->pluck('name'))->each->toEndWith('(No-show)')
         ->and($summary->hasCharges())->toBeFalse()
         ->and($summary->balanceDue)->toBeNull();
 
@@ -716,8 +743,8 @@ test('a mixed reservation has no stamp and the no-show unit shows its status', f
 
     expect($summary->stamp)->toBeNull()
         ->and($summary->rooms)->toHaveCount(2)
-        ->and($summary->rooms[0])->not->toContain('No-show')
-        ->and($summary->rooms[1])->toEndWith('No-show');
+        ->and($summary->rooms[0]->name)->not->toContain('No-show')
+        ->and($summary->rooms[1]->name)->toEndWith('(No-show)');
 });
 
 test('the printed summary notes each waived tax once, and the page summary reads no waivers', function () {
@@ -826,6 +853,8 @@ test('the Excel download holds the header, the charges, the total, the payments 
     expect($response->headers->get('content-disposition'))->toContain('attachment')->toContain('proforma-invoice-'.$setup['reservation']->reference.'.xlsx')
         ->and($rows[0][0])->toBe($setup['property']->name)
         ->and(collect($rows)->take(4)->map(fn (array $row): mixed => last($row))->all())->toBe(['Proforma invoice', $setup['reservation']->reference, 'As at '.$summary->asAt->format('j M Y, H:i'), 'Not a tax invoice'])
+        ->and($byLabel('Pax'))->toContain('Date', 'Room', 'Guest')
+        ->and($byLabel('Room 103, '.$unit->roomType->name))->toContain('Tan Wei Ming')
         ->and($amount('Laundry'))->toEqual(12)
         ->and($amount('Total '.$currency))->toEqual((float) $summary->lines->total)
         ->and($byLabel('Bank transfer'))->toContain('R-1002')

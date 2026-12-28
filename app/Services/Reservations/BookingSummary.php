@@ -3,8 +3,10 @@
 namespace App\Services\Reservations;
 
 use App\Data\Folio\FolioRowData;
+use App\Enums\DocumentDetailLevel;
 use App\Enums\FolioStatus;
 use App\Enums\ReservationStatus;
+use App\Enums\StayType;
 use App\Enums\TransactionKind;
 use App\Enums\UnitStatus;
 use App\Models\Folio;
@@ -19,7 +21,9 @@ use App\Services\Catalogues\UnknownNationalityTaxes;
 use App\Services\Folio\DateRange;
 use App\Services\Folio\DocumentLineOptions;
 use App\Services\Folio\DocumentLines;
+use App\Services\Folio\DocumentPayment;
 use App\Services\Folio\DocumentRow;
+use App\Services\Folio\DocumentText;
 use App\Services\Folio\FolioDocumentRows;
 use App\Services\Folio\FolioPaymentRows;
 use App\Services\Folio\ScheduledFolioRows;
@@ -65,7 +69,7 @@ class BookingSummary
         $showPrices = $withPrices || $reservation->company_id === null;
 
         $units = $reservation->units()->with(['roomType', 'ratePlan', 'guests.guest', 'dayUse'])->orderBy('id')->get();
-        $places = $this->documentRows->places($property, $units);
+        $places = array_map(fn (array $place): array => [...$place, 'heading' => DocumentText::plain($place['heading']), 'summary' => DocumentText::plain($place['summary'])], $this->documentRows->places($property, $units));
         $live = $units->filter(fn (ReservationUnit $unit): bool => $unit->status->holdsInventory());
         $dated = $live->isEmpty() ? $units : $live;
         $from = $dated->isEmpty() ? null : CarbonImmutable::parse($dated->min(fn (ReservationUnit $unit): string => $unit->arrival_date->toDateString()));
@@ -84,6 +88,7 @@ class BookingSummary
             ];
             $lines = $this->documentLines->group($this->rows($property, $folios, $blocks, $units, $places), DocumentLineOptions::forBookingSummary($settings));
             [$payments, $paid, $billed] = $this->paymentRows->for($property, $folios, $reservation->company?->name);
+            $payments = array_map(fn (DocumentPayment $payment): DocumentPayment => $payment->withText(DocumentText::plain($payment->text)), $payments);
 
             if ($lines->groups !== [] || $lines->taxes !== [] || $payments !== []) {
                 $balance = (string) BigDecimal::of($lines->total)->minus($paid)->minus($billed)->toScale(2);
@@ -99,7 +104,7 @@ class BookingSummary
             stamp: $this->stamp($reservation, $units),
             showPrices: $showPrices,
             strip: $this->strip($reservation, $dated, $from, $to, $timeZone, $this->stayLabel->forUnits($dated), $this->billToLines->for($reservation->company, $reservation->booker, $settings)),
-            rooms: array_values($units->map(fn (ReservationUnit $unit): string => $this->roomLine($unit, $places[$unit->id]['place'], $from, $to, $showPrices))->all()),
+            rooms: array_values($units->map(fn (ReservationUnit $unit): BookingSummaryRoom => $this->room($unit, $places[$unit->id]['place'], $from, $to, $showPrices, $settings->detail_level))->all()),
             lines: $lines,
             payments: $payments,
             paid: $paid,
@@ -108,7 +113,7 @@ class BookingSummary
             balanceInWords: $words,
             cancellationPolicy: $settings->show_cancellation_policy ? $this->cancellationPolicyTexts->for($property, $property->settings->default_locale) : [],
             paymentDetails: $showPrices && $settings->show_payment_details && filled($property->printSetting->bank_details) ? $property->printSetting->bank_details : null,
-            bankAccounts: $showPrices && $settings->show_payment_details && $forPrint ? $this->bankAccountLines->for($property) : [],
+            bankAccounts: $showPrices && $settings->show_payment_details && $forPrint ? array_map(DocumentText::plain(...), $this->bankAccountLines->for($property)) : [],
             taxNotes: $showPrices && $forPrint ? [...$this->taxWaiverNotes->for($units), ...$this->unknownNationalityTaxes->notes($blocks)] : [],
         );
     }
@@ -172,7 +177,7 @@ class BookingSummary
 
         usort($entries, fn (array $a, array $b): int => $a['sort'] <=> $b['sort']);
 
-        return array_map(fn (array $entry): DocumentRow => $entry['row'], $entries);
+        return array_map(fn (array $entry): DocumentRow => $entry['row']->withDescription(DocumentText::charge($entry['row']->description)), $entries);
     }
 
     /**
@@ -196,11 +201,12 @@ class BookingSummary
      */
     private function strip(Reservation $reservation, Collection $units, ?CarbonImmutable $from, ?CarbonImmutable $to, string $timeZone, ?string $dayUseLabel, array $billToLines): array
     {
+        $guests = $reservation->company === null ? '' : $this->guestNames($units);
         $cells = [
             [__('Bill to'), $reservation->company->name ?? $reservation->booker->full_name, $billToLines],
-            [__('Guest'), $reservation->company === null ? '' : $this->guestNames($units)],
-            [__('Stay'), $from === null || $to === null ? '' : ($dayUseLabel !== null ? $from->format('d M Y').' · '.$dayUseLabel : DateRange::long($from, $to).' · '.trans_choice(':count night|:count nights', (int) $from->diffInDays($to)))],
+            [__('Stay'), $from === null || $to === null ? '' : ($dayUseLabel !== null ? $from->format('d M Y').', '.DocumentText::plain($dayUseLabel) : DateRange::long($from, $to).', '.trans_choice(':count night|:count nights', (int) $from->diffInDays($to)))],
             [__('Booked on'), $reservation->created_at->setTimezone($timeZone)->format('d M Y')],
+            $guests !== '' ? [__('Guest'), $guests] : [__('Booked by'), $reservation->company === null ? '' : $reservation->booker->full_name],
             [__('Your ref'), trim((string) $reservation->external_reference)],
         ];
 
@@ -213,7 +219,7 @@ class BookingSummary
     /**
      * Who stays, for a proforma a company pays: the main guest of the first unit that has one, then how many other
      * guests are named ("Anna Weber +2 more"). A guest in two units counts once. Empty when no unit has a guest: the
-     * booker may be the company's own staff, so it is never used here.
+     * strip then prints the booker under "Booked by", who may be the company's own staff.
      *
      * @param  EloquentCollection<int, ReservationUnit>  $units
      */
@@ -227,16 +233,23 @@ class BookingSummary
         return $guests->count() > 1 ? __(':name +:count more', ['name' => $first, 'count' => $guests->count() - 1]) : $first;
     }
 
-    private function roomLine(ReservationUnit $unit, ?string $place, ?CarbonImmutable $from, ?CarbonImmutable $to, bool $showPrices): string
+    /**
+     * The rate plan is on the charge lines, so the room names it only where they do not: at the Summary level and for a
+     * day use. Never without prices, because its name can name a negotiated rate.
+     */
+    private function room(ReservationUnit $unit, ?string $place, ?CarbonImmutable $from, ?CarbonImmutable $to, bool $showPrices, DocumentDetailLevel $level): BookingSummaryRoom
     {
-        $guests = array_filter([
-            $unit->guests->firstWhere('is_primary', true)?->guest?->full_name,
-            trans_choice(':count adult|:count adults', $unit->adults).($unit->children > 0 ? ', '.trans_choice(':count child|:count children', $unit->children) : ''),
-        ], filled(...));
-        $dates = $from !== null && $to !== null && ! ($unit->arrival_date->isSameDay($from) && $unit->departure_date->isSameDay($to))
-            ? DateRange::long(CarbonImmutable::parse($unit->arrival_date->toDateString()), CarbonImmutable::parse($unit->departure_date->toDateString()))
-            : null;
+        $arrival = CarbonImmutable::parse($unit->arrival_date->toDateString());
+        $departure = CarbonImmutable::parse($unit->departure_date->toDateString());
+        $withPlan = $showPrices && ($level === DocumentDetailLevel::Summary || $unit->stay_type === StayType::DayUse);
 
-        return implode(' · ', array_filter([$place, $unit->roomType->name, $showPrices ? $this->stayLabel->planForUnit($unit) : null, implode(', ', $guests), $dates, $unit->status->holdsInventory() ? null : $unit->status->label()], filled(...)));
+        return new BookingSummaryRoom(
+            dates: $arrival->isSameDay($departure) ? $arrival->format('j M') : DateRange::short($arrival, $departure),
+            name: implode(', ', array_filter([$place, $unit->roomType->name], filled(...))).($unit->status->holdsInventory() ? '' : ' ('.$unit->status->label().')'),
+            detail: (string) $unit->guests->firstWhere('is_primary', true)?->guest?->full_name,
+            quantity: trans_choice(':count adult|:count adults', $unit->adults).($unit->children > 0 ? ', '.trans_choice(':count child|:count children', $unit->children) : ''),
+            note: $withPlan ? $this->stayLabel->planForUnit($unit) : null,
+            ownDates: $from !== null && $to !== null && ! ($arrival->isSameDay($from) && $departure->isSameDay($to)),
+        );
     }
 }

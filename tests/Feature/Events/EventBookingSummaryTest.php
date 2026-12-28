@@ -78,9 +78,10 @@ test('the summary lists the facilities and charges posted and scheduled bookings
 
     expect($summary->reference)->toBe($setup['event']->number)
         ->and($summary->roomsHeading)->toBe('Facilities')
-        ->and($summary->rooms)->toBe([
-            '14 Oct · Riverside Hall · 18:00–23:00 · 1 item',
-            '15 Oct · Jungle dinner · 19:00–21:00 · 80 people',
+        ->and($summary->roomColumns)->toBe(['Date', 'Facility', 'Time', 'Quantity'])
+        ->and(array_map(fn ($room): array => [$room->dates, $room->name, $room->detail, $room->quantity], $summary->rooms))->toBe([
+            ['14 Oct', 'Riverside Hall', '18:00–23:00', '1 item'],
+            ['15 Oct', 'Jungle dinner', '19:00–21:00', '80 people'],
         ])
         ->and(collect($summary->strip)->pluck('value', 'label')->all())->toMatchArray(['Event' => 'Lim–Tan wedding', 'Dates' => '14–15 Oct 2026'])
         ->and(collect($summary->lines->groups)->pluck('heading')->all())->toBe([null])
@@ -97,7 +98,7 @@ test('a cancelled event is stamped and a tentative booking says so', function ()
     $setup = eventSummarySetup();
     eventSummaryBooking($setup, $setup['hall'], ['status' => FacilityBookingStatus::Tentative]);
 
-    expect(eventSummary($setup)->rooms)->toBe(['14 Oct · Riverside Hall · 18:00–23:00 · 1 item · Tentative']);
+    expect(collect(eventSummary($setup)->rooms)->pluck('name')->all())->toBe(['Riverside Hall (Tentative)']);
 
     app(CancelEvent::class)($setup['owner'], $setup['event']);
 

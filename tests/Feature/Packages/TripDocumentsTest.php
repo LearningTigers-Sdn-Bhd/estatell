@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\Reservations\SeedConfirmationLetter;
+use App\Enums\DefaultRoleEnum;
 use App\Enums\PropertyType;
 use App\Enums\SystemTransactionCode;
 use App\Models\Company;
@@ -9,11 +10,15 @@ use App\Models\Property;
 use App\Models\Reservation;
 use App\Models\Tax;
 use App\Models\TransactionCode;
+use App\Models\User;
+use App\Services\Folio\DateRange;
 use App\Services\Packages\TripSummary;
+use App\Services\Property\PrintedPdf;
 use App\Services\Property\PrintProfile;
 use App\Services\Reservations\BookingSummary;
 use App\Services\Reservations\ConfirmationLetterBuilder;
 use App\Services\Reservations\ConfirmationLetterResolver;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Brick\Math\BigDecimal;
 
 require_once __DIR__.'/../Support/TripSetup.php';
@@ -83,7 +88,27 @@ test('the booking summary prints a part per lodge, the trip total and the trip b
 
     expect($trip->parts)->toHaveCount(2)
         ->and($trip->balanceDue)->toBe($trip->total)
-        ->and($html)->toContain('Your trip', 'Tanini Sepilok', 'Tanini Kinabatangan', 'Trip total MYR', number_format((float) $trip->total, 2));
+        ->and($html)->toContain('Your trip', 'Tanini Sepilok', 'Tanini Kinabatangan', 'Trip total', number_format((float) $trip->total, 2));
+});
+
+test('the printed Stay covers the whole trip, not only the dates at this lodge', function () {
+    [$setup, $sepilokStay] = bookedTrip();
+    $trip = app(TripSummary::class)->for($setup['sepilok'], $sepilokStay);
+    $summary = app(BookingSummary::class)->for($setup['sepilok'], $sepilokStay);
+    $arrival = collect($trip->parts)->min('arrival');
+    $departure = collect($trip->parts)->max('departure');
+    $stay = fn ($document): string => collect($document->strip)->firstWhere('label', 'Stay')['value'];
+
+    expect($trip->stay)->toBe(DateRange::long($arrival, $departure).', '.(int) $arrival->diffInDays($departure).' nights')
+        ->and($stay($summary))->not->toBe($trip->stay)
+        ->and($stay($summary->withStay($trip->stay)))->toBe($trip->stay);
+
+    $this->mock(PrintedPdf::class)->shouldReceive('make')->once()
+        ->withArgs(fn ($property, string $view, array $data): bool => $stay($data['summary']) === $trip->stay)
+        ->andReturn(Pdf::loadHTML('<p>Trip</p>'));
+    $this->actingAs(User::factory()->withRole(DefaultRoleEnum::Owner)->create(['property_id' => $setup['sepilok']->id]))
+        ->get(route('reservations.booking-summary', ['property' => $setup['sepilok']->code, 'reservation' => $sepilokStay->id]))
+        ->assertOk();
 });
 
 test('the trip print notes a tax left out at any lodge once, under the trip total', function () {

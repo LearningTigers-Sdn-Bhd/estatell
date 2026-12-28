@@ -20,6 +20,11 @@ final readonly class DocumentPayment
         public ?string $billing = null,
     ) {}
 
+    public function withText(string $text): self
+    {
+        return new self($this->date, $this->receiptNumber, $text, $this->amount, $this->billing);
+    }
+
     public const BILLING_CITY_LEDGER = 'city_ledger';
 
     public const BILLING_TRIP_SETTLEMENT = 'trip_settlement';
