@@ -12,6 +12,7 @@ use App\Models\ReservationUnit;
 use App\Models\TransactionCode;
 use App\Models\UnitAddOn;
 use App\Models\UnitNight;
+use App\Services\Catalogues\UnknownNationalityTaxes;
 use App\Services\Folio\NightChargeQuote;
 use App\Services\Folio\ScheduledFolioRows;
 use App\Services\Rates\RateQuoteRequest;
@@ -36,6 +37,7 @@ class PendingNightQuote
         private NightChargeQuote $nightChargeQuote,
         private RateQuoteService $rateQuoteService,
         private UnitNationality $unitNationality,
+        private UnknownNationalityTaxes $unknownNationalityTaxes,
     ) {}
 
     /**
@@ -145,7 +147,7 @@ class PendingNightQuote
         $night->setRelation('ratePlan', $ratePlan);
         $unit->loadMissing('discount');
         $nationality = $this->unitNationality->for($unit);
-        $nightQuote = $this->nightChargeQuote->quote($property, $this->nightChargeQuote->propertyTaxes($property), $unit, $night, false, $roomCode, $nationality);
+        $nightQuote = $this->nightChargeQuote->quote($property, $this->unknownNationalityTaxes->known($this->nightChargeQuote->propertyTaxes($property), $nationality), $unit, $night, false, $roomCode, $nationality);
 
         if ($nightQuote->isRefused()) {
             return [];

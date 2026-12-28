@@ -31,7 +31,7 @@ class ReservationUnitPartyController extends Controller
         $plan = $preview->plan($unit, $request->adults(), $request->childAges(), $request->repriceCharged());
 
         if ($plan->isRefused()) {
-            return response()->json(new UnitPartyPreviewData([], '0.00', '0.00', '0.00', false, false, $refusals->partyMessage((string) $plan->refusal)));
+            return response()->json(new UnitPartyPreviewData([], '0.00', '0.00', '0.00', false, false, $refusals->partyMessage((string) $plan->refusal, $plan->detail)));
         }
 
         $nights = array_map(fn (array $row): UnitPartyNightData => new UnitPartyNightData(
@@ -69,7 +69,7 @@ class ReservationUnitPartyController extends Controller
         $page = route('reservations.show', ['property' => $property, 'reservation' => $reservation, 'unit' => $unit->id]);
 
         if ($result->isRefused()) {
-            return back(fallback: $page)->withErrors([ReservationRefusals::FORM => $refusals->partyMessage((string) $result->refusal)]);
+            return back(fallback: $page)->withErrors([ReservationRefusals::FORM => $refusals->partyMessage((string) $result->refusal, $result->detail)]);
         }
 
         $message = $result->corrected > 0

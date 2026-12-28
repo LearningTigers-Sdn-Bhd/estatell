@@ -81,7 +81,7 @@ class AddUnit
      */
     private function add(?User $actor, Reservation $reservation, NewUnitData $data, int $lineIndex, bool $fromChannel, bool $allowPastArrival, ?int $roomCount, ?QuoteParty $party): ReservationResult
     {
-        $refuse = fn (string $code, $date = null): ReservationResult => ReservationResult::refused($code, $lineIndex, $date);
+        $refuse = fn (string $code, $date = null, ?string $detail = null): ReservationResult => ReservationResult::refused($code, $lineIndex, $date, $detail);
 
         $status = Reservation::query()->whereKey($reservation->id)->lockForUpdate()->value('status');
 
@@ -220,7 +220,7 @@ class AddUnit
         $unpricedChannelStay = ($fromChannel || $data->packageLeg) && $data->overrideTotal !== null && $quote->isRefused();
 
         if ($quote->isRefused() && ! $unpricedChannelStay) {
-            return $refuse((string) $quote->refusal, $quote->refusalDate);
+            return $refuse((string) $quote->refusal, $quote->refusalDate, $quote->refusalDetail);
         }
 
         $nightDates = $unpricedChannelStay ? $this->stayDates($arrival, $departure) : array_map(fn (NightPrice $night): string => $night->date->toDateString(), $quote->nights);

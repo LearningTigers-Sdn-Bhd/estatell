@@ -5,6 +5,7 @@ namespace App\Models;
 use Carbon\CarbonImmutable;
 use Database\Factories\PackagePriceFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -45,6 +46,20 @@ class PackagePrice extends Model
             'min_guests' => 'integer',
             'amount' => 'decimal:2',
         ];
+    }
+
+    /**
+     * The rows of a plan and room type whose arrival period holds the arrival, for any number of guests. A day package
+     * (a tour, priced with an unsaved room type) has rows with no room type.
+     *
+     * @param  Builder<PackagePrice>  $query
+     */
+    public function scopeForStay(Builder $query, RatePlan $ratePlan, RoomType $roomType, CarbonImmutable $arrival): void
+    {
+        $query->where('rate_plan_id', $ratePlan->id)
+            ->where('room_type_id', $roomType->exists ? $roomType->id : null)
+            ->where('arrival_from', '<=', $arrival->toDateString())
+            ->where('arrival_to', '>=', $arrival->toDateString());
     }
 
     /**

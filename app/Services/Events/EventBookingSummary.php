@@ -2,6 +2,7 @@
 
 namespace App\Services\Events;
 
+use App\Data\Folio\FolioRowData;
 use App\Enums\EventStatus;
 use App\Enums\FacilityBookingStatus;
 use App\Enums\FolioStatus;
@@ -12,18 +13,22 @@ use App\Models\Folio;
 use App\Models\FolioLine;
 use App\Models\Property;
 use App\Services\Catalogues\BankAccountLines;
+use App\Services\Catalogues\UnknownNationalityTaxes;
 use App\Services\Folio\DateRange;
 use App\Services\Folio\DocumentLineGroup;
 use App\Services\Folio\DocumentLineGroups;
 use App\Services\Folio\DocumentLineOptions;
 use App\Services\Folio\DocumentLines;
+use App\Services\Folio\DocumentPayment;
 use App\Services\Folio\DocumentRow;
+use App\Services\Folio\DocumentText;
 use App\Services\Folio\FolioDocumentRows;
 use App\Services\Folio\FolioPaymentRows;
 use App\Services\Folio\ScheduledFolioRows;
 use App\Services\Property\AmountInWords;
 use App\Services\Reservations\BillToLines;
 use App\Services\Reservations\BookingSummaryDocument;
+use App\Services\Reservations\BookingSummaryRoom;
 use Brick\Math\BigDecimal;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
@@ -44,6 +49,7 @@ class EventBookingSummary
         private AmountInWords $amountInWords,
         private BankAccountLines $bankAccountLines,
         private BillToLines $billToLines,
+        private UnknownNationalityTaxes $unknownNationalityTaxes,
     ) {}
 
     /**
@@ -59,12 +65,15 @@ class EventBookingSummary
         $folios = $this->folios($property, $event);
 
         $lines = null;
+        $blocks = [];
         $payments = [];
         $paid = $billed = $balance = $words = null;
 
         if ($showPrices) {
-            $lines = $this->withoutHeadings($this->documentLines->group($this->rows($property, $folios), DocumentLineOptions::forEventBookingSummary($settings)));
+            $blocks = $this->scheduledRows->forFacilityBookings($property, array_values($folios->where('status', FolioStatus::Open)->modelKeys()));
+            $lines = $this->withoutHeadings($this->documentLines->group($this->rows($property, $folios, $blocks), DocumentLineOptions::forEventBookingSummary($settings)));
             [$payments, $paid, $billed] = $this->paymentRows->for($property, $folios, $event->payerCompany?->name);
+            $payments = array_map(fn (DocumentPayment $payment): DocumentPayment => $payment->withText(DocumentText::plain($payment->text)), $payments);
 
             if ($lines->groups !== [] || $lines->taxes !== [] || $payments !== []) {
                 $balance = (string) BigDecimal::of($lines->total)->minus($paid)->minus($billed)->toScale(2);
@@ -89,8 +98,10 @@ class EventBookingSummary
             balanceInWords: $words,
             cancellationPolicy: [],
             paymentDetails: $showPrices && $settings->show_payment_details && filled($property->printSetting->bank_details) ? $property->printSetting->bank_details : null,
-            bankAccounts: $showPrices && $settings->show_payment_details ? $this->bankAccountLines->for($property) : [],
+            bankAccounts: $showPrices && $settings->show_payment_details ? array_map(DocumentText::plain(...), $this->bankAccountLines->for($property)) : [],
             roomsHeading: 'Facilities',
+            roomColumns: ['Date', 'Facility', 'Time', 'Quantity'],
+            taxNotes: $this->unknownNationalityTaxes->notes($blocks),
         );
     }
 
@@ -114,9 +125,10 @@ class EventBookingSummary
      * The posted lines of the folios, then the Scheduled facility bookings of the Open ones.
      *
      * @param  EloquentCollection<int, Folio>  $folios
+     * @param  list<array{date: string, rows: list<FolioRowData>, ...}>  $blocks  The Scheduled facility bookings.
      * @return list<DocumentRow>
      */
-    private function rows(Property $property, EloquentCollection $folios): array
+    private function rows(Property $property, EloquentCollection $folios, array $blocks): array
     {
         $lines = FolioLine::query()->whereIn('folio_id', $folios->modelKeys())->orderBy('posting_date')->orderBy('id')->get();
         $entries = [];
@@ -125,7 +137,7 @@ class EventBookingSummary
             $entries[] = ['sort' => [$row->date->toDateString(), 0, count($entries)], 'row' => $row];
         }
 
-        foreach ($this->scheduledRows->forFacilityBookings($property, array_values($folios->where('status', FolioStatus::Open)->modelKeys())) as $block) {
+        foreach ($blocks as $block) {
             foreach ($block['rows'] as $row) {
                 $entries[] = [
                     'sort' => [$block['date'], 1, count($entries)],
@@ -136,7 +148,7 @@ class EventBookingSummary
 
         usort($entries, fn (array $a, array $b): int => $a['sort'] <=> $b['sort']);
 
-        return array_map(fn (array $entry): DocumentRow => $entry['row'], $entries);
+        return array_map(fn (array $entry): DocumentRow => $entry['row']->withDescription(DocumentText::charge($entry['row']->description)), $entries);
     }
 
     /**
@@ -173,10 +185,9 @@ class EventBookingSummary
     }
 
     /**
-     * One line per facility booking that is not Cancelled: "11 Dec · Riverside Hall · 18:00–23:00 · 80 people", with
-     * "Tentative" at the end of a Tentative one.
+     * One row per facility booking that is not Cancelled, with "(Tentative)" after the name of a Tentative one.
      *
-     * @return list<string>
+     * @return list<BookingSummaryRoom>
      */
     private function facilityLines(Event $event): array
     {
@@ -186,13 +197,12 @@ class EventBookingSummary
             ->with('facility:id,name,booked_by')
             ->ordered()
             ->get()
-            ->map(fn (FacilityBooking $booking): string => implode(' · ', array_filter([
-                $booking->booking_date->format('j M'),
-                $booking->facility->name,
-                substr($booking->starts_at, 0, 5).'–'.substr($booking->ends_at, 0, 5),
-                $booking->quantity.' '.$booking->facility->booked_by->unit($booking->quantity),
-                $booking->status === FacilityBookingStatus::Tentative ? $booking->status->label() : null,
-            ])))
+            ->map(fn (FacilityBooking $booking): BookingSummaryRoom => new BookingSummaryRoom(
+                dates: $booking->booking_date->format('j M'),
+                name: $booking->facility->name.($booking->status === FacilityBookingStatus::Tentative ? ' ('.$booking->status->label().')' : ''),
+                detail: substr($booking->starts_at, 0, 5).'–'.substr($booking->ends_at, 0, 5),
+                quantity: $booking->quantity.' '.$booking->facility->booked_by->unit($booking->quantity),
+            ))
             ->all());
     }
 }

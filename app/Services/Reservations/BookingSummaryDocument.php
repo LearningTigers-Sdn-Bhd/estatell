@@ -17,7 +17,7 @@ final readonly class BookingSummaryDocument
     /**
      * @param  list<array{label: string, value: string, lines: list<string>}>  $strip  The info strip cells that have a value; `lines`
      *                                                                                 print under the value (the Bill to address and tax numbers).
-     * @param  list<string>  $rooms  One line per live unit.
+     * @param  list<BookingSummaryRoom>  $rooms  One row per unit.
      * @param  list<DocumentPayment>  $payments
      * @param  list<string>  $cancellationPolicy  The policy texts, one paragraph each; empty when the section is left out.
      */
@@ -45,7 +45,17 @@ final readonly class BookingSummaryDocument
         public array $taxNotes = [],
         /** The heading above `rooms`: "Rooms", or "Facilities" on an event's summary. */
         public string $roomsHeading = 'Rooms',
+        /** @var list<string> The column headings of `rooms`: dates, name, detail, quantity. */
+        public array $roomColumns = ['Date', 'Room', 'Guest', 'Pax'],
     ) {}
+
+    /** The same document with another Stay in the info strip: the dates of the whole trip on a trip print. */
+    public function withStay(string $stay): self
+    {
+        $strip = array_map(fn (array $cell): array => $cell['label'] === __('Stay') ? [...$cell, 'value' => $stay] : $cell, $this->strip);
+
+        return new self(...[...get_object_vars($this), 'strip' => $strip]);
+    }
 
     public function hasCharges(): bool
     {

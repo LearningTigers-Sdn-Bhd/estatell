@@ -88,6 +88,7 @@ import { show as showEInvoice } from '@/routes/finance/e-invoices';
 import { move as moveCharges } from '@/routes/reservations/folio';
 import { folioRoutes } from '@/components/pms/folio/folio-owner';
 import type { FolioOwner } from '@/components/pms/folio/folio-owner';
+import { joinNames } from '@/lib/join-names';
 import { cn } from '@/lib/utils';
 
 function Figure({
@@ -1077,13 +1078,6 @@ export function FolioTab({
             </div>
         </div>
     );
-}
-
-/** "A", "A and B", "A, B and C". */
-function joinNames(names: string[]): string {
-    return names.length <= 1
-        ? (names[0] ?? '')
-        : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 }
 
 /**

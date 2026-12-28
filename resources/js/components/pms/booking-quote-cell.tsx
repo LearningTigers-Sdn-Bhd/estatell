@@ -28,7 +28,7 @@ import {
 type Quote = App.Data.Reservations.BookingQuoteData;
 
 /**
- * The rate of one line: the server's total, the night breakdown behind the info button, and the price override behind
+ * The rate of one line: the server's total, the night breakdown behind the info button (once there are nights), and the price override behind
  * the pencil. The override needs a reason, and the server logs it.
  */
 export function BookingQuoteCell({
@@ -43,6 +43,7 @@ export function BookingQuoteCell({
     canOverride = true,
     goLiveDate = null,
     enteredPrice = false,
+    emptyText = 'No price yet',
     overrideLabel = 'Stay total of one unit',
 }: {
     quote: Quote | null;
@@ -64,6 +65,8 @@ export function BookingQuoteCell({
     goLiveDate?: string | null;
     /** A day use line with no plan: staff type the price, so the cell is the Price field and the optional reason. */
     enteredPrice?: boolean;
+    /** Shown while there is no price. Null when the line already says why. */
+    emptyText?: string | null;
 }) {
     const overrideInvalid =
         !!errors[`lines.${index}.override_total`] ||
@@ -133,65 +136,66 @@ export function BookingQuoteCell({
                     <MoneyText amount={quote.lineTotal} currency={currency} />
                 ) : (
                     <span className="text-sm font-normal text-muted-foreground">
-                        No price yet
+                        {emptyText}
                     </span>
                 )}
             </span>
-            <Popover>
-                <PopoverTrigger
-                    render={
-                        <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon-sm"
-                            aria-label="Show the price for each night"
-                            disabled={!quote || quote.nights.length === 0}
-                        />
-                    }
-                >
-                    <Info />
-                </PopoverTrigger>
-                <PopoverContent className="w-96" align="end">
-                    <Table>
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead>Night</TableHead>
-                                <TableHead className="text-right">
-                                    Amount
-                                </TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {quote?.nights.map((night) => (
-                                <TableRow key={night.date}>
-                                    <TableCell>
-                                        <DateText date={night.date} />
-                                    </TableCell>
-                                    <TableCell className="text-right">
-                                        {goLiveDate !== null &&
-                                        night.date < goLiveDate ? (
-                                            <span className="text-muted-foreground">
-                                                before go-live
-                                            </span>
-                                        ) : (
-                                            <MoneyText
-                                                amount={night.amount}
-                                                currency={currency}
-                                            />
-                                        )}
-                                    </TableCell>
+            {quote && quote.nights.length > 0 && (
+                <Popover>
+                    <PopoverTrigger
+                        render={
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon-sm"
+                                aria-label="Show the price for each night"
+                            />
+                        }
+                    >
+                        <Info />
+                    </PopoverTrigger>
+                    <PopoverContent className="w-96" align="end">
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead>Night</TableHead>
+                                    <TableHead className="text-right">
+                                        Amount
+                                    </TableHead>
                                 </TableRow>
-                            ))}
-                        </TableBody>
-                    </Table>
-                    {quote?.isOverridden && (
-                        <p className="text-xs text-muted-foreground">
-                            The price is overridden, so the nights above are the
-                            rate, not the charge.
-                        </p>
-                    )}
-                </PopoverContent>
-            </Popover>
+                            </TableHeader>
+                            <TableBody>
+                                {quote.nights.map((night) => (
+                                    <TableRow key={night.date}>
+                                        <TableCell>
+                                            <DateText date={night.date} />
+                                        </TableCell>
+                                        <TableCell className="text-right">
+                                            {goLiveDate !== null &&
+                                            night.date < goLiveDate ? (
+                                                <span className="text-muted-foreground">
+                                                    before go-live
+                                                </span>
+                                            ) : (
+                                                <MoneyText
+                                                    amount={night.amount}
+                                                    currency={currency}
+                                                />
+                                            )}
+                                        </TableCell>
+                                    </TableRow>
+                                ))}
+                            </TableBody>
+                        </Table>
+                        {quote.isOverridden && (
+                            <p className="text-xs text-muted-foreground">
+                                The price is overridden, so the nights above are
+                                the rate, not the charge.
+                            </p>
+                        )}
+                    </PopoverContent>
+                </Popover>
+            )}
             {canOverride && (
                 <Popover>
                     <PopoverTrigger

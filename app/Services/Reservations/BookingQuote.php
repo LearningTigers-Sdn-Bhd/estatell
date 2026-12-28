@@ -61,7 +61,7 @@ class BookingQuote
      * @param  list<int>  $childAges
      * @param  list<NewAddOnData>  $addOns
      */
-    public function line(Property $property, int $roomTypeId, int $ratePlanId, CarbonImmutable $arrival, CarbonImmutable $departure, int $adults, array $childAges, int $beds, array $addOns = [], ?string $overrideTotal = null, bool $wholeRoom = false, ?QuoteParty $party = null): BookingQuoteData
+    public function line(Property $property, int $roomTypeId, int $ratePlanId, CarbonImmutable $arrival, CarbonImmutable $departure, int $adults, array $childAges, int $beds, array $addOns = [], ?string $overrideTotal = null, bool $wholeRoom = false, ?QuoteParty $party = null, bool $forStaff = false): BookingQuoteData
     {
         $beds = max(1, $beds);
         $roomType = RoomType::query()->where('property_id', $property->id)->active()->find($roomTypeId);
@@ -85,7 +85,7 @@ class BookingQuote
         $quote = $this->rateQuoteService->quote(new RateQuoteRequest($ratePlan, $roomType, $arrival, $departure, $adults, $childAges, 1, $party));
 
         if ($quote->isRefused()) {
-            return BookingQuoteData::refused($this->refusals->errors((string) $quote->refusal, $quote->refusalDate), $beds);
+            return BookingQuoteData::refused($this->refusals->errors((string) $quote->refusal, $quote->refusalDate, detail: $forStaff ? $quote->refusalDetail : null), $beds);
         }
 
         $lineOverride = $wholeRoom && $overrideTotal !== null ? Money::of($overrideTotal, $quote->total->getCurrency()) : null;

@@ -101,5 +101,5 @@ test('the booking summary reads the stay as a date and Day use 4h', function () 
     $document = app(BookingSummary::class)->for($setup['property'], $result->reservation);
     $stay = collect($document->strip)->firstWhere('label', 'Stay');
 
-    expect($stay['value'])->toBe($setup['date']->format('d M Y').' · Day use · 4h');
+    expect($stay['value'])->toBe($setup['date']->format('d M Y').', Day use, 4h');
 });

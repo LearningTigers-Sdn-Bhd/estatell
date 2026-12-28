@@ -28,6 +28,16 @@ function Row({
     );
 }
 
+/** A dash in place of a total, read out as "No price yet". */
+function NoTotal() {
+    return (
+        <span className="relative">
+            <span aria-hidden>—</span>
+            <span className="sr-only">No price yet</span>
+        </span>
+    );
+}
+
 /**
  * Who pays the taxes collected at check-in, picked under Billing when a company is set. `choice` is a
  * `CollectedTaxesPayer` value, or "" for the company's default.
@@ -48,6 +58,7 @@ type CollectedTaxesPick = {
 export function BookingSummaryRail({
     units,
     quotes,
+    unpriced,
     currency,
     billingModes,
     billingMode,
@@ -63,6 +74,8 @@ export function BookingSummaryRail({
 }: {
     units: number;
     quotes: Quote[];
+    /** A line has no price yet, so there is no room total to show: a sum of the others would read as the full price. */
+    unpriced: boolean;
     currency: App.Data.Property.CurrencyData | null;
     billingModes: EnumOption[];
     billingMode: string;
@@ -101,7 +114,11 @@ export function BookingSummaryRail({
                         <span className="tabular-nums">{units}</span>
                     </Row>
                     <Row label="Rooms">
-                        <MoneyText amount={rooms} currency={currency} />
+                        {unpriced ? (
+                            <NoTotal />
+                        ) : (
+                            <MoneyText amount={rooms} currency={currency} />
+                        )}
                     </Row>
                     <Row label="Add-ons">
                         <MoneyText amount={addOns} currency={currency} />
@@ -132,7 +149,11 @@ export function BookingSummaryRail({
                     <Separator />
                     <Row label="Total">
                         <span className="font-medium">
-                            <MoneyText amount={total} currency={currency} />
+                            {unpriced ? (
+                                <NoTotal />
+                            ) : (
+                                <MoneyText amount={total} currency={currency} />
+                            )}
                         </span>
                     </Row>
                 </dl>

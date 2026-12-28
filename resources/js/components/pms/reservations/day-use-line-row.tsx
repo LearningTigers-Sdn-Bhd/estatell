@@ -1,4 +1,3 @@
-import { Trash2 } from 'lucide-react';
 import { useEffect } from 'react';
 import { EnumSelect } from '@/components/pms/enum-select';
 import { BookingQuoteCell } from '@/components/pms/booking-quote-cell';
@@ -21,12 +20,18 @@ import {
     planSelectValue,
     timeText,
 } from '@/components/pms/reservations/day-use';
+import {
+    canChangePrice,
+    lineError,
+    lineHint,
+} from '@/components/pms/reservations/line-price';
+import { LinePriceRow } from '@/components/pms/reservations/line-price-row';
 import { useBookingQuote } from '@/components/pms/reservations/use-booking-quote';
 import { useDayUseOffers } from '@/components/pms/reservations/use-day-use-offers';
 import { useEnteredSwitch } from '@/components/pms/reservations/use-entered-switch';
-import { Button } from '@/components/ui/button';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { cn } from '@/lib/utils';
 
 /**
  * The columns of a day use line from `lg`: room type, rate plan, hours, room, adults, children, rate and remove.
@@ -137,7 +142,12 @@ export function DayUseLineRow({
             currency: currency?.code ?? 'MYR',
         }).format(Number(amount));
     const error = (field: string) => errors[`lines.${index}.${field}`];
-    const quoteErrors = quote ? Object.values(quote.errors) : [];
+    const problem = lineError(quote, 1, 'No room is free for these hours.');
+    const showsPrice =
+        entered ||
+        loading ||
+        canChangePrice(quote, line.override_total) ||
+        (quotable && problem === null);
     const ends = entered
         ? enteredEndsAt(start, line.hours)
         : endsAt(offers, line.hours);
@@ -333,35 +343,9 @@ export function DayUseLineRow({
                     }
                 />
             </Field>
-            <div className="flex items-center justify-between 2xl:justify-end">
-                <BookingQuoteCell
-                    quote={quote}
-                    loading={loading}
-                    currency={currency}
-                    overrideTotal={line.override_total}
-                    overrideReason={line.override_reason}
-                    onOverrideChange={onChange}
-                    errors={errors}
-                    index={index}
-                    enteredPrice={entered}
-                />
-            </div>
-            <div className="flex items-center justify-end">
-                <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label="Remove this line"
-                    disabled={!canRemove}
-                    onClick={onRemove}
-                >
-                    <Trash2 />
-                </Button>
-            </div>
-
             {line.child_ages.length > 0 && (
                 <Field
-                    className="2xl:col-span-full"
+                    className="col-span-full 2xl:order-1"
                     data-invalid={agesError !== undefined}
                 >
                     <FieldLabel>Children's ages</FieldLabel>
@@ -396,16 +380,37 @@ export function DayUseLineRow({
                 </Field>
             )}
 
-            {quoteErrors.length > 0 && (
-                <p className="text-sm text-destructive 2xl:col-span-full">
-                    {quoteErrors.join(' ')}
-                </p>
-            )}
-            {quote && quoteErrors.length === 0 && quote.available < 1 && (
-                <p className="text-sm text-destructive 2xl:col-span-full">
-                    No room is free for these hours.
-                </p>
-            )}
+            <LinePriceRow
+                error={problem}
+                label={
+                    quotable
+                        ? `Price for ${line.hours} ${line.hours === '1' ? 'hour' : 'hours'}`
+                        : lineHint(line, true)
+                }
+                canRemove={canRemove}
+                onRemove={onRemove}
+            >
+                <div
+                    className={cn(
+                        !showsPrice && 'max-2xl:hidden',
+                        entered && 'w-64 2xl:w-full',
+                    )}
+                >
+                    <BookingQuoteCell
+                        quote={quote}
+                        loading={loading}
+                        currency={currency}
+                        overrideTotal={line.override_total}
+                        overrideReason={line.override_reason}
+                        onOverrideChange={onChange}
+                        canOverride={canChangePrice(quote, line.override_total)}
+                        emptyText={problem === null ? undefined : null}
+                        errors={errors}
+                        index={index}
+                        enteredPrice={entered}
+                    />
+                </div>
+            </LinePriceRow>
         </div>
     );
 }

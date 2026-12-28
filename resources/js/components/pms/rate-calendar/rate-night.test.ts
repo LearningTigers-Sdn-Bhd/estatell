@@ -15,6 +15,7 @@ const cell: Cell = {
     occupancy: [],
     arrivalNotAllowed: false,
     hours: [],
+    guestPrices: [],
     dynamicAmount: null,
 };
 

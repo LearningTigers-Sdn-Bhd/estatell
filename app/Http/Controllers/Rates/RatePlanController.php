@@ -81,6 +81,7 @@ use App\Models\RatePlanInclusion;
 use App\Models\RatePlanStayDiscount;
 use App\Models\RoomType;
 use App\Services\CityLedger\CompanyOptions;
+use App\Services\Packages\PackageKeptPrices;
 use App\Services\Property\PropertyToday;
 use App\Services\Rates\DerivedRatePlans;
 use App\Services\Rates\DerivedRatePreview;
@@ -258,19 +259,22 @@ class RatePlanController extends Controller
 
     /**
      * The Pricing tab of a package plan: the stay price by room type and arrival period, and the arrival weekdays.
-     * A plan with no stored weekdays starts on any day, so all seven are ticked.
+     * A plan with no stored weekdays starts on any day, so all seven are ticked. Prices kept for a room type the plan
+     * does not sell now are left out; `hasOwnPrices` counts them too.
      */
-    private function editPackagePricing(Property $property, RatePlan $ratePlan, DerivedRatePlans $derivedRatePlans): Response
+    private function editPackagePricing(Property $property, RatePlan $ratePlan, DerivedRatePlans $derivedRatePlans, PackageKeptPrices $keptPrices): Response
     {
         $stored = $ratePlan->arrivalWeekdays()->get()->map(fn ($row): string => $row->weekday->value)->all();
+        $prices = $ratePlan->packagePrices()->with('childAmounts')->orderBy('arrival_from')->orderByRaw('min_pax NULLS FIRST')->get();
 
         return Inertia::render('settings/rate-plans/package-pricing', [
             'ratePlan' => RatePlanData::fromModel($ratePlan->load('roomTypes')),
             'ratePlanSwitch' => RatePlanSwitchData::forProperty($property, $ratePlan),
             'roomTypes' => $ratePlan->roomTypes()->whereNull('room_types.archived_at')->orderBy('room_types.position')->orderBy('room_types.id')->get()
                 ->map(fn (RoomType $roomType): PackagePriceRoomTypeData => PackagePriceRoomTypeData::fromModel($roomType)),
-            'prices' => $ratePlan->packagePrices()->with('childAmounts')->orderBy('arrival_from')->orderByRaw('min_pax NULLS FIRST')->get()
+            'prices' => $prices->whereInStrict('room_type_id', $keptPrices->shownRoomTypeIds($ratePlan))->values()
                 ->map(fn (PackagePrice $price): PackagePriceData => PackagePriceData::fromModel($price)),
+            'hasOwnPrices' => $prices->isNotEmpty(),
             'ageGroups' => $ratePlan->package_unit === PackageUnit::PerGuest
                 ? $property->ageGroups()->orderBy('min_age')->get()->map(PropertyAgeGroupData::fromModel(...))
                 : [],
@@ -359,10 +363,10 @@ class RatePlanController extends Controller
     /**
      * The Pricing tab. Package plans show their stay price grid instead of the nightly pricing form.
      */
-    public function editPricing(Property $property, RatePlan $ratePlan, RatesEndingCheck $ratesEndingCheck, DerivedRatePlans $derivedRatePlans): Response
+    public function editPricing(Property $property, RatePlan $ratePlan, RatesEndingCheck $ratesEndingCheck, DerivedRatePlans $derivedRatePlans, PackageKeptPrices $keptPrices): Response
     {
         if ($ratePlan->pricing_basis === PricingBasis::Package) {
-            return $this->editPackagePricing($property, $ratePlan, $derivedRatePlans);
+            return $this->editPackagePricing($property, $ratePlan, $derivedRatePlans, $keptPrices);
         }
 
         $today = now($property->settings->time_zone);
@@ -412,9 +416,10 @@ class RatePlanController extends Controller
         return to_route('settings.rate-plans.edit', ['property' => $property, 'ratePlan' => $ratePlan]);
     }
 
-    public function updateRoomTypes(RatePlanRoomTypesRequest $request, Property $property, RatePlan $ratePlan, SyncRatePlanRoomTypes $syncRatePlanRoomTypes, QueueChannelRemoval $queueChannelRemoval): RedirectResponse
+    public function updateRoomTypes(RatePlanRoomTypesRequest $request, Property $property, RatePlan $ratePlan, SyncRatePlanRoomTypes $syncRatePlanRoomTypes, QueueChannelRemoval $queueChannelRemoval, PackageKeptPrices $keptPrices): RedirectResponse
     {
-        $removed = array_values(array_diff($ratePlan->roomTypes()->active()->pluck('room_types.id')->all(), $request->roomTypeIds()));
+        $current = array_values($ratePlan->roomTypes()->active()->pluck('room_types.id')->all());
+        $removed = array_values(array_diff($current, $request->roomTypeIds()));
         $queued = $queueChannelRemoval($request->user(), ChannelRemovalKind::Unlink, $ratePlan, $request->roomTypeIds(), $removed);
 
         if ($queued !== null) {
@@ -424,7 +429,7 @@ class RatePlanController extends Controller
         }
 
         Inertia::flash('toast', $syncRatePlanRoomTypes($request->user(), $ratePlan, $request->roomTypeIds())
-            ? ['type' => 'success', 'message' => __('Room types saved.')]
+            ? ['type' => 'success', 'message' => $keptPrices->savedMessage($ratePlan, $current, $request->roomTypeIds())]
             : ['type' => 'error', 'message' => __('The rate plan or room types changed. Reload the page and try again.')]);
 
         return to_route('settings.rate-plans.room-types.edit', ['property' => $property, 'ratePlan' => $ratePlan]);
@@ -450,7 +455,7 @@ class RatePlanController extends Controller
 
     public function updatePackagePricing(PackagePricingRequest $request, Property $property, RatePlan $ratePlan, SavePackagePricing $savePackagePricing): RedirectResponse
     {
-        Inertia::flash('toast', $savePackagePricing($request->user(), $ratePlan, $request->prices(), $request->weekdays())
+        Inertia::flash('toast', $savePackagePricing($request->user(), $ratePlan, $request->prices(), $request->weekdays(), $request->shownRoomTypeIds())
             ? ['type' => 'success', 'message' => __('Package pricing saved.')]
             : ['type' => 'error', 'message' => __('The rate plan or room types changed. Reload the page and try again.')]);
 

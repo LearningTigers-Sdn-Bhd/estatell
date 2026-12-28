@@ -5837,6 +5837,7 @@ occupancy: App.Data.Rates.RateCalendarOccupancyData[],
 arrivalNotAllowed: boolean,
 hours: App.Data.Rates.RateCalendarHourData[],
 dynamicAmount: string | null,
+guestPrices: App.Data.Rates.RateCalendarGuestPriceData[],
 };
 export type RateCalendarData = {
 from: string,
@@ -5850,6 +5851,13 @@ export type RateCalendarEndingData = {
 ratePlanId: number,
 ratePlanName: string,
 roomTypeNames: string[],
+};
+export type RateCalendarGuestPriceData = {
+minPax: number | null,
+maxPax: number | null,
+amount: string,
+arrivalFrom: string,
+arrivalTo: string,
 };
 export type RateCalendarHourData = {
 hours: number,
@@ -7018,7 +7026,7 @@ amount: string,
 }[],
 guestTotal: string,
 total: string,
-nationalityMissing: boolean,
+taxesLeftOut: string[],
 };
 export type ArrivalImportRowData = {
 line: number,

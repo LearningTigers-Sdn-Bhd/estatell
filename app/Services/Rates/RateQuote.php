@@ -55,6 +55,8 @@ class RateQuote
         public readonly ?Money $discountAmount,
         public readonly ?string $refusal,
         public readonly ?CarbonInterface $refusalDate,
+        /** A clearer message for staff only, never shown to online guests or agents. */
+        public readonly ?string $refusalDetail = null,
     ) {}
 
     /**
@@ -74,9 +76,9 @@ class RateQuote
         return new self($nights, $total, $discount, null, null);
     }
 
-    public static function refused(string $reason, ?CarbonInterface $date = null): self
+    public static function refused(string $reason, ?CarbonInterface $date = null, ?string $detail = null): self
     {
-        return new self([], null, null, $reason, $date);
+        return new self([], null, null, $reason, $date, $detail);
     }
 
     public function isRefused(): bool

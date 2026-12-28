@@ -31,32 +31,36 @@ It is not a tax invoice. The tax invoice of a stay is the [folio invoice](../13-
 │                                                 14:32                │
 │                                                 Not a tax invoice    │
 ├──────────────────────────────────────────────────────────────────────┤
-│ BILL TO          STAY                    BOOKED ON     YOUR REF      │
-│ Acme Sdn Bhd     12–15 Oct 2026 · 3 nts  04 Oct 2026   PO-7781       │
+│ Bill to                   Stay                       Booked on       │
+│ Acme Sdn Bhd              12–15 Oct 2026, 3 nights   04 Oct 2026     │
+│ Level 5, Menara Acme      Guest                      Your ref        │
+│ 88000 Kota Kinabalu       Tan Wei Ming +1 more       PO-7781         │
 ├──────────────────────────────────────────────────────────────────────┤
 │ Rooms                                                                │
-│ Room 103 · Deluxe King · Best flexible · Tan Wei Ming, 2 adults      │
-│ Room 104 · Deluxe Twin · Best flexible · Lee Mei Ling, 2 adults      │
+│ Date       Room                      Guest              Pax          │
+│ 12–15 Oct  Room 103, Deluxe King     Tan Wei Ming       2 adults     │
+│ 12–15 Oct  Room 104, Deluxe Twin     Lee Mei Ling       2 adults     │
 ├──────────────────────────────────────────────────────────────────────┤
 │ Charges                                                              │
-│ Room 103 · Tan Wei Ming                                              │
-│   12–15 Oct  Room, 3 nights × 250.00                       750.00    │
-│   13 Oct     Island hopping trip                           360.00    │
-│ Room 104 · Lee Mei Ling                                              │
-│   12–15 Oct  Room, 3 nights × 230.00                       690.00    │
-│                                          Service tax 8%    144.00    │
-│                                          Tourism tax        60.00    │
-│                                          Total MYR       2,004.00    │
+│ Date       Description                                 Amount (MYR)  │
+│ Room 103, Tan Wei Ming                                               │
+│ 12–14 Oct  Best flexible, 3 nights × 250.00                  750.00  │
+│ 13 Oct     Island hopping trip                               360.00  │
+│ Room 104, Lee Mei Ling                                               │
+│ 12–14 Oct  Best flexible, 3 nights × 230.00                  690.00  │
+│                                        Service tax 8%        144.00  │
+│                                           Tourism tax         60.00  │
+│                                                 Total      2,004.00  │
 ├──────────────────────────────────────────────────────────────────────┤
 │ Payments                                                             │
 │   04 Oct  R-1002  Bank transfer                           (500.00)   │
-│                                          Balance due MYR 1,504.00    │
+│                                           Balance due      1,504.00  │
 ├──────────────────────────────────────────────────────────────────────┤
 │ Cancellation policy                                                  │
 │ Free cancellation until 2 days before arrival. After that, one       │
 │ night is charged.                                                    │
 │ Payment details                                                      │
-│ Maybank · Sandbay Resort Sdn Bhd · 5141 2233 4455 · MBBEMYKL         │
+│ Maybank, Sandbay Resort Sdn Bhd, 5141 2233 4455, SWIFT MBBEMYKL      │
 │ DuitNow QR at the front desk                                         │
 └──────────────────────────────────────────────────────────────────────┘
 ```
@@ -67,14 +71,18 @@ The [letterhead](../02-property/05-printing-settings.md#letterhead-and-footer). 
 
 ### Info strip
 
-One row of cells. A cell with no value is left out, and the others share the width, so the strip has 2 to 4 cells. There is no column setting.
+**Bill to** stands on the left. The other cells print beside it, two to a row, each a small label with its value under it. A cell with no value is left out and the next one takes its place. There is no column setting.
 
-| Cell      | Value                                                                                                                                             |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Bill to   | The company (`company_id`), else the booker. With **Bill-to address** or **Company tax numbers** on, their lines print under the name (see below) |
-| Stay      | Earliest arrival to latest departure of the live units, and the nights between them                                                               |
-| Booked on | `created_at`, as a date in the property time zone                                                                                                 |
-| Your ref  | `external_reference` (the OTA booking number or the company reference), only when it is set                                                       |
+The proforma joins its texts with commas, not with " · " (decided 2026-12-28, after a hotel found it crowded). `DocumentText` words them when the document is built: the ledger keeps its own text, and the invoices still print the dots.
+
+| Cell      | Value                                                                                                                                                                                        |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Bill to   | The company (`company_id`), else the booker. With **Bill-to address** or **Company tax numbers** on, their lines print under the name (see below)                                            |
+| Stay      | Earliest arrival to latest departure of the live units, and the nights between them. A [trip](#rules) prints the dates and nights of the whole trip                                          |
+| Booked on | `created_at`, as a date in the property time zone                                                                                                                                            |
+| Guest     | Only when a company pays: the main guest of the first room, then how many other guests are named ("Anna Weber +2 more"). A guest in two rooms counts once. Left out when no room has a guest |
+| Booked by | In place of Guest, when a company pays and no room has a guest yet: the booker, who may be the company's own staff                                                                           |
+| Your ref  | `external_reference` (the OTA booking number or the company reference), only when it is set                                                                                                  |
 
 Two switches on the General tab, under **Bill to**, both default on and independent (decided 2026-12-02; the migration turns them on for existing properties too). `BillToLines` (`app/Services/Reservations/`) builds the lines; the event booking summary uses it for the event payer.
 
@@ -97,7 +105,14 @@ With both on, the address comes first, then the tax numbers, as on the AR invoic
 
 The posted rows come from the shared `FolioDocumentRows` (see [Line grouper](../02-property/05-printing-settings.md#line-grouper)); `BookingSummary` adds the Scheduled rows.
 
-One line per unit, every status, so the document always says what was booked. A Cancelled or NoShow unit adds its status at the end ("· No-show"). Each line: tonight's room or bed (the first night's before arrival, left out when none is assigned), the room type, the rate plan, the primary guest and the guest count. A unit with different dates from the strip adds its own dates.
+A table with one row per unit, every status, so the document always says what was booked (`BookingSummaryRoom`):
+
+| Column | Value                                                                                                                                                                                                                                                                                            |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Date   | The unit's own dates                                                                                                                                                                                                                                                                             |
+| Room   | Tonight's room or bed (the first night's before arrival, left out when none is assigned) and the room type. A Cancelled or NoShow unit ends with its status, "(No-show)". The rate plan prints small under it only at the Summary level and for a day use, where the charge lines do not name it |
+| Guest  | The primary guest                                                                                                                                                                                                                                                                                |
+| Pax    | The adults and children                                                                                                                                                                                                                                                                          |
 
 ### Charges
 
@@ -105,11 +120,11 @@ The rows below go through the shared [line grouper](../02-property/05-printing-s
 
 - **Rows.** Every charge line of every folio that is not Voided, plus the Scheduled rows. This is the same set the [folio tab](../13-folio/05-folio-page.md) shows, so Total equals the sum of the folios' Projected totals minus their payments.
 - **Left out.** Payment lines, and a line together with its reversal (a pair nets to 0). A transfer is a reversal plus a copy, so a transferred charge shows once.
-- **Grouped by unit**, through the line source (a child takes its parent's), with the room and the primary guest as the group heading. Lines with no unit come last under "Other charges". The [Details tab](#settings) switch **Room and guest on lines** turns the grouping off: then the rows are one list by date with a [Room column](../02-property/05-printing-settings.md#room-column) when the reservation has more than one unit.
-- **Room nights.** At the **Standard** detail level (default), the room lines of one unit with the same description and amount collapse into one row: "Room, 3 nights × 250.00" with the date range. Inclusions and discounts collapse the same way. At **Detailed**, one row per night. At **Summary**, see [Detail level](#detail-level).
+- **Grouped by unit**, through the line source (a child takes its parent's), with the room and the primary guest as the group heading. With one group only, the PDF prints them small under its first line instead. Lines with no unit come last under "Other charges". The [Details tab](#settings) switch **Room and guest on lines** turns the grouping off: then the rows are one list by date with a [Room column](../02-property/05-printing-settings.md#room-column) when the reservation has more than one unit.
+- **Room nights.** At the **Standard** detail level (default), the room lines of one unit with the same description and amount collapse into one row, named by the rate plan: "Best flexible, 3 nights × 250.00" with the date range. Inclusions and discounts collapse the same way. At **Detailed**, one row per night. At **Summary**, see [Detail level](#detail-level).
 - **Taxes.** Tax lines are summed per tax under the rows ("Service tax 8%", "Tourism tax"). With **Tax breakdown** off, one "Tax" total.
 - **A Cancelled or NoShow unit** shows only when it has posted lines (its fee), with its status after the room name.
-- **Total** is the sum of all charge, discount and tax rows.
+- **Total** is the sum of all charge, discount and tax rows. The currency is in the Amount heading. With no payments, **Balance due** follows Total in the same table.
 - **No charge rows** (for example every unit a no-show under a Free policy): the section prints "No charges" and no Total line.
 
 ### How the rows are built
@@ -124,10 +139,12 @@ The rows below go through the shared [line grouper](../02-property/05-printing-s
 
 - A child line (discount, tax) takes its parent's nightly flag.
 - A facility booking has no unit, so it prints under **Other charges**, before and after it is posted.
-- **Room label** (`DocumentRow::$room`): tonight's room number, else the first night's before arrival, else the room type name (room types have no code). The group heading is "Room 103 · Tan Wei Ming".
-- A posted night and Scheduled nights with the same description and price merge into one row, for example one posted and two to come print "Room, 3 nights × 250.00".
+- **Room label** (`DocumentRow::$room`): tonight's room number, else the first night's before arrival, else the room type name (room types have no code). The group heading is "Room 103, Tan Wei Ming".
+- A posted night and Scheduled nights with the same description and price merge into one row, for example one posted and two to come print "Best flexible, 3 nights × 250.00".
 
 - **Tax waivers**: under the charges, one small note per waived tax of the reservation's units, "Tourism tax paid by Trip.com (ref 1128000012345678)." Only `forPrint` with prices reads them, so the reservation page runs no extra query ([Tax waivers](../06-catalogues/03-taxes.md#tax-waivers)).
+- **Guest nationality missing**: the taxes for foreign guests only are left out of the charges and the Total, and every other tax prints. One small note per tax left out: "Tourism tax not included: guest nationality missing." ([Missing nationality](../06-catalogues/03-taxes.md#missing-nationality)). The PDF, the Excel and the event summary print it.
+- **Trip**: the PDF prints the tax notes of every stay once, under the Trip total.
 
 ### Payments
 
@@ -154,7 +171,7 @@ One sheet, named after the reference. It looks like the PDF and still works as a
 | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Letterhead | Left: the logo (over its own three rows, at most 96 × 64 px), then the property name, registered name, address, contact and registration lines of the [print settings](../02-property/05-printing-settings.md). Right, in the last column: the title, the reference, "As at {date}, {time}", "Not a tax invoice" and the stamp (CANCELLED, NO-SHOW) when there is one. A strong rule under it |
 | Info strip | One row per cell: the label, then the value. The Bill to lines go one per row under the value                                                                                                                                                                                                                                                                                                 |
-| Rooms      | One row per unit, as on the PDF                                                                                                                                                                                                                                                                                                                                                               |
+| Rooms      | One table row per unit, as on the PDF, in the first four columns                                                                                                                                                                                                                                                                                                                              |
 | Charges    | Date · Group · Room · Description · Nights · Rate · Amount (bold headings). Group shows only with group headings, Room only when the PDF shows it. "No charges" when there are none                                                                                                                                                                                                           |
 | Totals     | One row per tax with its registration numbers, then **Total {currency}** in bold, then the waived-tax notes                                                                                                                                                                                                                                                                                   |
 | Payments   | Date · Receipt · Payment · Amount. A payment is negative and a refund positive, as in the ledger, where the PDF prints brackets. With no Group or Room column, Receipt comes after Payment                                                                                                                                                                                                    |
@@ -177,8 +194,8 @@ One sheet, named after the reference. It looks like the PDF and still works as a
 - **Prices for the guest.** A reservation with a `company_id` offers a second print, **without prices**: the same document with the Charges, Payments, Balance due, amount in words and Payment details left out. The header, the info strip, Rooms and the cancellation policy stay. Rooms leaves out the rate plan, because its name can name a negotiated rate ("Room Only –20% (Acme only)"). A negotiated company rate is never handed to the guest by mistake. This follows the [registration card](../16-registration/01-card-fields.md#booking-summary) rule.
 - **Outcome stamp** under "Not a tax invoice": CANCELLED when the reservation is Cancelled, NO-SHOW when every unit is NoShow. A mixed reservation gets no stamp; each unit shows its own status in Rooms. Either way it prints the fees and payments it holds.
 - **Totals differ from the money strip.** The [money strip](06-reservation-page.md#money-strip) shows **Room total** (room nights only, without tax and add-ons, labelled so). The booking summary Total includes everything that will be charged, and the reservation page [summary card](06-reservation-page.md#summary-card) shows the same Total from `BookingSummary`. This is the wastays lesson: a summary that missed extra charges showed a false credit.
-- **Currency** is the property currency, printed once in the Total and Balance due labels.
-- **A trip prints whole.** A reservation in a [trip](../09-packages/04-cross-property-packages.md#trip-documents) with another live stay or a third-party hotel prints Your trip in place of Rooms and Charges: a part per stay in date order (lodge, reference or confirmation number, dates, rooms, then its own charges and taxes, or "Included in the package price" for a partner stay), then **Trip total**, the payments of every lodge and one Balance due (`TripSummary`, from each stay's own `BookingSummary`). Printed without prices, it leaves out every amount at every lodge.
+- **Currency** is the property currency, printed in the Amount headings. The Excel keeps it in the Total and Balance due labels.
+- **A trip prints whole.** A reservation in a [trip](../09-packages/04-cross-property-packages.md#trip-documents) with another live stay or a third-party hotel prints one **Your trip** table in place of Rooms: a part per stay in date order (dates, lodge, reference or confirmation number, "Included in the package price" for a partner stay, then its rooms with guest and pax). **Charges** follows with the taxes and the **Trip total**, then the payments of every lodge and one Balance due. When more than one lodge has charges, each prints its own charges, taxes and Subtotal before the Trip total. A partner stay with only 0.00 lines prints no charges (`TripSummary`, from each stay's own `BookingSummary`). Printed without prices, it leaves out every amount at every lodge.
 
 ## Settings
 
@@ -246,16 +263,16 @@ booking_summary_settings      one row per property
 
 The grouper reads a `DocumentLineOptions` (unit on lines, nightly breakdown, tax breakdown, one row per unit) instead of `PrintSetting`, so the booking summary and the invoices can pass different options.
 
-| Level             | Charge rows                                                                                                                                             |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Summary           | One row per unit: "Room 103 · Deluxe King · 3 nights" with its date range and the sum of its charges and discounts, before tax. "Other charges" one row |
-| Standard, default | Grouped by unit, equal room nights merged ("Room, 3 nights × 250.00"), every other charge its own row                                                   |
-| Detailed          | Grouped by unit, one row per night                                                                                                                      |
+| Level             | Charge rows                                                                                                                                           |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Summary           | One row per unit: "Room 103, Deluxe King, 3 nights" with its date range and the sum of its charges and discounts, before tax. "Other charges" one row |
+| Standard, default | Grouped by unit, equal room nights merged ("Room, 3 nights × 250.00"), every other charge its own row                                                 |
+| Detailed          | Grouped by unit, one row per night                                                                                                                    |
 
 - The taxes print under the rows at every level, per tax or as one "Tax" total by **Tax breakdown**.
 - Total and Balance due are the same at every level: only the rows change.
 - Built 2026-12-03. The Details tab shows the three levels as radio cards (`DocumentDetailLevel::options()`), like the Title cards. **Room and guest on lines** is disabled at Summary, and its saved value stays.
-- **Summary row text**: the room (when one is assigned) and the room type, then the nights, for example "Room 103 · Deluxe King · 3 nights", or "Deluxe King · 3 nights" before a room is assigned. Two units of one type stay apart this way. A unit that is not live keeps its status, for example "Deluxe King (Cancelled)". The nights are the unit's nightly dates; a unit with none (a fee only) prints no nights.
+- **Summary row text**: the room (when one is assigned) and the room type, then the nights, for example "Room 103, Deluxe King, 3 nights", or "Deluxe King, 3 nights" before a room is assigned. Two units of one type stay apart this way. A unit that is not live keeps its status, for example "Deluxe King (Cancelled)". The nights are the unit's nightly dates; a unit with none (a fee only) prints no nights.
 - **Other charges** prints only when a line has no unit. It has no nights.
 - `DocumentLineOptions::forBookingSummary()` maps the level: Summary sets `oneRowPerUnit`, Detailed sets `nightlyBreakdown`. `FolioDocumentRows::places()` adds the `summary` text, which reaches the grouper as `DocumentRow::$unitSummary`.
 - **Events**: an event has no units, so Summary would print one Other charges row. The [event booking summary](../33-facilities/03-events-and-event-folios.md#booking-summary) prints as Standard at Summary (`DocumentLineOptions::forEventBookingSummary()`); Detailed still breaks down nightly lines.

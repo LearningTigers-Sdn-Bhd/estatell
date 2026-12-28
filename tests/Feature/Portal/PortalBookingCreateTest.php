@@ -97,11 +97,11 @@ test('tourism tax follows each room\'s own guest, and a missing nationality is f
     $bill = app(AgentBill::class)->for(Reservation::query()->sole());
     $taxLine = collect([...$bill->agentLines, ...$bill->guestLines])->firstWhere('label', 'Tourism tax');
 
-    expect($taxLine['amount'])->toBe('20.00')->and($bill->nationalityMissing)->toBeFalse();
+    expect($taxLine['amount'])->toBe('20.00')->and($bill->taxesLeftOut)->toBe([]);
 
     Reservation::query()->sole()->booker->forceFill(['nationality_code' => null])->save();
 
-    expect(app(AgentBill::class)->for(Reservation::query()->sole())->nationalityMissing)->toBeTrue();
+    expect(app(AgentBill::class)->for(Reservation::query()->sole())->taxesLeftOut)->toBe(['Tourism tax']);
 });
 
 test('the reservation staff are notified after a booking', function () {

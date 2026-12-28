@@ -44,7 +44,7 @@ Example: booked 14 Oct 20:00 (Kuala Lumpur) for 20 Dec, 50/72/30: deposit 50% by
 - **Base (decided 5 Nov 2026, follows the folios):** the agent's part of the booking (`AgentBill`): the charges, taxes and discounts on a folio a company pays, posted and Scheduled. It replaces "the whole booking": money paid by the agent sits on the Master folio, so a charge on the guest's folio counted in the base was asked for twice, once from the agent and once at the desk. **Paid:** the payment lines of those folios, net of refunds. What the guest pays on their own folio does not count. Voided folios do not count.
 - **Deposit** = total × percent, rounded up to the sen. **Balance** = total − deposit.
 - A stage is **Paid** when the payments cover it (the deposit, then the whole total), **Overdue** after its due time, else **Due**. Once the agent has paid anything, the schedule shows **Paid** and **Left to pay**.
-- **Nationality:** each room's tourism tax follows that room's lead guest. A room with no nationality shows a note on the breakdown until someone adds it, on the portal's Edit guests or at the desk.
+- **Nationality:** each room's foreign-guest taxes (tourism tax) follow that room's lead guest. While a room has no nationality they are left out, and a note on the breakdown names them (`AgentBillData::taxesLeftOut`) until someone adds it, on the portal's Edit guests or at the desk.
 - **On the statement:** these payments are per booking, so they are not city ledger entries. The staff and portal statements list them under **Payments on bookings**, outside the balance.
 - The reservation page shows the same figures as the portal. The Booking summary's Total and Paid stay the whole booking, so they can differ from the schedule when the guest pays a part.
 

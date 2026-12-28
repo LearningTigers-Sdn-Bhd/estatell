@@ -1,5 +1,7 @@
+import { Link } from '@inertiajs/react';
 import { AlertCircleIcon } from 'lucide-react';
 import { useState } from 'react';
+import { formatDate } from '@/components/pms/date-text';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
@@ -28,6 +30,7 @@ import {
 } from '@/components/ui/sheet';
 import { Spinner } from '@/components/ui/spinner';
 import { Switch } from '@/components/ui/switch';
+import { edit as editPricing } from '@/routes/settings/rate-plans/pricing';
 import {
     adultCounts,
     cellFormProblem,
@@ -36,7 +39,7 @@ import {
 } from './cell-form';
 import type { CellFormValues, CellTarget } from './cell-form';
 import type { PendingChange } from './pending-changes';
-import { formatAmount, nightsLabel } from './calendar-model';
+import { formatAmount, guestRangeLabel, nightsLabel } from './calendar-model';
 
 type Cell = App.Data.Rates.RateCalendarCellData;
 type RoomType = App.Data.Rates.RateCalendarRoomTypeData;
@@ -147,14 +150,104 @@ function SwitchField({
     );
 }
 
+/**
+ * The prices of a package on one arrival date, by guests. Read only: a price covers a whole arrival period, so it is
+ * changed in Pricing rules (of the plan it follows, for a derived package).
+ */
+function PackagePrices({
+    plan,
+    cell,
+    currency,
+    canEdit,
+}: {
+    plan: Plan;
+    cell: Cell | undefined;
+    currency: string;
+    canEdit: boolean;
+}) {
+    const prices = cell?.guestPrices ?? [];
+    const periods = prices.map(
+        (price) =>
+            `${formatDate(price.arrivalFrom)} – ${formatDate(price.arrivalTo)}`,
+    );
+    const samePeriod = new Set(periods).size === 1;
+
+    return (
+        <FieldSet>
+            <FieldLegend>Price</FieldLegend>
+            {prices.length === 0 ? (
+                <p className="text-sm">
+                    No package price covers this arrival date.
+                </p>
+            ) : (
+                <>
+                    <p className="text-sm">
+                        For the {nightsLabel(plan.fixedNights ?? 0)},{' '}
+                        {plan.packageUnit === 'per_room'
+                            ? 'for the room'
+                            : 'for each adult'}
+                        , for guests arriving on this date.
+                        {cell?.arrivalNotAllowed &&
+                            ' The package cannot start on this weekday.'}
+                    </p>
+                    <ul className="flex flex-col gap-1 text-sm tabular-nums">
+                        {prices.map((price, index) => (
+                            <li
+                                key={`${price.minPax}-${price.maxPax}`}
+                                className="flex justify-between gap-4"
+                            >
+                                <span>
+                                    {guestRangeLabel(price)}
+                                    {!samePeriod && (
+                                        <span className="block text-muted-foreground">
+                                            Arrivals {periods[index]}
+                                        </span>
+                                    )}
+                                </span>
+                                <span>
+                                    {formatAmount(price.amount)} {currency}
+                                </span>
+                            </li>
+                        ))}
+                    </ul>
+                    {samePeriod && (
+                        <p className="text-sm text-muted-foreground tabular-nums">
+                            Arrivals {periods[0]}
+                        </p>
+                    )}
+                </>
+            )}
+            <FieldDescription>
+                {plan.derived
+                    ? `Calculated from ${plan.followsName}. To change it, change the prices of ${plan.followsName} or how this plan follows it.`
+                    : "Package prices are set on the package's Pricing rules tab in Settings. You can still set the selling restrictions for this date."}
+            </FieldDescription>
+            {canEdit && (
+                <Link
+                    href={editPricing.url({
+                        ratePlan: plan.followsId ?? plan.id,
+                    })}
+                    className="w-fit text-sm text-primary underline-offset-4 hover:underline"
+                >
+                    {plan.derived
+                        ? `Edit prices of ${plan.followsName}`
+                        : 'Edit prices'}
+                </Link>
+            )}
+        </FieldSet>
+    );
+}
+
 function CellForm({
     editing,
     currency,
+    canEditPackagePrices,
     onApply,
     saveNow,
 }: {
     editing: EditingCell;
     currency: string;
+    canEditPackagePrices: boolean;
     onApply: (change: PendingChange) => void;
     saveNow?: SaveNow;
 }) {
@@ -306,20 +399,21 @@ function CellForm({
                             selling this date.
                         </FieldDescription>
                     </FieldSet>
+                ) : plan.pricingBasis === 'package' ? (
+                    <PackagePrices
+                        plan={plan}
+                        cell={cell}
+                        currency={currency}
+                        canEdit={canEditPackagePrices}
+                    />
                 ) : (
                     <FieldSet>
                         <FieldLegend>Price</FieldLegend>
                         <p className="text-sm">
-                            {plan.derived
-                                ? `${cell?.amount ? formatAmount(cell.dynamicAmount ?? cell.amount) : 'No price'} ${currency}, calculated from ${plan.followsName}.`
-                                : cell?.amount
-                                  ? `${formatAmount(cell.amount)} ${currency} for the ${nightsLabel(plan.fixedNights ?? 0)}, ${plan.packageUnit === 'per_room' ? 'for the room' : 'for each adult'}, for guests arriving on this date.${cell.arrivalNotAllowed ? ' The package cannot start on this weekday.' : ''}`
-                                  : 'No package price covers this arrival date.'}
+                            {`${cell?.amount ? formatAmount(cell.dynamicAmount ?? cell.amount) : 'No price'} ${currency}, calculated from ${plan.followsName}.`}
                         </p>
                         <FieldDescription>
-                            {plan.derived
-                                ? `To change it, change the price of ${plan.followsName} or how this plan follows it.`
-                                : "Package prices are set on the package's Pricing tab in Settings. You can still set the selling restrictions for this date."}
+                            {`To change it, change the price of ${plan.followsName} or how this plan follows it.`}
                         </FieldDescription>
                     </FieldSet>
                 )}
@@ -459,9 +553,12 @@ export function RateCellSheet({
     onClose,
     saveNow,
     footnote,
+    canEditPackagePrices = false,
 }: {
     editing: EditingCell | null;
     currency: string;
+    /** Links a package's prices to its Pricing rules tab: the user manages settings. */
+    canEditPackagePrices?: boolean;
     onApply: (change: PendingChange) => void;
     onClose: () => void;
     /** Save straight away, without staging. The caller closes the sheet when the save succeeds. */
@@ -494,6 +591,7 @@ export function RateCellSheet({
                         key={`${editing.plan.id}-${editing.roomType.id}-${editing.target.date}`}
                         editing={editing}
                         currency={currency}
+                        canEditPackagePrices={canEditPackagePrices}
                         saveNow={saveNow}
                         onApply={(change) => {
                             onApply(change);

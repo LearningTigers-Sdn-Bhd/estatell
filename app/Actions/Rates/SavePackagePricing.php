@@ -11,16 +11,18 @@ use App\Models\PackagePriceChildAmount;
 use App\Models\PropertyAgeGroup;
 use App\Models\RatePlan;
 use App\Models\User;
+use App\Services\Packages\PackageKeptPrices;
 use App\Services\Packages\PackagePriceOverlap;
 use Illuminate\Support\Facades\DB;
 
 class SavePackagePricing
 {
-    public function __construct(private PackagePriceOverlap $overlap) {}
+    public function __construct(private PackagePriceOverlap $overlap, private PackageKeptPrices $keptPrices) {}
 
     /**
      * Replace a package plan's stay prices and arrival weekdays. Price rows with an `id` are updated, rows without one
-     * are added, and rows left out are removed. Each row has an optional pax range, an optional room minimum
+     * are added, and rows left out are removed. Rows of a room type the Pricing rules tab does not show (the plan stopped
+     * selling it, or it is archived) are kept. Each row has an optional pax range, an optional room minimum
      * (`min_guests`) and its own child amounts by age group, which replace the row's stored ones. A plan that can start
      * on all seven weekdays stores none, which means any day.
      *
@@ -32,10 +34,11 @@ class SavePackagePricing
      *
      * @param  list<array{id: int|null, room_type_id: int|null, arrival_from: string, arrival_to: string, min_pax?: int|null, max_pax?: int|null, min_guests?: int|null, amount: string|int|float, child_amounts?: array<int, string>}>  $prices  Dates as `Y-m-d`; child amounts by age group id.
      * @param  list<string>  $weekdays
+     * @param  list<int>|null  $shownRoomTypeIds  The room types the page showed, so a page opened before a room type was added back does not remove its prices. Null for every room type the plan sells.
      */
-    public function __invoke(User $actor, RatePlan $ratePlan, array $prices, array $weekdays): bool
+    public function __invoke(User $actor, RatePlan $ratePlan, array $prices, array $weekdays, ?array $shownRoomTypeIds = null): bool
     {
-        return DB::transaction(function () use ($actor, $ratePlan, $prices, $weekdays): bool {
+        return DB::transaction(function () use ($actor, $ratePlan, $prices, $weekdays, $shownRoomTypeIds): bool {
             $ratePlan = RatePlan::query()->lockForUpdate()->findOrFail($ratePlan->id);
 
             if ($ratePlan->archived_at !== null || $ratePlan->pricing_basis !== PricingBasis::Package || ($ratePlan->parent_rate_plan_id !== null && $prices !== [])) {
@@ -93,7 +96,9 @@ class SavePackagePricing
                 }
             }
 
-            $removed = $existing->keys()->diff($givenIds);
+            $shown = $this->keptPrices->shownRoomTypeIds($ratePlan);
+            $shown = $shownRoomTypeIds === null || $ratePlan->fixed_nights === 0 ? $shown : array_intersect($shown, $shownRoomTypeIds);
+            $removed = $existing->filter(fn (PackagePrice $row): bool => in_array($row->room_type_id, $shown, true))->keys()->diff($givenIds);
 
             if ($removed->isNotEmpty()) {
                 $ratePlan->packagePrices()->whereIn('id', $removed->all())->delete();

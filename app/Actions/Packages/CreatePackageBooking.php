@@ -119,7 +119,7 @@ class CreatePackageBooking
             $quote = $this->priceQuote->lines($plan, $packageStart, $data->legs[$sellerIndex]->lines);
 
             if ($quote['refusal'] !== null) {
-                return PackageBookingResult::refused($quote['refusal'], $sellerIndex, $quote['lineIndex']);
+                return PackageBookingResult::refused($quote['refusal'], $sellerIndex, $quote['lineIndex'], $quote['detail']);
             }
 
             $quoted = Money::sum(...$quote['totals']);

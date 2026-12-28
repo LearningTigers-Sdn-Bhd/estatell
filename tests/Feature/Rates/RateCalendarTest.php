@@ -945,6 +945,30 @@ test('a package plan shows its stay price on every arrival date of a price perio
         ->where('calendar.roomTypes.1.plans.0.cells.5.stopSell', true));
 });
 
+test('a package date lists every guest price, the fewest guests first, also on a package that follows it', function () {
+    [$owner, $property] = calendarSetup();
+    [$package, $suite] = calendarPackage($property);
+    $agent = RatePlan::factory()->for($property)->package()->create(['name' => 'Agent', 'parent_rate_plan_id' => $package->id, 'derivation' => 'percent', 'derivation_value' => '-10']);
+    $agent->roomTypes()->attach($suite);
+    foreach ([[6, null, '400.00', '2026-10-07'], [2, 2, '600.00', '2026-10-07'], [3, 5, '500.00', '2026-10-05']] as [$min, $max, $amount, $to]) {
+        PackagePrice::factory()->for($package)->create(['room_type_id' => $suite->id, 'arrival_from' => '2026-10-05', 'arrival_to' => $to, 'min_pax' => $min, 'max_pax' => $max, 'amount' => $amount]);
+    }
+
+    calendarPage($this, $owner, $property)->assertInertia(fn (Assert $page) => $page
+        ->where('calendar.roomTypes.1.plans.0.name', 'Honeymoon')
+        ->has('calendar.roomTypes.1.plans.0.cells', 3)
+        ->where('calendar.roomTypes.1.plans.0.cells.0.amount', '600.00')
+        ->where('calendar.roomTypes.1.plans.0.cells.0.guestPrices', [
+            ['minPax' => 2, 'maxPax' => 2, 'amount' => '600.00', 'arrivalFrom' => '2026-10-05', 'arrivalTo' => '2026-10-07'],
+            ['minPax' => 3, 'maxPax' => 5, 'amount' => '500.00', 'arrivalFrom' => '2026-10-05', 'arrivalTo' => '2026-10-05'],
+            ['minPax' => 6, 'maxPax' => null, 'amount' => '400.00', 'arrivalFrom' => '2026-10-05', 'arrivalTo' => '2026-10-07'],
+        ])
+        ->has('calendar.roomTypes.1.plans.0.cells.1.guestPrices', 2)
+        ->where('calendar.roomTypes.1.plans.1.name', 'Agent')
+        ->where('calendar.roomTypes.1.plans.1.cells.0.amount', '540.00')
+        ->where('calendar.roomTypes.1.plans.1.cells.0.guestPrices.1.amount', '450.00'));
+});
+
 test('a price period is clipped to the range, and a period outside it shows nothing', function () {
     [$owner, $property] = calendarSetup();
     [$package, $suite] = calendarPackage($property);

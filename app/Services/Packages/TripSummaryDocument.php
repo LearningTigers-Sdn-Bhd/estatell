@@ -14,6 +14,7 @@ final readonly class TripSummaryDocument
     /**
      * @param  list<TripSummaryPart>  $parts
      * @param  list<DocumentPayment>  $payments
+     * @param  list<string>  $taxNotes
      */
     public function __construct(
         public array $parts,
@@ -24,5 +25,8 @@ final readonly class TripSummaryDocument
         public ?string $billed,
         public ?string $balanceDue,
         public ?string $balanceInWords,
+        public array $taxNotes = [],
+        /** The dates and nights of the whole trip: "3–5 Jan 2027, 2 nights". */
+        public string $stay = '',
     ) {}
 }

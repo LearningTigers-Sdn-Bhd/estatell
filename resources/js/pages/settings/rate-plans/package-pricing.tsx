@@ -12,6 +12,7 @@ export default function RatePlanPackagePricing({
     ratePlan,
     roomTypes,
     prices,
+    hasOwnPrices,
     ageGroups,
     weekdays,
     weekdayOptions,
@@ -22,6 +23,8 @@ export default function RatePlanPackagePricing({
     ratePlan: RatePlan;
     roomTypes: App.Data.Rates.PackagePriceRoomTypeData[];
     prices: App.Data.Rates.PackagePriceData[];
+    /** Also counts prices kept for a room type the package does not sell now: following another plan deletes them. */
+    hasOwnPrices: boolean;
     ageGroups: App.Data.Property.PropertyAgeGroupData[];
     weekdays: string[];
     weekdayOptions: { value: string; label: string; shortLabel: string }[];
@@ -56,7 +59,7 @@ export default function RatePlanPackagePricing({
                             (option) => option.value === 'percent',
                         )}
                         currency={currency}
-                        hasOwnPrices={prices.length > 0}
+                        hasOwnPrices={hasOwnPrices}
                         direct={form(false)}
                         whileFollowing={form(true)}
                     />
