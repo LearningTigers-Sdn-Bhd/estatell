@@ -43,6 +43,8 @@ class PackagePricingRequest extends FormRequest
             'prices.*.child_amounts' => ['nullable', 'array', 'max:10'],
             'prices.*.child_amounts.*.property_age_group_id' => ['required', 'integer', Rule::exists('property_age_groups', 'id')->where('property_id', $ratePlan->property_id)],
             'prices.*.child_amounts.*.amount' => ['nullable', 'decimal:0,2', 'numeric', 'min:0', 'max:9999999999.99'],
+            'room_type_ids' => ['sometimes', 'array'],
+            'room_type_ids.*' => ['integer'],
             'weekdays' => ['required', 'array', 'min:1'],
             'weekdays.*' => ['distinct', Rule::enum(Weekday::class)],
         ];
@@ -57,6 +59,22 @@ class PackagePricingRequest extends FormRequest
             'weekdays.required' => __('Pick at least one arrival day.'),
             'weekdays.min' => __('Pick at least one arrival day.'),
             'prices.*.room_type_id.in' => __('This plan does not sell that room type.'),
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function attributes(): array
+    {
+        return [
+            'prices.*.arrival_from' => __('first arrival date'),
+            'prices.*.arrival_to' => __('last arrival date'),
+            'prices.*.amount' => __('price'),
+            'prices.*.min_pax' => __('fewest guests'),
+            'prices.*.max_pax' => __('most guests'),
+            'prices.*.min_guests' => __('fewest in room'),
+            'prices.*.child_amounts.*.amount' => __('child price'),
         ];
     }
 
@@ -128,6 +146,18 @@ class PackagePricingRequest extends FormRequest
         }
 
         return $amounts;
+    }
+
+    /**
+     * The room types the page showed, or null when it did not say.
+     *
+     * @return list<int>|null
+     */
+    public function shownRoomTypeIds(): ?array
+    {
+        $ids = $this->validated('room_type_ids');
+
+        return $ids === null ? null : array_map(intval(...), array_values($ids));
     }
 
     /**

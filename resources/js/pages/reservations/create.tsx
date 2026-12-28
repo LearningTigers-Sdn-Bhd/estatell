@@ -55,6 +55,7 @@ import {
     switchGroupRates,
     totalUnits,
     unitOptions,
+    roomTypeOf,
 } from '@/components/pms/reservations/booking-lines';
 import type {
     BookingForm,
@@ -99,8 +100,10 @@ import {
 } from '@/components/pms/reservations/day-use-line-row';
 import {
     hoursBetween,
+    isEnteredPlan,
     nextHalfHour,
 } from '@/components/pms/reservations/day-use';
+import { hasPrice } from '@/components/pms/reservations/line-price';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -2377,6 +2380,18 @@ export default function ReservationCreate({
                                             quote !== undefined &&
                                             quote.lineTotal !== null,
                                     )}
+                                unpriced={data.lines.some(
+                                    (line) =>
+                                        !hasPrice(
+                                            quotes[line.key],
+                                            line.override_total,
+                                            isDayUse &&
+                                                isEnteredPlan(
+                                                    line.rate_plan_id,
+                                                    roomTypeOf(line, roomTypes),
+                                                ),
+                                        ),
+                                )}
                                 currency={currency}
                                 billingModes={billingModes}
                                 billingMode={data.billing_mode}

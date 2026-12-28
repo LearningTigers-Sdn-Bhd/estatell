@@ -9,7 +9,8 @@ use App\Services\Rates\Pricing\NightPrice;
 /**
  * What changing a unit's guests does, worked out before any write by `UnitPartyChangePreview`. `nights` lists every
  * night with its price now and after; `charged` nights change only when `repriceCharged` is set, and an overridden
- * night keeps its price. `postedAddOns` are the charged per-guest add-ons to correct (`PostedAddOnAdjustments`). A plan with a `refusal` writes nothing.
+ * night keeps its price. `postedAddOns` are the charged per-guest add-ons to correct (`PostedAddOnAdjustments`). A plan with a `refusal` writes nothing;
+ * its `detail` is the message naming the priced guest ranges (`package_price_missing`).
  */
 final readonly class UnitPartyPlan
 {
@@ -29,6 +30,7 @@ final readonly class UnitPartyPlan
         public string $before = '0.00',
         public string $after = '0.00',
         public array $postedAddOns = [],
+        public ?string $detail = null,
     ) {}
 
     /**
@@ -41,9 +43,9 @@ final readonly class UnitPartyPlan
         return new self(null, $unit, $adults, $childAges, $nights, $fromChannel, $repriceCharged, $before, $after, $postedAddOns);
     }
 
-    public static function refused(string $refusal): self
+    public static function refused(string $refusal, ?string $detail = null): self
     {
-        return new self($refusal);
+        return new self($refusal, detail: $detail);
     }
 
     public function isRefused(): bool

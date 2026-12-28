@@ -7,6 +7,7 @@ use App\Data\Rates\RateCalendarAvailabilityData;
 use App\Data\Rates\RateCalendarCellData;
 use App\Data\Rates\RateCalendarData;
 use App\Data\Rates\RateCalendarEndingData;
+use App\Data\Rates\RateCalendarGuestPriceData;
 use App\Data\Rates\RateCalendarPlanData;
 use App\Data\Rates\RateCalendarRoomTypeData;
 use App\Data\Rates\RatePlanSavedPricesData;
@@ -213,7 +214,8 @@ class RateCalendarService
 
     /**
      * A package plan shows the price of the whole stay on every date in a price period, and the restrictions of the
-     * dates that have a rate row. A date on a weekday the package cannot start on is marked.
+     * dates that have a rate row. A date with several guest ranges lists them all. A date on a weekday the package
+     * cannot start on is marked.
      *
      * @param  Collection<int, Rate>  $rates
      * @param  Collection<int, PackagePrice>  $prices
@@ -225,19 +227,26 @@ class RateCalendarService
         $allowed = $plan->arrivalWeekdays->map(fn ($row): Weekday => $row->weekday);
         $cells = $byDate->map(fn (Rate $rate): RateCalendarCellData => RateCalendarCellData::fromRate($rate, null))->all();
 
-        // With pax tiers, a date shows the row for the fewest guests: it is written last.
-        foreach ($prices->sortByDesc(fn (PackagePrice $price): int => $price->min_pax ?? 0) as $price) {
+        $guestPrices = [];
+
+        foreach ($prices->sortBy(fn (PackagePrice $price): int => $price->min_pax ?? 0) as $price) {
             $last = min($price->arrival_to->toDateString(), $end->toDateString());
 
             for ($date = CarbonImmutable::parse(max($price->arrival_from->toDateString(), $start->toDateString())); $date->toDateString() <= $last; $date = $date->addDay()) {
-                $key = $date->toDateString();
-                $cells[$key] = RateCalendarCellData::forPackage(
-                    $byDate->get($key),
-                    $key,
+                $guestPrices[$date->toDateString()][] = RateCalendarGuestPriceData::fromModel(
+                    $price,
                     $plan->parent_rate_plan_id === null ? $price->amount : $this->derivedAmount($plan, $date, $price->amount, $currency),
-                    $allowed->isNotEmpty() && ! $allowed->contains(Weekday::forDate($date)),
                 );
             }
+        }
+
+        foreach ($guestPrices as $key => $datePrices) {
+            $cells[$key] = RateCalendarCellData::forPackage(
+                $byDate->get($key),
+                $key,
+                $datePrices,
+                $allowed->isNotEmpty() && ! $allowed->contains(Weekday::forDate(CarbonImmutable::parse($key))),
+            );
         }
 
         ksort($cells);

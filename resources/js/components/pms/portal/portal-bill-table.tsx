@@ -1,4 +1,5 @@
 import { MoneyText } from '@/components/pms/money-text';
+import { TaxesLeftOutNote } from '@/components/pms/taxes-left-out-note';
 import {
     Table,
     TableBody,
@@ -24,12 +25,7 @@ export function PortalBillTable({
 }) {
     return (
         <div className="flex flex-col gap-6">
-            {bill.nationalityMissing && (
-                <p className="rounded-md bg-muted px-3 py-2 text-sm">
-                    A guest has no nationality yet, so tourism tax is not
-                    included. Foreign guests pay it.
-                </p>
-            )}
+            <TaxesLeftOutNote taxes={bill.taxesLeftOut} />
             <BillPart
                 title="You pay"
                 lines={bill.agentLines}

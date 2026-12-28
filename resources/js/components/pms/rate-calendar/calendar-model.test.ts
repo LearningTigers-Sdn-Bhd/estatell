@@ -3,6 +3,8 @@ import {
     buildRows,
     cellFlags,
     fitMarkers,
+    guestNote,
+    guestPricesText,
     layoutMarketDates,
     formatAmount,
     activePreset,
@@ -34,6 +36,7 @@ const cell = (overrides: Partial<Cell> = {}): Cell => ({
     occupancy: [],
     arrivalNotAllowed: false,
     hours: [],
+    guestPrices: [],
     dynamicAmount: null,
     ...overrides,
 });
@@ -406,4 +409,49 @@ test('dates shown nowhere in the range are counted', () => {
 
 test('no holidays or events take no row', () => {
     expect(layoutMarketDates([], holidayRange)).toEqual([]);
+});
+
+const guestPrice = (
+    minPax: number | null,
+    maxPax: number | null,
+    amount = '3589.00',
+): App.Data.Rates.RateCalendarGuestPriceData => ({
+    minPax,
+    maxPax,
+    amount,
+    arrivalFrom: '2027-01-01',
+    arrivalTo: '2027-12-31',
+});
+
+test.each([
+    ['no package price', [], null],
+    ['any number of guests', [guestPrice(null, null)], null],
+    ['one guest', [guestPrice(1, 1)], '1 guest'],
+    ['one range', [guestPrice(3, 5)], '3–5 guests'],
+    ['no fewest', [guestPrice(null, 4)], '1–4 guests'],
+    ['no most', [guestPrice(6, null)], '6+ guests'],
+    [
+        'several ranges',
+        [guestPrice(2, 2), guestPrice(3, 5), guestPrice(6, 8)],
+        '2 guests +2',
+    ],
+])('the small line of a package price: %s', (_, guestPrices, note) => {
+    expect(guestNote(cell({ guestPrices }))).toBe(note);
+});
+
+test('the hover text lists every guest price of the date', () => {
+    expect(
+        guestPricesText(
+            cell({
+                guestPrices: [
+                    guestPrice(2, 2),
+                    guestPrice(3, 5, '3539.00'),
+                    guestPrice(6, null, '3487.50'),
+                ],
+            }),
+        ),
+    ).toBe('2 guests 3,589, 3–5 guests 3,539, 6 or more guests 3,487.50');
+    expect(
+        guestPricesText(cell({ guestPrices: [guestPrice(null, null)] })),
+    ).toBeNull();
 });

@@ -8,26 +8,76 @@ use App\Models\Property;
 use App\Models\TransactionCode;
 use App\Services\Catalogues\TaxCalculationResult;
 use App\Services\Catalogues\TaxCalculator;
+use App\Services\Catalogues\UnknownNationalityTaxes;
 use Brick\Money\Money;
 
 /**
  * What one facility booking charges: the facility's transaction code, the unit price, how many units of it the rate
  * basis gives, the tax, and the line description "{facility} · {from}–{to}". `PostFacilityBooking` posts it and
- * `ScheduledFolioRows` shows it, so the two always agree. Taxes use the nationality of the folio's payer guest, else
+ * `ScheduledFolioRows` shows it, so the two agree, but while the
+ * nationality is missing the post is refused and the Scheduled row only leaves out the foreign-guest taxes. Taxes use the nationality of the folio's payer guest, else
  * the event's payer, else the reservation's booker, as the Book facility quote does. Null for a booking charged by
  * hand (no price). See docs/33-facilities/04-facility-bookings.md#posting.
  */
 class FacilityBookingCharge
 {
-    public function __construct(private TaxCalculator $taxCalculator) {}
+    public function __construct(private TaxCalculator $taxCalculator, private UnknownNationalityTaxes $unknownNationalityTaxes) {}
 
     /**
-     * Expects `facility.chargeItem.transactionCode`, `folio.payerGuest`, `event.payerGuest` and `reservation.booker`
+     * The charge to post. Expects `facility.chargeItem.transactionCode`, `folio.payerGuest`, `event.payerGuest` and `reservation.booker`
      * to be loaded, and the property's `settings`.
      *
      * @return array{code: TransactionCode, description: string, quantity: int, unitAmount: Money, tax: TaxCalculationResult}|null
      */
     public function for(Property $property, FacilityBooking $booking): ?array
+    {
+        $charge = $this->charge($property, $booking);
+
+        if ($charge === null) {
+            return null;
+        }
+
+        ['nationality' => $nationality] = $charge;
+        unset($charge['nationality']);
+
+        return [
+            ...$charge,
+            'tax' => $this->taxCalculator->calculate($property, $charge['code'], $charge['unitAmount']->multipliedBy($charge['quantity']), (string) $charge['quantity'], $nationality),
+        ];
+    }
+
+    /**
+     * The charge to show before it is posted: a missing nationality leaves out only the foreign-guest taxes, named in
+     * `taxesLeftOut`. Expects the same relations as `for()`.
+     *
+     * @return array{code: TransactionCode, description: string, quantity: int, unitAmount: Money, tax: TaxCalculationResult, taxesLeftOut: list<string>}|null
+     */
+    public function forDisplay(Property $property, FacilityBooking $booking): ?array
+    {
+        $charge = $this->charge($property, $booking);
+
+        if ($charge === null) {
+            return null;
+        }
+
+        ['nationality' => $nationality, 'code' => $code] = $charge;
+        unset($charge['nationality']);
+        $taxes = $property->taxes()
+            ->whereHas('applicableTransactionCodes', fn ($query) => $query->whereKey($code->id))
+            ->with('applicableTransactionCodes:id')
+            ->get();
+
+        return [
+            ...$charge,
+            'tax' => $this->taxCalculator->calculateWithTaxes($property, $this->unknownNationalityTaxes->known($taxes, $nationality), $charge['unitAmount']->multipliedBy($charge['quantity']), (string) $charge['quantity'], $nationality),
+            'taxesLeftOut' => $this->unknownNationalityTaxes->leftOut($taxes, $code, $nationality),
+        ];
+    }
+
+    /**
+     * @return array{code: TransactionCode, description: string, quantity: int, unitAmount: Money, nationality: string|null}|null
+     */
+    private function charge(Property $property, FacilityBooking $booking): ?array
     {
         if ($booking->unit_amount === null) {
             return null;
@@ -47,7 +97,7 @@ class FacilityBookingCharge
             'description' => self::description($booking),
             'quantity' => $quantity,
             'unitAmount' => $unitAmount,
-            'tax' => $this->taxCalculator->calculate($property, $code, $unitAmount->multipliedBy($quantity), (string) $quantity, $nationality),
+            'nationality' => $nationality,
         ];
     }
 

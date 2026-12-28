@@ -16,6 +16,7 @@ use App\Models\Facility;
 use App\Models\FacilityBooking;
 use App\Models\Folio;
 use App\Models\FolioLine;
+use App\Models\Guest;
 use App\Models\NightAudit;
 use App\Models\NightAuditException;
 use App\Models\Property;
@@ -205,6 +206,21 @@ test('the folio shows a booking as Scheduled until it is posted', function () {
     app(PostFacilityBooking::class)($setup['owner'], $booking);
 
     expect($rows())->toBe([]);
+});
+
+test('with no payer nationality the folio shows the normal tax and names the foreign-guest one, and posting is refused', function () {
+    $setup = facilityPostingSetup();
+    $booking = postingBooking($setup);
+    Tax::factory()->for($setup['property'])->create(['name' => 'Visitor levy', 'foreign_guests_only' => true])
+        ->applicableTransactionCodes()->attach($setup['hall']->chargeItem->transaction_code_id);
+    Guest::query()->update(['nationality_code' => null]);
+
+    $block = app(ScheduledFolioRows::class)->forFacilityBookings($setup['property']->load('settings'), [$setup['folio']->id])[0];
+
+    expect(array_map(fn ($row): string => $row->amount, $block['rows']))->toBe(['500.00', '40.00'])
+        ->and($block['taxesLeftOut'])->toBe(['Visitor levy'])
+        ->and(app(PostFacilityBooking::class)($setup['owner'], $booking)->refusal)->toBe('nationality_required')
+        ->and(FolioLine::query()->count())->toBe(0);
 });
 
 test('a posted booking changes only its notes', function () {

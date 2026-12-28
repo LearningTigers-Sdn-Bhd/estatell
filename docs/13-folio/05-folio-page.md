@@ -404,7 +404,7 @@ Decisions made at build time:
 
 - `FolioRouter::resolverFor(Reservation)` reads the rules and the unit folios once and returns a closure with the same choice as `targetFor()`. The page runs the same number of queries for 2 and for 8 units (tested).
 - The rail lists folios that are not Voided. A "not started" entry exists only for a unit that has Scheduled rows with no target folio, so a unit whose rows route to the master gets no empty entry.
-- Taxes of the property are read once with the ids of their codes. A Scheduled row uses the booker's nationality, as `PostCharge` does. A refused tax (for example a missing nationality) shows no tax rows.
+- Taxes of the property are read once with the ids of their codes. A Scheduled row uses the booker's nationality, as `PostCharge` does. While the nationality is missing, only the foreign-guest taxes are left out ([Missing nationality](../06-catalogues/03-taxes.md#missing-nationality)); the posting still refuses. An inclusive flat tax above the amount shows no tax rows.
 - A Scheduled night shows the room at `base + extra + supplement`, then the stay discount (`discount_amount`), then the booking-time discount, then tax on what is left. A Percent booking-time discount takes its share of the night's net amount (after the stay discount). A Fixed one is taken once, from the first night of the unit, and never more than that night. An Open one shows nothing. The night audit must post the same amounts.
 - A night with an `override_amount` is one row with the Overridden marker, with no discount rows and the tax on the override.
 - An add-on with no `service_date` shows on the unit's arrival date.

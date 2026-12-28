@@ -21,8 +21,11 @@ use App\Models\Tax;
 use App\Models\TransactionCode;
 use App\Models\UnitAddOn;
 use App\Models\UnitNight;
+use App\Services\Catalogues\BedTaxRates;
 use App\Services\Catalogues\TaxCalculationResult;
 use App\Services\Catalogues\TaxCalculator;
+use App\Services\Catalogues\TaxWaivers;
+use App\Services\Catalogues\UnknownNationalityTaxes;
 use App\Services\Facilities\FacilityBookingCharge;
 use App\Services\NightAudit\FirstBusinessDate;
 use App\Services\Reservations\AddOnLabel;
@@ -36,7 +39,9 @@ use Illuminate\Support\Collection;
  * nothing is written. Each block is a charge with its discount and tax children, placed on the folio the router
  * would choose (null while the unit has no folio). Tax is worked out with `TaxCalculator`, on the discounted amount.
  * A night before the go-live date is never charged, so it is never Scheduled (it keeps its quoted amount in `unit_nights`).
- * Each unit's lead guest drives its foreign-guest taxes, as `PostRoomCharges` and `PostCharge` do. Expects the property's `settings` and
+ * Each unit's lead guest drives its foreign-guest taxes, as `PostRoomCharges` and `PostCharge` do. While that
+ * nationality is missing only the foreign-guest taxes are left out (`UnknownNationalityTaxes`), and each block names them in
+ * `taxesLeftOut`; the posting itself still refuses. Expects the property's `settings` and
  * the reservation's `booker` to be loaded. See docs/13-folio/05-folio-page.md.
  */
 class ScheduledFolioRows
@@ -53,6 +58,9 @@ class ScheduledFolioRows
         private CollectedTaxPayer $collectedTaxPayer,
         private UnitNationality $unitNationality,
         private FacilityBookingCharge $facilityBookingCharge,
+        private TaxWaivers $taxWaivers,
+        private BedTaxRates $bedTaxRates,
+        private UnknownNationalityTaxes $unknownNationalityTaxes,
     ) {}
 
     /**
@@ -62,7 +70,7 @@ class ScheduledFolioRows
      * charge row (`parentRow`) and that charge's folio (`parentTarget`), so the folio tab can show the charge above them.
      *
      * @param  array<int, string>  $unitLabels  Short unit label (room, or room type) by unit id.
-     * @return list<array{target: int|null, unit: int, date: string, code: TransactionCode, follows?: TransactionCode|null, rows: list<FolioRowData>, guestTax?: true, parentRow?: FolioRowData, parentTarget?: int}>
+     * @return list<array{target: int|null, unit: int, date: string, code: TransactionCode, follows?: TransactionCode|null, rows: list<FolioRowData>, taxesLeftOut: list<string>, guestTax?: true, parentRow?: FolioRowData, parentTarget?: int}>
      */
     public function forReservation(Property $property, Reservation $reservation, array $unitLabels): array
     {
@@ -104,9 +112,13 @@ class ScheduledFolioRows
         foreach ($units as $unit) {
             $label = $unitLabels[$unit->id] ?? null;
             $first = true;
+            $nationality = $nationalities[$unit->id] ?? null;
+            $this->propertyTaxes ??= $this->nightChargeQuote->propertyTaxes($property);
+            $knownTaxes = $this->unknownNationalityTaxes->known($this->propertyTaxes, $nationality);
+            $unitTaxes = $this->bedTaxRates->for($this->taxWaivers->without($this->propertyTaxes, $unit), $unit);
 
             if ($unit->stay_type === StayType::DayUse && $unit->dayUse !== null && $dayUseCode !== null && ! $posted->has('dayuse:'.$unit->id)) {
-                $quote = $this->dayUseChargeQuote->quote($property, $this->propertyTaxes ??= $this->nightChargeQuote->propertyTaxes($property), $unit, $unit->dayUse, $dayUseCode, $nationalities[$unit->id] ?? null);
+                $quote = $this->dayUseChargeQuote->quote($property, $knownTaxes, $unit, $unit->dayUse, $dayUseCode, $nationality);
 
                 foreach ($quote->isRefused() ? [] : $quote->charges as $charge) {
                     $blocks[] = [
@@ -116,6 +128,7 @@ class ScheduledFolioRows
                         'code' => $charge->code,
                         'follows' => $charge->follows,
                         'rows' => $this->chargeRows($charge, $unit->dayUse->date->toDateString(), false, $label),
+                        'taxesLeftOut' => $this->unknownNationalityTaxes->leftOut($unitTaxes, $charge->code, $nationality),
                     ];
                 }
             }
@@ -128,7 +141,7 @@ class ScheduledFolioRows
                     continue;
                 }
 
-                $quote = $this->nightChargeQuote->quote($property, $this->propertyTaxes ??= $this->nightChargeQuote->propertyTaxes($property), $unit, $night, $isFirst, $roomCode, $nationalities[$unit->id] ?? null);
+                $quote = $this->nightChargeQuote->quote($property, $knownTaxes, $unit, $night, $isFirst, $roomCode, $nationality);
 
                 if ($quote->isRefused()) {
                     continue;
@@ -145,6 +158,7 @@ class ScheduledFolioRows
                         'code' => $charge->code,
                         'follows' => $charge->follows,
                         'rows' => array_values(array_filter($rows, fn (FolioRowData $row): bool => ! in_array($row->key, $guestKeys, true))),
+                        'taxesLeftOut' => $this->unknownNationalityTaxes->leftOut($unitTaxes, $charge->code, $nationality),
                     ];
                     $guestRows = array_values(array_filter($rows, fn (FolioRowData $row): bool => in_array($row->key, $guestKeys, true)));
 
@@ -155,6 +169,7 @@ class ScheduledFolioRows
                             'date' => $night->date->toDateString(),
                             'code' => $charge->code,
                             'rows' => $guestRows,
+                            'taxesLeftOut' => [],
                             'guestTax' => true,
                             'parentRow' => $rows[0],
                             'parentTarget' => $target,
@@ -172,7 +187,8 @@ class ScheduledFolioRows
                     'unit' => $unit->id,
                     'date' => $date,
                     'code' => $code,
-                    'rows' => $this->addOnRows($property, $addOn, $code, $date, $currency, $nationalities[$unit->id] ?? null, $label),
+                    'rows' => $this->addOnRows($property, $addOn, $code, $date, $currency, $nationality, $label),
+                    'taxesLeftOut' => $this->unknownNationalityTaxes->leftOut($this->propertyTaxes, $code, $nationality),
                 ];
             }
         }
@@ -189,7 +205,7 @@ class ScheduledFolioRows
      * as `PostFacilityBooking`. See docs/33-facilities/04-facility-bookings.md#posting.
      *
      * @param  list<int>  $folioIds
-     * @return list<array{target: int, unit: int, date: string, code: TransactionCode, rows: list<FolioRowData>}>
+     * @return list<array{target: int, unit: int, date: string, code: TransactionCode, rows: list<FolioRowData>, taxesLeftOut: list<string>}>
      */
     public function forFacilityBookings(Property $property, array $folioIds): array
     {
@@ -211,7 +227,7 @@ class ScheduledFolioRows
         $blocks = [];
 
         foreach ($bookings as $booking) {
-            $charge = $this->facilityBookingCharge->for($property, $booking);
+            $charge = $this->facilityBookingCharge->forDisplay($property, $booking);
 
             if ($charge === null) {
                 continue;
@@ -230,6 +246,7 @@ class ScheduledFolioRows
                     $this->row($key, $date, $charge['description'].($charge['quantity'] > 1 ? ' ×'.$charge['quantity'] : ''), 0, null, $amount, [FolioRowTag::Scheduled]),
                     ...$this->taxRows($key, $date, null, $tax),
                 ],
+                'taxesLeftOut' => $charge['taxesLeftOut'],
             ];
         }
 
@@ -284,13 +301,13 @@ class ScheduledFolioRows
     private function tax(Property $property, TransactionCode $code, Money $entered, string $quantity, ?string $nationality): TaxCalculationResult
     {
         $this->propertyTaxes ??= $this->nightChargeQuote->propertyTaxes($property);
-        $taxes = $this->propertyTaxes->filter(fn (Tax $tax): bool => $tax->applicableTransactionCodes->contains('id', $code->id));
+        $taxes = $this->unknownNationalityTaxes->known($this->propertyTaxes, $nationality)->filter(fn (Tax $tax): bool => $tax->applicableTransactionCodes->contains('id', $code->id));
 
         return $this->taxCalculator->calculateWithTaxes($property, $taxes, $entered, $quantity, $nationality);
     }
 
     /**
-     * A refused tax (for example a missing nationality) shows no tax rows.
+     * A refused tax (an inclusive flat tax above the amount) shows no tax rows.
      *
      * @return list<FolioRowData>
      */

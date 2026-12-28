@@ -14,6 +14,7 @@ class AgentBillData extends Data
     /**
      * @param  list<array{label: string, quantity: int, amount: string}>  $agentLines
      * @param  list<array{label: string, quantity: int, amount: string}>  $guestLines
+     * @param  list<string>  $taxesLeftOut  The foreign-guest taxes left out while a guest has no nationality.
      */
     public function __construct(
         public array $agentLines,
@@ -21,6 +22,6 @@ class AgentBillData extends Data
         public array $guestLines,
         public string $guestTotal,
         public string $total,
-        public bool $nationalityMissing = false,
+        public array $taxesLeftOut = [],
     ) {}
 }

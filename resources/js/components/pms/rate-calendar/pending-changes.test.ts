@@ -22,6 +22,7 @@ const cell = (overrides: Partial<Cell> = {}): Cell => ({
     occupancy: [],
     arrivalNotAllowed: false,
     hours: [],
+    guestPrices: [],
     dynamicAmount: null,
     ...overrides,
 });

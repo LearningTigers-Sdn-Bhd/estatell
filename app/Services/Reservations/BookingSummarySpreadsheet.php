@@ -122,13 +122,14 @@ class BookingSummarySpreadsheet
         $charges = $summary->showPrices && $summary->hasCharges() ? $this->charges($summary, $headings, $withGroup) : [];
         $payments = $summary->showPrices ? $this->payments($summary, $columns) : [];
         $labels = array_map(fn (array $cell): Row => $this->row([$cell['label']]), $summary->strip);
-        $widths = $this->widths([...$labels, ...$charges, ...$payments], $columns);
+        $rooms = $this->rooms($summary);
+        $widths = $this->widths([...$labels, ...$rooms, ...$charges, ...$payments], $columns);
         $textWidth = array_sum($widths);
 
         $rows = [...$this->letterhead($print, $logo, $summary, $columns), $this->row([]), ...$this->strip($summary)];
 
         if ($summary->rooms !== []) {
-            $rows = [...$rows, ...$this->section(__($summary->roomsHeading), $summary->rooms, $textWidth)];
+            $rows = [...$rows, ...$this->section(__($summary->roomsHeading), [], $textWidth), ...$rooms];
         }
 
         if ($summary->showPrices) {
@@ -295,6 +296,23 @@ class BookingSummarySpreadsheet
     }
 
     /**
+     * The Rooms table, in the first four columns: the dates, the name, the guest and the guest count.
+     *
+     * @return list<Row>
+     */
+    private function rooms(BookingSummaryDocument $summary): array
+    {
+        if ($summary->rooms === []) {
+            return [];
+        }
+
+        return [
+            $this->tableRow(array_map(fn (string $heading): string => __($heading), $summary->roomColumns), heading: true),
+            ...array_map(fn (BookingSummaryRoom $room): Row => $this->tableRow([$room->dates, $room->note === null ? $room->name : $room->name.', '.$room->note, $room->detail, $room->quantity]), $summary->rooms),
+        ];
+    }
+
+    /**
      * The Charges table: the headings, the lines, the taxes and the total.
      *
      * @param  list<string>  $headings
@@ -315,7 +333,7 @@ class BookingSummarySpreadsheet
         }
 
         foreach ($lines->taxes as $tax) {
-            $label = $tax->numbers !== [] ? $tax->label.' · '.implode(', ', $tax->numbers) : $tax->label;
+            $label = $tax->numbers !== [] ? $tax->label.', '.implode(', ', $tax->numbers) : $tax->label;
             $rows[] = $this->tableRow($this->placed($columns, [$description => $label, $amount => $this->number($tax->amount)]), money: [$amount]);
         }
 

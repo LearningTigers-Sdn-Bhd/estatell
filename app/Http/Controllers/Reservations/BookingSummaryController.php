@@ -27,10 +27,11 @@ class BookingSummaryController extends Controller
         $summary = $bookingSummary->for($property, $reservation, $request->boolean('prices', true), forPrint: true);
 
         $trips = app(TripSummary::class);
+        $trip = $trips->hasOtherStays($reservation) ? $trips->for($property, $reservation, $request->boolean('prices', true), forPrint: true) : null;
 
         return $printedPdf->make($property, 'pdf.booking-summary', [
-            'summary' => $summary,
-            'trip' => $trips->hasOtherStays($reservation) ? $trips->for($property, $reservation, $request->boolean('prices', true)) : null,
+            'summary' => $trip === null ? $summary : $summary->withStay($trip->stay),
+            'trip' => $trip,
         ])->stream($property->bookingSummarySetting->title->fileName($reservation->reference));
     }
 

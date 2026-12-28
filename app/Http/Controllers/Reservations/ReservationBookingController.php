@@ -327,6 +327,7 @@ class ReservationBookingController extends Controller
             $request->filled('override_total') ? $request->string('override_total')->toString() : null,
             $request->boolean('whole_room'),
             $request->party(),
+            forStaff: true,
         ));
     }
 

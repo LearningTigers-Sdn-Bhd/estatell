@@ -31,7 +31,7 @@ class PackagePriceQuote
      * One total per line, in line order, or the refusal of the first line the package cannot price.
      *
      * @param  list<PackageLineInputData>  $lines
-     * @return array{totals: list<Money>, refusal: string|null, lineIndex: int|null}
+     * @return array{totals: list<Money>, refusal: string|null, lineIndex: int|null, detail: string|null}
      */
     public function lines(RatePlan $plan, CarbonImmutable $packageStart, array $lines): array
     {
@@ -42,7 +42,7 @@ class PackagePriceQuote
             $roomType = RoomType::query()->where('property_id', $plan->property_id)->find($line->roomTypeId);
 
             if ($roomType === null) {
-                return ['totals' => [], 'refusal' => 'room_type_not_found', 'lineIndex' => $index];
+                return ['totals' => [], 'refusal' => 'room_type_not_found', 'lineIndex' => $index, 'detail' => null];
             }
 
             $quote = $this->rateQuoteService->quote(new RateQuoteRequest(
@@ -57,18 +57,19 @@ class PackagePriceQuote
             ));
 
             if ($quote->isRefused() || $quote->total === null) {
-                return ['totals' => [], 'refusal' => (string) $quote->refusal, 'lineIndex' => $index];
+                return ['totals' => [], 'refusal' => (string) $quote->refusal, 'lineIndex' => $index, 'detail' => $quote->refusalDetail];
             }
 
             $totals[] = $quote->total;
         }
 
-        return ['totals' => $totals, 'refusal' => null, 'lineIndex' => null];
+        return ['totals' => $totals, 'refusal' => null, 'lineIndex' => null, 'detail' => null];
     }
 
     /**
      * The same price as `lines()`, with each line's parts (adults, each child, the single supplement, beds) and the pax
-     * tier the price came from, for the booking page's summary. Null when the package cannot be priced.
+     * tier the price came from, for the booking page's summary. When the package cannot be priced: the message
+     * naming the priced guest ranges if only the guest count has no price, else null.
      *
      * @param  list<PackageLineInputData>  $lines
      */
@@ -77,7 +78,7 @@ class PackagePriceQuote
         $quote = $this->lines($plan, $packageStart, $lines);
 
         if ($quote['refusal'] !== null) {
-            return null;
+            return $quote['detail'] === null ? null : PackageQuoteData::refused($quote['detail']);
         }
 
         $party = QuoteParty::ofLines(array_map(fn (PackageLineInputData $line): array => $line->partyShare(), $lines));

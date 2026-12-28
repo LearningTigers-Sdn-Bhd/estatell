@@ -1,17 +1,25 @@
 <?php
 
 use App\Actions\Reservations\SeedConfirmationLetter;
+use App\Enums\DefaultRoleEnum;
 use App\Enums\PropertyType;
+use App\Enums\StayType;
 use App\Enums\SystemTransactionCode;
 use App\Models\Company;
+use App\Models\Guest;
 use App\Models\Property;
 use App\Models\Reservation;
+use App\Models\Tax;
 use App\Models\TransactionCode;
+use App\Models\User;
+use App\Services\Folio\DateRange;
 use App\Services\Packages\TripSummary;
+use App\Services\Property\PrintedPdf;
 use App\Services\Property\PrintProfile;
 use App\Services\Reservations\BookingSummary;
 use App\Services\Reservations\ConfirmationLetterBuilder;
 use App\Services\Reservations\ConfirmationLetterResolver;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Brick\Math\BigDecimal;
 
 require_once __DIR__.'/../Support/TripSetup.php';
@@ -81,7 +89,62 @@ test('the booking summary prints a part per lodge, the trip total and the trip b
 
     expect($trip->parts)->toHaveCount(2)
         ->and($trip->balanceDue)->toBe($trip->total)
-        ->and($html)->toContain('Your trip', 'Tanini Sepilok', 'Tanini Kinabatangan', 'Trip total MYR', number_format((float) $trip->total, 2));
+        ->and($html)->toContain('Your trip', 'Tanini Sepilok', 'Tanini Kinabatangan', 'Trip total', number_format((float) $trip->total, 2));
+});
+
+test('a stay that ends on its arrival day prints one date in the trip table', function () {
+    [$setup, $sepilokStay, $kinabatanganStay] = bookedTrip();
+    $unit = $kinabatanganStay->units()->sole();
+    $unit->forceFill(['stay_type' => StayType::DayUse, 'departure_date' => $unit->arrival_date])->save();
+    $day = $unit->arrival_date;
+
+    $html = view('pdf.booking-summary', [
+        'summary' => app(BookingSummary::class)->for($setup['sepilok'], $sepilokStay, forPrint: true),
+        'trip' => app(TripSummary::class)->for($setup['sepilok'], $sepilokStay),
+        'print' => app(PrintProfile::class)->for($setup['sepilok']->fresh()),
+    ])->render();
+
+    expect($html)->toContain('<td class="muted nowrap">'.$day->format('j M').'</td>')
+        ->not->toContain($day->format('j').'–'.$day->format('j M'));
+});
+
+test('the printed Stay covers the whole trip, not only the dates at this lodge', function () {
+    [$setup, $sepilokStay] = bookedTrip();
+    $trip = app(TripSummary::class)->for($setup['sepilok'], $sepilokStay);
+    $summary = app(BookingSummary::class)->for($setup['sepilok'], $sepilokStay);
+    $arrival = collect($trip->parts)->min('arrival');
+    $departure = collect($trip->parts)->max('departure');
+    $stay = fn ($document): string => collect($document->strip)->firstWhere('label', 'Stay')['value'];
+
+    expect($trip->stay)->toBe(DateRange::long($arrival, $departure).', '.(int) $arrival->diffInDays($departure).' nights')
+        ->and($stay($summary))->not->toBe($trip->stay)
+        ->and($stay($summary->withStay($trip->stay)))->toBe($trip->stay);
+
+    $this->mock(PrintedPdf::class)->shouldReceive('make')->once()
+        ->withArgs(fn ($property, string $view, array $data): bool => $stay($data['summary']) === $trip->stay)
+        ->andReturn(Pdf::loadHTML('<p>Trip</p>'));
+    $this->actingAs(User::factory()->withRole(DefaultRoleEnum::Owner)->create(['property_id' => $setup['sepilok']->id]))
+        ->get(route('reservations.booking-summary', ['property' => $setup['sepilok']->code, 'reservation' => $sepilokStay->id]))
+        ->assertOk();
+});
+
+test('the trip print notes a tax left out at any lodge once, under the trip total', function () {
+    [$setup, $sepilokStay] = bookedTrip();
+
+    foreach (['sepilok', 'kinabatangan'] as $lodge) {
+        Tax::factory()->for($setup[$lodge])->create(['name' => 'Visitor levy', 'foreign_guests_only' => true])
+            ->applicableTransactionCodes()->attach(TransactionCode::query()->where('property_id', $setup[$lodge]->id)->where('system_key', SystemTransactionCode::RoomRevenue)->sole());
+    }
+
+    Guest::query()->update(['nationality_code' => null]);
+
+    $html = view('pdf.booking-summary', [
+        'summary' => app(BookingSummary::class)->for($setup['sepilok'], $sepilokStay, forPrint: true),
+        'trip' => app(TripSummary::class)->for($setup['sepilok'], $sepilokStay, forPrint: true),
+        'print' => app(PrintProfile::class)->for($setup['sepilok']->fresh()),
+    ])->render();
+
+    expect(substr_count($html, 'Visitor levy not included: guest nationality missing.'))->toBe(1);
 });
 
 test('a reservation in no trip keeps its own letter and summary', function () {

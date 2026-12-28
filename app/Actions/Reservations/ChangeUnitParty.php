@@ -53,7 +53,7 @@ class ChangeUnitParty
                 $plan = $this->preview->plan($locked, $adults, $childAges, $repriceCharged, $channelRevision);
 
                 if ($plan->isRefused()) {
-                    return UnitPartyResult::refused((string) $plan->refusal);
+                    return UnitPartyResult::refused((string) $plan->refusal, $plan->detail);
                 }
 
                 $previous = ['adults' => $locked->adults, 'child_ages' => $locked->childAges->pluck('age')->map(fn (mixed $age): int => (int) $age)->sort()->values()->all()];

@@ -22,12 +22,12 @@ final readonly class DocumentLineRow
     ) {}
 
     /**
-     * "Room, 3 nights × 250.00" for merged nights, "Deluxe King · 3 nights" for a summary row, else the description.
+     * "Room, 3 nights × 250.00" for merged nights, "Deluxe King, 3 nights" for a summary row, else the description.
      */
     public function text(): string
     {
         if ($this->summary) {
-            return $this->nights === 0 ? $this->description : $this->description.' · '.trans_choice(':count night|:count nights', $this->nights);
+            return $this->nights === 0 ? $this->description : $this->description.', '.trans_choice(':count night|:count nights', $this->nights);
         }
 
         if ($this->nights === 1) {

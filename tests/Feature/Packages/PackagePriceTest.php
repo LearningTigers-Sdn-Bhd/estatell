@@ -448,3 +448,70 @@ test('a row saves its room minimum, and a save with the same minimum changes not
     $this->put(packageUrl($property, $plan), ['weekdays' => ALL_WEEKDAYS, 'prices' => [packageRow($roomType, ['id' => $row->id, 'min_guests' => 100])]])
         ->assertSessionHasErrors('prices.0.min_guests');
 });
+
+test('prices of a room type the package no longer sells are hidden from the pricing tab, kept by a save and back when it is added again', function () {
+    [$owner, $property, $plan, $sold] = packageSetup();
+    $villa = RoomType::factory()->for($property)->create(['name' => 'Garden Villa']);
+    RatePlan::factory()->for($property)->create()->roomTypes()->attach([$sold->id, $villa->id]);
+    $plan->roomTypes()->attach($villa);
+    $child = PropertyAgeGroup::factory()->create(['property_id' => $property->id, 'label' => 'Child', 'min_age' => 4, 'max_age' => 12]);
+    $shown = PackagePrice::factory()->for($plan)->create(['room_type_id' => $sold->id, 'arrival_from' => '2026-06-01', 'arrival_to' => '2026-06-30']);
+    $hidden = PackagePrice::factory()->for($plan)->create(['room_type_id' => $villa->id, 'amount' => '2990.00']);
+    $hidden->childAmounts()->create(['property_age_group_id' => $child->id, 'amount' => '1500.00']);
+    $roomTypesUrl = route('settings.rate-plans.room-types.update', [$property->code, $plan]);
+
+    $this->actingAs($owner)->put($roomTypesUrl, ['room_type_ids' => [$sold->id]])
+        ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Room types saved. The prices of Garden Villa are kept and come back if you add it again.']);
+
+    $prices = $this->get(route('settings.rate-plans.pricing.edit', [$property->code, $plan]))
+        ->assertInertia(fn (Assert $page) => $page->has('prices', 1)->where('prices.0.id', $shown->id)->where('hasOwnPrices', true))
+        ->inertiaProps('prices');
+
+    $this->put(packageUrl($property, $plan), [
+        'prices' => array_map(fn (array $price) => packageRow($sold, ['id' => $price['id'], 'amount' => '650']), $prices),
+        'room_type_ids' => [$sold->id],
+        'weekdays' => ALL_WEEKDAYS,
+    ])->assertSessionHasNoErrors()->assertInertiaFlash('toast.message', 'Package pricing saved.');
+
+    expect($shown->refresh()->amount)->toBe('650.00')
+        ->and($hidden->refresh()->amount)->toBe('2990.00');
+
+    $this->put($roomTypesUrl, ['room_type_ids' => [$sold->id, $villa->id]])
+        ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Room types saved. The earlier prices of Garden Villa are back. Check them in Pricing rules.']);
+
+    expect($hidden->childAmounts()->sole()->amount)->toBe('1500.00');
+});
+
+test('a save keeps the prices of an archived room type', function () {
+    [$owner, $property, $plan, $roomType] = packageSetup();
+    $archived = RoomType::factory()->for($property)->archived()->create();
+    $plan->roomTypes()->attach($archived);
+    $removed = PackagePrice::factory()->for($plan)->create(['room_type_id' => $roomType->id]);
+    $kept = PackagePrice::factory()->for($plan)->create(['room_type_id' => $archived->id]);
+
+    $this->actingAs($owner)->put(packageUrl($property, $plan), ['prices' => [], 'room_type_ids' => [$roomType->id], 'weekdays' => ALL_WEEKDAYS])
+        ->assertInertiaFlash('toast.type', 'success');
+
+    expect($plan->packagePrices()->pluck('id')->all())->toBe([$kept->id])
+        ->and(PackagePrice::query()->whereKey($removed->id)->exists())->toBeFalse();
+});
+
+test('a page opened before a room type was added back does not delete its prices', function () {
+    [$owner, $property, $plan, $roomType] = packageSetup();
+    $addedBack = RoomType::factory()->for($property)->create();
+    $plan->roomTypes()->attach($addedBack);
+    $kept = PackagePrice::factory()->for($plan)->create(['room_type_id' => $addedBack->id]);
+
+    $this->actingAs($owner)->put(packageUrl($property, $plan), ['prices' => [packageRow($roomType)], 'room_type_ids' => [$roomType->id], 'weekdays' => ALL_WEEKDAYS])
+        ->assertInertiaFlash('toast.type', 'success');
+
+    expect(PackagePrice::query()->whereKey($kept->id)->exists())->toBeTrue()
+        ->and($plan->packagePrices()->count())->toBe(2);
+});
+
+test('a price error names the field in plain words', function () {
+    [$owner, $property, $plan, $roomType] = packageSetup();
+
+    $this->actingAs($owner)->put(packageUrl($property, $plan), ['prices' => [packageRow($roomType, ['amount' => ''])], 'weekdays' => ALL_WEEKDAYS])
+        ->assertSessionHasErrors(['prices.0.amount' => 'The price field is required.']);
+});

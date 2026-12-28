@@ -56,11 +56,13 @@ Package prices depend on the arrival date. A Friday arrival should cost one pric
 Price sheets often price a package by the size of the group ("2 pax", "3–5 pax", "6–8 pax") and give each tier its own child prices (Tanini TK sheet, 2027–2028).
 
 - A row has an optional pax range (`min_pax`, `max_pax`; empty is open). The quote uses the row whose arrival period holds the arrival **and** whose range holds the party's **paying guests**. No row → `package_price_missing`.
+- **The error staff see.** When the dates have a price but not for this many guests, the error names both (`PackageGuestGap`): "No price for 2 guests. This package is priced for 1 and 3–5 guests." It says "paying guests" when the booking has children. When the dates have no price at all, it stays "The package has no price for these dates." Staff see it on New booking, Add room, the package booking page and Change guests. Online guests, the kiosk and agents in the portal keep the dates message, and day tours keep their own.
+- **The warning in Pricing rules.** Under a room type (or the tour), amber text names the guest counts that have no price: "Bookings for 1 guest, or 9 or more guests, have no price." It changes while staff type and only warns, so Save pricing still works. When only some arrival dates have the gap, it names them. Dates with no price at all, and rows without dates yet, give no warning. The browser works it out (`package-guest-gaps.ts`).
 - **Paying guests** = every adult (a dorm bed counts as one) + every child whose age group the plan does not price Free. An infant the plan lets stay free does not count; an infant with a price does.
 - The party is the **whole booking on the plan**, over all its rooms: `CreateReservation` and the booking form quote (`party`) pass it, and the package booking page prices every room with it. Change guests prices the whole booking too (see [Party changes](#party-changes)). Reinstate prices a unit with its own guests.
 - A row's **child amount** for an age group (`package_price_child_amounts`) is that child's price for the stay and wins over the plan's child price. A group with no row amount uses the plan's child price. This also gives a different child price per room type (Civet sheet).
 - A package that follows another reads the parent's rows, tiers and child amounts.
-- The rate calendar and the derivation preview show the row for the fewest guests. Channels price each occupancy (one room of that many adults) from the row whose range holds it.
+- The rate calendar and the Saved prices tab show the price for the fewest guests, with its guest range and how many other prices the date has under it ("2 guests +2"). Hovering lists them all. See [the rate calendar](../08-rates/02-daily-rates-and-restrictions.md#the-rate-calendar). The derivation preview shows only the row for the fewest guests. Channels price each occupancy (one room of that many adults) from the row whose range holds it.
 
 ## Solo travellers and room minimums
 
@@ -81,13 +83,21 @@ The two supplements are worked out by `PackageSupplements` (`app/Services/Rates/
 
 ## Built first slice
 
-Staff with `settings.manage` use the Pricing tab of a package plan (`settings.rate-plans.pricing.edit`, `settings.rate-plans.pricing.package.update`). `SavePackagePricing` in `app/Actions/Rates/` replaces the prices and the weekdays in one transaction. Price rows with an `id` are updated, new rows are added and rows left out are removed.
+Staff with `settings.manage` use the Pricing tab of a package plan (`settings.rate-plans.pricing.edit`, `settings.rate-plans.pricing.package.update`). `SavePackagePricing` in `app/Actions/Rates/` replaces the prices and the weekdays in one transaction. Price rows with an `id` are updated, new rows are added and rows left out are removed. A refused save always shows a toast, "Pricing not saved." and the reason, as well as the error beside the field.
 
 - **Refused:** an archived plan, a plan that is not a package, a price `id` from another plan, a room type the plan does not sell, and overlapping periods. A save that changes nothing is not logged.
 - **Quotes:** `PackagePricing` prices the stay, see [Pricing strategies](../08-rates/03-pricing-strategies.md). The quote is refused when the nights are not `fixed_nights`, no period holds the arrival date, or the stay price is less than the inclusions.
 - **Arrival weekdays:** `RestrictionCheck` reports an arrival on a day that is not allowed. The quote does not check it.
 - **Booking form:** departure is locked to arrival + `fixed_nights`.
 - **Other endpoints:** the nightly pricing form is closed to Package plans. Dates and guests change as in [Changes after booking](#changes-after-booking). Derivation is open to a package only as a percent of a package parent with the same unit and nights.
+
+### Removed room types
+
+Removing a room type from a package, or archiving it, keeps its price rows and child amounts. They are not sold and the Pricing rules tab does not show them (`PackageKeptPrices`).
+
+- A save keeps the rows of every room type the tab does not show. The form also sends the room types it showed (`room_type_ids`), so a page opened before a room type was added back does not remove its prices.
+- The toast on the Room types tab names them: "The prices of Garden Villa are kept and come back if you add it again." When it is added again: "The earlier prices of Garden Villa are back. Check them in Pricing rules." New bookings can use them at once.
+- Following another package still deletes all of the package's own prices, the kept ones too. The warning before that also shows when only kept prices are left (`hasOwnPrices`).
 
 ## Changes after booking
 
