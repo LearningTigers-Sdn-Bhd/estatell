@@ -82,6 +82,13 @@ test('equal nights merge into one row with a date range', function () {
         ->and($row->dateTo->toDateString())->toBe('2026-10-14');
 });
 
+test('the price of merged nights has a thousands separator, as the amounts do', function () {
+    $row = group([room('2026-10-12', '3589.00'), room('2026-10-13', '3589.00')])->groups[0]->rows[0];
+
+    expect($row->text())->toBe('Room, 2 nights × 3,589.00')
+        ->and($row->unitAmount)->toBe('3589.00');
+});
+
 test('a price change or a date gap starts a new row', function () {
     $rows = group([
         room('2026-10-12'), room('2026-10-13'), room('2026-10-14', '300.00'), room('2026-10-16', '300.00'),
