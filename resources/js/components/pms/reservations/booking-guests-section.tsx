@@ -10,7 +10,8 @@ import { DuplicateWarning } from '@/components/pms/guests/duplicate-warning';
 import { GuestAutocompleteField } from '@/components/pms/guests/guest-autocomplete-field';
 import { GuestDetailsFields } from '@/components/pms/guests/guest-details-fields';
 import type { GuestDetails } from '@/components/pms/guests/guest-details-fields';
-import { guestEditText } from '@/components/pms/guests/guest-edit-note';
+import { guestRenamed } from '@/components/pms/guests/guest-edit-note';
+import { GuestSaveNote } from '@/components/pms/guests/guest-save-note';
 import { MyKadScanner } from '@/components/pms/mykad-scanner';
 import { GuestMykadToggle } from '@/components/pms/reservations/guest-mykad-toggle';
 import { isEmptyGuest } from '@/components/pms/reservations/guest-mykad';
@@ -48,7 +49,6 @@ import {
 } from '@/components/ui/field';
 import type { GuestMatchCriteria } from '@/hooks/use-guest-matches';
 import { useMykadReaderOn } from '@/hooks/use-mykad-reader';
-import { useUpdatedProperties } from '@/hooks/use-updated-properties';
 
 type Errors = Record<string, string | undefined>;
 
@@ -146,15 +146,17 @@ function GuestRow({
     const [dismissed, setDismissed] = useState('');
     const [open, setOpen] = useState(true);
     const full = fullUnits(guests, units, index);
-    const updatedProperties = useUpdatedProperties(
-        guest.guest?.alsoUpdates ?? [],
-    );
     const criteria = JSON.stringify(checked);
     const hiddenError = Object.keys(errors).some(
         (key) =>
             key.startsWith(prefix) &&
             !MAIN_ROW_FIELDS.includes(key.slice(prefix.length)),
     );
+    // The rename warning is in the expanded part, so a renamed guest keeps the row open.
+    const renamed =
+        guest.guest !== null &&
+        guestRenamed(guest.guest.fullName, guest.full_name);
+    const expanded = open || hiddenError || renamed;
     const label = guestLabel(guest, index);
     const mykad = useGuestMykadRow({
         rowKey: guest.key,
@@ -219,7 +221,7 @@ function GuestRow({
         >
             {(parts) => (
                 <Collapsible
-                    open={open || hiddenError}
+                    open={expanded}
                     onOpenChange={setOpen}
                     className="flex flex-col"
                 >
@@ -233,7 +235,7 @@ function GuestRow({
                                         type="button"
                                         variant="ghost"
                                         size="icon-sm"
-                                        aria-label={`${open || hiddenError ? 'Hide' : 'Show'} the details of ${label}`}
+                                        aria-label={`${expanded ? 'Hide' : 'Show'} the details of ${label}`}
                                         className="group/row"
                                     />
                                 }
@@ -314,15 +316,14 @@ function GuestRow({
                             {parts.linked}
                             {parts.notes}
 
-                            {canManageGuests && guestEdited(guest) && (
-                                <FieldDescription role="status">
-                                    {guestEditText(
-                                        guest.guest?.fullName ?? '',
-                                        guest.full_name,
-                                        updatedProperties,
-                                    )}
-                                </FieldDescription>
-                            )}
+                            {canManageGuests &&
+                                guest.guest !== null &&
+                                guestEdited(guest) && (
+                                    <GuestSaveNote
+                                        guest={guest.guest}
+                                        typedName={guest.full_name}
+                                    />
+                                )}
                             <FieldError>{error('update_profile')}</FieldError>
 
                             {!canManageGuests && (

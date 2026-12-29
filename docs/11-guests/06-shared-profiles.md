@@ -102,7 +102,7 @@ The booking form, a new guest row on the reservation Guests tab and the event fo
 
 - The browser compares the row with the picked guest (`guestEdited`) and sets `update_profile` itself. The server's permission checks stay.
 - After a change the row says "Saving will update {name}'s profile."
-- **A changed name gets a clearer line:** "Saving will rename {old name} to {new name}. For another person, use Change guest." Typing over the name of a picked guest does not search or unlink, so it would rename the wrong person. A MyKad scan into the row counts as a change too.
+- **A changed name gets a clearer line:** "Saving will rename {old name} to {new name}. For another person, use Change guest." Typing over the name of a picked guest does not search or unlink, so it would rename the wrong person. This line has a warning icon, and the row stays open while it shows. A MyKad scan into the row counts as a change too.
 - A saved row on the reservation Guests tab shows the same lines once it is changed, without "use Change guest", because its guest cannot be swapped there.
 - An empty name is refused with "Enter the guest's name."
 
@@ -117,7 +117,7 @@ The booking form, a new guest row on the reservation Guests tab and the event fo
 - It shows only for a linked guest that staff may edit, and only while the group shares guest profiles.
 - It names only the properties the sync writes to (`LinkedGuests::alsoUpdates`). The archive dialog also names them with sharing off, so it has its own list.
 - `GuestOptionData` and `GuestMatchData` carry the names as `alsoUpdates`, loaded together for a list.
-- The texts are in `guest-edit-note.ts`, shown in small muted text. There is no confirm on save, and no way to change the guest at one property only.
+- The texts are in `guest-edit-note.ts`. `GuestSaveNote` shows them in the guest rows. They are small and muted, except the rename line. There is no confirm on save, and no way to change the guest at one property only.
 
 ## Merging, archiving and leaving a group
 

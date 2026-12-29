@@ -1,5 +1,12 @@
 import { joinNames } from '@/lib/join-names';
 
+/** Whether staff typed another name over a guest's name. */
+export function guestRenamed(guestName: string, typedName: string): boolean {
+    const typed = typedName.trim();
+
+    return typed !== '' && typed !== guestName;
+}
+
 /**
  * What saving does to a picked guest that staff changed. `properties` are all the properties that change, this one
  * first, or empty for a guest that is not linked. A changed name may mean another person, so it says who is renamed.
@@ -14,7 +21,7 @@ export function guestEditText(
     const typed = typedName.trim();
     const at = properties.length > 0 ? ` at ${joinNames(properties)}` : '';
 
-    if (typed === '' || typed === guestName) {
+    if (!guestRenamed(guestName, typedName)) {
         return at === ''
             ? `Saving will update ${guestName}'s profile.`
             : `Saving will update ${guestName}${at}.`;
