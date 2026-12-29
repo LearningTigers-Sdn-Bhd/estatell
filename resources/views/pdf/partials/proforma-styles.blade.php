@@ -9,10 +9,5 @@
         .gap-8 { margin-top: 6pt; }
         .gap-16 { margin-top: 12pt; }
         .gap-24 { margin-top: 14pt; }
-        @if ($guestDocument ?? false)
-            {{-- The guest's copy tints its totals, so every row of the block takes the same sides. --}}
-            .totals .total td, .totals .total td:last-child { padding: 3pt 4pt 1pt; }
-            .totals td, .totals td:last-child { padding-left: 4pt; padding-right: 4pt; }
-        @endif
     </style>
 @endpush

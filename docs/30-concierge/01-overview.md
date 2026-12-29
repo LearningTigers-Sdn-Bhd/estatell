@@ -188,7 +188,7 @@ Public from the hub and, with more in it, from the stay link. The owner keeps th
 
 ## Documents and refund requests
 
-- **Documents** are PDFs made on demand by the builders staff use (`BookingSummary`, `PaymentReceipt`, `FolioInvoice`), and nothing is stored. A guest gets the booking summary, a receipt for each payment on the stay's own folios, and the final invoice once the folio is closed. A guest never reaches another stay's receipt. They open while the stay is checked in or checked out.
+- **Documents** are PDFs made on demand by the builders staff use (`BookingSummary`, `PaymentReceipt`, `FolioInvoice`), and nothing is stored. They look the same as the staff copies, with no concierge colours (decided 2026-12-29). A guest gets the booking summary, a receipt for each payment on the stay's own folios, and the final invoice once the folio is closed. A guest never reaches another stay's receipt. They open while the stay is checked in or checked out.
 - **A refund request** is a [guest request](../25-guest-requests/01-guest-requests.md) of the type Refund with the source Concierge. The owner turns the switch on in Settings, Concierge. A guest can send it only after check-out, and only one at a time; staff answer it in the Requests list. Nothing is refunded automatically.
 
 ## E-invoice request
