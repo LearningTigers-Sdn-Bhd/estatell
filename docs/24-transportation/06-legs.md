@@ -129,6 +129,7 @@ In · Arrival Mon 12 Oct                  Out · Departure Thu 15 Oct
 - The heading names the stay date the direction belongs to (Arrival or Departure). The portal has no dates (`stayDates` left out), so it shows only In and Out.
 - Both panels show Boat then Transfer. Saving still sets the legs in travel order (In: road then boat; Out: boat then road). A mode the property does not use has no row. On a phone the panels stack, In first.
 - Seats are counted for the form's dates. A scheduled boat fills and locks the Stay time. On the staff form a line under the pick says so ("Sets the arrival time to 09:45."), because the Stay row is far above. Pick-up starts at the arrival time less the route's drive (In) or the departure time (Out). A Private transfer with several rooms says it is charged per room.
+- On the staff form Transfer is type-to-search (`searchable`). The portal keeps a plain select.
 - A charter shows **Route** when the property has more than one boat route, with the route's charter price under it. With one boat route the price shows under the Boat select. Without a picked route the server takes the one that serves the direction, else refuses with "Pick an available route."
 - On the staff form a charter or own boat takes the Stay row time (In: arrival, Out: departure), so it has no Time field of its own.
 - Day use hides the block: it takes no boat legs, and road legs are refused there too.

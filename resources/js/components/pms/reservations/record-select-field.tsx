@@ -1,10 +1,10 @@
-import { EnumSelect } from '@/components/pms/enum-select';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 
 type NamedRecord = { id: number; name: string };
 
 /**
- * An optional pick of one named record of the booking, with None to clear it: the Sales person and Market segment
+ * An optional, searchable pick of one named record of the booking, None while empty: the Sales person and Market segment
  * fields of the booking form and of their Change Dialogs. The list holds the records that can be picked now; the one
  * the booking has (`current`) is kept in it when it can no longer be picked, so the pick still shows.
  */
@@ -34,16 +34,16 @@ export function RecordSelectField({
     return (
         <Field data-invalid={!!error}>
             <FieldLabel htmlFor={id}>{label}</FieldLabel>
-            <EnumSelect
+            <SearchableSelect
                 id={id}
                 options={options.map((record) => ({
                     value: String(record.id),
                     label: record.name,
                 }))}
-                allLabel="None"
+                placeholder="None"
                 value={value}
                 onValueChange={onValueChange}
-                aria-invalid={!!error}
+                invalid={!!error}
             />
             <FieldError>{error}</FieldError>
         </Field>

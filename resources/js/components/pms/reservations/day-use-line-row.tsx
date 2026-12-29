@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { EnumSelect } from '@/components/pms/enum-select';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import { BookingQuoteCell } from '@/components/pms/booking-quote-cell';
 import { BookingUnitPicker } from '@/components/pms/reservations/booking-unit-picker';
 import {
@@ -170,7 +171,7 @@ export function DayUseLineRow({
                 >
                     Room type
                 </FieldLabel>
-                <EnumSelect
+                <SearchableSelect
                     id={`line-${index}-room_type_id`}
                     placeholder="Select room type"
                     options={roomTypes.map((type) => ({
@@ -195,7 +196,8 @@ export function DayUseLineRow({
                             child_ages: [],
                         });
                     }}
-                    aria-invalid={!!error('room_type_id')}
+                    invalid={!!error('room_type_id')}
+                    clearable={false}
                 />
                 <FieldError>{error('room_type_id')}</FieldError>
             </Field>
@@ -206,7 +208,7 @@ export function DayUseLineRow({
                 >
                     Rate plan
                 </FieldLabel>
-                <EnumSelect
+                <SearchableSelect
                     id={`line-${index}-rate_plan_id`}
                     placeholder="Select plan"
                     options={dayUsePlanOptions(plans, roomType)}
@@ -220,7 +222,8 @@ export function DayUseLineRow({
                         });
                     }}
                     disabled={line.room_type_id === ''}
-                    aria-invalid={!!error('rate_plan_id')}
+                    invalid={!!error('rate_plan_id')}
+                    clearable={false}
                 />
                 {note && entered && (
                     <p className="text-xs text-muted-foreground">{note}</p>
@@ -280,6 +283,7 @@ export function DayUseLineRow({
                     Room
                 </FieldLabel>
                 <BookingUnitPicker
+                    searchable
                     id={`line-${index}-room_id`}
                     label="Room"
                     roomTypeId={line.room_type_id}

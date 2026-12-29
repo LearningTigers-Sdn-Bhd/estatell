@@ -32,7 +32,7 @@ reservations  + sales_person_id (FK users, null on delete, nullable)
 | `CreateReservation`                                         | Refuses `sales_person_not_available` and saves it. Logged on `reservation.created`.                                                                                                         |
 | `UpdateReservationSalesPerson` (Action)                     | Set or clear. Same person is not a change. Logs `reservation.sales_person_updated` with old and new ids. The Activity logs tab reads "Sales person: Jane → Mia" (`ReservationActivityLog`). |
 | `PUT /p/{property}/reservations/{reservation}/sales-person` | `reservations.sales-person.update`.                                                                                                                                                         |
-| `RecordSelectField`, `ChangeSalesPersonDialog`              | The picker (None clears) and the Dialog. The Dialog loads the list when it opens (`salesPeople` optional prop).                                                                             |
+| `RecordSelectField`, `ChangeSalesPersonDialog`              | The type-to-search picker (its clear button sets None) and the Dialog. The Dialog loads the list when it opens (`salesPeople` optional prop).                                               |
 
 ## Where it shows
 

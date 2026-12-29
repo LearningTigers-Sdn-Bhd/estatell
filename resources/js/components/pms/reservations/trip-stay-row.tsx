@@ -1,7 +1,7 @@
 import { Trash2, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
 import { DateText } from '@/components/pms/date-text';
-import { EnumSelect } from '@/components/pms/enum-select';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import { MoneyText } from '@/components/pms/money-text';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -109,7 +109,7 @@ export function StayRow({
             <TableCell className="align-top">
                 <div className="flex flex-col gap-1">
                     {isStay ? (
-                        <EnumSelect
+                        <SearchableSelect
                             aria-label={`Stay ${position + 1} lodge`}
                             className="w-48"
                             options={lodges.map((item) => ({
@@ -123,6 +123,7 @@ export function StayRow({
                                     rate_plan_id: '',
                                 })
                             }
+                            clearable={false}
                         />
                     ) : (
                         <span className="pt-1.5 font-medium">{leg.name}</span>
@@ -199,7 +200,7 @@ export function StayRow({
             </TableCell>
             <TableCell className="align-top">
                 {isStay ? (
-                    <EnumSelect
+                    <SearchableSelect
                         aria-label={`${leg.name} rate plan`}
                         className="w-56"
                         options={plans.map((item) => ({
@@ -210,6 +211,7 @@ export function StayRow({
                         onValueChange={(value) =>
                             onStayChange({ rate_plan_id: value })
                         }
+                        clearable={false}
                     />
                 ) : (
                     <span className="block pt-1.5 text-sm text-muted-foreground">
@@ -220,7 +222,7 @@ export function StayRow({
             <TableCell className="align-top">
                 {leg.property_id ? (
                     <div className="flex flex-col gap-1">
-                        <EnumSelect
+                        <SearchableSelect
                             aria-label={`${leg.name} room type`}
                             className="w-64"
                             options={roomTypes.map((roomType) => ({
@@ -231,6 +233,7 @@ export function StayRow({
                             onValueChange={(value) =>
                                 onChange({ room_type_id: value })
                             }
+                            clearable={false}
                         />
                         {isStay &&
                             (quote?.loading ? (

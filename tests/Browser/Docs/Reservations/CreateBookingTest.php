@@ -20,9 +20,9 @@ test('new booking form with a priced line', function () {
     $page = $this->open(route('reservations.new', $this->property))
         ->click('Pick a date')
         ->click('[role="dialog"] button:text-is("16")')
-        ->click('Select room type')
+        ->click('#line-0-room_type_id')
         ->click('Garden Room')
-        ->click('Select rate plan')
+        ->click('#line-0-rate_plan_id')
         ->click('Bed & Breakfast')
         ->waitForText('MYR 480.00');
 

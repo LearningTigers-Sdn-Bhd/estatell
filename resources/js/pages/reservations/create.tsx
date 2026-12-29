@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { EnumSelect } from '@/components/pms/enum-select';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import type { EnumOption } from '@/components/pms/enum-select';
 import { sourceSelectOptions } from '@/components/pms/reservations/booking-source-options';
 import { FormActions } from '@/components/pms/form-actions';
@@ -1618,7 +1619,7 @@ export default function ReservationCreate({
                                             <FieldLabel htmlFor="booking-source">
                                                 Source
                                             </FieldLabel>
-                                            <EnumSelect
+                                            <SearchableSelect
                                                 id="booking-source"
                                                 options={sourceSelectOptions(
                                                     sources,
@@ -1631,9 +1632,10 @@ export default function ReservationCreate({
                                                     )
                                                 }
                                                 disabled={sources.length === 1}
-                                                aria-invalid={
+                                                invalid={
                                                     !!errors.booking_source_id
                                                 }
+                                                clearable={false}
                                             />
                                             <FieldError>
                                                 {errors.booking_source_id}
@@ -2248,6 +2250,7 @@ export default function ReservationCreate({
                                                 }}
                                                 bookingSeats={party}
                                                 rooms={units}
+                                                searchable
                                                 errors={errors}
                                             />
                                         </Section>

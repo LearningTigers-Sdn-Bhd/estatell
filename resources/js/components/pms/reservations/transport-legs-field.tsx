@@ -1,5 +1,6 @@
 import { Bus, Plus, Ship, X } from 'lucide-react';
 import { EnumSelect } from '@/components/pms/enum-select';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import {
     boatOptions,
     choiceOf,
@@ -73,6 +74,8 @@ type Props = {
     rooms?: number;
     /** Staff may add parts to a transfer ("Add next part"). The portal leaves it out: agents do not add parts. */
     allowsParts?: boolean;
+    /** Type to search the transfer routes: the staff form. */
+    searchable?: boolean;
     errors: Record<string, string | undefined>;
 };
 
@@ -107,6 +110,7 @@ export function TransportLegsField({
     bookingSeats = 0,
     rooms = 0,
     allowsParts = false,
+    searchable = false,
     errors,
 }: Props) {
     const roadRoutes = routes.filter((route) => route.mode === 'road');
@@ -197,6 +201,7 @@ export function TransportLegsField({
                                         stayTime={stayTimes?.[direction] ?? ''}
                                         rooms={rooms}
                                         allowsParts={allowsParts}
+                                        searchable={searchable}
                                         errors={errors}
                                     />
                                 ),
@@ -396,6 +401,7 @@ function RoadLeg({
     currency,
     stayTime,
     rooms,
+    searchable,
     errors,
     errorKey,
     label,
@@ -409,6 +415,7 @@ function RoadLeg({
     currency: App.Data.Property.CurrencyData | null;
     stayTime: string;
     rooms: number;
+    searchable: boolean;
     errors: Record<string, string | undefined>;
     /** The request key of a part (`legs.road.in_parts.0`); part 1 is `legs.road.{direction}`. */
     errorKey?: string;
@@ -424,6 +431,7 @@ function RoadLeg({
             : (errors[key] ??
               errors[`${key}.charge_type`] ??
               errors[`${key}.transport_route_id`]);
+    const options = transferOptions(routes, currency);
     const isPrivate = value.value.endsWith(':private');
 
     function pick(next: string) {
@@ -451,14 +459,25 @@ function RoadLeg({
     return (
         <LegRow htmlFor={id} mode="road" label={label}>
             <Field data-invalid={!!error}>
-                <EnumSelect
-                    id={id}
-                    aria-label={label ?? 'Transfer'}
-                    options={transferOptions(routes, currency)}
-                    value={value.value}
-                    onValueChange={pick}
-                    aria-invalid={!!error}
-                />
+                {searchable ? (
+                    <SearchableSelect
+                        id={id}
+                        aria-label={label ?? 'Transfer'}
+                        options={options}
+                        value={value.value}
+                        onValueChange={pick}
+                        invalid={!!error}
+                    />
+                ) : (
+                    <EnumSelect
+                        id={id}
+                        aria-label={label ?? 'Transfer'}
+                        options={options}
+                        value={value.value}
+                        onValueChange={pick}
+                        aria-invalid={!!error}
+                    />
+                )}
                 {value.value !== '' && rooms > 1 && (
                     <FieldDescription>
                         {isPrivate
@@ -544,6 +563,7 @@ function RoadLegWithParts({
     stayTime,
     rooms,
     allowsParts,
+    searchable,
     errors,
 }: {
     id: string;
@@ -555,6 +575,7 @@ function RoadLegWithParts({
     stayTime: string;
     rooms: number;
     allowsParts: boolean;
+    searchable: boolean;
     errors: Record<string, string | undefined>;
 }) {
     const parts = legs.roadParts?.[direction] ?? [];
@@ -590,6 +611,7 @@ function RoadLegWithParts({
                 currency={currency}
                 stayTime={stayTime}
                 rooms={rooms}
+                searchable={searchable}
                 errors={errors}
                 label={parts.length > 0 ? 'Part 1' : undefined}
                 extra={
@@ -631,6 +653,7 @@ function RoadLegWithParts({
                             currency={currency}
                             stayTime=""
                             rooms={0}
+                            searchable={searchable}
                             errors={errors}
                             errorKey={key}
                             label={`Part ${index + 2}`}
