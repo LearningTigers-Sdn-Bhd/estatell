@@ -58,7 +58,7 @@ class SetGuestDetails
 
             app(TriggerWebhook::class)(WebhookEvent::GuestUpdated, $guest->property_id, Guest::class, $guest->id);
 
-            ($this->syncLinkedGuests)($actor, $guest, $changed);
+            ($this->syncLinkedGuests)($actor, $guest, $changed, $keepExisting);
 
             return true;
         });

@@ -120,6 +120,17 @@ test('details from a reader or the guest, and a tax number and ID from an e-invo
         ->and($linked->documents()->sole()->number)->toBe('C01X00T47');
 });
 
+test('a reader that fills blanks does not replace a detail the linked guest has', function () {
+    $setup = linkedGuestsSetup(['nationality_code' => null, 'email' => null]);
+    $setup['linked']->forceFill(['nationality_code' => 'AT'])->save();
+
+    app(SetGuestDetails::class)($setup['guest'], ['nationality_code' => 'DE', 'email' => 'anna@example.com'], keepExisting: true);
+
+    expect($setup['guest']->fresh()->nationality_code)->toBe('DE')
+        ->and($setup['linked']->fresh()->nationality_code)->toBe('AT')
+        ->and($setup['linked']->fresh()->email)->toBe('anna@example.com');
+});
+
 test('a new ID document is copied without its scan, and a later one of the type updates it', function () {
     Storage::fake('local', ['serve' => true]);
     $setup = linkedGuestsSetup();

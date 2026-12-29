@@ -28,8 +28,9 @@ class SyncLinkedGuests
      * `LinkedGuests::lock()`. See docs/11-guests/06-shared-profiles.md#syncing.
      *
      * @param  list<string>  $changed  The attributes that the edit changed.
+     * @param  bool  $keepExisting  Fill blanks only: a detail that a linked guest already has is not replaced.
      */
-    public function __invoke(?User $actor, Guest $guest, array $changed): void
+    public function __invoke(?User $actor, Guest $guest, array $changed, bool $keepExisting = false): void
     {
         $fields = array_values(array_filter(
             array_intersect(self::FIELDS, $changed),
@@ -42,7 +43,9 @@ class SyncLinkedGuests
 
         foreach ($this->linkedGuests->of($guest) as $linked) {
             foreach ($fields as $field) {
-                $linked->setAttribute($field, $guest->getAttribute($field));
+                if (! $keepExisting || blank($linked->getAttribute($field))) {
+                    $linked->setAttribute($field, $guest->getAttribute($field));
+                }
             }
 
             $copied = array_keys($linked->getDirty());

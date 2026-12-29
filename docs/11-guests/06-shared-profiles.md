@@ -64,6 +64,7 @@ guests           + shared_key (uuid, null)
 - The sync runs in the Actions that write a profile: `UpdateGuest`, `SetGuestDetails`, `SetGuestTaxDetails`, `AddIdentityDocument` and `UpdateIdentityDocument`. Every way of editing goes through them: guest page, reservation, check-in, registration card, portal, kiosk, concierge and e-invoice.
 - `SyncLinkedGuests` copies the profile and `SyncLinkedIdentityDocuments` the ID documents. `LinkedGuests` finds and locks the linked guests.
 - Only the fields that changed are written, in the same transaction. The latest edit wins. A field that staff clear is cleared on the linked guests too, except the nationality.
+- The kiosk and the concierge page fill blanks only when they read an ID. The same holds for the linked guests: a detail they already have is not replaced.
 - **A cleared nationality is not copied.** With a tax for foreign guests only, the night audit refuses a room charge while the guest has no nationality, so one property could stop the charges of another.
 - **A changed nationality does not touch posted charges.** Charges posted later use the new one. Staff at the other property correct a posted tax with [Recalculate tax](../13-folio/08-manual-folio.md).
 - An ID document updates the linked guest's document that had the same number, else the oldest one of the same type, else it adds one. Removing a document removes it at that property only.
