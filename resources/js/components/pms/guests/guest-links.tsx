@@ -68,6 +68,7 @@ export function GuestLinks({
                                 </div>
                                 <LinkGuestDialog
                                     guest={guest}
+                                    linkedProperties={linkedProperties}
                                     suggestion={suggestion}
                                 />
                             </li>

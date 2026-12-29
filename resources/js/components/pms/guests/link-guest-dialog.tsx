@@ -16,22 +16,29 @@ import { FieldLegend, FieldSet } from '@/components/ui/field';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Spinner } from '@/components/ui/spinner';
+import { joinNames } from '@/lib/join-names';
 import { store } from '@/routes/guests/link';
 
 /**
- * Links the guest with the same person's guest at another property. Where the two differ, staff choose which value both
- * properties keep; this property's value is chosen at first.
+ * Links the guest with the same person's guest at another property. Where the two differ, staff choose which value stays;
+ * this property's value is chosen at first. Every property that either guest is linked with changes too, so all are named.
  */
 export function LinkGuestDialog({
     guest,
+    linkedProperties,
     suggestion,
 }: {
     guest: App.Data.Guests.GuestData;
+    /** The other properties this guest is already linked with. */
+    linkedProperties: string[];
     suggestion: App.Data.Guests.GuestLinkSuggestionData;
 }) {
     const [open, setOpen] = useState(false);
     const { property } = usePage().props;
     const { differences } = suggestion;
+    const here = [property?.name ?? 'This property', ...linkedProperties];
+    const there = [suggestion.propertyName, ...suggestion.linkedProperties];
+    const everywhere = joinNames([...here, ...there]);
 
     return (
         <Dialog open={open} onOpenChange={setOpen}>
@@ -46,9 +53,9 @@ export function LinkGuestDialog({
                     </DialogTitle>
                     <DialogDescription>
                         Link them only if they are the same person. Later
-                        changes are saved at both properties. Empty details are
-                        filled from the other property, and each gets the ID
-                        numbers it does not have.
+                        changes are saved at {everywhere}. Empty details are
+                        filled in, and each property gets the ID numbers it does
+                        not have.
                     </DialogDescription>
                 </DialogHeader>
                 <Form
@@ -67,9 +74,9 @@ export function LinkGuestDialog({
                             {differences.length > 0 && (
                                 <div className="relative flex max-h-[50vh] flex-col gap-4 overflow-y-auto">
                                     <p className="text-sm">
-                                        Choose what both properties keep. The
-                                        other value is replaced, and Unlink does
-                                        not bring it back.
+                                        Choose what {everywhere} keep. The other
+                                        value is replaced, and Unlink does not
+                                        bring it back.
                                     </p>
                                     {differences.map((difference) => (
                                         <FieldSet
@@ -90,12 +97,12 @@ export function LinkGuestDialog({
                                                         [
                                                             'here',
                                                             difference.here,
-                                                            property?.name,
+                                                            joinNames(here),
                                                         ],
                                                         [
                                                             'there',
                                                             difference.there,
-                                                            suggestion.propertyName,
+                                                            joinNames(there),
                                                         ],
                                                     ] as const
                                                 ).map(([value, text, name]) => {

@@ -132,7 +132,7 @@ class GuestMatcher
         }
 
         $matches = $this->match(
-            $this->groupGuests->query($guest->property),
+            $this->groupGuests->query($guest->property)->with(LinkedGuests::RELATIONS),
             $guest->property,
             $guest->full_name,
             $guest->email,

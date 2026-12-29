@@ -63,9 +63,9 @@ guests           + shared_key (uuid, null)
 The top of the guest page's Details tab shows **Same guest at other properties**: the name, the property, the reasons and **Link**. It shows nothing when there is no match. `GuestMatcher::atOtherProperties` finds them, at most 10.
 
 - Only a strong reason counts: same phone, email or ID number, or the same name and date of birth.
-- **Link** opens a window. For each detail that differs, staff choose which property's value both keep. This property's value is chosen at first. The address is one choice, so two addresses are never mixed. The replaced value is lost.
+- **Link** opens a window. For each detail that differs, staff choose which property's value stays. This property's value is chosen at first. The address is one choice, so two addresses are never mixed. The replaced value is lost.
 - A detail that only one guest has is copied to the other. Each gets the ID documents it does not have, without scans. Notes, tags, VIP and blacklist stay.
-- If either guest is already linked to other properties, everyone ends up in one link.
+- If either guest is already linked to other properties, everyone ends up in one link. The window names every property that changes.
 - `LinkGuests` refuses and writes nothing when a guest is merged or archived, the properties do not share guests, a differing detail has no choice, or the link would hold two guests of one property. Staff merge those two first. Such a guest is not suggested.
 - A linked guest shows "Linked with {others}" and **Unlink** in the same place. `UnlinkGuest` takes only this property's guest out. Every property keeps its details, and values that linking replaced do not come back. Unlink also works with sharing off.
 - Each guest gets a `guest.linked` activity entry. The unlinked guest gets `guest.unlinked`. Changed details are logged as in [Syncing](#syncing).

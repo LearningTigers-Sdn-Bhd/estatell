@@ -142,6 +142,11 @@ test('linking joins the guests that each one was linked to', function () {
     $danum = Property::factory()->create(['property_group_id' => $setup['sepilok']->property_group_id]);
     $third = app(BringGuestToProperty::class)($setup['manager'], $setup['there'], $danum);
 
+    $this->actingAs($setup['frontDesk'])
+        ->get(route('guests.show', [$setup['sepilok']->code, $setup['here']]))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('linkSuggestions', fn ($suggestions): bool => $suggestions->firstWhere('id', $setup['there']->id)['linkedProperties'] === [$danum->name]));
+
     expect(app(LinkGuests::class)($setup['manager'], $setup['here'], $setup['there']->id, []))->toBeTrue()
         ->and($third->refresh()->shared_key)->toBe($setup['here']->refresh()->shared_key)
         ->and($setup['there']->refresh()->shared_key)->toBe($third->shared_key);

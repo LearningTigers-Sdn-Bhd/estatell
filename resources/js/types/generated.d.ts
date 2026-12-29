@@ -3262,6 +3262,7 @@ export type GuestLinkSuggestionData = {
 id: number,
 fullName: string,
 propertyName: string,
+linkedProperties: string[],
 reasons: string[],
 differences: App.Data.Guests.GuestDifferenceData[],
 };
