@@ -35,6 +35,7 @@ guest_tag      guest_id, tag_id
 `CreateGuest`, `UpdateGuest`, `SetVip`, `BlacklistGuest`, `UnblacklistGuest`, `AddGuestNote`, `SyncGuestTags`, `SetGuestTaxDetails`.
 
 - Tags are saved with the guest as names. A name that matches an existing tag of the property, ignoring case, reuses it. Any other name creates a tag.
+- A save with no tag field, such as signing a registration card or a booking that updates the profile, leaves the tags alone.
 - Create, update, VIP, blacklist and unblacklist are written to the activity log. The update log lists the changed field names, not their values.
 - `BlacklistGuest` needs a reason. Blacklisting a guest who is already blacklisted, unblacklisting one who is not, and editing a merged or anonymized guest return `false`. The controller shows an error toast.
 - `UnblacklistGuest` clears both `blacklisted_at` and `blacklist_reason`.

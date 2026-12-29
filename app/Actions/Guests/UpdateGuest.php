@@ -20,9 +20,9 @@ class UpdateGuest
      * or anonymized, because those profiles are closed.
      *
      * @param  array<string, mixed>  $attributes  Validated profile fields.
-     * @param  list<string>  $tagNames
+     * @param  list<string>|null  $tagNames  The tags to keep, replacing the guest's tags. Null leaves the tags alone.
      */
-    public function __invoke(?User $actor, Guest $guest, array $attributes, array $tagNames = [], ?IdentityDocumentInputData $identity = null, ?UploadedFile $identityPhoto = null, ?int $identityDocumentId = null): bool
+    public function __invoke(?User $actor, Guest $guest, array $attributes, ?array $tagNames = null, ?IdentityDocumentInputData $identity = null, ?UploadedFile $identityPhoto = null, ?int $identityDocumentId = null): bool
     {
         return DB::transaction(function () use ($actor, $guest, $attributes, $tagNames, $identity, $identityPhoto, $identityDocumentId): bool {
             $guest = Guest::query()->lockForUpdate()->findOrFail($guest->id);
@@ -36,7 +36,9 @@ class UpdateGuest
             $guest->name_key = $this->guestName->key($guest->full_name);
             $guest->save();
 
-            ($this->syncGuestTags)($guest, $tagNames);
+            if ($tagNames !== null) {
+                ($this->syncGuestTags)($guest, $tagNames);
+            }
 
             if ($identity !== null) {
                 $document = $identityDocumentId !== null

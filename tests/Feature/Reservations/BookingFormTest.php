@@ -17,6 +17,7 @@ use App\Models\Rate;
 use App\Models\RatePlan;
 use App\Models\Reservation;
 use App\Models\Room;
+use App\Models\Tag;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
@@ -356,6 +357,18 @@ test('a picked guest with no nationality books once the profile update adds one'
 
     expect(Reservation::query()->count())->toBe(1)
         ->and($guest->fresh()->nationality_code)->toBe('SG');
+});
+
+test('a booking that updates the profile of a picked guest keeps their tags', function () {
+    $setup = bookingSetup();
+    $setup['guest']->tags()->attach(Tag::factory()->for($setup['property'])->create(['name' => 'Corporate']));
+
+    $this->actingAs($setup['user'])
+        ->post(bookingFormUrl($setup, 'reservations.store'), bookingBody($setup, ['guests' => [['guest_id' => $setup['guest']->id, 'update_profile' => true, 'full_name' => 'Tan Wei Ming', 'nationality_code' => 'MY', 'stays_in' => 0]]]))
+        ->assertSessionHasNoErrors();
+
+    expect($setup['guest']->refresh()->full_name)->toBe('Tan Wei Ming')
+        ->and($setup['guest']->tags()->pluck('name')->all())->toBe(['Corporate']);
 });
 
 test('staff without guests.manage see the missing nationality on the guest name', function () {
