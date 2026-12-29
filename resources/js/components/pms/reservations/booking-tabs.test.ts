@@ -20,6 +20,13 @@ test('each error goes to the tab it is shown on', () => {
     });
 });
 
+test('a transport leg error is for Rooms & guests', () => {
+    expect(firstErrorTab(errorTabs({ 'legs.boat.in': 'x' }))).toBe('rooms');
+    expect(
+        firstErrorTab(errorTabs({ 'legs.road.in_parts.0': 'x', notes: 'x' })),
+    ).toBe('rooms');
+});
+
 test('errors outside the tabs do not mark one', () => {
     const tabs = errorTabs({
         arrival_date: 'x',

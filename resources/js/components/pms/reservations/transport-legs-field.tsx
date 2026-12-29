@@ -148,6 +148,7 @@ export function TransportLegsField({
                                     <BoatLeg
                                         key={mode}
                                         id={`${id}-boat-${direction}`}
+                                        direction={direction}
                                         value={legs.boat[direction]}
                                         onChange={(choice) =>
                                             onChange({
@@ -237,11 +238,12 @@ function LegRow({
 
 /**
  * A Boat pick: a departure with its seats, Charter or Own boat. A scheduled boat sets and locks the Stay row time
- * (the form does that). A charter picks its route when the property has more than one boat route; a charter or own boat
+ * (the form does that), and a line under the pick says so, because the Stay row is far above. A charter picks its route when the property has more than one boat route; a charter or own boat
  * takes a note. A full boat shows a warning, and the form can still be saved.
  */
 function BoatLeg({
     id,
+    direction,
     value,
     onChange,
     departures,
@@ -255,6 +257,7 @@ function BoatLeg({
     asksTime,
 }: {
     id: string;
+    direction: LegDirection;
     value: BoatLegChoice;
     onChange: (choice: BoatLegChoice) => void;
     departures: TransportDeparture[];
@@ -306,6 +309,12 @@ function BoatLeg({
                     }
                     aria-invalid={!!error}
                 />
+                {picked !== undefined && !asksTime && (
+                    <FieldDescription>
+                        Sets the {DATE_LABEL[direction].toLowerCase()} time to{' '}
+                        {picked.propertyTime}.
+                    </FieldDescription>
+                )}
                 {warning !== null && (
                     <FieldDescription className="text-warning">
                         {warning}
