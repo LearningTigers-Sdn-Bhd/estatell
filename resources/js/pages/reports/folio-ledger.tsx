@@ -22,6 +22,7 @@ type Props = {
     from: string;
     to: string;
     maxRangeDays: number | null;
+    search: string;
     currency: App.Data.Property.CurrencyData | null;
     code: string | null;
     codeOptions: EnumOption[];
@@ -48,6 +49,7 @@ export default function FolioLedgerReport(props: Props) {
         <ReportScreen
             {...props}
             report="folio-ledger"
+            searchPlaceholder="Folio or booking no., or guest name"
             title="Folio ledger"
             description="Every folio line posted in the dates you pick, of any kind. Payments and reversals are negative."
             emptyIcon={Receipt}

@@ -31,6 +31,7 @@ type Props = {
     refundsOnly: boolean;
     dateBasis: App.Enums.PaymentDateBasis;
     dateBasisOptions: EnumOption[];
+    search: string;
     currency: App.Data.Property.CurrencyData | null;
 };
 
@@ -72,6 +73,7 @@ export default function PaymentsReport(props: Props) {
         <ReportScreen
             {...props}
             report="payments"
+            searchPlaceholder="Receipt, invoice, folio or booking no."
             title="Payments"
             description="Payments and refunds by posting date, or by the day the money came in, with city ledger payments. Only completed payments count in the totals; refunds are negative. Group by method or by staff for a cash-up."
             emptyIcon={CreditCard}

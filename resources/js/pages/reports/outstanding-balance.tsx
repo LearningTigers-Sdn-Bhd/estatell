@@ -24,6 +24,7 @@ type Props = {
     from: string;
     to: string;
     maxRangeDays: number | null;
+    search: string;
     currency: App.Data.Property.CurrencyData | null;
 };
 
@@ -60,6 +61,7 @@ export default function OutstandingBalanceReport(props: Props) {
         <ReportScreen
             {...props}
             report="outstanding-balance"
+            searchPlaceholder="Folio or booking no., or payer"
             title="Outstanding balance"
             description="The folios that owe money on the date you pick, from the ledger up to that date. Status is today's status."
             emptyIcon={Wallet}

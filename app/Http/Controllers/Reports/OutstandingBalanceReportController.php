@@ -49,6 +49,7 @@ class OutstandingBalanceReportController extends Controller
             'from' => $filters->from,
             'to' => $filters->to,
             'maxRangeDays' => $key->maxRangeDays(),
+            'search' => $filters->search ?? '',
             'currency' => CurrencyData::forProperty($property),
         ]);
     }

@@ -17,6 +17,7 @@ use App\Http\Controllers\Reports\HistoryForecastReportController;
 use App\Http\Controllers\Reports\HousekeepingReportController;
 use App\Http\Controllers\Reports\HouseStatusReportController;
 use App\Http\Controllers\Reports\InHouseReportController;
+use App\Http\Controllers\Reports\InvoiceSummaryReportController;
 use App\Http\Controllers\Reports\MealCountsReportController;
 use App\Http\Controllers\Reports\NightAuditHistoryReportController;
 use App\Http\Controllers\Reports\NightAuditPacketController;
@@ -55,6 +56,7 @@ Route::prefix('reports')->name('reports.')->middleware(['can:'.PermissionEnum::R
     Route::get('facility-bookings', FacilityBookingsReportController::class)->name('facility-bookings');
     Route::get('outstanding-balance', OutstandingBalanceReportController::class)->name('outstanding-balance');
     Route::get('deposit-liability', DepositLiabilityReportController::class)->name('deposit-liability');
+    Route::get('invoice-summary', InvoiceSummaryReportController::class)->name('invoice-summary');
     Route::get('non-national-guests', NonNationalGuestsReportController::class)->name('non-national-guests');
     Route::get('police-report', PoliceReportController::class)->name('police-report');
     Route::get('housekeeping', [HousekeepingReportController::class, 'show'])->name('housekeeping');

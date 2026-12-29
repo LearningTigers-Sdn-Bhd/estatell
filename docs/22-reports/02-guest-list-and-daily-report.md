@@ -194,8 +194,8 @@ The chain walk stops after 4 steps, and a line is never dropped. Owners outside 
 **Filters.**
 
 - `bucket` (`accommodation`, `day-use`, `fees`, `extras`, `adjustments`; none for all): a Select in the toolbar. It filters the rows and the totals.
-- `search`: the booking number or the Guest / payer name, a case-insensitive substring match on the server after the rows are built (31 days keeps them few), at most 100 characters, so it covers every page and `%` or `_` match literally. `bucket` is also applied after the owners are found.
-- Both are typed on `ReportFilters` (`?ChargeBucket $bucket`, `?string $search`) behind `ReportKey::hasChargeFilters()`, stay in the URL, the exports and the layout preview, and clear the row selection when they change.
+- `search`: the booking number, the Guest / payer name or the folio number, a case-insensitive substring match on the server after the rows are built (31 days keeps them few), at most 100 characters, so it covers every page and `%` or `_` match literally. It is the shared [report search](01-core-reports.md#built-report-search), which Cashier activity also takes. `bucket` is also applied after the owners are found.
+- Both are typed on `ReportFilters` (`?ChargeBucket $bucket`, `?string $search`), behind `ReportKey::hasChargeFilters()` and `ReportKey::hasSearch()`, stay in the URL, the exports and the layout preview, and clear the row selection when they change.
 
 **Dates.** The tab takes 31 days at most. A Charges tab link built from a longer Revenue range keeps `to` and moves `from` to 30 days before it (`ReportFilters::clampedFrom()`, used by the tab link and the drill-down).
 

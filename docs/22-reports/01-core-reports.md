@@ -23,6 +23,7 @@ The reports a small property needs daily and monthly, with a shared frame: a dat
 | Night audit history           | `NightAuditHistory`  | `night_audits`, `daily_statistics`                                               | Range    | Landscape           | 366 days      |
 | Outstanding balance           | `OutstandingBalance` | `FolioBalancesOnDate` (the folio balance on the date)                            | One date | Landscape           | –             |
 | Deposit liability             | `DepositLiability`   | `FolioBalancesOnDate` (every credit balance)                                     | One date | Landscape           | –             |
+| Invoice summary               | `InvoiceSummary`     | Closed folios and trips with an invoice number, and their `folio_lines`          | Range    | Landscape           | 366 days      |
 | Non-national guests           | `NonNationalGuests`  | foreign units that stayed, and their tourism tax lines                           | Range    | Landscape           | 31 days       |
 | Police report                 | `PoliceReport`       | every guest of a unit that stayed (`unit_guests`)                                | Range    | Landscape           | 31 days       |
 | Boat manifest                 | `BoatManifest`       | `unit_transport_legs` (only with the Boats feature)                              | One date | Landscape           | –             |
@@ -216,6 +217,43 @@ Client request, 2026-12-09. The Occupancy page has two tabs (`TabbedReport::Occu
 - **Filter `refunds`.** `?refunds=1` shows only the refund rows (folio `payments` with `refund_of_id`) and leaves out city ledger rows. A checkbox "Refunds only" in the toolbar sets it. It travels like `staff`. Changing `staff`, `refunds`, `group` or the dates clears the row selection.
 - **Column `refund_of`** ("Original receipt", hidden by default): the receipt number of the refunded payment, empty for any other row. The `refundOf` relation is eager-loaded, so there is no N+1.
 - **No shift time window.** A cash-up is by business date and staff member only.
+
+### Built: Report search
+
+A search box in the toolbar of the reports whose rows carry a document number (added 2026-12-28). Staff type part of a number or a name, and the report keeps the matching rows.
+
+| Report                                       | The search looks in                                                                             |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Payments and Daily report › Cashier activity | Receipt no., Invoice no., Folio no., reservation or company, guest, reference, original receipt |
+| Folio ledger                                 | Folio no., reservation, guest / payer                                                           |
+| Outstanding balance and Deposit liability    | Folio no., reservation, payer                                                                   |
+| Daily report › Charges                       | Booking no., guest / payer, folio no.                                                           |
+| Invoice summary                              | Invoice no., folio no., reservation, bill to                                                    |
+
+- `ReportKey::hasSearch()` lists these reports. `ReportFiltersRequest` takes `search` (at most 100 characters, trimmed; empty is no search) for them and other reports ignore it. It is `ReportFilters::$search`.
+- Each row class implements `SearchableReportRow::searchTexts()`, and the report's `rows()` runs `ReportSearch::filter()` on the built rows: a case-insensitive substring match, so `%` and `_` match literally. Because it runs in `rows()`, it narrows every page, the total row, the summary under the table (Payments by method and by staff) and the exports.
+- The page sends `search` (`''` when empty). `ReportScreen` shows the box when the prop is set, debounced like other `FilterBar` searches. It stays in the URL, the exports and the layout preview, and changing it clears the row selection.
+- Grouped reports (Revenue, Tax, Daily report › Revenue) have no search: their rows are dates or codes, not documents.
+
+### Built: Invoice summary
+
+One row per invoice the property issued in the dates, for "which invoices did we issue, and for how much?" (added 2026-12-29). Before it, only company invoices (Finance › City ledger › Invoices) and LHDN submissions (Finance › E-invoices) were listed.
+
+- **Invoice summary** (`date` is the default sort, 366 days, Landscape, Finance, icon `file-text`, `reports.view`). Page: `GET /p/{code}/reports/invoice-summary` (`reports.invoice-summary`).
+- **Sources.** `InvoiceSummaryReport` merges the rows of each `IssuedInvoiceSource`. A new kind of invoice is a new source.
+
+| Source               | `InvoiceKind` | Listed when                                                                           | Date          | Row key       |
+| -------------------- | ------------- | ------------------------------------------------------------------------------------- | ------------- | ------------- |
+| `FolioInvoiceSource` | Folio         | The folio is Closed and has an `invoice_number`                                       | `closed_at`   | `folio:{id}`  |
+| `TripInvoiceSource`  | Trip          | The trip, with the property as its trip lodge, has `invoice_number` and `invoiced_at` | `invoiced_at` | `trip:{uuid}` |
+
+- **Still issued only.** A reopened folio keeps its number but has no `closed_at`, and a reopened trip invoice has no `invoiced_at`, so neither is listed until it is issued again. It then shows on its new date, as the reprinted invoice does. Voided folios are left out.
+- **Dates** are in the property time zone (`InvoicePeriod`): the day starts at midnight local time.
+- **City ledger invoices are not extra rows.** An AR invoice made from a folio uses the folio's invoice number, so it is the same invoice. Its amount shows in the **City ledger** column. Old system AR invoices are not listed.
+- **Columns.** `invoice` ("Invoice no."), `date`, `kind` ("Type", hidden by default), `folio`, `reservation`, `bill_to`, `staff` ("Issued by", hidden by default), `charges`, `tax`, `total`, `paid`, `city_ledger`, `balance`. A trip row lists the folio numbers of every stay and shows the lead reservation. An event folio shows the event number. **Bill to** follows the Folio ledger: the payer company, else the payer guest, else the booker. A trip takes it from the first folio of the lead reservation.
+- **Amounts are the invoice as it is now**, from every line of the folio, migrated lines included, as the printed invoice adds them. `InvoiceFigures` reads them in one grouped query: `charges` is Charge and Adjustment lines, `tax` is Tax lines, `paid` is the payment lines net of refunds, and `city_ledger` is the DIRECT_BILL_PAYMENT lines. So `charges + tax = total` and `total - paid - city_ledger = balance`. A trip invoice adds up the folios of every stay that is not Voided, at any lodge. A line posted after the close (on a reopened and closed folio) changes the figures.
+- **No N+1.** The folio source runs 2 queries and the trip source 4, however many invoices there are. A test checks that more invoices add no queries.
+- **Totals** sum the six money columns. The search, row selection and exports work as for the other reports.
 
 ### Built: Meal counts
 

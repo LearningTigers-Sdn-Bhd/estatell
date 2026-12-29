@@ -116,7 +116,7 @@ type Props<TRow extends { key: number | string }> = {
     /** The Bucket filter of Daily report › Charges (`''` or null for every bucket), with its options. */
     bucket?: string | null;
     bucketOptions?: EnumOption[];
-    /** The search text of Daily report › Charges. Passing it (even empty) shows the search box. */
+    /** The search text of a report with a search (receipt, invoice, folio or booking number). Passing it (even empty) shows the search box. */
     search?: string;
     searchPlaceholder?: string;
     /** The Direction filter of the Boat manifest (`in` or `out`), with its options. */

@@ -44,6 +44,7 @@ class DailyChargesReport implements HasTotals, Report
     public function __construct(
         private DailyRevenueQuery $revenue,
         private ReservationRoomBox $roomBox,
+        private ReportSearch $search,
     ) {}
 
     /**
@@ -83,7 +84,6 @@ class DailyChargesReport implements HasTotals, Report
 
         $rooms = $this->roomBox->assignmentsForUnits(array_values(array_unique($unitIds)));
         $zeroTaxes = array_fill_keys(array_values($taxCodes), BigDecimal::zero());
-        $search = $filters->search === null ? null : mb_strtolower($filters->search);
         $keys = $rowKeys === null ? null : array_map('strval', $rowKeys);
         $rows = [];
 
@@ -96,10 +96,6 @@ class DailyChargesReport implements HasTotals, Report
 
             $row = $this->row($lines, $owner, $bucket, $taxCodes, $zeroTaxes, $rooms);
 
-            if ($search !== null && ! str_contains(mb_strtolower($row->booking), $search) && ! str_contains(mb_strtolower($row->guest), $search)) {
-                continue;
-            }
-
             if ($keys !== null && ! in_array((string) $row->key, $keys, true)) {
                 continue;
             }
@@ -107,6 +103,7 @@ class DailyChargesReport implements HasTotals, Report
             $rows[] = $row;
         }
 
+        $rows = $this->search->filter($rows, $filters->search);
         usort($rows, fn (DailyChargeRow $a, DailyChargeRow $b): int => [$a->date, $a->key] <=> [$b->date, $b->key]);
 
         return $rows;

@@ -16,7 +16,10 @@ use Brick\Math\RoundingMode;
  */
 class OutstandingBalanceReport implements HasNote, HasTotals, Report
 {
-    public function __construct(private FolioReportRows $folioRows) {}
+    public function __construct(
+        private FolioReportRows $folioRows,
+        private ReportSearch $search,
+    ) {}
 
     /**
      * @param  list<int|string>|null  $rowKeys  Folio ids.
@@ -24,10 +27,10 @@ class OutstandingBalanceReport implements HasNote, HasTotals, Report
      */
     public function rows(Property $property, ReportFilters $filters, ?array $rowKeys = null): array
     {
-        return array_map(
+        return $this->search->filter(array_map(
             fn (FolioReportEntry $entry): OutstandingBalanceRow => OutstandingBalanceRow::fromEntry($entry),
             $this->folioRows->entries($property, $filters, true, $rowKeys),
-        );
+        ), $filters->search);
     }
 
     public function note(Property $property, ReportFilters $filters): ?string

@@ -60,6 +60,7 @@ class PaymentsReportPage
             'refundsOnly' => $filters->refundsOnly,
             'dateBasis' => $filters->dateBasis->value,
             'dateBasisOptions' => PaymentDateBasis::options(),
+            'search' => $filters->search ?? '',
             'currency' => CurrencyData::forProperty($property),
         ];
     }

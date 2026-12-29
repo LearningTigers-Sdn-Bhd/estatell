@@ -54,6 +54,16 @@ class Trip extends Model
     }
 
     /**
+     * The user who issued the trip invoice.
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function invoicer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'invoiced_by');
+    }
+
+    /**
      * @return HasMany<PackageStay, $this>
      */
     public function stays(): HasMany

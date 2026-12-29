@@ -20,7 +20,7 @@ use Spatie\LaravelData\Data;
  * gives back. `staff_id` is the user who received it, for the totals of each staff member, or 0 when no staff member did
  * (a booking engine payment); it is not a column.
  */
-class PaymentRow extends Data implements ReportRow
+class PaymentRow extends Data implements ReportRow, SearchableReportRow
 {
     public function __construct(
         public string $key,
@@ -49,6 +49,14 @@ class PaymentRow extends Data implements ReportRow
     public function countsInTotals(): bool
     {
         return $this->status->value === PaymentReportStatus::Completed->value;
+    }
+
+    /**
+     * @return list<string|null>
+     */
+    public function searchTexts(): array
+    {
+        return [$this->receipt, $this->invoice, $this->folio, $this->payer, $this->guest, $this->reference, $this->refund_of];
     }
 
     /**

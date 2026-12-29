@@ -29,7 +29,10 @@ use Illuminate\Database\Eloquent\Builder;
  */
 class PaymentsReport implements HasBreakdown, HasTotals, Report
 {
-    public function __construct(private ReservationRoomBox $roomBox) {}
+    public function __construct(
+        private ReservationRoomBox $roomBox,
+        private ReportSearch $search,
+    ) {}
 
     /**
      * @param  list<int|string>|null  $rowKeys  `p:{id}` for a folio payment, `ar:{id}` for a city ledger payment.
@@ -82,6 +85,7 @@ class PaymentsReport implements HasBreakdown, HasTotals, Report
         }
 
         $received = $filters->dateBasis === PaymentDateBasis::Received;
+        $rows = $this->search->filter($rows, $filters->search);
         usort($rows, fn (PaymentRow $a, PaymentRow $b): int => $received ? $a->received_on <=> $b->received_on : $a->date <=> $b->date);
 
         return $rows;

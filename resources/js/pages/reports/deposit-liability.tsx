@@ -24,6 +24,7 @@ type Props = {
     from: string;
     to: string;
     maxRangeDays: number | null;
+    search: string;
     currency: App.Data.Property.CurrencyData | null;
 };
 
@@ -72,6 +73,7 @@ export default function DepositLiabilityReport(props: Props) {
         <ReportScreen
             {...props}
             report="deposit-liability"
+            searchPlaceholder="Folio or booking no., or payer"
             title="Deposit liability"
             description="The folios in credit on the date you pick: advances, overpayments and security deposits held. Status is today's status."
             emptyIcon={Shield}
