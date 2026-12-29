@@ -6,6 +6,18 @@ import { useGuestMatches } from '@/hooks/use-guest-matches';
 import type { GuestMatchCriteria } from '@/hooks/use-guest-matches';
 import { show } from '@/routes/guests';
 
+function duplicateTitle(isStrong: boolean, picked: boolean): string {
+    if (picked) {
+        return isStrong
+            ? 'This guest may already be here'
+            : 'A guest with the same name is already here';
+    }
+
+    return isStrong
+        ? 'Possible duplicate guest'
+        : 'A guest with the same name exists';
+}
+
 /**
  * A warning under a form field when the details typed match an existing guest. It never blocks saving.
  * Matches open in a new tab, so the form keeps what was typed.
@@ -14,12 +26,15 @@ export function DuplicateWarning({
     criteria,
     onUse,
     onDismiss,
+    picked = false,
 }: {
     criteria: GuestMatchCriteria;
     /** Adds a Use existing button to each match, for forms that can link a guest. */
     onUse?: (match: App.Data.Guests.GuestMatchData) => void;
     /** Adds a Create new anyway button, which hides the warning for the details typed. */
     onDismiss?: () => void;
+    /** The criteria are of a guest picked from another property, who may have a guest here already. */
+    picked?: boolean;
 }) {
     const matches = useGuestMatches(criteria);
 
@@ -33,11 +48,7 @@ export function DuplicateWarning({
     return (
         <Alert variant={hasBlacklisted ? 'destructive' : 'default'}>
             <TriangleAlert aria-hidden />
-            <AlertTitle>
-                {hasStrongMatch
-                    ? 'Possible duplicate guest'
-                    : 'A guest with the same name exists'}
-            </AlertTitle>
+            <AlertTitle>{duplicateTitle(hasStrongMatch, picked)}</AlertTitle>
             <AlertDescription>
                 <ul className="flex flex-col gap-1">
                     {matches.map((match) => (

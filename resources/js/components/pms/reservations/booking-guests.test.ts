@@ -7,6 +7,7 @@ import {
     guestLabel,
     hasDetails,
     linkGuest,
+    pickedCriteria,
     pickedFrom,
     firstUnitWithSpace,
     fullNote,
@@ -273,4 +274,13 @@ test('only a guest found at another property says where it was picked', () => {
     expect(pickedFrom({ ...guest, propertyName: 'Tanini Kinabatangan' })).toBe(
         'Tanini Kinabatangan',
     );
+});
+
+test('the details of a picked guest are used to look for the same person here', () => {
+    expect(pickedCriteria({ ...guest, email: null })).toEqual({
+        name: 'Ahmad Faiz',
+        email: undefined,
+        phone: '+60123456789',
+        date_of_birth: '1990-05-04',
+    });
 });

@@ -30,6 +30,33 @@ class LinkedGuests
     }
 
     /**
+     * Whether two guests of properties that share guests can be put in one link: both are open, and the link would not
+     * hold two guests of one property. Merged guests that still have a link count, as in the unique index. Load
+     * `RELATIONS` first for a list.
+     */
+    public function canLink(Guest $guest, Guest $other): bool
+    {
+        foreach ([$guest, $other] as $one) {
+            if ($one->merged_into_id !== null || $one->anonymized_at !== null) {
+                return false;
+            }
+        }
+
+        return $this->areShared($guest->property, $other->property)
+            && array_intersect($this->propertyIds($guest), $this->propertyIds($other)) === [];
+    }
+
+    /**
+     * The properties of the guest's link, or its own property when it is not linked.
+     *
+     * @return list<int>
+     */
+    private function propertyIds(Guest $guest): array
+    {
+        return $guest->shared_key === null ? [$guest->property_id] : array_values($guest->linkedGuests->pluck('property_id')->all());
+    }
+
+    /**
      * The guest, locked for an edit. Its linked guests are locked with it, in id order, so two edits of the same person
      * at once cannot block each other.
      */

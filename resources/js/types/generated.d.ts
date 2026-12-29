@@ -3239,6 +3239,12 @@ tags: App.Data.Guests.TagData[],
 createdAt: string,
 photoUrl: string | null,
 };
+export type GuestDifferenceData = {
+detail: string,
+label: string,
+here: string,
+there: string,
+};
 export type GuestIdentityDocumentData = {
 id: number,
 type: string,
@@ -3251,6 +3257,13 @@ expiresOn: string | null,
 isExpired: boolean,
 hasFrontScan: boolean,
 hasBackScan: boolean,
+};
+export type GuestLinkSuggestionData = {
+id: number,
+fullName: string,
+propertyName: string,
+reasons: string[],
+differences: App.Data.Guests.GuestDifferenceData[],
 };
 export type GuestMatchData = {
 id: number,

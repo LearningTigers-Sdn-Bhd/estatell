@@ -21,7 +21,7 @@ class GuestMatcher
      */
     public const int LIMIT = 10;
 
-    public function __construct(private GuestName $guestName, private IdentityNumber $identityNumber) {}
+    public function __construct(private GuestName $guestName, private IdentityNumber $identityNumber, private GroupGuests $groupGuests, private LinkedGuests $linkedGuests) {}
 
     /**
      * Strong matches come first, then more reasons, then the name. Blank details are skipped.
@@ -40,6 +40,24 @@ class GuestMatcher
         bool $includeIdNumbers = false,
         ?int $excludeGuestId = null,
     ): array {
+        $guests = Guest::query()
+            ->where('guests.property_id', $property->id)
+            ->notMerged()
+            ->whereNull('guests.anonymized_at')
+            ->when($excludeGuestId !== null, fn (Builder $query) => $query->where('guests.id', '!=', $excludeGuestId));
+
+        return array_slice($this->match($guests, $property, $name, $email, $phone, $dateOfBirth, $idNumbers, $includeIdNumbers), 0, self::LIMIT);
+    }
+
+    /**
+     * All matches among `$guests`, best first.
+     *
+     * @param  Builder<Guest>  $guests
+     * @param  list<string>  $idNumbers
+     * @return list<array{guest: Guest, reasons: list<GuestMatchReason>}>
+     */
+    private function match(Builder $guests, Property $property, ?string $name, ?string $email, ?string $phone, ?string $dateOfBirth, array $idNumbers, bool $includeIdNumbers): array
+    {
         $nameKey = filled($name) ? $this->guestName->key($name) : null;
         $email = filled($email) ? mb_strtolower(trim($email)) : null;
         $phone = $this->normalizePhone($phone, $property);
@@ -50,11 +68,7 @@ class GuestMatcher
             return [];
         }
 
-        $candidates = Guest::query()
-            ->where('guests.property_id', $property->id)
-            ->notMerged()
-            ->whereNull('guests.anonymized_at')
-            ->when($excludeGuestId !== null, fn (Builder $query) => $query->where('guests.id', '!=', $excludeGuestId))
+        $candidates = $guests
             ->where(function (Builder $query) use ($nameKey, $email, $phone, $idMatchedGuestIds): void {
                 $query->when($nameKey !== null, fn (Builder $query) => $query->orWhere('guests.name_key', $nameKey))
                     ->when($email !== null, fn (Builder $query) => $query->orWhereRaw('lower(guests.email) = ?', [$email]))
@@ -82,7 +96,7 @@ class GuestMatcher
         usort($matches, fn (array $a, array $b): int => [$this->strongCount($b['reasons']), count($b['reasons']), $a['guest']->full_name]
             <=> [$this->strongCount($a['reasons']), count($a['reasons']), $b['guest']->full_name]);
 
-        return array_slice($matches, 0, self::LIMIT);
+        return $matches;
     }
 
     /**
@@ -98,10 +112,48 @@ class GuestMatcher
             email: $guest->email,
             phone: $guest->phone,
             dateOfBirth: $guest->date_of_birth?->toDateString(),
-            idNumbers: array_values($includeIdNumbers ? $guest->documents->map(fn (GuestIdentityDocument $document): string => $document->number)->all() : []),
+            idNumbers: $this->idNumbersOf($guest, $includeIdNumbers),
             includeIdNumbers: $includeIdNumbers,
             excludeGuestId: $guest->id,
         );
+    }
+
+    /**
+     * Guests of the group's other properties who are probably the same person and can be linked with this one. A name
+     * alone is not enough. A guest whose link already has another guest of a property of this guest's link is left out:
+     * those two have to be merged first.
+     *
+     * @return list<array{guest: Guest, reasons: list<GuestMatchReason>}>
+     */
+    public function atOtherProperties(Guest $guest, bool $includeIdNumbers = false): array
+    {
+        if ($guest->merged_into_id !== null || $guest->anonymized_at !== null || ! $this->groupGuests->shares($guest->property)) {
+            return [];
+        }
+
+        $matches = $this->match(
+            $this->groupGuests->query($guest->property),
+            $guest->property,
+            $guest->full_name,
+            $guest->email,
+            $guest->phone,
+            $guest->date_of_birth?->toDateString(),
+            $this->idNumbersOf($guest, $includeIdNumbers),
+            $includeIdNumbers,
+        );
+
+        return array_slice(array_values(array_filter(
+            $matches,
+            fn (array $match): bool => $this->strongCount($match['reasons']) > 0 && $this->linkedGuests->canLink($guest, $match['guest']),
+        )), 0, self::LIMIT);
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function idNumbersOf(Guest $guest, bool $includeIdNumbers): array
+    {
+        return array_values($includeIdNumbers ? $guest->documents->map(fn (GuestIdentityDocument $document): string => $document->number)->all() : []);
     }
 
     private function nameReason(Guest $guest, ?string $nameKey, ?string $dateOfBirth): ?GuestMatchReason

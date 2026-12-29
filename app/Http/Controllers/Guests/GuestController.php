@@ -9,6 +9,7 @@ use App\Actions\Guests\UnblacklistGuest;
 use App\Actions\Guests\UpdateGuest;
 use App\Data\Guests\GuestData;
 use App\Data\Guests\GuestIdentityDocumentData;
+use App\Data\Guests\GuestLinkSuggestionData;
 use App\Data\Guests\GuestMatchData;
 use App\Data\Guests\GuestNoteData;
 use App\Data\Guests\GuestOptionData;
@@ -157,6 +158,10 @@ class GuestController extends Controller
                 fn (array $match): GuestMatchData => GuestMatchData::fromMatch($match),
                 $guestMatcher->forGuest($guest->load('documents'), $withIdNumbers),
             ),
+            'linkSuggestions' => $canEdit ? array_map(
+                fn (array $match): GuestLinkSuggestionData => GuestLinkSuggestionData::fromMatch($guest, $match),
+                $guestMatcher->atOtherProperties($guest, $withIdNumbers),
+            ) : [],
         ]);
     }
 

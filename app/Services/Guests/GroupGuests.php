@@ -57,15 +57,17 @@ class GroupGuests
         return $this->shares($property) ? $this->query($property)->find($guestId) : null;
     }
 
-    private function shares(Property $property): bool
+    public function shares(Property $property): bool
     {
         return $property->property_group_id !== null && $property->group->share_guest_profiles;
     }
 
     /**
+     * The open guests of the other properties of the group. Check `shares()` first.
+     *
      * @return Builder<Guest>
      */
-    private function query(Property $property): Builder
+    public function query(Property $property): Builder
     {
         return Guest::query()
             ->whereHas('property', fn (Builder $query) => $query

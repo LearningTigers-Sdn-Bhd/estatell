@@ -4,7 +4,7 @@
 
 Staff in one property group enter and correct a guest once. Tanini asked for this on trips: a guest who stays at two lodges had to be corrected at each one.
 
-**Status: in progress** (2026-12-30). Built: the group setting, `shared_key`, linking the guests of a trip, syncing edits, the rules for merging, archiving and leaving a group, saving edits without a switch, and naming the properties that change. The rest is not built. One branch, one PR. Decided with the owner: sharing covers the whole group, not only trips; it is on by default; ID scans are not shared. Tanini confirmed that its lodges are one company.
+**Status: in progress** (2026-12-30). Built: the group setting, `shared_key`, linking the guests of a trip, syncing edits, the rules for merging, archiving and leaving a group, saving edits without a switch, naming the properties that change, group search, and Link and Unlink. Left: the check before release below. One branch, one PR. Decided with the owner: sharing covers the whole group, not only trips; it is on by default; ID scans are not shared. Tanini confirmed that its lodges are one company.
 
 ## How it works
 
@@ -57,7 +57,18 @@ guests           + shared_key (uuid, null)
 - An archived guest is not used again. It has no link any more, so a new linked copy is made.
 - Guests are never linked by themselves because they look alike. Two people can share a name, and families share a phone or an email.
 - Trips booked before this shipped are not linked. Staff link those guests from the suggestions.
-- **Unlink** takes one guest out of the link. Both records keep their details.
+
+### Linking guests who already exist
+
+The top of the guest page's Details tab shows **Same guest at other properties**: the name, the property, the reasons and **Link**. It shows nothing when there is no match. `GuestMatcher::atOtherProperties` finds them, at most 10.
+
+- Only a strong reason counts: same phone, email or ID number, or the same name and date of birth.
+- **Link** opens a window. For each detail that differs, staff choose which property's value both keep. This property's value is chosen at first. The address is one choice, so two addresses are never mixed. The replaced value is lost.
+- A detail that only one guest has is copied to the other. Each gets the ID documents it does not have, without scans. Notes, tags, VIP and blacklist stay.
+- If either guest is already linked to other properties, everyone ends up in one link.
+- `LinkGuests` refuses and writes nothing when a guest is merged or archived, the properties do not share guests, a differing detail has no choice, or the link would hold two guests of one property. Staff merge those two first. Such a guest is not suggested.
+- A linked guest shows "Linked with {others}" and **Unlink** in the same place. `UnlinkGuest` takes only this property's guest out. Every property keeps its details, and values that linking replaced do not come back. Unlink also works with sharing off.
+- Each guest gets a `guest.linked` activity entry. The unlinked guest gets `guest.unlinked`. Changed details are logged as in [Syncing](#syncing).
 
 ## Syncing
 
@@ -79,15 +90,14 @@ guests           + shared_key (uuid, null)
 
 - Editing needs `guests.manage` at the property staff work in. Access to the other property is not needed; the group setting allows the sync.
 - Group search needs `guests.manage`, because picking a guest adds it at this property. The default Owner, Manager and Front desk roles have it. Staff without it search their own property only.
-- Suggestions need `guests.view`. Matching by ID number also needs `guests.view-documents`, as today.
-- **Link** and **Unlink** need `guests.manage`.
+- Suggestions, **Link** and **Unlink** need `guests.manage`. Matching by ID number also needs `guests.view-documents`, as today. Staff with `guests.view` only see "Linked with {others}".
 - Opening a guest of another property still returns 404 without access there.
 
 ## Pages
 
 - **Forms that edit a guest:** a linked guest shows where the edit also applies. See [Saving edits and the note](#saving-edits-and-the-note).
 - **Booking form, a new guest row on the reservation Guests tab and the event form:** the guest search includes the group. See [Finding a guest of another property](#finding-a-guest-of-another-property).
-- **Guest page, Details tab:** suggested matches at the other properties, with **Link**. They use the reasons in [Matching](03-matching-and-merging.md#matching). A name alone is not enough for a suggestion here.
+- **Guest page, Details tab:** suggested matches at the other properties with **Link**, and **Unlink** for a linked guest. See [Linking guests who already exist](#linking-guests-who-already-exist).
 
 ## Finding a guest of another property
 
@@ -101,6 +111,7 @@ The match list shows the guests of this property first, then up to 8 guests of t
 - **The blacklist warning** is in the list, and on the picked guest with the reason: "Blacklisted at {property}: "{reason}". You can still book them." Staff at every property of the group can read a reason, so write it for them too. The booking is still allowed. It also shows for a guest of this property who is linked to a guest that another property blacklisted. Only staff with `guests.manage` get it.
 - A person who already has a linked guest here is not listed again. A person at several other properties is listed once.
 - Picking fills the form with the profile. The row says "Saving will add {name} to {this property}." After a change it says "Saving will add {name} to {this property} and update the details at {others}." A changed name shows only the rename line. Nothing is written before the save, and a refused save adds no guest.
+- **The person may already be here without a link.** After a pick, a warning shows the guests of this property with the same details: "This guest may already be here", or "A guest with the same name is already here" for a name alone. **Use existing** puts that guest in the row. It does not link the two. Staff can ignore it, for example when a couple shares a phone. It does not compare ID numbers.
 - On save, `PickGroupGuest` brings the guest here with the rule for trips (`BringGuestToProperty`): the guest already linked here, or a new linked copy with the ID documents and without scans. Changes typed in the form are then saved at every linked property.
 - The server checks the permission, the group and the sharing switch again on save. The event quote takes such a guest too, because a tax can depend on the nationality.
 - `guests.search?group=1` asks for the group (`GroupGuests`). Only the forms above send it. The other guest pickers (POS, folios, room swap, facility bookings, package bookings and Edit event) and the Guests page stay at one property.

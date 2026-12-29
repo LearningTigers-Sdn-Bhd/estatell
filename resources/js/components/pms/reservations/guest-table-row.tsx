@@ -30,6 +30,7 @@ import {
     guestEdited,
     guestsPayload,
     linkGuest,
+    pickedCriteria,
     pickedFrom,
     profileChanged,
     unlinkGuest,
@@ -952,6 +953,18 @@ export function DraftGuestRow({
                             {parts.linked}
                             {parts.notes}
 
+                            {canManageGuests &&
+                                draft.guest !== null &&
+                                pickedFrom(draft.guest) !== null && (
+                                    <DuplicateWarning
+                                        picked
+                                        criteria={pickedCriteria(draft.guest)}
+                                        onUse={(match) => {
+                                            mykad.forget();
+                                            onChange(linkGuest(draft, match));
+                                        }}
+                                    />
+                                )}
                             {canManageGuests &&
                                 draft.guest !== null &&
                                 (guestEdited(draft) ||

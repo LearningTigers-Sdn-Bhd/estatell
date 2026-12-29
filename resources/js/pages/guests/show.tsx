@@ -11,6 +11,7 @@ import { AnonymizeGuestDialog } from '@/components/pms/guests/anonymize-guest-di
 import type { DocumentFormOptions } from '@/components/pms/guests/document-sheet';
 import { DocumentsTab } from '@/components/pms/guests/documents-tab';
 import { GuestForm, guestFormKey } from '@/components/pms/guests/guest-form';
+import { GuestLinks } from '@/components/pms/guests/guest-links';
 import { NotesTab } from '@/components/pms/guests/notes-tab';
 import { PossibleDuplicates } from '@/components/pms/guests/possible-duplicates';
 import { GuestSummary } from '@/components/pms/guests/guest-summary';
@@ -47,6 +48,8 @@ type Props = {
     currency: App.Data.Property.CurrencyData | null;
     documents?: Document[];
     duplicates?: App.Data.Guests.GuestMatchData[];
+    /** Guests of the group's other properties who are probably the same person. Only for staff who can link them. */
+    linkSuggestions?: App.Data.Guests.GuestLinkSuggestionData[];
     retentionDays?: number | null;
     /** Set when the user can add and edit ID documents. */
     documentFormOptions?: DocumentFormOptions | null;
@@ -193,6 +196,7 @@ export default function GuestShow({
     currency,
     documents = [],
     duplicates = [],
+    linkSuggestions = [],
     retentionDays = null,
     documentFormOptions = null,
     formOptions = null,
@@ -322,6 +326,13 @@ export default function GuestShow({
                                 />
                             ) : (
                                 <div className="flex flex-col gap-6">
+                                    <GuestLinks
+                                        guest={guest}
+                                        linkedProperties={linkedProperties}
+                                        alsoUpdates={alsoUpdates}
+                                        suggestions={linkSuggestions}
+                                        canManage={canManage && !isAnonymized}
+                                    />
                                     <PanelHeading
                                         icon={FileText}
                                         title="Details"

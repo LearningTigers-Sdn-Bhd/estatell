@@ -25,6 +25,7 @@ import {
     guestEdited,
     guestLabel,
     linkGuest,
+    pickedCriteria,
     pickedFrom,
     firstUnitWithSpace,
     fullNote,
@@ -318,6 +319,18 @@ function GuestRow({
                             {parts.linked}
                             {parts.notes}
 
+                            {canManageGuests &&
+                                guest.guest !== null &&
+                                pickedFrom(guest.guest) !== null && (
+                                    <DuplicateWarning
+                                        picked
+                                        criteria={pickedCriteria(guest.guest)}
+                                        onUse={(match) => {
+                                            mykad.forget();
+                                            onChange(linkGuest(guest, match));
+                                        }}
+                                    />
+                                )}
                             {canManageGuests &&
                                 guest.guest !== null &&
                                 (guestEdited(guest) ||

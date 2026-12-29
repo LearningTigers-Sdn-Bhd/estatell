@@ -1,6 +1,7 @@
 import type { GuestIdentityValue } from '@/components/pms/guest-identity-fields';
 import { EMPTY_GUEST_DETAILS } from '@/components/pms/guests/guest-details-fields';
 import type { GuestDetails } from '@/components/pms/guests/guest-details-fields';
+import type { GuestMatchCriteria } from '@/hooks/use-guest-matches';
 import type { UnitOption } from '@/components/pms/reservations/booking-lines';
 
 /** A guest picked from the search or from a duplicate match. Both carry the profile a tab fills from. */
@@ -70,6 +71,16 @@ export function pickedFrom(guest: GuestLink | null): string | null {
     return guest !== null && 'propertyName' in guest
         ? guest.propertyName
         : null;
+}
+
+/** The details to look for a guest here who is the same person as a guest picked from another property. */
+export function pickedCriteria(guest: GuestLink): GuestMatchCriteria {
+    return {
+        name: guest.fullName,
+        email: guest.email ?? undefined,
+        phone: guest.phone ?? undefined,
+        date_of_birth: guest.profile.dateOfBirth ?? undefined,
+    };
 }
 
 /** Unlinks the guest and keeps what is typed, so the tab becomes a new guest. */

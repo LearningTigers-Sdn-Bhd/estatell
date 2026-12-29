@@ -19,7 +19,7 @@ Avoid duplicate guests without blocking staff.
 - `guests.name_key` holds the normalized name. `GuestName` makes it: lowercase, accents removed, punctuation dropped, the particles `bin`, `binti`, `bte`, `bt`, `b.`, `a/l` and `a/p` dropped, and the words sorted. "Aisyah binti Rahman" and "Rahman, Aisyah" give the same key. `CreateGuest` and `UpdateGuest` set it. `full_name` is never changed. If nothing is left after normalizing, the lowercase name is the key.
 - There is no fuzzy matching, so typos are not found. `pg_trgm` can be added later on top of `name_key`.
 - Strong matches come first, then more reasons, then the name. At most 10 are returned.
-- Merged and anonymized guests are never returned. Blacklisted guests are returned, so a blacklisted guest coming back under a new profile is seen. Other properties' guests are never returned. Planned: suggestions from the property group. See [Shared guest profiles](06-shared-profiles.md).
+- Merged and anonymized guests are never returned. Blacklisted guests are returned, so a blacklisted guest coming back under a new profile is seen. Other properties' guests are never returned, except by `atOtherProperties()` for the **Link** suggestions. See [Shared guest profiles](06-shared-profiles.md#linking-guests-who-already-exist).
 - A name alone is weak. The warning says "A guest with the same name exists".
 
 ## Where it is used
