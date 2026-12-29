@@ -1,0 +1,105 @@
+# Shared guest profiles
+
+## Purpose
+
+Staff in one property group enter and correct a guest once. Tanini asked for this on trips: a guest who stays at two lodges had to be corrected at each one.
+
+**Status: planned** (2026-12-30), not built. One branch, one PR. Decided with the owner: sharing covers the whole group, not only trips; it is on by default; ID scans are not shared. Tanini confirmed that its lodges are one company.
+
+## How it works
+
+Each property keeps its own guest record. Records of the same person in one group are **linked**, and a change to one is written to the others.
+
+One guest record for the whole group was not chosen. Reservations, folios, permissions and archiving all work per property, and every existing guest would need merging.
+
+## Data model
+
+```
+property_groups  + share_guest_profiles (boolean, default true)
+guests           + shared_key (uuid, null)
+                 UNIQUE (property_id, shared_key) where shared_key is not null; INDEX (shared_key)
+```
+
+- Guests with the same `shared_key` are linked. A guest with no key is not linked.
+- A property has at most one guest per key.
+- The migration turns sharing on for every existing group. It links no guests.
+
+## What is shared
+
+| Shared                                                              | Stays per property                        |
+| ------------------------------------------------------------------- | ----------------------------------------- |
+| Name, phone, email, nationality, date of birth, gender and language | Notes and tags                            |
+| Address and tax number (`tin`)                                      | VIP mark, blacklist and its reason        |
+| ID document type, number, issuing country and expiry                | ID scans                                  |
+|                                                                     | Marketing consent                         |
+|                                                                     | Reservations, folios and the stay history |
+
+## Setting
+
+**Share guest profiles** is a switch per group in Admin › Property groups. Platform admins change it, as they do the rest of the group.
+
+- On for a new group. A property in no group shares nothing.
+- Off: syncing, group search and linking stop. Links are kept, so turning it on again starts syncing the next edits. It does not copy edits made while it was off.
+- A group must be one company. Check this before a property joins a group with sharing on, because guest data then moves between its properties.
+
+## Linking
+
+| When                                                  | What happens                                                                                              |
+| ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| A trip is booked, or a stay is added to a trip        | The copies made by `TripGuests` are linked to the guests they came from, with their ID documents          |
+| The new stay is at a property that has a linked guest | That guest is used. No second copy is made                                                                |
+| Staff pick a guest of another property when booking   | A linked copy is made at this property                                                                    |
+| Staff press **Link** on a suggested match             | The two guests are linked. Empty fields are filled; where both have a value, staff choose which one stays |
+
+- Guests are never linked by themselves because they look alike. Two people can share a name, and families share a phone or an email.
+- Trips booked before this shipped are not linked. Staff link those guests from the suggestions.
+- **Unlink** takes one guest out of the link. Both records keep their details.
+
+## Syncing
+
+- The sync runs in the Actions that write a profile: `UpdateGuest`, `SetGuestDetails`, `SetGuestTaxDetails`, `AddIdentityDocument` and `UpdateIdentityDocument`. Every way of editing goes through them: guest page, reservation, registration card, portal, kiosk, concierge and e-invoice.
+- Only the fields that changed are written, in the same transaction. The latest edit wins. A field that staff clear is cleared on the linked guests too.
+- An ID document updates the linked guest's document of the same type, or adds one. Removing a document removes it at that property only.
+- Linked guests are locked in id order, so two edits at once cannot block each other.
+- A merged or archived guest is skipped.
+- Each changed guest gets its own `guest.updated` activity entry, with the property the edit came from, and its own webhook. Values are never logged.
+- Issued documents do not change, because they are snapshots.
+
+## Permissions
+
+- Editing needs `guests.manage` at the property staff work in. Access to the other property is not needed; the group setting allows the sync.
+- Group search and suggestions need `guests.view`. Matching by ID number also needs `guests.view-documents`, as today.
+- **Link** and **Unlink** need `guests.manage`.
+- Opening a guest of another property still returns 404 without access there.
+
+## Pages
+
+- **Guest page and reservation Guests tab:** a linked guest shows "Also updates {property}" next to the form.
+- **Booking form:** guest suggestions include the group. A guest of another property shows that property's name. Nothing about their stays, notes, VIP mark or blacklist is shown.
+- **Guest page, Details tab:** suggested matches at the other properties, with **Link**. They use the reasons in [Matching](03-matching-and-merging.md#matching). A name alone is not enough for a suggestion here.
+
+## Merging, archiving and leaving a group
+
+| Event                                  | Rule                                                                                                                                                  |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Merge, one guest is linked             | The guest that is kept takes the link                                                                                                                 |
+| Merge, both are linked to other guests | The links are joined. Where a property would have two guests in one link, the kept guest's link stays and the other guest there is unlinked           |
+| Archive                                | Only this property's guest is archived, and it is unlinked. The dialog names the properties that still have the guest, so staff can archive those too |
+| A property leaves the group            | Its guests are unlinked and keep their details                                                                                                        |
+
+Merging still works inside one property only.
+
+## To check while building
+
+- What a nationality change does to charges already posted at the other property. Posted lines must not change without staff knowing.
+- That each group on live is one company, before release.
+
+## Build order
+
+1. The group setting and `shared_key`.
+2. Linking trip guests, with their ID documents.
+3. Syncing edits.
+4. Merging, archiving and leaving a group.
+5. The "Also updates {property}" note.
+6. Group guest search when booking.
+7. Suggested matches, **Link** and **Unlink**.

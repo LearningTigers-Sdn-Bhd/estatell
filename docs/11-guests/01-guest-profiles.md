@@ -62,7 +62,7 @@ Routes under `/p/{code}/guests` (`guests.*`, route file `guests.php`). They are 
 
 ## Rules
 
-- Guests are never shared across properties. A guest of another property returns 404.
+- A guest record belongs to one property. A guest of another property returns 404. Planned: linked records in one property group keep the same details. See [Shared guest profiles](06-shared-profiles.md).
 - Phone numbers are validated and normalized to E.164 with `propaganistas/laravel-phone`. A number typed without a country code is read as a number of the property's country (Malaysia if unset). A number with a country code is accepted from any country.
 - `PhoneInput` has a country picker with flags. It starts on the property's country, formats the number as it is typed, also for an edit in the middle (the cursor stays after the same digit), and shows a number typed without its leading 0 (`11 2293 3232` after +60) in the international grouping. It shows an error after the first blur once the number is edited, or at once when the number is too long to ever be valid. A valid number shows a check icon and an error shows a warning icon in the same place. It uses `libphonenumber-js` and sends E.164 when the number is valid. These checks are for the user: the server still decides. A saved number that is not edited is posted unchanged.
 - Email and phone stay plaintext for search and notifications. Rely on database encryption at rest.

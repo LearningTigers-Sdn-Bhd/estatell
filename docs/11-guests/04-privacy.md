@@ -6,7 +6,7 @@ Meet Malaysian PDPA expectations for guest data.
 
 ## Rules
 
-- Guests are scoped to one property.
+- Guests are scoped to one property. Planned: a property group, which must be one company, can share guest details but not ID scans. See [Shared guest profiles](06-shared-profiles.md).
 - ID numbers are encrypted. Scans are on a private disk. See [Identity documents](02-identity-documents.md).
 - Access to ID documents is permission-controlled and logged.
 - Marketing consent is an explicit opt-in (`marketing_consent_at`), captured on the registration card.

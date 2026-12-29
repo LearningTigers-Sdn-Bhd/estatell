@@ -1165,6 +1165,14 @@ In-app notifications planned on 2026-12-03, one branch `feat/in-app-notification
 - [x] `feat(guests): show MyKad Reader 2.0.0 status at check-in` — `useMykadReader` handles `code` (falls back to `error` for 1.x), `REQUIRED_BRIDGE_VERSION = '2.0.0'`; `MyKadScanner` becomes the status chip with links to the user docs; `bridgeDownload()` points to GitHub Releases and other systems show "not supported". No migration, route or permission. Needs: the docs item. Docs: [Chip states](11-guests/05-mykad-reader.md#chip-states).
 - [x] `chore(guests): remove the Python MyKad bridge` — delete `tools/mykad-bridge/`, `.github/workflows/mykad-bridge.yml` and the files in `public/downloads/`. Needs: MyKad Reader 2.0.0 released and the chip item shipped. Docs: [MyKad reader](11-guests/05-mykad-reader.md#open).
 - [x] `fix(guests): read each MyKad into one guest row` — one shared reader for the page, a toggle on each guest row to pick the target, and Clear on a filled row. Docs: [Guest rows](11-guests/05-mykad-reader.md#guest-rows).
+- [x] `docs(guests): plan shared guest profiles` — `11-guests/06-shared-profiles.md` and these items. Tanini asked for it. One branch, one PR.
+- [ ] `feat(guests): add the sharing setting and the guest link` — `property_groups.share_guest_profiles` (on by default), `guests.shared_key`, the switch in Admin › Property groups. Docs: [Shared guest profiles](11-guests/06-shared-profiles.md#data-model).
+- [ ] `feat(guests): link the guests of a trip` — linked copies in `CreatePackageBooking` and `AddTripStay`, with ID documents and no scans; a linked guest already at the property is used again. Needs: the setting and link. Docs: [Shared guest profiles](11-guests/06-shared-profiles.md#linking).
+- [ ] `feat(guests): sync edits to linked guests` — in the Actions that write a profile or an ID document. Needs: the setting and link. Docs: [Shared guest profiles](11-guests/06-shared-profiles.md#syncing).
+- [ ] `feat(guests): keep links right on merge, archive and leaving a group` — Needs: the sync. Docs: [Shared guest profiles](11-guests/06-shared-profiles.md#merging-archiving-and-leaving-a-group).
+- [ ] `feat(guests): show where a guest edit also applies` — the "Also updates {property}" note. Needs: the sync. Docs: [Shared guest profiles](11-guests/06-shared-profiles.md#pages).
+- [ ] `feat(guests): search guests across the group when booking` — picking one makes a linked copy. Needs: the sync. Docs: [Shared guest profiles](11-guests/06-shared-profiles.md#pages).
+- [ ] `feat(guests): suggest, link and unlink existing guests` — Needs: the sync. Docs: [Shared guest profiles](11-guests/06-shared-profiles.md#linking).
 
 ### Guest CRM stats
 

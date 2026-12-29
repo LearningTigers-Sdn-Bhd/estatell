@@ -89,3 +89,4 @@ Every "staff of this property" read goes through memberships, so staff given acc
 
 - Combined timeline and reports for users with access to several properties (plan 1.2, 7.4): see [Group mode](05-group-mode.md); the group dashboard is built.
 - Shared companies across a group: companies stay per property by decision.
+- Shared guest profiles across a group: planned. See [Shared guest profiles](../11-guests/06-shared-profiles.md).
