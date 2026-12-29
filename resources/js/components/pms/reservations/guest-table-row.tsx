@@ -65,6 +65,7 @@ import {
 } from '@/components/ui/field';
 import { Spinner } from '@/components/ui/spinner';
 import type { GuestMatchCriteria } from '@/hooks/use-guest-matches';
+import { useUpdatedProperties } from '@/hooks/use-updated-properties';
 import { show as showGuest } from '@/routes/guests';
 import { update as updateBooker } from '@/routes/reservations/booker';
 import {
@@ -325,6 +326,9 @@ export function SavedGuestRow({
         canEdit && row.guest !== null
             ? linkGuest(emptyGuest(), row.guest)
             : null,
+    );
+    const updatedProperties = useUpdatedProperties(
+        row.guest?.alsoUpdates ?? [],
     );
     const [identitySavedVersion, setIdentitySavedVersion] = useState(0);
     const [identity, setIdentity] = useState(() =>
@@ -595,6 +599,7 @@ export function SavedGuestRow({
                                     {guestEditText(
                                         base.full_name,
                                         values.full_name,
+                                        updatedProperties,
                                         false,
                                     )}
                                 </FieldDescription>
@@ -728,6 +733,9 @@ export function DraftGuestRow({
         (field) => !MAIN_ROW_FIELDS.includes(field),
     );
     const picked = units.find((unit) => String(unit.id) === draft.stays_in);
+    const updatedProperties = useUpdatedProperties(
+        draft.guest?.alsoUpdates ?? [],
+    );
     const label = draft.full_name.trim() || 'new guest';
     const mykad = useGuestMykadRow({
         rowKey: draft.key,
@@ -947,6 +955,7 @@ export function DraftGuestRow({
                                     {guestEditText(
                                         draft.guest?.fullName ?? '',
                                         draft.full_name,
+                                        updatedProperties,
                                     )}
                                 </FieldDescription>
                             )}

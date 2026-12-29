@@ -273,6 +273,7 @@ class GuestController extends Controller
             'canMerge' => $user->can(PermissionEnum::GuestsMerge->value),
             'canAnonymize' => $user->can(PermissionEnum::GuestsAnonymize->value),
             'linkedProperties' => app(LinkedGuests::class)->propertyNames($guest),
+            'alsoUpdates' => app(LinkedGuests::class)->alsoUpdates($guest),
             'staySummary' => GuestStaySummaryData::fromStays($stays, $since),
             'currency' => CurrencyData::forProperty($guest->property),
             ...($withStays ? ['stays' => $stays->map(fn (ReservationUnit $unit): GuestStayData => GuestStayData::fromUnit($unit))->values()->all()] : []),

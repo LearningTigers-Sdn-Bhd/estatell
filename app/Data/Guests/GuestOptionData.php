@@ -3,6 +3,7 @@
 namespace App\Data\Guests;
 
 use App\Models\Guest;
+use App\Services\Guests\LinkedGuests;
 use Spatie\LaravelData\Data;
 
 /**
@@ -10,6 +11,9 @@ use Spatie\LaravelData\Data;
  */
 class GuestOptionData extends Data
 {
+    /**
+     * @param  list<string>  $alsoUpdates  The other properties where an edit of the guest is copied to.
+     */
     public function __construct(
         public int $id,
         public string $fullName,
@@ -18,10 +22,11 @@ class GuestOptionData extends Data
         public bool $isVip,
         public bool $isBlacklisted,
         public GuestProfileData $profile,
+        public array $alsoUpdates,
     ) {}
 
     public static function fromModel(Guest $guest): self
     {
-        return new self($guest->id, $guest->full_name, $guest->phone, $guest->email, $guest->is_vip, $guest->blacklisted_at !== null, GuestProfileData::fromModel($guest));
+        return new self($guest->id, $guest->full_name, $guest->phone, $guest->email, $guest->is_vip, $guest->blacklisted_at !== null, GuestProfileData::fromModel($guest), app(LinkedGuests::class)->alsoUpdates($guest));
     }
 }

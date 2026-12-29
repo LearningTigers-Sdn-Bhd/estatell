@@ -36,6 +36,7 @@ const guest: GuestLink = {
         countryCode: null,
         blacklistReason: null,
     },
+    alsoUpdates: [],
 };
 
 function unit(id: number, isBed = false, capacity = isBed ? 1 : 2): Unit {

@@ -37,6 +37,7 @@ const guest: GuestLink = {
         countryCode: null,
         blacklistReason: null,
     },
+    alsoUpdates: [],
 };
 
 const room = {

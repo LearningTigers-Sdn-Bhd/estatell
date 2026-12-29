@@ -5,6 +5,7 @@ use App\Actions\Guests\BringGuestToProperty;
 use App\Actions\Guests\MergeGuests;
 use App\Actions\Guests\UpdateGuest;
 use App\Actions\Platform\RemovePropertyFromGroup;
+use App\Data\Guests\GuestOptionData;
 use App\Enums\DefaultRoleEnum;
 use App\Models\Guest;
 use App\Models\GuestIdentityDocument;
@@ -13,8 +14,10 @@ use App\Models\Reservation;
 use App\Models\ReservationUnit;
 use App\Models\UnitGuest;
 use App\Models\User;
+use App\Services\Guests\GuestDirectory;
 use App\Services\Guests\LinkedGuests;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Activitylog\Models\Activity;
@@ -198,4 +201,57 @@ test('the guest page and list name the other properties that have the guest', fu
 
     $this->get(route('guests.show', [$setup['sepilok']->code, $guest]))
         ->assertInertia(fn (Assert $page) => $page->where('linkedProperties', []));
+});
+
+test('the note names the properties an edit is copied to, and no others', function () {
+    $setup = groupSetup();
+    $third = Property::factory()->create(['property_group_id' => $setup['sepilok']->property_group_id, 'name' => 'Tanini Danum']);
+    $guest = Guest::factory()->for($setup['sepilok'])->create(['full_name' => 'Anna Weber']);
+    linkTo($setup, $guest, $setup['kinabatangan']);
+    $danum = linkTo($setup, $guest, $third);
+    $names = fn (): array => app(LinkedGuests::class)->alsoUpdates(Guest::query()->findOrFail($guest->id));
+
+    expect($names())->toBe(['Tanini Danum', 'Tanini Kinabatangan']);
+
+    app(AnonymizeGuest::class)($setup['sepilokOwner'], $danum);
+    expect($names())->toBe(['Tanini Kinabatangan']);
+
+    $setup['sepilok']->group->update(['share_guest_profiles' => false]);
+    expect($names())->toBe([])
+        ->and(app(LinkedGuests::class)->propertyNames($guest->refresh()))->toBe(['Tanini Kinabatangan']);
+});
+
+test('the guest page, the guest search and the duplicate check send the properties an edit is copied to', function () {
+    $setup = groupSetup();
+    $guest = Guest::factory()->for($setup['sepilok'])->create(['full_name' => 'Anna Weber', 'phone' => '+60123456789']);
+    Guest::factory()->for($setup['sepilok'])->create(['full_name' => 'Anna Zimmer']);
+    linkTo($setup, $guest, $setup['kinabatangan']);
+
+    $this->actingAs($setup['sepilokOwner'])
+        ->get(route('guests.show', [$setup['sepilok']->code, $guest]))
+        ->assertInertia(fn (Assert $page) => $page->where('alsoUpdates', ['Tanini Kinabatangan']));
+    $this->getJson(route('guests.search', [$setup['sepilok']->code, 'q' => 'anna']))
+        ->assertJsonPath('guests.0.alsoUpdates', ['Tanini Kinabatangan'])
+        ->assertJsonPath('guests.1.alsoUpdates', []);
+    $this->postJson(route('guests.matches', $setup['sepilok']->code), ['phone' => '+60123456789'])
+        ->assertJsonPath('matches.0.alsoUpdates', ['Tanini Kinabatangan']);
+});
+
+test('the guest search loads the linked properties of all guests together', function () {
+    $setup = groupSetup();
+    $count = function () use ($setup): int {
+        DB::enableQueryLog();
+        DB::flushQueryLog();
+        app(GuestDirectory::class)->lookup($setup['sepilok'], 'weber')->each(GuestOptionData::fromModel(...));
+
+        return count(DB::getQueryLog());
+    };
+    $add = fn () => linkTo($setup, Guest::factory()->for($setup['sepilok'])->create(['full_name' => 'Anna Weber']), $setup['kinabatangan']);
+
+    $add();
+    $one = $count();
+    $add();
+    $add();
+
+    expect($count())->toBe($one);
 });

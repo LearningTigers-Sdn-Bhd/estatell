@@ -214,12 +214,15 @@ export function DocumentsTab({
     documents,
     formOptions,
     retentionDays,
+    alsoUpdates,
 }: {
     guest: Guest;
     documents: Document[];
     /** Set when the user can add and edit documents, otherwise the tab is read-only. */
     formOptions: DocumentFormOptions | null;
     retentionDays: number | null;
+    /** The other properties where an edit is copied to. */
+    alsoUpdates: string[];
 }) {
     const [sheetOpen, setSheetOpen] = useState(false);
     const [editing, setEditing] = useState<Document | null>(null);
@@ -245,6 +248,7 @@ export function DocumentsTab({
             guest={guest}
             document={editing}
             options={formOptions}
+            alsoUpdates={alsoUpdates}
         />
     );
 

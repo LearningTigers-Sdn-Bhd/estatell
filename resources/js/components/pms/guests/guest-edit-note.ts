@@ -1,17 +1,37 @@
+import { joinNames } from '@/lib/join-names';
+
 /**
- * What saving does to a picked guest that staff changed. A changed name may mean another person, so it says who is
- * renamed. `canChangeGuest` is false where the guest of the row cannot be swapped with Change guest.
+ * What saving does to a picked guest that staff changed. `properties` are all the properties that change, this one
+ * first, or empty for a guest that is not linked. A changed name may mean another person, so it says who is renamed.
+ * `canChangeGuest` is false where the guest of the row cannot be swapped with Change guest.
  */
 export function guestEditText(
     guestName: string,
     typedName: string,
+    properties: string[] = [],
     canChangeGuest = true,
 ): string {
     const typed = typedName.trim();
+    const at = properties.length > 0 ? ` at ${joinNames(properties)}` : '';
 
     if (typed === '' || typed === guestName) {
-        return `Saving will update ${guestName}'s profile.`;
+        return at === ''
+            ? `Saving will update ${guestName}'s profile.`
+            : `Saving will update ${guestName}${at}.`;
     }
 
-    return `Saving will rename ${guestName} to ${typed}.${canChangeGuest ? ' For another person, use Change guest.' : ''}`;
+    return `Saving will rename ${guestName} to ${typed}${at}.${canChangeGuest ? ' For another person, use Change guest.' : ''}`;
+}
+
+/** The note on the Details tab of a linked guest: what is copied, and what stays at this property. */
+export function guestPageText(guestName: string, properties: string[]): string {
+    return `Saving will update ${guestName} at ${joinNames(properties)}. Tags, notes, VIP and blacklist change at ${properties[0]} only.`;
+}
+
+/** The note on the ID document form of a linked guest. */
+export function guestDocumentText(
+    guestName: string,
+    properties: string[],
+): string {
+    return `Saving will update ${guestName}'s ID at ${joinNames(properties)}. Scans change at ${properties[0]} only.`;
 }

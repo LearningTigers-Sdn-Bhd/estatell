@@ -48,6 +48,7 @@ import {
 } from '@/components/ui/field';
 import type { GuestMatchCriteria } from '@/hooks/use-guest-matches';
 import { useMykadReaderOn } from '@/hooks/use-mykad-reader';
+import { useUpdatedProperties } from '@/hooks/use-updated-properties';
 
 type Errors = Record<string, string | undefined>;
 
@@ -145,6 +146,9 @@ function GuestRow({
     const [dismissed, setDismissed] = useState('');
     const [open, setOpen] = useState(true);
     const full = fullUnits(guests, units, index);
+    const updatedProperties = useUpdatedProperties(
+        guest.guest?.alsoUpdates ?? [],
+    );
     const criteria = JSON.stringify(checked);
     const hiddenError = Object.keys(errors).some(
         (key) =>
@@ -315,6 +319,7 @@ function GuestRow({
                                     {guestEditText(
                                         guest.guest?.fullName ?? '',
                                         guest.full_name,
+                                        updatedProperties,
                                     )}
                                 </FieldDescription>
                             )}

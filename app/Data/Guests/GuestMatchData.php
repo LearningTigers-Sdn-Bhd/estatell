@@ -4,6 +4,7 @@ namespace App\Data\Guests;
 
 use App\Enums\GuestMatchReason;
 use App\Models\Guest;
+use App\Services\Guests\LinkedGuests;
 use Spatie\LaravelData\Data;
 
 /**
@@ -14,6 +15,7 @@ class GuestMatchData extends Data
     /**
      * @param  list<string>  $reasons  Labels, for example "Same phone".
      * @param  bool  $isStrong  False when the only reason is the name.
+     * @param  list<string>  $alsoUpdates  The other properties where an edit of the guest is copied to.
      */
     public function __construct(
         public int $id,
@@ -25,6 +27,7 @@ class GuestMatchData extends Data
         public array $reasons,
         public bool $isStrong,
         public GuestProfileData $profile,
+        public array $alsoUpdates,
     ) {}
 
     /**
@@ -44,6 +47,7 @@ class GuestMatchData extends Data
             reasons: array_map(fn (GuestMatchReason $reason): string => $reason->label(), $match['reasons']),
             isStrong: array_any($match['reasons'], fn (GuestMatchReason $reason): bool => $reason->isStrong()),
             profile: GuestProfileData::fromModel($guest),
+            alsoUpdates: app(LinkedGuests::class)->alsoUpdates($guest),
         );
     }
 }

@@ -162,6 +162,7 @@ class GuestDirectory
             ->orderBy('guests.full_name')
             ->orderBy('guests.id')
             ->limit($limit)
+            ->with(LinkedGuests::RELATIONS)
             ->get();
     }
 

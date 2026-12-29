@@ -4,7 +4,7 @@
 
 Staff in one property group enter and correct a guest once. Tanini asked for this on trips: a guest who stays at two lodges had to be corrected at each one.
 
-**Status: in progress** (2026-12-30). Built: the group setting, `shared_key`, linking the guests of a trip, syncing edits, the rules for merging, archiving and leaving a group, and saving edits without a switch. The rest is not built. One branch, one PR. Decided with the owner: sharing covers the whole group, not only trips; it is on by default; ID scans are not shared. Tanini confirmed that its lodges are one company.
+**Status: in progress** (2026-12-30). Built: the group setting, `shared_key`, linking the guests of a trip, syncing edits, the rules for merging, archiving and leaving a group, saving edits without a switch, and naming the properties that change. The rest is not built. One branch, one PR. Decided with the owner: sharing covers the whole group, not only trips; it is on by default; ID scans are not shared. Tanini confirmed that its lodges are one company.
 
 ## How it works
 
@@ -103,11 +103,10 @@ The booking form, a new guest row on the reservation Guests tab and the event fo
 - The browser compares the row with the picked guest (`guestEdited`) and sets `update_profile` itself. The server's permission checks stay.
 - After a change the row says "Saving will update {name}'s profile."
 - **A changed name gets a clearer line:** "Saving will rename {old name} to {new name}. For another person, use Change guest." Typing over the name of a picked guest does not search or unlink, so it would rename the wrong person. A MyKad scan into the row counts as a change too.
+- A saved row on the reservation Guests tab shows the same lines once it is changed, without "use Change guest", because its guest cannot be swapped there.
 - An empty name is refused with "Enter the guest's name."
 
 ### Which properties change
-
-Planned, not built.
 
 | Place                                               | Text for a guest linked to other properties                                                                                                                                          | Shows          |
 | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------- |
@@ -116,9 +115,9 @@ Planned, not built.
 | Reservation Guests tab, booking form and event form | "Saving will update {name} at {this property} and {others}." or "Saving will rename {old name} to {new name} at {this property} and {others}. For another person, use Change guest." | After a change |
 
 - It shows only for a linked guest that staff may edit, and only while the group shares guest profiles.
-- It names only the properties the sync writes to. The archive dialog also names them with sharing off, so the note needs its own list.
-- `GuestOptionData` and `GuestMatchData` carry the names, loaded together for a list.
-- One component shows it, in small muted text. There is no confirm on save, and no way to change the guest at one property only.
+- It names only the properties the sync writes to (`LinkedGuests::alsoUpdates`). The archive dialog also names them with sharing off, so it has its own list.
+- `GuestOptionData` and `GuestMatchData` carry the names as `alsoUpdates`, loaded together for a list.
+- The texts are in `guest-edit-note.ts`, shown in small muted text. There is no confirm on save, and no way to change the guest at one property only.
 
 ## Merging, archiving and leaving a group
 

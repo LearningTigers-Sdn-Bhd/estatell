@@ -64,6 +64,8 @@ type Props = {
     canAnonymize: boolean;
     /** The other properties of the group that have this guest. */
     linkedProperties: string[];
+    /** The ones where an edit is copied to: empty while the group does not share guest profiles. */
+    alsoUpdates: string[];
 };
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -200,6 +202,7 @@ export default function GuestShow({
     canMerge,
     canAnonymize,
     linkedProperties,
+    alsoUpdates,
 }: Props) {
     const back = useCameFrom(show.url({ guest: guest.id }), {
         href: index.url(),
@@ -314,6 +317,7 @@ export default function GuestShow({
                                     guest={guest}
                                     documents={documents}
                                     formOptions={documentFormOptions}
+                                    alsoUpdates={alsoUpdates}
                                     retentionDays={retentionDays}
                                 />
                             ) : (
@@ -333,6 +337,7 @@ export default function GuestShow({
                                             guest={guest}
                                             canViewDocuments={canViewDocuments}
                                             documents={documents}
+                                            alsoUpdates={alsoUpdates}
                                             identityTypes={
                                                 documentFormOptions?.types ?? []
                                             }

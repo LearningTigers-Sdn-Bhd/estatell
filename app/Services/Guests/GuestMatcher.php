@@ -61,6 +61,7 @@ class GuestMatcher
                     ->when($phone !== null, fn (Builder $query) => $query->orWhere('guests.phone', $phone))
                     ->when($idMatchedGuestIds !== [], fn (Builder $query) => $query->orWhereIn('guests.id', $idMatchedGuestIds));
             })
+            ->with(LinkedGuests::RELATIONS)
             ->get();
 
         $matches = [];

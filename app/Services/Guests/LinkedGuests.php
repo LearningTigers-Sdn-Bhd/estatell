@@ -14,6 +14,11 @@ use Illuminate\Database\Eloquent\Collection;
 class LinkedGuests
 {
     /**
+     * The relations `alsoUpdates()` reads. Load them with a list of guests, so each guest needs no query of its own.
+     */
+    public const array RELATIONS = ['property.group', 'linkedGuests.property'];
+
+    /**
      * Whether two properties are in one group with sharing on.
      */
     public function areShared(Property $from, Property $to): bool
@@ -64,6 +69,30 @@ class LinkedGuests
 
         return array_values($guest->loadMissing('linkedGuests.property')->linkedGuests
             ->reject(fn (Guest $linked): bool => $linked->id === $guest->id || $linked->merged_into_id !== null || $linked->anonymized_at !== null)
+            ->map(fn (Guest $linked): string => $linked->property->name)
+            ->sort()
+            ->all());
+    }
+
+    /**
+     * The names of the other properties where an edit of the guest is copied to: those of the guests in `of()`. Load
+     * `RELATIONS` first for a list.
+     *
+     * @return list<string>
+     */
+    public function alsoUpdates(Guest $guest): array
+    {
+        if ($guest->shared_key === null) {
+            return [];
+        }
+
+        $property = $guest->loadMissing(self::RELATIONS)->property;
+
+        return array_values($guest->linkedGuests
+            ->filter(fn (Guest $linked): bool => $linked->id !== $guest->id
+                && $linked->merged_into_id === null
+                && $linked->anonymized_at === null
+                && $this->areShared($property, $linked->property))
             ->map(fn (Guest $linked): string => $linked->property->name)
             ->sort()
             ->all());
