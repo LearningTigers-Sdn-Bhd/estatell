@@ -6,6 +6,7 @@ use App\Actions\Platform\AddPropertyToGroup;
 use App\Actions\Platform\CreatePropertyGroup;
 use App\Actions\Platform\RemovePropertyFromGroup;
 use App\Actions\Platform\RenamePropertyGroup;
+use App\Actions\Platform\SetGuestSharing;
 use App\Data\Platform\PropertyGroupData;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\PropertyGroupRequest;
@@ -18,8 +19,8 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Admin › Property groups: the groups whose staff can be given access to each other's properties, and which
- * properties are in each. See docs/03-staff/04-property-groups.md.
+ * Admin › Property groups: the groups whose staff can be given access to each other's properties, which
+ * properties are in each, and whether they share guest profiles. See docs/03-staff/04-property-groups.md.
  */
 class PropertyGroupController extends Controller
 {
@@ -45,6 +46,19 @@ class PropertyGroupController extends Controller
     {
         $renamePropertyGroup($request->user(), $propertyGroup, $request->string('name')->toString());
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Group renamed.')]);
+
+        return to_route('admin.property-groups.index');
+    }
+
+    public function updateGuestSharing(Request $request, PropertyGroup $propertyGroup, SetGuestSharing $setGuestSharing): RedirectResponse
+    {
+        $request->validate(['enabled' => ['required', 'boolean']]);
+        $enabled = $request->boolean('enabled');
+
+        $setGuestSharing($request->user(), $propertyGroup, $enabled);
+        Inertia::flash('toast', ['type' => 'success', 'message' => $enabled
+            ? __('Guest sharing is on for :group.', ['group' => $propertyGroup->name])
+            : __('Guest sharing is off for :group.', ['group' => $propertyGroup->name])]);
 
         return to_route('admin.property-groups.index');
     }

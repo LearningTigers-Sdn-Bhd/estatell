@@ -4927,6 +4927,7 @@ properties: {
 code: string,
 name: string,
 }[],
+shareGuestProfiles: boolean,
 };
 export type ViewAsStaffData = {
 id: number,

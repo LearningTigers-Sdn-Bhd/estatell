@@ -15,14 +15,40 @@ import {
     CardHeader,
     CardTitle,
 } from '@/components/ui/card';
+import {
+    Field,
+    FieldContent,
+    FieldDescription,
+    FieldLabel,
+} from '@/components/ui/field';
+import { Separator } from '@/components/ui/separator';
+import { Switch } from '@/components/ui/switch';
 import { dashboard } from '@/routes/admin';
 import { index } from '@/routes/admin/property-groups';
+import { update as updateGuestSharing } from '@/routes/admin/property-groups/guest-sharing';
 import {
     destroy as removeProperty,
     store as addProperty,
 } from '@/routes/admin/property-groups/properties';
 
 type Group = App.Data.Platform.PropertyGroupData;
+
+/** Turn guest sharing on or off for a group. The switch flips at once and rolls back if the save fails. */
+function toggleGuestSharing(groupId: number, enabled: boolean) {
+    router
+        .optimistic<{ groups: Group[] }>((props) => ({
+            groups: props.groups.map((group) =>
+                group.id === groupId
+                    ? { ...group, shareGuestProfiles: enabled }
+                    : group,
+            ),
+        }))
+        .put(
+            updateGuestSharing.url({ propertyGroup: groupId }),
+            { enabled },
+            { preserveScroll: true },
+        );
+}
 
 function GroupCard({
     group,
@@ -128,6 +154,29 @@ function GroupCard({
                         Add property
                     </Button>
                 </div>
+                <Separator />
+                <Field orientation="horizontal">
+                    <FieldContent>
+                        <FieldLabel htmlFor={`guest-sharing-${group.id}`}>
+                            Share guest profiles
+                        </FieldLabel>
+                        <FieldDescription
+                            id={`guest-sharing-${group.id}-description`}
+                        >
+                            Guests of these properties can be linked, so a
+                            correction at one updates the others. Only for
+                            properties of one company.
+                        </FieldDescription>
+                    </FieldContent>
+                    <Switch
+                        id={`guest-sharing-${group.id}`}
+                        checked={group.shareGuestProfiles}
+                        aria-describedby={`guest-sharing-${group.id}-description`}
+                        onCheckedChange={(enabled) =>
+                            toggleGuestSharing(group.id, enabled)
+                        }
+                    />
+                </Field>
             </CardContent>
         </Card>
     );

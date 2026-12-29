@@ -165,6 +165,7 @@ Route::middleware(['auth', 'can:admin'])->prefix('admin')->name('admin.')->group
     Route::get('property-groups', [PropertyGroupController::class, 'index'])->name('property-groups.index');
     Route::post('property-groups', [PropertyGroupController::class, 'store'])->middleware('support.2fa')->name('property-groups.store');
     Route::put('property-groups/{propertyGroup}', [PropertyGroupController::class, 'update'])->whereNumber('propertyGroup')->middleware('support.2fa')->name('property-groups.update');
+    Route::put('property-groups/{propertyGroup}/guest-sharing', [PropertyGroupController::class, 'updateGuestSharing'])->whereNumber('propertyGroup')->middleware('support.2fa')->name('property-groups.guest-sharing.update');
     Route::post('property-groups/{propertyGroup}/properties', [PropertyGroupController::class, 'addProperty'])->whereNumber('propertyGroup')->middleware('support.2fa')->name('property-groups.properties.store');
     Route::delete('property-groups/{propertyGroup}/properties/{property:code}', [PropertyGroupController::class, 'removeProperty'])->whereNumber('propertyGroup')->where(['property' => '[A-Za-z]{2}[0-9]{4,}'])->middleware('support.2fa')->name('property-groups.properties.destroy');
     Route::get('amenities', [AmenityController::class, 'index'])->name('amenities.index');

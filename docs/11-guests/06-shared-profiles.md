@@ -4,7 +4,7 @@
 
 Staff in one property group enter and correct a guest once. Tanini asked for this on trips: a guest who stays at two lodges had to be corrected at each one.
 
-**Status: planned** (2026-12-30), not built. One branch, one PR. Decided with the owner: sharing covers the whole group, not only trips; it is on by default; ID scans are not shared. Tanini confirmed that its lodges are one company.
+**Status: in progress** (2026-12-30). Built: the group setting and `shared_key`. Linking, syncing and the rest are not built, so the setting has no effect yet. One branch, one PR. Decided with the owner: sharing covers the whole group, not only trips; it is on by default; ID scans are not shared. Tanini confirmed that its lodges are one company.
 
 ## How it works
 
@@ -36,7 +36,7 @@ guests           + shared_key (uuid, null)
 
 ## Setting
 
-**Share guest profiles** is a switch per group in Admin › Property groups. Platform admins change it, as they do the rest of the group.
+**Share guest profiles** is a switch on each group's card in Admin › Property groups. Platform admins change it, as they do the rest of the group. It saves at once (`SetGuestSharing`) and is logged as `property-group.guest-sharing-enabled` or `-disabled`.
 
 - On for a new group. A property in no group shares nothing.
 - Off: syncing, group search and linking stop. Links are kept, so turning it on again starts syncing the next edits. It does not copy edits made while it was off.

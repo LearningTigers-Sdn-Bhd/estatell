@@ -15,7 +15,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
- * A guest of one property. Guests are never shared across properties.
+ * A guest of one property. Guests of one property group that are the same person have the same `shared_key`; each
+ * property keeps its own record. See docs/11-guests/06-shared-profiles.md.
  *
  * @property int $id
  * @property int $property_id
@@ -40,6 +41,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $blacklist_reason
  * @property CarbonImmutable|null $marketing_consent_at
  * @property int|null $merged_into_id
+ * @property string|null $shared_key The link to the same guest at other properties of the group; null when not linked.
  * @property CarbonImmutable|null $anonymized_at
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at

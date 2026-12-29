@@ -173,6 +173,29 @@ test('admins create, rename and fill groups, and cannot take out a property whos
         ->and($setup['kinabatangan']->refresh()->property_group_id)->not->toBeNull();
 });
 
+test('a group shares guest profiles until an admin turns it off, and each change is logged once', function () {
+    $setup = groupSetup();
+    $group = PropertyGroup::query()->where('name', 'Tanini')->sole();
+    $url = route('admin.property-groups.guest-sharing.update', $group->id);
+
+    $this->actingAs($setup['sepilokOwner'])->put($url, ['enabled' => false])->assertNotFound();
+    expect($group->refresh()->share_guest_profiles)->toBeTrue();
+
+    $admin = User::factory()->admin()->withTwoFactor()->create();
+    $this->actingAs($admin)->withSession(['auth.two_factor_confirmed_at' => now()->getTimestamp()]);
+    $this->put($url, [])->assertSessionHasErrors('enabled');
+
+    $this->put($url, ['enabled' => false])->assertInertiaFlash('toast.message', 'Guest sharing is off for Tanini.');
+    $this->put($url, ['enabled' => false]);
+    $this->get(route('admin.property-groups.index'))
+        ->assertInertia(fn (Assert $page) => $page->where('groups.0.shareGuestProfiles', false));
+
+    $this->put($url, ['enabled' => true])->assertInertiaFlash('toast.message', 'Guest sharing is on for Tanini.');
+    expect($group->refresh()->share_guest_profiles)->toBeTrue()
+        ->and(Activity::query()->where('event', 'like', 'property-group.guest-sharing-%')->orderBy('id')->pluck('event')->all())
+        ->toBe(['property-group.guest-sharing-disabled', 'property-group.guest-sharing-enabled']);
+});
+
 test('the access check and the switcher cost the same queries however many properties a user has', function () {
     $setup = groupSetup();
     $count = function () use ($setup): int {

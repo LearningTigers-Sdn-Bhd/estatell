@@ -7,7 +7,7 @@ use App\Models\PropertyGroup;
 use Spatie\LaravelData\Data;
 
 /**
- * One row of Admin › Property groups: the group and its properties by name. See docs/03-staff/04-property-groups.md.
+ * One row of Admin › Property groups: the group, its properties by name and whether they share guests. See docs/03-staff/04-property-groups.md.
  */
 class PropertyGroupData extends Data
 {
@@ -18,6 +18,7 @@ class PropertyGroupData extends Data
         public int $id,
         public string $name,
         public array $properties,
+        public bool $shareGuestProfiles,
     ) {}
 
     /**
@@ -32,6 +33,7 @@ class PropertyGroupData extends Data
                 ->sortBy(fn (Property $property): string => mb_strtolower($property->name))
                 ->map(fn (Property $property): array => ['code' => $property->code, 'name' => $property->name])
                 ->all()),
+            shareGuestProfiles: $group->share_guest_profiles,
         );
     }
 }
