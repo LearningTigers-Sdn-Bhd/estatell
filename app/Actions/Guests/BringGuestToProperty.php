@@ -1,0 +1,130 @@
+<?php
+
+namespace App\Actions\Guests;
+
+use App\Data\Guests\IdentityDocumentInputData;
+use App\Http\Requests\Guests\GuestProfileRules;
+use App\Models\Guest;
+use App\Models\GuestIdentityDocument;
+use App\Models\Property;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+class BringGuestToProperty
+{
+    /**
+     * Shared fields that a linked copy gets on top of the profile form's fields.
+     */
+    private const array LINKED_FIELDS = ['tin', 'state_code'];
+
+    public function __construct(private CreateGuest $createGuest, private AddIdentityDocument $addIdentityDocument) {}
+
+    /**
+     * The guest to use at `$property` for a guest of another stay of a trip. At the guest's own property it is the same
+     * guest. At a property that shares guests with it, it is the guest already linked there, or a new linked copy with
+     * the ID documents and without their scans. At any other property it is a new copy of the profile only.
+     *
+     * A merged guest is replaced by the guest that was kept. An anonymized guest is never used again: a linked one is
+     * unlinked, and a copy takes its place.
+     * See docs/11-guests/06-shared-profiles.md#linking.
+     */
+    public function __invoke(?User $actor, Guest $guest, Property $property): Guest
+    {
+        return DB::transaction(function () use ($actor, $guest, $property): Guest {
+            // The lock stops two bookings from each making a linked copy of this guest.
+            $guest = $this->kept(Guest::query()->with('property.group')->lockForUpdate()->findOrFail($guest->id));
+
+            if ($guest->anonymized_at !== null) {
+                return ($this->createGuest)($actor, $property, $this->fieldsOf($guest, GuestProfileRules::FIELDS));
+            }
+
+            if ($guest->property_id === $property->id) {
+                return $guest;
+            }
+
+            if (! $this->sharesGuests($guest->property, $property)) {
+                return ($this->createGuest)($actor, $property, $this->fieldsOf($guest, GuestProfileRules::FIELDS));
+            }
+
+            return $this->linkedAt($guest, $property) ?? $this->linkedCopy($actor, $guest, $property);
+        });
+    }
+
+    private function sharesGuests(Property $from, Property $to): bool
+    {
+        return $from->property_group_id !== null
+            && $from->property_group_id === $to->property_group_id
+            && $from->group->share_guest_profiles;
+    }
+
+    /**
+     * The open guest linked to `$guest` at the property. An anonymized one gives up the link, because a property has one
+     * guest per key.
+     */
+    private function linkedAt(Guest $guest, Property $property): ?Guest
+    {
+        if ($guest->shared_key === null) {
+            return null;
+        }
+
+        $linked = Guest::query()->where('property_id', $property->id)->where('shared_key', $guest->shared_key)->first();
+
+        if ($linked === null) {
+            return null;
+        }
+
+        $kept = $this->kept($linked);
+
+        if ($kept->anonymized_at === null) {
+            return $kept;
+        }
+
+        $linked->forceFill(['shared_key' => null])->save();
+
+        return null;
+    }
+
+    private function linkedCopy(?User $actor, Guest $guest, Property $property): Guest
+    {
+        if ($guest->shared_key === null) {
+            $guest->forceFill(['shared_key' => (string) Str::uuid()])->save();
+        }
+
+        $copy = ($this->createGuest)($actor, $property, $this->fieldsOf($guest, [...GuestProfileRules::FIELDS, ...self::LINKED_FIELDS]));
+        $copy->forceFill(['shared_key' => $guest->shared_key])->save();
+
+        foreach ($guest->documents()->orderBy('id')->get() as $document) {
+            ($this->addIdentityDocument)($actor, $copy, $this->inputOf($document));
+        }
+
+        return $copy;
+    }
+
+    private function inputOf(GuestIdentityDocument $document): IdentityDocumentInputData
+    {
+        return new IdentityDocumentInputData(
+            type: $document->type,
+            number: $document->number,
+            issuingCountryCode: $document->issuing_country_code,
+            expiresOn: $document->expires_on?->toDateString(),
+        );
+    }
+
+    private function kept(Guest $guest): Guest
+    {
+        return $guest->merged_into_id === null ? $guest : Guest::query()->with('property.group')->lockForUpdate()->findOrFail($guest->merged_into_id);
+    }
+
+    /**
+     * @param  list<string>  $fields
+     * @return array<string, mixed>
+     */
+    private function fieldsOf(Guest $guest, array $fields): array
+    {
+        return array_filter(
+            array_intersect_key($guest->getAttributes(), array_flip($fields)),
+            fn (mixed $value): bool => $value !== null,
+        );
+    }
+}

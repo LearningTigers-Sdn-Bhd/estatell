@@ -8,6 +8,7 @@ use App\Data\Packages\PackageLegInputData;
 use App\Data\Packages\PackageLineInputData;
 use App\Data\Reservations\NewBookingGuestData;
 use App\Enums\PackageStayRole;
+use App\Models\Guest;
 use App\Models\PackageStay;
 use App\Models\Reservation;
 use App\Models\Trip;
@@ -132,12 +133,14 @@ test('a refusal at the other lodge rolls back the stay already booked here', fun
     $data->legs[1]->lines[0]->adults = 2;
     $data->legs[1]->arrivalDate = CarbonImmutable::parse('2026-10-22');
     $data->legs[1]->departureDate = CarbonImmutable::parse('2026-10-25');
+    $guests = Guest::query()->count();
 
     $result = bookTrip($setup, $data);
 
     expect($result->isRefused())->toBeTrue()
         ->and($result->legIndex)->toBe(1)
-        ->and(Reservation::query()->count())->toBe(0);
+        ->and(Reservation::query()->count())->toBe(0)
+        ->and(Guest::query()->count())->toBe($guests);
 });
 
 test('the reservations list names a trip without a package and lists its other lodge', function () {

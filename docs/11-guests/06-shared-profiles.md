@@ -4,7 +4,7 @@
 
 Staff in one property group enter and correct a guest once. Tanini asked for this on trips: a guest who stays at two lodges had to be corrected at each one.
 
-**Status: in progress** (2026-12-30). Built: the group setting and `shared_key`. Linking, syncing and the rest are not built, so the setting has no effect yet. One branch, one PR. Decided with the owner: sharing covers the whole group, not only trips; it is on by default; ID scans are not shared. Tanini confirmed that its lodges are one company.
+**Status: in progress** (2026-12-30). Built: the group setting, `shared_key` and linking the guests of a trip. Syncing and the rest are not built, so an edit does not reach a linked guest yet. One branch, one PR. Decided with the owner: sharing covers the whole group, not only trips; it is on by default; ID scans are not shared. Tanini confirmed that its lodges are one company.
 
 ## How it works
 
@@ -46,11 +46,15 @@ guests           + shared_key (uuid, null)
 
 | When                                                  | What happens                                                                                              |
 | ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| A trip is booked, or a stay is added to a trip        | The copies made by `TripGuests` are linked to the guests they came from, with their ID documents          |
-| The new stay is at a property that has a linked guest | That guest is used. No second copy is made                                                                |
+| A trip is booked, or a stay is added to a trip        | Each guest gets a linked copy at the other property, with the ID documents (`BringGuestToProperty`)       |
+| The new stay is at a property that has a linked guest | That guest is used, with the details it has there. No second copy is made                                 |
 | Staff pick a guest of another property when booking   | A linked copy is made at this property                                                                    |
 | Staff press **Link** on a suggested match             | The two guests are linked. Empty fields are filled; where both have a value, staff choose which one stays |
 
+- A trip that returns to a property uses the guest it already has there. This also holds with sharing off or in no group, because nothing is shared.
+- With sharing off, or between two groups, a stay at another property gets a plain copy: the profile, no ID document and no link.
+- A linked guest that was merged is replaced by the guest that was kept. If two guests of a room were merged into one there, the room gets that one guest.
+- An anonymized guest is not used again. It gives up the link, and a new linked copy is made.
 - Guests are never linked by themselves because they look alike. Two people can share a name, and families share a phone or an email.
 - Trips booked before this shipped are not linked. Staff link those guests from the suggestions.
 - **Unlink** takes one guest out of the link. Both records keep their details.

@@ -313,7 +313,7 @@ Without `guests.manage`, a row accepts only an existing guest, and **Update gues
 ## Implementation
 
 - Inertia `useForm` with a Form Request (`StoreBookingRequest`, shape only). No client-side validation library.
-- `CreateBooking` (`app/Actions/Reservations/`) only runs other Actions in one transaction, so there is no god service. In order: `CreateGuest` or `UpdateGuest` for each guest tab, `CreateReservation` (which calls `AddUnit` for each line), `AttachGuest` for each unit with a guest, then `AssignRoom` or `AssignBed` for each unit with a pick. Any refusal rolls everything back, including new guests and the reference number, and names the line. `ReservationRefusals` turns the codes into inline errors.
+- `CreateBooking` (`app/Actions/Reservations/`) only runs other Actions in one transaction, so there is no god service. In order: `CreateGuest` or `UpdateGuest` for each guest tab (`BringGuestToProperty` for a guest of another stay of a trip), `CreateReservation` (which calls `AddUnit` for each line), `AttachGuest` for each unit with a guest, then `AssignRoom` or `AssignBed` for each unit with a pick. Any refusal rolls everything back, including new guests and the reference number, and names the line. `ReservationRefusals` turns the codes into inline errors.
 - `NewReservationData` gains `notes`. `CreateReservation` writes it to `reservations.notes`.
 - `AssignRoom` and `AssignBed` (whole stay) are new Actions, one concern each. Each logs `reservation.room_assigned` or `reservation.bed_assigned` with ids only. The Room & Rate editing around them stays in module 18.
 - `FreeUnits` (`app/Services/Availability/`) lists the rooms or beds that are free on every night of a stay, from the same data as `AvailabilityService`. It reads only.

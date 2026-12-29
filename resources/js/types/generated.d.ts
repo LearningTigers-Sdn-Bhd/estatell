@@ -7561,6 +7561,7 @@ profile: Record<string, any>,
 updateProfile: boolean,
 unitIndex: number | null,
 identity: App.Data.Guests.IdentityDocumentInputData | null,
+tripGuestId: number | null,
 };
 export type NewReservationData = {
 bookerGuestId: number,

@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Guests\MergeGuests;
 use App\Actions\Packages\AddTripStay;
 use App\Actions\Packages\PackageBookingResult;
 use App\Actions\Reservations\CreateBooking;
@@ -10,6 +11,7 @@ use App\Data\Reservations\NewUnitData;
 use App\Enums\PackageStayRole;
 use App\Enums\SellUnit;
 use App\Models\Bed;
+use App\Models\Guest;
 use App\Models\PackageStay;
 use App\Models\Rate;
 use App\Models\Reservation;
@@ -180,4 +182,32 @@ test('adding a stay is refused, writing nothing, when the party does not fit one
 
     expect($result->refusal)->toBe(PackageBookingResult::REFUSAL_ROOM_TOO_SMALL)
         ->and(Reservation::query()->count())->toBe($before);
+});
+
+test('a trip that returns to a lodge uses the guests it already has there', function () {
+    $setup = tripSetup();
+    $trip = bookTrip($setup, tripData($setup));
+    $guests = Guest::query()->count();
+
+    $back = addStay($setup, $trip->lead, 'sepilok', $setup['roomRate']->id, '2026-10-20', '2026-10-21')->stays[0];
+    $again = addStay($setup, $trip->lead, 'kinabatangan', $setup['tk02']->id, '2026-10-24', '2026-10-26')->stays[0];
+
+    expect($back->booker_guest_id)->toBe($trip->lead->booker_guest_id)
+        ->and($again->booker_guest_id)->toBe($trip->stays[0]->booker_guest_id)
+        ->and($again->units()->sole()->guests()->pluck('guest_id')->all())->toBe([$again->booker_guest_id])
+        ->and(Guest::query()->count())->toBe($guests);
+});
+
+test('two guests of a room who were merged at the other lodge stay there as one guest', function () {
+    $setup = tripSetup();
+    $data = tripData($setup);
+    $data->guests[] = new NewBookingGuestData(profile: ['full_name' => 'Ana Weber'], unitIndex: 0);
+    $trip = bookTrip($setup, $data);
+    [$anna, $ana] = $trip->stays[0]->units()->sole()->guests()->orderBy('id')->get()->map(fn ($unitGuest): Guest => $unitGuest->guest)->all();
+    app(MergeGuests::class)($setup['manager'], $anna, $ana);
+
+    $result = addStay($setup, $trip->lead, 'kinabatangan', $setup['tk02']->id, '2026-10-24', '2026-10-26');
+
+    expect($result->isRefused())->toBeFalse()
+        ->and($result->stays[0]->units()->sole()->guests()->pluck('guest_id')->all())->toBe([$anna->id]);
 });
