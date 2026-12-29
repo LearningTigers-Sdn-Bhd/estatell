@@ -318,7 +318,7 @@ test('the sidebar lists the finance reports under the Finance category', functio
 
     $this->actingAs($user)->get(paymentsUrl($property))->assertInertia(fn (Assert $page) => $page
         ->tap(fn (Assert $page) => expect(collect(navGroup($page, 'reports', 'Finance')['items'])->pluck('title')->all())
-            ->toBe(['Payments', 'Folio ledger', 'Outstanding balance', 'Deposit liability', 'Agent payments due'])));
+            ->toBe(['Payments', 'Folio ledger', 'Outstanding balance', 'Deposit liability', 'Invoice summary', 'Agent payments due'])));
 });
 
 /**

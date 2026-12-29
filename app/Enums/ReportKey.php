@@ -37,6 +37,7 @@ use App\Services\Reports\HousekeepingLogReport;
 use App\Services\Reports\HousekeepingTasksReport;
 use App\Services\Reports\HouseStatusReport;
 use App\Services\Reports\InHouseReport;
+use App\Services\Reports\InvoiceSummaryReport;
 use App\Services\Reports\MealCountsReport;
 use App\Services\Reports\NightAuditHistoryReport;
 use App\Services\Reports\NonNationalGuestsReport;
@@ -77,6 +78,7 @@ enum ReportKey: string
     case NightAuditHistory = 'night-audit-history';
     case OutstandingBalance = 'outstanding-balance';
     case DepositLiability = 'deposit-liability';
+    case InvoiceSummary = 'invoice-summary';
     case NonNationalGuests = 'non-national-guests';
     case PoliceReport = 'police-report';
     case HousekeepingTasks = 'housekeeping-tasks';
@@ -114,6 +116,7 @@ enum ReportKey: string
             self::NightAuditHistory => __('Night audit history'),
             self::OutstandingBalance => __('Outstanding balance'),
             self::DepositLiability => __('Deposit liability'),
+            self::InvoiceSummary => __('Invoice summary'),
             self::NonNationalGuests => __('Non-national guests'),
             self::PoliceReport => __('Police report'),
             self::HousekeepingTasks => __('Housekeeping tasks'),
@@ -142,7 +145,7 @@ enum ReportKey: string
         return match ($this) {
             self::Arrivals, self::Departures, self::InHouse, self::PoliceReport, self::HousekeepingTasks, self::HousekeepingItems, self::HousekeepingLog, self::HouseStatus, self::BoatManifest, self::CheckedOut, self::Guests, self::AiChats, self::FacilityBookings, self::TransferManifest, self::Reservations => ReportCategory::FrontDesk,
             self::Occupancy, self::OccupancyByRoomType, self::Revenue, self::Tax, self::NonNationalGuests, self::DailyRevenue, self::DailyCharges, self::BookingPerformance, self::HistoryForecast, self::OnTheBooks, self::BookingChanges => ReportCategory::Revenue,
-            self::Payments, self::FolioLedger, self::OutstandingBalance, self::DepositLiability, self::AgentPayments => ReportCategory::Finance,
+            self::Payments, self::FolioLedger, self::OutstandingBalance, self::DepositLiability, self::InvoiceSummary, self::AgentPayments => ReportCategory::Finance,
             self::MealCounts => ReportCategory::Kitchen,
             self::NightAuditHistory => ReportCategory::Audit,
         };
@@ -152,7 +155,7 @@ enum ReportKey: string
     {
         return match ($this) {
             self::Arrivals, self::Departures, self::InHouse, self::OccupancyByRoomType, self::Revenue, self::MealCounts, self::HousekeepingItems, self::HousekeepingLog, self::CheckedOut, self::Guests, self::AiChats, self::Reservations => PageOrientation::Portrait,
-            self::Occupancy, self::FolioLedger, self::Tax, self::NightAuditHistory, self::OutstandingBalance, self::DepositLiability, self::NonNationalGuests, self::PoliceReport, self::HousekeepingTasks, self::HouseStatus, self::BoatManifest, self::Payments, self::AgentPayments, self::DailyRevenue, self::DailyCharges, self::BookingPerformance, self::FacilityBookings, self::HistoryForecast, self::OnTheBooks, self::BookingChanges, self::TransferManifest => PageOrientation::Landscape,
+            self::Occupancy, self::FolioLedger, self::Tax, self::NightAuditHistory, self::OutstandingBalance, self::DepositLiability, self::InvoiceSummary, self::NonNationalGuests, self::PoliceReport, self::HousekeepingTasks, self::HouseStatus, self::BoatManifest, self::Payments, self::AgentPayments, self::DailyRevenue, self::DailyCharges, self::BookingPerformance, self::FacilityBookings, self::HistoryForecast, self::OnTheBooks, self::BookingChanges, self::TransferManifest => PageOrientation::Landscape,
         };
     }
 
@@ -169,7 +172,7 @@ enum ReportKey: string
             self::InHouse => 'room',
             self::Occupancy, self::DailyCharges, self::HistoryForecast => 'date',
             self::Revenue, self::Tax, self::DailyRevenue => 'period',
-            self::FolioLedger, self::MealCounts, self::FacilityBookings => 'date',
+            self::FolioLedger, self::MealCounts, self::FacilityBookings, self::InvoiceSummary => 'date',
             self::NightAuditHistory => '-date',
             self::OutstandingBalance => '-days',
             self::DepositLiability, self::NonNationalGuests => 'arrival',
@@ -205,7 +208,7 @@ enum ReportKey: string
         return match ($this) {
             self::Arrivals, self::Departures, self::FolioLedger, self::MealCounts, self::NonNationalGuests, self::PoliceReport, self::CheckedOut, self::DailyCharges, self::HousekeepingLog, self::FacilityBookings => 31,
             self::InHouse, self::OutstandingBalance, self::DepositLiability, self::HousekeepingTasks, self::HousekeepingItems, self::HouseStatus, self::AgentPayments, self::BoatManifest, self::Guests, self::AiChats, self::TransferManifest => null,
-            self::Occupancy, self::OccupancyByRoomType, self::Revenue, self::Payments, self::Tax, self::NightAuditHistory, self::DailyRevenue, self::BookingPerformance, self::HistoryForecast, self::OnTheBooks, self::BookingChanges, self::Reservations => 366,
+            self::Occupancy, self::OccupancyByRoomType, self::Revenue, self::Payments, self::Tax, self::NightAuditHistory, self::DailyRevenue, self::BookingPerformance, self::HistoryForecast, self::OnTheBooks, self::BookingChanges, self::Reservations, self::InvoiceSummary => 366,
         };
     }
 
@@ -327,7 +330,7 @@ enum ReportKey: string
      */
     public function hasSearch(): bool
     {
-        return in_array($this, [self::Payments, self::FolioLedger, self::DepositLiability, self::OutstandingBalance, self::DailyCharges], true);
+        return in_array($this, [self::Payments, self::FolioLedger, self::DepositLiability, self::OutstandingBalance, self::DailyCharges, self::InvoiceSummary], true);
     }
 
     /**
@@ -857,6 +860,21 @@ enum ReportKey: string
                 new ReportColumn('deposit', __('Security deposit'), ColumnAlign::Right, true, money: true),
                 new ReportColumn('held', __('Held'), ColumnAlign::Right, true, money: true),
             ],
+            self::InvoiceSummary => [
+                new ReportColumn('invoice', __('Invoice no.'), ColumnAlign::Left, true),
+                new ReportColumn('date', __('Date'), ColumnAlign::Left, true),
+                new ReportColumn('kind', __('Type'), ColumnAlign::Left, false),
+                new ReportColumn('folio', __('Folio'), ColumnAlign::Left, true),
+                new ReportColumn('reservation', __('Reservation'), ColumnAlign::Left, true),
+                new ReportColumn('bill_to', __('Bill to'), ColumnAlign::Left, true),
+                new ReportColumn('staff', __('Issued by'), ColumnAlign::Left, false),
+                new ReportColumn('charges', __('Charges'), ColumnAlign::Right, true, money: true),
+                new ReportColumn('tax', __('Tax'), ColumnAlign::Right, true, money: true),
+                new ReportColumn('total', __('Total'), ColumnAlign::Right, true, money: true),
+                new ReportColumn('paid', __('Paid'), ColumnAlign::Right, true, money: true),
+                new ReportColumn('city_ledger', __('City ledger'), ColumnAlign::Right, true, money: true),
+                new ReportColumn('balance', __('Balance'), ColumnAlign::Right, true, money: true),
+            ],
             self::NonNationalGuests => [
                 new ReportColumn('reservation', __('Reservation'), ColumnAlign::Left, true),
                 new ReportColumn('guest', __('Guest'), ColumnAlign::Left, true),
@@ -1107,6 +1125,7 @@ enum ReportKey: string
             self::NightAuditHistory => 'moon',
             self::OutstandingBalance => 'wallet',
             self::DepositLiability => 'shield',
+            self::InvoiceSummary => 'file-text',
             self::NonNationalGuests => 'users',
             self::PoliceReport => 'id-card',
             self::HousekeepingTasks => 'bed',
@@ -1146,6 +1165,7 @@ enum ReportKey: string
             self::NightAuditHistory => app(NightAuditHistoryReport::class),
             self::OutstandingBalance => app(OutstandingBalanceReport::class),
             self::DepositLiability => app(DepositLiabilityReport::class),
+            self::InvoiceSummary => app(InvoiceSummaryReport::class),
             self::NonNationalGuests => app(NonNationalGuestsReport::class),
             self::PoliceReport => app(PoliceReport::class),
             self::HousekeepingTasks => app(HousekeepingTasksReport::class),
