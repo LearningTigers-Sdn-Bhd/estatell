@@ -61,13 +61,14 @@ guests           + shared_key (uuid, null)
 
 ## Syncing
 
-- The sync runs in the Actions that write a profile: `UpdateGuest`, `SetGuestDetails`, `SetGuestTaxDetails`, `AddIdentityDocument` and `UpdateIdentityDocument`. Every way of editing goes through them: guest page, reservation, check-in, registration card, portal, kiosk, concierge and e-invoice.
+- The sync runs in the Actions that write a profile: `UpdateGuest`, `SetGuestDetails`, `SetGuestTaxDetails`, `AddIdentityDocument` and `UpdateIdentityDocument`. Every way of editing goes through them: guest page, reservation, check-in, registration card, kiosk, concierge and e-invoice.
+- **An edit in the company portal is not copied** (`syncLinked: false`). A company user may change the guests of their own booking only, and a linked guest may be staying at a property where they have none. Staff correct the other property.
 - `SyncLinkedGuests` copies the profile and `SyncLinkedIdentityDocuments` the ID documents. `LinkedGuests` finds and locks the linked guests.
 - Only the fields that changed are written, in the same transaction. The latest edit wins. A field that staff clear is cleared on the linked guests too, except the nationality.
 - The kiosk and the concierge page fill blanks only when they read an ID. The same holds for the linked guests: a detail they already have is not replaced.
 - **A cleared nationality is not copied.** With a tax for foreign guests only, the night audit refuses a room charge while the guest has no nationality, so one property could stop the charges of another.
 - **A changed nationality does not touch posted charges.** Charges posted later use the new one. Staff at the other property correct a posted tax with [Recalculate tax](../13-folio/08-manual-folio.md).
-- An ID document updates the linked guest's document that had the same number, else the oldest one of the same type, else it adds one. Removing a document removes it at that property only.
+- An ID document updates the linked guest's document with the same type and number, before or after the edit. Any other is added beside the ones there, so a wrong number typed at the kiosk or on the concierge page replaces nothing. Staff remove the wrong one. Removing a document removes it at that property only.
 - Scans stay as they are. When the number changes, the other property keeps its old scan until staff there replace it.
 - Linked guests are locked in id order, so two edits at once cannot block each other.
 - A merged or anonymized guest is skipped.

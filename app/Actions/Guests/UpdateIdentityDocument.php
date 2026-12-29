@@ -21,10 +21,11 @@ class UpdateIdentityDocument
      * @param  User|null  $actor  Null when a device (the kiosk) saves the document.
      * @param  IdentityDocumentInputData  $data  The validated document fields, with the number normalized.
      * @param  list<string>  $removeScans  Scan collections to empty, for example `id_back`.
+     * @param  bool  $syncLinked  False keeps the edit at this property, for a company user in the portal.
      */
-    public function __invoke(?User $actor, GuestIdentityDocument $document, IdentityDocumentInputData $data, ?UploadedFile $frontScan = null, ?UploadedFile $backScan = null, array $removeScans = []): bool
+    public function __invoke(?User $actor, GuestIdentityDocument $document, IdentityDocumentInputData $data, ?UploadedFile $frontScan = null, ?UploadedFile $backScan = null, array $removeScans = [], bool $syncLinked = true): bool
     {
-        return DB::transaction(function () use ($actor, $document, $data, $frontScan, $backScan, $removeScans): bool {
+        return DB::transaction(function () use ($actor, $document, $data, $frontScan, $backScan, $removeScans, $syncLinked): bool {
             $guest = $this->linkedGuests->lock($document->guest_id);
 
             if ($guest->merged_into_id !== null || $guest->anonymized_at !== null) {
@@ -60,7 +61,7 @@ class UpdateIdentityDocument
                 ->withProperties(['property_id' => $guest->property_id, 'document_id' => $document->id, 'changed' => $changed])
                 ->log('Guest ID document updated');
 
-            if ($fieldsChanged) {
+            if ($fieldsChanged && $syncLinked) {
                 ($this->syncLinkedIdentityDocuments)($actor, $guest, $document, $previousType, $previousNumber);
             }
 

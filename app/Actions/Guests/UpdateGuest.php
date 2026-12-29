@@ -22,10 +22,11 @@ class UpdateGuest
      *
      * @param  array<string, mixed>  $attributes  Validated profile fields.
      * @param  list<string>|null  $tagNames  The tags to keep, replacing the guest's tags. Null leaves the tags alone.
+     * @param  bool  $syncLinked  False keeps the edit at this property, for a company user in the portal.
      */
-    public function __invoke(?User $actor, Guest $guest, array $attributes, ?array $tagNames = null, ?IdentityDocumentInputData $identity = null, ?UploadedFile $identityPhoto = null, ?int $identityDocumentId = null): bool
+    public function __invoke(?User $actor, Guest $guest, array $attributes, ?array $tagNames = null, ?IdentityDocumentInputData $identity = null, ?UploadedFile $identityPhoto = null, ?int $identityDocumentId = null, bool $syncLinked = true): bool
     {
-        return DB::transaction(function () use ($actor, $guest, $attributes, $tagNames, $identity, $identityPhoto, $identityDocumentId): bool {
+        return DB::transaction(function () use ($actor, $guest, $attributes, $tagNames, $identity, $identityPhoto, $identityDocumentId, $syncLinked): bool {
             $guest = $this->linkedGuests->lock($guest->id);
 
             if ($guest->merged_into_id !== null || $guest->anonymized_at !== null) {
@@ -46,10 +47,10 @@ class UpdateGuest
                     ? $guest->documents()->findOrFail($identityDocumentId)
                     : $guest->documents()->where('type', $identity->type)->oldest('id')->first();
                 if ($document === null) {
-                    ($this->addIdentityDocument)($actor, $guest, $identity, $identityPhoto);
+                    ($this->addIdentityDocument)($actor, $guest, $identity, $identityPhoto, syncLinked: $syncLinked);
                 } else {
                     $identity->expiresOn = $document->expires_on?->toDateString();
-                    ($this->updateIdentityDocument)($actor, $document, $identity, $identityPhoto);
+                    ($this->updateIdentityDocument)($actor, $document, $identity, $identityPhoto, syncLinked: $syncLinked);
                 }
             }
 
@@ -62,7 +63,9 @@ class UpdateGuest
 
             app(TriggerWebhook::class)(WebhookEvent::GuestUpdated, $guest->property_id, Guest::class, $guest->id);
 
-            ($this->syncLinkedGuests)($actor, $guest, $changed);
+            if ($syncLinked) {
+                ($this->syncLinkedGuests)($actor, $guest, $changed);
+            }
 
             return true;
         });

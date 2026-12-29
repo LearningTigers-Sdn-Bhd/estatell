@@ -20,10 +20,11 @@ class AddIdentityDocument
      *
      * @param  User|null  $actor  Null when a device (the kiosk) saves the document.
      * @param  IdentityDocumentInputData  $data  The validated document fields, with the number normalized.
+     * @param  bool  $syncLinked  False keeps the edit at this property, for a company user in the portal.
      */
-    public function __invoke(?User $actor, Guest $guest, IdentityDocumentInputData $data, ?UploadedFile $frontScan = null, ?UploadedFile $backScan = null): ?GuestIdentityDocument
+    public function __invoke(?User $actor, Guest $guest, IdentityDocumentInputData $data, ?UploadedFile $frontScan = null, ?UploadedFile $backScan = null, bool $syncLinked = true): ?GuestIdentityDocument
     {
-        return DB::transaction(function () use ($actor, $guest, $data, $frontScan, $backScan): ?GuestIdentityDocument {
+        return DB::transaction(function () use ($actor, $guest, $data, $frontScan, $backScan, $syncLinked): ?GuestIdentityDocument {
             $guest = $this->linkedGuests->lock($guest->id);
 
             if ($guest->merged_into_id !== null || $guest->anonymized_at !== null) {
@@ -49,7 +50,9 @@ class AddIdentityDocument
                 ->withProperties(['property_id' => $guest->property_id, 'document_id' => $document->id, 'type' => $document->type->value])
                 ->log('Guest ID document added');
 
-            ($this->syncLinkedIdentityDocuments)($actor, $guest, $document);
+            if ($syncLinked) {
+                ($this->syncLinkedIdentityDocuments)($actor, $guest, $document);
+            }
 
             return $document;
         });

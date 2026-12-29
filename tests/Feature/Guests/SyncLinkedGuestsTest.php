@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Concierge\SaveConciergeIdentity;
 use App\Actions\Guests\AddIdentityDocument;
 use App\Actions\Guests\AnonymizeGuest;
 use App\Actions\Guests\BringGuestToProperty;
@@ -9,15 +10,20 @@ use App\Actions\Guests\SetGuestDetails;
 use App\Actions\Guests\SetGuestTaxDetails;
 use App\Actions\Guests\UpdateGuest;
 use App\Actions\Guests\UpdateIdentityDocument;
+use App\Actions\Kiosk\SaveStayIdentity;
 use App\Data\Guests\IdentityDocumentInputData;
+use App\Data\Kiosk\KioskIdentityData;
 use App\Enums\IdentityDocumentType;
 use App\Enums\WebhookEvent;
 use App\Jobs\BroadcastWebhookJob;
 use App\Models\FolioLine;
 use App\Models\Guest;
 use App\Models\GuestIdentityDocument;
+use App\Models\Kiosk;
 use App\Models\Property;
 use App\Models\PropertyGroup;
+use App\Models\Reservation;
+use App\Models\ReservationUnit;
 use App\Models\Tag;
 use App\Models\WebhookEndpoint;
 use Illuminate\Http\UploadedFile;
@@ -131,7 +137,7 @@ test('a reader that fills blanks does not replace a detail the linked guest has'
         ->and($setup['linked']->fresh()->email)->toBe('anna@example.com');
 });
 
-test('a new ID document is copied without its scan, and a later one of the type updates it', function () {
+test('a new ID document is copied without its scan, and a later one is added beside it', function () {
     Storage::fake('local', ['serve' => true]);
     $setup = linkedGuestsSetup();
 
@@ -144,8 +150,36 @@ test('a new ID document is copied without its scan, and a later one of the type 
 
     app(AddIdentityDocument::class)($setup['manager'], $setup['guest'], passportInput('C99X00T47'));
 
-    expect($setup['linked']->documents()->sole()->number)->toBe('C99X00T47');
+    expect($setup['linked']->documents()->orderBy('id')->get()->pluck('number')->all())->toBe(['C01X00T47', 'C99X00T47']);
 });
+
+test('correcting a number to one the linked guest has does not add it twice', function () {
+    $setup = linkedGuestsSetup();
+    GuestIdentityDocument::factory()->for($setup['linked'])->passport()->create(['number' => 'C01X00T47']);
+    $wrong = app(AddIdentityDocument::class)($setup['manager'], $setup['guest'], passportInput('C99X00T47'));
+
+    app(UpdateIdentityDocument::class)($setup['manager'], $wrong, passportInput('C01X00T47'));
+
+    expect($setup['linked']->documents()->orderBy('id')->get()->pluck('number')->all())->toBe(['C01X00T47', 'C99X00T47']);
+});
+
+test('an ID typed by a guest at the kiosk or on the concierge page never replaces the one at the other property', function (Closure $save) {
+    $setup = linkedGuestsSetup();
+    GuestIdentityDocument::factory()->for($setup['linked'])->passport()->create(['number' => 'C01X00T47', 'expires_on' => '2031-01-01']);
+    $stay = ReservationUnit::factory()->for(Reservation::factory()->for($setup['sepilok'])->create(['booker_guest_id' => $setup['guest']->id]))->create();
+    $read = fn (string $number): KioskIdentityData => new KioskIdentityData(new IdentityDocumentInputData(IdentityDocumentType::Passport, $number, null, null), 'Anna Weber', null, null, null);
+
+    $save($setup, $stay, $read('C01X00T47'));
+    $save($setup, $stay, $read('C99X00T47'));
+
+    $documents = $setup['linked']->documents()->orderBy('id')->get();
+    expect($setup['guest']->documents()->count())->toBe(2)
+        ->and($documents->pluck('number')->all())->toBe(['C01X00T47', 'C99X00T47'])
+        ->and($documents[0]->expires_on->toDateString())->toBe('2031-01-01');
+})->with([
+    'kiosk' => [fn (array $setup, ReservationUnit $stay, KioskIdentityData $data) => app(SaveStayIdentity::class)(Kiosk::factory()->for($setup['sepilok'])->create(), $stay, $data)],
+    'concierge page' => [fn (array $setup, ReservationUnit $stay, KioskIdentityData $data) => app(SaveConciergeIdentity::class)($stay, $data)],
+]);
 
 test('a changed ID document updates the same document of the linked guest and keeps its scan', function () {
     Storage::fake('local', ['serve' => true]);
