@@ -8,17 +8,13 @@ use App\Models\Guest;
 use App\Models\GuestIdentityDocument;
 use App\Models\Property;
 use App\Models\User;
+use App\Services\Guests\LinkedGuests;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class BringGuestToProperty
 {
-    /**
-     * Shared fields that a linked copy gets on top of the profile form's fields.
-     */
-    private const array LINKED_FIELDS = ['tin', 'state_code'];
-
-    public function __construct(private CreateGuest $createGuest, private AddIdentityDocument $addIdentityDocument) {}
+    public function __construct(private CreateGuest $createGuest, private AddIdentityDocument $addIdentityDocument, private LinkedGuests $linkedGuests) {}
 
     /**
      * The guest to use at `$property` for a guest of another stay of a trip. At the guest's own property it is the same
@@ -43,19 +39,12 @@ class BringGuestToProperty
                 return $guest;
             }
 
-            if (! $this->sharesGuests($guest->property, $property)) {
+            if (! $this->linkedGuests->areShared($guest->property, $property)) {
                 return ($this->createGuest)($actor, $property, $this->fieldsOf($guest, GuestProfileRules::FIELDS));
             }
 
             return $this->linkedAt($guest, $property) ?? $this->linkedCopy($actor, $guest, $property);
         });
-    }
-
-    private function sharesGuests(Property $from, Property $to): bool
-    {
-        return $from->property_group_id !== null
-            && $from->property_group_id === $to->property_group_id
-            && $from->group->share_guest_profiles;
     }
 
     /**
@@ -91,12 +80,14 @@ class BringGuestToProperty
             $guest->forceFill(['shared_key' => (string) Str::uuid()])->save();
         }
 
-        $copy = ($this->createGuest)($actor, $property, $this->fieldsOf($guest, [...GuestProfileRules::FIELDS, ...self::LINKED_FIELDS]));
-        $copy->forceFill(['shared_key' => $guest->shared_key])->save();
+        $copy = ($this->createGuest)($actor, $property, $this->fieldsOf($guest, SyncLinkedGuests::FIELDS));
 
         foreach ($guest->documents()->orderBy('id')->get() as $document) {
             ($this->addIdentityDocument)($actor, $copy, $this->inputOf($document));
         }
+
+        // Linked last, so adding the documents does not copy them back to the guest they came from.
+        $copy->forceFill(['shared_key' => $guest->shared_key])->save();
 
         return $copy;
     }

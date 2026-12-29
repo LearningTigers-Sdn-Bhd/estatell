@@ -4,7 +4,7 @@
 
 Staff in one property group enter and correct a guest once. Tanini asked for this on trips: a guest who stays at two lodges had to be corrected at each one.
 
-**Status: in progress** (2026-12-30). Built: the group setting, `shared_key` and linking the guests of a trip. Syncing and the rest are not built, so an edit does not reach a linked guest yet. One branch, one PR. Decided with the owner: sharing covers the whole group, not only trips; it is on by default; ID scans are not shared. Tanini confirmed that its lodges are one company.
+**Status: in progress** (2026-12-30). Built: the group setting, `shared_key`, linking the guests of a trip and syncing edits. The rest is not built. One branch, one PR. Decided with the owner: sharing covers the whole group, not only trips; it is on by default; ID scans are not shared. Tanini confirmed that its lodges are one company.
 
 ## How it works
 
@@ -61,12 +61,16 @@ guests           + shared_key (uuid, null)
 
 ## Syncing
 
-- The sync runs in the Actions that write a profile: `UpdateGuest`, `SetGuestDetails`, `SetGuestTaxDetails`, `AddIdentityDocument` and `UpdateIdentityDocument`. Every way of editing goes through them: guest page, reservation, registration card, portal, kiosk, concierge and e-invoice.
-- Only the fields that changed are written, in the same transaction. The latest edit wins. A field that staff clear is cleared on the linked guests too.
-- An ID document updates the linked guest's document of the same type, or adds one. Removing a document removes it at that property only.
+- The sync runs in the Actions that write a profile: `UpdateGuest`, `SetGuestDetails`, `SetGuestTaxDetails`, `AddIdentityDocument` and `UpdateIdentityDocument`. Every way of editing goes through them: guest page, reservation, check-in, registration card, portal, kiosk, concierge and e-invoice.
+- `SyncLinkedGuests` copies the profile and `SyncLinkedIdentityDocuments` the ID documents. `LinkedGuests` finds and locks the linked guests.
+- Only the fields that changed are written, in the same transaction. The latest edit wins. A field that staff clear is cleared on the linked guests too, except the nationality.
+- **A cleared nationality is not copied.** With a tax for foreign guests only, the night audit refuses a room charge while the guest has no nationality, so one property could stop the charges of another.
+- **A changed nationality does not touch posted charges.** Charges posted later use the new one. Staff at the other property correct a posted tax with [Recalculate tax](../13-folio/08-manual-folio.md).
+- An ID document updates the linked guest's document that had the same number, else the oldest one of the same type, else it adds one. Removing a document removes it at that property only.
+- Scans stay as they are. When the number changes, the other property keeps its old scan until staff there replace it.
 - Linked guests are locked in id order, so two edits at once cannot block each other.
-- A merged or archived guest is skipped.
-- Each changed guest gets its own `guest.updated` activity entry, with the property the edit came from, and its own webhook. Values are never logged.
+- A merged or anonymized guest is skipped.
+- Each changed guest gets its own `guest.updated` (or `guest.document_added`, `guest.document_updated`) activity entry, with the property the edit came from in `from_property_id`. A profile change also sends that property's webhook. Values are never logged.
 - Issued documents do not change, because they are snapshots.
 
 ## Permissions
@@ -95,7 +99,6 @@ Merging still works inside one property only.
 
 ## To check while building
 
-- What a nationality change does to charges already posted at the other property. Posted lines must not change without staff knowing.
 - That each group on live is one company, before release.
 
 ## Build order
