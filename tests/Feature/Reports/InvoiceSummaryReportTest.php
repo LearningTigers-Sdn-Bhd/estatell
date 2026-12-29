@@ -18,17 +18,17 @@ use App\Models\Trip;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 
-function invoiceUrl(Property $property, string $query = '?from=2026-10-01&to=2026-10-14'): string
+function isrUrl(Property $property, string $query = '?from=2026-10-01&to=2026-10-14'): string
 {
     return "/p/{$property->code}/reports/invoice-summary".$query;
 }
 
-function invoiceFolio(Property $property, string $number, array $attributes = []): Folio
+function isrFolio(Property $property, string $number, array $attributes = []): Folio
 {
     return Folio::factory()->closed()->create(['property_id' => $property->id, 'invoice_number' => $number, ...$attributes]);
 }
 
-function invoiceLine(Folio $folio, TransactionCode $code, string $amount): FolioLine
+function isrLine(Folio $folio, TransactionCode $code, string $amount): FolioLine
 {
     return FolioLine::factory()->create([
         'folio_id' => $folio->id,
@@ -44,7 +44,7 @@ function invoiceLine(Folio $folio, TransactionCode $code, string $amount): Folio
 /**
  * @return array{room: TransactionCode, tax: TransactionCode, discount: TransactionCode, cash: TransactionCode, directBill: TransactionCode}
  */
-function invoiceCodes(Property $property): array
+function isrCodes(Property $property): array
 {
     return [
         'room' => TransactionCode::factory()->for($property)->create(['code' => 'ROOM']),
@@ -59,12 +59,12 @@ test('the page needs reports.view and is scoped to the property', function () {
     [$front, $frontProperty] = reportSetup(DefaultRoleEnum::FrontDesk);
     [$manager, $own] = reportSetup();
     [, $other] = reportSetup();
-    invoiceFolio($own, 'INV-1');
-    invoiceFolio($other, 'INV-2');
+    isrFolio($own, 'INV-1');
+    isrFolio($other, 'INV-2');
 
-    $this->actingAs($front)->get(invoiceUrl($frontProperty))->assertForbidden();
-    $this->actingAs($manager)->get(invoiceUrl($other))->assertNotFound();
-    $this->actingAs($manager)->get(invoiceUrl($own))->assertInertia(fn (Assert $page) => $page
+    $this->actingAs($front)->get(isrUrl($frontProperty))->assertForbidden();
+    $this->actingAs($manager)->get(isrUrl($other))->assertNotFound();
+    $this->actingAs($manager)->get(isrUrl($own))->assertInertia(fn (Assert $page) => $page
         ->component('reports/invoice-summary')
         ->where('maxRangeDays', 366)
         ->where('sort', 'date')
@@ -76,16 +76,16 @@ test('the page needs reports.view and is scoped to the property', function () {
 
 test('a folio invoice shows its charges, tax, payments, city ledger and balance', function () {
     [$user, $property] = reportSetup();
-    $codes = invoiceCodes($property);
+    $codes = isrCodes($property);
     $company = Company::factory()->create(['property_id' => $property->id, 'name' => 'Borneo Tours']);
-    $folio = invoiceFolio($property, 'INV-1001', ['payer_company_id' => $company->id]);
-    invoiceLine($folio, $codes['room'], '200.00');
-    invoiceLine($folio, $codes['discount'], '-10.00');
-    invoiceLine($folio, $codes['tax'], '20.00');
-    invoiceLine($folio, $codes['cash'], '-100.00');
-    invoiceLine($folio, $codes['directBill'], '-50.00');
+    $folio = isrFolio($property, 'INV-1001', ['payer_company_id' => $company->id]);
+    isrLine($folio, $codes['room'], '200.00');
+    isrLine($folio, $codes['discount'], '-10.00');
+    isrLine($folio, $codes['tax'], '20.00');
+    isrLine($folio, $codes['cash'], '-100.00');
+    isrLine($folio, $codes['directBill'], '-50.00');
 
-    $this->actingAs($user)->get(invoiceUrl($property))->assertInertia(fn (Assert $page) => $page
+    $this->actingAs($user)->get(isrUrl($property))->assertInertia(fn (Assert $page) => $page
         ->where('rows.meta.total', 1)
         ->where('rows.data.0', fn ($row) => $row['key'] === "folio:{$folio->id}"
             && $row['date'] === '2026-10-14'
@@ -100,34 +100,34 @@ test('a folio invoice shows its charges, tax, payments, city ledger and balance'
 
 test('only invoices still issued in the dates are listed', function () {
     [$user, $property] = reportSetup();
-    invoiceFolio($property, 'INV-IN');
-    invoiceFolio($property, 'INV-OLD', ['closed_at' => '2026-09-20 04:00:00']);
+    isrFolio($property, 'INV-IN');
+    isrFolio($property, 'INV-OLD', ['closed_at' => '2026-09-20 04:00:00']);
     Folio::factory()->closed()->create(['property_id' => $property->id, 'invoice_number' => null]);
     Folio::factory()->create(['property_id' => $property->id, 'invoice_number' => 'INV-REOPENED']);
     Folio::factory()->voided()->create(['property_id' => $property->id, 'invoice_number' => 'INV-VOID', 'closed_at' => now()]);
 
-    $this->actingAs($user)->get(invoiceUrl($property))->assertInertia(fn (Assert $page) => $page
+    $this->actingAs($user)->get(isrUrl($property))->assertInertia(fn (Assert $page) => $page
         ->where('rows.data', fn ($rows) => collect($rows)->pluck('invoice')->all() === ['INV-IN']));
 });
 
 test('the date is the closing day in the property time zone', function () {
     [$user, $property] = reportSetup(settings: ['time_zone' => 'Asia/Kuala_Lumpur']);
-    invoiceFolio($property, 'INV-LATE', ['closed_at' => '2026-10-12 17:30:00']);
+    isrFolio($property, 'INV-LATE', ['closed_at' => '2026-10-12 17:30:00']);
 
-    $this->actingAs($user)->get(invoiceUrl($property, '?from=2026-10-13&to=2026-10-13'))->assertInertia(fn (Assert $page) => $page
+    $this->actingAs($user)->get(isrUrl($property, '?from=2026-10-13&to=2026-10-13'))->assertInertia(fn (Assert $page) => $page
         ->where('rows.meta.total', 1)
         ->where('rows.data.0.date', '2026-10-13'));
-    $this->actingAs($user)->get(invoiceUrl($property, '?from=2026-10-12&to=2026-10-12'))->assertInertia(fn (Assert $page) => $page
+    $this->actingAs($user)->get(isrUrl($property, '?from=2026-10-12&to=2026-10-12'))->assertInertia(fn (Assert $page) => $page
         ->where('rows.meta.total', 0));
 });
 
 test('the search keeps the matching invoices and narrows the totals', function () {
     [$user, $property] = reportSetup();
-    $codes = invoiceCodes($property);
-    invoiceLine(invoiceFolio($property, 'INV-4242'), $codes['room'], '300.00');
-    invoiceLine(invoiceFolio($property, 'INV-1111'), $codes['room'], '500.00');
+    $codes = isrCodes($property);
+    isrLine(isrFolio($property, 'INV-4242'), $codes['room'], '300.00');
+    isrLine(isrFolio($property, 'INV-1111'), $codes['room'], '500.00');
 
-    $this->actingAs($user)->get(invoiceUrl($property, '?from=2026-10-01&to=2026-10-14&search=inv-42'))->assertInertia(fn (Assert $page) => $page
+    $this->actingAs($user)->get(isrUrl($property, '?from=2026-10-01&to=2026-10-14&search=inv-42'))->assertInertia(fn (Assert $page) => $page
         ->where('search', 'inv-42')
         ->where('rows.meta.total', 1)
         ->where('totals.figures.total', '300.00'));
@@ -140,14 +140,14 @@ test('a trip invoice is one row at the trip lodge that adds up the folios of eve
     $leadFolio = Folio::factory()->master()->create(['property_id' => $setup['sepilok']->id, 'reservation_id' => $lead->id]);
     $otherFolio = Folio::factory()->master()->create(['property_id' => $setup['kinabatangan']->id, 'reservation_id' => $result->stays[0]->id]);
     foreach ([[$leadFolio, $setup['sepilok'], '300.00'], [$otherFolio, $setup['kinabatangan'], '450.00']] as [$folio, $lodge, $amount]) {
-        invoiceLine($folio, TransactionCode::factory()->for($lodge)->create(), $amount);
-        invoiceLine($folio, TransactionCode::factory()->for($lodge)->create(['kind' => TransactionKind::Payment]), "-{$amount}");
+        isrLine($folio, TransactionCode::factory()->for($lodge)->create(), $amount);
+        isrLine($folio, TransactionCode::factory()->for($lodge)->create(['kind' => TransactionKind::Payment]), "-{$amount}");
         expect(app(CloseFolio::class)($setup['manager'], $folio)->isRefused())->toBeFalse();
     }
     expect(app(IssueTripInvoice::class)($setup['manager'], $setup['sepilok'], $lead)->refusal)->toBeNull();
     $trip = Trip::query()->sole();
 
-    $this->actingAs($setup['manager'])->get(invoiceUrl($setup['sepilok']))->assertInertia(fn (Assert $page) => $page
+    $this->actingAs($setup['manager'])->get(isrUrl($setup['sepilok']))->assertInertia(fn (Assert $page) => $page
         ->where('rows.meta.total', 1)
         ->where('rows.data.0', fn ($row) => $row['key'] === "trip:{$trip->id}"
             && $row['invoice'] === $trip->invoice_number
@@ -156,7 +156,7 @@ test('a trip invoice is one row at the trip lodge that adds up the folios of eve
             && $row['reservation'] === $lead->reference
             && $row['staff'] === $setup['manager']->name
             && [$row['total'], $row['paid'], $row['balance']] === ['750.00', '750.00', '0.00']));
-    $this->actingAs($setup['manager'])->get(invoiceUrl($setup['kinabatangan']))->assertInertia(fn (Assert $page) => $page
+    $this->actingAs($setup['manager'])->get(isrUrl($setup['kinabatangan']))->assertInertia(fn (Assert $page) => $page
         ->where('rows.meta.total', 0));
     expect($leadFolio->fresh()->status)->toBe(FolioStatus::Closed)
         ->and($leadFolio->fresh()->invoice_number)->toBeNull();
@@ -164,10 +164,10 @@ test('a trip invoice is one row at the trip lodge that adds up the folios of eve
 
 test('the CSV keeps only the selected invoices', function () {
     [$user, $property] = reportSetup();
-    $codes = invoiceCodes($property);
-    $first = invoiceFolio($property, 'INV-1');
-    invoiceLine($first, $codes['room'], '100.00');
-    invoiceLine(invoiceFolio($property, 'INV-2'), $codes['room'], '900.00');
+    $codes = isrCodes($property);
+    $first = isrFolio($property, 'INV-1');
+    isrLine($first, $codes['room'], '100.00');
+    isrLine(isrFolio($property, 'INV-2'), $codes['room'], '900.00');
 
     $response = $this->actingAs($user)->post("/p/{$property->code}/reports/invoice-summary/spreadsheet", [
         'from' => '2026-10-01', 'to' => '2026-10-14', 'format' => 'csv', 'rowKeys' => ["folio:{$first->id}"],
@@ -180,18 +180,18 @@ test('the CSV keeps only the selected invoices', function () {
 
 test('more invoices add no queries', function () {
     [$user, $property] = reportSetup();
-    $codes = invoiceCodes($property);
+    $codes = isrCodes($property);
     $make = function () use ($property, $codes): void {
         $company = Company::factory()->create(['property_id' => $property->id]);
-        $folio = invoiceFolio($property, 'INV-'.fake()->unique()->numerify('#####'), ['payer_company_id' => $company->id]);
-        invoiceLine($folio, $codes['room'], '100.00');
-        invoiceLine($folio, $codes['cash'], '-40.00');
+        $folio = isrFolio($property, 'INV-'.fake()->unique()->numerify('#####'), ['payer_company_id' => $company->id]);
+        isrLine($folio, $codes['room'], '100.00');
+        isrLine($folio, $codes['cash'], '-40.00');
     };
     $make();
-    $this->actingAs($user)->get(invoiceUrl($property));
+    $this->actingAs($user)->get(isrUrl($property));
 
     DB::enableQueryLog();
-    $this->get(invoiceUrl($property));
+    $this->get(isrUrl($property));
     $count = count(DB::getQueryLog());
 
     foreach (range(1, 5) as $ignored) {
@@ -199,7 +199,7 @@ test('more invoices add no queries', function () {
     }
 
     DB::flushQueryLog();
-    $this->get(invoiceUrl($property))->assertInertia(fn (Assert $page) => $page->where('rows.meta.total', 6));
+    $this->get(isrUrl($property))->assertInertia(fn (Assert $page) => $page->where('rows.meta.total', 6));
 
     expect(count(DB::getQueryLog()))->toBe($count);
 });
