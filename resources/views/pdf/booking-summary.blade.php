@@ -19,6 +19,7 @@
     $balance = $balanceDue === null ? [] : [[$credit ? __('Credit') : __('Balance due'), ltrim($balanceDue, '-')]];
     // With no payments the balance follows the total in the same table; with payments it closes the Payments table.
     $closing = $payments === [] ? $balance : [];
+    $totals = $trip !== null ? $trip->totals : $summary->totals;
     $charged = $trip !== null ? array_values(array_filter($trip->parts, fn ($part): bool => $part->hasCharges())) : [];
 @endphp
 
@@ -127,20 +128,26 @@
                 <div class="gap-16"><strong>{{ $part->name }}</strong></div>
                 @include('pdf.partials.proforma-charges', ['groups' => $part->lines, 'currency' => $summary->currency, 'totals' => [[__('Subtotal'), $part->lines->total]]])
             @endforeach
-            <table class="gap-16">
-                @foreach ([[__('Trip total'), $trip->total], ...$closing] as [$label, $amount])
-                    <tr class="total sum">
-                        <td class="num">{{ $label }}</td>
-                        <td class="num" style="width: 20%;">{{ $money($amount) }}</td>
-                    </tr>
-                @endforeach
-            </table>
+            @if ($totals === null)
+                <table class="gap-16">
+                    @foreach ([[__('Trip total'), $trip->total], ...$closing] as [$label, $amount])
+                        <tr class="total sum">
+                            <td class="num">{{ $label }}</td>
+                            <td class="num" style="width: 20%;">{{ $money($amount) }}</td>
+                        </tr>
+                    @endforeach
+                </table>
+            @endif
         @elseif ($charged !== [])
             @include('pdf.partials.proforma-charges', ['groups' => $charged[0]->lines, 'currency' => $summary->currency, 'totals' => [[__('Trip total'), $trip->total], ...$closing]])
         @elseif ($trip === null && $summary->hasCharges())
             @include('pdf.partials.proforma-charges', ['groups' => $summary->lines, 'currency' => $summary->currency, 'totals' => [[__('Total'), $summary->lines->total], ...$closing]])
         @else
             <div class="small muted">{{ __('No charges') }}</div>
+        @endif
+
+        @if ($totals !== null)
+            @include('pdf.partials.proforma-totals', ['totals' => $totals, 'code' => $code, 'words' => $balanceInWords])
         @endif
 
         @foreach ($taxNotes as $note)
@@ -166,7 +173,7 @@
                         <td class="num">{{ \Brick\Math\BigDecimal::of($payment->amount)->isNegative() ? '('.$money(ltrim($payment->amount, '-')).')' : $money($payment->amount) }}</td>
                     </tr>
                 @endforeach
-                @foreach ($balance as [$label, $amount])
+                @foreach ($totals !== null ? [] : $balance as [$label, $amount])
                     <tr class="total sum">
                         <td colspan="3" class="num">{{ $label }}</td>
                         <td class="num">{{ $money($amount) }}</td>
@@ -175,7 +182,7 @@
             </table>
         @endif
 
-        @if ($balanceInWords !== null)
+        @if ($balanceInWords !== null && $totals === null)
             <div class="small muted gap-8">{{ $balanceInWords }}</div>
         @endif
     @endif

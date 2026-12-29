@@ -3,6 +3,7 @@
 namespace App\Services\Packages;
 
 use App\Services\Folio\DocumentPayment;
+use App\Services\Folio\DocumentTotals;
 
 /**
  * The whole trip on the booking summary and the confirmation letter, from `TripSummary`: every stay in date order, the
@@ -28,5 +29,7 @@ final readonly class TripSummaryDocument
         public array $taxNotes = [],
         /** The dates and nights of the whole trip: "3–5 Jan 2027, 2 nights". */
         public string $stay = '',
+        /** The totals block of every lodge together, only on a print with tax columns and charges. */
+        public ?DocumentTotals $totals = null,
     ) {}
 }

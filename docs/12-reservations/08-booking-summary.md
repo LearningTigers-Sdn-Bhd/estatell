@@ -127,6 +127,29 @@ The rows below go through the shared [line grouper](../02-property/05-printing-s
 - **Total** is the sum of all charge, discount and tax rows. The currency is in the Amount heading. With no payments, **Balance due** follows Total in the same table.
 - **No charge rows** (for example every unit a no-show under a Free policy): the section prints "No charges" and no Total line.
 
+### Tax columns
+
+The **Tax columns** switch (Details tab, default off) prints the tax of each charge on its own line and the totals in one block (asked by Tanini, decided 2026-12-29). The PDF, the Excel file and the trip print follow it. A trip follows the switch of the lodge that prints it. An event summary, the folio invoice and the AR invoice never have these columns.
+
+| Column          | Value                                                                                                                                                                                                       |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Qty             | The nights of a room, the quantity of an add-on, or the guests of a package sold per guest. A package room with children has no single price per guest, so it prints its nights. Empty at the Summary level |
+| Unit price      | The line total divided by Qty, rounded to the cent. The line total stays exact: 3,510.19 for 2 prints 1,755.10                                                                                              |
+| Total excl. SST | The charge without tax                                                                                                                                                                                      |
+| Tax rate        | "8%", or "10% + 8%" for two taxes. Empty when the line has no percentage tax                                                                                                                                |
+| SST             | The percentage taxes of the line                                                                                                                                                                            |
+| Total incl. SST | The two together                                                                                                                                                                                            |
+
+- **Any tax works.** The headings use the tax's own `code` (SST, VAT). With two or more percentage taxes on the lines they say "tax". With none, only Qty, Unit price and Amount print.
+- **A flat tax**, such as tourism tax, prints only in the totals block.
+- **The rate** is the tax's rate today, because the ledger keeps the amount and not the rate. It prints only when it explains the amount charged, so an old line never shows a wrong rate.
+- **Discounts.** The ledger holds one tax for a charge after its discounts. Each discount row prints its share as a negative tax, and the charge row keeps the rest.
+- **Nights** of a package sold per guest merge into one row, also when the package price is split unevenly over them.
+
+The totals block prints Gross, each tax, Total amount, Payment (paid and billed to a company) and Balance due or Credit, with the amount in words beside it in even lines. The Payments table still lists each payment, without the balance. With **Tax breakdown** on, an enabled tax that applies to a charge but was not charged (tourism tax for a Malaysian guest) prints 0.00. A tax left out for a missing nationality prints its note and no row.
+
+`DocumentTaxRows` reads the taxes, `DocumentLineTaxes` works out each line, and `DocumentTotals` holds the block (`app/Services/Folio/`).
+
 ### How the rows are built
 
 `BookingSummary` builds the grouper's `DocumentRow`s itself. It does not reuse `FolioStatement`: that service serves the folio tab (one selected folio, actions, permissions) and its rows carry no quantity, reversal link or nightly flag.
@@ -204,7 +227,7 @@ Planned on 2026-12-02 (branch `feat/document-settings`). **Booking summary** is 
 | Tab     | URL                                  | Content                                                                             |
 | ------- | ------------------------------------ | ----------------------------------------------------------------------------------- |
 | General | `/p/{code}/settings/booking-summary` | Title, Bill to (address, company tax numbers), Cancellation policy, Payment details |
-| Details | `…/booking-summary/details`          | Detail level, Room and guest on lines, Tax breakdown, Amount in words               |
+| Details | `…/booking-summary/details`          | Detail level, Room and guest on lines, Tax breakdown, Tax columns, Amount in words  |
 
 ```
 ┌ General ─────────────────────────────────────┬ Preview (rail) ─────────┐
@@ -225,6 +248,7 @@ Planned on 2026-12-02 (branch `feat/document-settings`). **Booking summary** is 
 │ └────────────┘ └─────────────┘ └─────────────┘│  Total MYR     2,004.00 │
 │ ● Room and guest on lines                    │                         │
 │ ● Tax breakdown                              │                         │
+│ ○ Tax columns                                │                         │
 │ ○ Amount in words                            │                         │
 └──────────────────────────────────────────────┴─────────────────────────┘
 ```
@@ -245,6 +269,7 @@ booking_summary_settings      one row per property
   detail_level              DocumentDetailLevel, default standard
   show_unit_on_lines        bool, default true
   tax_breakdown             bool, default true
+  show_tax_columns          bool, default false
   show_amount_in_words      bool, default false
   show_bill_to_address      bool, default true
   show_company_tax_numbers  bool, default true

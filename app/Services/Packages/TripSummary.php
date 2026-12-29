@@ -9,7 +9,9 @@ use App\Models\PackageStay;
 use App\Models\Property;
 use App\Models\Reservation;
 use App\Services\Folio\DateRange;
+use App\Services\Folio\DocumentLineGroups;
 use App\Services\Folio\DocumentPayment;
+use App\Services\Folio\DocumentTotals;
 use App\Services\Property\AmountInWords;
 use App\Services\Reservations\BookingSummary;
 use Brick\Math\BigDecimal;
@@ -39,6 +41,8 @@ class TripSummary
 
         $links = PackageStay::query()->where('package_group_id', $own->package_group_id)->with(['property', 'reservation'])->get();
         $showPrices = $withPrices || $links->every(fn (PackageStay $link): bool => $link->reservation->company_id === null);
+        $property->loadMissing(['settings', 'bookingSummarySetting']);
+        $taxColumns = $forPrint && $showPrices && $property->bookingSummarySetting->show_tax_columns;
         $parts = [];
         $payments = [];
         $taxNotes = [];
@@ -47,7 +51,7 @@ class TripSummary
         foreach ($links as $link) {
             $stayProperty = $link->property_id === $property->id ? $property : $link->property;
             $stay = $link->reservation_id === $reservation->id ? $reservation : $link->reservation;
-            $summary = $this->bookingSummary->for($stayProperty, $stay, forPrint: $forPrint);
+            $summary = $this->bookingSummary->for($stayProperty, $stay, forPrint: $forPrint, taxColumns: $taxColumns);
             $units = $stay->units()->get(['arrival_date', 'departure_date', 'status']);
             $live = $units->filter(fn ($unit): bool => $unit->status->holdsInventory());
             $dated = $live->isEmpty() ? $units : $live;
@@ -103,7 +107,7 @@ class TripSummary
         usort($parts, fn (TripSummaryPart $a, TripSummaryPart $b): int => [$a->arrival, $a->isThirdParty] <=> [$b->arrival, $b->isThirdParty]);
         usort($payments, fn ($a, $b): int => $a->date <=> $b->date);
         $balance = $total->minus($paid)->minus($billed)->toScale(2);
-        $property->loadMissing(['settings', 'bookingSummarySetting']);
+        $charged = array_values(array_filter(array_map(fn (TripSummaryPart $part): ?DocumentLineGroups => $part->hasCharges() ? $part->lines : null, $parts)));
 
         return new TripSummaryDocument(
             parts: $parts,
@@ -116,6 +120,7 @@ class TripSummary
             balanceInWords: $showPrices && $property->bookingSummarySetting->show_amount_in_words ? $this->amountInWords->for((string) $balance, $property->settings->currency) : null,
             taxNotes: array_values(array_unique($taxNotes)),
             stay: $this->stay($parts),
+            totals: $taxColumns && $charged !== [] ? DocumentTotals::of($charged, (string) $balance) : null,
         );
     }
 

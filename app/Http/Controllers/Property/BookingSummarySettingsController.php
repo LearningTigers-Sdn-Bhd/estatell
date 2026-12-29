@@ -67,7 +67,7 @@ class BookingSummarySettingsController extends Controller
     {
         $settings = $property->bookingSummarySetting;
         abort_if($settings === null || $property->printSetting === null, 404);
-        $options = DocumentLineOptions::forBookingSummary($settings);
+        $options = DocumentLineOptions::forBookingSummary($settings, $settings->show_tax_columns);
 
         return $printedPdf->make($property, 'pdf.document-sample', [
             'currency' => $property->settings->currency ?? Currency::of('MYR'),

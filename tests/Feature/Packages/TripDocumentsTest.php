@@ -155,3 +155,21 @@ test('a reservation in no trip keeps its own letter and summary', function () {
     expect(app(TripSummary::class)->hasOtherStays($plain->fresh()))->toBeFalse()
         ->and(letterRows($setup['sepilok'], $plain->fresh()))->toHaveKey('Total')->not->toHaveKey('Your trip');
 });
+
+test('a trip prints one totals block for every lodge, by the switch of the lodge that prints it', function () {
+    [$setup, $sepilokStay] = bookedTrip();
+    $setup['sepilok']->bookingSummarySetting->update(['show_tax_columns' => true]);
+    $trip = app(TripSummary::class)->for($setup['sepilok'], $sepilokStay, forPrint: true);
+
+    $html = view('pdf.booking-summary', [
+        'summary' => app(BookingSummary::class)->for($setup['sepilok'], $sepilokStay, forPrint: true),
+        'trip' => $trip,
+        'print' => app(PrintProfile::class)->for($setup['sepilok']->fresh()),
+    ])->render();
+
+    expect($trip->totals->total)->toBe($trip->total)
+        ->and($trip->totals->balance)->toBe($trip->balanceDue)
+        ->and(array_filter($trip->parts, fn ($part): bool => $part->lines->taxColumns === null))->toBe([])
+        ->and(substr_count($html, 'Total amount'))->toBe(1)
+        ->and($html)->not->toContain('Trip total');
+});

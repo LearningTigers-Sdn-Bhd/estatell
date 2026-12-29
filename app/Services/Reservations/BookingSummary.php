@@ -14,6 +14,7 @@ use App\Models\FolioLine;
 use App\Models\Property;
 use App\Models\Reservation;
 use App\Models\ReservationUnit;
+use App\Models\TransactionCode;
 use App\Models\UnitAddOn;
 use App\Services\Catalogues\BankAccountLines;
 use App\Services\Catalogues\TaxWaiverNotes;
@@ -23,7 +24,10 @@ use App\Services\Folio\DocumentLineOptions;
 use App\Services\Folio\DocumentLines;
 use App\Services\Folio\DocumentPayment;
 use App\Services\Folio\DocumentRow;
+use App\Services\Folio\DocumentRowSource;
+use App\Services\Folio\DocumentTaxRows;
 use App\Services\Folio\DocumentText;
+use App\Services\Folio\DocumentTotals;
 use App\Services\Folio\FolioDocumentRows;
 use App\Services\Folio\FolioPaymentRows;
 use App\Services\Folio\ScheduledFolioRows;
@@ -32,6 +36,7 @@ use Brick\Math\BigDecimal;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 
 /**
  * Works out the booking summary of one reservation: the info strip, the rooms, the charge rows (posted lines of every
@@ -53,20 +58,24 @@ class BookingSummary
         private UnknownNationalityTaxes $unknownNationalityTaxes,
         private BillToLines $billToLines,
         private CancellationPolicyTexts $cancellationPolicyTexts,
+        private DocumentTaxRows $taxRows,
     ) {}
 
     /**
      * @param  bool  $withPrices  False asks for the print without prices. A reservation with no company ignores it.
      * @param  bool  $forPrint  True adds the bank accounts and the tax notes the PDF prints. The reservation page reads only the money, so it
      *                          leaves this off and runs no extra query.
+     * @param  bool|null  $taxColumns  On a print, whether the lines have tax columns. Null follows the property's setting; a trip passes the
+     *                                 setting of the lodge that prints it.
      */
-    public function for(Property $property, Reservation $reservation, bool $withPrices = true, bool $forPrint = false): BookingSummaryDocument
+    public function for(Property $property, Reservation $reservation, bool $withPrices = true, bool $forPrint = false, ?bool $taxColumns = null): BookingSummaryDocument
     {
         $property->loadMissing(['settings', 'printSetting', 'bookingSummarySetting']);
         $reservation->loadMissing(['booker', 'company']);
         $settings = $property->bookingSummarySetting;
         $timeZone = $property->settings->time_zone;
         $showPrices = $withPrices || $reservation->company_id === null;
+        $taxColumns = $forPrint && $showPrices && ($taxColumns ?? $settings->show_tax_columns);
 
         $units = $reservation->units()->with(['roomType', 'ratePlan', 'guests.guest', 'dayUse'])->orderBy('id')->get();
         $places = array_map(fn (array $place): array => [...$place, 'heading' => DocumentText::plain($place['heading']), 'summary' => DocumentText::plain($place['summary'])], $this->documentRows->places($property, $units));
@@ -86,7 +95,13 @@ class BookingSummary
                 ...$this->scheduledRows->forReservation($property, $reservation, []),
                 ...$this->scheduledRows->forFacilityBookings($property, array_values($folios->where('status', FolioStatus::Open)->modelKeys())),
             ];
-            $lines = $this->documentLines->group($this->rows($property, $folios, $blocks, $units, $places), DocumentLineOptions::forBookingSummary($settings));
+            $rows = $this->rows($property, $folios, $blocks, $units, $places);
+
+            if ($taxColumns) {
+                $rows = array_map($this->withoutQuantity(...), $this->taxRows->for($property, $units, $rows, $this->unknownNationalityTaxes->names($blocks)));
+            }
+
+            $lines = $this->documentLines->group($rows, DocumentLineOptions::forBookingSummary($settings, $taxColumns));
             [$payments, $paid, $billed] = $this->paymentRows->for($property, $folios, $reservation->company?->name);
             $payments = array_map(fn (DocumentPayment $payment): DocumentPayment => $payment->withText(DocumentText::plain($payment->text)), $payments);
 
@@ -115,6 +130,7 @@ class BookingSummary
             paymentDetails: $showPrices && $settings->show_payment_details && filled($property->printSetting->bank_details) ? $property->printSetting->bank_details : null,
             bankAccounts: $showPrices && $settings->show_payment_details && $forPrint ? array_map(DocumentText::plain(...), $this->bankAccountLines->for($property)) : [],
             taxNotes: $showPrices && $forPrint ? [...$this->taxWaiverNotes->for($units), ...$this->unknownNationalityTaxes->notes($blocks)] : [],
+            totals: $taxColumns && $balance !== null && $lines->groups !== [] ? DocumentTotals::of([$lines], $balance) : null,
         );
     }
 
@@ -134,7 +150,7 @@ class BookingSummary
 
     /**
      * @param  EloquentCollection<int, Folio>  $folios
-     * @param  list<array{unit: int, date: string, rows: list<FolioRowData>, ...}>  $blocks  The Scheduled blocks.
+     * @param  list<array{unit: int, date: string, code: TransactionCode, rows: list<FolioRowData>, quantity?: int, parentRow?: FolioRowData, ...}>  $blocks  The Scheduled blocks.
      * @param  EloquentCollection<int, ReservationUnit>  $units
      * @param  array<int, array{place: ?string, room: string, heading: string, summary: string}>  $places
      * @return list<DocumentRow>
@@ -162,7 +178,7 @@ class BookingSummary
                         $row->kind ?? TransactionKind::Charge,
                         $row->description,
                         CarbonImmutable::parse($block['date']),
-                        1,
+                        $row->level === 0 ? ($block['quantity'] ?? 1) : 1,
                         $row->amount,
                         $row->amount,
                         $unitId,
@@ -170,6 +186,7 @@ class BookingSummary
                         nightly: $nightly,
                         room: $places[$unitId]['room'] ?? null,
                         unitSummary: $places[$unitId]['summary'] ?? null,
+                        source: $this->source($row, $block),
                     ),
                 ];
             }
@@ -178,6 +195,30 @@ class BookingSummary
         usort($entries, fn (array $a, array $b): int => $a['sort'] <=> $b['sort']);
 
         return array_map(fn (array $entry): DocumentRow => $entry['row']->withDescription(DocumentText::charge($entry['row']->description)), $entries);
+    }
+
+    /**
+     * Where a Scheduled row comes from. A tax the guest pays is in a block of its own, which names its charge.
+     *
+     * @param  array{code: TransactionCode, rows: list<FolioRowData>, parentRow?: FolioRowData, ...}  $block
+     */
+    private function source(FolioRowData $row, array $block): DocumentRowSource
+    {
+        $isTax = $row->kind === TransactionKind::Tax;
+
+        return new DocumentRowSource(
+            $row->key,
+            $row->level === 0 ? null : ($block['parentRow'] ?? $block['rows'][0])->key,
+            $isTax ? null : $block['code']->id,
+            $isTax ? (int) Str::afterLast($row->key, ':') : null,
+            str_starts_with($row->key, 'night:') ? (int) Str::between($row->key, 'night:', ':') : null,
+        );
+    }
+
+    /** The tax columns print the quantity in its own column, so a Scheduled "Airport transfer ×2" drops its suffix. */
+    private function withoutQuantity(DocumentRow $row): DocumentRow
+    {
+        return $row->quantity > 1 ? $row->withDescription(Str::chopEnd($row->description, ' ×'.$row->quantity)) : $row;
     }
 
     /**

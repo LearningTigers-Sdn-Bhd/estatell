@@ -78,6 +78,12 @@
             .rule th, .total td { background-color: #ececec; }
             tr.rule:nth-child(even) td { background-color: #f6f6f6; }
         @endif
+        {{-- The tax columns and the totals block of a proforma: eight columns fit A4 in small text with wrapping headings. --}}
+        .tax-columns td { font-size: {{ $body - 1 }}pt; }
+        .tax-columns thead .num { white-space: normal; }
+        .totals td { padding-top: 1pt; padding-bottom: 1pt; line-height: 1.2; }
+        .totals .total td { padding-top: 3pt; }
+        .totals .total.sum td { border-top: 1pt solid #1a1a1a; }
         @if ($guestDocument ?? false)
             body { color: #2d3020; line-height: 1.5; }
             .title { color: #414723; font-size: {{ $body + 12 }}pt; }

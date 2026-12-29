@@ -47,7 +47,16 @@
         </tr>
     </table>
 
-    @include('pdf.partials.document-lines', ['groups' => $groups, 'currency' => $currency, 'words' => $words])
+    @if ($groups->taxColumns !== null)
+        @include('pdf.partials.proforma-charges', ['groups' => $groups, 'currency' => $currency, 'totals' => []])
+        @include('pdf.partials.proforma-totals', [
+            'totals' => \App\Services\Folio\DocumentTotals::of([$groups], $groups->total),
+            'code' => $currency->getCurrencyCode(),
+            'words' => $words ? app(\App\Services\Property\AmountInWords::class)->for($groups->total, $currency) : null,
+        ])
+    @else
+        @include('pdf.partials.document-lines', ['groups' => $groups, 'currency' => $currency, 'words' => $words])
+    @endif
 
     @if ($showCancellationPolicy)
         <div class="heading gap-24">{{ __('Cancellation policy') }}</div>

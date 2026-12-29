@@ -1,4 +1,5 @@
 import { ExternalLink } from 'lucide-react';
+import type { ReactNode } from 'react';
 import type { FontStyleOption } from '@/components/pms/settings/print-general-form';
 import {
     PrintLetterhead,
@@ -7,6 +8,7 @@ import {
 import type { PrintSampleColumn } from '@/components/pms/settings/print-sample-table';
 import { PrintSampleTable } from '@/components/pms/settings/print-sample-table';
 import { buttonVariants } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 
 /** The switches that change the sample lines. */
 export type DocumentLineSwitches = {
@@ -15,6 +17,8 @@ export type DocumentLineSwitches = {
     /** The booking summary's Summary detail level: one row per unit with its total. */
     oneRowPerUnit?: boolean;
     taxBreakdown: boolean;
+    /** The booking summary's tax columns, with the totals in a block below the lines. */
+    showTaxColumns?: boolean;
     showAmountInWords: boolean;
 };
 
@@ -39,7 +43,16 @@ type Night = {
     amount: number;
     nightly: boolean;
 };
-type Row = { dates: string; room: string; text: string; amount: number };
+type Row = {
+    dates: string;
+    room: string;
+    text: string;
+    amount: number;
+    /** The text without the nights and price, for the tax columns. */
+    description: string;
+    /** Null on a Summary row, which has no unit price. */
+    quantity: number | null;
+};
 
 const money = (amount: number) =>
     amount.toLocaleString('en-MY', {
@@ -126,6 +139,8 @@ function rowsFor(nights: Night[], nightly: boolean): Row[] {
                 ? run.first.text
                 : `${run.first.text}, ${run.count} nights × ${money(run.first.unitAmount)}`,
         amount: run.sum,
+        description: run.first.text,
+        quantity: run.count,
     }));
 }
 
@@ -138,11 +153,15 @@ function summaryRowFor(nights: Night[]): Row {
         nights.filter((night) => night.nightly).map((night) => night.day),
     ).size;
 
+    const text = `${nights[0].summary} · ${count} ${count === 1 ? 'night' : 'nights'}`;
+
     return {
         room: nights[0].room,
         dates: first === last ? `${first} Oct` : `${first}–${last} Oct`,
-        text: `${nights[0].summary} · ${count} ${count === 1 ? 'night' : 'nights'}`,
+        text,
         amount: nights.reduce((sum, night) => sum + night.amount, 0),
+        description: text,
+        quantity: null,
     };
 }
 
@@ -200,6 +219,17 @@ export function DocumentSamplePreview({
               },
           ];
     const total = 2004;
+    const taxColumns = settings.showTaxColumns === true;
+    const cells: (row: Row) => Record<string, ReactNode> = taxColumns
+        ? taxLineCells
+        : lineCells;
+    const totals = [
+        { label: 'Gross', amount: 1800, strong: false },
+        ...taxLines.map((tax) => ({ ...tax, strong: false })),
+        { label: 'Total amount', amount: total, strong: true },
+        { label: 'Payment', amount: 0, strong: false },
+        { label: 'Balance due', amount: total, strong: true },
+    ];
     const strip = [
         {
             label: 'Bill to',
@@ -259,8 +289,12 @@ export function DocumentSamplePreview({
                 <PrintSampleTable
                     tableStyle={look.tableStyle}
                     className="mt-4"
-                    showHead={showRoom}
-                    columns={lineColumns(showRoom)}
+                    showHead={showRoom || taxColumns}
+                    columns={
+                        taxColumns
+                            ? taxLineColumns(showRoom)
+                            : lineColumns(showRoom)
+                    }
                     groups={
                         settings.oneRowPerUnit
                             ? [
@@ -274,7 +308,7 @@ export function DocumentSamplePreview({
                                                   ),
                                               ),
                                           )
-                                          .map(lineCells),
+                                          .map(cells),
                                   },
                               ]
                             : settings.showUnitOnLines
@@ -285,28 +319,63 @@ export function DocumentSamplePreview({
                                             (night) => night.unit === unit,
                                         ),
                                         settings.nightlyBreakdown,
-                                    ).map(lineCells),
+                                    ).map(cells),
                                 }))
                               : [
                                     {
                                         rows: rowsFor(
                                             flat,
                                             settings.nightlyBreakdown,
-                                        ).map(lineCells),
+                                        ).map(cells),
                                     },
                                 ]
                     }
                     summaryAlign="right"
-                    summary={taxLines.map((tax) => ({
-                        label: tax.label,
-                        amount: money(tax.amount),
-                    }))}
-                    total={{
-                        label: `Total ${currency}`,
-                        amount: money(total),
-                    }}
+                    summary={
+                        taxColumns
+                            ? []
+                            : taxLines.map((tax) => ({
+                                  label: tax.label,
+                                  amount: money(tax.amount),
+                              }))
+                    }
+                    total={
+                        taxColumns
+                            ? undefined
+                            : {
+                                  label: `Total ${currency}`,
+                                  amount: money(total),
+                              }
+                    }
                 />
-                {settings.showAmountInWords && (
+                {taxColumns && (
+                    <div className="mt-2 grid grid-cols-2 items-end gap-4">
+                        <p
+                            className="text-balance text-muted-foreground"
+                            style={styles.small}
+                        >
+                            {settings.showAmountInWords && totalInWords}
+                        </p>
+                        <dl className="flex flex-col tabular-nums">
+                            {totals.map((line) => (
+                                <div
+                                    key={line.label}
+                                    className={cn(
+                                        'flex justify-between gap-2',
+                                        line.strong &&
+                                            'border-t border-t-foreground font-bold',
+                                    )}
+                                >
+                                    <dt>
+                                        {line.label} ({currency})
+                                    </dt>
+                                    <dd>{money(line.amount)}</dd>
+                                </div>
+                            ))}
+                        </dl>
+                    </div>
+                )}
+                {settings.showAmountInWords && !taxColumns && (
                     <p
                         className="mt-2 text-muted-foreground"
                         style={styles.small}
@@ -393,4 +462,47 @@ function lineColumns(showRoom: boolean): PrintSampleColumn[] {
 
 function lineCells(row: Row) {
     return { ...row, amount: money(row.amount) };
+}
+
+/** The tax columns of the PDF. Every sample line has the 8% service tax; the tourism tax is only in the totals. */
+function taxLineColumns(showRoom: boolean): PrintSampleColumn[] {
+    const number = (key: string, label: string): PrintSampleColumn => ({
+        key,
+        label,
+        align: 'right',
+        className: 'whitespace-normal',
+    });
+
+    return [
+        {
+            key: 'dates',
+            label: 'Date',
+            className: 'whitespace-nowrap text-muted-foreground',
+        },
+        ...(showRoom ? [{ key: 'room', label: 'Room' }] : []),
+        { key: 'text', label: 'Description' },
+        number('quantity', 'Qty'),
+        number('unitPrice', 'Unit price'),
+        number('net', 'Total excl. SST'),
+        number('rate', 'Tax rate'),
+        number('tax', 'SST'),
+        number('gross', 'Total incl. SST'),
+    ];
+}
+
+function taxLineCells(row: Row) {
+    const tax = row.amount * 0.08;
+
+    return {
+        dates: row.dates,
+        room: row.room,
+        text: row.description,
+        quantity: row.quantity ?? '',
+        unitPrice:
+            row.quantity === null ? '' : money(row.amount / row.quantity),
+        net: money(row.amount),
+        rate: '8%',
+        tax: money(tax),
+        gross: money(row.amount + tax),
+    };
 }
