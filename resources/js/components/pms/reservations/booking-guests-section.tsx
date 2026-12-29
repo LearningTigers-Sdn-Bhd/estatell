@@ -10,6 +10,7 @@ import { DuplicateWarning } from '@/components/pms/guests/duplicate-warning';
 import { GuestAutocompleteField } from '@/components/pms/guests/guest-autocomplete-field';
 import { GuestDetailsFields } from '@/components/pms/guests/guest-details-fields';
 import type { GuestDetails } from '@/components/pms/guests/guest-details-fields';
+import { guestEditText } from '@/components/pms/guests/guest-edit-note';
 import { MyKadScanner } from '@/components/pms/mykad-scanner';
 import { GuestMykadToggle } from '@/components/pms/reservations/guest-mykad-toggle';
 import { isEmptyGuest } from '@/components/pms/reservations/guest-mykad';
@@ -20,6 +21,7 @@ import {
 import type { MykadTargetControls } from '@/components/pms/reservations/use-guest-mykad';
 import {
     emptyGuest,
+    guestEdited,
     guestLabel,
     linkGuest,
     firstUnitWithSpace,
@@ -44,7 +46,6 @@ import {
     FieldError,
     FieldLabel,
 } from '@/components/ui/field';
-import { Switch } from '@/components/ui/switch';
 import type { GuestMatchCriteria } from '@/hooks/use-guest-matches';
 import { useMykadReaderOn } from '@/hooks/use-mykad-reader';
 
@@ -309,23 +310,13 @@ function GuestRow({
                             {parts.linked}
                             {parts.notes}
 
-                            {guest.guest !== null && canManageGuests && (
-                                <Field orientation="horizontal">
-                                    <Switch
-                                        id={`guest-${index}-update`}
-                                        checked={guest.update_profile}
-                                        onCheckedChange={(checked) =>
-                                            onChange({
-                                                update_profile: checked,
-                                            })
-                                        }
-                                    />
-                                    <FieldLabel
-                                        htmlFor={`guest-${index}-update`}
-                                    >
-                                        Update guest profile with my changes
-                                    </FieldLabel>
-                                </Field>
+                            {canManageGuests && guestEdited(guest) && (
+                                <FieldDescription role="status">
+                                    {guestEditText(
+                                        guest.guest?.fullName ?? '',
+                                        guest.full_name,
+                                    )}
+                                </FieldDescription>
                             )}
                             <FieldError>{error('update_profile')}</FieldError>
 
@@ -411,7 +402,7 @@ function GuestRow({
 
 /**
  * The Guests section: a table with one collapsible row for each guest. The booker is the first row. Name, Phone and
- * the unit the guest stays in are in the row; Email, the guest card, the profile update, the duplicate warning and the
+ * the unit the guest stays in are in the row; Email, the guest card, what saving does to a changed guest, the duplicate warning and the
  * guest details are in the expanded part. The footer counts the units without a guest and adds a guest. Units
  * without a guest are allowed. Once every unit is full, **Add guest** is off and the footer says how many guests the
  * booking holds. `single` shows one guest with no unit, no footer and errors under `guest.`, for the

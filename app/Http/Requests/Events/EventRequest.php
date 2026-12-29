@@ -229,6 +229,10 @@ class EventRequest extends FormRequest
             return;
         }
 
+        if (GuestProfileRules::clearsName($guest)) {
+            $validator->errors()->add('guest.full_name', __('Enter the guest\'s name.'));
+        }
+
         if ($picked || blank($guest['identity_number'] ?? null)) {
             return;
         }

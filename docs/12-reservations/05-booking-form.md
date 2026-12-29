@@ -230,7 +230,7 @@ A table with one collapsible row for each guest, and a footer with the count of 
  ├───┼──────────────────────┼───────────────────┼───────────────────────┼──────┤
  │ ▾ │ Tan Wei Ming  Booker │ +60 12-345 6789   │ Deluxe King #1      ▾ │      │
  │   │ Email [tan@x.com]   ⚠ Blacklisted: "Damaged room, 2025"        │      │
- │   │ [ ] Update guest profile with my changes      [Change guest]   │      │
+ │   │ Saving will update Tan Wei Ming's profile.    [Change guest]   │      │
  │   │ Date of birth · Gender · Nationality · Address …               │      │
  ├───┼──────────────────────┼───────────────────┼───────────────────────┼──────┤
  │ ▸ │ Ahmad Faiz  Existing │ +60 13-888 2211   │ Dorm · Bed 1        ▾ │  ✕   │
@@ -251,16 +251,16 @@ Typing in Name opens the match list under the Name cell. The list floats over th
 
 ### Rows
 
-| Part           | Rules                                                                                                                                                                                                                                             |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Main row       | Chevron, **Name** (autocomplete), **Phone** (autocomplete), **Stays in** (select) and ✕. Most guests need nothing more.                                                                                                                           |
-| Expanded row   | Email (autocomplete), the selected-guest card with the blacklist reason, **Change guest**, **Update guest profile**, the `DuplicateWarning`, and the guest details (date of birth, gender, nationality, address, language) with no second toggle. |
-| Booker (first) | Always present, cannot be removed (no ✕). Becomes the booker of the reservation. "Stays in" also offers **Not staying**. Starts open.                                                                                                             |
-| Other rows     | One guest staying in a unit. The name shows "Guest N" while empty. A new row opens when it is added.                                                                                                                                              |
-| Badges         | Booker, Existing (linked guest) or New. A VIP or blacklisted guest shows an icon in the main row, so a warning is visible when the row is closed.                                                                                                 |
-| Open state     | Several rows can be open. A row with an error opens itself.                                                                                                                                                                                       |
-| Stays in       | Lists every unit on the form (Deluxe King #1, Dorm Bed 1). The first guest in a unit becomes `is_primary`. See [Stays in and capacity](#stays-in-and-capacity).                                                                                   |
-| Narrow screens | Below `lg` each row is a stacked card with the same collapsible part.                                                                                                                                                                             |
+| Part           | Rules                                                                                                                                                                                                                                                        |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Main row       | Chevron, **Name** (autocomplete), **Phone** (autocomplete), **Stays in** (select) and ✕. Most guests need nothing more.                                                                                                                                      |
+| Expanded row   | Email (autocomplete), the selected-guest card with the blacklist reason, **Change guest**, what saving does to a changed guest, the `DuplicateWarning`, and the guest details (date of birth, gender, nationality, address, language) with no second toggle. |
+| Booker (first) | Always present, cannot be removed (no ✕). Becomes the booker of the reservation. "Stays in" also offers **Not staying**. Starts open.                                                                                                                        |
+| Other rows     | One guest staying in a unit. The name shows "Guest N" while empty. A new row opens when it is added.                                                                                                                                                         |
+| Badges         | Booker, Existing (linked guest) or New. A VIP or blacklisted guest shows an icon in the main row, so a warning is visible when the row is closed.                                                                                                            |
+| Open state     | Several rows can be open. A row with an error opens itself.                                                                                                                                                                                                  |
+| Stays in       | Lists every unit on the form (Deluxe King #1, Dorm Bed 1). The first guest in a unit becomes `is_primary`. See [Stays in and capacity](#stays-in-and-capacity).                                                                                              |
+| Narrow screens | Below `lg` each row is a stacked card with the same collapsible part.                                                                                                                                                                                        |
 
 ### Stays in and capacity
 
@@ -277,11 +277,11 @@ Units without a guest are allowed. The footer counts them, and they show "No gue
 
 - Name, Phone and Email are autocompletes. The match list floats under the cell that is being typed in. Search starts after 2 characters, to `guests.search`, debounced and cached per query. It returns up to 8 guests of the property. Merged and anonymized guests never show. Each result carries a `GuestProfileData` (date of birth, gender, nationality, language, address and the blacklist reason), so a pick needs no second request. The same data comes with the `guests.matches` results.
 - Selecting a guest links the row to that `guest_id` and fills the fields, including the guest details.
-- Typed changes to a linked guest update the profile only when **Update guest profile** is on (off by default). The switch will be removed: see [No profile switch](../11-guests/06-shared-profiles.md#no-profile-switch) (planned).
+- Typed changes to a linked guest update the profile on save, and the row says so. A guest nobody changed is only linked. The browser compares the row with the picked guest (`guestEdited`) and sends `update_profile`. See [No profile switch](../11-guests/06-shared-profiles.md#no-profile-switch).
 - **Change guest** unlinks the guest, keeps the typed values and focuses Name.
 - A blacklisted guest shows the reason as a warning. The booking is still allowed.
 - With no guest picked, a new guest is created on save. The `DuplicateWarning` (`guests.matches`, `GuestMatcher`) shows under the fields with "Use existing" and "Create new anyway".
-- **Nationality is required** for every guest row, the booker too, because foreign-only taxes (tourism tax) need it. A new guest, or a linked guest with **Update guest profile** on, must pick one ("Pick the nationality."). A linked guest with none on file is refused with "This guest has no nationality. Pick one and turn on Update guest profile.", or, for staff without `guests.manage`, "Ask someone who can edit guests to add it." on the Name field. `StoreBookingRequest::checkNationality` checks it. An unknown guest id is left to `CreateBooking` (`guest_not_found`). A new guest row starts with the property's country as the nationality (`defaultNationalityCode`, from `properties.country_code`), so staff change it only for a foreign guest; a linked guest keeps the nationality on file. In the Nationality box the first match is highlighted as you type, so Enter picks it, and Enter never submits the form (`CountrySelect`).
+- **Nationality is required** for every guest row, the booker too, because foreign-only taxes (tourism tax) need it. A new guest, or a linked guest that staff changed, must pick one ("Pick the nationality."). A linked guest with none on file is refused with "This guest has no nationality. Pick one.", or, for staff without `guests.manage`, "Ask someone who can edit guests to add it." on the Name field. `StoreBookingRequest::checkNationality` checks it. An unknown guest id is left to `CreateBooking` (`guest_not_found`). A new guest row starts with the property's country as the nationality (`defaultNationalityCode`, from `properties.country_code`), so staff change it only for a foreign guest; a linked guest keeps the nationality on file. In the Nationality box the first match is highlighted as you type, so Enter picks it, and Enter never submits the form (`CountrySelect`).
 
 ### Guest details
 
@@ -298,7 +298,7 @@ Shown in the expanded part of the row, with no second toggle. Email and the pers
 | `guests.view`   | Search and select existing guests          |
 | `guests.manage` | Create a guest or update a guest's profile |
 
-Without `guests.manage`, a row accepts only an existing guest, and **Update guest profile** is hidden. The page gets `canManageGuests`. `CreateBooking` does not check it: `StoreBookingRequest` does, and answers `guests.{i}.full_name` "Pick an existing guest." for a row that would create or update a guest.
+Without `guests.manage`, a row accepts only an existing guest, and typed changes are not sent. The page gets `canManageGuests`. `CreateBooking` does not check it: `StoreBookingRequest` does, and answers `guests.{i}.full_name` "Pick an existing guest." for a row that would create or update a guest.
 
 ## Comes later
 

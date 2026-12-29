@@ -22,11 +22,14 @@ import { DuplicateWarning } from '@/components/pms/guests/duplicate-warning';
 import { GuestAutocompleteField } from '@/components/pms/guests/guest-autocomplete-field';
 import { GuestDetailsFields } from '@/components/pms/guests/guest-details-fields';
 import type { GuestDetails } from '@/components/pms/guests/guest-details-fields';
+import { guestEditText } from '@/components/pms/guests/guest-edit-note';
 import { StatusBadge } from '@/components/pms/status-badge';
 import {
     emptyGuest,
+    guestEdited,
     guestsPayload,
     linkGuest,
+    profileChanged,
     unlinkGuest,
 } from '@/components/pms/reservations/booking-guests';
 import type { BookingGuest } from '@/components/pms/reservations/booking-guests';
@@ -36,7 +39,6 @@ import type { MykadTargetControls } from '@/components/pms/reservations/use-gues
 import {
     ATTACHABLE_STATUSES,
     OPEN_STATUSES,
-    profileChanged,
     profilePayload,
 } from '@/components/pms/reservations/guest-rows';
 import { Badge } from '@/components/ui/badge';
@@ -62,7 +64,6 @@ import {
     FieldLabel,
 } from '@/components/ui/field';
 import { Spinner } from '@/components/ui/spinner';
-import { Switch } from '@/components/ui/switch';
 import type { GuestMatchCriteria } from '@/hooks/use-guest-matches';
 import { show as showGuest } from '@/routes/guests';
 import { update as updateBooker } from '@/routes/reservations/booker';
@@ -589,6 +590,15 @@ export function SavedGuestRow({
                     <CollapsibleContent>
                         <div className="flex flex-col gap-4 px-3 pb-3 lg:px-14">
                             {parts.linked}
+                            {dirty && (
+                                <FieldDescription role="status">
+                                    {guestEditText(
+                                        base.full_name,
+                                        values.full_name,
+                                        false,
+                                    )}
+                                </FieldDescription>
+                            )}
                             <div className="grid gap-4 sm:grid-cols-2">
                                 {parts.email}
                                 {canViewDocuments && row.guest !== null && (
@@ -662,8 +672,8 @@ export function SavedGuestRow({
 }
 
 /**
- * A guest being added. It opens expanded. Save creates the guest or links the picked one (with the profile update when
- * it is on) and attaches it to the unit in one request; a refusal shows inline and writes nothing.
+ * A guest being added. It opens expanded. Save creates the guest or links the picked one (and updates it when staff
+ * changed it) and attaches it to the unit in one request; a refusal shows inline and writes nothing.
  */
 export function DraftGuestRow({
     reservationId,
@@ -750,7 +760,10 @@ export function DraftGuestRow({
             stays_in: _unit,
             guest_id: _id,
             ...body
-        } = guestsPayload([draft])[0] as Record<string, unknown>;
+        } = guestsPayload([draft], canManageGuests)[0] as Record<
+            string,
+            unknown
+        >;
 
         router.post(
             replacing === undefined
@@ -929,23 +942,13 @@ export function DraftGuestRow({
                             {parts.linked}
                             {parts.notes}
 
-                            {draft.guest !== null && canManageGuests && (
-                                <Field orientation="horizontal">
-                                    <Switch
-                                        id={`draft-${draft.key}-update`}
-                                        checked={draft.update_profile}
-                                        onCheckedChange={(checked) =>
-                                            onChange({
-                                                update_profile: checked,
-                                            })
-                                        }
-                                    />
-                                    <FieldLabel
-                                        htmlFor={`draft-${draft.key}-update`}
-                                    >
-                                        Update guest profile with my changes
-                                    </FieldLabel>
-                                </Field>
+                            {canManageGuests && guestEdited(draft) && (
+                                <FieldDescription role="status">
+                                    {guestEditText(
+                                        draft.guest?.fullName ?? '',
+                                        draft.full_name,
+                                    )}
+                                </FieldDescription>
                             )}
                             <FieldError>{errors.update_profile}</FieldError>
 
@@ -973,11 +976,7 @@ export function DraftGuestRow({
                                                         identityDocumentTypes
                                                     }
                                                     errors={errors}
-                                                    disabled={
-                                                        processing ||
-                                                        (draft.guest !== null &&
-                                                            !draft.update_profile)
-                                                    }
+                                                    disabled={processing}
                                                     onChange={(patch) =>
                                                         onChange({
                                                             identity: {

@@ -67,6 +67,19 @@ class GuestProfileRules
     }
 
     /**
+     * Whether a form row updates a picked guest and leaves the name empty. A guest always has a name.
+     *
+     * @param  array<string, mixed>  $row
+     */
+    public static function clearsName(array $row): bool
+    {
+        return ! empty($row['guest_id'])
+            && ! empty($row['update_profile'])
+            && array_key_exists('full_name', $row)
+            && trim((string) $row['full_name']) === '';
+    }
+
+    /**
      * The profile fields of validated input, with the phone number in E.164. Other keys are dropped.
      *
      * @param  array<string, mixed>  $validated

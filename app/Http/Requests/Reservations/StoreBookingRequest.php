@@ -424,6 +424,10 @@ class StoreBookingRequest extends FormRequest
             $this->checkIdentity($validator, $index, $tab);
 
             if ($this->canManageGuests()) {
+                if (GuestProfileRules::clearsName($tab)) {
+                    $validator->errors()->add("guests.{$index}.full_name", __('Enter the guest\'s name.'));
+                }
+
                 continue;
             }
 
@@ -490,7 +494,7 @@ class StoreBookingRequest extends FormRequest
         }
 
         if ($this->canManageGuests()) {
-            $validator->errors()->add($key, __('This guest has no nationality. Pick one and turn on Update guest profile.'));
+            $validator->errors()->add($key, __('This guest has no nationality. Pick one.'));
         } else {
             $validator->errors()->add("guests.{$index}.full_name", __('This guest has no nationality. Ask someone who can edit guests to add it.'));
         }

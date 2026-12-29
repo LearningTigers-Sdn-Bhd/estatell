@@ -21,6 +21,7 @@ export const PAYMENT_FIELDS = [
 export function walkInPaymentPayload(
     data: BookingForm,
     roomTypes: RoomTypeOption[],
+    canManageGuests: boolean,
 ): Record<string, unknown> | null {
     const booker = data.guests[0];
 
@@ -34,7 +35,7 @@ export function walkInPaymentPayload(
     }
 
     const payload: Record<string, unknown> = {
-        ...bookingPayload(data, roomTypes),
+        ...bookingPayload(data, roomTypes, canManageGuests),
     };
 
     for (const field of [...PAYMENT_FIELDS, 'without_card', 'notes']) {

@@ -2,6 +2,7 @@ import { expect, test } from 'vite-plus/test';
 import {
     clampStaysIn,
     emptyGuest,
+    guestEdited,
     guestsPayload,
     guestLabel,
     hasDetails,
@@ -60,7 +61,6 @@ test('picking a guest links the tab and fills every field, and nothing is left f
         ...emptyGuest('1'),
         full_name: 'Ahm',
         city: 'Old',
-        update_profile: true,
     };
     const linked = linkGuest(typed, guest);
 
@@ -73,20 +73,15 @@ test('picking a guest links the tab and fills every field, and nothing is left f
         date_of_birth: '1990-05-04',
         gender: '',
         city: 'Ipoh',
-        update_profile: false,
         stays_in: '1',
         key: typed.key,
     });
 });
 
 test('changing the guest keeps what is typed and unlinks', () => {
-    const unlinked = unlinkGuest({
-        ...linkGuest(emptyGuest(), guest),
-        update_profile: true,
-    });
+    const unlinked = unlinkGuest(linkGuest(emptyGuest(), guest));
 
     expect(unlinked.guest).toBeNull();
-    expect(unlinked.update_profile).toBe(false);
     expect(unlinked.full_name).toBe('Ahmad Faiz');
 });
 
@@ -196,11 +191,14 @@ test('two rooms of 2 adults take 4 staying guests, and a booker who does not sta
     );
 });
 
-test('a linked guest posts only its id, and a new or updated guest posts what was typed', () => {
+test('a linked guest posts only its id, and a new or changed guest posts what was typed', () => {
     const linked = linkGuest(emptyGuest('0'), guest);
-    const updating = { ...linked, update_profile: true, city: 'Melaka' };
+    const updating = { ...linked, city: 'Melaka' };
     const added = { ...emptyGuest('1'), full_name: 'Nur Aina', phone: '012' };
-    const [first, second, third] = guestsPayload([linked, updating, added]);
+    const [first, second, third] = guestsPayload(
+        [linked, updating, added],
+        true,
+    );
 
     expect(first).toEqual({
         guest_id: 7,
@@ -221,6 +219,35 @@ test('a linked guest posts only its id, and a new or updated guest posts what wa
         phone: '012',
         stays_in: '1',
     });
+});
+
+test('a change by staff who may not manage guests is not sent', () => {
+    const changed = { ...linkGuest(emptyGuest('0'), guest), city: 'Melaka' };
+
+    expect(guestsPayload([changed], false)).toEqual([
+        { guest_id: 7, update_profile: false, stays_in: '0' },
+    ]);
+});
+
+test('a picked guest is edited once a detail or an ID is typed, and not when it is put back', () => {
+    const linked = linkGuest(emptyGuest('0'), guest);
+
+    expect(guestEdited(linked)).toBe(false);
+    expect(guestEdited({ ...linked, stays_in: '1' })).toBe(false);
+    expect(guestEdited({ ...linked, phone: '' })).toBe(true);
+    expect(guestEdited({ ...linked, city: 'Ipoh' })).toBe(false);
+    expect(
+        guestEdited({
+            ...linked,
+            identity: {
+                identity_document_id: '',
+                identity_type: 'passport',
+                identity_number: 'A1234567',
+                identity_country_code: 'MY',
+            },
+        }),
+    ).toBe(true);
+    expect(guestEdited({ ...emptyGuest(), full_name: 'Nur Aina' })).toBe(false);
 });
 
 test('the footer counts the units that have no guest, once for each unit', () => {

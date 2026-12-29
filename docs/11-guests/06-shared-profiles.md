@@ -4,7 +4,7 @@
 
 Staff in one property group enter and correct a guest once. Tanini asked for this on trips: a guest who stays at two lodges had to be corrected at each one.
 
-**Status: in progress** (2026-12-30). Built: the group setting, `shared_key`, linking the guests of a trip, syncing edits, and the rules for merging, archiving and leaving a group. The rest is not built. One branch, one PR. Decided with the owner: sharing covers the whole group, not only trips; it is on by default; ID scans are not shared. Tanini confirmed that its lodges are one company.
+**Status: in progress** (2026-12-30). Built: the group setting, `shared_key`, linking the guests of a trip, syncing edits, the rules for merging, archiving and leaving a group, and saving edits without a switch. The rest is not built. One branch, one PR. Decided with the owner: sharing covers the whole group, not only trips; it is on by default; ID scans are not shared. Tanini confirmed that its lodges are one company.
 
 ## How it works
 
@@ -90,30 +90,30 @@ guests           + shared_key (uuid, null)
 
 ## Saving edits and the note
 
-Planned, not built. Two commits: the switch first, then the note.
-
 ### No profile switch
 
-The booking form, a new guest row on the reservation Guests tab and the event form have the switch **Update guest profile with my changes**, off by default. With it off, changes typed for a picked guest are dropped with no message. The switch goes away for every property, not only for groups.
+The booking form, a new guest row on the reservation Guests tab and the event form had the switch **Update guest profile with my changes**, off by default. With it off, changes typed for a picked guest were dropped with no message. It is gone for every property, not only for groups.
 
-| Staff do this with a picked guest | Save does                                               |
-| --------------------------------- | ------------------------------------------------------- |
-| Change nothing                    | Links the guest. The profile is not written             |
-| Change a detail                   | Updates the profile, and the linked guests              |
-| Have no `guests.manage`           | Links the guest. Typed changes are never sent, as today |
+| Staff do this with a picked guest | Save does                                     |
+| --------------------------------- | --------------------------------------------- |
+| Change nothing                    | Links the guest. The profile is not written   |
+| Change a detail                   | Updates the profile, and the linked guests    |
+| Have no `guests.manage`           | Links the guest. Typed changes are never sent |
 
-- The browser compares the row with the picked guest and sets `update_profile` itself. The request fields and the server's permission checks stay the same.
-- After a change the row says "Your changes will be saved to this guest's profile."
-- **A changed name gets a clearer line:** "This renames {old name}. For another person, use Change guest." Typing over the name of a picked guest does not search or unlink, so without the switch it would rename the wrong person. A MyKad scan into the row counts as a change too.
-- The nationality message becomes "This guest has no nationality. Pick one."
+- The browser compares the row with the picked guest (`guestEdited`) and sets `update_profile` itself. The server's permission checks stay.
+- After a change the row says "Saving will update {name}'s profile."
+- **A changed name gets a clearer line:** "Saving will rename {old name} to {new name}. For another person, use Change guest." Typing over the name of a picked guest does not search or unlink, so it would rename the wrong person. A MyKad scan into the row counts as a change too.
+- An empty name is refused with "Enter the guest's name."
 
-### The "Also updates" note
+### Which properties change
 
-| Place                                               | Text                                                                                 | Shows          |
-| --------------------------------------------------- | ------------------------------------------------------------------------------------ | -------------- |
-| Guest page, Details tab, above the buttons          | "Also updates this guest at {properties}. Tags, notes, VIP and blacklist stay here." | Always         |
-| Guest page, add or edit an ID document              | "Also updates this guest at {properties}. Scans stay here."                          | Always         |
-| Reservation Guests tab, booking form and event form | "Also updates this guest at {properties}."                                           | After a change |
+Planned, not built.
+
+| Place                                               | Text for a guest linked to other properties                                                                                                                                          | Shows          |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------- |
+| Guest page, Details tab, above the buttons          | "Saving will update {name} at {this property} and {others}. Tags, notes, VIP and blacklist change at {this property} only."                                                          | Always         |
+| Guest page, add or edit an ID document              | "Saving will update {name}'s ID at {this property} and {others}. Scans change at {this property} only."                                                                              | Always         |
+| Reservation Guests tab, booking form and event form | "Saving will update {name} at {this property} and {others}." or "Saving will rename {old name} to {new name} at {this property} and {others}. For another person, use Change guest." | After a change |
 
 - It shows only for a linked guest that staff may edit, and only while the group shares guest profiles.
 - It names only the properties the sync writes to. The archive dialog also names them with sharing off, so the note needs its own list.
@@ -138,7 +138,6 @@ Merging still works inside one property only.
 ## To check while building
 
 - That each group on live is one company, before release.
-- That a picked guest whose name is cleared is refused, not saved with an empty name.
 
 ## Build order
 
@@ -147,6 +146,6 @@ Merging still works inside one property only.
 3. Syncing edits.
 4. Merging, archiving and leaving a group.
 5. Removing the profile switch.
-6. The "Also updates" note.
+6. Naming the properties that change.
 7. Group guest search when booking.
 8. Suggested matches, **Link** and **Unlink**.

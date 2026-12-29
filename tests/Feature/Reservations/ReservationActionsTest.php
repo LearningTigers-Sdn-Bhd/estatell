@@ -415,6 +415,17 @@ test('staff without guests.manage may only attach an existing guest as it is', f
     'a profile update' => [['update_profile' => true, 'full_name' => 'Changed'], 'update_profile', "You may not change a guest's profile."],
 ]);
 
+test('a picked guest cannot be attached with an empty name', function () {
+    $setup = actionsSetup();
+    $guest = Guest::factory()->create(['property_id' => $setup['property']->id]);
+
+    $this->actingAs($setup['user'])
+        ->post(actionsRoute($setup, 'reservations.units.guests.store', ['unit' => $setup['unit']->id]), ['guest_id' => $guest->id, 'update_profile' => true, 'full_name' => ''])
+        ->assertSessionHasErrors(['full_name' => "Enter the guest's name."]);
+
+    expect(UnitGuest::query()->count())->toBe(0);
+});
+
 test('a new guest needs a name', function () {
     $setup = actionsSetup();
     $before = Guest::query()->count();
