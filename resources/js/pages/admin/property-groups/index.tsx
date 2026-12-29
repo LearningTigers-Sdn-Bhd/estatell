@@ -105,20 +105,103 @@ function RemovePropertyDialog({
     );
 }
 
-function PropertyRow({
-    property,
-    onRemove,
-}: {
+type PropertyProps = {
     property: GroupProperty;
     onRemove: () => void;
-}) {
-    const href = show.url({ property: property.code });
+};
 
+type GroupProps = {
+    group: Group;
+    collapsed: boolean;
+    onToggle: () => void;
+    onAdd: () => void;
+    onSettings: () => void;
+    onRemove: (property: GroupProperty) => void;
+};
+
+function PropertyMenu({ property, onRemove }: PropertyProps) {
+    return (
+        <DropdownMenu>
+            <DropdownMenuTrigger
+                render={<Button variant="ghost" size="icon-sm" />}
+                aria-label={`Actions for ${property.name}`}
+            >
+                <Ellipsis />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-48">
+                <DropdownMenuItem
+                    render={
+                        <Link href={show.url({ property: property.code })} />
+                    }
+                >
+                    <ExternalLink />
+                    Open property
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem variant="destructive" onClick={onRemove}>
+                    <X />
+                    Remove from group
+                </DropdownMenuItem>
+            </DropdownMenuContent>
+        </DropdownMenu>
+    );
+}
+
+function GroupMenu({
+    group,
+    onAdd,
+    onSettings,
+}: Pick<GroupProps, 'group' | 'onAdd' | 'onSettings'>) {
+    return (
+        <DropdownMenu>
+            <DropdownMenuTrigger
+                render={<Button variant="ghost" size="icon-sm" />}
+                aria-label={`Actions for ${group.name}`}
+            >
+                <Ellipsis />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-48">
+                <DropdownMenuItem onClick={onAdd}>
+                    <Plus />
+                    Add property
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={onSettings}>
+                    <Settings />
+                    Group settings
+                </DropdownMenuItem>
+            </DropdownMenuContent>
+        </DropdownMenu>
+    );
+}
+
+function SharingBadge({ on }: { on: boolean }) {
+    return (
+        <StatusBadge
+            status={
+                on
+                    ? { value: 'on', label: 'On', tone: 'success' }
+                    : {
+                          value: 'off',
+                          label: 'Off',
+                          tone: 'neutral',
+                      }
+            }
+        />
+    );
+}
+
+function CollapseIcon({ collapsed }: { collapsed: boolean }) {
+    const Icon = collapsed ? ChevronRight : ChevronDown;
+
+    return <Icon aria-hidden className="size-4 shrink-0" />;
+}
+
+function PropertyRow({ property, onRemove }: PropertyProps) {
     return (
         <TableRow>
             <TableCell className="ps-8">
                 <Link
-                    href={href}
+                    href={show.url({ property: property.code })}
                     className="underline-offset-2 hover:underline"
                 >
                     {property.name}
@@ -135,28 +218,7 @@ function PropertyRow({
             </TableCell>
             <TableCell />
             <TableCell className="text-right">
-                <DropdownMenu>
-                    <DropdownMenuTrigger
-                        render={<Button variant="ghost" size="icon-sm" />}
-                        aria-label={`Actions for ${property.name}`}
-                    >
-                        <Ellipsis />
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="w-48">
-                        <DropdownMenuItem render={<Link href={href} />}>
-                            <ExternalLink />
-                            Open property
-                        </DropdownMenuItem>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem
-                            variant="destructive"
-                            onClick={onRemove}
-                        >
-                            <X />
-                            Remove from group
-                        </DropdownMenuItem>
-                    </DropdownMenuContent>
-                </DropdownMenu>
+                <PropertyMenu property={property} onRemove={onRemove} />
             </TableCell>
         </TableRow>
     );
@@ -169,14 +231,7 @@ function GroupRows({
     onAdd,
     onSettings,
     onRemove,
-}: {
-    group: Group;
-    collapsed: boolean;
-    onToggle: () => void;
-    onAdd: () => void;
-    onSettings: () => void;
-    onRemove: (property: GroupProperty) => void;
-}) {
+}: GroupProps) {
     return (
         <Fragment>
             <TableRow className="bg-muted/50 hover:bg-muted/50">
@@ -187,11 +242,7 @@ function GroupRows({
                         aria-expanded={!collapsed}
                         onClick={onToggle}
                     >
-                        {collapsed ? (
-                            <ChevronRight className="size-4" />
-                        ) : (
-                            <ChevronDown className="size-4" />
-                        )}
+                        <CollapseIcon collapsed={collapsed} />
                         {group.name}
                         <span className="font-normal text-muted-foreground">
                             · {group.properties.length}
@@ -199,37 +250,14 @@ function GroupRows({
                     </button>
                 </TableCell>
                 <TableCell>
-                    <StatusBadge
-                        status={
-                            group.shareGuestProfiles
-                                ? { value: 'on', label: 'On', tone: 'success' }
-                                : {
-                                      value: 'off',
-                                      label: 'Off',
-                                      tone: 'neutral',
-                                  }
-                        }
-                    />
+                    <SharingBadge on={group.shareGuestProfiles} />
                 </TableCell>
                 <TableCell className="text-right">
-                    <DropdownMenu>
-                        <DropdownMenuTrigger
-                            render={<Button variant="ghost" size="icon-sm" />}
-                            aria-label={`Actions for ${group.name}`}
-                        >
-                            <Ellipsis />
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="w-48">
-                            <DropdownMenuItem onClick={onAdd}>
-                                <Plus />
-                                Add property
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onClick={onSettings}>
-                                <Settings />
-                                Group settings
-                            </DropdownMenuItem>
-                        </DropdownMenuContent>
-                    </DropdownMenu>
+                    <GroupMenu
+                        group={group}
+                        onAdd={onAdd}
+                        onSettings={onSettings}
+                    />
                 </TableCell>
             </TableRow>
             {!collapsed &&
@@ -251,6 +279,82 @@ function GroupRows({
                 </TableRow>
             )}
         </Fragment>
+    );
+}
+
+/** A group on phones and tablets: the same parts as its table rows, stacked. */
+function GroupCard({
+    group,
+    collapsed,
+    onToggle,
+    onAdd,
+    onSettings,
+    onRemove,
+}: GroupProps) {
+    return (
+        <li className="overflow-hidden rounded-xl border bg-card">
+            <div className="flex items-start justify-between gap-2 bg-muted/50 p-3">
+                <div className="flex min-w-0 flex-col gap-2">
+                    <button
+                        type="button"
+                        className="flex min-w-0 items-center gap-2 text-left font-medium"
+                        aria-expanded={!collapsed}
+                        onClick={onToggle}
+                    >
+                        <CollapseIcon collapsed={collapsed} />
+                        <span className="min-w-0 break-words">
+                            {group.name}
+                        </span>
+                        <span className="shrink-0 font-normal text-muted-foreground">
+                            · {group.properties.length}
+                        </span>
+                    </button>
+                    <div className="flex items-center gap-2 ps-6 text-sm text-muted-foreground">
+                        Guest sharing
+                        <SharingBadge on={group.shareGuestProfiles} />
+                    </div>
+                </div>
+                <GroupMenu
+                    group={group}
+                    onAdd={onAdd}
+                    onSettings={onSettings}
+                />
+            </div>
+            {!collapsed && group.properties.length > 0 && (
+                <ul className="flex flex-col divide-y border-t">
+                    {group.properties.map((property) => (
+                        <li
+                            key={property.code}
+                            className="flex items-center justify-between gap-2 p-3 ps-9 text-sm"
+                        >
+                            <div className="flex min-w-0 flex-1 flex-col gap-1">
+                                <Link
+                                    href={show.url({ property: property.code })}
+                                    className="break-words underline-offset-2 hover:underline"
+                                >
+                                    {property.name}
+                                </Link>
+                                <span className="text-muted-foreground tabular-nums">
+                                    {[property.code, property.city]
+                                        .filter(Boolean)
+                                        .join(' · ')}
+                                </span>
+                            </div>
+                            <StatusBadge status={property.status} />
+                            <PropertyMenu
+                                property={property}
+                                onRemove={() => onRemove(property)}
+                            />
+                        </li>
+                    ))}
+                </ul>
+            )}
+            {!collapsed && group.properties.length === 0 && (
+                <p className="border-t p-3 ps-9 text-sm text-muted-foreground">
+                    No properties yet.
+                </p>
+            )}
+        </li>
     );
 }
 
@@ -285,6 +389,14 @@ export default function PropertyGroupsIndex({
 
             return next;
         });
+    const groupProps = (group: Group): GroupProps => ({
+        group,
+        collapsed: collapsed.has(group.id),
+        onToggle: () => toggle(group.id),
+        onAdd: () => setOverlay({ kind: 'add', group, open: true }),
+        onSettings: () => setOverlay({ kind: 'settings', group, open: true }),
+        onRemove: (property) => setRemoving({ group, property }),
+    });
 
     return (
         <>
@@ -309,49 +421,46 @@ export default function PropertyGroupsIndex({
                         description="Create a group for a business that runs more than one property, then add its properties."
                     />
                 ) : (
-                    <div className="overflow-x-auto rounded-xl border">
-                        <Table>
-                            <TableHeader>
-                                <TableRow>
-                                    <TableHead>Name</TableHead>
-                                    <TableHead>Code</TableHead>
-                                    <TableHead>City</TableHead>
-                                    <TableHead>Status</TableHead>
-                                    <TableHead>Guest sharing</TableHead>
-                                    <TableHead>
-                                        <span className="sr-only">Actions</span>
-                                    </TableHead>
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                                {groups.map((group) => (
-                                    <GroupRows
-                                        key={group.id}
-                                        group={group}
-                                        collapsed={collapsed.has(group.id)}
-                                        onToggle={() => toggle(group.id)}
-                                        onAdd={() =>
-                                            setOverlay({
-                                                kind: 'add',
-                                                group,
-                                                open: true,
-                                            })
-                                        }
-                                        onSettings={() =>
-                                            setOverlay({
-                                                kind: 'settings',
-                                                group,
-                                                open: true,
-                                            })
-                                        }
-                                        onRemove={(property) =>
-                                            setRemoving({ group, property })
-                                        }
-                                    />
-                                ))}
-                            </TableBody>
-                        </Table>
-                    </div>
+                    <>
+                        <ul className="flex flex-col gap-4 lg:hidden">
+                            {groups.map((group) => (
+                                <GroupCard
+                                    key={group.id}
+                                    {...groupProps(group)}
+                                />
+                            ))}
+                        </ul>
+                        <div className="hidden overflow-x-auto rounded-xl border lg:block">
+                            <Table>
+                                <TableHeader>
+                                    <TableRow>
+                                        <TableHead className="w-72 min-w-72">
+                                            Name
+                                        </TableHead>
+                                        <TableHead>Code</TableHead>
+                                        <TableHead>City</TableHead>
+                                        <TableHead>Status</TableHead>
+                                        <TableHead className="w-36 min-w-36">
+                                            Guest sharing
+                                        </TableHead>
+                                        <TableHead className="w-12">
+                                            <span className="sr-only">
+                                                Actions
+                                            </span>
+                                        </TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    {groups.map((group) => (
+                                        <GroupRows
+                                            key={group.id}
+                                            {...groupProps(group)}
+                                        />
+                                    ))}
+                                </TableBody>
+                            </Table>
+                        </div>
+                    </>
                 )}
             </div>
 

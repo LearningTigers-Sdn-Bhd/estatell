@@ -39,7 +39,7 @@ The migration gave every existing staff user one membership at their home proper
 - **Setup**: any Owner with an active membership runs the onboarding wizard.
 - **Invitations** are unchanged: an email that already has an account cannot be invited; use Add from another property instead.
 - **Groups** are managed by platform admins in **Admin › Property groups** (`support.2fa` on every write): create, rename, add a property that has no group, take one out, and turn **Share guest profiles** on or off (see [Shared guest profiles](../11-guests/06-shared-profiles.md#setting)). Taking a property out is refused while any active membership crosses it (staff of another property with access here, or its staff with access elsewhere); deactivate those first. Being in a group gives nobody access by itself.
-- **The groups page** is one table: a row per group that opens and closes, with its properties as rows under it (code, city, status). The group's ⋯ menu has **Add property** (a dialog) and **Group settings** (a sheet with the name and guest sharing). A property's ⋯ menu has **Open property** and **Remove from group**, which asks first.
+- **The groups page** is one table: a row per group that opens and closes, with its properties as rows under it (code, city, status). Below `lg` (phones and tablets) each group is a card with the same parts. The group's ⋯ menu has **Add property** (a dialog) and **Group settings** (a sheet with the name and guest sharing). A property's ⋯ menu has **Open property** and **Remove from group**, which asks first.
 
 ## Switching
 
