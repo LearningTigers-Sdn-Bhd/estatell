@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Property\ChangeDocumentPrefix;
 use App\Models\Guest;
 use App\Models\Property;
 use App\Models\Reservation;
@@ -112,6 +113,15 @@ test('an admin finds a reservation by its reference through the property prefix'
         ->and($found['href'])->toContain('/view-as/'.$this->property->code)
         ->and(collect($results)->pluck('label')->all())->not->toContain($other->reference);
 });
+
+test('an admin finds a reservation by its reference with any allowed prefix', function (string $prefix) {
+    app(ChangeDocumentPrefix::class)($this->admin, $this->property, $prefix);
+    $reservation = Reservation::factory()->create(['property_id' => $this->property->id, 'reference' => $prefix.'-26100001']);
+
+    $results = $this->actingAs($this->admin)->getJson(route('command-search', ['q' => $reservation->reference]))->assertOk()->json('results');
+
+    expect(collect($results)->pluck('label')->all())->toContain($reservation->reference);
+})->with(['two letters' => 'QX', 'six letters' => 'FERRIN', 'a digit first' => '1QX']);
 
 test('a property result never starts impersonation directly', function () {
     $results = $this->actingAs($this->admin)->getJson(route('command-search', ['q' => 'ES10']))->assertOk()->json('results');
