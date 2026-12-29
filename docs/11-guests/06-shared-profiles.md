@@ -84,9 +84,41 @@ guests           + shared_key (uuid, null)
 
 ## Pages
 
-- **Guest page and reservation Guests tab:** a linked guest shows "Also updates {property}" next to the form.
+- **Forms that edit a guest:** a linked guest shows where the edit also applies. See [Saving edits and the note](#saving-edits-and-the-note).
 - **Booking form:** guest suggestions include the group. A guest of another property shows that property's name. Nothing about their stays, notes, VIP mark or blacklist is shown.
 - **Guest page, Details tab:** suggested matches at the other properties, with **Link**. They use the reasons in [Matching](03-matching-and-merging.md#matching). A name alone is not enough for a suggestion here.
+
+## Saving edits and the note
+
+Planned, not built. Two commits: the switch first, then the note.
+
+### No profile switch
+
+The booking form, a new guest row on the reservation Guests tab and the event form have the switch **Update guest profile with my changes**, off by default. With it off, changes typed for a picked guest are dropped with no message. The switch goes away for every property, not only for groups.
+
+| Staff do this with a picked guest | Save does                                               |
+| --------------------------------- | ------------------------------------------------------- |
+| Change nothing                    | Links the guest. The profile is not written             |
+| Change a detail                   | Updates the profile, and the linked guests              |
+| Have no `guests.manage`           | Links the guest. Typed changes are never sent, as today |
+
+- The browser compares the row with the picked guest and sets `update_profile` itself. The request fields and the server's permission checks stay the same.
+- After a change the row says "Your changes will be saved to this guest's profile."
+- **A changed name gets a clearer line:** "This renames {old name}. For another person, use Change guest." Typing over the name of a picked guest does not search or unlink, so without the switch it would rename the wrong person. A MyKad scan into the row counts as a change too.
+- The nationality message becomes "This guest has no nationality. Pick one."
+
+### The "Also updates" note
+
+| Place                                               | Text                                                                                 | Shows          |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------ | -------------- |
+| Guest page, Details tab, above the buttons          | "Also updates this guest at {properties}. Tags, notes, VIP and blacklist stay here." | Always         |
+| Guest page, add or edit an ID document              | "Also updates this guest at {properties}. Scans stay here."                          | Always         |
+| Reservation Guests tab, booking form and event form | "Also updates this guest at {properties}."                                           | After a change |
+
+- It shows only for a linked guest that staff may edit, and only while the group shares guest profiles.
+- It names only the properties the sync writes to. The archive dialog also names them with sharing off, so the note needs its own list.
+- `GuestOptionData` and `GuestMatchData` carry the names, loaded together for a list.
+- One component shows it, in small muted text. There is no confirm on save, and no way to change the guest at one property only.
 
 ## Merging, archiving and leaving a group
 
@@ -106,6 +138,7 @@ Merging still works inside one property only.
 ## To check while building
 
 - That each group on live is one company, before release.
+- That a picked guest whose name is cleared is refused, not saved with an empty name.
 
 ## Build order
 
@@ -113,6 +146,7 @@ Merging still works inside one property only.
 2. Linking trip guests, with their ID documents.
 3. Syncing edits.
 4. Merging, archiving and leaving a group.
-5. The "Also updates {property}" note.
-6. Group guest search when booking.
-7. Suggested matches, **Link** and **Unlink**.
+5. Removing the profile switch.
+6. The "Also updates" note.
+7. Group guest search when booking.
+8. Suggested matches, **Link** and **Unlink**.

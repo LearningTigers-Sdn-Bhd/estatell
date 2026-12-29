@@ -277,7 +277,7 @@ Units without a guest are allowed. The footer counts them, and they show "No gue
 
 - Name, Phone and Email are autocompletes. The match list floats under the cell that is being typed in. Search starts after 2 characters, to `guests.search`, debounced and cached per query. It returns up to 8 guests of the property. Merged and anonymized guests never show. Each result carries a `GuestProfileData` (date of birth, gender, nationality, language, address and the blacklist reason), so a pick needs no second request. The same data comes with the `guests.matches` results.
 - Selecting a guest links the row to that `guest_id` and fills the fields, including the guest details.
-- Typed changes to a linked guest update the profile only when **Update guest profile** is on (off by default).
+- Typed changes to a linked guest update the profile only when **Update guest profile** is on (off by default). The switch will be removed: see [No profile switch](../11-guests/06-shared-profiles.md#no-profile-switch) (planned).
 - **Change guest** unlinks the guest, keeps the typed values and focuses Name.
 - A blacklisted guest shows the reason as a warning. The booking is still allowed.
 - With no guest picked, a new guest is created on save. The `DuplicateWarning` (`guests.matches`, `GuestMatcher`) shows under the fields with "Use existing" and "Create new anyway".
