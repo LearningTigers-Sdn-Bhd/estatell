@@ -2499,7 +2499,7 @@ export default function ReservationCreate({
                     </div>
                 </div>
 
-                <FormActions fixed>
+                <FormActions fixed stacked>
                     <Link
                         href={back.href}
                         className={buttonVariants({ variant: 'outline' })}

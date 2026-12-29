@@ -1524,7 +1524,7 @@ export default function PackageBooking({
                     </div>
                 </div>
 
-                <FormActions fixed>
+                <FormActions fixed stacked>
                     <Link
                         href={index()}
                         className={buttonVariants({ variant: 'outline' })}
