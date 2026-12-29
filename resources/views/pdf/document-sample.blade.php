@@ -22,6 +22,8 @@
 
 @section('title', __('Sample :document', ['document' => $title]))
 
+@includeWhen($groups->amountColumns !== null, 'pdf.partials.proforma-styles')
+
 @section('content')
     @component('pdf.partials.letterhead', ['print' => $print])
         <div class="title">{{ $title }}</div>

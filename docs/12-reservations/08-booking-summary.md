@@ -166,6 +166,10 @@ With **Tax breakdown** on, an enabled tax that applies to a charge but was not c
 
 `DocumentTaxRows` reads the taxes, `DocumentLineTaxes` works out each line, `DocumentAmountColumns` names the columns and `DocumentTotals` holds the block (`app/Services/Folio/`). They run only `forPrint`, so the reservation page, which reads the same summary for its money, runs no extra query. The guest's copy passes `withNotes: false`: it has no bank accounts and no tax notes.
 
+### One page
+
+The proforma is set tighter than the other documents (`pdf.partials.proforma-styles`), so a normal booking fits one page in every text size and table style. A booking with many rooms, charges or payments, or a long policy, still takes more pages.
+
 ### How the rows are built
 
 `BookingSummary` builds the grouper's `DocumentRow`s itself. It does not reuse `FolioStatement`: that service serves the folio tab (one selected folio, actions, permissions) and its rows carry no quantity, reversal link or nightly flag.

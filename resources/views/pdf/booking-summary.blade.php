@@ -24,6 +24,8 @@
 
 @section('title', $summary->title.' '.$summary->reference)
 
+@include('pdf.partials.proforma-styles')
+
 @section('content')
     @component('pdf.partials.letterhead', ['print' => $print])
         <div class="title">{{ $summary->title }}</div>
