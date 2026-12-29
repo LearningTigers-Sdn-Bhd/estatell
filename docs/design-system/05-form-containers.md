@@ -82,7 +82,7 @@ One Dialog exception: the [check-out Dialog](../18-front-desk/01-check-in-and-ch
 
 - A Dialog becomes full width, anchored to the bottom.
 - A Sheet becomes full screen.
-- A full page stays one column with the sticky footer.
+- A full page stays one column with the sticky footer. With `stacked`, `FormActions` puts full-width buttons in a column on a phone (under 640 px), the primary one on top, like a Dialog (New booking and New trip).
 - `FormOverlay` owns this behavior. Pages never handle it. It uses responsive Dialog and Sheet classes, not the Drawer: a Drawer adds swipe gestures that a form does not need.
 
 ## FormOverlay

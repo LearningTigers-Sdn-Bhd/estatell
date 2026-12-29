@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo } from 'react';
-import { EnumSelect } from '@/components/pms/enum-select';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import { BookingQuoteCell } from '@/components/pms/booking-quote-cell';
 import { BookingUnitPicker } from '@/components/pms/reservations/booking-unit-picker';
 import { WholeDormPicker } from '@/components/pms/reservations/whole-dorm-picker';
@@ -181,7 +181,7 @@ export function BookingLineRow({
                 >
                     Room type
                 </FieldLabel>
-                <EnumSelect
+                <SearchableSelect
                     id={`line-${index}-room_type_id`}
                     placeholder="Select room type"
                     options={options.roomTypes.map((type) => ({
@@ -198,7 +198,8 @@ export function BookingLineRow({
                             child_ages: [],
                         })
                     }
-                    aria-invalid={!!error('room_type_id')}
+                    invalid={!!error('room_type_id')}
+                    clearable={false}
                 />
                 <FieldError>{error('room_type_id')}</FieldError>
             </Field>
@@ -209,7 +210,7 @@ export function BookingLineRow({
                 >
                     Rate plan
                 </FieldLabel>
-                <EnumSelect
+                <SearchableSelect
                     id={`line-${index}-rate_plan_id`}
                     placeholder="Select rate plan"
                     options={plans.map((plan) => ({
@@ -219,7 +220,8 @@ export function BookingLineRow({
                     value={line.rate_plan_id}
                     onValueChange={(value) => onChange({ rate_plan_id: value })}
                     disabled={line.room_type_id === ''}
-                    aria-invalid={!!error('rate_plan_id')}
+                    invalid={!!error('rate_plan_id')}
+                    clearable={false}
                 />
                 <FieldError>{error('rate_plan_id')}</FieldError>
             </Field>
@@ -290,6 +292,7 @@ export function BookingLineRow({
                             Room
                         </FieldLabel>
                         <BookingUnitPicker
+                            searchable
                             id={`line-${index}-room_id`}
                             label="Room"
                             roomTypeId={line.room_type_id}
@@ -378,6 +381,7 @@ export function BookingLineRow({
                                 Bed {bed + 1}
                             </FieldLabel>
                             <BookingUnitPicker
+                                searchable
                                 id={`line-${index}-bed-${bed}`}
                                 label={`Bed ${bed + 1}`}
                                 roomTypeId={line.room_type_id}

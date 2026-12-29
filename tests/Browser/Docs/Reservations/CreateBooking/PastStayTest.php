@@ -21,7 +21,7 @@ test('past day use form', function () {
         ->waitForText('Date and start')
         ->type('input[aria-label="Start time"]', '14:00')
         ->type('#booking-reason', 'Day use entered late')
-        ->click('Select room type')
+        ->click('#line-0-room_type_id')
         ->click('Family Suite')
         ->click('#line-0-rate_plan_id')
         ->click('[role="option"] >> text=No plan · enter price')
