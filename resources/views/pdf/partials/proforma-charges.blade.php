@@ -27,7 +27,7 @@
             <td class="small muted num" style="width: {{ $columns->hasTax ? 11 : 15 }}%;">{{ __('Unit price') }}</td>
             <td class="small muted num" style="width: {{ $columns->hasTax ? 13 : 15 }}%;">{{ $columns->totalExcluding() }}</td>
             @if ($columns->hasTax)
-                <td class="small muted num" style="width: 8%;">{{ __('Tax rate') }}</td>
+                <td class="small muted num" style="width: {{ $columns->code === null ? 12 : 8 }}%;">{{ __('Tax rate') }}</td>
                 <td class="small muted num" style="width: 9%;">{{ $columns->tax() }}</td>
                 <td class="small muted num" style="width: 13%;">{{ $columns->totalIncluding() }}</td>
             @endif
