@@ -3303,6 +3303,7 @@ spend: string | null,
 lastVisit: string | null,
 inHouse: boolean,
 source: string | null,
+linkedProperties: string[],
 };
 export type GuestStayData = {
 unitId: number,

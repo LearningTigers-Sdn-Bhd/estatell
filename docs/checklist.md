@@ -1170,7 +1170,7 @@ In-app notifications planned on 2026-12-03, one branch `feat/in-app-notification
 - [x] `feat(admin): show property groups in one table` — group rows with their properties, Add property dialog, Group settings sheet (name and guest sharing), a confirm before a property is removed. Docs: [Property groups](03-staff/04-property-groups.md#rules).
 - [x] `feat(guests): link the guests of a trip` — linked copies in `CreatePackageBooking` and `AddTripStay`, with ID documents and no scans; a linked guest already at the property is used again. Needs: the setting and link. Docs: [Shared guest profiles](11-guests/06-shared-profiles.md#linking).
 - [x] `feat(guests): sync edits to linked guests` — in the Actions that write a profile or an ID document. Needs: the setting and link. Docs: [Shared guest profiles](11-guests/06-shared-profiles.md#syncing).
-- [ ] `feat(guests): keep links right on merge, archive and leaving a group` — Needs: the sync. Docs: [Shared guest profiles](11-guests/06-shared-profiles.md#merging-archiving-and-leaving-a-group).
+- [x] `feat(guests): keep links right on merge, archive and leaving a group` — Needs: the sync. Docs: [Shared guest profiles](11-guests/06-shared-profiles.md#merging-archiving-and-leaving-a-group).
 - [ ] `feat(guests): show where a guest edit also applies` — the "Also updates {property}" note. Needs: the sync. Docs: [Shared guest profiles](11-guests/06-shared-profiles.md#pages).
 - [ ] `feat(guests): search guests across the group when booking` — picking one makes a linked copy. Needs: the sync. Docs: [Shared guest profiles](11-guests/06-shared-profiles.md#pages).
 - [ ] `feat(guests): suggest, link and unlink existing guests` — Needs: the sync. Docs: [Shared guest profiles](11-guests/06-shared-profiles.md#linking).

@@ -96,6 +96,16 @@ class Guest extends Model
     }
 
     /**
+     * The guests with the same `shared_key`, this guest included. Empty when it is not linked.
+     *
+     * @return HasMany<Guest, $this>
+     */
+    public function linkedGuests(): HasMany
+    {
+        return $this->hasMany(Guest::class, 'shared_key', 'shared_key');
+    }
+
+    /**
      * @return BelongsToMany<Tag, $this>
      */
     public function tags(): BelongsToMany

@@ -4,7 +4,7 @@
 
 Staff in one property group enter and correct a guest once. Tanini asked for this on trips: a guest who stays at two lodges had to be corrected at each one.
 
-**Status: in progress** (2026-12-30). Built: the group setting, `shared_key`, linking the guests of a trip and syncing edits. The rest is not built. One branch, one PR. Decided with the owner: sharing covers the whole group, not only trips; it is on by default; ID scans are not shared. Tanini confirmed that its lodges are one company.
+**Status: in progress** (2026-12-30). Built: the group setting, `shared_key`, linking the guests of a trip, syncing edits, and the rules for merging, archiving and leaving a group. The rest is not built. One branch, one PR. Decided with the owner: sharing covers the whole group, not only trips; it is on by default; ID scans are not shared. Tanini confirmed that its lodges are one company.
 
 ## How it works
 
@@ -54,7 +54,7 @@ guests           + shared_key (uuid, null)
 - A trip that returns to a property uses the guest it already has there. This also holds with sharing off or in no group, because nothing is shared.
 - With sharing off, or between two groups, a stay at another property gets a plain copy: the profile, no ID document and no link.
 - A linked guest that was merged is replaced by the guest that was kept. If two guests of a room were merged into one there, the room gets that one guest.
-- An anonymized guest is not used again. It gives up the link, and a new linked copy is made.
+- An archived guest is not used again. It has no link any more, so a new linked copy is made.
 - Guests are never linked by themselves because they look alike. Two people can share a name, and families share a phone or an email.
 - Trips booked before this shipped are not linked. Staff link those guests from the suggestions.
 - **Unlink** takes one guest out of the link. Both records keep their details.
@@ -90,12 +90,16 @@ guests           + shared_key (uuid, null)
 
 ## Merging, archiving and leaving a group
 
-| Event                                  | Rule                                                                                                                                                  |
-| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Merge, one guest is linked             | The guest that is kept takes the link                                                                                                                 |
-| Merge, both are linked to other guests | The links are joined. Where a property would have two guests in one link, the kept guest's link stays and the other guest there is unlinked           |
-| Archive                                | Only this property's guest is archived, and it is unlinked. The dialog names the properties that still have the guest, so staff can archive those too |
-| A property leaves the group            | Its guests are unlinked and keep their details                                                                                                        |
+| Event                       | Rule                                                                                                                                                                                                                                                             |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Merge, one guest is linked  | The guest that is kept takes the link (`JoinGuestLinks`)                                                                                                                                                                                                         |
+| Merge, both are linked      | The links are joined. Where a property would have two guests in one link, the kept guest's link stays. The other guest there keeps its details, gets no more edits and gets a `guest.unlinked` activity entry. Its next trip uses the kept guest, not a new copy |
+| Archive                     | Only this property's guest is archived, and it is unlinked. The dialog names the properties that still have the guest, so staff can archive it there too. The bulk dialog says that linked guests stay, without names                                            |
+| A property leaves the group | Its guests are unlinked and keep their details (`UnlinkPropertyGuests`). Adding the property again does not link them again                                                                                                                                      |
+
+- After a merge, the linked guests get the kept guest's details only where they have none. The ID documents that moved are added there, without scans. With sharing off, only the links change.
+- When staff merge that other guest at its own property too, everything ends up in one link.
+- A refused merge, archive or removal leaves the links as they are.
 
 Merging still works inside one property only.
 

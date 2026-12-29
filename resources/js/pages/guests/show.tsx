@@ -62,6 +62,8 @@ type Props = {
     canViewDocuments: boolean;
     canMerge: boolean;
     canAnonymize: boolean;
+    /** The other properties of the group that have this guest. */
+    linkedProperties: string[];
 };
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -197,6 +199,7 @@ export default function GuestShow({
     canViewDocuments,
     canMerge,
     canAnonymize,
+    linkedProperties,
 }: Props) {
     const back = useCameFrom(show.url({ guest: guest.id }), {
         href: index.url(),
@@ -244,7 +247,10 @@ export default function GuestShow({
                                         <BlacklistButton guest={guest} />
                                     )}
                                     {canAnonymize && !isAnonymized && (
-                                        <AnonymizeGuestDialog guest={guest} />
+                                        <AnonymizeGuestDialog
+                                            guest={guest}
+                                            linkedProperties={linkedProperties}
+                                        />
                                     )}
                                 </>
                             }

@@ -29,13 +29,44 @@ class LinkedGuests
      */
     public function lock(int $guestId): Guest
     {
-        $key = Guest::query()->whereKey($guestId)->value('shared_key');
+        return $this->lockMany([$guestId])->findOrFail($guestId);
+    }
 
-        if ($key !== null) {
-            Guest::query()->where('shared_key', $key)->orderBy('id')->lockForUpdate()->get(['id']);
+    /**
+     * The guests, locked for one change together with all of their linked guests, in id order.
+     *
+     * @param  list<int>  $guestIds
+     * @return Collection<int, Guest>
+     */
+    public function lockMany(array $guestIds): Collection
+    {
+        $keys = Guest::query()->whereKey($guestIds)->whereNotNull('shared_key')->pluck('shared_key')->all();
+
+        return Guest::query()
+            ->where(fn (Builder $query) => $query->whereKey($guestIds)->orWhereIn('shared_key', $keys))
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->get()
+            ->whereIn('id', $guestIds);
+    }
+
+    /**
+     * The names of the other properties that have the guest, for a notice to staff. Named with sharing off too, because
+     * the guests are still there. Load `linkedGuests.property` first for a list.
+     *
+     * @return list<string>
+     */
+    public function propertyNames(Guest $guest): array
+    {
+        if ($guest->shared_key === null) {
+            return [];
         }
 
-        return Guest::query()->lockForUpdate()->findOrFail($guestId);
+        return array_values($guest->loadMissing('linkedGuests.property')->linkedGuests
+            ->reject(fn (Guest $linked): bool => $linked->id === $guest->id || $linked->merged_into_id !== null || $linked->anonymized_at !== null)
+            ->map(fn (Guest $linked): string => $linked->property->name)
+            ->sort()
+            ->all());
     }
 
     /**

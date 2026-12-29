@@ -39,6 +39,7 @@ use App\Services\Guests\CountryOptions;
 use App\Services\Guests\GuestDirectory;
 use App\Services\Guests\GuestMatcher;
 use App\Services\Guests\GuestStayHistory;
+use App\Services\Guests\LinkedGuests;
 use App\Services\Property\PropertyToday;
 use App\Services\Reports\ReportLayoutResolver;
 use Illuminate\Http\JsonResponse;
@@ -65,6 +66,7 @@ class GuestController extends Controller
             'canEditLayout' => $request->user()->can(PermissionEnum::SettingsManage->value) && $request->user()->can(PermissionEnum::ReportsView->value),
             'canBlacklist' => $request->user()->can(PermissionEnum::GuestsBlacklist->value),
             'canAnonymize' => $request->user()->can(PermissionEnum::GuestsAnonymize->value),
+            'hasLinkedGuests' => Guest::query()->where('property_id', $property->id)->whereNotNull('shared_key')->exists(),
             'filters' => [
                 'search' => $request->string('filter.search')->toString(),
                 'status' => $request->string('filter.status')->toString(),
@@ -270,6 +272,7 @@ class GuestController extends Controller
             'canViewDocuments' => $user->can(PermissionEnum::GuestsViewDocuments->value),
             'canMerge' => $user->can(PermissionEnum::GuestsMerge->value),
             'canAnonymize' => $user->can(PermissionEnum::GuestsAnonymize->value),
+            'linkedProperties' => app(LinkedGuests::class)->propertyNames($guest),
             'staySummary' => GuestStaySummaryData::fromStays($stays, $since),
             'currency' => CurrencyData::forProperty($guest->property),
             ...($withStays ? ['stays' => $stays->map(fn (ReservationUnit $unit): GuestStayData => GuestStayData::fromUnit($unit))->values()->all()] : []),

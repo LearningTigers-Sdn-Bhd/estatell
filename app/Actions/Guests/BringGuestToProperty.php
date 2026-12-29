@@ -21,8 +21,8 @@ class BringGuestToProperty
      * guest. At a property that shares guests with it, it is the guest already linked there, or a new linked copy with
      * the ID documents and without their scans. At any other property it is a new copy of the profile only.
      *
-     * A merged guest is replaced by the guest that was kept. An anonymized guest is never used again: a linked one is
-     * unlinked, and a copy takes its place.
+     * A merged guest is replaced by the guest that was kept. An anonymized guest is never used again: a copy takes its
+     * place.
      * See docs/11-guests/06-shared-profiles.md#linking.
      */
     public function __invoke(?User $actor, Guest $guest, Property $property): Guest
@@ -48,16 +48,15 @@ class BringGuestToProperty
     }
 
     /**
-     * The open guest linked to `$guest` at the property. An anonymized one gives up the link, because a property has one
-     * guest per key.
+     * The open guest linked to `$guest` at the property. A merged guest can still have a link (`JoinGuestLinks`), which
+     * leads to the guest that was kept. When that one is anonymized, the merged guest gives up the link, because a
+     * property has one guest per key.
      */
     private function linkedAt(Guest $guest, Property $property): ?Guest
     {
-        if ($guest->shared_key === null) {
-            return null;
-        }
-
-        $linked = Guest::query()->where('property_id', $property->id)->where('shared_key', $guest->shared_key)->first();
+        $linked = $guest->shared_key === null
+            ? null
+            : Guest::query()->where('property_id', $property->id)->where('shared_key', $guest->shared_key)->first();
 
         if ($linked === null) {
             return null;

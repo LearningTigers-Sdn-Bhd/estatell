@@ -11,6 +11,7 @@ use App\Models\Guest;
 use App\Models\GuestIdentityDocument;
 use App\Models\GuestNote;
 use App\Models\User;
+use App\Services\Guests\LinkedGuests;
 use Illuminate\Support\Facades\DB;
 
 class MergeGuests
@@ -19,6 +20,10 @@ class MergeGuests
         private RepointGuestReservations $repointGuestReservations,
         private RepointGuestFolios $repointGuestFolios,
         private RepointGuestAiContacts $repointGuestAiContacts,
+        private LinkedGuests $linkedGuests,
+        private JoinGuestLinks $joinGuestLinks,
+        private SyncLinkedGuests $syncLinkedGuests,
+        private SyncLinkedIdentityDocuments $syncLinkedIdentityDocuments,
     ) {}
 
     /**
@@ -39,6 +44,8 @@ class MergeGuests
      * Reservations re-point the booker and the unit occupants through `RepointGuestReservations`.
      * Folios that the merged guest pays move to the survivor through `RepointGuestFolios`.
      * Chat contacts linked to the merged guest move through `RepointGuestAiContacts`.
+     * The survivor takes the merged guest's link to other properties (`JoinGuestLinks`). The linked guests there get the
+     * survivor's details where they have none, and the ID documents that moved.
      * Modules that point at a guest add their own re-pointing here.
      */
     public function __invoke(?User $actor, Guest $survivor, Guest $merged): bool
@@ -48,7 +55,7 @@ class MergeGuests
         }
 
         return DB::transaction(function () use ($actor, $survivor, $merged): bool {
-            $locked = Guest::query()->whereIn('id', [$survivor->id, $merged->id])->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            $locked = $this->linkedGuests->lockMany([$survivor->id, $merged->id])->keyBy('id');
             $survivor = $locked->get($survivor->id);
             $merged = $locked->get($merged->id);
 
@@ -86,6 +93,7 @@ class MergeGuests
             $survivor->marketing_consent_at ??= $merged->marketing_consent_at;
 
             $notesMoved = GuestNote::query()->where('guest_id', $merged->id)->update(['guest_id' => $survivor->id]);
+            $movedDocumentIds = GuestIdentityDocument::query()->where('guest_id', $merged->id)->pluck('id')->all();
             $documentsMoved = GuestIdentityDocument::query()->where('guest_id', $merged->id)->update(['guest_id' => $survivor->id]);
             $tagIds = $merged->tags()->pluck('tags.id')->all();
             $tagsAdded = count($survivor->tags()->syncWithoutDetaching($tagIds)['attached']);
@@ -127,6 +135,13 @@ class MergeGuests
                     'blacklist_carried' => $blacklistCarried,
                 ])
                 ->log('Guests merged');
+
+            ($this->joinGuestLinks)($actor, $survivor, $merged);
+            ($this->syncLinkedGuests)($actor, $survivor, SyncLinkedGuests::FIELDS, keepExisting: true);
+
+            foreach ($survivor->documents()->whereKey($movedDocumentIds)->orderBy('id')->get() as $document) {
+                ($this->syncLinkedIdentityDocuments)($actor, $survivor, $document);
+            }
 
             app(TriggerWebhook::class)(WebhookEvent::GuestMerged, $survivor->property_id, Guest::class, $survivor->id, ['removed_guest_id' => $merged->id]);
 

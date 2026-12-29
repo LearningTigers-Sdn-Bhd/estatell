@@ -36,6 +36,8 @@ class AnonymizeGuest
      * The name becomes `Archived User #id`. Notes, tag links and ID documents (numbers, blind indexes and
      * scan files) are deleted, and the blacklist reason is removed from earlier activity log entries.
      *
+     * Only this property's guest changes: it is unlinked, and linked guests at other properties stay.
+     *
      * Returns false when the guest is already anonymized, was merged into another guest, is in house
      * (an occupant of a checked-in unit), or pays a folio with a balance other than 0. This cannot be undone.
      *
@@ -67,6 +69,7 @@ class AnonymizeGuest
                 'full_name' => __('Archived User #:id', ['id' => $guest->id]),
                 'is_vip' => false,
                 'anonymized_at' => now(),
+                'shared_key' => null,
             ]);
             $guest->name_key = $this->guestName->key($guest->full_name);
             $guest->save();

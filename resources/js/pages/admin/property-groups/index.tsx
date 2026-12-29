@@ -71,8 +71,9 @@ function RemovePropertyDialog({
                     </AlertDialogTitle>
                     <AlertDialogDescription>
                         Staff can no longer be given access between this
-                        property and the rest of the group. The property and its
-                        data stay as they are.
+                        property and the rest of the group. Its guests are
+                        unlinked from the group's guests and keep their details.
+                        Adding the property again does not link them again.
                     </AlertDialogDescription>
                 </AlertDialogHeader>
                 <Form

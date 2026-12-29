@@ -30,6 +30,7 @@ The UI calls this **Archive**. Internal Action names, routes, permissions, `anon
 - It returns `false` and writes nothing when the guest is already anonymized, was merged into another guest, or is in house. The controller shows an error toast.
 - **In house** means the guest is an occupant (`unit_guests`) of a reservation unit with status CheckedIn. `GuestInHouse` (module 12) answers it. A booker who does not stay is not in house.
 - **Known gap:** a guest with only upcoming Confirmed stays can still be archived. The stay keeps working, but the name on it becomes `Archived User #id`. Review this when the front desk module (18) is built.
+- A guest linked to other properties is unlinked and archived at this property only. The dialog names the properties that still have the guest.
 - One `guest.anonymized` entry is logged: the counts of notes and documents removed. No personal values.
 - Modules that keep balances add their own refusal here, for example a guest with an open balance (folios, module 13). Reservations added the in-house refusal in module 12.
 - Permission: `guests.anonymize`. Only the Owner role has it by default.
