@@ -3,7 +3,11 @@
 namespace App\Services\Reservations;
 
 use App\Models\Property;
+use App\Services\Folio\DocumentLineGroups;
 use App\Services\Folio\DocumentLineRow;
+use App\Services\Folio\DocumentTaxColumns;
+use App\Services\Folio\DocumentTaxLine;
+use App\Services\Folio\DocumentTotals;
 use App\Services\Property\PrintLayout;
 use App\Services\Property\PrintProfile;
 use Brick\Math\BigDecimal;
@@ -117,13 +121,15 @@ class BookingSummarySpreadsheet
         $lines = $summary->lines;
         $withGroup = $lines !== null && array_filter($lines->groups, fn ($group): bool => $group->heading !== null) !== [];
         $withRoom = $lines !== null && $lines->showRoomColumn;
-        $headings = [__('Date'), ...($withGroup ? [__('Group')] : []), ...($withRoom ? [__('Room')] : []), __('Description'), __('Nights'), __('Rate'), __('Amount')];
+        $before = [__('Date'), ...($withGroup ? [__('Group')] : []), ...($withRoom ? [__('Room')] : [])];
+        $description = count($before);
+        $headings = [...$before, __('Description'), ...$this->amountHeadings($lines)];
         $columns = count($headings);
-        $charges = $summary->showPrices && $summary->hasCharges() ? $this->charges($summary, $headings, $withGroup) : [];
-        $payments = $summary->showPrices ? $this->payments($summary, $columns) : [];
+        $charges = $summary->showPrices && $summary->hasCharges() ? $this->charges($summary, $headings, $description, $withGroup) : [];
+        $payments = $summary->showPrices ? $this->payments($summary, $columns, $description) : [];
         $labels = array_map(fn (array $cell): Row => $this->row([$cell['label']]), $summary->strip);
         $rooms = $this->rooms($summary);
-        $widths = $this->widths([...$labels, ...$rooms, ...$charges, ...$payments], $columns);
+        $widths = $this->widths([...$labels, ...$rooms, ...$charges, ...$payments], $columns, $description);
         $textWidth = array_sum($widths);
 
         $rows = [...$this->letterhead($print, $logo, $summary, $columns), $this->row([]), ...$this->strip($summary)];
@@ -313,23 +319,46 @@ class BookingSummarySpreadsheet
     }
 
     /**
-     * The Charges table: the headings, the lines, the taxes and the total.
+     * The headings after Description: the nights, rate and amount, or the tax columns of the PDF.
+     *
+     * @return list<string>
+     */
+    private function amountHeadings(?DocumentLineGroups $lines): array
+    {
+        $tax = $lines?->taxColumns;
+
+        return match (true) {
+            $tax === null => [__('Nights'), __('Rate'), __('Amount')],
+            $tax->hasTax => [__('Qty'), __('Unit price'), $tax->totalExcluding(), __('Tax rate'), $tax->tax(), $tax->totalIncluding()],
+            default => [__('Qty'), __('Unit price'), $tax->totalExcluding()],
+        };
+    }
+
+    /**
+     * The Charges table: the headings, the lines, the taxes and the total. With tax columns the totals block of the PDF
+     * follows the lines.
      *
      * @param  list<string>  $headings
      * @return list<Row>
      */
-    private function charges(BookingSummaryDocument $summary, array $headings, bool $withGroup): array
+    private function charges(BookingSummaryDocument $summary, array $headings, int $description, bool $withGroup): array
     {
         $lines = $summary->lines;
         $columns = count($headings);
-        $description = $columns - 4;
+        $taxColumns = $lines->taxColumns;
         $amount = $columns - 1;
-        $rows = [$this->tableRow($headings, money: [$amount - 2, $amount - 1, $amount], heading: true)];
+        $rows = [$this->tableRow($headings, money: range($description + 1, $amount), heading: true)];
+        // Every tax column but the quantity and the rate holds an amount.
+        $money = $taxColumns === null ? [$amount - 1, $amount] : array_values(array_diff(range($description + 2, $amount), $taxColumns->hasTax ? [$description + 4] : []));
 
         foreach ($lines->groups as $group) {
             foreach ($group->rows as $line) {
-                $rows[] = $this->tableRow($this->chargeValues($line, $withGroup ? (string) $group->heading : null, $lines->showRoomColumn), money: [$amount - 1, $amount]);
+                $rows[] = $this->tableRow($this->chargeValues($line, $withGroup ? (string) $group->heading : null, $lines->showRoomColumn, $taxColumns), money: $money);
             }
+        }
+
+        if ($summary->totals !== null) {
+            return [...$rows, ...$this->totals($summary->totals, $summary->currency->getCurrencyCode(), $columns, $description)];
         }
 
         foreach ($lines->taxes as $tax) {
@@ -343,26 +372,44 @@ class BookingSummarySpreadsheet
     }
 
     /**
-     * The Payments table in the columns of the Charges table: the headings and payments, when there are any, and the balance due.
+     * The totals block under the lines, in the last column.
      *
      * @return list<Row>
      */
-    private function payments(BookingSummaryDocument $summary, int $columns): array
+    private function totals(DocumentTotals $totals, string $currency, int $columns, int $description): array
     {
-        $description = $columns - 4;
+        $row = fn (string $label, string $amount, bool $total = false): Row => $this->tableRow($this->placed($columns, [$description => $label.' '.$currency, $columns - 1 => $this->number($amount)]), money: [$columns - 1], total: $total);
+
+        return [
+            $row(__('Gross'), $totals->gross),
+            ...array_map(fn (DocumentTaxLine $tax): Row => $row($tax->label, $tax->amount), $totals->taxes),
+            $row(__('Total amount'), $totals->total, true),
+            $row(__('Payment'), $totals->payment),
+            $row(BigDecimal::of($totals->balance)->isNegative() ? __('Credit') : __('Balance due'), ltrim($totals->balance, '-'), true),
+        ];
+    }
+
+    /**
+     * The Payments table in the columns of the Charges table: the headings and payments, when there are any, and the balance due,
+     * unless the totals block already has it.
+     *
+     * @return list<Row>
+     */
+    private function payments(BookingSummaryDocument $summary, int $columns, int $description): array
+    {
         $amount = $columns - 1;
         $currency = $summary->currency->getCurrencyCode();
         $rows = [];
 
         if ($summary->payments !== []) {
-            $rows[] = $this->tableRow($this->paymentRow($columns, __('Date'), __('Receipt'), __('Payment'), __('Amount')), money: [$amount], heading: true);
+            $rows[] = $this->tableRow($this->paymentRow($columns, $description, __('Date'), __('Receipt'), __('Payment'), __('Amount')), money: [$amount], heading: true);
 
             foreach ($summary->payments as $payment) {
-                $rows[] = $this->tableRow($this->paymentRow($columns, $payment->date->format('j M Y'), $payment->receiptNumber ?? '', $payment->text, $this->number($payment->amount)), money: [$amount]);
+                $rows[] = $this->tableRow($this->paymentRow($columns, $description, $payment->date->format('j M Y'), $payment->receiptNumber ?? '', $payment->text, $this->number($payment->amount)), money: [$amount]);
             }
         }
 
-        if ($summary->balanceDue !== null) {
+        if ($summary->balanceDue !== null && $summary->totals === null) {
             $credit = BigDecimal::of($summary->balanceDue)->isNegative();
             $label = (string) ($credit ? __('Credit :currency', ['currency' => $currency]) : __('Balance due :currency', ['currency' => $currency]));
             $rows[] = $this->tableRow($this->placed($columns, [$description => $label, $amount => $this->number(ltrim($summary->balanceDue, '-'))]), money: [$amount], total: true);
@@ -377,10 +424,8 @@ class BookingSummarySpreadsheet
      *
      * @return list<int|float|string>
      */
-    private function paymentRow(int $columns, string $date, string $receipt, string $text, float|string $amount): array
+    private function paymentRow(int $columns, int $description, string $date, string $receipt, string $text, float|string $amount): array
     {
-        $description = $columns - 4;
-
         return $this->placed($columns, $description > 1
             ? [0 => $date, 1 => $receipt, $description => $text, $columns - 1 => $amount]
             : [0 => $date, $description => $text, $description + 1 => $receipt, $columns - 1 => $amount]);
@@ -389,12 +434,29 @@ class BookingSummarySpreadsheet
     /**
      * @return list<int|float|string>
      */
-    private function chargeValues(DocumentLineRow $line, ?string $group, bool $withRoom): array
+    private function chargeValues(DocumentLineRow $line, ?string $group, bool $withRoom, ?DocumentTaxColumns $taxColumns): array
     {
-        return [
+        $before = [
             $this->dates($line),
             ...($group !== null ? [$group] : []),
             ...($withRoom ? [$line->room ?? ''] : []),
+        ];
+
+        if ($taxColumns !== null && $line->tax !== null) {
+            $unitPrice = $line->tax->unitPrice();
+
+            return [
+                ...$before,
+                $line->summary ? $line->text() : $line->description,
+                $line->tax->quantity ?? '',
+                $unitPrice === null ? '' : $this->number($unitPrice),
+                $this->number($line->tax->net),
+                ...($taxColumns->hasTax ? [$line->tax->rate ?? '', $this->number($line->tax->amount), $this->number($line->tax->total())] : []),
+            ];
+        }
+
+        return [
+            ...$before,
             $line->description,
             $line->nights > 0 ? $line->nights : '',
             $line->summary ? '' : $this->number($line->unitAmount),
@@ -445,12 +507,13 @@ class BookingSummarySpreadsheet
      * Each column as wide as its longest text in these rows, within MIN_WIDTH and MAX_WIDTH characters.
      *
      * @param  list<Row>  $rows
+     * @param  int<0, max>  $description
      * @return array<int<0, max>, int>
      */
-    private function widths(array $rows, int $columns): array
+    private function widths(array $rows, int $columns, int $description): array
     {
         $widths = array_fill(0, $columns, self::MIN_WIDTH);
-        $widths[max(0, $columns - 4)] = self::MIN_DESCRIPTION_WIDTH;
+        $widths[$description] = self::MIN_DESCRIPTION_WIDTH;
 
         foreach ($rows as $row) {
             foreach ($row->cells as $index => $cell) {

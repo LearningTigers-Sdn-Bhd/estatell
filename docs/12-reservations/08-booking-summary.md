@@ -203,6 +203,7 @@ One sheet, named after the reference. It looks like the PDF and still works as a
 
 - **Looks like the PDF, logo included** (decided 2026-12-17, after a hotel asked; it replaces the first version, which left out the guest parts). Two things differ on purpose, to keep the columns usable: the info strip is stacked, and the group heading is a Group column.
 - **Formatted like the Lined PDF**, whatever table style the property picked: the tables are outlined with a thin grey border, their headings are bold on light grey, and Total and Balance due have a strong black rule on top. Excel's own grid lines are hidden. The font is Calibri.
+- With [Tax columns](#tax-columns) on, the columns after Description are Qty · Unit price · Total excl. SST · Tax rate · SST · Total incl. SST, and the totals block follows the lines with its amounts in the last column. The balance prints there and not after the payments.
 - Each column is as wide as its longest table text, from 10 to 50 characters; Description is at least 36. A long text (policy, payment details) takes one row per line, so it stays inside the width of the tables.
 - It prints on A4 portrait, one page wide.
 - Dates carry the year ("10–12 Oct 2026"), because a sheet can be read long after.

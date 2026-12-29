@@ -1079,3 +1079,20 @@ test('a long amount in words breaks into even lines and a short one stays whole'
         ->toBe(['Ringgit Malaysia two thousand seven', 'hundred and ninety and eighty sen only'])
         ->and(DocumentText::balanced('Ringgit Malaysia two thousand and four only', 63))->toBe(['Ringgit Malaysia two thousand and four only']);
 });
+
+test('the Excel holds the tax columns and the totals block of the PDF', function () {
+    $setup = bsSetup();
+    Tax::query()->where('property_id', $setup['property']->id)->update(['code' => 'SST']);
+    $unit = bsUnit($setup['reservation']);
+    bsPay(app(CreateFolio::class)($setup['reservation'], $unit), '50.00');
+    $summary = bsTaxColumns($setup);
+    $rows = bsExcelRows($this->actingAs($setup['user'])->get(route('reservations.booking-summary.excel', ['property' => $setup['property']->code, 'reservation' => $setup['reservation']->id]))->assertOk());
+    $cells = array_map(fn (array $row): array => array_values(array_filter($row, fn ($cell): bool => $cell !== '' && $cell !== null)), $rows);
+    $line = collect($cells)->first(fn (array $row): bool => in_array('8%', $row, true));
+    $amount = fn (string $label): float => (float) collect($cells)->first(fn (array $row): bool => ($row[0] ?? null) === $label)[1];
+
+    expect(collect($cells)->contains(fn (array $row): bool => array_slice($row, -6) === ['Qty', 'Unit price', 'Total excl. SST', 'Tax rate', 'SST', 'Total incl. SST']))->toBeTrue()
+        ->and(array_map(fn ($cell) => is_numeric($cell) ? (float) $cell : $cell, array_slice($line, -6)))->toBe([3.0, 100.0, 300.0, '8%', 24.0, 324.0])
+        ->and([$amount('Gross MYR'), $amount('Service tax 8% MYR'), $amount('Total amount MYR'), $amount('Payment MYR'), $amount('Balance due MYR')])->toBe([300.0, 24.0, 324.0, 50.0, (float) $summary->balanceDue])
+        ->and(collect($cells)->filter(fn (array $row): bool => ($row[0] ?? null) === 'Balance due MYR'))->toHaveCount(1);
+});
