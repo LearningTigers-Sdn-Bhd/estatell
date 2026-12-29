@@ -362,7 +362,11 @@ export default function PropertyShow({
                         hideAside={tab === 'ai-rules'}
                         asideLabel="Property summary"
                         aside={
-                            <PropertySummary property={property} showPartner />
+                            <PropertySummary
+                                property={property}
+                                showPartner
+                                canEditDocumentPrefix
+                            />
                         }
                     >
                         {tab === 'overview' && (

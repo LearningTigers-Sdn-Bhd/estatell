@@ -13,7 +13,7 @@ business_dates      id, property_id, date, status (BusinessDateStatus),
                     partial unique: one current (Open or Auditing) date per property
 document_sequences  id, property_id, type (DocumentType), year, last_number, timestamps
                     unique (property_id, type, year)
-properties          + document_prefix (3-6 characters A-Z and 0-9, unique)
+properties          + document_prefix (2-6 characters A-Z and 0-9, unique)
 property_document_prefix_histories
                     id, property_id, prefix (unique), timestamps
 ```
@@ -30,6 +30,7 @@ property_document_prefix_histories
 - `DocumentReference`: formats a reference.
 - `OpenBusinessDate`: opens the first date of a property. It refuses (returns null) when the property already has any business date. `GoLive` calls it. Later dates are opened by `CloseAndOpenNext`, the last step of the [audit run](03-audit-run.md).
 - `GenerateDocumentPrefix`: gives a property its prefix. Run when a property is created.
+- `ChangeDocumentPrefix` (`app/Actions/Property/`): changes the prefix for new documents. The running numbers continue.
 
 ## Document references
 
@@ -60,7 +61,8 @@ The reference is stored on each document when it is issued. A later prefix chang
 - Built from the property name, as in wastays: initials of three or more words (at most four letters), the first letters of two words, or the start of one word. Padded with `X` to three letters. `EST` when the name has no letters.
 - A taken prefix gets a number (`GRH`, `GRH2`, `GRH3`).
 - Every prefix is kept in `property_document_prefix_histories`, so a retired prefix is never given to another property.
-- It does not change when the property name changes. Editing the prefix (allowed until the first document is issued) comes later.
+- It does not change when the property name changes.
+- Only an Estatell admin can change it, when the hotel asks: **Edit document prefix** on the [admin property page](../01-platform/05-admin-properties.md#document-prefix). Live properties are allowed. `ChangeDocumentPrefix` saves it.
 
 ## Rules
 

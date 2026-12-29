@@ -943,6 +943,7 @@ Smaller fixes and reverts are in `git log`.
 - [x] `feat(settings): assign rooms automatically by default` — `auto_assign_rooms` defaults to true in a migration and in `SeedPropertyDefaults`, and the same migration turns it on for every existing property. Docs: [Property settings](02-property/02-property-settings.md).
 - [x] `feat(property): add theme packages` — `property_appearance_settings` with `theme_package` (`ThemePackage`: Estatell, Ocean, Dusk, Sand, Mist, Graphite), `UpdateAppearanceSettings`, the Appearance tab on Details with preview cards, the shared `themePackage` prop on staff pages under `/p/{code}` only, `data-base`/`data-theme` on `<html>` and `resources/css/theme-packages.css` from the Tailwind palette. Portal, sign-in and other pages keep the default. Docs: [Appearance](02-property/06-appearance.md).
 - [x] `feat(property): add Rose and High contrast theme packages` — Rose (Stone and Pink, kept off the delete red) and High contrast (`data-contrast="high"`: black or white text, darker grey text, stronger buttons, soft borders) for screens that wash colours out; a migration widens the CHECK. Docs: [High contrast](02-property/06-appearance.md#high-contrast).
+- [x] `feat(platform): let admins change the document prefix` — **Edit document prefix** on the property summary (`ChangeDocumentPrefix`, live properties included, 2 to 6 letters or numbers, logged), and admin search finds a reservation with any allowed prefix. Docs: [Admin properties](01-platform/05-admin-properties.md#document-prefix).
 
 ### App shell and UI components
 

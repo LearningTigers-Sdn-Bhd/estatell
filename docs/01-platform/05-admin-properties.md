@@ -39,3 +39,17 @@ One place for platform admins to find any property and see its details. Admin ac
 - Each tab has its own URL, so a refresh keeps the open tab and a link can point at one tab. All tabs render `pages/admin/properties/show.tsx` with a `tab` prop, and the server sends only the open tab's data (`staff` or `features`). The summary, `staffCount` and the owner come on every tab.
 - Tabs: **Overview** (see below), **Staff** (name with a Deactivated badge, email, role, verified, created and setup-email action) **Features** (the Product cards, see [Channel Manager only](12-channel-manager-only.md), then the switches, see [Feature flags](03-feature-flags.md#admin-ui)) **OTA lists** (add, change, remove and reveal logins, see [Channel manager table](../17-onboarding/02-wizard-steps.md#channel-manager-table)) and **Channels** (only when `ChannelManager` is on, see [Admin Channels tab](../21-channels/07-admin-channels-tab.md)).
 - **Overview** starts with **At a glance**: rooms and room types, rate plans (not archived), bookings made in the last 30 days, staff (and how many are verified), and features on out of all. `PropertyOverview` (`app/Services/Platform`) reads them, scoped to the property, for this tab only. **Property details** follows: address, type, contact email and phone, registration and TIN, each "Not set" when empty. While Booking engine is on it also shows **Booking website**: the microsite address with Copy link and a Published or Not published badge (a link only once published), or "API only: the owner's own website". The partner page shows the same Overview; partners can already see all of it through view as.
+
+### Document prefix
+
+The summary shows the property's [document prefix](../20-night-audit/01-business-dates.md#document-prefix) with an edit button (admin only; the partner page shows it without the button). Hotels contact Estatell to change it.
+
+| Rule      | Detail                                                                                                              |
+| --------- | ------------------------------------------------------------------------------------------------------------------- |
+| Route     | `PUT /admin/properties/{code}/document-prefix` (`admin.properties.document-prefix.update`), with `support.2fa`      |
+| Format    | 2 to 6 letters or numbers, saved in capitals. Prefixes built from the name keep at least 3.                         |
+| Taken     | Refused when another property holds or ever held it. A property can take its own old prefix again.                  |
+| Reserved  | `ES` and the partners' property code prefixes, so a document number is not mistaken for a property code.            |
+| Documents | New documents use the new prefix at once. Issued documents keep their references. The running number continues.     |
+| Log       | `property.document-prefix-changed` with the old and new prefix.                                                     |
+| Migration | Do not change it while a hotel is moving from wastays: the import needs the prefix to match the wastays hotel code. |

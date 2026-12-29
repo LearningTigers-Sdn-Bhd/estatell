@@ -29,7 +29,7 @@ class PropertyCommandSearch
 
     public function forReference(User $user, string $text): ?Property
     {
-        if (! $user->is_admin || preg_match('/^([A-Z]{3,4}[0-9]*)-[0-9]{3,8}$/', mb_strtoupper($text), $match) !== 1) {
+        if (! $user->is_admin || preg_match('/^([A-Z0-9]{2,6})-[0-9]{3,8}$/', mb_strtoupper($text), $match) !== 1) {
             return null;
         }
 

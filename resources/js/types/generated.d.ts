@@ -4696,6 +4696,7 @@ webAddress: string | null,
 };
 export type AdminPropertyData = {
 code: string,
+documentPrefix: string | null,
 name: string,
 status: App.Data.Shared.BadgeData,
 type: string | null,
