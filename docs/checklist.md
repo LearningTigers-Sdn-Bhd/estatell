@@ -1173,7 +1173,7 @@ In-app notifications planned on 2026-12-03, one branch `feat/in-app-notification
 - [x] `feat(guests): keep links right on merge, archive and leaving a group` — Needs: the sync. Docs: [Shared guest profiles](11-guests/06-shared-profiles.md#merging-archiving-and-leaving-a-group).
 - [x] `feat(reservations): save edits to a picked guest without a switch` — remove **Update guest profile with my changes** from the booking form, the reservation Guests tab and the event form, for every property; a changed row saves by itself and says so, and a changed name warns. Docs: [No profile switch](11-guests/06-shared-profiles.md#no-profile-switch).
 - [x] `feat(guests): show where a guest edit also applies` — the message names every property that changes, on the guest page, the ID document form, the reservation Guests tab, the booking form and the event form. Needs: the sync, and the item above. Docs: [Which properties change](11-guests/06-shared-profiles.md#which-properties-change).
-- [ ] `feat(guests): search guests across the group when booking` — picking one makes a linked copy. Needs: the sync. Docs: [Shared guest profiles](11-guests/06-shared-profiles.md#pages).
+- [x] `feat(guests): search guests across the group when booking` — in the booking form, the reservation Guests tab and the event form, for staff with `guests.manage`; picking one makes a linked copy (`GroupGuests`, `PickGroupGuest`); shows which other property blacklisted a guest, without the reason. Needs: the sync. Docs: [Shared guest profiles](11-guests/06-shared-profiles.md#finding-a-guest-of-another-property).
 - [ ] `feat(guests): suggest, link and unlink existing guests` — Needs: the sync. Docs: [Shared guest profiles](11-guests/06-shared-profiles.md#linking).
 
 ### Guest CRM stats

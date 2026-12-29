@@ -20,6 +20,7 @@ use App\Enums\TransportMode;
 use App\Features\Transportation;
 use App\Http\Requests\Concerns\ValidatesRemarks;
 use App\Http\Requests\Guests\GuestProfileRules;
+use App\Http\Requests\Guests\PickableGuest;
 use App\Http\Requests\Transportation\TransportLegRules;
 use App\Models\Bed;
 use App\Models\BookingSource;
@@ -487,7 +488,7 @@ class StoreBookingRequest extends FormRequest
             return;
         }
 
-        $guest = Guest::query()->where('property_id', $this->property()->id)->find((int) $tab['guest_id']);
+        $guest = PickableGuest::find($this->property(), $this->user(), (int) $tab['guest_id']);
 
         if ($guest === null || filled($guest->nationality_code)) {
             return;

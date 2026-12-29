@@ -16,6 +16,7 @@ class GuestMatchData extends Data
      * @param  list<string>  $reasons  Labels, for example "Same phone".
      * @param  bool  $isStrong  False when the only reason is the name.
      * @param  list<string>  $alsoUpdates  The other properties where an edit of the guest is copied to.
+     * @param  list<string>  $blacklistedAt  The other properties that blacklisted the person. Only staff with `guests.manage` get it.
      */
     public function __construct(
         public int $id,
@@ -28,12 +29,13 @@ class GuestMatchData extends Data
         public bool $isStrong,
         public GuestProfileData $profile,
         public array $alsoUpdates,
+        public array $blacklistedAt = [],
     ) {}
 
     /**
      * @param  array{guest: Guest, reasons: list<GuestMatchReason>}  $match
      */
-    public static function fromMatch(array $match): self
+    public static function fromMatch(array $match, bool $withGroupBlacklist = false): self
     {
         $guest = $match['guest'];
 
@@ -48,6 +50,7 @@ class GuestMatchData extends Data
             isStrong: array_any($match['reasons'], fn (GuestMatchReason $reason): bool => $reason->isStrong()),
             profile: GuestProfileData::fromModel($guest),
             alsoUpdates: app(LinkedGuests::class)->alsoUpdates($guest),
+            blacklistedAt: $withGroupBlacklist ? app(LinkedGuests::class)->blacklistedAt($guest, $guest->property) : [],
         );
     }
 }

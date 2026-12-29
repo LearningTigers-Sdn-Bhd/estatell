@@ -78,15 +78,32 @@ guests           + shared_key (uuid, null)
 ## Permissions
 
 - Editing needs `guests.manage` at the property staff work in. Access to the other property is not needed; the group setting allows the sync.
-- Group search and suggestions need `guests.view`. Matching by ID number also needs `guests.view-documents`, as today.
+- Group search needs `guests.manage`, because picking a guest adds it at this property. The default Owner, Manager and Front desk roles have it. Staff without it search their own property only.
+- Suggestions need `guests.view`. Matching by ID number also needs `guests.view-documents`, as today.
 - **Link** and **Unlink** need `guests.manage`.
 - Opening a guest of another property still returns 404 without access there.
 
 ## Pages
 
 - **Forms that edit a guest:** a linked guest shows where the edit also applies. See [Saving edits and the note](#saving-edits-and-the-note).
-- **Booking form:** guest suggestions include the group. A guest of another property shows that property's name. Nothing about their stays, notes, VIP mark or blacklist is shown.
+- **Booking form, a new guest row on the reservation Guests tab and the event form:** the guest search includes the group. See [Finding a guest of another property](#finding-a-guest-of-another-property).
 - **Guest page, Details tab:** suggested matches at the other properties, with **Link**. They use the reasons in [Matching](03-matching-and-merging.md#matching). A name alone is not enough for a suggestion here.
+
+## Finding a guest of another property
+
+The match list shows the guests of this property first, then up to 8 guests of the group's other properties under **Other properties**.
+
+| Shown for a guest of another property           | Not shown                                     |
+| ----------------------------------------------- | --------------------------------------------- |
+| Name, phone, email and the property's name      | Stays, notes, tags and the VIP mark           |
+| "Blacklisted at {property}", without the reason | The blacklist reason. Staff ask that property |
+
+- **The blacklist warning** is in the list and on the picked guest. The booking is still allowed. It also shows for a guest of this property who is linked to a guest that another property blacklisted. Only staff with `guests.manage` get it.
+- A person who already has a linked guest here is not listed again. A person at several other properties is listed once.
+- Picking fills the form with the profile. The row says "Saving will add {name} from {other property} to {this property}." Nothing is written before the save, and a refused save adds no guest.
+- On save, `PickGroupGuest` brings the guest here with the rule for trips (`BringGuestToProperty`): the guest already linked here, or a new linked copy with the ID documents and without scans. Changes typed in the form are then saved at every linked property.
+- The server checks the permission, the group and the sharing switch again on save. The event quote takes such a guest too, because a tax can depend on the nationality.
+- `guests.search?group=1` asks for the group (`GroupGuests`). Only the forms above send it. The other guest pickers (POS, folios, room swap, facility bookings, package bookings and Edit event) and the Guests page stay at one property.
 
 ## Saving edits and the note
 

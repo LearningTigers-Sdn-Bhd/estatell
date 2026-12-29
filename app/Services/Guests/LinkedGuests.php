@@ -99,6 +99,28 @@ class LinkedGuests
     }
 
     /**
+     * The names of the other properties that blacklisted the person, seen from `$viewing`. The reason stays at the
+     * property that wrote it. Only properties that share guests with `$viewing` are named. Load `RELATIONS` first for a
+     * list.
+     *
+     * @return list<string>
+     */
+    public function blacklistedAt(Guest $guest, Property $viewing): array
+    {
+        $guests = $guest->loadMissing(self::RELATIONS)->shared_key === null ? new Collection([$guest]) : $guest->linkedGuests;
+
+        return array_values($guests
+            ->filter(fn (Guest $linked): bool => $linked->blacklisted_at !== null
+                && $linked->property_id !== $viewing->id
+                && $linked->merged_into_id === null
+                && $linked->anonymized_at === null
+                && $this->areShared($viewing, $linked->property))
+            ->map(fn (Guest $linked): string => $linked->property->name)
+            ->sort()
+            ->all());
+    }
+
+    /**
      * The guests that get a copy of an edit of `$guest`. Merged and anonymized guests are left out. Empty when the guest
      * is not linked or its group does not share.
      *

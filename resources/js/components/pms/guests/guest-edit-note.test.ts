@@ -1,8 +1,10 @@
 import { expect, test } from 'vite-plus/test';
 import {
+    guestAddText,
     guestDocumentText,
     guestEditText,
     guestPageText,
+    guestRenamed,
 } from './guest-edit-note';
 
 const lodges = ['Tanini Sepilok', 'Tanini Kinabatangan'];
@@ -38,4 +40,16 @@ test('a changed name says who is renamed, and how to pick another person where t
     expect(guestEditText('Anna Weber', 'Ana Weber', [], false)).toBe(
         'Saving will rename Anna Weber to Ana Weber.',
     );
+});
+
+test('a guest of another property says that it is added here', () => {
+    expect(guestAddText('Anna Weber', lodges[1], lodges[0])).toBe(
+        'Saving will add Anna Weber from Tanini Kinabatangan to Tanini Sepilok.',
+    );
+});
+
+test('only another name counts as a rename', () => {
+    expect(guestRenamed('Anna Weber', ' Anna Weber ')).toBe(false);
+    expect(guestRenamed('Anna Weber', '')).toBe(false);
+    expect(guestRenamed('Anna Weber', 'Ben Low')).toBe(true);
 });

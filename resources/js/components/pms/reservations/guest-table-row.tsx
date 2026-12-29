@@ -23,13 +23,17 @@ import { GuestAutocompleteField } from '@/components/pms/guests/guest-autocomple
 import { GuestDetailsFields } from '@/components/pms/guests/guest-details-fields';
 import type { GuestDetails } from '@/components/pms/guests/guest-details-fields';
 import { guestRenamed } from '@/components/pms/guests/guest-edit-note';
-import { GuestSaveNote } from '@/components/pms/guests/guest-save-note';
+import {
+    GuestAddNote,
+    GuestSaveNote,
+} from '@/components/pms/guests/guest-save-note';
 import { StatusBadge } from '@/components/pms/status-badge';
 import {
     emptyGuest,
     guestEdited,
     guestsPayload,
     linkGuest,
+    pickedFrom,
     profileChanged,
     unlinkGuest,
 } from '@/components/pms/reservations/booking-guests';
@@ -812,7 +816,8 @@ export function DraftGuestRow({
                         <Badge variant="outline">New</Badge>
                     )}
                     {draft.guest?.isVip && <Badge>VIP</Badge>}
-                    {draft.guest?.isBlacklisted && (
+                    {(draft.guest?.isBlacklisted ||
+                        (draft.guest?.blacklistedAt.length ?? 0) > 0) && (
                         <TriangleAlert
                             className="text-destructive"
                             role="img"
@@ -950,6 +955,12 @@ export function DraftGuestRow({
                             {parts.linked}
                             {parts.notes}
 
+                            {draft.guest !== null && (
+                                <GuestAddNote
+                                    guestName={draft.guest.fullName}
+                                    from={pickedFrom(draft.guest)}
+                                />
+                            )}
                             {canManageGuests &&
                                 draft.guest !== null &&
                                 guestEdited(draft) && (
@@ -972,7 +983,12 @@ export function DraftGuestRow({
                                             {canViewDocuments && (
                                                 <GuestIdentityFields
                                                     guestId={
-                                                        draft.guest?.id ?? null
+                                                        pickedFrom(
+                                                            draft.guest,
+                                                        ) === null
+                                                            ? (draft.guest
+                                                                  ?.id ?? null)
+                                                            : null
                                                     }
                                                     values={
                                                         draft.identity ??

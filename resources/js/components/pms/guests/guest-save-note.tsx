@@ -1,5 +1,7 @@
 import { TriangleAlert } from 'lucide-react';
+import { usePage } from '@inertiajs/react';
 import {
+    guestAddText,
     guestEditText,
     guestRenamed,
 } from '@/components/pms/guests/guest-edit-note';
@@ -40,5 +42,26 @@ export function GuestSaveNote({
             />
             {text}
         </p>
+    );
+}
+
+/** Under a guest picked from another property: saving adds the guest here. Nothing for a guest of this property. */
+export function GuestAddNote({
+    guestName,
+    from,
+}: {
+    guestName: string;
+    from: string | null;
+}) {
+    const { property } = usePage().props;
+
+    if (from === null || !property) {
+        return null;
+    }
+
+    return (
+        <FieldDescription role="status">
+            {guestAddText(guestName, from, property.name)}
+        </FieldDescription>
     );
 }

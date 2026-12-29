@@ -8,9 +8,13 @@ export const GUEST_SEARCH_MIN_LENGTH = 2;
 /**
  * Searches the property's guests by name, email or phone as the user types. The server sends the first few matches.
  * The request waits for a pause in typing, answers are cached by text, and a slow answer to an older request never
- * replaces a newer one. Nothing is asked for under two characters.
+ * replaces a newer one. Nothing is asked for under two characters. `includeGroup` adds the guests of the other
+ * properties that share guest profiles; only a form that can save such a guest may ask for them.
  */
-export function useGuestSearch(text: string): {
+export function useGuestSearch(
+    text: string,
+    includeGroup = false,
+): {
     results: Guest[];
     searching: boolean;
 } {
@@ -44,7 +48,14 @@ export function useGuestSearch(text: string): {
         const timeout = setTimeout(async () => {
             try {
                 const response = await fetch(
-                    search.url({}, { query: { q: query } }),
+                    search.url(
+                        {},
+                        {
+                            query: includeGroup
+                                ? { q: query, group: 1 }
+                                : { q: query },
+                        },
+                    ),
                     {
                         headers: { Accept: 'application/json' },
                         credentials: 'same-origin',
@@ -69,7 +80,7 @@ export function useGuestSearch(text: string): {
         }, 300);
 
         return () => clearTimeout(timeout);
-    }, [query]);
+    }, [query, includeGroup]);
 
     return { results, searching };
 }

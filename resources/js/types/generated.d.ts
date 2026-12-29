@@ -3259,6 +3259,7 @@ reasons: string[],
 isStrong: boolean,
 profile: App.Data.Guests.GuestProfileData,
 alsoUpdates: string[],
+blacklistedAt: string[],
 };
 export type GuestNoteData = {
 id: number,
@@ -3275,6 +3276,8 @@ isVip: boolean,
 isBlacklisted: boolean,
 profile: App.Data.Guests.GuestProfileData,
 alsoUpdates: string[],
+propertyName: string | null,
+blacklistedAt: string[],
 };
 export type GuestProfileData = {
 nationalityCode: string | null,

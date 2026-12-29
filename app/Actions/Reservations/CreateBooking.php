@@ -6,6 +6,7 @@ use App\Actions\Facilities\BookPackageActivities;
 use App\Actions\FrontDesk\AutoAssignBookedUnit;
 use App\Actions\Guests\BringGuestToProperty;
 use App\Actions\Guests\CreateGuest;
+use App\Actions\Guests\PickGroupGuest;
 use App\Actions\Guests\UpdateGuest;
 use App\Data\Reservations\NewBookingData;
 use App\Data\Reservations\NewBookingGuestData;
@@ -27,6 +28,7 @@ class CreateBooking
         private CreateGuest $createGuest,
         private UpdateGuest $updateGuest,
         private BringGuestToProperty $bringGuestToProperty,
+        private PickGroupGuest $pickGroupGuest,
         private CreateReservation $createReservation,
         private AttachGuest $attachGuest,
         private AssignRoom $assignRoom,
@@ -142,15 +144,18 @@ class CreateBooking
             return ($this->createGuest)($actor, $property, $tab->profile, identity: $tab->identity)->id;
         }
 
+        // A guest picked from another property of the group is added here first.
+        $guestId = ($this->pickGroupGuest)($actor, $property, $tab->guestId)->id ?? $tab->guestId;
+
         if ($tab->updateProfile && $tab->profile !== []) {
-            $guest = Guest::query()->where('property_id', $property->id)->find($tab->guestId);
+            $guest = Guest::query()->where('property_id', $property->id)->find($guestId);
 
             if ($guest === null || ! ($this->updateGuest)($actor, $guest, $tab->profile)) {
                 throw new BookingRefused(BookingResult::refused(AttachGuestResult::REFUSAL_GUEST_NOT_FOUND, guestIndex: $index));
             }
         }
 
-        return $tab->guestId;
+        return $guestId;
     }
 
     /**

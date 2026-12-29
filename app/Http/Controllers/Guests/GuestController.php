@@ -36,6 +36,7 @@ use App\Models\ReservationUnit;
 use App\Models\Tag;
 use App\Models\User;
 use App\Services\Guests\CountryOptions;
+use App\Services\Guests\GroupGuests;
 use App\Services\Guests\GuestDirectory;
 use App\Services\Guests\GuestMatcher;
 use App\Services\Guests\GuestStayHistory;
@@ -112,13 +113,23 @@ class GuestController extends Controller
     }
 
     /**
-     * The first guests matching `?q=`, for the guest picker. Two characters are needed before it looks.
+     * The first guests matching `?q=`, for the guest picker. Two characters are needed before it looks. With
+     * `?group=1` the guests of the other properties that share guest profiles come after them, for staff who may add
+     * guests, because picking one adds it here. Only forms that can save such a guest ask for it.
      */
-    public function search(Request $request, Property $property, GuestDirectory $guestDirectory): JsonResponse
+    public function search(Request $request, Property $property, GuestDirectory $guestDirectory, GroupGuests $groupGuests): JsonResponse
     {
-        $guests = $guestDirectory->lookup($property, $request->string('q')->toString());
+        $text = $request->string('q')->toString();
+        $guests = $guestDirectory->lookup($property, $text);
 
-        return response()->json(['guests' => $guests->map(GuestOptionData::fromModel(...))->all()]);
+        if (! $request->boolean('group') || ! $request->user()->can(PermissionEnum::GuestsManage->value)) {
+            return response()->json(['guests' => $guests->map(GuestOptionData::fromModel(...))->all()]);
+        }
+
+        return response()->json(['guests' => $guests->toBase()
+            ->concat($groupGuests->lookup($property, $text))
+            ->map(fn (Guest $guest): GuestOptionData => GuestOptionData::fromGroup($guest, $property))
+            ->all()]);
     }
 
     public function store(GuestRequest $request, Property $property, CreateGuest $createGuest): RedirectResponse

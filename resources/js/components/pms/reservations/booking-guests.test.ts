@@ -7,6 +7,7 @@ import {
     guestLabel,
     hasDetails,
     linkGuest,
+    pickedFrom,
     firstUnitWithSpace,
     fullNote,
     fullUnits,
@@ -38,6 +39,8 @@ const guest: GuestLink = {
         blacklistReason: null,
     },
     alsoUpdates: [],
+    propertyName: null,
+    blacklistedAt: [],
 };
 
 const room = {
@@ -262,4 +265,12 @@ test('the footer counts the units that have no guest, once for each unit', () =>
     expect(unitsWithoutGuest(guests, 4)).toBe(2);
     expect(unitsWithoutGuest(guests, 2)).toBe(0);
     expect(unitsWithoutGuest([emptyGuest()], 0)).toBe(0);
+});
+
+test('only a guest found at another property says where it was picked', () => {
+    expect(pickedFrom(null)).toBeNull();
+    expect(pickedFrom(guest)).toBeNull();
+    expect(pickedFrom({ ...guest, propertyName: 'Tanini Kinabatangan' })).toBe(
+        'Tanini Kinabatangan',
+    );
 });

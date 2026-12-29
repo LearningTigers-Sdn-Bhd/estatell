@@ -7,6 +7,15 @@ export function guestRenamed(guestName: string, typedName: string): boolean {
     return typed !== '' && typed !== guestName;
 }
 
+/** What saving does to a guest picked from another property: a guest is added at this one. */
+export function guestAddText(
+    guestName: string,
+    from: string,
+    to: string,
+): string {
+    return `Saving will add ${guestName} from ${from} to ${to}.`;
+}
+
 /**
  * What saving does to a picked guest that staff changed. `properties` are all the properties that change, this one
  * first, or empty for a guest that is not linked. A changed name may mean another person, so it says who is renamed.

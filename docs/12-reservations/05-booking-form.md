@@ -275,7 +275,7 @@ Units without a guest are allowed. The footer counts them, and they show "No gue
 
 ### Autocomplete
 
-- Name, Phone and Email are autocompletes. The match list floats under the cell that is being typed in. Search starts after 2 characters, to `guests.search`, debounced and cached per query. It returns up to 8 guests of the property. Merged and anonymized guests never show. Each result carries a `GuestProfileData` (date of birth, gender, nationality, language, address and the blacklist reason), so a pick needs no second request. The same data comes with the `guests.matches` results.
+- Name, Phone and Email are autocompletes. The match list floats under the cell that is being typed in. Search starts after 2 characters, to `guests.search`, debounced and cached per query. It returns up to 8 guests of the property, then guests of the group's other properties for staff with `guests.manage` ([shared profiles](../11-guests/06-shared-profiles.md#finding-a-guest-of-another-property)). Merged and anonymized guests never show. Each result carries a `GuestProfileData` (date of birth, gender, nationality, language, address and the blacklist reason), so a pick needs no second request. The same data comes with the `guests.matches` results.
 - Selecting a guest links the row to that `guest_id` and fills the fields, including the guest details.
 - Typed changes to a linked guest update the profile on save, and the row says so. A guest nobody changed is only linked. The browser compares the row with the picked guest (`guestEdited`) and sends `update_profile`. See [No profile switch](../11-guests/06-shared-profiles.md#no-profile-switch).
 - **Change guest** unlinks the guest, keeps the typed values and focuses Name.

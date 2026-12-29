@@ -65,6 +65,13 @@ export function linkGuest(tab: BookingGuest, guest: GuestLink): BookingGuest {
     };
 }
 
+/** The property of a guest picked from another property of the group, or null for a guest of this one. */
+export function pickedFrom(guest: GuestLink | null): string | null {
+    return guest !== null && 'propertyName' in guest
+        ? guest.propertyName
+        : null;
+}
+
 /** Unlinks the guest and keeps what is typed, so the tab becomes a new guest. */
 export function unlinkGuest(tab: BookingGuest): BookingGuest {
     return { ...tab, guest: null };
