@@ -5,8 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Actions\Platform\AddPropertyToGroup;
 use App\Actions\Platform\CreatePropertyGroup;
 use App\Actions\Platform\RemovePropertyFromGroup;
-use App\Actions\Platform\RenamePropertyGroup;
-use App\Actions\Platform\SetGuestSharing;
+use App\Actions\Platform\UpdatePropertyGroup;
 use App\Data\Platform\PropertyGroupData;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\PropertyGroupRequest;
@@ -42,23 +41,10 @@ class PropertyGroupController extends Controller
         return to_route('admin.property-groups.index');
     }
 
-    public function update(PropertyGroupRequest $request, PropertyGroup $propertyGroup, RenamePropertyGroup $renamePropertyGroup): RedirectResponse
+    public function update(PropertyGroupRequest $request, PropertyGroup $propertyGroup, UpdatePropertyGroup $updatePropertyGroup): RedirectResponse
     {
-        $renamePropertyGroup($request->user(), $propertyGroup, $request->string('name')->toString());
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Group renamed.')]);
-
-        return to_route('admin.property-groups.index');
-    }
-
-    public function updateGuestSharing(Request $request, PropertyGroup $propertyGroup, SetGuestSharing $setGuestSharing): RedirectResponse
-    {
-        $request->validate(['enabled' => ['required', 'boolean']]);
-        $enabled = $request->boolean('enabled');
-
-        $setGuestSharing($request->user(), $propertyGroup, $enabled);
-        Inertia::flash('toast', ['type' => 'success', 'message' => $enabled
-            ? __('Guest sharing is on for :group.', ['group' => $propertyGroup->name])
-            : __('Guest sharing is off for :group.', ['group' => $propertyGroup->name])]);
+        $updatePropertyGroup($request->user(), $propertyGroup, $request->string('name')->toString(), $request->boolean('share_guest_profiles'));
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Group settings saved.')]);
 
         return to_route('admin.property-groups.index');
     }

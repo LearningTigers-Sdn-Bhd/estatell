@@ -36,7 +36,7 @@ guests           + shared_key (uuid, null)
 
 ## Setting
 
-**Share guest profiles** is a switch on each group's card in Admin › Property groups. Platform admins change it, as they do the rest of the group. It saves at once (`SetGuestSharing`) and is logged as `property-group.guest-sharing-enabled` or `-disabled`.
+**Share guest profiles** is a switch per group in Admin › Property groups › ⋯ › **Group settings**, a sheet that saves it with the group's name (`UpdatePropertyGroup`). The table shows On or Off for each group. Platform admins change it, as they do the rest of the group. A change is logged as `property-group.guest-sharing-enabled` or `-disabled`.
 
 - On for a new group. A property in no group shares nothing.
 - Off: syncing, group search and linking stop. Links are kept, so turning it on again starts syncing the next edits. It does not copy edits made while it was off.

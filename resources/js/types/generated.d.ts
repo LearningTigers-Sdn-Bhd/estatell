@@ -4926,6 +4926,8 @@ name: string,
 properties: {
 code: string,
 name: string,
+city: string | null,
+status: App.Data.Shared.BadgeData,
 }[],
 shareGuestProfiles: boolean,
 };

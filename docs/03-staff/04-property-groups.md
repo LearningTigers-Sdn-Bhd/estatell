@@ -39,6 +39,7 @@ The migration gave every existing staff user one membership at their home proper
 - **Setup**: any Owner with an active membership runs the onboarding wizard.
 - **Invitations** are unchanged: an email that already has an account cannot be invited; use Add from another property instead.
 - **Groups** are managed by platform admins in **Admin › Property groups** (`support.2fa` on every write): create, rename, add a property that has no group, take one out, and turn **Share guest profiles** on or off (see [Shared guest profiles](../11-guests/06-shared-profiles.md#setting)). Taking a property out is refused while any active membership crosses it (staff of another property with access here, or its staff with access elsewhere); deactivate those first. Being in a group gives nobody access by itself.
+- **The groups page** is one table: a row per group that opens and closes, with its properties as rows under it (code, city, status). The group's ⋯ menu has **Add property** (a dialog) and **Group settings** (a sheet with the name and guest sharing). A property's ⋯ menu has **Open property** and **Remove from group**, which asks first.
 
 ## Switching
 
@@ -60,15 +61,15 @@ Every "staff of this property" read goes through memberships, so staff given acc
 
 ## Code
 
-| Part                                                                                                                                              | Role                                                                                            |
-| ------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `PropertyGroup`, `PropertyMembership`                                                                                                             | Models                                                                                          |
-| `StaffProperties`                                                                                                                                 | Active property ids, the default property, the switcher, the group colleagues that can be added |
-| `PropertyStaff`                                                                                                                                   | Active staff of a property with a permission, for notifications                                 |
-| `PropertyOwners::isOwner()`, `hasActiveOwnerOtherThan()`                                                                                          | Owner rules per property, shared by deactivate, reactivate and change role                      |
-| `GrantPropertyAccess`, `StaffAccessController`, `GrantPropertyAccessRequest`                                                                      | Add from another property                                                                       |
-| `CreatePropertyGroup`, `RenamePropertyGroup`, `AddPropertyToGroup`, `RemovePropertyFromGroup`, `SetGuestSharing`, `Admin\PropertyGroupController` | Admin › Property groups                                                                         |
-| `app-navbar.tsx`                                                                                                                                  | The switcher                                                                                    |
+| Part                                                                                                                                                                     | Role                                                                                            |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
+| `PropertyGroup`, `PropertyMembership`                                                                                                                                    | Models                                                                                          |
+| `StaffProperties`                                                                                                                                                        | Active property ids, the default property, the switcher, the group colleagues that can be added |
+| `PropertyStaff`                                                                                                                                                          | Active staff of a property with a permission, for notifications                                 |
+| `PropertyOwners::isOwner()`, `hasActiveOwnerOtherThan()`                                                                                                                 | Owner rules per property, shared by deactivate, reactivate and change role                      |
+| `GrantPropertyAccess`, `StaffAccessController`, `GrantPropertyAccessRequest`                                                                                             | Add from another property                                                                       |
+| `CreatePropertyGroup`, `RenamePropertyGroup`, `AddPropertyToGroup`, `RemovePropertyFromGroup`, `UpdatePropertyGroup`, `SetGuestSharing`, `Admin\PropertyGroupController` | Admin › Property groups                                                                         |
+| `app-navbar.tsx`                                                                                                                                                         | The switcher                                                                                    |
 
 ## Tests
 

@@ -18,11 +18,16 @@ class PropertyGroupRequest extends FormRequest
     }
 
     /**
+     * A new group shares guest profiles; Group settings changes it.
+     *
      * @return array<string, ValidationRule|array<mixed>|string>
      */
     public function rules(): array
     {
-        return ['name' => ['required', 'string', 'max:100']];
+        return [
+            'name' => ['required', 'string', 'max:100'],
+            ...($this->route('propertyGroup') === null ? [] : ['share_guest_profiles' => ['required', 'boolean']]),
+        ];
     }
 
     /**
