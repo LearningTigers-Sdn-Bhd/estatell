@@ -22,6 +22,7 @@ use App\Services\Folio\DocumentLines;
 use App\Services\Folio\DocumentPayment;
 use App\Services\Folio\DocumentRow;
 use App\Services\Folio\DocumentText;
+use App\Services\Folio\DocumentTotals;
 use App\Services\Folio\FolioDocumentRows;
 use App\Services\Folio\FolioPaymentRows;
 use App\Services\Folio\ScheduledFolioRows;
@@ -102,6 +103,7 @@ class EventBookingSummary
             roomsHeading: 'Facilities',
             roomColumns: ['Date', 'Facility', 'Time', 'Quantity'],
             taxNotes: $this->unknownNationalityTaxes->notes($blocks),
+            totals: $balance !== null && ($lines->groups !== [] || $lines->taxes !== []) ? DocumentTotals::of([$lines], $balance) : null,
         );
     }
 
@@ -118,6 +120,7 @@ class EventBookingSummary
             $lines->total,
             $lines->taxBreakdown,
             $lines->showRoomColumn,
+            $lines->amountColumns,
         );
     }
 
@@ -125,7 +128,7 @@ class EventBookingSummary
      * The posted lines of the folios, then the Scheduled facility bookings of the Open ones.
      *
      * @param  EloquentCollection<int, Folio>  $folios
-     * @param  list<array{date: string, rows: list<FolioRowData>, ...}>  $blocks  The Scheduled facility bookings.
+     * @param  list<array{date: string, rows: list<FolioRowData>, quantity: int, ...}>  $blocks  The Scheduled facility bookings.
      * @return list<DocumentRow>
      */
     private function rows(Property $property, EloquentCollection $folios, array $blocks): array
@@ -141,14 +144,14 @@ class EventBookingSummary
             foreach ($block['rows'] as $row) {
                 $entries[] = [
                     'sort' => [$block['date'], 1, count($entries)],
-                    'row' => new DocumentRow($row->kind ?? TransactionKind::Charge, $row->description, CarbonImmutable::parse($block['date']), 1, $row->amount, $row->amount),
+                    'row' => new DocumentRow($row->kind ?? TransactionKind::Charge, $row->description, CarbonImmutable::parse($block['date']), $row->level === 0 ? $block['quantity'] : 1, $row->amount, $row->amount),
                 ];
             }
         }
 
         usort($entries, fn (array $a, array $b): int => $a['sort'] <=> $b['sort']);
 
-        return array_map(fn (array $entry): DocumentRow => $entry['row']->withDescription(DocumentText::charge($entry['row']->description)), $entries);
+        return array_map(fn (array $entry): DocumentRow => $entry['row']->withDescription(DocumentText::charge($entry['row']->description))->withoutQuantitySuffix(), $entries);
     }
 
     /**

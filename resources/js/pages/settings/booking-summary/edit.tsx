@@ -72,6 +72,12 @@ const lineSwitches: DocumentSwitchOption<SwitchKey>[] = [
         description: 'Shows each tax on its own line instead of one tax total.',
     },
     {
+        key: 'showTaxColumns',
+        label: 'Tax columns',
+        description:
+            'Adds the tax rate, the tax and the total with tax to each line. Not on event summaries.',
+    },
+    {
         key: 'showAmountInWords',
         label: 'Amount in words',
         description: 'Prints the balance due in English words.',
@@ -85,7 +91,12 @@ const tabSwitches: Record<Tab, SwitchKey[]> = {
         'showCancellationPolicy',
         'showPaymentDetails',
     ],
-    details: ['showUnitOnLines', 'taxBreakdown', 'showAmountInWords'],
+    details: [
+        'showUnitOnLines',
+        'taxBreakdown',
+        'showTaxColumns',
+        'showAmountInWords',
+    ],
 };
 
 const snake = (key: string) =>

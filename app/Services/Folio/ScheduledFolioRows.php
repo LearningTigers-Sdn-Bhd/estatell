@@ -69,8 +69,10 @@ class ScheduledFolioRows
      * `guestTax`: they stay with the guest, so Move charges never routes them. Such a block also carries its room
      * charge row (`parentRow`) and that charge's folio (`parentTarget`), so the folio tab can show the charge above them.
      *
+     * An add-on block carries its `quantity`; without one it is 1.
+     *
      * @param  array<int, string>  $unitLabels  Short unit label (room, or room type) by unit id.
-     * @return list<array{target: int|null, unit: int, date: string, code: TransactionCode, follows?: TransactionCode|null, rows: list<FolioRowData>, taxesLeftOut: list<string>, guestTax?: true, parentRow?: FolioRowData, parentTarget?: int}>
+     * @return list<array{target: int|null, unit: int, date: string, code: TransactionCode, follows?: TransactionCode|null, rows: list<FolioRowData>, taxesLeftOut: list<string>, quantity?: int, guestTax?: true, parentRow?: FolioRowData, parentTarget?: int}>
      */
     public function forReservation(Property $property, Reservation $reservation, array $unitLabels): array
     {
@@ -189,6 +191,7 @@ class ScheduledFolioRows
                     'code' => $code,
                     'rows' => $this->addOnRows($property, $addOn, $code, $date, $currency, $nationality, $label),
                     'taxesLeftOut' => $this->unknownNationalityTaxes->leftOut($this->propertyTaxes, $code, $nationality),
+                    'quantity' => $addOn->quantity,
                 ];
             }
         }
@@ -205,7 +208,7 @@ class ScheduledFolioRows
      * as `PostFacilityBooking`. See docs/33-facilities/04-facility-bookings.md#posting.
      *
      * @param  list<int>  $folioIds
-     * @return list<array{target: int, unit: int, date: string, code: TransactionCode, rows: list<FolioRowData>, taxesLeftOut: list<string>}>
+     * @return list<array{target: int, unit: int, date: string, code: TransactionCode, rows: list<FolioRowData>, taxesLeftOut: list<string>, quantity: int}>
      */
     public function forFacilityBookings(Property $property, array $folioIds): array
     {
@@ -247,6 +250,7 @@ class ScheduledFolioRows
                     ...$this->taxRows($key, $date, null, $tax),
                 ],
                 'taxesLeftOut' => $charge['taxesLeftOut'],
+                'quantity' => $charge['quantity'],
             ];
         }
 

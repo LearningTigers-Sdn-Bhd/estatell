@@ -26,6 +26,7 @@ test('new properties get the booking summary settings with their defaults', func
     expect($settings->show_unit_on_lines)->toBeTrue()
         ->and($settings->detail_level)->toBe(DocumentDetailLevel::Standard)
         ->and($settings->tax_breakdown)->toBeTrue()
+        ->and($settings->show_tax_columns)->toBeFalse()
         ->and($settings->show_amount_in_words)->toBeFalse()
         ->and($settings->show_cancellation_policy)->toBeTrue()
         ->and($settings->show_payment_details)->toBeTrue()
@@ -193,7 +194,7 @@ test('the sample booking summary is a PDF that reads the booking summary switche
     $render = fn (array $data) => view('pdf.document-sample', [
         'print' => app(PrintProfile::class)->for($property->refresh()),
         'currency' => Currency::of('MYR'),
-        'groups' => app(SampleDocument::class)->groups(DocumentLineOptions::forBookingSummary($property->bookingSummarySetting)),
+        'groups' => app(SampleDocument::class)->groups(DocumentLineOptions::forBookingSummary($property->bookingSummarySetting, forPrint: true)),
         'title' => 'Booking summary',
         'notTaxInvoice' => true,
         'bankAccounts' => [],
@@ -202,7 +203,8 @@ test('the sample booking summary is a PDF that reads the booking summary switche
 
     $html = $render(['words' => true, 'showCancellationPolicy' => true, 'paymentNotes' => 'Maybank 5141']);
 
-    expect($html)->toContain('Room, 3 nights × 250.00')
+    expect($html)->toContain('Qty', 'Unit price', '250.00', '750.00', 'Gross (MYR)', 'Total amount (MYR)')
+        ->and($html)->not->toContain('Tax rate')
         ->and($html)->toContain('Not a tax invoice')
         ->and($html)->toContain('Ringgit Malaysia two thousand and four only')
         ->and($html)->toContain('Maybank 5141')
@@ -213,4 +215,27 @@ test('the sample booking summary is a PDF that reads the booking summary switche
     expect($html)->not->toContain('Cancellation policy')
         ->not->toContain('Payment details')
         ->not->toContain('only');
+});
+
+test('the Tax columns switch saves and the sample prints its columns', function () {
+    [$owner, $property] = printingProperty();
+
+    $this->actingAs($owner)->put(printSettingsUrl($property, 'booking-summary'), ['show_tax_columns' => true])->assertSessionHasNoErrors();
+    $settings = $property->bookingSummarySetting->refresh();
+    $this->actingAs($owner)->get(printSettingsUrl($property, 'booking-summary/sample'))->assertOk()->assertHeader('content-type', 'application/pdf');
+
+    $html = view('pdf.document-sample', [
+        'print' => app(PrintProfile::class)->for($property->refresh()),
+        'currency' => Currency::of('MYR'),
+        'groups' => app(SampleDocument::class)->groups(DocumentLineOptions::forBookingSummary($settings, forPrint: true)),
+        'title' => 'Proforma invoice',
+        'notTaxInvoice' => true,
+        'words' => true,
+        'showCancellationPolicy' => false,
+        'bankAccounts' => [],
+        'paymentNotes' => null,
+    ])->render();
+
+    expect($settings->show_tax_columns)->toBeTrue()
+        ->and($html)->toContain('Total excl. SST', 'Total incl. SST', '810.00', 'Gross (MYR)', '1,800.00', 'Tourism tax (MYR)', 'Balance due (MYR)', '2,004.00');
 });

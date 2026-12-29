@@ -20,6 +20,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property bool $show_unit_on_lines
  * @property DocumentDetailLevel $detail_level
  * @property bool $tax_breakdown
+ * @property bool $show_tax_columns
  * @property bool $show_amount_in_words
  * @property bool $show_cancellation_policy
  * @property bool $show_payment_details
@@ -27,7 +28,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property bool $show_company_tax_numbers
  */
 #[Fillable([
-    'title', 'detail_level', 'show_unit_on_lines', 'tax_breakdown', 'show_amount_in_words', 'show_cancellation_policy',
+    'title', 'detail_level', 'show_unit_on_lines', 'tax_breakdown', 'show_tax_columns', 'show_amount_in_words', 'show_cancellation_policy',
     'show_payment_details', 'show_bill_to_address', 'show_company_tax_numbers',
 ])]
 class BookingSummarySetting extends Model
@@ -45,6 +46,7 @@ class BookingSummarySetting extends Model
             'detail_level' => DocumentDetailLevel::class,
             'show_unit_on_lines' => 'boolean',
             'tax_breakdown' => 'boolean',
+            'show_tax_columns' => 'boolean',
             'show_amount_in_words' => 'boolean',
             'show_cancellation_policy' => 'boolean',
             'show_payment_details' => 'boolean',

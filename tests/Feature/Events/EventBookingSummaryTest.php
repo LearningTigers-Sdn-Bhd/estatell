@@ -87,6 +87,10 @@ test('the summary lists the facilities and charges posted and scheduled bookings
         ->and(collect($summary->lines->groups)->pluck('heading')->all())->toBe([null])
         ->and($rows)->toHaveCount(2)
         ->and($rows->pluck('amount')->all())->toBe(['5000.00', '4000.00'])
+        ->and($rows->map(fn ($row): array => [$row->tax->quantity, $row->tax->unitPrice()])->all())->toBe([[1, '5000.00'], [80, '50.00']])
+        ->and($rows->pluck('description')->implode(' '))->not->toContain('×')
+        ->and($summary->lines->amountColumns->hasTax)->toBeFalse()
+        ->and([$summary->totals->gross, $summary->totals->payment, $summary->totals->balance])->toBe(['9000.00', '2000.00', '7000.00'])
         ->and($summary->lines->total)->toBe('9000.00')
         ->and($summary->paid)->toBe('2000.00')
         ->and($summary->balanceDue)->toBe('7000.00')
@@ -203,7 +207,7 @@ test('the Excel download holds the event charges, total, payments and balance, w
         ->and(collect($rows[1])->last())->toBe($setup['event']->number)
         ->and($rows->first(fn (array $row): bool => in_array('Bank transfer', $row, true)))->toContain('R-1002')
         ->and($rows->flatten()->all())->toContain('Lim–Tan wedding')->not->toContain('Room')
-        ->and($amount('Total '.$currency))->toEqual(5000)
+        ->and($amount('Total amount '.$currency))->toEqual(5000)
         ->and($amount('Bank transfer'))->toEqual(-2000)
         ->and($amount('Balance due '.$currency))->toEqual(3000);
 
