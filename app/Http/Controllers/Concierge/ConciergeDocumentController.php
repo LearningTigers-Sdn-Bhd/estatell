@@ -27,8 +27,7 @@ class ConciergeDocumentController extends Controller
         $reservation = $stay->reservation()->firstOrFail();
 
         return $printedPdf->make($property, 'pdf.booking-summary', [
-            'guestDocument' => true,
-            'summary' => $bookingSummary->for($property, $reservation, true),
+            'summary' => $bookingSummary->for($property, $reservation, forPrint: true, withNotes: false),
         ])->stream($property->bookingSummarySetting->title->fileName($reservation->reference));
     }
 
@@ -41,7 +40,7 @@ class ConciergeDocumentController extends Controller
 
         $receipt = $paymentReceipt->forPayment($found);
 
-        return $printedPdf->make($stay->property()->firstOrFail(), 'pdf.receipt', ['receipt' => $receipt, 'guestDocument' => true])
+        return $printedPdf->make($stay->property()->firstOrFail(), 'pdf.receipt', ['receipt' => $receipt])
             ->stream('receipt-'.$receipt->receiptNumber.'.pdf');
     }
 
@@ -55,7 +54,6 @@ class ConciergeDocumentController extends Controller
         $property = $stay->property()->firstOrFail();
 
         return $printedPdf->make($property, 'pdf.folio-invoice', [
-            'guestDocument' => true,
             'invoice' => $folioInvoice->for($folio),
         ])->stream('invoice-'.$folio->invoice_number.'.pdf');
     }

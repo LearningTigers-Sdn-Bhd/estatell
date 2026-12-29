@@ -132,6 +132,12 @@ class FolioDocumentRows
                     $unitId === null ? null : ($places[$unitId]['room'] ?? null),
                     $line->kind === TransactionKind::Tax ? ($taxNumbers[$line->transaction_code_id] ?? null) : null,
                     $unitId === null ? null : ($places[$unitId]['summary'] ?? null),
+                    new DocumentRowSource(
+                        'line:'.$line->id,
+                        $line->parent_line_id === null ? null : 'line:'.$line->parent_line_id,
+                        $line->transaction_code_id,
+                        nightId: $line->source_type === $nightMorph ? $line->source_id : null,
+                    ),
                 ),
             ];
         }

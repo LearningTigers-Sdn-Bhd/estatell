@@ -12,8 +12,10 @@ use App\Enums\BookingSummaryTitle;
 use App\Enums\DefaultRoleEnum;
 use App\Enums\DocumentDetailLevel;
 use App\Enums\Locale;
+use App\Enums\PackageUnit;
 use App\Enums\PermissionEnum;
 use App\Enums\PolicyScope;
+use App\Enums\PricingBasis;
 use App\Enums\SellUnit;
 use App\Enums\SystemTransactionCode;
 use App\Enums\TaxRateType;
@@ -44,6 +46,7 @@ use App\Models\UnitAddOn;
 use App\Models\UnitGuest;
 use App\Models\UnitNight;
 use App\Models\User;
+use App\Services\Folio\DocumentText;
 use App\Services\Folio\FolioStatement;
 use App\Services\Property\PrintProfile;
 use App\Services\Reservations\BookingSummary;
@@ -467,7 +470,7 @@ test('the bill-to address and the company tax numbers print under the payer by d
     expect(bsSummary($setup)->strip[0]['lines'])->toBe(['Registration no. 202301012345', 'SST no. W10-1808-32000123']);
 
     $settings->forceFill(['show_bill_to_address' => true, 'show_company_tax_numbers' => false])->save();
-    $html = view('pdf.booking-summary', ['summary' => bsSummary($setup), 'print' => app(PrintProfile::class)->for($setup['property']->fresh())])->render();
+    $html = view('pdf.booking-summary', ['summary' => bsSummary($setup, forPrint: true), 'print' => app(PrintProfile::class)->for($setup['property']->fresh())])->render();
 
     expect($html)->toContain('Level 5, Menara Acme')->not->toContain('W10-1808-32000123');
 
@@ -623,7 +626,7 @@ test('the print puts the room and guest under the charge, each tax on its own ro
     $content = substr($html, (int) strpos($html, 'Bill to'));
 
     expect(preg_replace('/\s+/', ' ', strip_tags($content)))
-        ->toContain($unit->ratePlan->name.', 2 nights × 100.00 Room 103, Tan Wei Ming 200.00')
+        ->toContain($unit->ratePlan->name.' Room 103, Tan Wei Ming 2 100.00 200.00')
         ->toContain('Service tax 8%', 'Visitor levy', 'Total', 'Balance due')
         ->not->toContain('·');
 });
@@ -662,7 +665,7 @@ test('the chosen title prints with "Not a tax invoice", names the file and the p
     $url = route('reservations.booking-summary', ['property' => $setup['property']->code, 'reservation' => $setup['reservation']->id]);
 
     $response = $this->actingAs($setup['user'])->get($url)->assertOk();
-    $summary = bsSummary($setup);
+    $summary = bsSummary($setup, forPrint: true);
     $html = view('pdf.booking-summary', ['summary' => $summary, 'print' => app(PrintProfile::class)->for($setup['property']->fresh())])->render();
 
     expect($response->headers->get('content-disposition'))->toContain('proforma-invoice-'.$setup['reservation']->reference.'.pdf')
@@ -789,7 +792,7 @@ test('a missing nationality leaves out only the foreign-guest tax, with a note',
         ->and($summary->taxNotes)->toBe($notes);
 })->with([
     'no nationality' => [null, '216.00', ['Service tax 8%'], ['Visitor levy not included: guest nationality missing.']],
-    'a local guest' => ['MY', '216.00', ['Service tax 8%'], []],
+    'a local guest' => ['MY', '216.00', ['Service tax 8%', 'Visitor levy'], []],
     'a foreign guest' => ['DE', '236.00', ['Service tax 8%', 'Visitor levy'], []],
 ]);
 
@@ -870,7 +873,8 @@ test('the Excel download holds the header, the charges, the total, the payments 
         ->and($byLabel('Pax'))->toContain('Date', 'Room', 'Guest')
         ->and($byLabel('Room 103, '.$unit->roomType->name))->toContain('Tan Wei Ming')
         ->and($amount('Laundry'))->toEqual(12)
-        ->and($amount('Total '.$currency))->toEqual((float) $summary->lines->total)
+        ->and($byLabel('Unit price'))->toContain('Qty', 'Total')->not->toContain('Tax rate')
+        ->and($amount('Total amount '.$currency))->toEqual((float) $summary->lines->total)
         ->and($byLabel('Bank transfer'))->toContain('R-1002')
         ->and($amount('Bank transfer'))->toEqual(-50)
         ->and($amount('Balance due '.$currency))->toEqual((float) $summary->balanceDue);
@@ -894,7 +898,7 @@ test('the Excel has the logo, property details, rooms, policy and payment detail
     $setup['property']->addMedia(UploadedFile::fake()->image('logo.png', 192, 64))->toMediaCollection(Property::LOGO);
     $unit = bsUnit($setup['reservation'], 1, '100.00', '103', true);
     bsCharge($setup, $unit);
-    $summary = bsSummary($setup);
+    $summary = bsSummary($setup, forPrint: true);
     $this->mock(BookingSummary::class)->shouldReceive('for')->andReturn(new BookingSummaryDocument(...[
         ...get_object_vars($summary),
         'cancellationPolicy' => [str_repeat('Free cancellation until seven days before arrival. ', 6)."\nSecond line"],
@@ -976,4 +980,142 @@ test('the Excel download needs reservations.view and stays inside the property',
 
     $this->actingAs($housekeeper)->get($url)->assertForbidden();
     $this->actingAs($setup['user'])->get(route('reservations.booking-summary.excel', ['property' => $setup['property']->code, 'reservation' => $other->id]))->assertNotFound();
+});
+
+/** The print of the setup's reservation with the tax columns on. */
+function bsTaxColumns(array $setup): BookingSummaryDocument
+{
+    $setup['property']->bookingSummarySetting->update(['show_tax_columns' => true]);
+
+    return bsSummary($setup, forPrint: true);
+}
+
+/** @return list<array{0: string, 1: string}> */
+function bsTotalTaxes(BookingSummaryDocument $summary): array
+{
+    return array_map(fn ($tax): array => [$tax->label, $tax->amount], $summary->totals->taxes);
+}
+
+test('every print has the quantity, unit price and totals block, and the switch adds only the tax columns', function () {
+    $setup = bsSetup();
+    bsUnit($setup['reservation']);
+    $plain = bsSummary($setup, forPrint: true);
+    $taxed = bsTaxColumns($setup);
+    $cells = fn (BookingSummaryDocument $summary): array => array_map(fn ($row): array => [$row->tax->quantity, $row->tax->unitPrice(), $row->tax->net], $summary->lines->groups[0]->rows);
+
+    expect($plain->lines->amountColumns->hasTax)->toBeFalse()
+        ->and($plain->lines->amountColumns->totalExcluding())->toBe('Total')
+        ->and($taxed->lines->amountColumns->hasTax)->toBeTrue()
+        ->and($cells($plain))->toBe([[3, '100.00', '300.00']])->toBe($cells($taxed))
+        ->and($plain->totals)->toEqual($taxed->totals)
+        ->and(bsSummary($setup)->totals)->toBeNull()
+        ->and(bsSummary($setup)->lines->amountColumns)->toBeNull();
+});
+
+test('the guest copy has the same lines and totals, without the bank accounts and tax notes', function () {
+    $setup = bsSetup();
+    $setup['property']->forceFill(['country_code' => 'MY'])->save();
+    bsForeignTax($setup);
+    bsUnit($setup['reservation'], 1);
+    $setup['reservation']->booker->update(['nationality_code' => null]);
+    $staff = bsSummary($setup, forPrint: true);
+    $guest = app(BookingSummary::class)->for($setup['property']->fresh(), $setup['reservation']->fresh(), forPrint: true, withNotes: false);
+
+    expect($staff->taxNotes)->not->toBe([])
+        ->and($guest->taxNotes)->toBe([])
+        ->and($guest->bankAccounts)->toBe([])
+        ->and($guest->totals)->toEqual($staff->totals)
+        ->and($guest->lines)->toEqual($staff->lines);
+});
+
+test('posted and scheduled nights share one row with their tax, and the totals match the print without tax columns', function () {
+    $setup = bsSetup();
+    $unit = bsUnit($setup['reservation'], checkedIn: true);
+    $folio = app(CreateFolio::class)($setup['reservation'], $unit);
+    bsPostNight($unit);
+    bsPay($folio, '50.00');
+    $plain = bsSummary($setup, forPrint: true);
+    $summary = bsTaxColumns($setup);
+    $row = $summary->lines->groups[0]->rows[0];
+
+    expect([$row->tax->quantity, $row->tax->unitPrice(), $row->tax->net, $row->tax->rate, $row->tax->amount])->toBe([3, '100.00', '300.00', '8%', '24.00'])
+        ->and($summary->lines->groups[0]->rows)->toHaveCount(1)
+        ->and($summary->lines->total)->toBe($plain->lines->total)
+        ->and([$summary->totals->gross, $summary->totals->total, $summary->totals->payment, $summary->totals->balance])->toBe(['300.00', $plain->lines->total, $summary->paid, $plain->balanceDue]);
+});
+
+test('a tax for foreign guests prints its amount, 0.00 or no row by the nationality', function (?string $nationality, array $taxes) {
+    $setup = bsSetup();
+    bsForeignTax($setup);
+    bsUnit($setup['reservation'], 1);
+    $setup['reservation']->booker->update(['nationality_code' => $nationality]);
+    $names = $setup['property']->taxes()->orderBy('id')->pluck('name')->all();
+
+    expect(bsTotalTaxes(bsTaxColumns($setup)))->toBe(array_map(fn (string $amount, int $index): array => [$names[$index], $amount], $taxes, array_keys($taxes)));
+})->with([
+    'foreign' => ['DE', ['8.00', '10.00']],
+    'Malaysian' => ['MY', ['8.00', '0.00']],
+    'missing' => [null, ['8.00']],
+]);
+
+test('a package sold per guest prints its guests as the quantity, unless a child stays too', function (int $children, array $expected) {
+    $setup = bsSetup();
+    $unit = bsUnit($setup['reservation'], 3, '1000.00');
+    $unit->forceFill(['adults' => 2, 'children' => $children])->save();
+    $unit->ratePlan->forceFill(['pricing_basis' => PricingBasis::Package, 'fixed_nights' => 3, 'package_unit' => PackageUnit::PerGuest])->save();
+    $tax = bsTaxColumns($setup)->lines->groups[0]->rows[0]->tax;
+
+    expect([$tax->quantity, $tax->unitPrice(), $tax->net])->toBe($expected);
+})->with([
+    'adults only' => [0, [2, '1500.00', '3000.00']],
+    'with a child' => [1, [3, '1000.00', '3000.00']],
+]);
+
+test('an add-on prints its quantity in its own column', function () {
+    $setup = bsSetup();
+    $unit = bsUnit($setup['reservation'], 1);
+    UnitAddOn::factory()->create(['reservation_unit_id' => $unit->id, 'quantity' => 2, 'unit_amount' => '80.00', 'folio_line_id' => null]);
+    $row = collect(bsTaxColumns($setup)->lines->groups[0]->rows)->last();
+
+    expect($row->text())->not->toContain('×')
+        ->and([$row->tax->quantity, $row->tax->unitPrice(), $row->tax->net])->toBe([2, '80.00', '160.00']);
+});
+
+test('the print shows the tax columns and one totals block, and lists the payments without repeating the balance', function () {
+    $setup = bsSetup();
+    Tax::query()->where('property_id', $setup['property']->id)->update(['code' => 'SST']);
+    $unit = bsUnit($setup['reservation']);
+    bsPay(app(CreateFolio::class)($setup['reservation'], $unit), '50.00');
+    $setup['property']->bookingSummarySetting->update(['show_amount_in_words' => true]);
+    $html = view('pdf.booking-summary', ['summary' => bsTaxColumns($setup), 'print' => app(PrintProfile::class)->for($setup['property']->fresh())])->render();
+
+    expect($html)->toContain('Total excl. SST', 'Tax rate', 'Total incl. SST', 'Gross (MYR)', 'Service tax 8% (MYR)', 'Total amount (MYR)', 'Payment (MYR)', 'R-1002')
+        ->and(substr_count($html, 'Balance due'))->toBe(1)
+        ->and(substr_count($html, 'Ringgit Malaysia'))->toBe(1);
+
+    $this->actingAs($setup['user'])->get(route('reservations.booking-summary', ['property' => $setup['property']->code, 'reservation' => $setup['reservation']->id]))
+        ->assertOk()->assertHeader('content-type', 'application/pdf');
+});
+
+test('a long amount in words breaks into even lines and a short one stays whole', function () {
+    expect(DocumentText::balanced('Ringgit Malaysia two thousand seven hundred and ninety and eighty sen only', 63))
+        ->toBe(['Ringgit Malaysia two thousand seven', 'hundred and ninety and eighty sen only'])
+        ->and(DocumentText::balanced('Ringgit Malaysia two thousand and four only', 63))->toBe(['Ringgit Malaysia two thousand and four only']);
+});
+
+test('the Excel holds the tax columns and the totals block of the PDF', function () {
+    $setup = bsSetup();
+    Tax::query()->where('property_id', $setup['property']->id)->update(['code' => 'SST']);
+    $unit = bsUnit($setup['reservation']);
+    bsPay(app(CreateFolio::class)($setup['reservation'], $unit), '50.00');
+    $summary = bsTaxColumns($setup);
+    $rows = bsExcelRows($this->actingAs($setup['user'])->get(route('reservations.booking-summary.excel', ['property' => $setup['property']->code, 'reservation' => $setup['reservation']->id]))->assertOk());
+    $cells = array_map(fn (array $row): array => array_values(array_filter($row, fn ($cell): bool => $cell !== '' && $cell !== null)), $rows);
+    $line = collect($cells)->first(fn (array $row): bool => in_array('8%', $row, true));
+    $amount = fn (string $label): float => (float) collect($cells)->first(fn (array $row): bool => ($row[0] ?? null) === $label)[1];
+
+    expect(collect($cells)->contains(fn (array $row): bool => array_slice($row, -6) === ['Qty', 'Unit price', 'Total excl. SST', 'Tax rate', 'SST', 'Total incl. SST']))->toBeTrue()
+        ->and(array_map(fn ($cell) => is_numeric($cell) ? (float) $cell : $cell, array_slice($line, -6)))->toBe([3.0, 100.0, 300.0, '8%', 24.0, 324.0])
+        ->and([$amount('Gross MYR'), $amount('Service tax 8% MYR'), $amount('Total amount MYR'), $amount('Payment MYR'), $amount('Balance due MYR')])->toBe([300.0, 24.0, 324.0, 50.0, (float) $summary->balanceDue])
+        ->and(collect($cells)->filter(fn (array $row): bool => ($row[0] ?? null) === 'Balance due MYR'))->toHaveCount(1);
 });

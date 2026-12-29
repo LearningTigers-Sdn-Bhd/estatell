@@ -4,6 +4,7 @@ namespace App\Services\Reservations;
 
 use App\Services\Folio\DocumentLineGroups;
 use App\Services\Folio\DocumentPayment;
+use App\Services\Folio\DocumentTotals;
 use Brick\Money\Currency;
 use Carbon\CarbonImmutable;
 
@@ -47,6 +48,8 @@ final readonly class BookingSummaryDocument
         public string $roomsHeading = 'Rooms',
         /** @var list<string> The column headings of `rooms`: dates, name, detail, quantity. */
         public array $roomColumns = ['Date', 'Room', 'Guest', 'Pax'],
+        /** The totals block, only on a print with charges. */
+        public ?DocumentTotals $totals = null,
     ) {}
 
     /** The same document with another Stay in the info strip: the dates of the whole trip on a trip print. */

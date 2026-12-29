@@ -22,6 +22,8 @@
 
 @section('title', __('Sample :document', ['document' => $title]))
 
+@includeWhen($groups->amountColumns !== null, 'pdf.partials.proforma-styles')
+
 @section('content')
     @component('pdf.partials.letterhead', ['print' => $print])
         <div class="title">{{ $title }}</div>
@@ -47,7 +49,16 @@
         </tr>
     </table>
 
-    @include('pdf.partials.document-lines', ['groups' => $groups, 'currency' => $currency, 'words' => $words])
+    @if ($groups->amountColumns !== null)
+        @include('pdf.partials.proforma-charges', ['groups' => $groups])
+        @include('pdf.partials.proforma-totals', [
+            'totals' => \App\Services\Folio\DocumentTotals::of([$groups], $groups->total),
+            'code' => $currency->getCurrencyCode(),
+            'words' => $words ? app(\App\Services\Property\AmountInWords::class)->for($groups->total, $currency) : null,
+        ])
+    @else
+        @include('pdf.partials.document-lines', ['groups' => $groups, 'currency' => $currency, 'words' => $words])
+    @endif
 
     @if ($showCancellationPolicy)
         <div class="heading gap-24">{{ __('Cancellation policy') }}</div>

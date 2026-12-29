@@ -5,6 +5,7 @@ use App\Enums\DefaultRoleEnum;
 use App\Enums\PropertyType;
 use App\Enums\StayType;
 use App\Enums\SystemTransactionCode;
+use App\Enums\TaxRateType;
 use App\Models\Company;
 use App\Models\Guest;
 use App\Models\Property;
@@ -79,7 +80,7 @@ test('a trip with a company prints no prices at any lodge', function () {
 
 test('the booking summary prints a part per lodge, the trip total and the trip balance', function () {
     [$setup, $sepilokStay] = bookedTrip();
-    $trip = app(TripSummary::class)->for($setup['sepilok'], $sepilokStay);
+    $trip = app(TripSummary::class)->for($setup['sepilok'], $sepilokStay, forPrint: true);
 
     $html = view('pdf.booking-summary', [
         'summary' => app(BookingSummary::class)->for($setup['sepilok'], $sepilokStay, forPrint: true),
@@ -89,7 +90,7 @@ test('the booking summary prints a part per lodge, the trip total and the trip b
 
     expect($trip->parts)->toHaveCount(2)
         ->and($trip->balanceDue)->toBe($trip->total)
-        ->and($html)->toContain('Your trip', 'Tanini Sepilok', 'Tanini Kinabatangan', 'Trip total', number_format((float) $trip->total, 2));
+        ->and($html)->toContain('Your trip', 'Tanini Sepilok', 'Tanini Kinabatangan', 'Total amount', number_format((float) $trip->total, 2));
 });
 
 test('a stay that ends on its arrival day prints one date in the trip table', function () {
@@ -100,7 +101,7 @@ test('a stay that ends on its arrival day prints one date in the trip table', fu
 
     $html = view('pdf.booking-summary', [
         'summary' => app(BookingSummary::class)->for($setup['sepilok'], $sepilokStay, forPrint: true),
-        'trip' => app(TripSummary::class)->for($setup['sepilok'], $sepilokStay),
+        'trip' => app(TripSummary::class)->for($setup['sepilok'], $sepilokStay, forPrint: true),
         'print' => app(PrintProfile::class)->for($setup['sepilok']->fresh()),
     ])->render();
 
@@ -154,4 +155,24 @@ test('a reservation in no trip keeps its own letter and summary', function () {
 
     expect(app(TripSummary::class)->hasOtherStays($plain->fresh()))->toBeFalse()
         ->and(letterRows($setup['sepilok'], $plain->fresh()))->toHaveKey('Total')->not->toHaveKey('Your trip');
+});
+
+test('a trip prints one totals block for every lodge, by the switch of the lodge that prints it', function () {
+    [$setup, $sepilokStay] = bookedTrip();
+    $setup['sepilok']->bookingSummarySetting->update(['show_tax_columns' => true]);
+    Tax::factory()->for($setup['kinabatangan'])->create(['rate' => '8.00', 'rate_type' => TaxRateType::Percent])
+        ->applicableTransactionCodes()->attach(TransactionCode::query()->where('property_id', $setup['kinabatangan']->id)->where('system_key', SystemTransactionCode::RoomRevenue)->sole());
+    $trip = app(TripSummary::class)->for($setup['sepilok'], $sepilokStay, forPrint: true);
+
+    $html = view('pdf.booking-summary', [
+        'summary' => app(BookingSummary::class)->for($setup['sepilok'], $sepilokStay, forPrint: true),
+        'trip' => $trip,
+        'print' => app(PrintProfile::class)->for($setup['sepilok']->fresh()),
+    ])->render();
+
+    expect($trip->totals->total)->toBe($trip->total)
+        ->and($trip->totals->balance)->toBe($trip->balanceDue)
+        ->and(collect($trip->parts)->firstWhere('name', 'Tanini Kinabatangan')->lines->amountColumns->hasTax)->toBeTrue()
+        ->and(substr_count($html, 'Total amount'))->toBe(1)
+        ->and($html)->not->toContain('Trip total');
 });

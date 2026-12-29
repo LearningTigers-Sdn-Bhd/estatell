@@ -102,7 +102,7 @@ The Trip card lists the stays by date.
 
 ## Trip documents
 
-The [booking summary](../12-reservations/08-booking-summary.md#rules) (the trip quotation) and the [confirmation letter](../12-reservations/17-confirmation-letter.md#blocks) of any reservation in a trip print the whole trip. `TripSummary` reads each stay's own `BookingSummary` at its lodge, so each lodge's charges and taxes stay its own, and sums the totals, payments and balance. The Stay on the booking summary covers the whole trip (`TripSummaryDocument::$stay`). A trip with a company at any stay prints no prices. The booking summary prints the [tax notes](../12-reservations/08-booking-summary.md#rules) of every stay once, under the trip total.
+The [booking summary](../12-reservations/08-booking-summary.md#rules) (the trip quotation) and the [confirmation letter](../12-reservations/17-confirmation-letter.md#blocks) of any reservation in a trip print the whole trip. `TripSummary` reads each stay's own `BookingSummary` at its lodge, so each lodge's charges and taxes stay its own, and sums the totals, payments and balance. The Stay on the booking summary covers the whole trip (`TripSummaryDocument::$stay`). A trip with a company at any stay prints no prices. The booking summary prints the [tax notes](../12-reservations/08-booking-summary.md#rules) of every stay once, under the totals block. Each lodge has its own charges table, and one [totals block](../12-reservations/08-booking-summary.md#totals-block) adds them up.
 
 ## Pay the trip
 
