@@ -6,7 +6,8 @@ use Carbon\CarbonImmutable;
 
 /**
  * One printed row: a line, or several equal nights merged into one. `nights` is 1 for a single line. A summary row is
- * a whole unit at the Summary detail level: its nights are the unit's room nights, and it has no unit amount.
+ * a whole unit at the Summary detail level: its nights are the unit's room nights, and it has no unit amount. `tax` holds the
+ * tax columns of a proforma that prints them.
  */
 final readonly class DocumentLineRow
 {
@@ -19,6 +20,7 @@ final readonly class DocumentLineRow
         public string $amount,
         public ?string $room = null,
         public bool $summary = false,
+        public ?DocumentLineTax $tax = null,
     ) {}
 
     /**

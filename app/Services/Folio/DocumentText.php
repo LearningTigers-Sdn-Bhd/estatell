@@ -21,4 +21,25 @@ final class DocumentText
     {
         return self::plain(str_starts_with($description, self::ROOM_PREFIX) ? substr($description, strlen(self::ROOM_PREFIX)) : $description);
     }
+
+    /**
+     * A long text as lines of about the same length, because dompdf has no `text-wrap: balance`.
+     *
+     * @param  int  $width  The most characters on a line.
+     * @return list<string>
+     */
+    public static function balanced(string $text, int $width): array
+    {
+        $count = count(explode("\n", wordwrap($text, $width)));
+
+        for ($narrow = (int) ceil(strlen($text) / $count); $narrow < $width; $narrow++) {
+            $lines = explode("\n", wordwrap($text, $narrow));
+
+            if (count($lines) <= $count) {
+                return $lines;
+            }
+        }
+
+        return explode("\n", wordwrap($text, $width));
+    }
 }

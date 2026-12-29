@@ -14,6 +14,7 @@ final readonly class DocumentLineOptions
 {
     /**
      * @param  bool  $oneRowPerUnit  One row per unit with its total, and one "Other charges" row. Ignores the unit on lines and the nightly breakdown.
+     * @param  bool  $taxColumns  Each line prints its quantity, unit price and percentage taxes. The rows need their `source`.
      */
     public function __construct(
         public bool $unitOnLines = true,
@@ -21,6 +22,7 @@ final readonly class DocumentLineOptions
         public bool $oneRowPerUnit = false,
         public bool $taxBreakdown = true,
         public bool $amountInWords = false,
+        public bool $taxColumns = false,
     ) {}
 
     /** The folio invoice and the AR invoice: the switches of the Invoices page. */
@@ -35,7 +37,7 @@ final readonly class DocumentLineOptions
     }
 
     /** The booking summary of a reservation or an event, by its detail level. */
-    public static function forBookingSummary(BookingSummarySetting $settings): self
+    public static function forBookingSummary(BookingSummarySetting $settings, bool $taxColumns = false): self
     {
         return new self(
             unitOnLines: $settings->show_unit_on_lines,
@@ -43,6 +45,7 @@ final readonly class DocumentLineOptions
             oneRowPerUnit: $settings->detail_level === DocumentDetailLevel::Summary,
             taxBreakdown: $settings->tax_breakdown,
             amountInWords: $settings->show_amount_in_words,
+            taxColumns: $taxColumns,
         );
     }
 

@@ -13,12 +13,15 @@ use Carbon\CarbonImmutable;
  */
 class DocumentLines
 {
+    public function __construct(private DocumentLineTaxes $lineTaxes) {}
+
     /**
      * @param  list<DocumentRow>  $rows  In the order the document prints them. Units keep the order they first appear in.
      */
     public function group(array $rows, DocumentLineOptions $options): DocumentLineGroups
     {
         $rows = $this->withoutPaymentsAndReversals($rows);
+        $rows = $options->taxColumns ? $this->lineTaxes->apply($rows) : $rows;
 
         $taxRows = array_values(array_filter($rows, fn (DocumentRow $row): bool => $row->kind === TransactionKind::Tax));
         $chargeRows = array_values(array_filter($rows, fn (DocumentRow $row): bool => $row->kind !== TransactionKind::Tax));
@@ -26,6 +29,10 @@ class DocumentLines
         $subtotal = $this->sum($chargeRows);
         $taxes = $this->taxes($taxRows, $options->taxBreakdown);
         $total = $subtotal->plus($this->sum($taxRows));
+
+        if ($options->taxColumns && $options->taxBreakdown) {
+            $taxes = [...$taxes, ...$this->unchargedTaxes($chargeRows, $taxRows)];
+        }
 
         return new DocumentLineGroups(
             groups: match (true) {
@@ -38,7 +45,40 @@ class DocumentLines
             total: (string) $total->toScale(2),
             taxBreakdown: $options->taxBreakdown,
             showRoomColumn: ! $options->oneRowPerUnit && ! $options->unitOnLines && count(array_unique(array_filter(array_map(fn (DocumentRow $row): ?int => $row->unitId, $chargeRows)))) > 1,
+            taxColumns: $options->taxColumns ? $this->taxColumns($chargeRows, $taxRows) : null,
         );
+    }
+
+    /**
+     * The taxes that apply to a charge but were not charged, such as a tax for foreign guests on a local guest's stay:
+     * they print as 0.00.
+     *
+     * @param  list<DocumentRow>  $chargeRows
+     * @param  list<DocumentRow>  $taxRows
+     * @return list<DocumentTaxLine>
+     */
+    private function unchargedTaxes(array $chargeRows, array $taxRows): array
+    {
+        $applying = array_replace([], ...array_map(fn (DocumentRow $row): array => $row->applyingTaxes, $chargeRows));
+        $charged = array_flip(array_filter(array_map(fn (DocumentRow $row): ?int => $row->tax?->id, $taxRows)));
+        $uncharged = array_diff_key($applying, $charged);
+        ksort($uncharged);
+
+        return array_values(array_map(fn (string $name): DocumentTaxLine => new DocumentTaxLine($name, '0.00'), $uncharged));
+    }
+
+    /**
+     * @param  list<DocumentRow>  $chargeRows
+     * @param  list<DocumentRow>  $taxRows
+     */
+    private function taxColumns(array $chargeRows, array $taxRows): DocumentTaxColumns
+    {
+        $codes = array_values(array_unique(array_map(
+            fn (DocumentRow $row): string => (string) $row->tax?->code,
+            array_filter($taxRows, fn (DocumentRow $row): bool => $row->tax?->rate !== null),
+        )));
+
+        return new DocumentTaxColumns($chargeRows !== [] && $codes !== [], count($codes) === 1 ? $codes[0] : null);
     }
 
     /**
@@ -150,7 +190,22 @@ class DocumentLines
         $dates = array_map(fn (DocumentRow $row): CarbonImmutable => $row->date, $rows);
         $total = (string) $this->sum($rows)->toScale(2);
 
-        return new DocumentLineRow($description, min($dates), max($dates), $nights, $total, $total, summary: true);
+        return new DocumentLineRow($description, min($dates), max($dates), $nights, $total, $total, summary: true, tax: $this->summaryTax($rows));
+    }
+
+    /**
+     * @param  non-empty-list<DocumentRow>  $rows
+     */
+    private function summaryTax(array $rows): ?DocumentLineTax
+    {
+        $taxes = array_filter(array_map(fn (DocumentRow $row): ?DocumentLineTax => $row->lineTax, $rows));
+        $first = array_shift($taxes);
+
+        return $first === null ? null : array_reduce(
+            $taxes,
+            fn (DocumentLineTax $sum, DocumentLineTax $tax): DocumentLineTax => $sum->plus($tax, null),
+            new DocumentLineTax(null, $first->net, $first->rate, $first->amount),
+        );
     }
 
     /**
@@ -175,6 +230,7 @@ class DocumentLines
     /**
      * One row per line, or with the nightly breakdown off, equal rows on consecutive dates merged. Only nightly rows merge: rows of one
      * unit, kind, description, unit amount and quantity are equal; a price change or a gap in dates starts a new row.
+     * With tax columns the rate counts too, and the nights of a package sold per guest merge whatever their share of the price.
      *
      * @param  list<DocumentRow>  $rows
      * @return list<DocumentLineRow>
@@ -187,12 +243,17 @@ class DocumentLines
 
         foreach ($rows as $row) {
             if (! $row->nightly) {
-                $result[] = new DocumentLineRow($row->description, $row->date, $row->date, 1, $row->unitAmount, (string) BigDecimal::of($row->amount)->toScale(2), $row->room);
+                $result[] = new DocumentLineRow($row->description, $row->date, $row->date, 1, $row->unitAmount, (string) BigDecimal::of($row->amount)->toScale(2), $row->room, tax: $row->lineTax);
 
                 continue;
             }
 
-            $key = implode('|', [$row->unitId ?? 0, $row->kind->value, $row->description, $row->unitAmount, $row->quantity]);
+            $price = match (true) {
+                $row->lineTax === null => [$row->unitAmount],
+                $row->packageGuests !== null => ['package', $row->packageGuests, $row->lineTax->rate],
+                default => [$row->amount, $row->lineTax->rate],
+            };
+            $key = implode('|', [$row->unitId ?? 0, $row->kind->value, $row->description, $row->quantity, ...$price]);
             $index = $open[$key] ?? null;
 
             if (! $nightly && $index !== null && $result[$index]->dateTo->addDay()->isSameDay($row->date)) {
@@ -205,12 +266,13 @@ class DocumentLines
                     $last->unitAmount,
                     (string) BigDecimal::of($last->amount)->plus($row->amount)->toScale(2),
                     $last->room,
+                    tax: $row->lineTax === null ? null : $last->tax?->plus($row->lineTax, $row->packageGuests ?? $last->tax->quantity + $row->quantity),
                 );
 
                 continue;
             }
 
-            $result[] = new DocumentLineRow($row->description, $row->date, $row->date, 1, $row->unitAmount, (string) BigDecimal::of($row->amount)->toScale(2), $row->room);
+            $result[] = new DocumentLineRow($row->description, $row->date, $row->date, 1, $row->unitAmount, (string) BigDecimal::of($row->amount)->toScale(2), $row->room, tax: $row->lineTax);
             $open[$key] = array_key_last($result);
         }
 
