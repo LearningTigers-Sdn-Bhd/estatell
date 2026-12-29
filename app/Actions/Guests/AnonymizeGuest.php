@@ -21,7 +21,7 @@ class AnonymizeGuest
      */
     private const array PERSONAL_FIELDS = [
         'email', 'phone', 'nationality_code', 'date_of_birth', 'gender', 'preferred_locale',
-        'address_line1', 'address_line2', 'city', 'state', 'postal_code', 'country_code',
+        'address_line1', 'address_line2', 'city', 'state', 'postal_code', 'country_code', 'state_code', 'tin',
         'blacklisted_at', 'blacklist_reason', 'marketing_consent_at',
     ];
 

@@ -39,9 +39,9 @@ The forms use `POST guests/matches` (`guests.matches`, `guests.view`, JSON). It 
 `MergeGuests` merges guest B into guest A. A always survives. It is started from A's page.
 
 - Notes, tags and ID documents move to A. Documents keep their scans and blind indexes. Tags already on A are not duplicated.
-- Fields that are empty on A are filled from B: email, phone, nationality, date of birth, gender, language and the address fields. Fields A already has are never changed.
+- Fields that are empty on A are filled from B: email, phone, nationality, date of birth, gender, language, the address fields and the tax number. Fields A already has are never changed.
 - A becomes VIP if either guest was. If B was blacklisted and A is not, the blacklist and its reason move to A. If both are blacklisted, A keeps its own reason. A takes B's marketing consent date if it has none.
-- B stays as a row with `merged_into_id` set. Its email, phone, nationality, date of birth, gender, language, address, VIP mark, blacklist and consent are cleared. Only the name stays, for the audit trail. A merge **cannot be undone**.
+- B stays as a row with `merged_into_id` set. Its email, phone, nationality, date of birth, gender, language, address, tax number, VIP mark, blacklist and consent are cleared. Only the name stays, for the audit trail. A merge **cannot be undone**.
 - Earlier merges into B are re-pointed to A, so a merged guest always points to the final guest.
 - It returns `false` and writes nothing when A and B are the same guest, belong to different properties, or either one was already merged or anonymized. The controller shows an error toast.
 - One `guest.merged` entry is logged on A: the merged guest's id, the counts moved, the field names filled, and whether VIP and blacklist moved. No personal values are logged.

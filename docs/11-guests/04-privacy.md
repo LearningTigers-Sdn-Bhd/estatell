@@ -22,7 +22,7 @@ The UI calls this **Archive**. Internal Action names, routes, permissions, `anon
 | Removed or cleared                                                                                          | Kept                                                             |
 | ----------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
 | Name, replaced with `Archived User #<id>`                                                                   | The `guests` row, its id and its property                        |
-| Email, phone, nationality, date of birth, gender, language, address and country                             | `created_at`                                                     |
+| Email, phone, nationality, date of birth, gender, language, address, country and tax number                 | `created_at`                                                     |
 | VIP mark, blacklist and its reason, marketing consent                                                       | `anonymized_at`, now set                                         |
 | All notes, all tag links (the tags stay), all ID documents with their numbers, blind indexes and scan files | Reservations that point to the guest. Later: folios and payments |
 | The blacklist `reason` inside earlier activity log entries for the guest (it can name people)               |                                                                  |

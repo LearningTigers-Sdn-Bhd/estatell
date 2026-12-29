@@ -36,6 +36,8 @@ function personalGuest(User $user): Guest
         'city' => 'Kuala Lumpur',
         'state' => 'Wilayah Persekutuan',
         'postal_code' => '55100',
+        'state_code' => '14',
+        'tin' => 'IG12345678900',
         'marketing_consent_at' => now(),
     ]);
     $guest->tags()->attach(Tag::factory()->for($user->property)->create(['name' => 'Corporate']));
@@ -65,7 +67,7 @@ test('anonymizing removes personal data and keeps the record', function () {
         ->and($guest->anonymized_at)->not->toBeNull()
         ->and($guest->property_id)->toBe($property->id)
         ->and($guest->is_vip)->toBeFalse()
-        ->and([$guest->email, $guest->phone, $guest->date_of_birth, $guest->gender, $guest->preferred_locale, $guest->nationality_code, $guest->address_line1, $guest->city, $guest->state, $guest->postal_code, $guest->country_code, $guest->blacklisted_at, $guest->blacklist_reason, $guest->marketing_consent_at])->each->toBeNull()
+        ->and([$guest->email, $guest->phone, $guest->date_of_birth, $guest->gender, $guest->preferred_locale, $guest->nationality_code, $guest->address_line1, $guest->city, $guest->state, $guest->postal_code, $guest->country_code, $guest->state_code, $guest->tin, $guest->blacklisted_at, $guest->blacklist_reason, $guest->marketing_consent_at])->each->toBeNull()
         ->and($guest->notes()->count())->toBe(0)
         ->and($guest->tags()->count())->toBe(0)
         ->and($tag->refresh()->name)->toBe('Corporate')
