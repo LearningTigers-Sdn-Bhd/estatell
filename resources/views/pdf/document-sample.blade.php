@@ -47,8 +47,8 @@
         </tr>
     </table>
 
-    @if ($groups->taxColumns !== null)
-        @include('pdf.partials.proforma-charges', ['groups' => $groups, 'currency' => $currency, 'totals' => []])
+    @if ($groups->amountColumns !== null)
+        @include('pdf.partials.proforma-charges', ['groups' => $groups])
         @include('pdf.partials.proforma-totals', [
             'totals' => \App\Services\Folio\DocumentTotals::of([$groups], $groups->total),
             'code' => $currency->getCurrencyCode(),

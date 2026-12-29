@@ -78,7 +78,7 @@
             .rule th, .total td { background-color: #ececec; }
             tr.rule:nth-child(even) td { background-color: #f6f6f6; }
         @endif
-        {{-- The tax columns and the totals block of a proforma: eight columns fit A4 in small text with wrapping headings. --}}
+        {{-- The tax columns of a proforma, and its totals block: eight columns fit A4 in small text with wrapping headings. --}}
         .tax-columns td { font-size: {{ $body - 1 }}pt; }
         .tax-columns thead .num { white-space: normal; }
         .totals td { padding-top: 1pt; padding-bottom: 1pt; line-height: 1.2; }

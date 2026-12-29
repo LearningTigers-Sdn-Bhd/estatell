@@ -3,9 +3,9 @@
 namespace App\Services\Reservations;
 
 use App\Models\Property;
+use App\Services\Folio\DocumentAmountColumns;
 use App\Services\Folio\DocumentLineGroups;
 use App\Services\Folio\DocumentLineRow;
-use App\Services\Folio\DocumentTaxColumns;
 use App\Services\Folio\DocumentTaxLine;
 use App\Services\Folio\DocumentTotals;
 use App\Services\Property\PrintLayout;
@@ -319,24 +319,24 @@ class BookingSummarySpreadsheet
     }
 
     /**
-     * The headings after Description: the nights, rate and amount, or the tax columns of the PDF.
+     * The headings after Description: the amount columns of the PDF. A print without prices has no lines, only the columns.
      *
      * @return list<string>
      */
     private function amountHeadings(?DocumentLineGroups $lines): array
     {
-        $tax = $lines?->taxColumns;
+        $amounts = $lines->amountColumns ?? new DocumentAmountColumns(false);
 
-        return match (true) {
-            $tax === null => [__('Nights'), __('Rate'), __('Amount')],
-            $tax->hasTax => [__('Qty'), __('Unit price'), $tax->totalExcluding(), __('Tax rate'), $tax->tax(), $tax->totalIncluding()],
-            default => [__('Qty'), __('Unit price'), $tax->totalExcluding()],
-        };
+        return [
+            __('Qty'),
+            __('Unit price'),
+            $amounts->totalExcluding(),
+            ...($amounts->hasTax ? [__('Tax rate'), $amounts->tax(), $amounts->totalIncluding()] : []),
+        ];
     }
 
     /**
-     * The Charges table: the headings, the lines, the taxes and the total. With tax columns the totals block of the PDF
-     * follows the lines.
+     * The Charges table: the headings, the lines, then the totals block of the PDF.
      *
      * @param  list<string>  $headings
      * @return list<Row>
@@ -345,30 +345,19 @@ class BookingSummarySpreadsheet
     {
         $lines = $summary->lines;
         $columns = count($headings);
-        $taxColumns = $lines->taxColumns;
+        $hasTax = $lines->amountColumns->hasTax ?? false;
         $amount = $columns - 1;
         $rows = [$this->tableRow($headings, money: range($description + 1, $amount), heading: true)];
-        // Every tax column but the quantity and the rate holds an amount.
-        $money = $taxColumns === null ? [$amount - 1, $amount] : array_values(array_diff(range($description + 2, $amount), $taxColumns->hasTax ? [$description + 4] : []));
+        // Every column after the quantity but the tax rate holds an amount.
+        $money = array_values(array_diff(range($description + 2, $amount), $hasTax ? [$description + 4] : []));
 
         foreach ($lines->groups as $group) {
             foreach ($group->rows as $line) {
-                $rows[] = $this->tableRow($this->chargeValues($line, $withGroup ? (string) $group->heading : null, $lines->showRoomColumn, $taxColumns), money: $money);
+                $rows[] = $this->tableRow($this->chargeValues($line, $withGroup ? (string) $group->heading : null, $lines->showRoomColumn, $hasTax), money: $money);
             }
         }
 
-        if ($summary->totals !== null) {
-            return [...$rows, ...$this->totals($summary->totals, $summary->currency->getCurrencyCode(), $columns, $description)];
-        }
-
-        foreach ($lines->taxes as $tax) {
-            $label = $tax->numbers !== [] ? $tax->label.', '.implode(', ', $tax->numbers) : $tax->label;
-            $rows[] = $this->tableRow($this->placed($columns, [$description => $label, $amount => $this->number($tax->amount)]), money: [$amount]);
-        }
-
-        $rows[] = $this->tableRow($this->placed($columns, [$description => (string) __('Total :currency', ['currency' => $summary->currency->getCurrencyCode()]), $amount => $this->number($lines->total)]), money: [$amount], total: true);
-
-        return $rows;
+        return $summary->totals === null ? $rows : [...$rows, ...$this->totals($summary->totals, $summary->currency->getCurrencyCode(), $columns, $description)];
     }
 
     /**
@@ -434,33 +423,19 @@ class BookingSummarySpreadsheet
     /**
      * @return list<int|float|string>
      */
-    private function chargeValues(DocumentLineRow $line, ?string $group, bool $withRoom, ?DocumentTaxColumns $taxColumns): array
+    private function chargeValues(DocumentLineRow $line, ?string $group, bool $withRoom, bool $hasTax): array
     {
-        $before = [
+        $unitPrice = $line->tax?->unitPrice();
+
+        return [
             $this->dates($line),
             ...($group !== null ? [$group] : []),
             ...($withRoom ? [$line->room ?? ''] : []),
-        ];
-
-        if ($taxColumns !== null && $line->tax !== null) {
-            $unitPrice = $line->tax->unitPrice();
-
-            return [
-                ...$before,
-                $line->summary ? $line->text() : $line->description,
-                $line->tax->quantity ?? '',
-                $unitPrice === null ? '' : $this->number($unitPrice),
-                $this->number($line->tax->net),
-                ...($taxColumns->hasTax ? [$line->tax->rate ?? '', $this->number($line->tax->amount), $this->number($line->tax->total())] : []),
-            ];
-        }
-
-        return [
-            ...$before,
-            $line->description,
-            $line->nights > 0 ? $line->nights : '',
-            $line->summary ? '' : $this->number($line->unitAmount),
+            $line->summary ? $line->text() : $line->description,
+            $line->tax->quantity ?? '',
+            $unitPrice === null ? '' : $this->number($unitPrice),
             $this->number($line->amount),
+            ...($hasTax && $line->tax !== null ? [$line->tax->rate ?? '', $this->number($line->tax->amount), $this->number($line->tax->total())] : []),
         ];
     }
 

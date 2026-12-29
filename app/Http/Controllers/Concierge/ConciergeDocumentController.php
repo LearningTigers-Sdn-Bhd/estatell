@@ -28,7 +28,7 @@ class ConciergeDocumentController extends Controller
 
         return $printedPdf->make($property, 'pdf.booking-summary', [
             'guestDocument' => true,
-            'summary' => $bookingSummary->for($property, $reservation, true),
+            'summary' => $bookingSummary->for($property, $reservation, forPrint: true, withNotes: false),
         ])->stream($property->bookingSummarySetting->title->fileName($reservation->reference));
     }
 

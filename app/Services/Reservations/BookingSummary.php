@@ -63,19 +63,20 @@ class BookingSummary
 
     /**
      * @param  bool  $withPrices  False asks for the print without prices. A reservation with no company ignores it.
-     * @param  bool  $forPrint  True adds the bank accounts and the tax notes the PDF prints. The reservation page reads only the money, so it
-     *                          leaves this off and runs no extra query.
+     * @param  bool  $forPrint  True adds what the PDF prints: the amount columns, the totals block, the bank accounts and the tax notes. The
+     *                          reservation page reads only the money, so it leaves this off and runs no extra query.
      * @param  bool|null  $taxColumns  On a print, whether the lines have tax columns. Null follows the property's setting; a trip passes the
      *                                 setting of the lodge that prints it.
+     * @param  bool  $withNotes  False leaves the bank accounts and the tax notes off a print: the guest's own copy.
      */
-    public function for(Property $property, Reservation $reservation, bool $withPrices = true, bool $forPrint = false, ?bool $taxColumns = null): BookingSummaryDocument
+    public function for(Property $property, Reservation $reservation, bool $withPrices = true, bool $forPrint = false, ?bool $taxColumns = null, bool $withNotes = true): BookingSummaryDocument
     {
         $property->loadMissing(['settings', 'printSetting', 'bookingSummarySetting']);
         $reservation->loadMissing(['booker', 'company']);
         $settings = $property->bookingSummarySetting;
         $timeZone = $property->settings->time_zone;
         $showPrices = $withPrices || $reservation->company_id === null;
-        $taxColumns = $forPrint && $showPrices && ($taxColumns ?? $settings->show_tax_columns);
+        $withNotes = $withNotes && $forPrint;
 
         $units = $reservation->units()->with(['roomType', 'ratePlan', 'guests.guest', 'dayUse'])->orderBy('id')->get();
         $places = array_map(fn (array $place): array => [...$place, 'heading' => DocumentText::plain($place['heading']), 'summary' => DocumentText::plain($place['summary'])], $this->documentRows->places($property, $units));
@@ -97,11 +98,11 @@ class BookingSummary
             ];
             $rows = $this->rows($property, $folios, $blocks, $units, $places);
 
-            if ($taxColumns) {
-                $rows = array_map($this->withoutQuantity(...), $this->taxRows->for($property, $units, $rows, $this->unknownNationalityTaxes->names($blocks)));
+            if ($forPrint) {
+                $rows = array_map(fn (DocumentRow $row): DocumentRow => $row->withoutQuantitySuffix(), $this->taxRows->for($property, $units, $rows, $this->unknownNationalityTaxes->names($blocks)));
             }
 
-            $lines = $this->documentLines->group($rows, DocumentLineOptions::forBookingSummary($settings, $taxColumns));
+            $lines = $this->documentLines->group($rows, DocumentLineOptions::forBookingSummary($settings, $forPrint, $taxColumns));
             [$payments, $paid, $billed] = $this->paymentRows->for($property, $folios, $reservation->company?->name);
             $payments = array_map(fn (DocumentPayment $payment): DocumentPayment => $payment->withText(DocumentText::plain($payment->text)), $payments);
 
@@ -128,9 +129,9 @@ class BookingSummary
             balanceInWords: $words,
             cancellationPolicy: $settings->show_cancellation_policy ? $this->cancellationPolicyTexts->for($property, $property->settings->default_locale) : [],
             paymentDetails: $showPrices && $settings->show_payment_details && filled($property->printSetting->bank_details) ? $property->printSetting->bank_details : null,
-            bankAccounts: $showPrices && $settings->show_payment_details && $forPrint ? array_map(DocumentText::plain(...), $this->bankAccountLines->for($property)) : [],
-            taxNotes: $showPrices && $forPrint ? [...$this->taxWaiverNotes->for($units), ...$this->unknownNationalityTaxes->notes($blocks)] : [],
-            totals: $taxColumns && $balance !== null && $lines->groups !== [] ? DocumentTotals::of([$lines], $balance) : null,
+            bankAccounts: $showPrices && $settings->show_payment_details && $withNotes ? array_map(DocumentText::plain(...), $this->bankAccountLines->for($property)) : [],
+            taxNotes: $showPrices && $withNotes ? [...$this->taxWaiverNotes->for($units), ...$this->unknownNationalityTaxes->notes($blocks)] : [],
+            totals: $forPrint && $balance !== null && ($lines->groups !== [] || $lines->taxes !== []) ? DocumentTotals::of([$lines], $balance) : null,
         );
     }
 
@@ -213,12 +214,6 @@ class BookingSummary
             $isTax ? (int) Str::afterLast($row->key, ':') : null,
             str_starts_with($row->key, 'night:') ? (int) Str::between($row->key, 'night:', ':') : null,
         );
-    }
-
-    /** The tax columns print the quantity in its own column, so a Scheduled "Airport transfer ×2" drops its suffix. */
-    private function withoutQuantity(DocumentRow $row): DocumentRow
-    {
-        return $row->quantity > 1 ? $row->withDescription(Str::chopEnd($row->description, ' ×'.$row->quantity)) : $row;
     }
 
     /**

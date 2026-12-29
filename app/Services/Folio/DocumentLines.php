@@ -22,15 +22,19 @@ class DocumentLines
     {
         $rows = $this->withoutPaymentsAndReversals($rows);
         $rows = $options->taxColumns ? $this->lineTaxes->apply($rows) : $rows;
-
         $taxRows = array_values(array_filter($rows, fn (DocumentRow $row): bool => $row->kind === TransactionKind::Tax));
         $chargeRows = array_values(array_filter($rows, fn (DocumentRow $row): bool => $row->kind !== TransactionKind::Tax));
+
+        if ($options->amountColumns && ! $options->taxColumns) {
+            // Without the tax rows every charge still gets its quantity and total, with no rate.
+            $chargeRows = $this->lineTaxes->apply($chargeRows);
+        }
 
         $subtotal = $this->sum($chargeRows);
         $taxes = $this->taxes($taxRows, $options->taxBreakdown);
         $total = $subtotal->plus($this->sum($taxRows));
 
-        if ($options->taxColumns && $options->taxBreakdown) {
+        if ($options->amountColumns && $options->taxBreakdown) {
             $taxes = [...$taxes, ...$this->unchargedTaxes($chargeRows, $taxRows)];
         }
 
@@ -45,7 +49,7 @@ class DocumentLines
             total: (string) $total->toScale(2),
             taxBreakdown: $options->taxBreakdown,
             showRoomColumn: ! $options->oneRowPerUnit && ! $options->unitOnLines && count(array_unique(array_filter(array_map(fn (DocumentRow $row): ?int => $row->unitId, $chargeRows)))) > 1,
-            taxColumns: $options->taxColumns ? $this->taxColumns($chargeRows, $taxRows) : null,
+            amountColumns: $options->amountColumns ? $this->amountColumns($chargeRows, $options->taxColumns ? $taxRows : []) : null,
         );
     }
 
@@ -69,16 +73,16 @@ class DocumentLines
 
     /**
      * @param  list<DocumentRow>  $chargeRows
-     * @param  list<DocumentRow>  $taxRows
+     * @param  list<DocumentRow>  $taxRows  Empty without tax columns.
      */
-    private function taxColumns(array $chargeRows, array $taxRows): DocumentTaxColumns
+    private function amountColumns(array $chargeRows, array $taxRows): DocumentAmountColumns
     {
         $codes = array_values(array_unique(array_map(
             fn (DocumentRow $row): string => (string) $row->tax?->code,
             array_filter($taxRows, fn (DocumentRow $row): bool => $row->tax?->rate !== null),
         )));
 
-        return new DocumentTaxColumns($chargeRows !== [] && $codes !== [], count($codes) === 1 ? $codes[0] : null);
+        return new DocumentAmountColumns($chargeRows !== [] && $codes !== [], count($codes) === 1 ? $codes[0] : null);
     }
 
     /**
@@ -230,7 +234,7 @@ class DocumentLines
     /**
      * One row per line, or with the nightly breakdown off, equal rows on consecutive dates merged. Only nightly rows merge: rows of one
      * unit, kind, description, unit amount and quantity are equal; a price change or a gap in dates starts a new row.
-     * With tax columns the rate counts too, and the nights of a package sold per guest merge whatever their share of the price.
+     * On a printed proforma the rate counts too, and the nights of a package sold per guest merge whatever their share of the price.
      *
      * @param  list<DocumentRow>  $rows
      * @return list<DocumentLineRow>

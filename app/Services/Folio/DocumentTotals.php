@@ -5,7 +5,7 @@ namespace App\Services\Folio;
 use Brick\Math\BigDecimal;
 
 /**
- * The totals block of a proforma with tax columns: the charges before tax, each tax, the total, what is paid or billed,
+ * The totals block of a proforma: the charges before tax, each tax, the total, what is paid or billed,
  * and the balance (below 0 is a credit). A trip adds up its lodges, so a tax two lodges share is one row.
  */
 final readonly class DocumentTotals

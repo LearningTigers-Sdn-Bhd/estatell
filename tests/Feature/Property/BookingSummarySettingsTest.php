@@ -194,7 +194,7 @@ test('the sample booking summary is a PDF that reads the booking summary switche
     $render = fn (array $data) => view('pdf.document-sample', [
         'print' => app(PrintProfile::class)->for($property->refresh()),
         'currency' => Currency::of('MYR'),
-        'groups' => app(SampleDocument::class)->groups(DocumentLineOptions::forBookingSummary($property->bookingSummarySetting)),
+        'groups' => app(SampleDocument::class)->groups(DocumentLineOptions::forBookingSummary($property->bookingSummarySetting, forPrint: true)),
         'title' => 'Booking summary',
         'notTaxInvoice' => true,
         'bankAccounts' => [],
@@ -203,7 +203,8 @@ test('the sample booking summary is a PDF that reads the booking summary switche
 
     $html = $render(['words' => true, 'showCancellationPolicy' => true, 'paymentNotes' => 'Maybank 5141']);
 
-    expect($html)->toContain('Room, 3 nights × 250.00')
+    expect($html)->toContain('Qty', 'Unit price', '250.00', '750.00', 'Gross (MYR)', 'Total amount (MYR)')
+        ->and($html)->not->toContain('Tax rate')
         ->and($html)->toContain('Not a tax invoice')
         ->and($html)->toContain('Ringgit Malaysia two thousand and four only')
         ->and($html)->toContain('Maybank 5141')
@@ -216,7 +217,7 @@ test('the sample booking summary is a PDF that reads the booking summary switche
         ->not->toContain('only');
 });
 
-test('the Tax columns switch saves and the sample prints its columns and totals', function () {
+test('the Tax columns switch saves and the sample prints its columns', function () {
     [$owner, $property] = printingProperty();
 
     $this->actingAs($owner)->put(printSettingsUrl($property, 'booking-summary'), ['show_tax_columns' => true])->assertSessionHasNoErrors();
@@ -226,7 +227,7 @@ test('the Tax columns switch saves and the sample prints its columns and totals'
     $html = view('pdf.document-sample', [
         'print' => app(PrintProfile::class)->for($property->refresh()),
         'currency' => Currency::of('MYR'),
-        'groups' => app(SampleDocument::class)->groups(DocumentLineOptions::forBookingSummary($settings, $settings->show_tax_columns)),
+        'groups' => app(SampleDocument::class)->groups(DocumentLineOptions::forBookingSummary($settings, forPrint: true)),
         'title' => 'Proforma invoice',
         'notTaxInvoice' => true,
         'words' => true,

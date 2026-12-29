@@ -17,7 +17,7 @@ export type DocumentLineSwitches = {
     /** The booking summary's Summary detail level: one row per unit with its total. */
     oneRowPerUnit?: boolean;
     taxBreakdown: boolean;
-    /** The booking summary's tax columns, with the totals in a block below the lines. */
+    /** Only the booking summary has it: its lines have a quantity and a unit price, and with this on their tax too. */
     showTaxColumns?: boolean;
     showAmountInWords: boolean;
 };
@@ -48,7 +48,7 @@ type Row = {
     room: string;
     text: string;
     amount: number;
-    /** The text without the nights and price, for the tax columns. */
+    /** The text without the nights and price, for the booking summary's Qty and Unit price. */
     description: string;
     /** Null on a Summary row, which has no unit price. */
     quantity: number | null;
@@ -219,9 +219,10 @@ export function DocumentSamplePreview({
               },
           ];
     const total = 2004;
+    const proforma = settings.showTaxColumns !== undefined;
     const taxColumns = settings.showTaxColumns === true;
-    const cells: (row: Row) => Record<string, ReactNode> = taxColumns
-        ? taxLineCells
+    const cells: (row: Row) => Record<string, ReactNode> = proforma
+        ? proformaCells
         : lineCells;
     const totals = [
         { label: 'Gross', amount: 1800, strong: false },
@@ -289,10 +290,10 @@ export function DocumentSamplePreview({
                 <PrintSampleTable
                     tableStyle={look.tableStyle}
                     className="mt-4"
-                    showHead={showRoom || taxColumns}
+                    showHead={showRoom || proforma}
                     columns={
-                        taxColumns
-                            ? taxLineColumns(showRoom)
+                        proforma
+                            ? proformaColumns(showRoom, taxColumns)
                             : lineColumns(showRoom)
                     }
                     groups={
@@ -332,7 +333,7 @@ export function DocumentSamplePreview({
                     }
                     summaryAlign="right"
                     summary={
-                        taxColumns
+                        proforma
                             ? []
                             : taxLines.map((tax) => ({
                                   label: tax.label,
@@ -340,7 +341,7 @@ export function DocumentSamplePreview({
                               }))
                     }
                     total={
-                        taxColumns
+                        proforma
                             ? undefined
                             : {
                                   label: `Total ${currency}`,
@@ -348,7 +349,7 @@ export function DocumentSamplePreview({
                               }
                     }
                 />
-                {taxColumns && (
+                {proforma && (
                     <div className="mt-2 grid grid-cols-2 items-end gap-4">
                         <p
                             className="text-balance text-muted-foreground"
@@ -375,7 +376,7 @@ export function DocumentSamplePreview({
                         </dl>
                     </div>
                 )}
-                {settings.showAmountInWords && !taxColumns && (
+                {settings.showAmountInWords && !proforma && (
                     <p
                         className="mt-2 text-muted-foreground"
                         style={styles.small}
@@ -464,8 +465,11 @@ function lineCells(row: Row) {
     return { ...row, amount: money(row.amount) };
 }
 
-/** The tax columns of the PDF. Every sample line has the 8% service tax; the tourism tax is only in the totals. */
-function taxLineColumns(showRoom: boolean): PrintSampleColumn[] {
+/** The columns of the PDF proforma. Every sample line has the 8% service tax; the tourism tax is only in the totals. */
+function proformaColumns(
+    showRoom: boolean,
+    taxColumns: boolean,
+): PrintSampleColumn[] {
     const number = (key: string, label: string): PrintSampleColumn => ({
         key,
         label,
@@ -483,14 +487,18 @@ function taxLineColumns(showRoom: boolean): PrintSampleColumn[] {
         { key: 'text', label: 'Description' },
         number('quantity', 'Qty'),
         number('unitPrice', 'Unit price'),
-        number('net', 'Total excl. SST'),
-        number('rate', 'Tax rate'),
-        number('tax', 'SST'),
-        number('gross', 'Total incl. SST'),
+        ...(taxColumns
+            ? [
+                  number('net', 'Total excl. SST'),
+                  number('rate', 'Tax rate'),
+                  number('tax', 'SST'),
+                  number('gross', 'Total incl. SST'),
+              ]
+            : [number('net', 'Total')]),
     ];
 }
 
-function taxLineCells(row: Row) {
+function proformaCells(row: Row) {
     const tax = row.amount * 0.08;
 
     return {

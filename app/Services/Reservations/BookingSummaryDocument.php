@@ -48,7 +48,7 @@ final readonly class BookingSummaryDocument
         public string $roomsHeading = 'Rooms',
         /** @var list<string> The column headings of `rooms`: dates, name, detail, quantity. */
         public array $roomColumns = ['Date', 'Room', 'Guest', 'Pax'],
-        /** The totals block, only on a print with tax columns and charges. */
+        /** The totals block, only on a print with charges. */
         public ?DocumentTotals $totals = null,
     ) {}
 

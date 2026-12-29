@@ -470,7 +470,7 @@ test('the bill-to address and the company tax numbers print under the payer by d
     expect(bsSummary($setup)->strip[0]['lines'])->toBe(['Registration no. 202301012345', 'SST no. W10-1808-32000123']);
 
     $settings->forceFill(['show_bill_to_address' => true, 'show_company_tax_numbers' => false])->save();
-    $html = view('pdf.booking-summary', ['summary' => bsSummary($setup), 'print' => app(PrintProfile::class)->for($setup['property']->fresh())])->render();
+    $html = view('pdf.booking-summary', ['summary' => bsSummary($setup, forPrint: true), 'print' => app(PrintProfile::class)->for($setup['property']->fresh())])->render();
 
     expect($html)->toContain('Level 5, Menara Acme')->not->toContain('W10-1808-32000123');
 
@@ -626,7 +626,7 @@ test('the print puts the room and guest under the charge, each tax on its own ro
     $content = substr($html, (int) strpos($html, 'Bill to'));
 
     expect(preg_replace('/\s+/', ' ', strip_tags($content)))
-        ->toContain($unit->ratePlan->name.', 2 nights × 100.00 Room 103, Tan Wei Ming 200.00')
+        ->toContain($unit->ratePlan->name.' Room 103, Tan Wei Ming 2 100.00 200.00')
         ->toContain('Service tax 8%', 'Visitor levy', 'Total', 'Balance due')
         ->not->toContain('·');
 });
@@ -665,7 +665,7 @@ test('the chosen title prints with "Not a tax invoice", names the file and the p
     $url = route('reservations.booking-summary', ['property' => $setup['property']->code, 'reservation' => $setup['reservation']->id]);
 
     $response = $this->actingAs($setup['user'])->get($url)->assertOk();
-    $summary = bsSummary($setup);
+    $summary = bsSummary($setup, forPrint: true);
     $html = view('pdf.booking-summary', ['summary' => $summary, 'print' => app(PrintProfile::class)->for($setup['property']->fresh())])->render();
 
     expect($response->headers->get('content-disposition'))->toContain('proforma-invoice-'.$setup['reservation']->reference.'.pdf')
@@ -792,7 +792,7 @@ test('a missing nationality leaves out only the foreign-guest tax, with a note',
         ->and($summary->taxNotes)->toBe($notes);
 })->with([
     'no nationality' => [null, '216.00', ['Service tax 8%'], ['Visitor levy not included: guest nationality missing.']],
-    'a local guest' => ['MY', '216.00', ['Service tax 8%'], []],
+    'a local guest' => ['MY', '216.00', ['Service tax 8%', 'Visitor levy'], []],
     'a foreign guest' => ['DE', '236.00', ['Service tax 8%', 'Visitor levy'], []],
 ]);
 
@@ -873,7 +873,8 @@ test('the Excel download holds the header, the charges, the total, the payments 
         ->and($byLabel('Pax'))->toContain('Date', 'Room', 'Guest')
         ->and($byLabel('Room 103, '.$unit->roomType->name))->toContain('Tan Wei Ming')
         ->and($amount('Laundry'))->toEqual(12)
-        ->and($amount('Total '.$currency))->toEqual((float) $summary->lines->total)
+        ->and($byLabel('Unit price'))->toContain('Qty', 'Total')->not->toContain('Tax rate')
+        ->and($amount('Total amount '.$currency))->toEqual((float) $summary->lines->total)
         ->and($byLabel('Bank transfer'))->toContain('R-1002')
         ->and($amount('Bank transfer'))->toEqual(-50)
         ->and($amount('Balance due '.$currency))->toEqual((float) $summary->balanceDue);
@@ -897,7 +898,7 @@ test('the Excel has the logo, property details, rooms, policy and payment detail
     $setup['property']->addMedia(UploadedFile::fake()->image('logo.png', 192, 64))->toMediaCollection(Property::LOGO);
     $unit = bsUnit($setup['reservation'], 1, '100.00', '103', true);
     bsCharge($setup, $unit);
-    $summary = bsSummary($setup);
+    $summary = bsSummary($setup, forPrint: true);
     $this->mock(BookingSummary::class)->shouldReceive('for')->andReturn(new BookingSummaryDocument(...[
         ...get_object_vars($summary),
         'cancellationPolicy' => [str_repeat('Free cancellation until seven days before arrival. ', 6)."\nSecond line"],
@@ -995,14 +996,36 @@ function bsTotalTaxes(BookingSummaryDocument $summary): array
     return array_map(fn ($tax): array => [$tax->label, $tax->amount], $summary->totals->taxes);
 }
 
-test('tax columns are off by default and only on the print', function () {
+test('every print has the quantity, unit price and totals block, and the switch adds only the tax columns', function () {
     $setup = bsSetup();
     bsUnit($setup['reservation']);
+    $plain = bsSummary($setup, forPrint: true);
+    $taxed = bsTaxColumns($setup);
+    $cells = fn (BookingSummaryDocument $summary): array => array_map(fn ($row): array => [$row->tax->quantity, $row->tax->unitPrice(), $row->tax->net], $summary->lines->groups[0]->rows);
 
-    expect(bsSummary($setup, forPrint: true)->totals)->toBeNull()
-        ->and(bsTaxColumns($setup)->totals)->not->toBeNull()
+    expect($plain->lines->amountColumns->hasTax)->toBeFalse()
+        ->and($plain->lines->amountColumns->totalExcluding())->toBe('Total')
+        ->and($taxed->lines->amountColumns->hasTax)->toBeTrue()
+        ->and($cells($plain))->toBe([[3, '100.00', '300.00']])->toBe($cells($taxed))
+        ->and($plain->totals)->toEqual($taxed->totals)
         ->and(bsSummary($setup)->totals)->toBeNull()
-        ->and(bsSummary($setup)->lines->taxColumns)->toBeNull();
+        ->and(bsSummary($setup)->lines->amountColumns)->toBeNull();
+});
+
+test('the guest copy has the same lines and totals, without the bank accounts and tax notes', function () {
+    $setup = bsSetup();
+    $setup['property']->forceFill(['country_code' => 'MY'])->save();
+    bsForeignTax($setup);
+    bsUnit($setup['reservation'], 1);
+    $setup['reservation']->booker->update(['nationality_code' => null]);
+    $staff = bsSummary($setup, forPrint: true);
+    $guest = app(BookingSummary::class)->for($setup['property']->fresh(), $setup['reservation']->fresh(), forPrint: true, withNotes: false);
+
+    expect($staff->taxNotes)->not->toBe([])
+        ->and($guest->taxNotes)->toBe([])
+        ->and($guest->bankAccounts)->toBe([])
+        ->and($guest->totals)->toEqual($staff->totals)
+        ->and($guest->lines)->toEqual($staff->lines);
 });
 
 test('posted and scheduled nights share one row with their tax, and the totals match the print without tax columns', function () {

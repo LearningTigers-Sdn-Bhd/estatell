@@ -1,7 +1,7 @@
 {{--
-    The totals block of a proforma with tax columns: the amount in words on the left, and the gross, each tax, the total, the
+    The totals block of a proforma: the amount in words on the left, and the gross, each tax, the total, the
     payment and the balance on the right. Expects $totals (App\Services\Folio\DocumentTotals), $code (the currency code) and
-    $words (string or null). See docs/12-reservations/08-booking-summary.md#tax-columns.
+    $words (string or null). See docs/12-reservations/08-booking-summary.md#totals-block.
 --}}
 @php
     /** @var \App\Services\Folio\DocumentTotals $totals */

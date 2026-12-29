@@ -4,6 +4,7 @@ namespace App\Services\Folio;
 
 use App\Enums\TransactionKind;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Str;
 
 /**
  * One folio row as a customer document sees it: plain values, no model. The caller resolves the unit (see
@@ -23,8 +24,8 @@ final readonly class DocumentRow
      * @param  string|null  $unitSummary  The unit's row at the Summary detail level, without the nights: "Room 103 · Deluxe King",
      *                                    or "Deluxe King" when no room is assigned yet.
      * @param  string|null  $taxNumber  On a tax row, the registration number of its tax as the letterhead prints it ("SST W10-1808-32000123"). Null when the tax has none or the document prints none.
-     * @param  DocumentRowSource|null  $source  What the tax columns match rows by; null on the documents without them.
-     * @param  DocumentRowTax|null  $tax  On a tax row of a proforma with tax columns, its property tax.
+     * @param  DocumentRowSource|null  $source  What the taxes of a proforma match rows by; null on the documents without them.
+     * @param  DocumentRowTax|null  $tax  On a tax row of a printed proforma, its property tax.
      * @param  array<int, string>  $applyingTaxes  On a charge row of such a proforma, the names of the taxes that apply to it, by tax id.
      * @param  int|null  $packageGuests  On a room night of a package sold per guest, the guests who are its quantity.
      * @param  DocumentLineTax|null  $lineTax  Set by `DocumentLineTaxes`.
@@ -54,6 +55,12 @@ final readonly class DocumentRow
     public function withDescription(string $description): self
     {
         return new self(...[...get_object_vars($this), 'description' => $description]);
+    }
+
+    /** A printed proforma has the quantity in its own column, so a Scheduled "Airport transfer ×2" drops its suffix. */
+    public function withoutQuantitySuffix(): self
+    {
+        return $this->quantity > 1 ? $this->withDescription(Str::chopEnd($this->description, ' ×'.$this->quantity)) : $this;
     }
 
     public function withTax(DocumentRowTax $tax): self

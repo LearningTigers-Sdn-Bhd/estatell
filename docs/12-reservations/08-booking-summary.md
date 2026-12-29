@@ -42,19 +42,21 @@ It is not a tax invoice. The tax invoice of a stay is the [folio invoice](../13-
 │ 12–15 Oct  Room 104, Deluxe Twin     Lee Mei Ling       2 adults     │
 ├──────────────────────────────────────────────────────────────────────┤
 │ Charges                                                              │
-│ Date       Description                                 Amount (MYR)  │
+│ Date       Description                  Qty  Unit price       Total  │
 │ Room 103, Tan Wei Ming                                               │
-│ 12–14 Oct  Best flexible, 3 nights × 250.00                  750.00  │
-│ 13 Oct     Island hopping trip                               360.00  │
+│ 12–14 Oct  Best flexible                  3      250.00      750.00  │
+│ 13 Oct     Island hopping trip            1      360.00      360.00  │
 │ Room 104, Lee Mei Ling                                               │
-│ 12–14 Oct  Best flexible, 3 nights × 230.00                  690.00  │
-│                                        Service tax 8%        144.00  │
-│                                           Tourism tax         60.00  │
-│                                                 Total      2,004.00  │
+│ 12–14 Oct  Best flexible                  3      230.00      690.00  │
+│                                     Gross (MYR)            1,800.00  │
+│                                     Service tax 8% (MYR)     144.00  │
+│                                     Tourism tax (MYR)         60.00  │
+│                                     Total amount (MYR)     2,004.00  │
+│                                     Payment (MYR)            500.00  │
+│                                     Balance due (MYR)      1,504.00  │
 ├──────────────────────────────────────────────────────────────────────┤
 │ Payments                                                             │
 │   04 Oct  R-1002  Bank transfer                           (500.00)   │
-│                                           Balance due      1,504.00  │
 ├──────────────────────────────────────────────────────────────────────┤
 │ Cancellation policy                                                  │
 │ Free cancellation until 2 days before arrival. After that, one       │
@@ -121,34 +123,48 @@ The rows below go through the shared [line grouper](../02-property/05-printing-s
 - **Rows.** Every charge line of every folio that is not Voided, plus the Scheduled rows. This is the same set the [folio tab](../13-folio/05-folio-page.md) shows, so Total equals the sum of the folios' Projected totals minus their payments.
 - **Left out.** Payment lines, and a line together with its reversal (a pair nets to 0). A transfer is a reversal plus a copy, so a transferred charge shows once.
 - **Grouped by unit**, through the line source (a child takes its parent's), with the room and the primary guest as the group heading. With one group only, the PDF prints them small under its first line instead. Lines with no unit come last under "Other charges". The [Details tab](#settings) switch **Room and guest on lines** turns the grouping off: then the rows are one list by date with a [Room column](../02-property/05-printing-settings.md#room-column) when the reservation has more than one unit.
-- **Room nights.** At the **Standard** detail level (default), the room lines of one unit with the same description and amount collapse into one row, named by the rate plan: "Best flexible, 3 nights × 250.00" with the date range. Inclusions and discounts collapse the same way. At **Detailed**, one row per night. At **Summary**, see [Detail level](#detail-level).
-- **Taxes.** Tax lines are summed per tax under the rows ("Service tax 8%", "Tourism tax"). With **Tax breakdown** off, one "Tax" total.
+- **Room nights.** At the **Standard** detail level (default), the room lines of one unit with the same description and amount collapse into one row, named by the rate plan: "Best flexible" with the date range, Qty 3 and Unit price 250.00. Inclusions and discounts collapse the same way. At **Detailed**, one row per night. At **Summary**, see [Detail level](#detail-level).
+- **Taxes.** Tax lines are summed per tax in the [totals block](#totals-block) ("Service tax 8%", "Tourism tax"). With **Tax breakdown** off, one "Tax" total.
 - **A Cancelled or NoShow unit** shows only when it has posted lines (its fee), with its status after the room name.
-- **Total** is the sum of all charge, discount and tax rows. The currency is in the Amount heading. With no payments, **Balance due** follows Total in the same table.
-- **No charge rows** (for example every unit a no-show under a Free policy): the section prints "No charges" and no Total line.
+- **Total amount** is the sum of all charge, discount and tax rows. It prints in the totals block, with the currency.
+- **No charge rows** (for example every unit a no-show under a Free policy): the section prints "No charges" and no totals block.
+
+### Amount columns
+
+Every printed proforma has the same layout: the PDF, the Excel file, the trip print, the event summary and the guest's copy from the stay link (decided 2026-12-29). Each line prints **Qty**, **Unit price** and **Total**, all before tax, and the [totals block](#totals-block) follows the lines. The folio invoice and the AR invoice keep their own layout.
+
+| Column     | Value                                                                                                                                                                                                       |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Qty        | The nights of a room, the quantity of an add-on, or the guests of a package sold per guest. A package room with children has no single price per guest, so it prints its nights. Empty at the Summary level |
+| Unit price | The line total divided by Qty, rounded to the cent. The line total stays exact: 3,510.19 for 2 prints 1,755.10                                                                                              |
+| Total      | The charge without tax                                                                                                                                                                                      |
+
+Nights of a package sold per guest merge into one row, also when the package price is split unevenly over them.
 
 ### Tax columns
 
-The **Tax columns** switch (Details tab, default off) prints the tax of each charge on its own line and the totals in one block (asked by Tanini, decided 2026-12-29). The PDF, the Excel file and the trip print follow it. A trip follows the switch of the lodge that prints it. An event summary, the folio invoice and the AR invoice never have these columns.
+The **Tax columns** switch (Details tab, default off) only adds the tax of each line (asked by Tanini, decided 2026-12-29). Total gives way to these four columns, and nothing else changes:
 
-| Column          | Value                                                                                                                                                                                                       |
-| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Qty             | The nights of a room, the quantity of an add-on, or the guests of a package sold per guest. A package room with children has no single price per guest, so it prints its nights. Empty at the Summary level |
-| Unit price      | The line total divided by Qty, rounded to the cent. The line total stays exact: 3,510.19 for 2 prints 1,755.10                                                                                              |
-| Total excl. SST | The charge without tax                                                                                                                                                                                      |
-| Tax rate        | "8%", or "10% + 8%" for two taxes. Empty when the line has no percentage tax                                                                                                                                |
-| SST             | The percentage taxes of the line                                                                                                                                                                            |
-| Total incl. SST | The two together                                                                                                                                                                                            |
+| Column          | Value                                                                        |
+| --------------- | ---------------------------------------------------------------------------- |
+| Total excl. SST | The charge without tax                                                       |
+| Tax rate        | "8%", or "10% + 8%" for two taxes. Empty when the line has no percentage tax |
+| SST             | The percentage taxes of the line                                             |
+| Total incl. SST | The two together                                                             |
 
-- **Any tax works.** The headings use the tax's own `code` (SST, VAT). With two or more percentage taxes on the lines they say "tax". With none, only Qty, Unit price and Amount print.
+- A trip follows the switch of the lodge that prints it. An event summary never has the tax columns.
+- **Any tax works.** The headings use the tax's own `code` (SST, VAT). With two or more percentage taxes on the lines they say "tax". With none, the tax columns do not print.
 - **A flat tax**, such as tourism tax, prints only in the totals block.
 - **The rate** is the tax's rate today, because the ledger keeps the amount and not the rate. It prints only when it explains the amount charged, so an old line never shows a wrong rate.
 - **Discounts.** The ledger holds one tax for a charge after its discounts. Each discount row prints its share as a negative tax, and the charge row keeps the rest.
-- **Nights** of a package sold per guest merge into one row, also when the package price is split unevenly over them.
 
-The totals block prints Gross, each tax, Total amount, Payment (paid and billed to a company) and Balance due or Credit, with the amount in words beside it in even lines. The Payments table still lists each payment, without the balance. With **Tax breakdown** on, an enabled tax that applies to a charge but was not charged (tourism tax for a Malaysian guest) prints 0.00. A tax left out for a missing nationality prints its note and no row.
+### Totals block
 
-`DocumentTaxRows` reads the taxes, `DocumentLineTaxes` works out each line, and `DocumentTotals` holds the block (`app/Services/Folio/`).
+It prints Gross, each tax, Total amount, Payment (paid and billed to a company) and Balance due or Credit, with the amount in words beside it in even lines. The Payments table still lists each payment, without the balance. A trip prints one charges table per lodge, then one block that adds them up.
+
+With **Tax breakdown** on, an enabled tax that applies to a charge but was not charged (tourism tax for a Malaysian guest) prints 0.00. A tax left out for a missing nationality prints its note and no row. An event prints only the taxes charged.
+
+`DocumentTaxRows` reads the taxes, `DocumentLineTaxes` works out each line, `DocumentAmountColumns` names the columns and `DocumentTotals` holds the block (`app/Services/Folio/`). They run only `forPrint`, so the reservation page, which reads the same summary for its money, runs no extra query. The guest's copy passes `withNotes: false`: it has no bank accounts and no tax notes.
 
 ### How the rows are built
 
@@ -163,11 +179,11 @@ The totals block prints Gross, each tax, Total amount, Payment (paid and billed 
 - A child line (discount, tax) takes its parent's nightly flag.
 - A facility booking has no unit, so it prints under **Other charges**, before and after it is posted.
 - **Room label** (`DocumentRow::$room`): tonight's room number, else the first night's before arrival, else the room type name (room types have no code). The group heading is "Room 103, Tan Wei Ming".
-- A posted night and Scheduled nights with the same description and price merge into one row, for example one posted and two to come print "Best flexible, 3 nights × 250.00".
+- A posted night and Scheduled nights with the same description and price merge into one row, for example one posted and two to come print "Best flexible" with Qty 3 and Unit price 250.00.
 
 - **Tax waivers**: under the charges, one small note per waived tax of the reservation's units, "Tourism tax paid by Trip.com (ref 1128000012345678)." Only `forPrint` with prices reads them, so the reservation page runs no extra query ([Tax waivers](../06-catalogues/03-taxes.md#tax-waivers)).
 - **Guest nationality missing**: the taxes for foreign guests only are left out of the charges and the Total, and every other tax prints. One small note per tax left out: "Tourism tax not included: guest nationality missing." ([Missing nationality](../06-catalogues/03-taxes.md#missing-nationality)). The PDF, the Excel and the event summary print it.
-- **Trip**: the PDF prints the tax notes of every stay once, under the Trip total.
+- **Trip**: the PDF prints the tax notes of every stay once, under the totals block.
 
 ### Payments
 
@@ -176,14 +192,14 @@ The totals block prints Gross, each tax, Total amount, Payment (paid and billed 
 - The receipt number and the method come from the line's `payments` row.
 - No payments: the section is left out. It never prints "Total payments 0.00".
 - No charge rows and no payments: Balance due is left out too. With payments but no charges (a deposit held on a free no-show), Balance due prints as a Credit, so the refund owed shows.
-- **Balance due** = Total minus payments minus amounts billed to the company. It can be below 0 ("Credit").
+- **Balance due** prints in the totals block. With payments and no charges there is no block, so it closes the Payments table. It is Total minus payments minus amounts billed to the company. It can be below 0 ("Credit").
 - Paid and billed to company match what `ReservationDirectory` computes for the reservations list, and so does the balance once nothing is Scheduled (the list balance counts posted lines only; Balance due also counts the Scheduled rows). The tests compare them, so the list, this document and the summary card cannot drift apart.
 
 ### Footer blocks
 
 - **Cancellation policy**: the `CANCEL` and `NO_SHOW` [room revenue policy](../06-catalogues/06-room-revenue.md#policies) texts in `property_settings.default_locale` (`text_ms` for Malay, else `text_en`; an empty Malay text falls back to English). Left out when the General tab switch is off or both texts are empty.
 - **Payment details** (when its General tab switch is on): the available [bank accounts](../06-catalogues/07-bank-accounts.md), one per line (bank, account name, number, SWIFT when set), then the **Payment notes** text from Settings › Print configuration › General, through the `pdf.partials.payment-details` partial. Left out when both are empty. `BookingSummary::for(..., forPrint: true)` reads the accounts, so the reservation page, which reads the same summary for its money, runs no extra query.
-- **Amount in words** under Balance due, when the switch is on.
+- **Amount in words** beside the totals block, when the switch is on.
 - The property `footer_text` on every page, as on every PDF.
 
 ### Excel layout
@@ -195,15 +211,15 @@ One sheet, named after the reference. It looks like the PDF and still works as a
 | Letterhead | Left: the logo (over its own three rows, at most 96 × 64 px), then the property name, registered name, address, contact and registration lines of the [print settings](../02-property/05-printing-settings.md). Right, in the last column: the title, the reference, "As at {date}, {time}", "Not a tax invoice" and the stamp (CANCELLED, NO-SHOW) when there is one. A strong rule under it |
 | Info strip | One row per cell: the label, then the value. The Bill to lines go one per row under the value                                                                                                                                                                                                                                                                                                 |
 | Rooms      | One table row per unit, as on the PDF, in the first four columns                                                                                                                                                                                                                                                                                                                              |
-| Charges    | Date · Group · Room · Description · Nights · Rate · Amount (bold headings). Group shows only with group headings, Room only when the PDF shows it. "No charges" when there are none                                                                                                                                                                                                           |
-| Totals     | One row per tax with its registration numbers, then **Total {currency}** in bold, then the waived-tax notes                                                                                                                                                                                                                                                                                   |
+| Charges    | Date · Group · Room · Description · Qty · Unit price · Total (bold headings). Group shows only with group headings, Room only when the PDF shows it. "No charges" when there are none                                                                                                                                                                                                         |
+| Totals     | The [totals block](#totals-block): Gross, each tax, **Total amount**, Payment and **Balance due** or **Credit**, each with the currency, in the last column                                                                                                                                                                                                                                   |
 | Payments   | Date · Receipt · Payment · Amount. A payment is negative and a refund positive, as in the ledger, where the PDF prints brackets. With no Group or Room column, Receipt comes after Payment                                                                                                                                                                                                    |
-| Balance    | **Balance due {currency}**, or **Credit {currency}** below zero, in bold, then the amount in words                                                                                                                                                                                                                                                                                            |
+| Balance    | Only with payments and no charges: **Balance due** or **Credit** after the payments. Then the amount in words                                                                                                                                                                                                                                                                                 |
 | Below      | The cancellation policy, the payment details and the footer text, each only when the PDF prints it                                                                                                                                                                                                                                                                                            |
 
 - **Looks like the PDF, logo included** (decided 2026-12-17, after a hotel asked; it replaces the first version, which left out the guest parts). Two things differ on purpose, to keep the columns usable: the info strip is stacked, and the group heading is a Group column.
 - **Formatted like the Lined PDF**, whatever table style the property picked: the tables are outlined with a thin grey border, their headings are bold on light grey, and Total and Balance due have a strong black rule on top. Excel's own grid lines are hidden. The font is Calibri.
-- With [Tax columns](#tax-columns) on, the columns after Description are Qty · Unit price · Total excl. SST · Tax rate · SST · Total incl. SST, and the totals block follows the lines with its amounts in the last column. The balance prints there and not after the payments.
+- With [Tax columns](#tax-columns) on, Total gives way to Total excl. SST, Tax rate, SST and Total incl. SST.
 - Each column is as wide as its longest table text, from 10 to 50 characters; Description is at least 36. A long text (policy, payment details) takes one row per line, so it stays inside the width of the tables.
 - It prints on A4 portrait, one page wide.
 - Dates carry the year ("10–12 Oct 2026"), because a sheet can be read long after.
@@ -219,7 +235,7 @@ One sheet, named after the reference. It looks like the PDF and still works as a
 - **Outcome stamp** under "Not a tax invoice": CANCELLED when the reservation is Cancelled, NO-SHOW when every unit is NoShow. A mixed reservation gets no stamp; each unit shows its own status in Rooms. Either way it prints the fees and payments it holds.
 - **Totals differ from the money strip.** The [money strip](06-reservation-page.md#money-strip) shows **Room total** (room nights only, without tax and add-ons, labelled so). The booking summary Total includes everything that will be charged, and the reservation page [summary card](06-reservation-page.md#summary-card) shows the same Total from `BookingSummary`. This is the wastays lesson: a summary that missed extra charges showed a false credit.
 - **Currency** is the property currency, printed in the Amount headings. The Excel keeps it in the Total and Balance due labels.
-- **A trip prints whole.** A reservation in a [trip](../09-packages/04-cross-property-packages.md#trip-documents) with another live stay or a third-party hotel prints one **Your trip** table in place of Rooms: a part per stay in date order (dates, lodge, reference or confirmation number, "Included in the package price" for a partner stay, then its rooms with guest and pax). **Charges** follows with the taxes and the **Trip total**, then the payments of every lodge and one Balance due. When more than one lodge has charges, each prints its own charges, taxes and Subtotal before the Trip total. A partner stay with only 0.00 lines prints no charges (`TripSummary`, from each stay's own `BookingSummary`). Printed without prices, it leaves out every amount at every lodge.
+- **A trip prints whole.** A reservation in a [trip](../09-packages/04-cross-property-packages.md#trip-documents) with another live stay or a third-party hotel prints one **Your trip** table in place of Rooms: a part per stay in date order (dates, lodge, reference or confirmation number, "Included in the package price" for a partner stay, then its rooms with guest and pax). **Charges** follows, with one table per lodge that has charges, then one [totals block](#totals-block) for the whole trip and the payments of every lodge. A partner stay with only 0.00 lines prints no charges (`TripSummary`, from each stay's own `BookingSummary`). Printed without prices, it leaves out every amount at every lodge.
 
 ## Settings
 
@@ -292,10 +308,10 @@ The grouper reads a `DocumentLineOptions` (unit on lines, nightly breakdown, tax
 | Level             | Charge rows                                                                                                                                           |
 | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Summary           | One row per unit: "Room 103, Deluxe King, 3 nights" with its date range and the sum of its charges and discounts, before tax. "Other charges" one row |
-| Standard, default | Grouped by unit, equal room nights merged ("Room, 3 nights × 250.00"), every other charge its own row                                                 |
+| Standard, default | Grouped by unit, equal room nights merged into one row (Qty 3), every other charge its own row                                                        |
 | Detailed          | Grouped by unit, one row per night                                                                                                                    |
 
-- The taxes print under the rows at every level, per tax or as one "Tax" total by **Tax breakdown**.
+- The taxes print in the totals block at every level, per tax or as one "Tax" total by **Tax breakdown**.
 - Total and Balance due are the same at every level: only the rows change.
 - Built 2026-12-03. The Details tab shows the three levels as radio cards (`DocumentDetailLevel::options()`), like the Title cards. **Room and guest on lines** is disabled at Summary, and its saved value stays.
 - **Summary row text**: the room (when one is assigned) and the room type, then the nights, for example "Room 103, Deluxe King, 3 nights", or "Deluxe King, 3 nights" before a room is assigned. Two units of one type stay apart this way. A unit that is not live keeps its status, for example "Deluxe King (Cancelled)". The nights are the unit's nightly dates; a unit with none (a fee only) prints no nights.

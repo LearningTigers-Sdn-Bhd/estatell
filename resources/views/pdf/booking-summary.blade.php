@@ -17,8 +17,7 @@
     $balanceInWords = $trip !== null ? $trip->balanceInWords : $summary->balanceInWords;
     $credit = $balanceDue !== null && \Brick\Math\BigDecimal::of($balanceDue)->isNegative();
     $balance = $balanceDue === null ? [] : [[$credit ? __('Credit') : __('Balance due'), ltrim($balanceDue, '-')]];
-    // With no payments the balance follows the total in the same table; with payments it closes the Payments table.
-    $closing = $payments === [] ? $balance : [];
+    // The totals block holds the balance. A print with payments and no charges has no block, so the balance closes the Payments table.
     $totals = $trip !== null ? $trip->totals : $summary->totals;
     $charged = $trip !== null ? array_values(array_filter($trip->parts, fn ($part): bool => $part->hasCharges())) : [];
 @endphp
@@ -126,22 +125,12 @@
         @if ($trip !== null && count($charged) > 1)
             @foreach ($charged as $part)
                 <div class="gap-16"><strong>{{ $part->name }}</strong></div>
-                @include('pdf.partials.proforma-charges', ['groups' => $part->lines, 'currency' => $summary->currency, 'totals' => [[__('Subtotal'), $part->lines->total]]])
+                @include('pdf.partials.proforma-charges', ['groups' => $part->lines])
             @endforeach
-            @if ($totals === null)
-                <table class="gap-16">
-                    @foreach ([[__('Trip total'), $trip->total], ...$closing] as [$label, $amount])
-                        <tr class="total sum">
-                            <td class="num">{{ $label }}</td>
-                            <td class="num" style="width: 20%;">{{ $money($amount) }}</td>
-                        </tr>
-                    @endforeach
-                </table>
-            @endif
         @elseif ($charged !== [])
-            @include('pdf.partials.proforma-charges', ['groups' => $charged[0]->lines, 'currency' => $summary->currency, 'totals' => [[__('Trip total'), $trip->total], ...$closing]])
+            @include('pdf.partials.proforma-charges', ['groups' => $charged[0]->lines])
         @elseif ($trip === null && $summary->hasCharges())
-            @include('pdf.partials.proforma-charges', ['groups' => $summary->lines, 'currency' => $summary->currency, 'totals' => [[__('Total'), $summary->lines->total], ...$closing]])
+            @include('pdf.partials.proforma-charges', ['groups' => $summary->lines])
         @else
             <div class="small muted">{{ __('No charges') }}</div>
         @endif

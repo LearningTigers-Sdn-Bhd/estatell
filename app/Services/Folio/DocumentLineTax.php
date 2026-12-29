@@ -6,9 +6,9 @@ use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
 
 /**
- * The tax columns of one printed charge row: how many were sold, the amount before tax, the rate ("8%", "10% + 8%", or
+ * The amount columns of one printed charge row: how many were sold, the amount before tax, the rate ("8%", "10% + 8%", or
  * null when there is none to print) and the percentage taxes of the row. Flat taxes are not in it: they print in the
- * totals only. Amounts are decimal strings. See docs/12-reservations/08-booking-summary.md#tax-columns.
+ * totals only. Amounts are decimal strings. See docs/12-reservations/08-booking-summary.md#amount-columns.
  */
 final readonly class DocumentLineTax
 {

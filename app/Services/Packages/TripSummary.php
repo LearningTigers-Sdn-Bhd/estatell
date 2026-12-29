@@ -29,7 +29,7 @@ class TripSummary
     public function __construct(private BookingSummary $bookingSummary, private AmountInWords $amountInWords) {}
 
     /**
-     * @param  bool  $forPrint  True adds the tax notes of every stay, which the PDF prints under the trip total.
+     * @param  bool  $forPrint  True adds what the PDF prints: the amount columns, the totals block and the tax notes of every stay.
      */
     public function for(Property $property, Reservation $reservation, bool $withPrices = true, bool $forPrint = false): ?TripSummaryDocument
     {
@@ -42,7 +42,7 @@ class TripSummary
         $links = PackageStay::query()->where('package_group_id', $own->package_group_id)->with(['property', 'reservation'])->get();
         $showPrices = $withPrices || $links->every(fn (PackageStay $link): bool => $link->reservation->company_id === null);
         $property->loadMissing(['settings', 'bookingSummarySetting']);
-        $taxColumns = $forPrint && $showPrices && $property->bookingSummarySetting->show_tax_columns;
+        $taxColumns = $property->bookingSummarySetting->show_tax_columns;
         $parts = [];
         $payments = [];
         $taxNotes = [];
@@ -120,7 +120,7 @@ class TripSummary
             balanceInWords: $showPrices && $property->bookingSummarySetting->show_amount_in_words ? $this->amountInWords->for((string) $balance, $property->settings->currency) : null,
             taxNotes: array_values(array_unique($taxNotes)),
             stay: $this->stay($parts),
-            totals: $taxColumns && $charged !== [] ? DocumentTotals::of($charged, (string) $balance) : null,
+            totals: $forPrint && $charged !== [] ? DocumentTotals::of($charged, (string) $balance) : null,
         );
     }
 

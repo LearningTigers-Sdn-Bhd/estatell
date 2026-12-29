@@ -75,7 +75,7 @@ const lineSwitches: DocumentSwitchOption<SwitchKey>[] = [
         key: 'showTaxColumns',
         label: 'Tax columns',
         description:
-            'Shows the quantity, unit price, tax rate and tax on each line, and the totals in a block below. Not on event summaries.',
+            'Adds the tax rate, the tax and the total with tax to each line. Not on event summaries.',
     },
     {
         key: 'showAmountInWords',

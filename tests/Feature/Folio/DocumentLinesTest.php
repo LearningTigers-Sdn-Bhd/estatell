@@ -251,7 +251,7 @@ function taxedRow(TransactionKind $kind, string $key, string $amount, ?string $p
 
 function groupWithTaxColumns(array $rows, bool $taxBreakdown = true, bool $oneRowPerUnit = false): DocumentLineGroups
 {
-    return app(DocumentLines::class)->group($rows, new DocumentLineOptions(oneRowPerUnit: $oneRowPerUnit, taxBreakdown: $taxBreakdown, taxColumns: true));
+    return app(DocumentLines::class)->group($rows, new DocumentLineOptions(oneRowPerUnit: $oneRowPerUnit, taxBreakdown: $taxBreakdown, amountColumns: true, taxColumns: true));
 }
 
 /** @return list<array{0: int|null, 1: string|null, 2: string, 3: string|null, 4: string, 5: string}> */
@@ -268,9 +268,9 @@ test('tax columns name one percentage tax by its code and keep a flat tax to the
     ]);
 
     expect(taxCells($groups))->toBe([[2, '1755.10', '3510.19', '8%', '280.82', '3791.01']])
-        ->and($groups->taxColumns->totalExcluding())->toBe('Total excl. VAT')
-        ->and($groups->taxColumns->tax())->toBe('VAT')
-        ->and($groups->taxColumns->totalIncluding())->toBe('Total incl. VAT')
+        ->and($groups->amountColumns->totalExcluding())->toBe('Total excl. VAT')
+        ->and($groups->amountColumns->tax())->toBe('VAT')
+        ->and($groups->amountColumns->totalIncluding())->toBe('Total incl. VAT')
         ->and($groups->total)->toBe('3801.01');
 });
 
@@ -282,8 +282,8 @@ test('two percentage taxes share the columns under the plain word tax', function
     ]);
 
     expect(taxCells($groups))->toBe([[1, '100.00', '100.00', '7.5% + 8%', '15.50', '115.50']])
-        ->and($groups->taxColumns->tax())->toBe('Tax')
-        ->and($groups->taxColumns->totalIncluding())->toBe('Total incl. tax');
+        ->and($groups->amountColumns->tax())->toBe('Tax')
+        ->and($groups->amountColumns->totalIncluding())->toBe('Total incl. tax');
 });
 
 test('without a percentage tax the tax columns are left out', function () {
@@ -292,8 +292,8 @@ test('without a percentage tax the tax columns are left out', function () {
         taxedRow(TransactionKind::Tax, 'a1', '10.00', 'a', new DocumentRowTax(1, 'TTX', null)),
     ]);
 
-    expect($groups->taxColumns->hasTax)->toBeFalse()
-        ->and($groups->taxColumns->totalExcluding())->toBe('Amount')
+    expect($groups->amountColumns->hasTax)->toBeFalse()
+        ->and($groups->amountColumns->totalExcluding())->toBe('Total')
         ->and(taxCells($groups))->toBe([[1, '100.00', '100.00', null, '0.00', '100.00']]);
 });
 

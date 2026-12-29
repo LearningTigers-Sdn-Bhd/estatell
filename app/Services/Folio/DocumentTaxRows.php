@@ -15,7 +15,7 @@ use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
 
 /**
- * Reads what the tax columns of a proforma need: the property tax of each tax row, the taxes that apply to each charge,
+ * Reads what the amount columns and the totals block of a proforma need: the property tax of each tax row, the taxes that apply to each charge,
  * and the guests of a package sold per guest, who are its quantity. Any tax works, whatever its name. It only reads.
  * See docs/12-reservations/08-booking-summary.md#tax-columns.
  */
