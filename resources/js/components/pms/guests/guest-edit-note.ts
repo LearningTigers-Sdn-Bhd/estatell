@@ -7,13 +7,21 @@ export function guestRenamed(guestName: string, typedName: string): boolean {
     return typed !== '' && typed !== guestName;
 }
 
-/** What saving does to a guest picked from another property: a guest is added at this one. */
+/**
+ * What saving does to a guest picked from another property: a guest is added at this one. `updated` are the other
+ * properties that get the details staff changed, or empty when nothing was changed.
+ */
 export function guestAddText(
     guestName: string,
-    from: string,
     to: string,
+    updated: string[] = [],
 ): string {
-    return `Saving will add ${guestName} from ${from} to ${to}.`;
+    const update =
+        updated.length > 0
+            ? ` and update the details at ${joinNames(updated)}`
+            : '';
+
+    return `Saving will add ${guestName} to ${to}${update}.`;
 }
 
 /**

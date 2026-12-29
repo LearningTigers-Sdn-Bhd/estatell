@@ -8,26 +8,44 @@ import {
 import { FieldDescription } from '@/components/ui/field';
 import { useUpdatedProperties } from '@/hooks/use-updated-properties';
 
-/** Under a guest that staff changed in a form: what saving does, and where. A changed name stands out. */
+/**
+ * Under a guest that staff changed in a form, or picked from another property: what saving does, and where. It is one
+ * message. A changed name stands out and replaces the others, because it may be another person.
+ */
 export function GuestSaveNote({
     guest,
     typedName,
+    adding = false,
+    edited = true,
     canChangeGuest = true,
 }: {
     guest: Pick<App.Data.Guests.GuestOptionData, 'fullName' | 'alsoUpdates'>;
     typedName: string;
+    /** The guest was picked from another property, so saving adds the guest here. */
+    adding?: boolean;
+    /** False for a picked guest that staff did not change. */
+    edited?: boolean;
     /** False where the guest of the row cannot be swapped with Change guest. */
     canChangeGuest?: boolean;
 }) {
     const properties = useUpdatedProperties(guest.alsoUpdates);
-    const text = guestEditText(
-        guest.fullName,
-        typedName,
-        properties,
-        canChangeGuest,
-    );
+    const { property } = usePage().props;
+    const renamed = guestRenamed(guest.fullName, typedName);
+    const text =
+        adding && property && !renamed
+            ? guestAddText(
+                  guest.fullName,
+                  property.name,
+                  edited ? guest.alsoUpdates : [],
+              )
+            : guestEditText(
+                  guest.fullName,
+                  typedName,
+                  properties,
+                  canChangeGuest,
+              );
 
-    if (!guestRenamed(guest.fullName, typedName)) {
+    if (!renamed) {
         return <FieldDescription role="status">{text}</FieldDescription>;
     }
 
@@ -42,26 +60,5 @@ export function GuestSaveNote({
             />
             {text}
         </p>
-    );
-}
-
-/** Under a guest picked from another property: saving adds the guest here. Nothing for a guest of this property. */
-export function GuestAddNote({
-    guestName,
-    from,
-}: {
-    guestName: string;
-    from: string | null;
-}) {
-    const { property } = usePage().props;
-
-    if (from === null || !property) {
-        return null;
-    }
-
-    return (
-        <FieldDescription role="status">
-            {guestAddText(guestName, from, property.name)}
-        </FieldDescription>
     );
 }

@@ -11,10 +11,7 @@ import { GuestAutocompleteField } from '@/components/pms/guests/guest-autocomple
 import { GuestDetailsFields } from '@/components/pms/guests/guest-details-fields';
 import type { GuestDetails } from '@/components/pms/guests/guest-details-fields';
 import { guestRenamed } from '@/components/pms/guests/guest-edit-note';
-import {
-    GuestAddNote,
-    GuestSaveNote,
-} from '@/components/pms/guests/guest-save-note';
+import { GuestSaveNote } from '@/components/pms/guests/guest-save-note';
 import { MyKadScanner } from '@/components/pms/mykad-scanner';
 import { GuestMykadToggle } from '@/components/pms/reservations/guest-mykad-toggle';
 import { isEmptyGuest } from '@/components/pms/reservations/guest-mykad';
@@ -321,18 +318,17 @@ function GuestRow({
                             {parts.linked}
                             {parts.notes}
 
-                            {guest.guest !== null && (
-                                <GuestAddNote
-                                    guestName={guest.guest.fullName}
-                                    from={pickedFrom(guest.guest)}
-                                />
-                            )}
                             {canManageGuests &&
                                 guest.guest !== null &&
-                                guestEdited(guest) && (
+                                (guestEdited(guest) ||
+                                    pickedFrom(guest.guest) !== null) && (
                                     <GuestSaveNote
                                         guest={guest.guest}
                                         typedName={guest.full_name}
+                                        adding={
+                                            pickedFrom(guest.guest) !== null
+                                        }
+                                        edited={guestEdited(guest)}
                                     />
                                 )}
                             <FieldError>{error('update_profile')}</FieldError>

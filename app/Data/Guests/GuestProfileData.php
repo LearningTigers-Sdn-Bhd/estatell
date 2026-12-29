@@ -25,7 +25,7 @@ class GuestProfileData extends Data
         public ?string $blacklistReason,
     ) {}
 
-    public static function fromModel(Guest $guest, bool $withBlacklistReason = true): self
+    public static function fromModel(Guest $guest): self
     {
         return new self(
             nationalityCode: $guest->nationality_code,
@@ -38,7 +38,7 @@ class GuestProfileData extends Data
             state: $guest->state,
             postalCode: $guest->postal_code,
             countryCode: $guest->country_code,
-            blacklistReason: $withBlacklistReason ? $guest->blacklist_reason : null,
+            blacklistReason: $guest->blacklist_reason,
         );
     }
 }

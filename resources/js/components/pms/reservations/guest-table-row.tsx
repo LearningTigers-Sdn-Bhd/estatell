@@ -23,10 +23,7 @@ import { GuestAutocompleteField } from '@/components/pms/guests/guest-autocomple
 import { GuestDetailsFields } from '@/components/pms/guests/guest-details-fields';
 import type { GuestDetails } from '@/components/pms/guests/guest-details-fields';
 import { guestRenamed } from '@/components/pms/guests/guest-edit-note';
-import {
-    GuestAddNote,
-    GuestSaveNote,
-} from '@/components/pms/guests/guest-save-note';
+import { GuestSaveNote } from '@/components/pms/guests/guest-save-note';
 import { StatusBadge } from '@/components/pms/status-badge';
 import {
     emptyGuest,
@@ -955,18 +952,17 @@ export function DraftGuestRow({
                             {parts.linked}
                             {parts.notes}
 
-                            {draft.guest !== null && (
-                                <GuestAddNote
-                                    guestName={draft.guest.fullName}
-                                    from={pickedFrom(draft.guest)}
-                                />
-                            )}
                             {canManageGuests &&
                                 draft.guest !== null &&
-                                guestEdited(draft) && (
+                                (guestEdited(draft) ||
+                                    pickedFrom(draft.guest) !== null) && (
                                     <GuestSaveNote
                                         guest={draft.guest}
                                         typedName={draft.full_name}
+                                        adding={
+                                            pickedFrom(draft.guest) !== null
+                                        }
+                                        edited={guestEdited(draft)}
                                     />
                                 )}
                             <FieldError>{errors.update_profile}</FieldError>

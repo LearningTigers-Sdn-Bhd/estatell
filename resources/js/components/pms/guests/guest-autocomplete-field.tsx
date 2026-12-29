@@ -246,7 +246,12 @@ export function GuestAutocompleteField({
                                             className="h-auto whitespace-normal"
                                         >
                                             Blacklisted at{' '}
-                                            {joinNames(guest.blacklistedAt)}
+                                            {joinNames(
+                                                guest.blacklistedAt.map(
+                                                    (place) =>
+                                                        place.propertyName,
+                                                ),
+                                            )}
                                         </Badge>
                                     )}
                                 </span>
@@ -441,16 +446,16 @@ export function GuestAutocompleteField({
                         </AlertDescription>
                     </Alert>
                 )}
-                {linked.blacklistedAt.length > 0 && (
-                    <Alert variant="destructive">
+                {linked.blacklistedAt.map((place) => (
+                    <Alert key={place.propertyName} variant="destructive">
                         <TriangleAlert aria-hidden />
                         <AlertDescription>
-                            This guest is blacklisted at{' '}
-                            {joinNames(linked.blacklistedAt)}. You can still
-                            book them. Ask that property for the reason.
+                            Blacklisted at {place.propertyName}
+                            {place.reason ? `: "${place.reason}".` : '.'} You
+                            can still book them.
                         </AlertDescription>
                     </Alert>
-                )}
+                ))}
             </div>
         ),
         notes: (

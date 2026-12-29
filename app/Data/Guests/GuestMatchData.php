@@ -16,7 +16,7 @@ class GuestMatchData extends Data
      * @param  list<string>  $reasons  Labels, for example "Same phone".
      * @param  bool  $isStrong  False when the only reason is the name.
      * @param  list<string>  $alsoUpdates  The other properties where an edit of the guest is copied to.
-     * @param  list<string>  $blacklistedAt  The other properties that blacklisted the person. Only staff with `guests.manage` get it.
+     * @param  list<GuestBlacklistData>  $blacklistedAt  The other properties that blacklisted the person, with their reasons. Only staff with `guests.manage` get it.
      */
     public function __construct(
         public int $id,

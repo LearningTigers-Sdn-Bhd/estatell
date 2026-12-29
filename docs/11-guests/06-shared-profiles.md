@@ -26,13 +26,13 @@ guests           + shared_key (uuid, null)
 
 ## What is shared
 
-| Shared                                                              | Stays per property                        |
-| ------------------------------------------------------------------- | ----------------------------------------- |
-| Name, phone, email, nationality, date of birth, gender and language | Notes and tags                            |
-| Address and tax number (`tin`)                                      | VIP mark, blacklist and its reason        |
-| ID document type, number, issuing country and expiry                | ID scans                                  |
-|                                                                     | Marketing consent                         |
-|                                                                     | Reservations, folios and the stay history |
+| Shared                                                              | Stays per property                                                  |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| Name, phone, email, nationality, date of birth, gender and language | Notes and tags                                                      |
+| Address and tax number (`tin`)                                      | VIP mark, blacklist and its reason (shown to the group, not copied) |
+| ID document type, number, issuing country and expiry                | ID scans                                                            |
+|                                                                     | Marketing consent                                                   |
+|                                                                     | Reservations, folios and the stay history                           |
 
 ## Setting
 
@@ -93,14 +93,14 @@ guests           + shared_key (uuid, null)
 
 The match list shows the guests of this property first, then up to 8 guests of the group's other properties under **Other properties**.
 
-| Shown for a guest of another property           | Not shown                                     |
-| ----------------------------------------------- | --------------------------------------------- |
-| Name, phone, email and the property's name      | Stays, notes, tags and the VIP mark           |
-| "Blacklisted at {property}", without the reason | The blacklist reason. Staff ask that property |
+| Shown for a guest of another property                     | Not shown                           |
+| --------------------------------------------------------- | ----------------------------------- |
+| Name, phone, email and the property's name                | Stays, notes, tags and the VIP mark |
+| "Blacklisted at {property}", with the reason after a pick |                                     |
 
-- **The blacklist warning** is in the list and on the picked guest. The booking is still allowed. It also shows for a guest of this property who is linked to a guest that another property blacklisted. Only staff with `guests.manage` get it.
+- **The blacklist warning** is in the list, and on the picked guest with the reason: "Blacklisted at {property}: "{reason}". You can still book them." Staff at every property of the group can read a reason, so write it for them too. The booking is still allowed. It also shows for a guest of this property who is linked to a guest that another property blacklisted. Only staff with `guests.manage` get it.
 - A person who already has a linked guest here is not listed again. A person at several other properties is listed once.
-- Picking fills the form with the profile. The row says "Saving will add {name} from {other property} to {this property}." Nothing is written before the save, and a refused save adds no guest.
+- Picking fills the form with the profile. The row says "Saving will add {name} to {this property}." After a change it says "Saving will add {name} to {this property} and update the details at {others}." A changed name shows only the rename line. Nothing is written before the save, and a refused save adds no guest.
 - On save, `PickGroupGuest` brings the guest here with the rule for trips (`BringGuestToProperty`): the guest already linked here, or a new linked copy with the ID documents and without scans. Changes typed in the form are then saved at every linked property.
 - The server checks the permission, the group and the sharing switch again on save. The event quote takes such a guest too, because a tax can depend on the nationality.
 - `guests.search?group=1` asks for the group (`GroupGuests`). Only the forms above send it. The other guest pickers (POS, folios, room swap, facility bookings, package bookings and Edit event) and the Guests page stay at one property.

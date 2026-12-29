@@ -3202,6 +3202,10 @@ moves: string[],
 };
 }
 namespace Guests {
+export type GuestBlacklistData = {
+propertyName: string,
+reason: string | null,
+};
 export type GuestBulkResultData = {
 changedIds: number[],
 unchangedIds: number[],
@@ -3259,7 +3263,7 @@ reasons: string[],
 isStrong: boolean,
 profile: App.Data.Guests.GuestProfileData,
 alsoUpdates: string[],
-blacklistedAt: string[],
+blacklistedAt: App.Data.Guests.GuestBlacklistData[],
 };
 export type GuestNoteData = {
 id: number,
@@ -3277,7 +3281,7 @@ isBlacklisted: boolean,
 profile: App.Data.Guests.GuestProfileData,
 alsoUpdates: string[],
 propertyName: string | null,
-blacklistedAt: string[],
+blacklistedAt: App.Data.Guests.GuestBlacklistData[],
 };
 export type GuestProfileData = {
 nationalityCode: string | null,

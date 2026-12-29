@@ -2,6 +2,7 @@
 
 namespace App\Services\Guests;
 
+use App\Data\Guests\GuestBlacklistData;
 use App\Models\Guest;
 use App\Models\Property;
 use Illuminate\Database\Eloquent\Builder;
@@ -99,11 +100,10 @@ class LinkedGuests
     }
 
     /**
-     * The names of the other properties that blacklisted the person, seen from `$viewing`. The reason stays at the
-     * property that wrote it. Only properties that share guests with `$viewing` are named. Load `RELATIONS` first for a
-     * list.
+     * The other properties that blacklisted the person, with their reasons, seen from `$viewing`. Only properties that
+     * share guests with `$viewing` are named. Load `RELATIONS` first for a list.
      *
-     * @return list<string>
+     * @return list<GuestBlacklistData>
      */
     public function blacklistedAt(Guest $guest, Property $viewing): array
     {
@@ -115,8 +115,8 @@ class LinkedGuests
                 && $linked->merged_into_id === null
                 && $linked->anonymized_at === null
                 && $this->areShared($viewing, $linked->property))
-            ->map(fn (Guest $linked): string => $linked->property->name)
-            ->sort()
+            ->sortBy(fn (Guest $linked): string => $linked->property->name)
+            ->map(fn (Guest $linked): GuestBlacklistData => new GuestBlacklistData($linked->property->name, $linked->blacklist_reason))
             ->all());
     }
 

@@ -42,9 +42,14 @@ test('a changed name says who is renamed, and how to pick another person where t
     );
 });
 
-test('a guest of another property says that it is added here', () => {
-    expect(guestAddText('Anna Weber', lodges[1], lodges[0])).toBe(
-        'Saving will add Anna Weber from Tanini Kinabatangan to Tanini Sepilok.',
+test('a guest of another property says that it is added here, and where changed details go', () => {
+    expect(guestAddText('Anna Weber', lodges[0])).toBe(
+        'Saving will add Anna Weber to Tanini Sepilok.',
+    );
+    expect(
+        guestAddText('Anna Weber', lodges[0], ['Tanini Danum', lodges[1]]),
+    ).toBe(
+        'Saving will add Anna Weber to Tanini Sepilok and update the details at Tanini Danum and Tanini Kinabatangan.',
     );
 });
 

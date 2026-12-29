@@ -61,22 +61,21 @@ function groupBookingBody(array $setup, array $guest): array
     ];
 }
 
-test('front desk finds a guest of another property after its own, without what stays there', function () {
+test('front desk finds a guest of another property after its own, with the blacklist of that property and without its VIP mark', function () {
     $setup = groupSetup();
     Guest::factory()->for($setup['sepilok'])->create(['full_name' => 'Annabel Zimmer']);
     Guest::factory()->for($setup['kinabatangan'])->create(['full_name' => 'Anna Weber', 'is_vip' => true, 'blacklisted_at' => now(), 'blacklist_reason' => 'Damaged the boat']);
 
-    $response = groupSearch($setup['frontDesk'], $setup['sepilok'])
+    groupSearch($setup['frontDesk'], $setup['sepilok'])
         ->assertJsonCount(2, 'guests')
         ->assertJsonPath('guests.0.fullName', 'Annabel Zimmer')
         ->assertJsonPath('guests.0.propertyName', null)
         ->assertJsonPath('guests.1.fullName', 'Anna Weber')
         ->assertJsonPath('guests.1.propertyName', 'Tanini Kinabatangan')
         ->assertJsonPath('guests.1.alsoUpdates', ['Tanini Kinabatangan'])
-        ->assertJsonPath('guests.1.blacklistedAt', ['Tanini Kinabatangan'])
+        ->assertJsonPath('guests.1.blacklistedAt', [['propertyName' => 'Tanini Kinabatangan', 'reason' => 'Damaged the boat']])
+        ->assertJsonPath('guests.1.isBlacklisted', false)
         ->assertJsonPath('guests.1.isVip', false);
-
-    expect($response->getContent())->not->toContain('Damaged the boat');
 });
 
 test('the search stays at the property without the group flag or without guests.manage', function () {
@@ -132,7 +131,7 @@ test('a linked person is listed once, and their own guest here comes with the bl
         ->assertJsonPath('guests.0.id', $here->id)
         ->assertJsonPath('guests.0.propertyName', null)
         ->assertJsonPath('guests.0.isBlacklisted', false)
-        ->assertJsonPath('guests.0.blacklistedAt', ['Tanini Kinabatangan']);
+        ->assertJsonPath('guests.0.blacklistedAt', [['propertyName' => 'Tanini Kinabatangan', 'reason' => 'Damaged the boat']]);
 
     app(AnonymizeGuest::class)($setup['sepilokOwner'], $here);
 
@@ -148,7 +147,7 @@ test('the duplicate check names the other properties that blacklisted the guest,
     $viewer = User::factory()->for($setup['sepilok'])->withPermissions([PermissionEnum::GuestsView])->create();
     $matches = fn (User $user): TestResponse => $this->actingAs($user)->postJson(route('guests.matches', $setup['sepilok']->code), ['phone' => '+60123456789']);
 
-    $matches($setup['frontDesk'])->assertJsonPath('matches.0.blacklistedAt', ['Tanini Kinabatangan']);
+    $matches($setup['frontDesk'])->assertJsonPath('matches.0.blacklistedAt', [['propertyName' => 'Tanini Kinabatangan', 'reason' => 'No-show']]);
     $matches($viewer)->assertJsonPath('matches.0.blacklistedAt', []);
 });
 
