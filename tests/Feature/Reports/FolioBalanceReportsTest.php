@@ -132,6 +132,23 @@ test('a debit balance is outstanding and a credit balance is a deposit liability
         ->where('rows.data.0.held', '150.00'));
 });
 
+test('the search keeps the folios of a folio or booking number in both reports', function () {
+    [$user, $property] = reportSetup();
+    $owes = balanceFolio($property, folio: ['number' => 'F-3001']);
+    balanceLine($owes, '200.00');
+    balanceLine(balanceFolio($property, folio: ['number' => 'F-3002']), '90.00');
+    $credit = balanceFolio($property, '2026-10-20', '2026-10-22', ['number' => 'F-3003']);
+    balancePayment($credit, '150.00');
+    balancePayment(balanceFolio($property, '2026-10-20', '2026-10-22', ['number' => 'F-3004']), '60.00');
+
+    $this->actingAs($user)->get(balanceUrl($property, 'outstanding-balance', '?search=f-3001'))->assertInertia(fn (Assert $page) => $page
+        ->where('search', 'f-3001')
+        ->where('rows.data', fn ($rows) => collect($rows)->pluck('key')->all() === [$owes->id])
+        ->where('totals.figures.balance', '200.00'));
+    $this->actingAs($user)->get(balanceUrl($property, 'deposit-liability', '?search='.urlencode($credit->reservation->reference)))->assertInertia(fn (Assert $page) => $page
+        ->where('rows.data', fn ($rows) => collect($rows)->pluck('key')->all() === [$credit->id]));
+});
+
 test('payments are negative in outstanding balance and charges plus payments equal the balance', function () {
     [$user, $property] = reportSetup();
     $folio = balanceFolio($property);

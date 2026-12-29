@@ -50,6 +50,7 @@ class FolioLedgerReportController extends Controller
             'maxRangeDays' => $key->maxRangeDays(),
             'code' => $filters->code,
             'codeOptions' => $report->codeOptions($property),
+            'search' => $filters->search ?? '',
             'currency' => CurrencyData::forProperty($property),
         ]);
     }

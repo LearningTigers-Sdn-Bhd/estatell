@@ -19,7 +19,8 @@ use Spatie\LaravelData\Data;
  * `scheduled` keeps the scheduled boats and the units with no boat set, `other` keeps Charter and Own boat, and null keeps all (the
  * Boat Trips board tabs).
  * `boatNotSet` (units with no trip in their direction) is set only for Arrivals and Departures when the property uses boats.
- * `bucket` and `search` (a booking number or guest name) are set only for Daily report › Charges.
+ * `bucket` is set only for Daily report › Charges. `search` (a receipt, invoice, folio or booking number, or a name) is set
+ * only for the reports with `ReportKey::hasSearch()`.
  * `facilityIds` (empty for every facility) and `facilityStatuses` (booking status values, empty for Tentative and
  * Confirmed) are set only for Facility bookings, with `facilityKind` (the open tab: activities or facilities, null for
  * All) and `facilityBookingOwner` (room or non-room reservations, null for both).

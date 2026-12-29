@@ -13,7 +13,7 @@ use Spatie\LaravelData\Data;
  * owner's own date, else the lowest line id of the row. `bucket` is the label of the owner's charge bucket, or an empty
  * text for a line that has none. `date` is the posting date (`Y-m-d`). Money is signed, as in the ledger.
  */
-class DailyChargeRow extends Data implements ReportRow
+class DailyChargeRow extends Data implements ReportRow, SearchableReportRow
 {
     /**
      * @param  array<string, string>  $taxes  The tax amount for each tax code of the property.
@@ -35,6 +35,14 @@ class DailyChargeRow extends Data implements ReportRow
         public BadgeData $status,
         public ?string $staff,
     ) {}
+
+    /**
+     * @return list<string|null>
+     */
+    public function searchTexts(): array
+    {
+        return [$this->booking, $this->guest, $this->folio];
+    }
 
     /**
      * @return array<string, string>

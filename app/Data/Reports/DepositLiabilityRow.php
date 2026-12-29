@@ -12,7 +12,7 @@ use Spatie\LaravelData\Data;
  * keys of `ReportKey::DepositLiability`. `key` is the folio id. `received`, `refunded`, `charged`, `deposit` and `held`
  * are all positive amounts; `held` is the credit (minus the balance) and `deposit` is the security deposit still held.
  */
-class DepositLiabilityRow extends Data implements ReportRow
+class DepositLiabilityRow extends Data implements ReportRow, SearchableReportRow
 {
     public function __construct(
         public int $key,
@@ -28,6 +28,14 @@ class DepositLiabilityRow extends Data implements ReportRow
         public string $deposit,
         public string $held,
     ) {}
+
+    /**
+     * @return list<string|null>
+     */
+    public function searchTexts(): array
+    {
+        return [$this->folio, $this->reservation, $this->payer];
+    }
 
     /**
      * @return array<string, string>

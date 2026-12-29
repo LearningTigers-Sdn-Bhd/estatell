@@ -39,7 +39,8 @@ use LogicException;
  * A report with payment filters (`ReportKey::hasPaymentFilters()`) also takes `staff`, which must be a user of the
  * property, `refunds` (1 for refunds only) and `dates` (`posted` or `received`). Other reports ignore them.
  * A report with charge filters (`ReportKey::hasChargeFilters()`, Daily report › Charges) also takes `bucket` (a
- * `ChargeBucket`) and `search` (at most 100 characters). Other reports ignore them.
+ * `ChargeBucket`). Other reports ignore it.
+ * A report with a search (`ReportKey::hasSearch()`) also takes `search` (at most 100 characters). Other reports ignore it.
  * A report with a foreign filter (`ReportKey::hasForeignFilter()`, the Police report) also takes `foreign` (1 for foreign
  * guests only). Other reports ignore it.
  * A report with a Boat not set filter (`ReportKey::hasBoatNotSetFilter()`, Arrivals and Departures) also takes `no_boat`
@@ -80,10 +81,8 @@ class ReportFiltersRequest extends FormRequest
             ] : []),
             ...($this->reportKey()->hasForeignFilter() ? ['foreign' => ['nullable', 'boolean']] : []),
             ...($this->reportKey()->hasBoatNotSetFilter() ? ['no_boat' => ['nullable', 'boolean']] : []),
-            ...($this->reportKey()->hasChargeFilters() ? [
-                'bucket' => ['nullable', Rule::enum(ChargeBucket::class)],
-                'search' => ['nullable', 'string', 'max:100'],
-            ] : []),
+            ...($this->reportKey()->hasChargeFilters() ? ['bucket' => ['nullable', Rule::enum(ChargeBucket::class)]] : []),
+            ...($this->reportKey()->hasSearch() ? ['search' => ['nullable', 'string', 'max:100']] : []),
             ...($this->reportKey()->hasDirectionFilter() ? [
                 'direction' => ['nullable', Rule::in([...array_column(TransportDirection::cases(), 'value'), 'both'])],
                 'boat_group' => ['nullable', Rule::in(['scheduled', 'other'])],
@@ -273,12 +272,12 @@ class ReportFiltersRequest extends FormRequest
     }
 
     /**
-     * The search text of Daily report › Charges: the trimmed `search` in the URL, cut to 100 characters, or null when
+     * The search text of a report with a search: the trimmed `search` in the URL, cut to 100 characters, or null when
      * it is empty.
      */
     private function search(): ?string
     {
-        if (! $this->reportKey()->hasChargeFilters()) {
+        if (! $this->reportKey()->hasSearch()) {
             return null;
         }
 

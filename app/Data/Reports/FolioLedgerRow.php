@@ -10,7 +10,7 @@ use Spatie\LaravelData\Data;
  * One row of the Folio ledger report: one folio line of any kind. The property names are the column keys of
  * `ReportKey::FolioLedger`. `key` is the folio line id. `amount` is signed, as in the ledger.
  */
-class FolioLedgerRow extends Data implements ReportRow
+class FolioLedgerRow extends Data implements ReportRow, SearchableReportRow
 {
     public function __construct(
         public int $key,
@@ -25,6 +25,14 @@ class FolioLedgerRow extends Data implements ReportRow
         public ?string $staff,
         public string $amount,
     ) {}
+
+    /**
+     * @return list<string|null>
+     */
+    public function searchTexts(): array
+    {
+        return [$this->folio, $this->reservation, $this->guest];
+    }
 
     /**
      * @return array<string, string>

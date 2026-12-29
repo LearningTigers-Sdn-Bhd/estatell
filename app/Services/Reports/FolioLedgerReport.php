@@ -19,13 +19,15 @@ use Illuminate\Database\Eloquent\Builder;
  */
 class FolioLedgerReport implements HasTotals, Report
 {
+    public function __construct(private ReportSearch $search) {}
+
     /**
      * @param  list<int|string>|null  $rowKeys
      * @return list<FolioLedgerRow>
      */
     public function rows(Property $property, ReportFilters $filters, ?array $rowKeys = null): array
     {
-        return array_values(FolioLine::query()
+        return $this->search->filter(array_values(FolioLine::query()
             ->join('folios', 'folios.id', '=', 'folio_lines.folio_id')
             ->where('folios.property_id', $property->id)
             ->whereBetween('folio_lines.posting_date', [$filters->from, $filters->to])
@@ -40,7 +42,7 @@ class FolioLedgerReport implements HasTotals, Report
             ->orderBy('folio_lines.id')
             ->get()
             ->map(fn (FolioLine $line): FolioLedgerRow => FolioLedgerRow::fromModel($line))
-            ->all());
+            ->all()), $filters->search);
     }
 
     /**
