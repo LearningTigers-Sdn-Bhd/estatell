@@ -54,6 +54,7 @@ Rules:
 | Country or nationality          | `CountrySelect` (flags from `CountryFlag`; `showFlags={false}` for other code lists) |
 
 - No native `<select>`.
+- `SearchableSelect` takes the same options as `EnumSelect` (groups, disabled, a second line). An option with an empty value is not listed: its label is the placeholder ("None") and the clear button picks it. A field that must keep a value sets `clearable={false}`. Clicking a picked value selects its text, so typing replaces it.
 - `EnumSelect multiple` trigger summary: 0 selected shows the placeholder, 1–2 show the labels, 3 or more show "first label +N".
 - `MultiCombobox`: chips, ⌫ removes the last chip, collapse to "+N more", optional "Create …" item.
 

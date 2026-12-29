@@ -108,10 +108,11 @@ The reservation page's **Transport** tab (`reservations.transport`, `transportat
 
 ## Booking form
 
-The staff booking form (New booking and Walk-in), the company portal and Add unit. Both forms pick the legs in two panels, **In** and **Out**, each with Boat then Transfer so the rows line up. One component (`TransportLegsField` and `transport-legs.ts`, in `components/pms/reservations/`) serves both forms.
+The staff booking form (New booking and Walk-in), the company portal and Add unit. Both forms pick the legs in two panels, **In** and **Out**, each with Boat then Transfer so the rows line up. One component (`TransportLegsField` and `transport-legs.ts`, in `components/pms/reservations/`) serves both forms. On the staff form the block is the **Transport** section of the **Rooms & guests** tab, under Guests (moved from Stay on 2026-12-29 after Tanini feedback).
 
 ```
-Arrival [12 Oct 2026] [14:00]      3 nights      Departure [15 Oct 2026] [12:00]
+Transport
+How the guests get in and out. It applies to every room.
 
 In · Arrival Mon 12 Oct                  Out · Departure Thu 15 Oct
 ┌──────────────────────────────────────┐ ┌──────────────────────────────────────┐
@@ -127,7 +128,8 @@ In · Arrival Mon 12 Oct                  Out · Departure Thu 15 Oct
 - Each panel is a bordered, muted box with one row per leg. The row's icon and name sit on the left; the pick and its details sit on the right. On a phone the name goes above the pick.
 - The heading names the stay date the direction belongs to (Arrival or Departure). The portal has no dates (`stayDates` left out), so it shows only In and Out.
 - Both panels show Boat then Transfer. Saving still sets the legs in travel order (In: road then boat; Out: boat then road). A mode the property does not use has no row. On a phone the panels stack, In first.
-- Seats are counted for the form's dates. A scheduled boat fills and locks the Stay time. Pick-up starts at the arrival time less the route's drive (In) or the departure time (Out). A Private transfer with several rooms says it is charged per room.
+- Seats are counted for the form's dates. A scheduled boat fills and locks the Stay time. On the staff form a line under the pick says so ("Sets the arrival time to 09:45."), because the Stay row is far above. Pick-up starts at the arrival time less the route's drive (In) or the departure time (Out). A Private transfer with several rooms says it is charged per room.
+- On the staff form Transfer is type-to-search (`searchable`). The portal keeps a plain select.
 - A charter shows **Route** when the property has more than one boat route, with the route's charter price under it. With one boat route the price shows under the Boat select. Without a picked route the server takes the one that serves the direction, else refuses with "Pick an available route."
 - On the staff form a charter or own boat takes the Stay row time (In: arrival, Out: departure), so it has no Time field of its own.
 - Day use hides the block: it takes no boat legs, and road legs are refused there too.

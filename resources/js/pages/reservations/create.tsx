@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { EnumSelect } from '@/components/pms/enum-select';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import type { EnumOption } from '@/components/pms/enum-select';
 import { sourceSelectOptions } from '@/components/pms/reservations/booking-source-options';
 import { FormActions } from '@/components/pms/form-actions';
@@ -787,6 +788,12 @@ export default function ReservationCreate({
             data.lines.some(
                 (_, i) => errors[`lines.${i}.restriction_override_reason`],
             ));
+
+    /** Day use and past stays take no legs. */
+    const showsTransport =
+        !isDayUse &&
+        !isPastStay &&
+        (hasBoats || transportRoutes.some((route) => route.mode === 'road'));
 
     const tabErrors = errorTabs(errors);
     const addOnCount = data.lines.reduce(
@@ -1595,39 +1602,6 @@ export default function ReservationCreate({
                                             </FieldError>
                                         </Field>
                                     )}
-                                    {!isDayUse &&
-                                        !isPastStay &&
-                                        (hasBoats ||
-                                            transportRoutes.some(
-                                                (route) =>
-                                                    route.mode === 'road',
-                                            )) && (
-                                            <TransportLegsField
-                                                id="booking-legs"
-                                                legs={data.legs}
-                                                onChange={setLegs}
-                                                allowsParts
-                                                hasBoats={hasBoats}
-                                                departures={boatDepartures}
-                                                routes={transportRoutes}
-                                                currency={currency}
-                                                stayTimes={{
-                                                    in: data.arrival_time,
-                                                    out: data.departure_time,
-                                                }}
-                                                stayDates={{
-                                                    in: data.arrival_date,
-                                                    out: data.departure_date,
-                                                }}
-                                                seats={{
-                                                    in: boatInSeats,
-                                                    out: boatOutSeats,
-                                                }}
-                                                bookingSeats={party}
-                                                rooms={units}
-                                                errors={errors}
-                                            />
-                                        )}
                                     <div
                                         className={cn(
                                             'grid gap-4 sm:grid-cols-2',
@@ -1645,7 +1619,7 @@ export default function ReservationCreate({
                                             <FieldLabel htmlFor="booking-source">
                                                 Source
                                             </FieldLabel>
-                                            <EnumSelect
+                                            <SearchableSelect
                                                 id="booking-source"
                                                 options={sourceSelectOptions(
                                                     sources,
@@ -1658,9 +1632,10 @@ export default function ReservationCreate({
                                                     )
                                                 }
                                                 disabled={sources.length === 1}
-                                                aria-invalid={
+                                                invalid={
                                                     !!errors.booking_source_id
                                                 }
+                                                clearable={false}
                                             />
                                             <FieldError>
                                                 {errors.booking_source_id}
@@ -2246,6 +2221,40 @@ export default function ReservationCreate({
                                             }
                                         />
                                     </Section>
+
+                                    {showsTransport && (
+                                        <Section
+                                            title="Transport"
+                                            description="How the guests get in and out. It applies to every room."
+                                        >
+                                            <TransportLegsField
+                                                id="booking-legs"
+                                                legs={data.legs}
+                                                onChange={setLegs}
+                                                allowsParts
+                                                hasBoats={hasBoats}
+                                                departures={boatDepartures}
+                                                routes={transportRoutes}
+                                                currency={currency}
+                                                stayTimes={{
+                                                    in: data.arrival_time,
+                                                    out: data.departure_time,
+                                                }}
+                                                stayDates={{
+                                                    in: data.arrival_date,
+                                                    out: data.departure_date,
+                                                }}
+                                                seats={{
+                                                    in: boatInSeats,
+                                                    out: boatOutSeats,
+                                                }}
+                                                bookingSeats={party}
+                                                rooms={units}
+                                                searchable
+                                                errors={errors}
+                                            />
+                                        </Section>
+                                    )}
                                 </TabsContent>
 
                                 {!isDayUse && (
@@ -2493,7 +2502,7 @@ export default function ReservationCreate({
                     </div>
                 </div>
 
-                <FormActions fixed>
+                <FormActions fixed stacked>
                     <Link
                         href={back.href}
                         className={buttonVariants({ variant: 'outline' })}

@@ -7,6 +7,7 @@ import { CompanySelect } from '@/components/pms/company-select';
 import { CountrySelect } from '@/components/pms/country-select';
 import { DatePicker } from '@/components/pms/date-picker';
 import { EnumSelect } from '@/components/pms/enum-select';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import type { EnumOption } from '@/components/pms/enum-select';
 import { FormActions } from '@/components/pms/form-actions';
 import { FormSection } from '@/components/pms/form-section';
@@ -248,11 +249,11 @@ function RoomPartyField({
                     >
                         Room type at {lodge.name}
                     </FieldLabel>
-                    <EnumSelect
+                    <SearchableSelect
                         id={`package-room-${position}-type-${lodge.position}`}
                         className="w-56"
                         options={lodge.options}
-                        allLabel="As in the itinerary"
+                        placeholder="As in the itinerary"
                         value={room.room_types[String(lodge.position)] ?? ''}
                         onValueChange={(value) =>
                             onChange({
@@ -750,7 +751,7 @@ export default function PackageBooking({
                                         <FieldLabel htmlFor="package-plan">
                                             Start from
                                         </FieldLabel>
-                                        <EnumSelect
+                                        <SearchableSelect
                                             id="package-plan"
                                             name="rate_plan_id"
                                             options={[
@@ -812,7 +813,7 @@ export default function PackageBooking({
                                         <FieldLabel htmlFor="package-source">
                                             Source
                                         </FieldLabel>
-                                        <EnumSelect
+                                        <SearchableSelect
                                             id="package-source"
                                             name="booking_source_id"
                                             options={sources.map((source) => ({
@@ -826,6 +827,7 @@ export default function PackageBooking({
                                                     value,
                                                 )
                                             }
+                                            clearable={false}
                                         />
                                         <FieldError>
                                             {errors.booking_source_id}
@@ -1524,7 +1526,7 @@ export default function PackageBooking({
                     </div>
                 </div>
 
-                <FormActions fixed>
+                <FormActions fixed stacked>
                     <Link
                         href={index()}
                         className={buttonVariants({ variant: 'outline' })}
