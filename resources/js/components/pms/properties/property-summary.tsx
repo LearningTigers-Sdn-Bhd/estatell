@@ -4,6 +4,7 @@ import {
     CalendarPlus,
     CircleDot,
     ClipboardList,
+    FileText,
     Handshake,
     Hash,
     Mail,
@@ -13,6 +14,7 @@ import {
 import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { DateText } from '@/components/pms/date-text';
+import { EditDocumentPrefix } from '@/components/pms/properties/edit-document-prefix';
 import { StatusBadge } from '@/components/pms/status-badge';
 import { Separator } from '@/components/ui/separator';
 
@@ -44,9 +46,11 @@ function SummaryRow({
 export function PropertySummary({
     property,
     showPartner = false,
+    canEditDocumentPrefix = false,
 }: {
     property: Property;
     showPartner?: boolean;
+    canEditDocumentPrefix?: boolean;
 }) {
     return (
         <div className="flex flex-col gap-4">
@@ -60,6 +64,14 @@ export function PropertySummary({
             <dl className="flex flex-col gap-2">
                 <SummaryRow icon={Hash} label="Code">
                     <span className="tabular-nums">{property.code}</span>
+                </SummaryRow>
+                <SummaryRow icon={FileText} label="Document prefix">
+                    <span className="inline-flex items-center gap-1 tabular-nums">
+                        {property.documentPrefix ?? '—'}
+                        {canEditDocumentPrefix && (
+                            <EditDocumentPrefix property={property} />
+                        )}
+                    </span>
                 </SummaryRow>
                 <SummaryRow icon={User} label="Owner">
                     {property.ownerName ?? (

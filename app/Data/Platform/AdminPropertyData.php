@@ -12,6 +12,7 @@ class AdminPropertyData extends Data
 {
     public function __construct(
         public string $code,
+        public ?string $documentPrefix,
         public string $name,
         public BadgeData $status,
         public ?string $type,
@@ -43,6 +44,7 @@ class AdminPropertyData extends Data
     {
         return new self(
             code: $property->code,
+            documentPrefix: $property->document_prefix,
             name: $property->name,
             status: BadgeData::fromStatus($property->status),
             type: $property->type?->label(),

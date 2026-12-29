@@ -40,8 +40,9 @@ property_licences  id, property_id, issuer, number, expires_on (nullable), show_
 
 ## Document prefix
 
-- `document_prefix` starts every document reference of the property (for example `GRH-26500042`). It is built from the name when the property is created and does not change when the name changes.
-- Every prefix is kept in `property_document_prefix_histories`, so a retired prefix is never reused.
+- `document_prefix` starts every document reference of the property (for example `GRH-26500042`). It is built from the name when the property is created and does not change when the name changes. A built prefix has at least 3 characters.
+- An Estatell admin can change it on request, to 2 to 6 letters or numbers. See [Admin properties](../01-platform/05-admin-properties.md#document-prefix).
+- Every prefix is kept in `property_document_prefix_histories`, so a retired prefix is never given to another property.
 - Details: [Business dates](../20-night-audit/01-business-dates.md#document-references).
 
 ## Enums
