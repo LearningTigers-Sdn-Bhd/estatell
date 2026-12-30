@@ -12,6 +12,7 @@ import { GuestFlags } from '@/components/pms/guests/guest-flags';
 import { GuestBulkActions } from '@/components/pms/guests/guest-bulk-actions';
 import { GuestRowActions } from '@/components/pms/guests/guest-row-actions';
 import type { GuestRowPermissions } from '@/components/pms/guests/guest-row-actions';
+import { LinkedPropertiesCard } from '@/components/pms/guests/linked-properties-card';
 import { MoneyText } from '@/components/pms/money-text';
 import { PageHeader } from '@/components/pms/page-header';
 import { ReportLayoutSheet } from '@/components/pms/reports/report-layout-sheet';
@@ -91,6 +92,9 @@ function guestColumns(currency: Currency) {
                         isReturning={info.row.original.stays >= 2}
                         isAnonymized={info.row.original.isAnonymized}
                         isBlacklisted={info.row.original.isBlacklisted}
+                    />
+                    <LinkedPropertiesCard
+                        properties={info.row.original.linkedProperties}
                     />
                 </span>
             ),
