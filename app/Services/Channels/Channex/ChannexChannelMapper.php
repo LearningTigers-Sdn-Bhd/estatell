@@ -8,9 +8,17 @@ namespace App\Services\Channels\Channex;
 class ChannexChannelMapper
 {
     /**
+     * The params that make Channex email the property for each booking. We never turn it on: estatell sends its own
+     * booking emails, so the Connect form leaves these out and every payload sends them off.
+     *
+     * @var list<string>
+     */
+    public const BOOKING_EMAIL_PARAMS = ['send_email_notifications', 'email'];
+
+    /**
      * The connection settings Channex takes: one value per visible adapter param. Hidden params are Channex's own, a
      * param a rule hides is dropped, a value left empty falls back to the adapter default, and a select keeps only
-     * one of its options.
+     * one of its options. Booking emails are always off.
      *
      * @param  array<string, mixed>  $adapter
      * @param  array<string, mixed>  $input
@@ -26,7 +34,7 @@ class ChannexChannelMapper
                 continue;
             }
 
-            $value = $this->value($param, $input[$name] ?? null);
+            $value = $name === 'send_email_notifications' ? false : $this->value($param, $input[$name] ?? null);
 
             if ($value !== null) {
                 $values[$name] = $value;
@@ -48,7 +56,8 @@ class ChannexChannelMapper
     }
 
     /**
-     * The body of `POST /channels`. The channel starts disabled with no rate mapping.
+     * The body of `POST /channels`, and of `PUT /channels/{id}` with `rate_plans` added. The channel starts disabled
+     * with no rate mapping. Booking emails are sent off, so a connection that had them on stops at its next update.
      *
      * @param  array<string, mixed>  $settings
      * @return array<string, mixed>
@@ -60,8 +69,23 @@ class ChannexChannelMapper
             'group_id' => $groupId,
             'title' => $title,
             'properties' => [$externalPropertyId],
-            'settings' => $settings,
+            'settings' => $this->withoutBookingEmails($settings),
         ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $settings
+     * @return array<string, mixed>
+     */
+    private function withoutBookingEmails(array $settings): array
+    {
+        if (! array_key_exists('send_email_notifications', $settings)) {
+            return $settings;
+        }
+
+        unset($settings['email']);
+
+        return [...$settings, 'send_email_notifications' => false];
     }
 
     /**

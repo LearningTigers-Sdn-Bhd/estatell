@@ -130,8 +130,8 @@ When staff change a room type, a rate plan or the room types a plan sells, the c
 │ Hotel ID           [ e.g. 5868189                      ]                  │ Property ID   —  (not given)     │
 │                    Find it at the top of the Booking.com extranet,        │ Username      seripagi.bdc       │
 │                    next to the property name.                             │ Password      On file [Reveal]   │
-│ Send emails        [  ○──] Off                                            │ Status        Pending            │
-│ Property email     [ e.g. reservations@seripagi.my     ]  (when on)       │ ──────────────────────────────── │
+│                                                                           │ Status        Pending            │
+│                                                                           │ ──────────────────────────────── │
 │                                                                           │ Market manager                   │
 │ Before testing: sign in to the Booking.com extranet with the login in     │ Aina Rahman · +60 12-345 6789    │
 │ the rail, and choose Channex as the connectivity provider.                │ ──────────────────────────────── │
@@ -155,15 +155,16 @@ When staff change a room type, a rate plan or the room types a plan sells, the c
 
 `GET /channels/adapter?code={channex_code}` returns `params`. The form draws one input per param:
 
-| Param type | Input                                                                |
-| ---------- | -------------------------------------------------------------------- |
-| `string`   | Text input with an `e.g.` placeholder                                |
-| `boolean`  | Switch                                                               |
-| `select`   | Select, Channex default preselected                                  |
-| `password` | Password input                                                       |
-| `hidden`   | Not shown                                                            |
-| `rules`    | Show or hide, for example Property email only when Send emails is on |
+| Param type | Input                                            |
+| ---------- | ------------------------------------------------ |
+| `string`   | Text input with an `e.g.` placeholder            |
+| `boolean`  | Switch                                           |
+| `select`   | Select, Channex default preselected              |
+| `password` | Password input                                   |
+| `hidden`   | Not shown                                        |
+| `rules`    | Show or hide one input while another has a value |
 
+- Send booking emails (`send_email_notifications`) and Property email (`email`) are never shown, and booking emails are always sent off. estatell sends its own booking emails to staff (decided 2026-12-30). See [mappings](02-mappings-and-capability.md).
 - `ChannelFieldCopy` holds our label, hint and placeholder per channel code and param. Channex's title is the fallback.
 - Recommended defaults for Agoda tax and for Hostelworld and Expedia booking amount are set from the [staging checks](06-staging-verification.md#open-checks), because they decide the folio amount.
 
