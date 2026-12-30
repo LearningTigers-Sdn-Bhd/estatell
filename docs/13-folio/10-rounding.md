@@ -1,0 +1,49 @@
+# Rounding
+
+## Purpose
+
+Clear the last few sen of a folio without a payment or a discount.
+
+A price before tax and its tax are each rounded to the sen, so some totals cannot be reached. Example: 3,510.18 with 8% tax is 3,790.99, and 3,510.19 is 3,791.01. No price gives 3,791.00. A rounding of -0.01 does.
+
+## Rules
+
+- **One line, no tax.** The line is an Adjustment with the system **Rounding** code (`rounding`), a signed amount and no parent. A negative amount lowers the balance. Tax never changes.
+- **At most 0.05, up or down** (`FolioRounding::LIMIT`). A larger amount is a [discount](04-folio-discounts.md) or a correction.
+- **One rounding per folio.** Remove it to post another.
+- **Any Open folio**, also before its charges are posted. A price that changes later does not change the rounding.
+- **Own code**, so finance sees it apart from other adjustments. Daily report counts it in Adjustments. Commission leaves it out, because it has no charge above it.
+- **Accounting first.** A property that sends daily journals must map the code to an account first (`MissingAccount`). An unmapped code would stop the whole [daily journal](../26-accounting/01-daily-journal.md).
+- POS cash rounding is separate: it sits on the POS payment and uses the outlet's own code.
+
+## `PostRounding`
+
+`(User $actor, Folio $folio, string $amount): PostingResult`.
+
+| Check, in order                                                 | Refusal                                          |
+| --------------------------------------------------------------- | ------------------------------------------------ |
+| A business date exists                                          | `no_business_date`                               |
+| The folio is Open                                               | `folio_not_open`, `folio_settled_to_city_ledger` |
+| The amount is from -0.05 to 0.05, not 0, with two decimals      | `rounding_amount_invalid`                        |
+| The folio has no rounding, or it was removed                    | `rounding_exists`                                |
+| The code has an account, when the property sends daily journals | `rounding_not_mapped`                            |
+
+- The folio row is locked first, so a second click is refused. The key is `rounding:{folio_id}:{n}`, where `n` counts the folio's roundings.
+- The line uses the business date. It logs `folio.rounding_posted`.
+
+## `RemoveRounding`
+
+`(User $actor, FolioLine $roundingLine): PostingResult`. It reverses the line and logs `folio.rounding_removed`.
+
+| Check, in order                     | Refusal                                          |
+| ----------------------------------- | ------------------------------------------------ |
+| A business date exists              | `no_business_date`                               |
+| The line is a rounding, no reversal | `not_a_rounding`                                 |
+| The line was not removed already    | `already_reversed`                               |
+| The folio is Open                   | `folio_not_open`, `folio_settled_to_city_ledger` |
+
+Both Actions end with `CloseSettledUnitFolio`, like every other posting.
+
+## Build status
+
+Built: the code, the two Actions, `FolioRounding` and `MissingAccount`. Next: the Folio tab, the printed documents and the e-invoice.
