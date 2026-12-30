@@ -1,6 +1,6 @@
 import { Combobox as ComboboxPrimitive } from '@base-ui/react/combobox';
 import { CheckIcon } from 'lucide-react';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { GuestContactLines } from '@/components/pms/guest-contact-lines';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -14,6 +14,8 @@ import {
     GUEST_SEARCH_MIN_LENGTH,
     useGuestSearch,
 } from '@/hooks/use-guest-search';
+import { joinNames } from '@/lib/join-names';
+import { cn } from '@/lib/utils';
 
 type Guest = App.Data.Guests.GuestOptionData;
 
@@ -29,11 +31,24 @@ function GuestItem({ guest }: { guest: Guest }) {
             className="relative flex w-full cursor-default items-center gap-2 rounded-md py-1 pr-8 pl-1.5 text-sm outline-hidden select-none data-highlighted:bg-muted data-disabled:pointer-events-none data-disabled:opacity-50"
         >
             <span className="flex min-w-0 flex-1 flex-col">
-                <span className="flex items-center gap-2 truncate">
+                <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                     {guest.fullName}
                     {guest.isVip && <Badge>VIP</Badge>}
                     {guest.isBlacklisted && (
                         <Badge variant="destructive">Blacklisted</Badge>
+                    )}
+                    {guest.blacklistedAt.length > 0 && (
+                        <Badge
+                            variant="destructive"
+                            className="h-auto whitespace-normal"
+                        >
+                            Blacklisted at{' '}
+                            {joinNames(
+                                guest.blacklistedAt.map(
+                                    (place) => place.propertyName,
+                                ),
+                            )}
+                        </Badge>
                     )}
                 </span>
                 <GuestContactLines guest={guest} />
@@ -49,6 +64,8 @@ function GuestItem({ guest }: { guest: Guest }) {
  * Pick one existing guest. The server searches name, email and phone and sends the first few matches, so the list
  * is never filtered in the browser. The request waits for a pause in typing, and a slow answer to an older request
  * never replaces a newer one. `suggestions` show before anything is typed, and come first in the results.
+ * `includeGroup` adds the guests of the group's other properties under their own heading, for staff who may add guests.
+ * Only a form that can save such a guest may use it.
  */
 export function GuestPicker({
     id,
@@ -56,15 +73,17 @@ export function GuestPicker({
     onChange,
     invalid,
     suggestions = [],
+    includeGroup = false,
 }: {
     id?: string;
     value: Guest | null;
     onChange: (guest: Guest | null) => void;
     invalid?: boolean;
     suggestions?: Guest[];
+    includeGroup?: boolean;
 }) {
     const [query, setQuery] = useState('');
-    const { results, searching } = useGuestSearch(query);
+    const { results, searching } = useGuestSearch(query, includeGroup);
     const text = query.trim();
 
     const isSuggested = (guest: Guest) =>
@@ -80,6 +99,7 @@ export function GuestPicker({
         value && !found.some((guest) => guest.id === value.id)
             ? [...found, value]
             : found;
+    const firstElsewhere = items.find((guest) => guest.propertyName !== null);
 
     return (
         <Combobox
@@ -115,7 +135,21 @@ export function GuestPicker({
                 </ComboboxEmpty>
                 <ComboboxList>
                     {(guest: Guest) => (
-                        <GuestItem key={guest.id} guest={guest} />
+                        <Fragment key={guest.id}>
+                            {guest.id === firstElsewhere?.id && (
+                                <div
+                                    aria-hidden
+                                    className={cn(
+                                        'px-1.5 py-1.5 text-xs font-medium text-muted-foreground',
+                                        guest.id !== items[0].id &&
+                                            'mt-1 border-t pt-2',
+                                    )}
+                                >
+                                    Other properties
+                                </div>
+                            )}
+                            <GuestItem guest={guest} />
+                        </Fragment>
                     )}
                 </ComboboxList>
             </ComboboxContent>

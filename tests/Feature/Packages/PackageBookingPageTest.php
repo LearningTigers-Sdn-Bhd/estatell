@@ -4,10 +4,12 @@ use App\Actions\Packages\CreatePackageBooking;
 use App\Enums\AgeBandPricing;
 use App\Enums\BookingSourceType;
 use App\Enums\CompanyAccess;
+use App\Enums\PermissionEnum;
 use App\Enums\ReservationStatus;
 use App\Enums\SellUnit;
 use App\Models\Bed;
 use App\Models\Company;
+use App\Models\Guest;
 use App\Models\PackagePrice;
 use App\Models\PackageStay;
 use App\Models\PropertyAgeGroup;
@@ -99,6 +101,50 @@ test('saving books the package and opens the selling reservation', function () {
         ->and($seller->booker->full_name)->toBe('Tom Baker')
         ->and($seller->packageExternalLegs()->sole()->hotel_name)->toBe('Hotel Sixty3');
 });
+
+test('a trip can be booked for a guest of another lodge, who is linked here and used again there', function () {
+    $setup = packageBookingSetup();
+    $ben = Guest::factory()->for($setup['sepilok'])->create(['full_name' => 'Ben Low', 'city' => 'Sandakan']);
+
+    $this->actingAs($setup['manager'])
+        ->post(route('reservations.package.store', $setup['kinabatangan']->code), packagePageBody($setup, ['guest_id' => $ben->id, 'booker' => []]))
+        ->assertSessionHasNoErrors();
+
+    $here = Reservation::query()->where('property_id', $setup['kinabatangan']->id)->sole()->booker;
+    $there = Reservation::query()->where('property_id', $setup['sepilok']->id)->sole()->booker;
+
+    expect($here->id)->not->toBe($ben->id)
+        ->and($here->property_id)->toBe($setup['kinabatangan']->id)
+        ->and($here->city)->toBe('Sandakan')
+        ->and($here->shared_key)->not->toBeNull()->toBe($ben->refresh()->shared_key)
+        ->and($there->id)->toBe($ben->id)
+        ->and(Guest::query()->where('full_name', 'Ben Low')->count())->toBe(2);
+});
+
+test('a trip refuses a guest of another lodge that staff may not pick, writing nothing', function (Closure $guest) {
+    $setup = packageBookingSetup();
+    $picked = $guest($setup);
+    $guests = Guest::query()->count();
+
+    $this->actingAs($setup['manager'])
+        ->post(route('reservations.package.store', $setup['kinabatangan']->code), packagePageBody($setup, ['guest_id' => $picked->id, 'booker' => []]))
+        ->assertSessionHasErrors('guest_id');
+
+    expect(Reservation::query()->count())->toBe(0)
+        ->and(Guest::query()->count())->toBe($guests);
+})->with([
+    'outside the group' => [fn (array $setup): Guest => Guest::factory()->create()],
+    'sharing is off' => [function (array $setup): Guest {
+        $setup['kinabatangan']->group->update(['share_guest_profiles' => false]);
+
+        return Guest::factory()->for($setup['sepilok'])->create();
+    }],
+    'no guests.manage' => [function (array $setup): Guest {
+        $setup['manager']->roles->each->revokePermissionTo(PermissionEnum::GuestsManage->value);
+
+        return Guest::factory()->for($setup['sepilok'])->create();
+    }],
+]);
 
 test('a lodge the user cannot book at shows the error on that stay', function () {
     $setup = packageBookingSetup();

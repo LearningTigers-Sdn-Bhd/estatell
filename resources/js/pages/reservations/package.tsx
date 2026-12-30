@@ -13,6 +13,13 @@ import { FormActions } from '@/components/pms/form-actions';
 import { FormSection } from '@/components/pms/form-section';
 import { announceFormError, FormError } from '@/components/pms/form-error';
 import { GuestPicker } from '@/components/pms/guest-picker';
+import { DuplicateWarning } from '@/components/pms/guests/duplicate-warning';
+import { GuestBlacklistAlerts } from '@/components/pms/guests/guest-blacklist-alerts';
+import { GuestSaveNote } from '@/components/pms/guests/guest-save-note';
+import {
+    pickedCriteria,
+    pickedFrom,
+} from '@/components/pms/reservations/booking-guests';
 import { MoneyInput } from '@/components/pms/money-input';
 import { PageHeader } from '@/components/pms/page-header';
 import { PackageActivitiesSection } from '@/components/pms/reservations/package-activities-section';
@@ -1235,13 +1242,52 @@ export default function PackageBooking({
                                             id="package-guest"
                                             value={guest}
                                             onChange={setGuest}
+                                            invalid={!!allErrors.guest_id}
+                                            includeGroup
                                         />
+                                        <FieldError>
+                                            {allErrors.guest_id}
+                                        </FieldError>
                                         <FieldDescription>
                                             Or leave it empty and enter a new
                                             guest below. Each partner lodge gets
                                             its own copy of the guest.
                                         </FieldDescription>
                                     </Field>
+                                    {guest !== null && (
+                                        <div className="flex flex-col gap-4 empty:hidden sm:col-span-2 lg:col-span-4">
+                                            <GuestBlacklistAlerts
+                                                guest={guest}
+                                            />
+                                            {pickedFrom(guest) !== null && (
+                                                <>
+                                                    <DuplicateWarning
+                                                        picked
+                                                        criteria={pickedCriteria(
+                                                            guest,
+                                                        )}
+                                                        onUse={(match) =>
+                                                            setGuest({
+                                                                ...match,
+                                                                phoneLabel:
+                                                                    match.phone,
+                                                                propertyName:
+                                                                    null,
+                                                            })
+                                                        }
+                                                    />
+                                                    <GuestSaveNote
+                                                        guest={guest}
+                                                        typedName={
+                                                            guest.fullName
+                                                        }
+                                                        adding
+                                                        edited={false}
+                                                    />
+                                                </>
+                                            )}
+                                        </div>
+                                    )}
                                     {guest === null && (
                                         <>
                                             <Field
