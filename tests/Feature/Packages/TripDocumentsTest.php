@@ -1,17 +1,24 @@
 <?php
 
+use App\Actions\Folio\CreateFolio;
+use App\Actions\Folio\PostRounding;
 use App\Actions\Reservations\SeedConfirmationLetter;
 use App\Enums\DefaultRoleEnum;
+use App\Enums\PackageStayRole;
 use App\Enums\PropertyType;
 use App\Enums\StayType;
 use App\Enums\SystemTransactionCode;
 use App\Enums\TaxRateType;
+use App\Models\BusinessDate;
 use App\Models\Company;
+use App\Models\Folio;
 use App\Models\Guest;
+use App\Models\PackageStay;
 use App\Models\Property;
 use App\Models\Reservation;
 use App\Models\Tax;
 use App\Models\TransactionCode;
+use App\Models\UnitNight;
 use App\Models\User;
 use App\Services\Folio\DateRange;
 use App\Services\Packages\TripSummary;
@@ -175,4 +182,28 @@ test('a trip prints one totals block for every lodge, by the switch of the lodge
         ->and(collect($trip->parts)->firstWhere('name', 'Tanini Kinabatangan')->lines->amountColumns->hasTax)->toBeTrue()
         ->and(substr_count($html, 'Total amount'))->toBe(1)
         ->and($html)->not->toContain('Trip total');
+});
+
+test('the trip totals add the rounding of a lodge, also one that lists no charges', function () {
+    [$setup, $sepilokStay, $kinabatanganStay] = bookedTrip();
+    PackageStay::query()->where('reservation_id', $sepilokStay->id)->update(['role' => PackageStayRole::Partner]);
+    UnitNight::query()->whereIn('reservation_unit_id', $sepilokStay->units()->pluck('id'))->update(['base_amount' => '0.00', 'amount' => '0.00']);
+    $before = app(TripSummary::class)->for($setup['sepilok'], $sepilokStay, forPrint: true);
+
+    foreach (['sepilok' => $sepilokStay, 'kinabatangan' => $kinabatanganStay] as $lodge => $stay) {
+        TransactionCode::query()->where('property_id', $setup[$lodge]->id)->where('system_key', SystemTransactionCode::Rounding)->firstOr(fn () => TransactionCode::factory()->system(SystemTransactionCode::Rounding)->create(['property_id' => $setup[$lodge]->id]));
+        BusinessDate::query()->where('property_id', $setup[$lodge]->id)->firstOr(fn () => BusinessDate::factory()->create(['property_id' => $setup[$lodge]->id]));
+        $folio = Folio::query()->where('reservation_id', $stay->id)->first() ?? app(CreateFolio::class)($stay, $stay->units()->first());
+        expect(app(PostRounding::class)($setup['manager'], $folio, '-0.01')->refusal)->toBeNull();
+    }
+
+    $trip = app(TripSummary::class)->for($setup['sepilok'], $sepilokStay->fresh(), forPrint: true);
+
+    expect(array_map(fn ($part): bool => $part->hasCharges(), $before->parts))->toContain(true, false)
+        ->and($trip->totals->rounding)->toBe('-0.02')
+        ->and($trip->totals->gross)->toBe($before->totals->gross)
+        ->and($trip->totals->total)->toBe($trip->total)
+        ->and($trip->total)->toBe((string) BigDecimal::of($before->total)->minus('0.02'))
+        ->and($trip->totals->payment)->toBe('0.00')
+        ->and(array_map(fn ($part): bool => $part->hasCharges(), $trip->parts))->toBe(array_map(fn ($part): bool => $part->hasCharges(), $before->parts));
 });

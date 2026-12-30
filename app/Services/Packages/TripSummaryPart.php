@@ -36,13 +36,14 @@ final readonly class TripSummaryPart
 
     /**
      * Whether the print lists this stay's charges. A partner stay in the package price has only 0.00 lines, so it does
-     * not, unless its lodge charges something of its own, such as a tax per night.
+     * not, unless its lodge charges something of its own, such as a tax per night. A rounding alone does
+     * not count: it prints in the totals.
      */
     public function hasCharges(): bool
     {
         return $this->lines !== null
             && ($this->lines->groups !== [] || $this->lines->taxes !== [])
-            && (! $this->isPartner || ! BigDecimal::of($this->lines->total)->isZero());
+            && (! $this->isPartner || ! BigDecimal::of($this->lines->total)->isEqualTo($this->lines->rounding ?? '0'));
     }
 
     public function nights(): int

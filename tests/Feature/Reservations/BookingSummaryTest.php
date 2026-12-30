@@ -4,6 +4,7 @@ use App\Actions\CityLedger\SettleToCityLedger;
 use App\Actions\Facilities\PostFacilityBooking;
 use App\Actions\Folio\CreateFolio;
 use App\Actions\Folio\PostCharge;
+use App\Actions\Folio\PostRounding;
 use App\Actions\Folio\ReverseLine;
 use App\Actions\Folio\TransferLines;
 use App\Actions\NightAudit\PostRoomCharges;
@@ -1118,4 +1119,28 @@ test('the Excel holds the tax columns and the totals block of the PDF', function
         ->and(array_map(fn ($cell) => is_numeric($cell) ? (float) $cell : $cell, array_slice($line, -6)))->toBe([3.0, 100.0, 300.0, '8%', 24.0, 324.0])
         ->and([$amount('Gross MYR'), $amount('Service tax 8% MYR'), $amount('Total amount MYR'), $amount('Payment MYR'), $amount('Balance due MYR')])->toBe([300.0, 24.0, 324.0, 50.0, (float) $summary->balanceDue])
         ->and(collect($cells)->filter(fn (array $row): bool => ($row[0] ?? null) === 'Balance due MYR'))->toHaveCount(1);
+});
+
+test('a rounding prints above the total on the PDF and the Excel, and gross and tax stay', function () {
+    $setup = bsSetup();
+    TransactionCode::factory()->system(SystemTransactionCode::Rounding)->create(['property_id' => $setup['property']->id]);
+    $folio = app(CreateFolio::class)($setup['reservation'], bsUnit($setup['reservation'], 1, '3510.19'));
+    bsPay($folio, '3791.00');
+    $html = fn (): string => view('pdf.booking-summary', ['summary' => bsSummary($setup, forPrint: true), 'print' => app(PrintProfile::class)->for($setup['property']->fresh())])->render();
+
+    expect(bsSummary($setup, forPrint: true)->balanceDue)->toBe('0.01')
+        ->and($html())->not->toContain('Rounding');
+
+    app(PostRounding::class)($setup['user'], $folio, '-0.01');
+    $summary = bsSummary($setup, forPrint: true);
+
+    expect([$summary->totals->gross, $summary->totals->taxes[0]->amount, $summary->totals->rounding, $summary->totals->total, $summary->totals->payment, $summary->balanceDue])
+        ->toBe(['3510.19', '280.82', '-0.01', '3791.00', '3791.00', '0.00'])
+        ->and(collect($summary->lines->groups)->flatMap(fn ($group) => $group->rows))->toHaveCount(1)
+        ->and(preg_match('/Rounding \(MYR\).*-0\.01.*Total amount \(MYR\).*3,791\.00/s', $html()))->toBe(1);
+
+    $rows = bsExcelRows($this->actingAs($setup['user'])->get(route('reservations.booking-summary.excel', ['property' => $setup['property']->code, 'reservation' => $setup['reservation']->id]))->assertOk());
+    $amounts = collect($rows)->map(fn (array $row): array => array_values(array_filter($row, fn ($cell): bool => $cell !== '' && $cell !== null)))->filter(fn (array $row): bool => count($row) === 2)->mapWithKeys(fn (array $row): array => [(string) $row[0] => $row[1]]);
+
+    expect([(float) $amounts['Rounding MYR'], (float) $amounts['Total amount MYR'], (float) $amounts['Balance due MYR']])->toBe([-0.01, 3791.0, 0.0]);
 });

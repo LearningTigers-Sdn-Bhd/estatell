@@ -605,7 +605,7 @@ class FolioStatement
             $actions = match (true) {
                 $level === 0 && $live && $line->kind === TransactionKind::Charge => $allowed,
                 $level === 1 && $live && $line->kind === TransactionKind::Adjustment && $canRemoveDiscount => ['remove_discount'],
-                $level === 0 && $live && $canRemoveDiscount && str_starts_with((string) $line->idempotency_key, FolioRounding::KEY_PREFIX) => ['remove_rounding'],
+                $level === 0 && $live && $canRemoveDiscount && FolioRounding::isRounding($line) => ['remove_rounding'],
                 default => [],
             };
             $correctsNight = $level === 0 && $live && $line->kind === TransactionKind::Charge && $line->source_type === $nightMorph

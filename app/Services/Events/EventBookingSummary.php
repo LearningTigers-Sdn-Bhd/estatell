@@ -121,6 +121,7 @@ class EventBookingSummary
             $lines->taxBreakdown,
             $lines->showRoomColumn,
             $lines->amountColumns,
+            $lines->rounding,
         );
     }
 

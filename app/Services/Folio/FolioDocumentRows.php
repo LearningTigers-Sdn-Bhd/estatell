@@ -138,6 +138,7 @@ class FolioDocumentRows
                         $line->transaction_code_id,
                         nightId: $line->source_type === $nightMorph ? $line->source_id : null,
                     ),
+                    rounding: FolioRounding::isRounding($line),
                 ),
             ];
         }

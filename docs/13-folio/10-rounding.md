@@ -50,6 +50,18 @@ Both Actions end with `CloseSettledUnitFolio`, like every other posting.
 - The folio's rounding is a row of its own, with **Remove rounding** in its row menu. It opens an AlertDialog.
 - Both need `folio.discount`. While the folio has a rounding, Post rounding is not shown. An event folio has no rounding.
 
+## On printed documents
+
+A **Rounding** row prints above the total, after the taxes. Gross and the taxes do not change. A folio with no rounding, or a removed one, prints no row.
+
+| Document                                     | Where                                                                                          |
+| -------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Proforma, PDF and Excel                      | The [totals block](../12-reservations/08-booking-summary.md#totals-block)                      |
+| Trip proforma                                | The one totals block, as the sum of every lodge's rounding, also a lodge that lists no charges |
+| Folio invoice, trip invoice, company invoice | Above the total of the lines; on a trip, in the lodge that has it                              |
+
+`DocumentLines` takes the rounding out of the charge lines and gives it as `DocumentLineGroups::rounding`, so every document prints it the same way.
+
 ## Build status
 
-Built: the code, the two Actions, `FolioRounding`, `MissingAccount` and the Folio tab. Next: the printed documents and the e-invoice.
+Built: the code, the two Actions, `FolioRounding`, `MissingAccount`, the Folio tab and the printed documents. Next: the e-invoice.

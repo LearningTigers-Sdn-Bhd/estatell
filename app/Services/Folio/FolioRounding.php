@@ -21,6 +21,14 @@ class FolioRounding
     public const string KEY_PREFIX = 'rounding:';
 
     /**
+     * Whether a posted line is a rounding, by its ledger key. The reversal of one is not: it has a key of its own.
+     */
+    public static function isRounding(FolioLine $line): bool
+    {
+        return str_starts_with((string) $line->idempotency_key, self::KEY_PREFIX);
+    }
+
+    /**
      * The signed amount with two decimals, or null when it is not an amount from -0.05 to 0.05, or is 0.
      */
     public function amount(string $entered): ?string

@@ -1,5 +1,5 @@
 {{--
-    The totals block of a proforma: the amount in words on the left, and the gross, each tax, the total, the
+    The totals block of a proforma: the amount in words on the left, and the gross, each tax, the rounding when there is one, the total, the
     payment and the balance on the right. Expects $totals (App\Services\Folio\DocumentTotals), $code (the currency code) and
     $words (string or null). See docs/12-reservations/08-booking-summary.md#totals-block.
 --}}
@@ -12,6 +12,7 @@
     $rows = [
         [__('Gross'), $totals->gross, false],
         ...array_map(fn ($tax): array => [$tax->label, $tax->amount, false], $totals->taxes),
+        ...($totals->rounding === null ? [] : [[__('Rounding'), $totals->rounding, false]]),
         [__('Total amount'), $totals->total, true],
         [__('Payment'), $totals->payment, false],
         [$credit ? __('Credit') : __('Balance due'), ltrim($totals->balance, '-'), true],

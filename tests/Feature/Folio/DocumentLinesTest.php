@@ -355,3 +355,14 @@ test('the Summary level sums the tax of a room and prints no quantity or unit pr
 
     expect(taxCells($groups))->toBe([[null, null, '150.00', '8%', '12.00', '162.00']]);
 });
+
+test('a rounding is in the total only, and a removed one is nowhere', function () {
+    $rounding = fn (string $amount, int $lineId): DocumentRow => new DocumentRow(TransactionKind::Adjustment, 'Rounding', CarbonImmutable::parse('2026-10-12'), 1, $amount, $amount, lineId: $lineId, rounding: true);
+    $kept = group([room('2026-10-12', lineId: 1), $rounding('-0.01', 2)]);
+    $removed = group([room('2026-10-12', lineId: 1), $rounding('-0.01', 2), documentRow(TransactionKind::Adjustment, 'Rounding', '2026-10-12', '0.01', lineId: 3, reversalOfId: 2)]);
+
+    expect([$kept->rounding, $kept->chargesSubtotal, $kept->total])->toBe(['-0.01', '250.00', '249.99'])
+        ->and($kept->groups)->toHaveCount(1)
+        ->and([$removed->rounding, $removed->total])->toBe([null, '250.00'])
+        ->and($removed->groups)->toHaveCount(1);
+});
