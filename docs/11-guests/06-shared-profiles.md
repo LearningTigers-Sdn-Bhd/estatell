@@ -122,6 +122,7 @@ The top of the guest page's Details tab shows **Same guest at other properties**
 
 - **Forms that edit a guest:** a linked guest shows where the edit also applies. See [Saving edits and the note](#saving-edits-and-the-note).
 - **Booking form, trip form, a new guest row on the reservation Guests tab and the event form:** the guest search includes the group. See [Finding a guest of another property](#finding-a-guest-of-another-property).
+- **Guest list:** a linked guest has a link icon beside the name. Its hover card, "Also a guest at", lists the other properties. It shows with sharing off too, because the guests are still linked (`LinkedPropertiesCard`).
 - **Guest page, Details tab:** suggested matches at the other properties with **Link**, and **Unlink** for a linked guest. See [Linking guests who already exist](#linking-guests-who-already-exist).
 
 ## Finding a guest of another property
