@@ -31,7 +31,7 @@ class UpdatePortalReservationGuests
      * Change the name, phone, ID and profile (email, personal details, address) of the guests of a booking, until
      * check-in and not after the arrival date (the property's business date is on or before the arrival). Only the
      * booking's own guests can change; a guest id that is not one of them refuses the whole save. The guest's tags are
-     * kept. Dates, rooms, plans and prices cannot change here. A new ID number replaces the number on the guest's
+     * kept, and guests linked to them at other properties do not change. Dates, rooms, plans and prices cannot change here. A new ID number replaces the number on the guest's
      * first ID document, or adds a document when the guest has none. One
      * `reservation.guests_updated` entry on the reservation names the guests, with the company user as causer. All
      * or nothing. See docs/23-company-portal/01-company-portal.md#bookings.
@@ -87,7 +87,7 @@ class UpdatePortalReservationGuests
             ];
             $tags = array_values($guest->tags()->pluck('name')->all());
 
-            if (! ($this->updateGuest)($user, $guest, $attributes, $tags) || ! $this->saveId($user, $guest, $row)) {
+            if (! ($this->updateGuest)($user, $guest, $attributes, $tags, syncLinked: false) || ! $this->saveId($user, $guest, $row)) {
                 throw new DomainException('The guest profile is closed.');
             }
         }
@@ -113,9 +113,9 @@ class UpdatePortalReservationGuests
         $document = $guest->documents()->oldest('id')->first();
 
         if ($document === null) {
-            return ($this->addIdentityDocument)($user, $guest, new IdentityDocumentInputData($type, $row['id_number'], null, null)) !== null;
+            return ($this->addIdentityDocument)($user, $guest, new IdentityDocumentInputData($type, $row['id_number'], null, null), syncLinked: false) !== null;
         }
 
-        return ($this->updateIdentityDocument)($user, $document, new IdentityDocumentInputData($type, $row['id_number'], $document->issuing_country_code, $document->expires_on?->toDateString()));
+        return ($this->updateIdentityDocument)($user, $document, new IdentityDocumentInputData($type, $row['id_number'], $document->issuing_country_code, $document->expires_on?->toDateString()), syncLinked: false);
     }
 }

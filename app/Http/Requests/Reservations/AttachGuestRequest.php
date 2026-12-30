@@ -88,6 +88,8 @@ class AttachGuestRequest extends GuestRequest
 
         if (! $this->filled('guest_id') && trim((string) $this->input('full_name')) === '') {
             $validator->errors()->add('full_name', __('Enter the guest\'s name or pick an existing guest.'));
+        } elseif (GuestProfileRules::clearsName($this->all())) {
+            $validator->errors()->add('full_name', __('Enter the guest\'s name.'));
         }
     }
 

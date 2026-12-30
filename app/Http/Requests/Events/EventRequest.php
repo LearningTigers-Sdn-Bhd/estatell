@@ -9,6 +9,7 @@ use App\Enums\EventStatus;
 use App\Enums\IdentityDocumentType;
 use App\Enums\PermissionEnum;
 use App\Http\Requests\Guests\GuestProfileRules;
+use App\Http\Requests\Guests\PickableGuest;
 use App\Models\Property;
 use App\Services\Guests\CountryOptions;
 use App\Services\Guests\IdentityNumber;
@@ -16,7 +17,6 @@ use App\Services\NightAudit\CurrentBusinessDate;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\Rules\Exists;
 use Illuminate\Validation\Validator;
 
 /**
@@ -61,7 +61,7 @@ class EventRequest extends FormRequest
             'name' => ['required', 'string', 'max:150'],
             'payer_type' => ['required', Rule::in($this->user()->can(PermissionEnum::CompanyView->value) ? ['guest', 'company'] : ['guest'])],
             'payer_guest_id' => [Rule::excludeIf($isNew), 'exclude_unless:payer_type,guest', 'required', 'integer', $activeGuest],
-            ...($isNew ? $this->guestRules($activeGuest) : []),
+            ...($isNew ? $this->guestRules() : []),
             'payer_company_id' => [
                 'exclude_unless:payer_type,company',
                 'required',
@@ -185,11 +185,12 @@ class EventRequest extends FormRequest
      *
      * @return array<string, array<mixed>>
      */
-    private function guestRules(Exists $activeGuest): array
+    private function guestRules(): array
     {
+        $property = $this->route('property');
         $rules = [
             'guest' => ['required', 'array'],
-            'guest.guest_id' => ['nullable', 'integer', $activeGuest],
+            'guest.guest_id' => ['nullable', 'integer', new PickableGuest($property instanceof Property ? $property : null, $this->user())],
             'guest.update_profile' => ['nullable', 'boolean'],
             ...GuestProfileRules::prefixed('guest.', $this->phoneRegion(), nameRequired: false),
             'guest.identity_type' => ['nullable', 'required_with:guest.identity_number', Rule::enum(IdentityDocumentType::class)],
@@ -227,6 +228,10 @@ class EventRequest extends FormRequest
             }
 
             return;
+        }
+
+        if (GuestProfileRules::clearsName($guest)) {
+            $validator->errors()->add('guest.full_name', __('Enter the guest\'s name.'));
         }
 
         if ($picked || blank($guest['identity_number'] ?? null)) {

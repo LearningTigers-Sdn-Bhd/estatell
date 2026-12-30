@@ -3202,6 +3202,10 @@ moves: string[],
 };
 }
 namespace Guests {
+export type GuestBlacklistData = {
+propertyName: string,
+reason: string | null,
+};
 export type GuestBulkResultData = {
 changedIds: number[],
 unchangedIds: number[],
@@ -3235,6 +3239,12 @@ tags: App.Data.Guests.TagData[],
 createdAt: string,
 photoUrl: string | null,
 };
+export type GuestDifferenceData = {
+detail: string,
+label: string,
+here: string,
+there: string,
+};
 export type GuestIdentityDocumentData = {
 id: number,
 type: string,
@@ -3248,6 +3258,25 @@ isExpired: boolean,
 hasFrontScan: boolean,
 hasBackScan: boolean,
 };
+export type GuestLinkSuggestionData = {
+id: number,
+fullName: string,
+propertyName: string,
+isVip: boolean,
+linkedProperties: string[],
+reasons: string[],
+differences: App.Data.Guests.GuestDifferenceData[],
+};
+export type GuestLinkedStayData = {
+unitId: number,
+propertyName: string,
+arrival: string,
+departure: string,
+isDayUse: boolean,
+roomType: string,
+status: App.Data.Shared.BadgeData,
+nights: number,
+};
 export type GuestMatchData = {
 id: number,
 fullName: string,
@@ -3258,14 +3287,19 @@ isBlacklisted: boolean,
 reasons: string[],
 isStrong: boolean,
 profile: App.Data.Guests.GuestProfileData,
+alsoUpdates: string[],
+blacklistedAt: App.Data.Guests.GuestBlacklistData[],
 };
 export type GuestNoteData = {
 id: number,
 body: string,
 authorName: string | null,
 createdAt: string,
+isShared: boolean,
+propertyName: string | null,
 };
 export type GuestOptionData = {
+phoneLabel: string | null,
 id: number,
 fullName: string,
 phone: string | null,
@@ -3273,6 +3307,9 @@ email: string | null,
 isVip: boolean,
 isBlacklisted: boolean,
 profile: App.Data.Guests.GuestProfileData,
+alsoUpdates: string[],
+propertyName: string | null,
+blacklistedAt: App.Data.Guests.GuestBlacklistData[],
 };
 export type GuestProfileData = {
 nationalityCode: string | null,
@@ -3303,6 +3340,7 @@ spend: string | null,
 lastVisit: string | null,
 inHouse: boolean,
 source: string | null,
+linkedProperties: string[],
 };
 export type GuestStayData = {
 unitId: number,
@@ -4926,7 +4964,10 @@ name: string,
 properties: {
 code: string,
 name: string,
+city: string | null,
+status: App.Data.Shared.BadgeData,
 }[],
+shareGuestProfiles: boolean,
 };
 export type ViewAsStaffData = {
 id: number,
@@ -7558,6 +7599,7 @@ profile: Record<string, any>,
 updateProfile: boolean,
 unitIndex: number | null,
 identity: App.Data.Guests.IdentityDocumentInputData | null,
+tripGuestId: number | null,
 };
 export type NewReservationData = {
 bookerGuestId: number,

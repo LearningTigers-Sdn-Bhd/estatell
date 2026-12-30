@@ -48,7 +48,11 @@ export function GuestRowActions({
     >(null);
     const close = (open: boolean) => !open && setDialog(null);
     const active = !row.isAnonymized;
-    const guest = { id: row.id, fullName: row.fullName };
+    const guest = {
+        id: row.id,
+        fullName: row.fullName,
+        linkedProperties: row.linkedProperties,
+    };
 
     const toggleVip = () =>
         row.isVip

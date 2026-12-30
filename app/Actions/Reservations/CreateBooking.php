@@ -4,7 +4,9 @@ namespace App\Actions\Reservations;
 
 use App\Actions\Facilities\BookPackageActivities;
 use App\Actions\FrontDesk\AutoAssignBookedUnit;
+use App\Actions\Guests\BringGuestToProperty;
 use App\Actions\Guests\CreateGuest;
+use App\Actions\Guests\PickGroupGuest;
 use App\Actions\Guests\UpdateGuest;
 use App\Data\Reservations\NewBookingData;
 use App\Data\Reservations\NewBookingGuestData;
@@ -25,6 +27,8 @@ class CreateBooking
     public function __construct(
         private CreateGuest $createGuest,
         private UpdateGuest $updateGuest,
+        private BringGuestToProperty $bringGuestToProperty,
+        private PickGroupGuest $pickGroupGuest,
         private CreateReservation $createReservation,
         private AttachGuest $attachGuest,
         private AssignRoom $assignRoom,
@@ -35,7 +39,7 @@ class CreateBooking
 
     /**
      * Save what the booking form collected, in one transaction, by running the other Actions in this order: the guest
-     * tabs (`CreateGuest` or `UpdateGuest`), `CreateReservation` with its lines, `AttachGuest` for each guest who stays,
+     * tabs (`CreateGuest`, `UpdateGuest` or `BringGuestToProperty`), `CreateReservation` with its lines, `AttachGuest` for each guest who stays,
      * then `AssignRoom` or `AssignBed` for each pick, then `AutoAssignBookedUnit` for each unit left without a room or
      * bed, then `BookPackageActivities` for the ticked package activities (not for a past stay; activities need a staff
      * actor). Each unit's boat and road legs are set by `AddUnit` inside `CreateReservation`. It holds no rules of its
@@ -128,6 +132,10 @@ class CreateBooking
      */
     private function resolveGuest(?User $actor, Property $property, NewBookingGuestData $tab, int $index): int
     {
+        if ($tab->tripGuestId !== null) {
+            return ($this->bringGuestToProperty)($actor, Guest::query()->findOrFail($tab->tripGuestId), $property)->id;
+        }
+
         if ($tab->guestId === null) {
             if (trim((string) ($tab->profile['full_name'] ?? '')) === '') {
                 throw new BookingRefused(BookingResult::refused(BookingResult::REFUSAL_GUEST_NAME_REQUIRED, guestIndex: $index));
@@ -136,15 +144,18 @@ class CreateBooking
             return ($this->createGuest)($actor, $property, $tab->profile, identity: $tab->identity)->id;
         }
 
+        // A guest picked from another property of the group is added here first.
+        $guestId = ($this->pickGroupGuest)($actor, $property, $tab->guestId)->id ?? $tab->guestId;
+
         if ($tab->updateProfile && $tab->profile !== []) {
-            $guest = Guest::query()->where('property_id', $property->id)->find($tab->guestId);
+            $guest = Guest::query()->where('property_id', $property->id)->find($guestId);
 
             if ($guest === null || ! ($this->updateGuest)($actor, $guest, $tab->profile)) {
                 throw new BookingRefused(BookingResult::refused(AttachGuestResult::REFUSAL_GUEST_NOT_FOUND, guestIndex: $index));
             }
         }
 
-        return $tab->guestId;
+        return $guestId;
     }
 
     /**
@@ -155,10 +166,21 @@ class CreateBooking
      */
     private function attachGuests(?User $actor, NewBookingData $data, array $guestIds, Collection $units): void
     {
+        $attached = [];
+
         foreach ($data->guests as $index => $tab) {
             if ($tab->unitIndex === null) {
                 continue;
             }
+
+            $place = $tab->unitIndex.':'.$guestIds[$index];
+
+            // Two trip guests can be one guest here, when this property merged them.
+            if ($tab->tripGuestId !== null && isset($attached[$place])) {
+                continue;
+            }
+
+            $attached[$place] = true;
 
             $unit = $units->get($tab->unitIndex);
 

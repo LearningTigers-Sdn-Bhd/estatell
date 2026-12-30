@@ -5,6 +5,7 @@ namespace App\Data\Guests;
 use App\Models\Guest;
 use App\Models\Tag;
 use App\Services\Guests\CountryOptions;
+use App\Services\Guests\LinkedGuests;
 use Spatie\LaravelData\Data;
 
 /**
@@ -15,6 +16,7 @@ class GuestRowData extends Data
 {
     /**
      * @param  list<string>  $tags
+     * @param  list<string>  $linkedProperties  The other properties that have the guest. Expects `linkedGuests.property`.
      */
     public function __construct(
         public int $id,
@@ -32,6 +34,7 @@ class GuestRowData extends Data
         public ?string $lastVisit,
         public bool $inHouse,
         public ?string $source,
+        public array $linkedProperties,
     ) {}
 
     public static function fromModel(Guest $guest): self
@@ -52,6 +55,7 @@ class GuestRowData extends Data
             lastVisit: $guest->getAttribute('last_visit') === null ? null : (string) $guest->getAttribute('last_visit'),
             inHouse: (bool) $guest->getAttribute('in_house'),
             source: $guest->getAttribute('latest_source') === null ? null : (string) $guest->getAttribute('latest_source'),
+            linkedProperties: app(LinkedGuests::class)->propertyNames($guest),
         );
     }
 }

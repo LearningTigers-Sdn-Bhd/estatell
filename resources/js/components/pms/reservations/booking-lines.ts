@@ -504,14 +504,18 @@ function sendableAddOns(addOns: BookingAddOn[]) {
 }
 
 /** The request the form posts: the client-only key is dropped and a dorm line sends its beds, not adults and children. */
-export function bookingPayload(data: BookingForm, roomTypes: RoomTypeOption[]) {
+export function bookingPayload(
+    data: BookingForm,
+    roomTypes: RoomTypeOption[],
+    canManageGuests: boolean,
+) {
     if (data.stay_type === 'day_use') {
         return {
             ...data,
             departure_date: data.arrival_date,
             legs: null,
             activity_choices: undefined,
-            guests: guestsPayload(data.guests),
+            guests: guestsPayload(data.guests, canManageGuests),
             lines: data.lines.map((line) => {
                 const { key: _key, ...rest } = line;
 
@@ -535,7 +539,7 @@ export function bookingPayload(data: BookingForm, roomTypes: RoomTypeOption[]) {
             out: data.departure_time,
         }),
         activity_choices: undefined,
-        guests: guestsPayload(data.guests),
+        guests: guestsPayload(data.guests, canManageGuests),
         lines: data.lines.map((line) => {
             const isBed = roomTypeOf(line, roomTypes)?.isBed === true;
             const { key: _key, ...rest } = line;

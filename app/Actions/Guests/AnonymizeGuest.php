@@ -21,7 +21,7 @@ class AnonymizeGuest
      */
     private const array PERSONAL_FIELDS = [
         'email', 'phone', 'nationality_code', 'date_of_birth', 'gender', 'preferred_locale',
-        'address_line1', 'address_line2', 'city', 'state', 'postal_code', 'country_code',
+        'address_line1', 'address_line2', 'city', 'state', 'postal_code', 'country_code', 'state_code', 'tin',
         'blacklisted_at', 'blacklist_reason', 'marketing_consent_at',
     ];
 
@@ -35,6 +35,8 @@ class AnonymizeGuest
      * Remove the guest's personal data and keep the record, so financial history stays intact.
      * The name becomes `Archived User #id`. Notes, tag links and ID documents (numbers, blind indexes and
      * scan files) are deleted, and the blacklist reason is removed from earlier activity log entries.
+     *
+     * Only this property's guest changes: it is unlinked, and linked guests at other properties stay.
      *
      * Returns false when the guest is already anonymized, was merged into another guest, is in house
      * (an occupant of a checked-in unit), or pays a folio with a balance other than 0. This cannot be undone.
@@ -67,6 +69,7 @@ class AnonymizeGuest
                 'full_name' => __('Archived User #:id', ['id' => $guest->id]),
                 'is_vip' => false,
                 'anonymized_at' => now(),
+                'shared_key' => null,
             ]);
             $guest->name_key = $this->guestName->key($guest->full_name);
             $guest->save();

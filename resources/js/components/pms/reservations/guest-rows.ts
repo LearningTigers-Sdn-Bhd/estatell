@@ -1,4 +1,4 @@
-import { EMPTY_GUEST_DETAILS } from '@/components/pms/guests/guest-details-fields';
+import { PROFILE_FIELDS } from '@/components/pms/reservations/booking-guests';
 import type { BookingGuest } from '@/components/pms/reservations/booking-guests';
 
 type Row = App.Data.Reservations.ReservationGuestData;
@@ -12,25 +12,6 @@ export const OPEN_STATUSES = ['confirmed', 'checked_in'];
 
 /** The most draft rows at one time, like the booking form's guest limit. */
 export const MAX_DRAFTS = 20;
-
-const PROFILE_FIELDS = [
-    'full_name',
-    'phone',
-    'email',
-    ...Object.keys(EMPTY_GUEST_DETAILS),
-] as const;
-
-/** Whether the typed profile of a saved row differs from what was loaded. */
-export function profileChanged(
-    current: BookingGuest,
-    base: BookingGuest,
-): boolean {
-    return PROFILE_FIELDS.some(
-        (field) =>
-            current[field as keyof BookingGuest] !==
-            base[field as keyof BookingGuest],
-    );
-}
 
 /** The profile fields of a row, as the update route takes them. */
 export function profilePayload(values: BookingGuest) {

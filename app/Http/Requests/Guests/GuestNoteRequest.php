@@ -22,6 +22,7 @@ class GuestNoteRequest extends FormRequest
     {
         return [
             'body' => ['required', 'string', 'max:2000'],
+            'is_shared' => ['sometimes', 'boolean'],
         ];
     }
 }

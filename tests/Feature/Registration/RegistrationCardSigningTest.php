@@ -23,6 +23,7 @@ use App\Models\PropertySetting;
 use App\Models\RegistrationCard;
 use App\Models\Reservation;
 use App\Models\ReservationUnit;
+use App\Models\Tag;
 use App\Models\UnitGuest;
 use App\Models\User;
 use App\Services\Property\PrintProfile;
@@ -261,6 +262,16 @@ test('signing saves the guest, freezes the snapshot, stores the signature and nu
         ->and($guest->documents()->count())->toBe(1)
         ->and($card->identity_document_id)->toBe($guest->documents()->sole()->id)
         ->and(Activity::query()->where('event', 'registration_card.signed')->count())->toBe(1);
+});
+
+test('signing keeps the tags of the guest', function () {
+    $setup = cardSetup();
+    $setup['guest']->tags()->attach(Tag::factory()->for($setup['property'])->create(['name' => 'Corporate']));
+
+    $this->actingAs($setup['owner'])->post(signUrl($setup), cardPayload($setup))->assertSessionHasNoErrors();
+
+    expect($setup['guest']->refresh()->full_name)->toBe('Aisyah Rahman')
+        ->and($setup['guest']->tags()->pluck('name')->all())->toBe(['Corporate']);
 });
 
 test('the signed snapshot does not change when the guest changes later', function () {

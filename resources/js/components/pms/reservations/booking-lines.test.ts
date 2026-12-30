@@ -129,7 +129,7 @@ test('the posted lines drop the client key and send dorm beds instead of adults 
         lines: [room, beds],
     };
 
-    const [first, second] = bookingPayload(data, [roomType, dorm]).lines;
+    const [first, second] = bookingPayload(data, [roomType, dorm], true).lines;
 
     expect(first).not.toHaveProperty('key');
     expect(first).toMatchObject({
@@ -201,7 +201,7 @@ test('a day use booking posts the date as departure and no overnight fields', ()
         lines: [line],
     };
 
-    const payload = bookingPayload(data, [roomType]);
+    const payload = bookingPayload(data, [roomType], true);
 
     expect(payload).toMatchObject({
         stay_type: 'day_use',
@@ -241,7 +241,7 @@ test('an overnight booking sends no start time and no hours', () => {
         lines: [{ ...emptyLine(), room_type_id: '1', hours: '4' }],
     };
 
-    const payload = bookingPayload(data, [roomType]);
+    const payload = bookingPayload(data, [roomType], true);
 
     expect(payload.start_time).toBe('');
     expect(payload.lines[0]).toMatchObject({ hours: '' });
@@ -404,7 +404,7 @@ test('the posted add-ons carry the declined ids and not the client-only tag', ()
             },
         ],
     };
-    const [line] = bookingPayload(form, [roomType]).lines;
+    const [line] = bookingPayload(form, [roomType], true).lines;
 
     expect(line.declined_auto_add_ons).toEqual(['5']);
     expect(line.add_ons[0]).not.toHaveProperty('auto');
@@ -587,7 +587,7 @@ test('an All lines row goes to every line, a new line gets it, and the request s
         guests: [],
         lines: grown,
     } as BookingForm;
-    const sent = bookingPayload(data, [roomType]).lines;
+    const sent = bookingPayload(data, [roomType], true).lines;
 
     expect(sent.map((line) => line.add_ons)).toEqual([
         [{ ...addOn('7'), unit_amount: '25.00' }],

@@ -1,11 +1,10 @@
 import { expect, test } from 'vite-plus/test';
-import { emptyGuest, linkGuest } from './booking-guests';
+import { emptyGuest, linkGuest, profileChanged } from './booking-guests';
 import type { GuestLink } from './booking-guests';
 import {
     draftHasContent,
     groupKey,
     guestGroups,
-    profileChanged,
     fullUnitIds,
     hasSpace,
     unitsWithoutGuest,
@@ -21,6 +20,7 @@ const guest: GuestLink = {
     id: 7,
     fullName: 'Ahmad Faiz',
     phone: '+60123456789',
+    phoneLabel: '+60 12-345 6789',
     email: null,
     isVip: false,
     isBlacklisted: false,
@@ -37,6 +37,9 @@ const guest: GuestLink = {
         countryCode: null,
         blacklistReason: null,
     },
+    alsoUpdates: [],
+    propertyName: null,
+    blacklistedAt: [],
 };
 
 function unit(id: number, isBed = false, capacity = isBed ? 1 : 2): Unit {
@@ -79,9 +82,7 @@ function row(
 test('a saved row is changed only by its profile fields', () => {
     const base = linkGuest(emptyGuest(), guest);
 
-    expect(
-        profileChanged({ ...base, stays_in: '9', update_profile: true }, base),
-    ).toBe(false);
+    expect(profileChanged({ ...base, stays_in: '9' }, base)).toBe(false);
     expect(profileChanged({ ...base, city: 'Penang' }, base)).toBe(true);
     expect(profileChanged({ ...base, full_name: 'Ahmad F.' }, base)).toBe(true);
 });

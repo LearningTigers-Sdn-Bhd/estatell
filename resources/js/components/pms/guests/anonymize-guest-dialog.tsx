@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/button';
 import { Field, FieldDescription, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
+import { joinNames } from '@/lib/join-names';
 import { store } from '@/routes/guests/anonymize';
 
 /**
@@ -22,8 +23,10 @@ import { store } from '@/routes/guests/anonymize';
  */
 export function AnonymizeGuestDialog({
     guest,
+    linkedProperties,
 }: {
     guest: App.Data.Guests.GuestData;
+    linkedProperties: string[];
 }) {
     const [open, setOpen] = useState(false);
 
@@ -36,7 +39,7 @@ export function AnonymizeGuestDialog({
                 onClick={() => setOpen(true)}
             />
             <ArchiveGuestDialog
-                guest={guest}
+                guest={{ ...guest, linkedProperties }}
                 open={open}
                 onOpenChange={setOpen}
             />
@@ -45,14 +48,14 @@ export function AnonymizeGuestDialog({
 }
 
 /**
- * Confirms archiving a guest. The button stays disabled until Confirm is typed, because this cannot be undone.
+ * Confirms archiving a guest, and names the other properties that keep them. The button stays disabled until Confirm is typed, because this cannot be undone.
  */
 export function ArchiveGuestDialog({
     guest,
     open,
     onOpenChange,
 }: {
-    guest: { id: number; fullName: string };
+    guest: { id: number; fullName: string; linkedProperties: string[] };
     open: boolean;
     onOpenChange: (open: boolean) => void;
 }) {
@@ -79,6 +82,16 @@ export function ArchiveGuestDialog({
                         record stays, so stays and payments keep their history.
                         This cannot be undone.
                     </AlertDialogDescription>
+                    {guest.linkedProperties.length > 0 && (
+                        <AlertDialogDescription>
+                            {joinNames(guest.linkedProperties)} still{' '}
+                            {guest.linkedProperties.length === 1
+                                ? 'has'
+                                : 'have'}{' '}
+                            this guest. Archive the guest there too if you need
+                            to. Notes shared from here are deleted there too.
+                        </AlertDialogDescription>
+                    )}
                 </AlertDialogHeader>
                 <Form
                     {...store.form({ guest: guest.id })}

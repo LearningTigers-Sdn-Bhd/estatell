@@ -56,6 +56,7 @@ type Props = {
     canEditLayout: boolean;
     canBlacklist: boolean;
     canAnonymize: boolean;
+    hasLinkedGuests: boolean;
     countries: EnumOption[];
     canManage: boolean;
     bulkActions: EnumOption[];
@@ -229,6 +230,7 @@ export default function GuestsIndex({
     canEditLayout,
     canBlacklist,
     canAnonymize,
+    hasLinkedGuests,
     countries,
     canManage,
     bulkActions,
@@ -459,6 +461,7 @@ export default function GuestsIndex({
                         key={scope}
                         selected={selected}
                         actions={bulkActions}
+                        hasLinkedGuests={hasLinkedGuests}
                         onSelectionChange={select}
                         onBusyChange={setBusy}
                     />

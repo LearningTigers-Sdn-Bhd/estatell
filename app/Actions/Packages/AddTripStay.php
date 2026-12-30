@@ -44,7 +44,7 @@ class AddTripStay
     /**
      * Book one more stay of the reservation's trip, in one transaction: a reservation at the picked lodge on the picked
      * plan, priced by `CreateBooking` as on the booking form, with the reservation's live rooms (each with its adults and
-     * children) on one room type, copies of its guests and its remarks. It is linked as a paid stay (`stay`). A
+     * children) on one room type, its guests (`BringGuestToProperty`) and its remarks. It is linked as a paid stay (`stay`). A
      * reservation in no trip becomes the lead of a new trip, with this lodge as the trip lodge. A stay at the trip lodge
      * gets the lead's company, billing, sales person and segment; a stay at another lodge books Master folio pays on its
      * first active Direct source. Refused once the trip invoice is issued (`trip_invoice_issued`).
@@ -130,7 +130,7 @@ class AddTripStay
                 $result = ($this->createBooking)($actor, $lodge, new NewBookingData(
                     bookingSource: $source,
                     units: $units,
-                    guests: $this->tripGuests->copiesFor($reservation, count($units)),
+                    guests: $this->tripGuests->tabsFor($reservation, count($units)),
                     billingMode: $isTripLodge ? $lead->billing_mode : BillingMode::MasterPays,
                     collectedTaxesPayer: $isTripLodge ? $lead->collected_taxes_payer : null,
                     externalReference: $lead->external_reference,

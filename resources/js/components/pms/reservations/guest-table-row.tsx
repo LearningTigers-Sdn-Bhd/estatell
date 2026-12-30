@@ -22,11 +22,17 @@ import { DuplicateWarning } from '@/components/pms/guests/duplicate-warning';
 import { GuestAutocompleteField } from '@/components/pms/guests/guest-autocomplete-field';
 import { GuestDetailsFields } from '@/components/pms/guests/guest-details-fields';
 import type { GuestDetails } from '@/components/pms/guests/guest-details-fields';
+import { guestRenamed } from '@/components/pms/guests/guest-edit-note';
+import { GuestSaveNote } from '@/components/pms/guests/guest-save-note';
 import { StatusBadge } from '@/components/pms/status-badge';
 import {
     emptyGuest,
+    guestEdited,
     guestsPayload,
     linkGuest,
+    pickedCriteria,
+    pickedFrom,
+    profileChanged,
     unlinkGuest,
 } from '@/components/pms/reservations/booking-guests';
 import type { BookingGuest } from '@/components/pms/reservations/booking-guests';
@@ -36,7 +42,6 @@ import type { MykadTargetControls } from '@/components/pms/reservations/use-gues
 import {
     ATTACHABLE_STATUSES,
     OPEN_STATUSES,
-    profileChanged,
     profilePayload,
 } from '@/components/pms/reservations/guest-rows';
 import { Badge } from '@/components/ui/badge';
@@ -62,7 +67,6 @@ import {
     FieldLabel,
 } from '@/components/ui/field';
 import { Spinner } from '@/components/ui/spinner';
-import { Switch } from '@/components/ui/switch';
 import type { GuestMatchCriteria } from '@/hooks/use-guest-matches';
 import { show as showGuest } from '@/routes/guests';
 import { update as updateBooker } from '@/routes/reservations/booker';
@@ -589,6 +593,17 @@ export function SavedGuestRow({
                     <CollapsibleContent>
                         <div className="flex flex-col gap-4 px-3 pb-3 lg:px-14">
                             {parts.linked}
+                            {dirty && (
+                                <GuestSaveNote
+                                    guest={{
+                                        fullName: base.full_name,
+                                        alsoUpdates:
+                                            row.guest?.alsoUpdates ?? [],
+                                    }}
+                                    typedName={values.full_name}
+                                    canChangeGuest={false}
+                                />
+                            )}
                             <div className="grid gap-4 sm:grid-cols-2">
                                 {parts.email}
                                 {canViewDocuments && row.guest !== null && (
@@ -662,8 +677,8 @@ export function SavedGuestRow({
 }
 
 /**
- * A guest being added. It opens expanded. Save creates the guest or links the picked one (with the profile update when
- * it is on) and attaches it to the unit in one request; a refusal shows inline and writes nothing.
+ * A guest being added. It opens expanded. Save creates the guest or links the picked one (and updates it when staff
+ * changed it) and attaches it to the unit in one request; a refusal shows inline and writes nothing.
  */
 export function DraftGuestRow({
     reservationId,
@@ -717,6 +732,11 @@ export function DraftGuestRow({
     const hiddenError = Object.keys(errors).some(
         (field) => !MAIN_ROW_FIELDS.includes(field),
     );
+    // The rename warning is in the expanded part, so a renamed guest keeps the row open.
+    const renamed =
+        draft.guest !== null &&
+        guestRenamed(draft.guest.fullName, draft.full_name);
+    const expanded = open || hiddenError || renamed;
     const picked = units.find((unit) => String(unit.id) === draft.stays_in);
     const label = draft.full_name.trim() || 'new guest';
     const mykad = useGuestMykadRow({
@@ -750,7 +770,10 @@ export function DraftGuestRow({
             stays_in: _unit,
             guest_id: _id,
             ...body
-        } = guestsPayload([draft])[0] as Record<string, unknown>;
+        } = guestsPayload([draft], canManageGuests)[0] as Record<
+            string,
+            unknown
+        >;
 
         router.post(
             replacing === undefined
@@ -791,7 +814,8 @@ export function DraftGuestRow({
                         <Badge variant="outline">New</Badge>
                     )}
                     {draft.guest?.isVip && <Badge>VIP</Badge>}
-                    {draft.guest?.isBlacklisted && (
+                    {(draft.guest?.isBlacklisted ||
+                        (draft.guest?.blacklistedAt.length ?? 0) > 0) && (
                         <TriangleAlert
                             className="text-destructive"
                             role="img"
@@ -816,7 +840,7 @@ export function DraftGuestRow({
         >
             {(parts) => (
                 <Collapsible
-                    open={open || hiddenError}
+                    open={expanded}
                     onOpenChange={setOpen}
                     className="flex flex-col bg-muted/20"
                 >
@@ -830,7 +854,7 @@ export function DraftGuestRow({
                                         type="button"
                                         variant="ghost"
                                         size="icon-sm"
-                                        aria-label={`${open || hiddenError ? 'Hide' : 'Show'} the details of ${label}`}
+                                        aria-label={`${expanded ? 'Hide' : 'Show'} the details of ${label}`}
                                         className="group/row"
                                     />
                                 }
@@ -929,24 +953,31 @@ export function DraftGuestRow({
                             {parts.linked}
                             {parts.notes}
 
-                            {draft.guest !== null && canManageGuests && (
-                                <Field orientation="horizontal">
-                                    <Switch
-                                        id={`draft-${draft.key}-update`}
-                                        checked={draft.update_profile}
-                                        onCheckedChange={(checked) =>
-                                            onChange({
-                                                update_profile: checked,
-                                            })
-                                        }
+                            {canManageGuests &&
+                                draft.guest !== null &&
+                                pickedFrom(draft.guest) !== null && (
+                                    <DuplicateWarning
+                                        picked
+                                        criteria={pickedCriteria(draft.guest)}
+                                        onUse={(match) => {
+                                            mykad.forget();
+                                            onChange(linkGuest(draft, match));
+                                        }}
                                     />
-                                    <FieldLabel
-                                        htmlFor={`draft-${draft.key}-update`}
-                                    >
-                                        Update guest profile with my changes
-                                    </FieldLabel>
-                                </Field>
-                            )}
+                                )}
+                            {canManageGuests &&
+                                draft.guest !== null &&
+                                (guestEdited(draft) ||
+                                    pickedFrom(draft.guest) !== null) && (
+                                    <GuestSaveNote
+                                        guest={draft.guest}
+                                        typedName={draft.full_name}
+                                        adding={
+                                            pickedFrom(draft.guest) !== null
+                                        }
+                                        edited={guestEdited(draft)}
+                                    />
+                                )}
                             <FieldError>{errors.update_profile}</FieldError>
 
                             {!canManageGuests && (
@@ -961,7 +992,12 @@ export function DraftGuestRow({
                                             {canViewDocuments && (
                                                 <GuestIdentityFields
                                                     guestId={
-                                                        draft.guest?.id ?? null
+                                                        pickedFrom(
+                                                            draft.guest,
+                                                        ) === null
+                                                            ? (draft.guest
+                                                                  ?.id ?? null)
+                                                            : null
                                                     }
                                                     values={
                                                         draft.identity ??
@@ -973,11 +1009,7 @@ export function DraftGuestRow({
                                                         identityDocumentTypes
                                                     }
                                                     errors={errors}
-                                                    disabled={
-                                                        processing ||
-                                                        (draft.guest !== null &&
-                                                            !draft.update_profile)
-                                                    }
+                                                    disabled={processing}
                                                     onChange={(patch) =>
                                                         onChange({
                                                             identity: {

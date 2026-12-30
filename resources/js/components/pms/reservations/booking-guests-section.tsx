@@ -10,6 +10,8 @@ import { DuplicateWarning } from '@/components/pms/guests/duplicate-warning';
 import { GuestAutocompleteField } from '@/components/pms/guests/guest-autocomplete-field';
 import { GuestDetailsFields } from '@/components/pms/guests/guest-details-fields';
 import type { GuestDetails } from '@/components/pms/guests/guest-details-fields';
+import { guestRenamed } from '@/components/pms/guests/guest-edit-note';
+import { GuestSaveNote } from '@/components/pms/guests/guest-save-note';
 import { MyKadScanner } from '@/components/pms/mykad-scanner';
 import { GuestMykadToggle } from '@/components/pms/reservations/guest-mykad-toggle';
 import { isEmptyGuest } from '@/components/pms/reservations/guest-mykad';
@@ -20,8 +22,11 @@ import {
 import type { MykadTargetControls } from '@/components/pms/reservations/use-guest-mykad';
 import {
     emptyGuest,
+    guestEdited,
     guestLabel,
     linkGuest,
+    pickedCriteria,
+    pickedFrom,
     firstUnitWithSpace,
     fullNote,
     fullUnits,
@@ -44,7 +49,6 @@ import {
     FieldError,
     FieldLabel,
 } from '@/components/ui/field';
-import { Switch } from '@/components/ui/switch';
 import type { GuestMatchCriteria } from '@/hooks/use-guest-matches';
 import { useMykadReaderOn } from '@/hooks/use-mykad-reader';
 
@@ -150,6 +154,11 @@ function GuestRow({
             key.startsWith(prefix) &&
             !MAIN_ROW_FIELDS.includes(key.slice(prefix.length)),
     );
+    // The rename warning is in the expanded part, so a renamed guest keeps the row open.
+    const renamed =
+        guest.guest !== null &&
+        guestRenamed(guest.guest.fullName, guest.full_name);
+    const expanded = open || hiddenError || renamed;
     const label = guestLabel(guest, index);
     const mykad = useGuestMykadRow({
         rowKey: guest.key,
@@ -189,7 +198,8 @@ function GuestRow({
                         <Badge variant="outline">New</Badge>
                     )}
                     {guest.guest?.isVip && <Badge>VIP</Badge>}
-                    {guest.guest?.isBlacklisted && (
+                    {(guest.guest?.isBlacklisted ||
+                        (guest.guest?.blacklistedAt.length ?? 0) > 0) && (
                         <TriangleAlert
                             className="text-destructive"
                             role="img"
@@ -214,7 +224,7 @@ function GuestRow({
         >
             {(parts) => (
                 <Collapsible
-                    open={open || hiddenError}
+                    open={expanded}
                     onOpenChange={setOpen}
                     className="flex flex-col"
                 >
@@ -228,7 +238,7 @@ function GuestRow({
                                         type="button"
                                         variant="ghost"
                                         size="icon-sm"
-                                        aria-label={`${open || hiddenError ? 'Hide' : 'Show'} the details of ${label}`}
+                                        aria-label={`${expanded ? 'Hide' : 'Show'} the details of ${label}`}
                                         className="group/row"
                                     />
                                 }
@@ -309,24 +319,31 @@ function GuestRow({
                             {parts.linked}
                             {parts.notes}
 
-                            {guest.guest !== null && canManageGuests && (
-                                <Field orientation="horizontal">
-                                    <Switch
-                                        id={`guest-${index}-update`}
-                                        checked={guest.update_profile}
-                                        onCheckedChange={(checked) =>
-                                            onChange({
-                                                update_profile: checked,
-                                            })
-                                        }
+                            {canManageGuests &&
+                                guest.guest !== null &&
+                                pickedFrom(guest.guest) !== null && (
+                                    <DuplicateWarning
+                                        picked
+                                        criteria={pickedCriteria(guest.guest)}
+                                        onUse={(match) => {
+                                            mykad.forget();
+                                            onChange(linkGuest(guest, match));
+                                        }}
                                     />
-                                    <FieldLabel
-                                        htmlFor={`guest-${index}-update`}
-                                    >
-                                        Update guest profile with my changes
-                                    </FieldLabel>
-                                </Field>
-                            )}
+                                )}
+                            {canManageGuests &&
+                                guest.guest !== null &&
+                                (guestEdited(guest) ||
+                                    pickedFrom(guest.guest) !== null) && (
+                                    <GuestSaveNote
+                                        guest={guest.guest}
+                                        typedName={guest.full_name}
+                                        adding={
+                                            pickedFrom(guest.guest) !== null
+                                        }
+                                        edited={guestEdited(guest)}
+                                    />
+                                )}
                             <FieldError>{error('update_profile')}</FieldError>
 
                             {!canManageGuests && (
@@ -411,7 +428,7 @@ function GuestRow({
 
 /**
  * The Guests section: a table with one collapsible row for each guest. The booker is the first row. Name, Phone and
- * the unit the guest stays in are in the row; Email, the guest card, the profile update, the duplicate warning and the
+ * the unit the guest stays in are in the row; Email, the guest card, what saving does to a changed guest, the duplicate warning and the
  * guest details are in the expanded part. The footer counts the units without a guest and adds a guest. Units
  * without a guest are allowed. Once every unit is full, **Add guest** is off and the footer says how many guests the
  * booking holds. `single` shows one guest with no unit, no footer and errors under `guest.`, for the

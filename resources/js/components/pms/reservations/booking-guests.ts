@@ -1,6 +1,7 @@
 import type { GuestIdentityValue } from '@/components/pms/guest-identity-fields';
 import { EMPTY_GUEST_DETAILS } from '@/components/pms/guests/guest-details-fields';
 import type { GuestDetails } from '@/components/pms/guests/guest-details-fields';
+import type { GuestMatchCriteria } from '@/hooks/use-guest-matches';
 import type { UnitOption } from '@/components/pms/reservations/booking-lines';
 
 /** A guest picked from the search or from a duplicate match. Both carry the profile a tab fills from. */
@@ -19,7 +20,6 @@ export type BookingGuest = GuestDetails & {
     full_name: string;
     phone: string;
     email: string;
-    update_profile: boolean;
     identity?: GuestIdentityValue;
     stays_in: string;
 };
@@ -38,7 +38,6 @@ export function emptyGuest(staysIn = '', nationalityCode = ''): BookingGuest {
         full_name: '',
         phone: '',
         email: '',
-        update_profile: false,
         stays_in: staysIn,
     };
 }
@@ -51,7 +50,6 @@ export function linkGuest(tab: BookingGuest, guest: GuestLink): BookingGuest {
     return {
         ...unlinked,
         guest,
-        update_profile: false,
         full_name: guest.fullName,
         phone: guest.phone ?? '',
         email: guest.email ?? '',
@@ -68,14 +66,55 @@ export function linkGuest(tab: BookingGuest, guest: GuestLink): BookingGuest {
     };
 }
 
+/** The property of a guest picked from another property of the group, or null for a guest of this one. */
+export function pickedFrom(guest: GuestLink | null): string | null {
+    return guest !== null && 'propertyName' in guest
+        ? guest.propertyName
+        : null;
+}
+
+/** The details to look for a guest here who is the same person as a guest picked from another property. */
+export function pickedCriteria(guest: GuestLink): GuestMatchCriteria {
+    return {
+        name: guest.fullName,
+        email: guest.email ?? undefined,
+        phone: guest.phone ?? undefined,
+        date_of_birth: guest.profile.dateOfBirth ?? undefined,
+    };
+}
+
 /** Unlinks the guest and keeps what is typed, so the tab becomes a new guest. */
 export function unlinkGuest(tab: BookingGuest): BookingGuest {
-    return { ...tab, guest: null, update_profile: false };
+    return { ...tab, guest: null };
 }
 
 const DETAIL_FIELDS = Object.keys(
     EMPTY_GUEST_DETAILS,
 ) as (keyof GuestDetails)[];
+
+export const PROFILE_FIELDS = [
+    'full_name',
+    'phone',
+    'email',
+    ...DETAIL_FIELDS,
+] as const;
+
+/** Whether the typed profile of a row differs from what was loaded. */
+export function profileChanged(
+    current: BookingGuest,
+    base: BookingGuest,
+): boolean {
+    return PROFILE_FIELDS.some((field) => current[field] !== base[field]);
+}
+
+/** Whether staff changed a detail or typed an ID for a picked guest, so saving the row updates the guest. */
+export function guestEdited(tab: BookingGuest): boolean {
+    return (
+        tab.guest !== null &&
+        (profileChanged(tab, linkGuest(tab, tab.guest)) ||
+            (tab.identity?.identity_number ?? '') !== '')
+    );
+}
 
 /** Whether any of the "More guest details" is filled, so the section opens by itself. */
 export function hasDetails(tab: GuestDetails): boolean {
@@ -169,14 +208,16 @@ export function fullNote(capacity: number): string {
 }
 
 /**
- * The guest tabs as the server takes them. A linked guest sends only its id unless the profile update is on, and a new
- * guest sends what was typed.
+ * The guest tabs as the server takes them. A linked guest sends only its id unless staff changed it, and a new guest
+ * sends what was typed. Staff who may not manage guests never send a change.
  */
-export function guestsPayload(tabs: BookingGuest[]) {
+export function guestsPayload(tabs: BookingGuest[], canManageGuests: boolean) {
     return tabs.map((tab) => {
         const { key: _key, guest, identity, ...fields } = tab;
 
-        if (guest !== null && !tab.update_profile) {
+        const updates = canManageGuests && guestEdited(tab);
+
+        if (guest !== null && !updates) {
             return {
                 guest_id: guest.id,
                 update_profile: false,
@@ -188,6 +229,7 @@ export function guestsPayload(tabs: BookingGuest[]) {
             ...fields,
             ...identity,
             guest_id: guest?.id ?? '',
+            update_profile: updates,
         };
     });
 }

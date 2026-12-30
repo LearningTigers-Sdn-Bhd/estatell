@@ -9,7 +9,7 @@ One business can run more than one property (Tanini: Sepilok and Kinabatangan). 
 ## Data model
 
 ```
-property_groups       id, name (unique, ignoring case), timestamps
+property_groups       id, name (unique, ignoring case), share_guest_profiles (default true), timestamps
 properties            + property_group_id (null, null on delete)
 property_memberships  id, property_id, user_id, deactivated_at, timestamps
                       UNIQUE (property_id, user_id); INDEX (user_id, deactivated_at)
@@ -38,7 +38,8 @@ The migration gave every existing staff user one membership at their home proper
 - **Notifications** follow the settings of the property the news is about. On the account page a user can turn off a channel that any of their properties has on.
 - **Setup**: any Owner with an active membership runs the onboarding wizard.
 - **Invitations** are unchanged: an email that already has an account cannot be invited; use Add from another property instead.
-- **Groups** are managed by platform admins in **Admin › Property groups** (`support.2fa` on every write): create, rename, add a property that has no group, take one out. Taking a property out is refused while any active membership crosses it (staff of another property with access here, or its staff with access elsewhere); deactivate those first. Being in a group gives nobody access by itself.
+- **Groups** are managed by platform admins in **Admin › Property groups** (`support.2fa` on every write): create, rename, add a property that has no group, take one out, and turn **Share guest profiles** on or off (see [Shared guest profiles](../11-guests/06-shared-profiles.md#setting)). Taking a property out is refused while any active membership crosses it (staff of another property with access here, or its staff with access elsewhere); deactivate those first. Being in a group gives nobody access by itself.
+- **The groups page** is one table: a row per group that opens and closes, with its properties as rows under it (code, city, status). Below `lg` (phones and tablets) each group is a card with the same parts. The group's ⋯ menu has **Add property** (a dialog) and **Group settings** (a sheet with the name and guest sharing). A property's ⋯ menu has **Open property** and **Remove from group**, which asks first.
 
 ## Switching
 
@@ -60,15 +61,15 @@ Every "staff of this property" read goes through memberships, so staff given acc
 
 ## Code
 
-| Part                                                                                                                           | Role                                                                                            |
-| ------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
-| `PropertyGroup`, `PropertyMembership`                                                                                          | Models                                                                                          |
-| `StaffProperties`                                                                                                              | Active property ids, the default property, the switcher, the group colleagues that can be added |
-| `PropertyStaff`                                                                                                                | Active staff of a property with a permission, for notifications                                 |
-| `PropertyOwners::isOwner()`, `hasActiveOwnerOtherThan()`                                                                       | Owner rules per property, shared by deactivate, reactivate and change role                      |
-| `GrantPropertyAccess`, `StaffAccessController`, `GrantPropertyAccessRequest`                                                   | Add from another property                                                                       |
-| `CreatePropertyGroup`, `RenamePropertyGroup`, `AddPropertyToGroup`, `RemovePropertyFromGroup`, `Admin\PropertyGroupController` | Admin › Property groups                                                                         |
-| `app-navbar.tsx`                                                                                                               | The switcher                                                                                    |
+| Part                                                                                                                                                                     | Role                                                                                            |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
+| `PropertyGroup`, `PropertyMembership`                                                                                                                                    | Models                                                                                          |
+| `StaffProperties`                                                                                                                                                        | Active property ids, the default property, the switcher, the group colleagues that can be added |
+| `PropertyStaff`                                                                                                                                                          | Active staff of a property with a permission, for notifications                                 |
+| `PropertyOwners::isOwner()`, `hasActiveOwnerOtherThan()`                                                                                                                 | Owner rules per property, shared by deactivate, reactivate and change role                      |
+| `GrantPropertyAccess`, `StaffAccessController`, `GrantPropertyAccessRequest`                                                                                             | Add from another property                                                                       |
+| `CreatePropertyGroup`, `RenamePropertyGroup`, `AddPropertyToGroup`, `RemovePropertyFromGroup`, `UpdatePropertyGroup`, `SetGuestSharing`, `Admin\PropertyGroupController` | Admin › Property groups                                                                         |
+| `app-navbar.tsx`                                                                                                                                                         | The switcher                                                                                    |
 
 ## Tests
 
@@ -89,3 +90,4 @@ Every "staff of this property" read goes through memberships, so staff given acc
 
 - Combined timeline and reports for users with access to several properties (plan 1.2, 7.4): see [Group mode](05-group-mode.md); the group dashboard is built.
 - Shared companies across a group: companies stay per property by decision.
+- Shared guest profiles across a group: in progress; the setting and the guest link are built. See [Shared guest profiles](../11-guests/06-shared-profiles.md).

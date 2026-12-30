@@ -12,7 +12,7 @@ guests         id, property_id, full_name, name_key, email, phone (E.164), natio
                address_line1, address_line2, city, state, postal_code, country_code, tin,
                is_vip, blacklisted_at, blacklist_reason, marketing_consent_at,
                merged_into_id (nullable), anonymized_at, timestamps
-guest_notes    id, guest_id, author_id (nullable), body, timestamps
+guest_notes    id, guest_id, author_id (nullable), body, is_shared, timestamps
 tags           id, property_id, name
 guest_tag      guest_id, tag_id
 ```
@@ -24,7 +24,7 @@ guest_tag      guest_id, tag_id
 - A blacklisted guest must have a reason (`CHECK`). `merged_into_id` cannot point to the guest itself.
 - A tag name is unique per property, ignoring case (a unique index on `lower(name)`).
 - `merged_into_id` and `anonymized_at` exist from the start. They are used by merging and privacy.
-- Notes are add-only: no edit, no delete, no pinning. The Notes tab lists them in a table (Date, Note, By), newest first. A note longer than three lines is cut with Show more. wastays had no guest notes, only booking notes that could be edited, with the edit history kept in jsonb.
+- Notes are add-only: no edit, no delete, no pinning. The Notes tab lists them in a table (Date, Note, By), newest first. Staff can share a note of a linked guest with the other properties: see [Shared notes](06-shared-profiles.md#shared-notes). A note longer than three lines is cut with Show more. wastays had no guest notes, only booking notes that could be edited, with the edit history kept in jsonb.
 
 ## Enums
 
@@ -35,6 +35,7 @@ guest_tag      guest_id, tag_id
 `CreateGuest`, `UpdateGuest`, `SetVip`, `BlacklistGuest`, `UnblacklistGuest`, `AddGuestNote`, `SyncGuestTags`, `SetGuestTaxDetails`.
 
 - Tags are saved with the guest as names. A name that matches an existing tag of the property, ignoring case, reuses it. Any other name creates a tag.
+- A save with no tag field, such as signing a registration card or a booking that updates the profile, leaves the tags alone.
 - Create, update, VIP, blacklist and unblacklist are written to the activity log. The update log lists the changed field names, not their values.
 - `BlacklistGuest` needs a reason. Blacklisting a guest who is already blacklisted, unblacklisting one who is not, and editing a merged or anonymized guest return `false`. The controller shows an error toast.
 - `UnblacklistGuest` clears both `blacklisted_at` and `blacklist_reason`.
@@ -62,7 +63,7 @@ Routes under `/p/{code}/guests` (`guests.*`, route file `guests.php`). They are 
 
 ## Rules
 
-- Guests are never shared across properties. A guest of another property returns 404.
+- A guest record belongs to one property. A guest of another property returns 404. Planned: linked records in one property group keep the same details. See [Shared guest profiles](06-shared-profiles.md).
 - Phone numbers are validated and normalized to E.164 with `propaganistas/laravel-phone`. A number typed without a country code is read as a number of the property's country (Malaysia if unset). A number with a country code is accepted from any country.
 - `PhoneInput` has a country picker with flags. It starts on the property's country, formats the number as it is typed, also for an edit in the middle (the cursor stays after the same digit), and shows a number typed without its leading 0 (`11 2293 3232` after +60) in the international grouping. It shows an error after the first blur once the number is edited, or at once when the number is too long to ever be valid. A valid number shows a check icon and an error shows a warning icon in the same place. It uses `libphonenumber-js` and sends E.164 when the number is valid. These checks are for the user: the server still decides. A saved number that is not edited is posted unchanged.
 - Email and phone stay plaintext for search and notifications. Rely on database encryption at rest.
@@ -120,7 +121,7 @@ The guest page uses the workspace layout of the reservation page (`variant: 'fix
 - A guest with no stays shows 0 and "—". An archived guest keeps the figures (financial history is kept); its contact reads "Removed when the guest was archived."
 - **Missing contact.** An empty phone or email shows "No phone" or "No email" in warning colour, then "Ask at the next stay." On the other tabs, staff with `guests.manage` get an **Edit details** link to the Details tab, which is the edit form.
 
-**Stays tab** (`GET /p/{code}/guests/{guest}/stays`, `guests.stays.index`, `guests.view`): every stay, newest arrival first. Columns: Booking (short code, links to the reservation), Dates, Room, Source, Status, Nights, Spend (MYR). Spend shows "—" when the guest is not the primary guest. A footer row sums Nights and Spend. The list is bounded by one guest's stays, so it is not paginated.
+**Stays tab** (`GET /p/{code}/guests/{guest}/stays`, `guests.stays.index`, `guests.view`): every stay, newest arrival first. Columns: Booking (short code, links to the reservation), Dates, Room, Source, Status, Nights, Spend (MYR). Spend shows "—" when the guest is not the primary guest. A footer row sums Nights and Spend. The list is bounded by one guest's stays, so it is not paginated. A linked guest's stays at other properties follow in [a table of their own](06-shared-profiles.md#stays-at-other-properties).
 
 ### Guest list
 

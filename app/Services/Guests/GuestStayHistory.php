@@ -25,6 +25,8 @@ use Illuminate\Support\Facades\DB;
  */
 class GuestStayHistory
 {
+    public function __construct(private LinkedGuests $linkedGuests) {}
+
     /**
      * The guest's stays, newest arrival first, with `is_primary` and `spend` (null when the stay has no spend) selected
      * and the relations the stay rows show loaded.
@@ -62,6 +64,34 @@ class GuestStayHistory
         }
 
         return $units;
+    }
+
+    /**
+     * The stays of the guest's linked guests at the other properties, newest arrival first, with the relations the rows
+     * show loaded. Empty while the group does not share guest profiles. They do not count in the guest's own figures.
+     * See docs/11-guests/06-shared-profiles.md#stays-at-other-properties.
+     *
+     * @return Collection<int, ReservationUnit>
+     */
+    public function atOtherProperties(Guest $guest): Collection
+    {
+        $linkedIds = $this->linkedGuests->of($guest)->modelKeys();
+
+        if ($linkedIds === []) {
+            return new Collection;
+        }
+
+        return ReservationUnit::query()
+            ->join('unit_guests', 'unit_guests.reservation_unit_id', '=', 'reservation_units.id')
+            ->join('guests', 'guests.id', '=', 'unit_guests.guest_id')
+            ->whereIn('guests.id', $linkedIds)
+            ->whereColumn('reservation_units.property_id', 'guests.property_id')
+            ->whereIn('reservation_units.status', self::stayStatuses())
+            ->select('reservation_units.*')
+            ->orderByDesc('reservation_units.arrival_date')
+            ->orderByDesc('reservation_units.id')
+            ->with(['property', 'roomType'])
+            ->get();
     }
 
     /**

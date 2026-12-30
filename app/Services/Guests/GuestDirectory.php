@@ -105,7 +105,7 @@ class GuestDirectory
             )
             ->defaultSort('full_name')
             ->when($anonymized, fn (Builder $query) => $query->whereNotNull('guests.anonymized_at'), fn (Builder $query) => $query->whereNull('guests.anonymized_at'))
-            ->with('tags')
+            ->with(['tags', 'linkedGuests.property:id,name'])
             ->paginate(self::PER_PAGE)
             ->withQueryString();
 
@@ -162,6 +162,7 @@ class GuestDirectory
             ->orderBy('guests.full_name')
             ->orderBy('guests.id')
             ->limit($limit)
+            ->with(LinkedGuests::RELATIONS)
             ->get();
     }
 

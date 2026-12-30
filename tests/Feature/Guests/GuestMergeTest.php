@@ -61,6 +61,22 @@ test('a merge moves notes, tags and documents and the merged guest keeps only it
         ->and(json_encode($log->properties))->not->toContain('old@example.com')->not->toContain('Penang');
 });
 
+test('the tax number and state code move to a survivor that has none, and never stay on the merged guest', function (?string $own, string $expected) {
+    $owner = User::factory()->owner()->create();
+    $survivor = Guest::factory()->for($owner->property)->create(['tin' => $own]);
+    $merged = Guest::factory()->for($owner->property)->create(['tin' => 'IG12345678900', 'state_code' => '14']);
+
+    app(MergeGuests::class)($owner, $survivor, $merged);
+
+    expect($survivor->refresh()->tin)->toBe($expected)
+        ->and($survivor->state_code)->toBe('14')
+        ->and($merged->refresh()->tin)->toBeNull()
+        ->and($merged->state_code)->toBeNull();
+})->with([
+    'survivor has none' => [null, 'IG12345678900'],
+    'survivor has its own' => ['IG99999999900', 'IG99999999900'],
+]);
+
 test('VIP, blacklist and marketing consent carry over and the survivor\'s own blacklist wins', function () {
     $owner = User::factory()->owner()->create();
     $property = $owner->property;

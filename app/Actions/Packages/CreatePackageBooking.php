@@ -148,7 +148,7 @@ class CreatePackageBooking
                     $legProperty = $leg->propertyId === $property->id ? $property : Property::query()->findOrFail($leg->propertyId);
                     $source = $legProperty->id === $property->id ? $data->bookingSource : (BookingSource::query()->where('property_id', $legProperty->id)->where('type', BookingSourceType::Direct)->active()->ordered()->first()
                         ?? throw new PackageRefused(PackageBookingResult::refused(PackageBookingResult::REFUSAL_PARTNER_SOURCE_MISSING, $index)));
-                    $guests = $lead === null ? $data->guests : $this->tripGuests->copiesFor($lead, array_sum(array_map(fn ($line): int => max(1, $line->beds), $leg->lines)));
+                    $guests = $lead === null ? $data->guests : $this->tripGuests->tabsFor($lead, array_sum(array_map(fn ($line): int => max(1, $line->beds), $leg->lines)));
 
                     // Only a package plan sets a seller leg, so $plan is set here.
                     if ($index === $sellerIndex) {

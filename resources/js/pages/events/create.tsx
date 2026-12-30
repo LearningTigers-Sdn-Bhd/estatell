@@ -270,6 +270,7 @@ export default function EventCreate({
         form.transform((values) => {
             const [{ stays_in: _staysIn, ...guest }] = guestsPayload(
                 values.guests,
+                canManageGuests,
             );
 
             return {
