@@ -13,6 +13,7 @@ export type Submission = {
     amounts: {
         subtotal: string | null;
         tax: string | null;
+        rounding: string | null;
         total: string | null;
     };
     period: { from: string; to: string } | null;

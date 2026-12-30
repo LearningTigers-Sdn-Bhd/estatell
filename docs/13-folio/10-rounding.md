@@ -62,6 +62,10 @@ A **Rounding** row prints above the total, after the taxes. Gross and the taxes 
 
 `DocumentLines` takes the rounding out of the charge lines and gives it as `DocumentLineGroups::rounding`, so every document prints it the same way.
 
+## On the e-invoice
+
+The rounding goes in LHDN's own field (`PayableRoundingAmount`), never as a line or in the tax. The payable amount is the total with tax plus the rounding. See [LHDN MyInvois](../31-einvoice/01-lhdn-myinvois.md#rounding).
+
 ## Build status
 
-Built: the code, the two Actions, `FolioRounding`, `MissingAccount`, the Folio tab and the printed documents. Next: the e-invoice.
+Built: the code, the two Actions, `FolioRounding`, `MissingAccount`, the Folio tab, the printed documents and the e-invoice.

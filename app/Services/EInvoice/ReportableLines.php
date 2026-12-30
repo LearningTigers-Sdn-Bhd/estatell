@@ -5,6 +5,7 @@ namespace App\Services\EInvoice;
 use App\Enums\TransactionKind;
 use App\Models\Folio;
 use App\Models\FolioLine;
+use App\Services\Folio\FolioRounding;
 use Brick\Math\BigDecimal;
 use Illuminate\Database\Eloquent\Collection;
 
@@ -17,13 +18,23 @@ use Illuminate\Database\Eloquent\Collection;
 class ReportableLines
 {
     /**
-     * Charge and adjustment lines, in posting order.
+     * Charge and adjustment lines, in posting order. The folio's rounding is not one of them (`rounding`).
      *
      * @return Collection<int, FolioLine>
      */
     public function charges(Folio $folio): Collection
     {
-        return $this->standing($folio, [TransactionKind::Charge, TransactionKind::Adjustment]);
+        return $this->standing($folio, [TransactionKind::Charge, TransactionKind::Adjustment])
+            ->reject(fn (FolioLine $line): bool => FolioRounding::isRounding($line))
+            ->values();
+    }
+
+    /**
+     * The folio's rounding, signed, or 0.00. LHDN takes it in the document's own rounding field, never as a line.
+     */
+    public function rounding(Folio $folio): BigDecimal
+    {
+        return $this->sum($this->standing($folio, [TransactionKind::Adjustment])->filter(fn (FolioLine $line): bool => FolioRounding::isRounding($line)));
     }
 
     /**
@@ -37,19 +48,19 @@ class ReportableLines
     }
 
     /**
-     * What the stay cost the guest: its charges, adjustments and taxes, to the sen.
+     * What the stay cost the guest: its charges, adjustments, taxes and rounding, to the sen.
      */
     public function gross(Folio $folio): BigDecimal
     {
-        return $this->sum($this->charges($folio))->plus($this->sum($this->taxes($folio)));
+        return $this->sum($this->charges($folio))->plus($this->sum($this->taxes($folio)))->plus($this->rounding($folio));
     }
 
     /**
      * The stay as a monthly summary reports it: its charges before tax (`net`) and its taxes (`tax`); by LHDN tax
      * type, the tax, the charges it is on (`taxable`) and its rate when it is a percentage (`percent`); and the
-     * charges with no tax on them (`untaxed`).
+     * charges with no tax on them (`untaxed`). `rounding` is the folio's rounding, which is in none of the others.
      *
-     * @return array{net: BigDecimal, tax: BigDecimal, taxes: array<string, BigDecimal>, taxable: array<string, BigDecimal>, percent: array<string, BigDecimal|null>, untaxed: BigDecimal}
+     * @return array{net: BigDecimal, tax: BigDecimal, taxes: array<string, BigDecimal>, taxable: array<string, BigDecimal>, percent: array<string, BigDecimal|null>, untaxed: BigDecimal, rounding: BigDecimal}
      */
     public function split(Folio $folio, LhdnTaxType $taxTypes): array
     {
@@ -82,6 +93,7 @@ class ReportableLines
             'taxable' => $taxable,
             'percent' => $percent,
             'untaxed' => $taxes === [] ? $this->sum($charges) : $this->sum($charges->whereNotIn('id', $taxed)),
+            'rounding' => $this->rounding($folio),
         ];
     }
 

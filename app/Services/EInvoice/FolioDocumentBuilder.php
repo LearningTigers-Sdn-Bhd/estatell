@@ -346,10 +346,13 @@ class FolioDocumentBuilder
     }
 
     /**
+     * The document's totals. The rounding is only in what is payable: LHDN's total with tax leaves it out.
+     *
      * @return array<string, mixed>
      */
     private function monetaryTotal(Folio $folio): array
     {
+        $rounding = $this->reportableLines->rounding($folio);
         $subtotal = $this->reportableLines->sum($this->reportableLines->charges($folio));
         $total = $subtotal->plus($this->reportableLines->sum($this->reportableLines->taxes($folio)));
 
@@ -359,8 +362,8 @@ class FolioDocumentBuilder
             'TaxInclusiveAmount' => [['_' => LhdnAmount::of($total), 'currencyID' => self::DEFAULT_CURRENCY]],
             'AllowanceTotalAmount' => [['_' => 0.0, 'currencyID' => self::DEFAULT_CURRENCY]],
             'ChargeTotalAmount' => [['_' => 0.0, 'currencyID' => self::DEFAULT_CURRENCY]],
-            'PayableRoundingAmount' => [['_' => 0.0, 'currencyID' => self::DEFAULT_CURRENCY]],
-            'PayableAmount' => [['_' => LhdnAmount::of($total), 'currencyID' => self::DEFAULT_CURRENCY]],
+            'PayableRoundingAmount' => [['_' => LhdnAmount::of($rounding), 'currencyID' => self::DEFAULT_CURRENCY]],
+            'PayableAmount' => [['_' => LhdnAmount::of($total->plus($rounding)), 'currencyID' => self::DEFAULT_CURRENCY]],
         ];
     }
 }

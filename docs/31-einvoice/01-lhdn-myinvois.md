@@ -68,7 +68,7 @@ Signing is hidden, the same as in WAStays. `DocumentSigner` does not yet build t
 - **Refresh errors are not hidden.** For the first seconds LHDN may refuse the status read (`403`). The submit actions then leave the document Submitted and the job retries; a job that keeps failing ends in `failed_jobs`. The Refresh button shows LHDN's error in a toast.
 - **Rejected documents.** A document LHDN rejects is Invalid, and staff with `einvoice.manage` get an in-app notification (`NotifyEInvoiceRejected`). It does not count as active, so staff can correct the buyer and submit the folio or AR invoice again with the same number (verified on preprod). The submission page lists LHDN's reasons from each failed validation step.
 - **A folio on an e-invoice stays closed.** LHDN does not allow an issued e-invoice to change: within 72 hours of acceptance it can be cancelled and issued again, and after that only a credit, debit or refund note adjusts it (LHDN e-Invoice General FAQ, questions 47 to 51, updated 4 Sep 2026). So `ReopenFolio` and Undo check-out refuse a folio whose own e-invoice, or a monthly summary it is in, is Preparing, Being checked or Valid (`folio_has_e_invoice`, `FolioEInvoiceLock`). A late charge goes on a new folio, which gets its own e-invoice; a lower amount takes a credit note; cancelling the e-invoice within 72 hours frees the folio. A Rejected or Cancelled e-invoice does not hold the folio. This is why debit notes are not built: a raise in price on the same stay would need one, and the hotel posts late charges on a new folio instead.
-- **Amounts are exact.** Every sum is made with `BigDecimal` (`ReportableLines`) and becomes a JSON number only in the finished document (`LhdnAmount`, half up to the sen). The lines an e-invoice reports are the folio's charges, adjustments and taxes that are not reversals and were not reversed; a reversal is always on the folio of the line it reverses.
+- **Amounts are exact.** Every sum is made with `BigDecimal` (`ReportableLines`) and becomes a JSON number only in the finished document (`LhdnAmount`, half up to the sen). The lines an e-invoice reports are the folio's charges, adjustments and taxes, without its [rounding](#rounding), that are not reversals and were not reversed; a reversal is always on the folio of the line it reverses.
 - **Buyer snapshot.** A submission stores the buyer exactly as LHDN received it (alpha-3 country, foreign TIN filled in). Credit notes reuse it, so LHDN sees the same buyer (`DR308` otherwise).
 
 ## Buyer Resolution Rules
@@ -122,6 +122,20 @@ Each tax line's LHDN type comes from the tax catalogue (`LhdnTaxType`): `SST` is
 - **Verified on LHDN preprod (12 Nov 2026)**: a stay e-invoice and a monthly summary with the rate and an exempt part, a credit note on the summary and a refund note on the stay were all Valid, then cancelled.
 
 The summary page lists its stays (reservation, guest, folio, closed date, before tax, tax, total) with a totals row, read from the document LHDN received, so managers can check each stay against its folio.
+
+### Rounding
+
+A folio's [rounding](../13-folio/10-rounding.md) is sent as `PayableRoundingAmount`, signed. LHDN takes it for the whole document only. `TaxInclusiveAmount` leaves it out; `PayableAmount` has it. `ReportableLines::charges` leaves it out of the lines, and `ReportableLines::rounding` gives it.
+
+| Document                                | Rounding                                                                                                                                     |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Stay and City ledger e-invoice          | The folio's rounding                                                                                                                         |
+| Monthly summary                         | The sum of its stays' roundings. The summary page shows it on a Rounding row above the total                                                 |
+| Credit or refund note, part             | None                                                                                                                                         |
+| Credit or refund note, all that is left | The e-invoice's rounding, so the two bring the payable amount to 0.00. Once every charge is credited, a rounding alone is not left to credit |
+
+- POS cash rounding is still not sent.
+- **Verified on LHDN preprod (31 Dec 2026)**: stay e-invoices with -0.01 and +0.04, a monthly summary with -0.03, and full credit notes on the first stay and the summary were all Valid, with LHDN's payable total equal to ours. All five were then cancelled.
 
 ## Sending to LHDN
 
