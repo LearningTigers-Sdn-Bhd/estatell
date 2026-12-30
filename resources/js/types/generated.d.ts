@@ -3299,6 +3299,7 @@ isShared: boolean,
 propertyName: string | null,
 };
 export type GuestOptionData = {
+phoneLabel: string | null,
 id: number,
 fullName: string,
 phone: string | null,

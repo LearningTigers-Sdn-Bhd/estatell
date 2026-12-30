@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { Fragment, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import { GuestContactLines } from '@/components/pms/guest-contact-lines';
 import { PhoneInput } from '@/components/pms/phone-input';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -254,16 +255,7 @@ export function GuestAutocompleteField({
                                         </Badge>
                                     )}
                                 </span>
-                                <span className="text-xs text-muted-foreground">
-                                    {[guest.phone, guest.email]
-                                        .filter(Boolean)
-                                        .join(' · ') || 'No contact details'}
-                                </span>
-                                {guest.propertyName && (
-                                    <span className="text-xs text-muted-foreground">
-                                        {guest.propertyName}
-                                    </span>
-                                )}
+                                <GuestContactLines guest={guest} />
                             </li>
                         </Fragment>
                     ))}

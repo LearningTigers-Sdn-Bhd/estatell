@@ -333,3 +333,18 @@ test('a guest is found again when the guest that was kept here is archived', fun
 
     expect($found())->toBe(1);
 });
+
+test('the guest search sends the phone with spaces for the list', function (?string $phone, ?string $label) {
+    $property = Property::factory()->create();
+    Guest::factory()->for($property)->create(['full_name' => 'Anna Adams', 'phone' => $phone]);
+    $staff = User::factory()->for($property)->withPermissions([PermissionEnum::GuestsView])->create();
+
+    $guest = groupSearch($staff, $property, group: false)->json('guests.0');
+
+    expect($guest['phone'])->toBe($phone)->and($guest['phoneLabel'])->toBe($label);
+})->with([
+    'Malaysia' => ['+60123456789', '+60 12-345 6789'],
+    'Germany' => ['+4915112345678', '+49 1511 2345678'],
+    'a number that cannot be read' => ['12', '12'],
+    'no phone' => [null, null],
+]);

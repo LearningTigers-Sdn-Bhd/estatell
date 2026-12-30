@@ -1,6 +1,7 @@
 import { Combobox as ComboboxPrimitive } from '@base-ui/react/combobox';
 import { CheckIcon } from 'lucide-react';
 import { useState } from 'react';
+import { GuestContactLines } from '@/components/pms/guest-contact-lines';
 import { Badge } from '@/components/ui/badge';
 import {
     Combobox,
@@ -35,10 +36,7 @@ function GuestItem({ guest }: { guest: Guest }) {
                         <Badge variant="destructive">Blacklisted</Badge>
                     )}
                 </span>
-                <span className="truncate text-xs text-muted-foreground">
-                    {[guest.phone, guest.email].filter(Boolean).join(' · ') ||
-                        'No contact details'}
-                </span>
+                <GuestContactLines guest={guest} />
             </span>
             <ComboboxPrimitive.ItemIndicator className="pointer-events-none absolute right-2 flex size-4 items-center justify-center">
                 <CheckIcon className="size-4" />

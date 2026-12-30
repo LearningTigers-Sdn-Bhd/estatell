@@ -5,6 +5,9 @@ namespace App\Data\Guests;
 use App\Models\Guest;
 use App\Models\Property;
 use App\Services\Guests\LinkedGuests;
+use libphonenumber\NumberParseException;
+use Propaganistas\LaravelPhone\PhoneNumber;
+use Spatie\LaravelData\Attributes\Computed;
 use Spatie\LaravelData\Data;
 
 /**
@@ -12,6 +15,10 @@ use Spatie\LaravelData\Data;
  */
 class GuestOptionData extends Data
 {
+    /** The phone number with spaces, to read in a list. Forms use `phone`. */
+    #[Computed]
+    public ?string $phoneLabel;
+
     /**
      * @param  list<string>  $alsoUpdates  The other properties where an edit of the guest is copied to.
      * @param  ?string  $propertyName  The property of a guest found at another property; null for a guest of this one.
@@ -28,7 +35,9 @@ class GuestOptionData extends Data
         public array $alsoUpdates,
         public ?string $propertyName = null,
         public array $blacklistedAt = [],
-    ) {}
+    ) {
+        $this->phoneLabel = self::phoneLabel($phone);
+    }
 
     public static function fromModel(Guest $guest): self
     {
@@ -55,5 +64,18 @@ class GuestOptionData extends Data
         sort($alsoUpdates);
 
         return new self($guest->id, $guest->full_name, $guest->phone, $guest->email, $guest->is_vip, false, GuestProfileData::fromModel($guest), $alsoUpdates, $guest->property->name, $blacklistedAt);
+    }
+
+    private static function phoneLabel(?string $phone): ?string
+    {
+        if (blank($phone)) {
+            return null;
+        }
+
+        try {
+            return (new PhoneNumber($phone))->formatInternational();
+        } catch (NumberParseException) {
+            return $phone;
+        }
     }
 }
