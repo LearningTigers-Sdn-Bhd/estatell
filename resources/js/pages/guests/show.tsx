@@ -44,6 +44,8 @@ type Props = {
     tab: Tab;
     notes?: Note[];
     stays?: App.Data.Guests.GuestStayData[];
+    /** The same person's stays at the other properties of the group. */
+    linkedStays?: App.Data.Guests.GuestLinkedStayData[];
     staySummary: App.Data.Guests.GuestStaySummaryData;
     currency: App.Data.Property.CurrencyData | null;
     documents?: Document[];
@@ -192,6 +194,7 @@ export default function GuestShow({
     tab,
     notes = [],
     stays = [],
+    linkedStays = [],
     staySummary,
     currency,
     documents = [],
@@ -307,6 +310,7 @@ export default function GuestShow({
                             {tab === 'stays' ? (
                                 <StaysTab
                                     stays={stays}
+                                    linkedStays={linkedStays}
                                     summary={staySummary}
                                     currency={currency}
                                 />
@@ -315,6 +319,7 @@ export default function GuestShow({
                                     guest={guest}
                                     notes={notes}
                                     canAdd={canManage && !isAnonymized}
+                                    shareWith={alsoUpdates}
                                 />
                             ) : tab === 'documents' ? (
                                 <DocumentsTab

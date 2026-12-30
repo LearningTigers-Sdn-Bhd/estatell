@@ -49,6 +49,7 @@ test('the guest page suggests the same person at another property with the detai
             ->has('linkSuggestions', 1)
             ->where('linkSuggestions.0.id', $setup['there']->id)
             ->where('linkSuggestions.0.propertyName', 'Tanini Kinabatangan')
+            ->where('linkSuggestions.0.isVip', true)
             ->where('linkSuggestions.0.reasons', ['Same phone'])
             ->where('linkSuggestions.0.differences', [
                 ['detail' => 'full_name', 'label' => 'Name', 'here' => 'Anna Weber', 'there' => 'Ana Weber'],
@@ -128,7 +129,7 @@ test('front desk links two guests, and both get the chosen and the missing detai
 
     expect($here->is_vip)->toBeTrue()
         ->and($here->blacklisted_at)->toBeNull()
-        ->and($there->is_vip)->toBeFalse()
+        ->and($there->is_vip)->toBeTrue()
         ->and($there->blacklist_reason)->toBe('No-show')
         ->and($there->documents()->get()->filter->hasMedia(GuestIdentityDocument::FRONT_SCAN))->toBeEmpty()
         ->and(Activity::query()->where('event', 'guest.linked')->pluck('subject_id')->sort()->values()->all())->toBe(collect([$here->id, $there->id])->sort()->values()->all());

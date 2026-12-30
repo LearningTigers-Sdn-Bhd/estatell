@@ -3262,9 +3262,20 @@ export type GuestLinkSuggestionData = {
 id: number,
 fullName: string,
 propertyName: string,
+isVip: boolean,
 linkedProperties: string[],
 reasons: string[],
 differences: App.Data.Guests.GuestDifferenceData[],
+};
+export type GuestLinkedStayData = {
+unitId: number,
+propertyName: string,
+arrival: string,
+departure: string,
+isDayUse: boolean,
+roomType: string,
+status: App.Data.Shared.BadgeData,
+nights: number,
 };
 export type GuestMatchData = {
 id: number,
@@ -3284,6 +3295,8 @@ id: number,
 body: string,
 authorName: string | null,
 createdAt: string,
+isShared: boolean,
+propertyName: string | null,
 };
 export type GuestOptionData = {
 id: number,

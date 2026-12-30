@@ -61,7 +61,7 @@ function groupBookingBody(array $setup, array $guest): array
     ];
 }
 
-test('front desk finds a guest of another property after its own, with the blacklist of that property and without its VIP mark', function () {
+test('front desk finds a guest of another property after its own, with its VIP mark and the blacklist of that property', function () {
     $setup = groupSetup();
     Guest::factory()->for($setup['sepilok'])->create(['full_name' => 'Annabel Zimmer']);
     Guest::factory()->for($setup['kinabatangan'])->create(['full_name' => 'Anna Weber', 'is_vip' => true, 'blacklisted_at' => now(), 'blacklist_reason' => 'Damaged the boat']);
@@ -75,7 +75,7 @@ test('front desk finds a guest of another property after its own, with the black
         ->assertJsonPath('guests.1.alsoUpdates', ['Tanini Kinabatangan'])
         ->assertJsonPath('guests.1.blacklistedAt', [['propertyName' => 'Tanini Kinabatangan', 'reason' => 'Damaged the boat']])
         ->assertJsonPath('guests.1.isBlacklisted', false)
-        ->assertJsonPath('guests.1.isVip', false);
+        ->assertJsonPath('guests.1.isVip', true);
 });
 
 test('the search stays at the property without the group flag or without guests.manage', function () {

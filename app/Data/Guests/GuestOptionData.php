@@ -36,8 +36,8 @@ class GuestOptionData extends Data
     }
 
     /**
-     * A result of the search that includes the group. The VIP mark of a guest of another property stays there. Its
-     * blacklist is not one of this property, so it is sent in `blacklistedAt`.
+     * A result of the search that includes the group. The blacklist of a guest of another property is not
+     * one of this property, so it is sent in `blacklistedAt`.
      */
     public static function fromGroup(Guest $guest, Property $property): self
     {
@@ -54,6 +54,6 @@ class GuestOptionData extends Data
         $alsoUpdates = [$guest->property->name, ...$linkedGuests->alsoUpdates($guest)];
         sort($alsoUpdates);
 
-        return new self($guest->id, $guest->full_name, $guest->phone, $guest->email, false, false, GuestProfileData::fromModel($guest), $alsoUpdates, $guest->property->name, $blacklistedAt);
+        return new self($guest->id, $guest->full_name, $guest->phone, $guest->email, $guest->is_vip, false, GuestProfileData::fromModel($guest), $alsoUpdates, $guest->property->name, $blacklistedAt);
     }
 }

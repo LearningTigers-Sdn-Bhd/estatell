@@ -42,7 +42,8 @@ export function UnlinkGuestDialog({
                     <AlertDialogDescription>
                         Every property keeps the guest with the details it has
                         now. Later changes at {property?.name} stay there.
-                        Details that linking replaced do not come back.
+                        Details that linking replaced do not come back. Shared
+                        notes and stays of the other properties no longer show.
                     </AlertDialogDescription>
                 </AlertDialogHeader>
                 <Form

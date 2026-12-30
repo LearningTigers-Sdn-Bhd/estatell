@@ -49,7 +49,7 @@ export function guestEditText(
 
 /** The note on the Details tab of a linked guest: what is copied, and what stays at this property. */
 export function guestPageText(guestName: string, properties: string[]): string {
-    return `Saving will update ${guestName} at ${joinNames(properties)}. Tags, notes, VIP and blacklist change at ${properties[0]} only.`;
+    return `Saving will update ${guestName} at ${joinNames(properties)}. Tags and blacklist change at ${properties[0]} only.`;
 }
 
 /** The note on the ID document form of a linked guest. */

@@ -9,6 +9,7 @@ use App\Actions\Guests\UnblacklistGuest;
 use App\Actions\Guests\UpdateGuest;
 use App\Data\Guests\GuestData;
 use App\Data\Guests\GuestIdentityDocumentData;
+use App\Data\Guests\GuestLinkedStayData;
 use App\Data\Guests\GuestLinkSuggestionData;
 use App\Data\Guests\GuestMatchData;
 use App\Data\Guests\GuestNoteData;
@@ -40,6 +41,7 @@ use App\Services\Guests\CountryOptions;
 use App\Services\Guests\GroupGuests;
 use App\Services\Guests\GuestDirectory;
 use App\Services\Guests\GuestMatcher;
+use App\Services\Guests\GuestNotes;
 use App\Services\Guests\GuestStayHistory;
 use App\Services\Guests\LinkedGuests;
 use App\Services\Property\PropertyToday;
@@ -166,13 +168,13 @@ class GuestController extends Controller
     }
 
     /**
-     * Guest page, Notes tab. Notes load only here, newest first.
+     * Guest page, Notes tab. Notes load only here, newest first, with the shared notes of linked guests.
      */
-    public function notes(Request $request, Property $property, Guest $guest): Response
+    public function notes(Request $request, Property $property, Guest $guest, GuestNotes $guestNotes): Response
     {
         return $this->renderTab($request->user(), $guest, 'notes', [
-            'notes' => $guest->notes()->with('author')->latest()->latest('id')->get()
-                ->map(fn (GuestNote $note): GuestNoteData => GuestNoteData::fromModel($note))
+            'notes' => $guestNotes->of($guest)
+                ->map(fn (GuestNote $note): GuestNoteData => GuestNoteData::fromModel($note, $guest))
                 ->all(),
         ]);
     }
@@ -180,9 +182,13 @@ class GuestController extends Controller
     /**
      * Guest page, Stays tab: every stay, newest arrival first. A guest's stays are few, so the tab is not paginated.
      */
-    public function stays(Request $request, Property $property, Guest $guest): Response
+    public function stays(Request $request, Property $property, Guest $guest, GuestStayHistory $stayHistory): Response
     {
-        return $this->renderTab($request->user(), $guest, 'stays', withStays: true);
+        return $this->renderTab($request->user(), $guest, 'stays', [
+            'linkedStays' => $stayHistory->atOtherProperties($guest)
+                ->map(fn (ReservationUnit $unit): GuestLinkedStayData => GuestLinkedStayData::fromUnit($unit))
+                ->all(),
+        ], withStays: true);
     }
 
     /**

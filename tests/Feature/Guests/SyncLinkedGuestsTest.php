@@ -88,7 +88,7 @@ test('an edit that changes nothing is not logged on the linked guest', function 
     expect(Activity::query()->where('event', 'guest.updated')->where('subject_id', $setup['linked']->id)->exists())->toBeFalse();
 });
 
-test('tags, VIP and blacklist stay at each property', function () {
+test('a profile edit does not copy tags or the VIP mark', function () {
     $setup = linkedGuestsSetup();
     $setup['linked']->tags()->attach(Tag::factory()->for($setup['kinabatangan'])->create(['name' => 'Corporate']));
     $setup['linked']->forceFill(['is_vip' => true])->save();

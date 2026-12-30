@@ -24,6 +24,7 @@ class MergeGuests
         private JoinGuestLinks $joinGuestLinks,
         private SyncLinkedGuests $syncLinkedGuests,
         private SyncLinkedIdentityDocuments $syncLinkedIdentityDocuments,
+        private SyncLinkedVip $syncLinkedVip,
     ) {}
 
     /**
@@ -45,7 +46,7 @@ class MergeGuests
      * Folios that the merged guest pays move to the survivor through `RepointGuestFolios`.
      * Chat contacts linked to the merged guest move through `RepointGuestAiContacts`.
      * The survivor takes the merged guest's link to other properties (`JoinGuestLinks`). The linked guests there get the
-     * survivor's details where they have none, and the ID documents that moved.
+     * survivor's details where they have none, the ID documents that moved, and the VIP mark when the survivor has it.
      * Modules that point at a guest add their own re-pointing here.
      */
     public function __invoke(?User $actor, Guest $survivor, Guest $merged): bool
@@ -138,6 +139,10 @@ class MergeGuests
 
             ($this->joinGuestLinks)($actor, $survivor, $merged);
             ($this->syncLinkedGuests)($actor, $survivor, SyncLinkedGuests::FIELDS, keepExisting: true);
+
+            if ($survivor->is_vip) {
+                ($this->syncLinkedVip)($actor, $survivor);
+            }
 
             foreach ($survivor->documents()->whereKey($movedDocumentIds)->orderBy('id')->get() as $document) {
                 ($this->syncLinkedIdentityDocuments)($actor, $survivor, $document);

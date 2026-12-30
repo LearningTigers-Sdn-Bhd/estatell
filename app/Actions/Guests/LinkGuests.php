@@ -20,12 +20,14 @@ class LinkGuests
         private GuestName $guestName,
         private SyncLinkedGuests $syncLinkedGuests,
         private SyncLinkedIdentityDocuments $syncLinkedIdentityDocuments,
+        private SyncLinkedVip $syncLinkedVip,
     ) {}
 
     /**
      * Link a guest with the same person's guest at another property that shares guest profiles. Both get the details that
      * staff chose, empty details are filled from the one that has them, and each gets the ID documents it does not have,
-     * without scans. Guests that either one was linked to join the link. Notes, tags, VIP and blacklist stay.
+     * without scans. Guests that either one was linked to join the link. When one of them
+     * is a VIP, all become VIP. Notes, tags and blacklist stay.
      *
      * Returns false and writes nothing when either guest is merged or anonymized, the properties do not share guests,
      * the link would hold two guests of one property (merge those first), or a differing detail has no choice.
@@ -91,6 +93,12 @@ class LinkGuests
             }
 
             ($this->syncLinkedGuests)($actor, $guest, array_values(array_unique([...$changed, ...$changedHere])));
+
+            $vip = $guest->is_vip ? $guest : $other;
+
+            if ($vip->is_vip) {
+                ($this->syncLinkedVip)($actor, $vip);
+            }
 
             foreach ([$guest, $other] as $source) {
                 foreach ($source->documents()->orderBy('id')->get() as $document) {

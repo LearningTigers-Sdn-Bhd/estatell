@@ -14,8 +14,10 @@ class GuestNoteController extends Controller
 {
     public function store(GuestNoteRequest $request, Property $property, Guest $guest, AddGuestNote $addGuestNote): RedirectResponse
     {
-        Inertia::flash('toast', $addGuestNote($request->user(), $guest, $request->validated('body')) !== null
-            ? ['type' => 'success', 'message' => __('Note added.')]
+        $note = $addGuestNote($request->user(), $guest, $request->validated('body'), $request->boolean('is_shared'));
+
+        Inertia::flash('toast', $note !== null
+            ? ['type' => 'success', 'message' => $note->is_shared ? __('Note added and shared.') : __('Note added.')]
             : ['type' => 'error', 'message' => __(':name cannot be edited.', ['name' => $guest->full_name])]);
 
         return to_route('guests.notes.index', ['property' => $property, 'guest' => $guest]);

@@ -22,7 +22,7 @@ function bringToKinabatangan(array $setup, Guest $guest): Guest
     return app(BringGuestToProperty::class)($setup['manager'], $guest, $setup['kinabatangan']);
 }
 
-test('a guest brought to a property of the group is a linked copy with the shared details and the ID, without the scan', function () {
+test('a guest brought to a property of the group is a linked copy with the shared details, the VIP mark and the ID, without the scan', function () {
     Storage::fake('local', ['serve' => true]);
     $setup = groupSetup();
     $guest = Guest::factory()->for($setup['sepilok'])->vip()->create(['full_name' => 'Anna Weber', 'phone' => '+60123456789', 'tin' => 'IG12345678900']);
@@ -35,7 +35,7 @@ test('a guest brought to a property of the group is a linked copy with the share
         ->and($copy->full_name)->toBe('Anna Weber')
         ->and($copy->phone)->toBe('+60123456789')
         ->and($copy->tin)->toBe('IG12345678900')
-        ->and($copy->fresh()->is_vip)->toBeFalse()
+        ->and($copy->fresh()->is_vip)->toBeTrue()
         ->and($copy->shared_key)->toBeUuid()->toBe($guest->fresh()->shared_key);
 
     $copied = $copy->documents()->sole();

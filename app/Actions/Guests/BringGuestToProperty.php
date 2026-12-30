@@ -19,7 +19,7 @@ class BringGuestToProperty
     /**
      * The guest to use at `$property` for a guest of another stay of a trip. At the guest's own property it is the same
      * guest. At a property that shares guests with it, it is the guest already linked there, or a new linked copy with
-     * the ID documents and without their scans. At any other property it is a new copy of the profile only.
+     * the VIP mark and the ID documents, without their scans. At any other property it is a new copy of the profile only.
      *
      * A merged guest is replaced by the guest that was kept. An anonymized guest is never used again: a copy takes its
      * place.
@@ -87,7 +87,7 @@ class BringGuestToProperty
         }
 
         // Linked last, so adding the documents does not copy them back to the guest they came from.
-        $copy->forceFill(['shared_key' => $guest->shared_key])->save();
+        $copy->forceFill(['shared_key' => $guest->shared_key, 'is_vip' => $guest->is_vip])->save();
 
         return $copy;
     }

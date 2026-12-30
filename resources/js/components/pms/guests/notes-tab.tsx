@@ -12,6 +12,7 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
+import { joinNames } from '@/lib/join-names';
 import { cn } from '@/lib/utils';
 
 type Guest = App.Data.Guests.GuestData;
@@ -60,16 +61,20 @@ function NoteBody({ body }: { body: string }) {
 }
 
 /**
- * The Notes tab: the heading with the add-note dialog, then the notes in a table, newest first.
+ * The Notes tab: the heading with the add-note dialog, then the notes in a table, newest first. A shared note says which
+ * property it is from, or which ones can see it.
  */
 export function NotesTab({
     guest,
     notes,
     canAdd,
+    shareWith,
 }: {
     guest: Guest;
     notes: Note[];
     canAdd: boolean;
+    /** The other properties that see the shared notes of this guest. */
+    shareWith: string[];
 }) {
     return (
         <div className="flex flex-col gap-4">
@@ -77,7 +82,11 @@ export function NotesTab({
                 icon={StickyNote}
                 title="Notes"
                 description="Notes about the guest, newest first. A note cannot be edited or deleted."
-                actions={canAdd ? <AddNoteDialog guest={guest} /> : undefined}
+                actions={
+                    canAdd ? (
+                        <AddNoteDialog guest={guest} shareWith={shareWith} />
+                    ) : undefined
+                }
             />
             {notes.length === 0 ? (
                 <EmptyState
@@ -114,9 +123,22 @@ export function NotesTab({
                                     <TableCell className="min-w-64 align-top whitespace-normal">
                                         <NoteBody body={note.body} />
                                     </TableCell>
-                                    <TableCell className="align-top">
+                                    <TableCell className="align-top whitespace-normal">
                                         {note.authorName ??
                                             'Former staff member'}
+                                        {note.propertyName ? (
+                                            <p className="text-xs text-muted-foreground">
+                                                From {note.propertyName}
+                                            </p>
+                                        ) : (
+                                            note.isShared &&
+                                            shareWith.length > 0 && (
+                                                <p className="text-xs text-muted-foreground">
+                                                    Shared with{' '}
+                                                    {joinNames(shareWith)}
+                                                </p>
+                                            )
+                                        )}
                                     </TableCell>
                                 </TableRow>
                             ))}

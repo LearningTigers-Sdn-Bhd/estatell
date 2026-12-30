@@ -34,7 +34,7 @@ export function GuestLinks({
                         </span>
                         <span className="text-xs text-muted-foreground">
                             {alsoUpdates.length > 0
-                                ? 'A change to the details is saved at every linked property.'
+                                ? 'A change to the details or the VIP mark is saved at every linked property.'
                                 : 'Guest sharing is off, so changes stay at this property.'}
                         </span>
                     </div>

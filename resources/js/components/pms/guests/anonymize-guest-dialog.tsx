@@ -89,7 +89,7 @@ export function ArchiveGuestDialog({
                                 ? 'has'
                                 : 'have'}{' '}
                             this guest. Archive the guest there too if you need
-                            to.
+                            to. Notes shared from here are deleted there too.
                         </AlertDialogDescription>
                     )}
                 </AlertDialogHeader>

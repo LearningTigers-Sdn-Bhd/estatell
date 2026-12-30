@@ -4,7 +4,7 @@
 
 Staff in one property group enter and correct a guest once. Tanini asked for this on trips: a guest who stays at two lodges had to be corrected at each one.
 
-**Status: in progress** (2026-12-30). Built: the group setting, `shared_key`, linking the guests of a trip, syncing edits, the rules for merging, archiving and leaving a group, saving edits without a switch, naming the properties that change, group search, and Link and Unlink. Left: the check before release below. One branch, one PR. Decided with the owner: sharing covers the whole group, not only trips; it is on by default; ID scans are not shared. Tanini confirmed that its lodges are one company.
+**Status: in progress** (2026-12-30). Built: the group setting, `shared_key`, linking the guests of a trip, syncing edits, the rules for merging, archiving and leaving a group, saving edits without a switch, naming the properties that change, group search, Link and Unlink, and sharing the VIP mark, chosen notes and stays. Left: the check before release below. One branch, one PR. Decided with the owner: sharing covers the whole group, not only trips; it is on by default; ID scans are not shared. Tanini confirmed that its lodges are one company.
 
 ## How it works
 
@@ -18,6 +18,7 @@ One guest record for the whole group was not chosen. Reservations, folios, permi
 property_groups  + share_guest_profiles (boolean, default true)
 guests           + shared_key (uuid, null)
                  UNIQUE (property_id, shared_key) where shared_key is not null; INDEX (shared_key)
+guest_notes      + is_shared (boolean, default false)
 ```
 
 - Guests with the same `shared_key` are linked. A guest with no key is not linked.
@@ -26,20 +27,42 @@ guests           + shared_key (uuid, null)
 
 ## What is shared
 
-| Shared                                                              | Stays per property                                                  |
-| ------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| Name, phone, email, nationality, date of birth, gender and language | Notes and tags                                                      |
-| Address and tax number (`tin`)                                      | VIP mark, blacklist and its reason (shown to the group, not copied) |
-| ID document type, number, issuing country and expiry                | ID scans                                                            |
-|                                                                     | Marketing consent                                                   |
-|                                                                     | Reservations, folios and the stay history                           |
+| Shared                                                                        | Stays per property                                        |
+| ----------------------------------------------------------------------------- | --------------------------------------------------------- |
+| Name, phone, email, nationality, date of birth, gender and language           | Other notes, and tags                                     |
+| Address and tax number (`tin`)                                                | Blacklist and its reason (shown to the group, not copied) |
+| ID document type, number, issuing country and expiry                          | ID scans                                                  |
+| VIP mark                                                                      | Marketing consent                                         |
+| Notes that staff choose to share, and stays without spend (shown, not copied) | Reservations, folios and spend                            |
+
+## VIP, notes and stays
+
+### VIP
+
+`SetVip` gives the linked guests the same mark, on or off (`SyncLinkedVip`). The bulk actions on the guest list do the same. Each guest that changes gets its own `guest.vip_set` or `guest.vip_removed` entry with `from_property_id`.
+
+- A new linked copy takes the mark. Linking two guests makes both VIP when one is, and the window says so. A merge gives the kept guest's mark to the linked guests.
+- With sharing off, or after an unlink, each property keeps the mark it has.
+
+### Shared notes
+
+**Add note** has a switch, **Share with {others}**, off by default. It shows only for a linked guest while the group shares.
+
+- `GuestNotes` reads a shared note where it was written. It is never copied. It says "From {property}" at the others, and "Shared with {others}" where it was written.
+- It stops showing at the others when the guests are unlinked, sharing is off, or the guest is archived where it was written. Archiving deletes it.
+- A property that is linked later sees it too.
+- A note cannot be shared after it is saved, because notes cannot be edited. Notes written before this stay private.
+
+### Stays at other properties
+
+The Stays tab shows the stays of the linked guests in a second table: property, dates, room type, status and nights (`GuestStayHistory::atOtherProperties`). It has no booking link and no spend, because bills stay at the property. These stays do not count in the guest's totals or the Returning flag.
 
 ## Setting
 
 **Share guest profiles** is a switch per group in Admin › Property groups › ⋯ › **Group settings**, a sheet that saves it with the group's name (`UpdatePropertyGroup`). The table shows On or Off for each group. Platform admins change it, as they do the rest of the group. A change is logged as `property-group.guest-sharing-enabled` or `-disabled`.
 
 - On for a new group. A property in no group shares nothing.
-- Off: syncing, group search and linking stop. Links are kept, so turning it on again starts syncing the next edits. It does not copy edits made while it was off.
+- Off: syncing, group search, linking, shared notes and the stays of other properties stop. Links are kept, so turning it on again starts syncing the next edits. It does not copy edits made while it was off.
 - A group must be one company. Check this before a property joins a group with sharing on, because guest data then moves between its properties.
 
 ## Linking
@@ -64,7 +87,7 @@ The top of the guest page's Details tab shows **Same guest at other properties**
 
 - Only a strong reason counts: same phone, email or ID number, or the same name and date of birth.
 - **Link** opens a window. For each detail that differs, staff choose which property's value stays. This property's value is chosen at first. The address is one choice, so two addresses are never mixed. The replaced value is lost.
-- A detail that only one guest has is copied to the other. Each gets the ID documents it does not have, without scans. Notes, tags, VIP and blacklist stay.
+- A detail that only one guest has is copied to the other. Each gets the ID documents it does not have, without scans. If one is a VIP, both become VIP. Notes, tags and blacklist stay.
 - If either guest is already linked to other properties, everyone ends up in one link. The window names every property that changes.
 - `LinkGuests` refuses and writes nothing when a guest is merged or archived, the properties do not share guests, a differing detail has no choice, or the link would hold two guests of one property. Staff merge those two first. Such a guest is not suggested.
 - A linked guest shows "Linked with {others}" and **Unlink** in the same place. `UnlinkGuest` takes only this property's guest out. Every property keeps its details, and values that linking replaced do not come back. Unlink also works with sharing off.
@@ -90,6 +113,7 @@ The top of the guest page's Details tab shows **Same guest at other properties**
 
 - Editing needs `guests.manage` at the property staff work in. Access to the other property is not needed; the group setting allows the sync.
 - Group search needs `guests.manage`, because picking a guest adds it at this property. The default Owner, Manager and Front desk roles have it. Staff without it search their own property only.
+- Shared notes and the stays of other properties need `guests.view` at the property staff work in. Sharing a note needs `guests.manage`.
 - Suggestions, **Link** and **Unlink** need `guests.manage`. Matching by ID number also needs `guests.view-documents`, as today. Staff with `guests.view` only see "Linked with {others}".
 - Opening a guest of another property still returns 404 without access there.
 
@@ -103,10 +127,10 @@ The top of the guest page's Details tab shows **Same guest at other properties**
 
 The match list shows the guests of this property first, then up to 8 guests of the group's other properties under **Other properties**.
 
-| Shown for a guest of another property                     | Not shown                           |
-| --------------------------------------------------------- | ----------------------------------- |
-| Name, phone, email and the property's name                | Stays, notes, tags and the VIP mark |
-| "Blacklisted at {property}", with the reason after a pick |                                     |
+| Shown for a guest of another property                     | Not shown             |
+| --------------------------------------------------------- | --------------------- |
+| Name, phone, email, the VIP mark and the property's name  | Stays, notes and tags |
+| "Blacklisted at {property}", with the reason after a pick |                       |
 
 - **The blacklist warning** is in the list, and on the picked guest with the reason: "Blacklisted at {property}: "{reason}". You can still book them." Staff at every property of the group can read a reason, so write it for them too. The booking is still allowed. It also shows for a guest of this property who is linked to a guest that another property blacklisted. Only staff with `guests.manage` get it.
 - A person who already has a linked guest here is not listed again. A person at several other properties is listed once.
@@ -138,7 +162,7 @@ The booking form, a new guest row on the reservation Guests tab and the event fo
 
 | Place                                               | Text for a guest linked to other properties                                                                                                                                          | Shows          |
 | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------- |
-| Guest page, Details tab, above the buttons          | "Saving will update {name} at {this property} and {others}. Tags, notes, VIP and blacklist change at {this property} only."                                                          | Always         |
+| Guest page, Details tab, above the buttons          | "Saving will update {name} at {this property} and {others}. Tags and blacklist change at {this property} only."                                                                      | Always         |
 | Guest page, add or edit an ID document              | "Saving will update {name}'s ID at {this property} and {others}. Scans change at {this property} only."                                                                              | Always         |
 | Reservation Guests tab, booking form and event form | "Saving will update {name} at {this property} and {others}." or "Saving will rename {old name} to {new name} at {this property} and {others}. For another person, use Change guest." | After a change |
 
@@ -149,12 +173,12 @@ The booking form, a new guest row on the reservation Guests tab and the event fo
 
 ## Merging, archiving and leaving a group
 
-| Event                       | Rule                                                                                                                                                                                                                                                             |
-| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Merge, one guest is linked  | The guest that is kept takes the link (`JoinGuestLinks`)                                                                                                                                                                                                         |
-| Merge, both are linked      | The links are joined. Where a property would have two guests in one link, the kept guest's link stays. The other guest there keeps its details, gets no more edits and gets a `guest.unlinked` activity entry. Its next trip uses the kept guest, not a new copy |
-| Archive                     | Only this property's guest is archived, and it is unlinked. The dialog names the properties that still have the guest, so staff can archive it there too. The bulk dialog says that linked guests stay, without names                                            |
-| A property leaves the group | Its guests are unlinked and keep their details (`UnlinkPropertyGuests`). Adding the property again does not link them again                                                                                                                                      |
+| Event                       | Rule                                                                                                                                                                                                                                                                          |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Merge, one guest is linked  | The guest that is kept takes the link (`JoinGuestLinks`)                                                                                                                                                                                                                      |
+| Merge, both are linked      | The links are joined. Where a property would have two guests in one link, the kept guest's link stays. The other guest there keeps its details, gets no more edits and gets a `guest.unlinked` activity entry. Its next trip uses the kept guest, not a new copy              |
+| Archive                     | Only this property's guest is archived, and it is unlinked. The dialog names the properties that still have the guest, so staff can archive it there too, and says that notes shared from here are deleted there. The bulk dialog says that linked guests stay, without names |
+| A property leaves the group | Its guests are unlinked and keep their details (`UnlinkPropertyGuests`). Adding the property again does not link them again                                                                                                                                                   |
 
 - After a merge, the linked guests get the kept guest's details only where they have none. The address is one detail: a linked guest with a different address gets no parts of it. The ID documents that moved are added there, without scans. With sharing off, only the links change.
 - When staff merge that other guest at its own property too, everything ends up in one link, whichever guest they keep.
@@ -176,3 +200,4 @@ Merging still works inside one property only.
 6. Naming the properties that change.
 7. Group guest search when booking.
 8. Suggested matches, **Link** and **Unlink**.
+9. The VIP mark, shared notes and stays at other properties.

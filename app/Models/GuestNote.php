@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $guest_id
  * @property int|null $author_id
  * @property string $body
+ * @property bool $is_shared
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  */
@@ -24,6 +25,14 @@ class GuestNote extends Model
 {
     /** @use HasFactory<GuestNoteFactory> */
     use HasFactory;
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return ['is_shared' => 'boolean'];
+    }
 
     /**
      * @return BelongsTo<Guest, $this>

@@ -56,6 +56,8 @@ export function LinkGuestDialog({
                         changes are saved at {everywhere}. Empty details are
                         filled in, and each property gets the ID numbers it does
                         not have.
+                        {guest.isVip !== suggestion.isVip &&
+                            ` ${guest.fullName} becomes a VIP at ${everywhere}.`}
                     </DialogDescription>
                 </DialogHeader>
                 <Form
