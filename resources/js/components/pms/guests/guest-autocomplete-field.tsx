@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { Fragment, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import { GuestContactLines } from '@/components/pms/guest-contact-lines';
 import { PhoneInput } from '@/components/pms/phone-input';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -226,8 +227,7 @@ export function GuestAutocompleteField({
                                 aria-selected={index === highlight}
                                 className={cn(
                                     'flex cursor-pointer flex-col rounded-md px-2 py-1.5 text-sm',
-                                    index === highlight &&
-                                        'bg-accent text-accent-foreground',
+                                    index === highlight && 'bg-muted',
                                 )}
                                 onMouseEnter={() => setHighlight(index)}
                                 onClick={() => pick(guest)}
@@ -255,30 +255,7 @@ export function GuestAutocompleteField({
                                         </Badge>
                                     )}
                                 </span>
-                                <span
-                                    className={cn(
-                                        'text-xs',
-                                        index === highlight
-                                            ? 'text-accent-foreground'
-                                            : 'text-muted-foreground',
-                                    )}
-                                >
-                                    {[guest.phone, guest.email]
-                                        .filter(Boolean)
-                                        .join(' · ') || 'No contact details'}
-                                </span>
-                                {guest.propertyName && (
-                                    <span
-                                        className={cn(
-                                            'text-xs',
-                                            index === highlight
-                                                ? 'text-accent-foreground'
-                                                : 'text-muted-foreground',
-                                        )}
-                                    >
-                                        {guest.propertyName}
-                                    </span>
-                                )}
+                                <GuestContactLines guest={guest} />
                             </li>
                         </Fragment>
                     ))}

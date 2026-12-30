@@ -23,6 +23,7 @@ const guest: GuestLink = {
     id: 7,
     fullName: 'Ahmad Faiz',
     phone: '+60123456789',
+    phoneLabel: '+60 12-345 6789',
     email: 'ahmad@example.com',
     isVip: true,
     isBlacklisted: false,
