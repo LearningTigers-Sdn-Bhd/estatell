@@ -17,6 +17,9 @@ class FolioRounding
     /** The most a rounding may add or take off. */
     public const string LIMIT = '0.05';
 
+    /** How the ledger key of every rounding line starts. */
+    public const string KEY_PREFIX = 'rounding:';
+
     /**
      * The signed amount with two decimals, or null when it is not an amount from -0.05 to 0.05, or is 0.
      */
@@ -31,6 +34,14 @@ class FolioRounding
         $amount = BigDecimal::of($clean)->toScale(2);
 
         return $amount->isZero() || $amount->abs()->isGreaterThan(self::LIMIT) ? null : (string) $amount;
+    }
+
+    /**
+     * The rounding that clears what is left on a folio, or null when nothing is left or it is more than a rounding may be.
+     */
+    public function suggestion(string $left): ?string
+    {
+        return $this->amount((string) BigDecimal::of($left)->negated()->toScale(2));
     }
 
     /**

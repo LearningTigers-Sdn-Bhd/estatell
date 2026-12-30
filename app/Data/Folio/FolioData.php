@@ -98,5 +98,9 @@ class FolioData extends Data
         public ?CreditMoveData $creditMove = null,
         /** Set when the folio or "not started" entry can take a payment: what it owes and what the other folios owe. */
         public ?PaymentCreditWarningData $paymentCreditWarning = null,
+        /** An Open reservation folio with no rounding yet, when the user holds `folio.discount`. */
+        public bool $canPostRounding = false,
+        /** The rounding that brings the projected total to 0.00, when 0.05 or less is left. */
+        public ?string $suggestedRounding = null,
     ) {}
 }

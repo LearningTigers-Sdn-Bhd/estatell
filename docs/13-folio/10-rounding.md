@@ -44,6 +44,12 @@ A price before tax and its tax are each rounded to the sen, so some totals canno
 
 Both Actions end with `CloseSettledUnitFolio`, like every other posting.
 
+## On the Folio tab
+
+- **Post rounding…** is in More actions, in the **Charges** group. It opens a Dialog with one signed amount. The amount starts as the one that brings the projected total to 0.00, when 0.05 or less is left (`FolioData::suggestedRounding`), else it starts empty. The projected total counts the charges not posted yet, so it also works before check-in.
+- The folio's rounding is a row of its own, with **Remove rounding** in its row menu. It opens an AlertDialog.
+- Both need `folio.discount`. While the folio has a rounding, Post rounding is not shown. An event folio has no rounding.
+
 ## Build status
 
-Built: the code, the two Actions, `FolioRounding` and `MissingAccount`. Next: the Folio tab, the printed documents and the e-invoice.
+Built: the code, the two Actions, `FolioRounding`, `MissingAccount` and the Folio tab. Next: the printed documents and the e-invoice.

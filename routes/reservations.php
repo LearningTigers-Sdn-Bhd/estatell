@@ -116,6 +116,8 @@ Route::prefix('reservations')->name('reservations.')->scopeBindings()->group(fun
                 Route::post('discounts/quote', [ReservationFolioController::class, 'quoteDiscount'])->middleware('can:'.PermissionEnum::FolioDiscount->value)->name('discounts.quote');
                 Route::post('discounts', [ReservationFolioController::class, 'storeDiscount'])->middleware('can:'.PermissionEnum::FolioDiscount->value)->name('discounts.store');
                 Route::delete('lines/{line}/discount', [ReservationFolioController::class, 'destroyDiscount'])->middleware('can:'.PermissionEnum::FolioDiscount->value)->name('discounts.destroy');
+                Route::post('rounding', [ReservationFolioController::class, 'storeRounding'])->middleware('can:'.PermissionEnum::FolioDiscount->value)->name('rounding.store');
+                Route::delete('lines/{line}/rounding', [ReservationFolioController::class, 'destroyRounding'])->middleware('can:'.PermissionEnum::FolioDiscount->value)->name('rounding.destroy');
                 Route::middleware('can:'.PermissionEnum::FolioManual->value)->prefix('manual')->name('manual')->group(function () {
                     Route::get('/', [ReservationFolioManualController::class, 'show']);
                     Route::post('start', [ReservationFolioManualController::class, 'start'])->name('.start');

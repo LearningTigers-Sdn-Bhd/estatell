@@ -86,6 +86,7 @@ class FolioStatement
         private StaysNeedingOwnEInvoice $staysNeedingOwnEInvoice,
         private CollectedTaxRows $collectedTaxRows,
         private MovedCollectedTaxes $movedCollectedTaxes,
+        private FolioRounding $folioRounding,
     ) {}
 
     /**
@@ -443,6 +444,9 @@ class FolioStatement
             $buyer = array_merge($buyer, array_filter($rejected->buyer_snapshot ?? [], fn (mixed $value): bool => $value !== null));
         }
 
+        $canPostRounding = $isOpen && $owner instanceof Reservation && ($can['discount'] ?? false)
+            && ! $posted->contains(fn (FolioRowData $row): bool => in_array('remove_rounding', $row->actions, true));
+
         return new FolioData(
             key: $entry['key'],
             kind: $entry['item']->kind,
@@ -501,6 +505,8 @@ class FolioStatement
             collectedTaxNote: $this->collectedTaxRows->note($rows, $entries->pluck('folio')->filter()->keyBy('id'), $user),
             creditMove: $isOpen && ($can['recordPayment'] ?? false) ? $this->creditMove($folio, $balance, $entries, $balances) : null,
             paymentCreditWarning: $purposes !== [] ? $this->paymentCreditWarning($entry, $projected, $entries, $blocks, $balances) : null,
+            canPostRounding: $canPostRounding,
+            suggestedRounding: $canPostRounding ? $this->folioRounding->suggestion((string) $projected) : null,
             eInvoiceRejection: $rejected === null ? [] : array_map(
                 fn (array $reason): array => ['message' => $reason['message'], 'fix' => $reason['fix']],
                 array_values(array_filter($this->lhdnRejectionReasons->for($rejected), fn (array $reason): bool => $reason['where'] === 'buyer')),
@@ -558,7 +564,7 @@ class FolioStatement
      * The folio's lines in ledger order: each charge or payment, then its children (a discount, then its tax).
      *
      * A charge that is not a child, a reversal or already reversed takes the allowed actions. A discount line that
-     * is not reversed offers Remove discount. A payment row carries its reference and the amount left to refund, and
+     * is not reversed offers Remove discount, and a rounding line Remove rounding. A payment row carries its reference and the amount left to refund, and
      * offers Refund when something is left, and a receipt to a user with `payment.record`. A refund row is tagged Refund.
      * A payment or refund row adds its purpose after the method, except Settlement. The second value says whether any charge
      * can still take a discount (a live charge with no live discount line). A live room line of a night of a unit in
@@ -599,6 +605,7 @@ class FolioStatement
             $actions = match (true) {
                 $level === 0 && $live && $line->kind === TransactionKind::Charge => $allowed,
                 $level === 1 && $live && $line->kind === TransactionKind::Adjustment && $canRemoveDiscount => ['remove_discount'],
+                $level === 0 && $live && $canRemoveDiscount && str_starts_with((string) $line->idempotency_key, FolioRounding::KEY_PREFIX) => ['remove_rounding'],
                 default => [],
             };
             $correctsNight = $level === 0 && $live && $line->kind === TransactionKind::Charge && $line->source_type === $nightMorph

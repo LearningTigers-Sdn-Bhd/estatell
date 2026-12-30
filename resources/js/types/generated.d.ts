@@ -2696,6 +2696,8 @@ eInvoiceRequired: boolean,
 collectedTaxNote: App.Data.Folio.CollectedTaxNoteData | null,
 creditMove: App.Data.Folio.CreditMoveData | null,
 paymentCreditWarning: App.Data.Folio.PaymentCreditWarningData | null,
+canPostRounding: boolean,
+suggestedRounding: string | null,
 };
 export type FolioDiscountOptionData = {
 id: number,

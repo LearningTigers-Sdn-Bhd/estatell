@@ -157,6 +157,7 @@ export function FolioRowsTable({
             | 'undo_tax_move'
             | 'move'
             | 'remove_discount'
+            | 'remove_rounding'
             | 'refund'
             | 'void'
             | 'correct_price'
@@ -705,6 +706,23 @@ export function FolioRowsTable({
                                                                     <X />
                                                                     Remove
                                                                     discount
+                                                                </DropdownMenuItem>
+                                                            )}
+                                                            {row.actions.includes(
+                                                                'remove_rounding',
+                                                            ) && (
+                                                                <DropdownMenuItem
+                                                                    variant="destructive"
+                                                                    onClick={() =>
+                                                                        onAction(
+                                                                            row,
+                                                                            'remove_rounding',
+                                                                        )
+                                                                    }
+                                                                >
+                                                                    <X />
+                                                                    Remove
+                                                                    rounding
                                                                 </DropdownMenuItem>
                                                             )}
                                                             {row.actions.includes(

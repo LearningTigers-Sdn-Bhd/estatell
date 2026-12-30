@@ -6,6 +6,7 @@ import {
     Banknote,
     ChevronDown,
     CreditCard,
+    Diff,
     ExternalLink,
     Info,
     Landmark,
@@ -40,6 +41,7 @@ import type { EnumOption } from '@/components/pms/enum-select';
 import { ManualFolioReasonDialog } from '@/components/pms/folio/manual-folio-reason-dialog';
 import { ManualLineDialogs } from '@/components/pms/folio/manual-line-dialogs';
 import { PostChargeDialog } from '@/components/pms/folio/post-charge-dialog';
+import { PostRoundingDialog } from '@/components/pms/folio/post-rounding-dialog';
 import {
     PrintVoucherDialog,
     type VoucherOptions,
@@ -53,6 +55,7 @@ import { UndoCreditMoveDialog } from '@/components/pms/folio/undo-credit-move-di
 import { UndoTaxMoveDialog } from '@/components/pms/folio/undo-tax-move-dialog';
 import { RefundPaymentDialog } from '@/components/pms/folio/refund-payment-dialog';
 import { RemoveDiscountDialog } from '@/components/pms/folio/remove-discount-dialog';
+import { RemoveRoundingDialog } from '@/components/pms/folio/remove-rounding-dialog';
 import { ReverseLineDialog } from '@/components/pms/folio/reverse-line-dialog';
 import { RoutingRulesSheet } from '@/components/pms/folio/routing-rules-sheet';
 import { ThirdPartyFolioDialog } from '@/components/pms/folio/third-party-folio-dialog';
@@ -218,6 +221,9 @@ export function FolioTab({
     const [voucherInitial, setVoucherInitial] = useState<string[]>([]);
     const [removing, setRemoving] =
         useState<App.Data.Folio.FolioRowData | null>(null);
+    const [rounding, setRounding] = useState(false);
+    const [removingRounding, setRemovingRounding] =
+        useState<App.Data.Folio.FolioRowData | null>(null);
     const [reversing, setReversing] =
         useState<App.Data.Folio.FolioRowData | null>(null);
     const [undoingMove, setUndoingMove] =
@@ -237,8 +243,10 @@ export function FolioTab({
 
     const canManageManually = folio?.canManageManually ?? false;
     const canMoveCredit = (folio?.creditMove ?? null) !== null;
+    const canPostRounding = folio?.canPostRounding ?? false;
     const moreActions = (canMove: boolean) =>
         (canMove ||
+            canPostRounding ||
             canMoveCredit ||
             canManageRouting ||
             canManageManually ||
@@ -250,29 +258,41 @@ export function FolioTab({
                     <ChevronDown data-icon="inline-end" />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="start" className="min-w-48">
-                    {canMove && (
+                    {(canMove || canPostRounding) && (
                         <DropdownMenuGroup>
                             <DropdownMenuLabel>Charges</DropdownMenuLabel>
-                            <DropdownMenuItem
-                                render={
-                                    <Link
-                                        href={moveCharges.url(
-                                            { reservation: reservationId },
-                                            {
-                                                query: {
-                                                    to: Number(folio?.key),
+                            {canMove && (
+                                <DropdownMenuItem
+                                    render={
+                                        <Link
+                                            href={moveCharges.url(
+                                                { reservation: reservationId },
+                                                {
+                                                    query: {
+                                                        to: Number(folio?.key),
+                                                    },
                                                 },
-                                            },
-                                        )}
-                                    />
-                                }
-                            >
-                                <ArrowRightLeft />
-                                Move charges
-                            </DropdownMenuItem>
+                                            )}
+                                        />
+                                    }
+                                >
+                                    <ArrowRightLeft />
+                                    Move charges
+                                </DropdownMenuItem>
+                            )}
+                            {canPostRounding && (
+                                <DropdownMenuItem
+                                    onClick={() => setRounding(true)}
+                                >
+                                    <Diff />
+                                    Post rounding…
+                                </DropdownMenuItem>
+                            )}
                         </DropdownMenuGroup>
                     )}
-                    {canMove && canMoveCredit && <DropdownMenuSeparator />}
+                    {(canMove || canPostRounding) && canMoveCredit && (
+                        <DropdownMenuSeparator />
+                    )}
                     {canMoveCredit && (
                         <DropdownMenuGroup>
                             <DropdownMenuLabel>Payments</DropdownMenuLabel>
@@ -284,9 +304,8 @@ export function FolioTab({
                             </DropdownMenuItem>
                         </DropdownMenuGroup>
                     )}
-                    {(canMove || canMoveCredit) && canManageRouting && (
-                        <DropdownMenuSeparator />
-                    )}
+                    {(canMove || canPostRounding || canMoveCredit) &&
+                        canManageRouting && <DropdownMenuSeparator />}
                     {canManageRouting && (
                         <DropdownMenuGroup>
                             <DropdownMenuLabel>Routing</DropdownMenuLabel>
@@ -302,7 +321,10 @@ export function FolioTab({
                             </DropdownMenuItem>
                         </DropdownMenuGroup>
                     )}
-                    {(canMove || canMoveCredit || canManageRouting) &&
+                    {(canMove ||
+                        canPostRounding ||
+                        canMoveCredit ||
+                        canManageRouting) &&
                         (canManageManually || oldFolioUrl !== null) && (
                             <DropdownMenuSeparator />
                         )}
@@ -901,6 +923,8 @@ export function FolioTab({
                                     setVoiding(row);
                                 } else if (action === 'remove_discount') {
                                     setRemoving(row);
+                                } else if (action === 'remove_rounding') {
+                                    setRemovingRounding(row);
                                 } else if (action === 'undo_credit_move') {
                                     setUndoingMove(row);
                                 } else if (action === 'undo_tax_move') {
@@ -1029,6 +1053,22 @@ export function FolioTab({
                     folioId={Number(folio.key)}
                     row={removing}
                     onClose={() => setRemoving(null)}
+                />
+                {folio.canPostRounding && (
+                    <PostRoundingDialog
+                        open={rounding}
+                        onOpenChange={setRounding}
+                        reservationId={reservationId}
+                        folio={folio}
+                        currency={currency}
+                    />
+                )}
+                <RemoveRoundingDialog
+                    reservationId={reservationId}
+                    folioId={Number(folio.key)}
+                    row={removingRounding}
+                    currency={currency}
+                    onClose={() => setRemovingRounding(null)}
                 />
                 {folio.canManageManually && (
                     <ManualLineDialogs

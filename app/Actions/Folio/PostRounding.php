@@ -76,7 +76,7 @@ class PostRounding
             $line->folio_id = $locked->id;
             $line->posting_date = $date;
             $line->service_date = $date;
-            $line->idempotency_key = 'rounding:'.$locked->id.':'.($this->folioRounding->lines($locked)->count() + 1);
+            $line->idempotency_key = FolioRounding::KEY_PREFIX.$locked->id.':'.($this->folioRounding->lines($locked)->count() + 1);
             $line->user_id = $actor->id;
             $line->save();
 

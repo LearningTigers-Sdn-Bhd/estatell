@@ -9,7 +9,9 @@ use App\Actions\Folio\ApplyDiscount;
 use App\Actions\Folio\CloseFolio;
 use App\Actions\Folio\PostCharge;
 use App\Actions\Folio\PostingResult;
+use App\Actions\Folio\PostRounding;
 use App\Actions\Folio\RemoveDiscount;
+use App\Actions\Folio\RemoveRounding;
 use App\Actions\Folio\ReopenFolio;
 use App\Actions\Folio\ReverseLine;
 use App\Actions\Folio\VoidInvoiceAndReopen;
@@ -20,6 +22,7 @@ use App\Http\Requests\Folio\FolioVoucherRequest;
 use App\Http\Requests\Folio\QuoteFolioDiscountRequest;
 use App\Http\Requests\Folio\StoreFolioChargeRequest;
 use App\Http\Requests\Folio\StoreFolioDiscountRequest;
+use App\Http\Requests\Folio\StoreFolioRoundingRequest;
 use App\Models\Discount;
 use App\Models\Folio;
 use App\Models\FolioLine;
@@ -126,6 +129,36 @@ class ReservationFolioController extends Controller
         Inertia::flash('toast', $result->isRefused()
             ? ['type' => 'error', 'message' => $refusals->message((string) $result->refusal)]
             : ['type' => 'success', 'message' => __('Discount removed.')]);
+
+        return back(fallback: $this->page($property, $reservation, $folio));
+    }
+
+    /**
+     * Post a rounding of a few sen. A refusal goes back to the Dialog as an error.
+     */
+    public function storeRounding(StoreFolioRoundingRequest $request, Property $property, Reservation $reservation, Folio $folio, PostRounding $postRounding, FolioRefusals $refusals): RedirectResponse
+    {
+        $result = $postRounding($request->user(), $folio, $request->string('amount')->toString());
+
+        if ($result->isRefused()) {
+            return back(fallback: $this->page($property, $reservation, $folio))->withErrors($refusals->errors((string) $result->refusal));
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Rounding of :amount posted.', ['amount' => $result->line()->amount])]);
+
+        return back(fallback: $this->page($property, $reservation, $folio));
+    }
+
+    /**
+     * Remove the folio's rounding. It has no form, so a refusal is an error toast.
+     */
+    public function destroyRounding(Request $request, Property $property, Reservation $reservation, Folio $folio, FolioLine $line, RemoveRounding $removeRounding, FolioRefusals $refusals): RedirectResponse
+    {
+        $result = $removeRounding($request->user(), $line);
+
+        Inertia::flash('toast', $result->isRefused()
+            ? ['type' => 'error', 'message' => $refusals->message((string) $result->refusal)]
+            : ['type' => 'success', 'message' => __('Rounding removed.')]);
 
         return back(fallback: $this->page($property, $reservation, $folio));
     }

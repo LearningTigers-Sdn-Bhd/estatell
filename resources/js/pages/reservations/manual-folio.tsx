@@ -381,6 +381,8 @@ export default function ManualFolio({ manual: page, companies }: Props) {
                                                     action !==
                                                         'remove_discount' &&
                                                     action !==
+                                                        'remove_rounding' &&
+                                                    action !==
                                                         'undo_credit_move' &&
                                                     action !== 'undo_tax_move'
                                                 ) {
