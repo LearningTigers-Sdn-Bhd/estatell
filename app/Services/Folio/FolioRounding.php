@@ -3,6 +3,7 @@
 namespace App\Services\Folio;
 
 use App\Enums\SystemTransactionCode;
+use App\Enums\TransactionKind;
 use App\Models\Folio;
 use App\Models\FolioLine;
 use Brick\Math\BigDecimal;
@@ -10,22 +11,25 @@ use Illuminate\Database\Eloquent\Builder;
 
 /**
  * The rounding of a folio: a signed amount of a few sen with the system Rounding code, that is not a payment and not a
- * discount. A folio has at most one that is not removed. It only reads. See docs/13-folio/10-rounding.md.
+ * discount. Staff post at most one per folio; charges moved from other folios bring theirs along. It only reads. See docs/13-folio/10-rounding.md.
  */
 class FolioRounding
 {
     /** The most a rounding may add or take off. */
     public const string LIMIT = '0.05';
 
-    /** How the ledger key of every rounding line starts. */
+    /** How the ledger key of a rounding staff post starts. The copy on another folio has a transfer key. */
     public const string KEY_PREFIX = 'rounding:';
 
     /**
-     * Whether a posted line is a rounding, by its ledger key. The reversal of one is not: it has a key of its own.
+     * Whether a posted line is a rounding, by its system code, so the copy on another folio (`TransferLines`) is one too.
+     * The reversal of one is not. Expects `transactionCode` to be loaded.
      */
     public static function isRounding(FolioLine $line): bool
     {
-        return str_starts_with((string) $line->idempotency_key, self::KEY_PREFIX);
+        return $line->kind === TransactionKind::Adjustment
+            && $line->reversal_of_id === null
+            && $line->transactionCode->system_key === SystemTransactionCode::Rounding->value;
     }
 
     /**
@@ -53,11 +57,11 @@ class FolioRounding
     }
 
     /**
-     * The folio's rounding line that was not removed.
+     * A rounding line of the folio that was not removed: the oldest, when moved charges brought more than one.
      */
     public function live(Folio $folio): ?FolioLine
     {
-        return $this->lines($folio)->whereDoesntHave('reversal')->first();
+        return $this->lines($folio)->whereDoesntHave('reversal')->orderBy('id')->first();
     }
 
     /**

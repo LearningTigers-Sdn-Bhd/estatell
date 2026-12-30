@@ -11,6 +11,7 @@ A price before tax and its tax are each rounded to the sen, so some totals canno
 - **One line, no tax.** The line is an Adjustment with the system **Rounding** code (`rounding`), a signed amount and no parent. A negative amount lowers the balance. Tax never changes.
 - **At most 0.05, up or down** (`FolioRounding::LIMIT`). A larger amount is a [discount](04-folio-discounts.md) or a correction.
 - **One rounding per folio.** Remove it to post another.
+- **It moves with its charges.** [Move charges](07-move-charges.md) and [group check-out](../18-front-desk/05-group-check-out.md) can bring the roundings of several rooms to one folio. Each stays a rounding with its own **Remove rounding**, so the total stays what each room agreed. Documents and the e-invoice show their sum. Post rounding stays off until all are removed.
 - **Any Open folio**, also before its charges are posted. A price that changes later does not change the rounding.
 - **Own code**, so finance sees it apart from other adjustments. Daily report counts it in Adjustments. Commission leaves it out, because it has no charge above it.
 - **Accounting first.** A property that sends daily journals must map the code to an account first (`MissingAccount`). An unmapped code would stop the whole [daily journal](../26-accounting/01-daily-journal.md).
@@ -47,7 +48,7 @@ Both Actions end with `CloseSettledUnitFolio`, like every other posting.
 ## On the Folio tab
 
 - **Post rounding…** is in More actions, in the **Charges** group. It opens a Dialog with one signed amount. The amount starts as the one that brings the projected total to 0.00, when 0.05 or less is left (`FolioData::suggestedRounding`), else it starts empty. The projected total counts the charges not posted yet, so it also works before check-in.
-- The folio's rounding is a row of its own, with **Remove rounding** in its row menu. It opens an AlertDialog.
+- A rounding is a row of its own, with **Remove rounding** in its row menu. It opens an AlertDialog.
 - Both need `folio.discount`. While the folio has a rounding, Post rounding is not shown. An event folio has no rounding.
 
 ## On printed documents

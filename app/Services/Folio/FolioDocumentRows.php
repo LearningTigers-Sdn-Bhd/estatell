@@ -78,6 +78,7 @@ class FolioDocumentRows
      */
     public function for(Property $property, Collection $lines, Collection $units, array $places, bool $withTaxNumbers = true): array
     {
+        (new EloquentCollection($lines->where('kind', TransactionKind::Adjustment)->all()))->loadMissing('transactionCode');
         $byId = $lines->keyBy('id');
         $sourceUnits = $this->lineSourceUnits->for($lines);
         $addOns = UnitAddOn::query()->whereIn('reservation_unit_id', $units->modelKeys())->with('chargeItem')->get()->keyBy('id');

@@ -580,7 +580,7 @@ class FolioStatement
         $nightMorph = (new UnitNight)->getMorphClass();
         $posMorph = (new PosOrder)->getMorphClass();
         $today = false;
-        $lines = $folio->lines()->orderBy('service_date')->orderBy('id')->get();
+        $lines = $folio->lines()->with('transactionCode:id,system_key')->orderBy('service_date')->orderBy('id')->get();
         $manualBatchIds = $viewManual ? $lines->pluck('manual_batch_id')->filter()->unique()->values() : collect();
         $manualBatches = $manualBatchIds->isEmpty() ? collect() : FolioManualBatch::query()->with('user:id,name')->whereIn('id', $manualBatchIds)->get()->keyBy('id');
         $payments = $folio->payments()->withSum('refunds', 'amount')->withSum([OnlineRefundLedger::PENDING_SUM_RELATION => OnlineRefundLedger::pendingParts(...)], 'amount')->with('paymentMethod')->get()->keyBy('folio_line_id');

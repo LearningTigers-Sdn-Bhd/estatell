@@ -1,6 +1,9 @@
 <?php
 
 use App\Actions\Folio\CreateFolio;
+use App\Actions\Folio\PostingResult;
+use App\Actions\Folio\PostRounding;
+use App\Actions\Folio\RemoveRounding;
 use App\Actions\NightAudit\RunNightAudit;
 use App\Actions\Payments\RecordPayment;
 use App\Actions\Payments\RefundPayment;
@@ -31,9 +34,14 @@ use App\Models\RoomType;
 use App\Models\TransactionCode;
 use App\Models\UnitNight;
 use App\Models\User;
+use App\Services\EInvoice\ReportableLines;
+use App\Services\Folio\DocumentRow;
+use App\Services\Folio\FolioDocumentRows;
+use App\Services\Folio\FolioRounding;
 use App\Services\Payments\PaymentReceipt;
 use App\Services\Property\PrintProfile;
 use Brick\Math\BigDecimal;
+use Illuminate\Support\Collection;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Activitylog\Models\Activity;
@@ -132,6 +140,46 @@ test('ready rooms check out with collect, refund and add to master in one save',
         ->and(Folio::query()->where('reservation_unit_id', $s['units'][3]->id)->sole()->status)->toBe(FolioStatus::Closed)
         ->and(Activity::query()->where('event', 'reservation.group_checked_out')->count())->toBe(1)
         ->and(Activity::query()->where('event', 'reservation.unit_checked_out')->count())->toBe(4);
+});
+
+test('a rounding stays a rounding when its room is added to the master', function () {
+    $s = gcSetup(2);
+    TransactionCode::factory()->system(SystemTransactionCode::Rounding)->create(['property_id' => $s['property']->id]);
+
+    foreach (['80.01' => '-0.01', '49.98' => '0.02'] as $charge => $rounding) {
+        $folio = $s['folios'][$charge === '80.01' ? 0 : 1];
+        gcCharge($s, $folio, $charge);
+        app(PostRounding::class)($s['user'], $folio, $rounding);
+    }
+
+    gcSave($this, $s, array_map(fn (ReservationUnit $unit): array => ['unit_id' => $unit->id, 'choice' => 'move'], $s['units']))
+        ->assertSessionHasNoErrors();
+
+    $master = $s['master']->fresh();
+    $reportable = app(ReportableLines::class);
+    $rows = app(FolioDocumentRows::class)->for($s['property'], $master->lines()->get(), $s['reservation']->units()->get(), [], false);
+
+    expect(gcBalance($master))->toBe('130.00')
+        ->and($reportable->charges($master)->pluck('amount')->all())->toBe(['80.01', '49.98'])
+        ->and((string) $reportable->rounding($master))->toBe('0.01')
+        ->and(array_column(array_filter($rows, fn (DocumentRow $row): bool => $row->rounding), 'amount'))->toBe(['-0.01', '0.02']);
+
+    $this->actingAs($s['user'])
+        ->get(route('reservations.folio', ['property' => $s['property']->code, 'reservation' => $s['reservation']->id, 'folio' => $master->id]))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('folio.canPostRounding', false)
+            ->where('folio.rows', fn (Collection $rows): bool => $rows->filter(fn (array $row): bool => $row['actions'] === ['remove_rounding'])->pluck('amount')->values()->all() === ['-0.01', '0.02']));
+
+    $rounding = app(FolioRounding::class);
+
+    foreach (['-0.01', '0.02'] as $amount) {
+        expect(app(PostRounding::class)($s['user'], $master, '0.01')->refusal)->toBe(PostingResult::REFUSAL_ROUNDING_EXISTS)
+            ->and($rounding->live($master)->amount)->toBe($amount)
+            ->and(app(RemoveRounding::class)($s['user'], $rounding->live($master))->isRefused())->toBeFalse();
+    }
+
+    expect(app(PostRounding::class)($s['user'], $master, '0.01')->isRefused())->toBeFalse()
+        ->and(gcBalance($master))->toBe('130.00');
 });
 
 test('one payment for all moves the balances to the paying room and records one payment', function () {
