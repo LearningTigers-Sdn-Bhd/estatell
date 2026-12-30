@@ -7,6 +7,7 @@ use App\Enums\WebhookEvent;
 use App\Http\Requests\Guests\GuestProfileRules;
 use App\Models\Guest;
 use App\Models\User;
+use App\Services\Guests\GuestDifferences;
 use App\Services\Guests\GuestName;
 use App\Services\Guests\LinkedGuests;
 
@@ -17,7 +18,7 @@ class SyncLinkedGuests
      */
     public const array FIELDS = [...GuestProfileRules::FIELDS, 'tin', 'state_code'];
 
-    public function __construct(private LinkedGuests $linkedGuests, private GuestName $guestName) {}
+    public function __construct(private LinkedGuests $linkedGuests, private GuestName $guestName, private GuestDifferences $differences) {}
 
     /**
      * Copy an edit of a guest to its linked guests at the other properties: only the fields that changed, a cleared one
@@ -28,7 +29,7 @@ class SyncLinkedGuests
      * `LinkedGuests::lock()`. See docs/11-guests/06-shared-profiles.md#syncing.
      *
      * @param  list<string>  $changed  The attributes that the edit changed.
-     * @param  bool  $keepExisting  Fill blanks only: a detail that a linked guest already has is not replaced.
+     * @param  bool  $keepExisting  Fill blanks only: a detail that a linked guest already has is not replaced. The address is one detail, so a different address gets no parts of this one.
      */
     public function __invoke(?User $actor, Guest $guest, array $changed, bool $keepExisting = false): void
     {
@@ -42,7 +43,11 @@ class SyncLinkedGuests
         }
 
         foreach ($this->linkedGuests->of($guest) as $linked) {
-            foreach ($fields as $field) {
+            $kept = $keepExisting && in_array('address', $this->differences->conflicts($guest, $linked), true)
+                ? GuestDifferences::DETAILS['address']
+                : [];
+
+            foreach (array_diff($fields, $kept) as $field) {
                 if (! $keepExisting || blank($linked->getAttribute($field))) {
                     $linked->setAttribute($field, $guest->getAttribute($field));
                 }

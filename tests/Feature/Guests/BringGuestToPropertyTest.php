@@ -7,7 +7,9 @@ use App\Models\Guest;
 use App\Models\GuestIdentityDocument;
 use App\Models\Property;
 use App\Models\PropertyGroup;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 require_once __DIR__.'/../Support/GroupSetup.php';
@@ -53,6 +55,25 @@ test('the guest already linked at the property is used again', function () {
 
     expect($again->id)->toBe($copy->id)
         ->and(Guest::query()->count())->toBe(2);
+});
+
+test('the linked guests are locked before a copy is made, so two bookings cannot add the same person twice', function () {
+    $setup = groupSetup();
+    $third = Property::factory()->create(['property_group_id' => $setup['sepilok']->property_group_id]);
+    $guest = Guest::factory()->for($setup['sepilok'])->create();
+    $linked = bringToKinabatangan($setup, $guest);
+    $queries = [];
+    DB::listen(function (QueryExecuted $query) use (&$queries): void {
+        $queries[] = $query;
+    });
+
+    app(BringGuestToProperty::class)($setup['manager'], $linked, $third);
+
+    $lock = array_find_key($queries, fn (QueryExecuted $query): bool => str_contains($query->sql, 'for update'));
+    $insert = array_find_key($queries, fn (QueryExecuted $query): bool => str_starts_with($query->sql, 'insert into "guests"'));
+    expect($lock)->toBeLessThan($insert)
+        ->and($queries[$lock]->sql)->toContain('"shared_key" in')
+        ->and($queries[$lock]->bindings)->toContain($guest->fresh()->shared_key);
 });
 
 test('a guest is a plain copy with no link and no ID when the two properties do not share guests', function (Closure $change) {

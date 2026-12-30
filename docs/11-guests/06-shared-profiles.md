@@ -79,7 +79,7 @@ The top of the guest page's Details tab shows **Same guest at other properties**
 - The kiosk and the concierge page fill blanks only when they read an ID. The same holds for the linked guests: a detail they already have is not replaced.
 - **A cleared nationality is not copied.** With a tax for foreign guests only, the night audit refuses a room charge while the guest has no nationality, so one property could stop the charges of another.
 - **A changed nationality does not touch posted charges.** Charges posted later use the new one. Staff at the other property correct a posted tax with [Recalculate tax](../13-folio/08-manual-folio.md).
-- An ID document updates the linked guest's document with the same type and number, before or after the edit. Any other is added beside the ones there, so a wrong number typed at the kiosk or on the concierge page replaces nothing. Staff remove the wrong one. Removing a document removes it at that property only.
+- An ID document updates the linked guest's document with the same type and number, before or after the edit. Any other is added beside the ones there, so a wrong number typed at the kiosk or on the concierge page replaces nothing. Staff remove the wrong one. The same holds for a number typed for a picked guest in a new guest row or the event form, which do not show the ID on file. Removing a document removes it at that property only.
 - Scans stay as they are. When the number changes, the other property keeps its old scan until staff there replace it.
 - Linked guests are locked in id order, so two edits at once cannot block each other.
 - A merged or anonymized guest is skipped.
@@ -156,8 +156,8 @@ The booking form, a new guest row on the reservation Guests tab and the event fo
 | Archive                     | Only this property's guest is archived, and it is unlinked. The dialog names the properties that still have the guest, so staff can archive it there too. The bulk dialog says that linked guests stay, without names                                            |
 | A property leaves the group | Its guests are unlinked and keep their details (`UnlinkPropertyGuests`). Adding the property again does not link them again                                                                                                                                      |
 
-- After a merge, the linked guests get the kept guest's details only where they have none. The ID documents that moved are added there, without scans. With sharing off, only the links change.
-- When staff merge that other guest at its own property too, everything ends up in one link.
+- After a merge, the linked guests get the kept guest's details only where they have none. The address is one detail: a linked guest with a different address gets no parts of it. The ID documents that moved are added there, without scans. With sharing off, only the links change.
+- When staff merge that other guest at its own property too, everything ends up in one link, whichever guest they keep.
 - A refused merge, archive or removal leaves the links as they are.
 
 Merging still works inside one property only.

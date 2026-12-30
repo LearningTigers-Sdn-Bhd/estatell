@@ -28,8 +28,9 @@ class BringGuestToProperty
     public function __invoke(?User $actor, Guest $guest, Property $property): Guest
     {
         return DB::transaction(function () use ($actor, $guest, $property): Guest {
-            // The lock stops two bookings from each making a linked copy of this guest.
-            $guest = $this->kept(Guest::query()->with('property.group')->lockForUpdate()->findOrFail($guest->id));
+            // The lock on the whole link stops two bookings from each making a linked copy of this person, also when they
+            // start from guests of two properties.
+            $guest = $this->lockKept($guest->id)->load('property.group');
 
             if ($guest->anonymized_at !== null) {
                 return ($this->createGuest)($actor, $property, $this->fieldsOf($guest, GuestProfileRules::FIELDS));
@@ -62,7 +63,7 @@ class BringGuestToProperty
             return null;
         }
 
-        $kept = $this->kept($linked);
+        $kept = $this->lockKept($linked->id);
 
         if ($kept->anonymized_at === null) {
             return $kept;
@@ -101,9 +102,16 @@ class BringGuestToProperty
         );
     }
 
-    private function kept(Guest $guest): Guest
+    /**
+     * The guest, or the guest that was kept when it was merged, locked with all of its linked guests.
+     */
+    private function lockKept(int $guestId): Guest
     {
-        return $guest->merged_into_id === null ? $guest : Guest::query()->with('property.group')->lockForUpdate()->findOrFail($guest->merged_into_id);
+        $keptId = Guest::query()->whereKey($guestId)->value('merged_into_id') ?? $guestId;
+        $kept = $this->linkedGuests->lockMany([$guestId, $keptId])->findOrFail($keptId);
+
+        // Merged by another request while this one waited for the lock.
+        return $kept->merged_into_id === null ? $kept : $this->lockKept($kept->merged_into_id);
     }
 
     /**

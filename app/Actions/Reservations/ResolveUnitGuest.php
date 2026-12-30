@@ -21,6 +21,7 @@ class ResolveUnitGuest
     /**
      * The guest of a row of the Guests tab: a new guest made from the typed profile (no `$guestId`), or the picked guest
      * of the property (not merged or anonymized) with its profile updated when `$updateProfile` is on (the tags are kept).
+     * A typed ID is added beside the ones on file, because the row does not show those.
      * A guest picked from another property of the group is added here first (`PickGroupGuest`). It writes, so the caller
      * runs it inside its own transaction and rolls back on a refusal. Other permissions are checked by the caller.
      *
@@ -49,7 +50,7 @@ class ResolveUnitGuest
         if ($updateProfile && $profile !== []) {
             $tags = array_values($guest->tags()->pluck('name')->all());
 
-            if (! ($this->updateGuest)($actor, $guest, $profile, $tags, $identity)) {
+            if (! ($this->updateGuest)($actor, $guest, $profile, $tags, $identity, replaceIdentity: false)) {
                 return AttachGuestResult::refused(AttachGuestResult::REFUSAL_GUEST_NOT_FOUND);
             }
 

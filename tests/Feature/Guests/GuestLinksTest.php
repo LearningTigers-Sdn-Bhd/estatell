@@ -99,6 +99,43 @@ test('two links become one, and a second guest at the same property gets no more
         ->and(Guest::query()->whereNotNull('shared_key')->whereNotNull('merged_into_id')->exists())->toBeFalse();
 });
 
+test('two links become one when the second property keeps the other guest', function () {
+    $setup = groupSetup();
+    $kept = Guest::factory()->for($setup['sepilok'])->create();
+    $merged = Guest::factory()->for($setup['sepilok'])->create();
+    $keptLinked = linkTo($setup, $kept, $setup['kinabatangan']);
+    $otherLinked = linkTo($setup, $merged, $setup['kinabatangan']);
+    app(MergeGuests::class)($setup['sepilokOwner'], $kept, $merged);
+
+    app(MergeGuests::class)($setup['kinabatanganOwner'], $otherLinked, $keptLinked);
+
+    expect($kept->refresh()->shared_key)->not->toBeNull()->toBe($otherLinked->refresh()->shared_key)
+        ->and($merged->refresh()->shared_key)->toBeNull()
+        ->and($keptLinked->refresh()->shared_key)->toBeNull();
+
+    app(UpdateGuest::class)($setup['manager'], $kept, ['full_name' => 'Anna Weber']);
+
+    expect($otherLinked->refresh()->full_name)->toBe('Anna Weber');
+});
+
+test('a merge fills the address of the linked guest only when it fits', function (?string $city, ?string $street) {
+    $setup = groupSetup();
+    $noAddress = ['address_line1' => null, 'address_line2' => null, 'city' => null, 'state' => null, 'state_code' => null, 'postal_code' => null, 'country_code' => null];
+    $kept = Guest::factory()->for($setup['sepilok'])->create($noAddress);
+    $linked = linkTo($setup, $kept, $setup['kinabatangan']);
+    $linked->forceFill(['city' => $city])->save();
+    $merged = Guest::factory()->for($setup['sepilok'])->create([...$noAddress, 'address_line1' => 'Main Street 1', 'city' => 'Berlin']);
+
+    app(MergeGuests::class)($setup['sepilokOwner'], $kept, $merged);
+
+    expect($linked->refresh()->address_line1)->toBe($street)
+        ->and($linked->city)->toBe($city ?? 'Berlin');
+})->with([
+    'no address' => [null, 'Main Street 1'],
+    'the same city' => ['Berlin', 'Main Street 1'],
+    'another city' => ['Hamburg', null],
+]);
+
 test('a trip gets a new linked copy when the guest kept by a merge was archived', function () {
     $setup = groupSetup();
     $kept = Guest::factory()->for($setup['sepilok'])->create();

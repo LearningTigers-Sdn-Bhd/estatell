@@ -280,6 +280,25 @@ test('the Guests tab adds a guest of another property to a unit', function () {
         ->and($here->shared_key)->toBe($anna->refresh()->shared_key);
 });
 
+test('an ID typed for a picked guest is added beside the ID on file at both properties', function (string $typed, array $numbers) {
+    $setup = bookingSetup();
+    ['anna' => $anna] = kinabatanganGuest($setup['property']);
+    $unit = ReservationUnit::factory()->for(Reservation::factory()->create(['property_id' => $setup['property']->id]))->withNights()->create(['room_type_id' => $setup['roomType']->id]);
+
+    $this->actingAs($setup['user'])
+        ->post(route('reservations.units.guests.store', ['property' => $setup['property']->code, 'reservation' => $unit->reservation_id, 'unit' => $unit->id]), [
+            'guest_id' => $anna->id, 'update_profile' => true, 'full_name' => 'Anna Weber', 'identity_type' => 'passport', 'identity_number' => $typed, 'identity_country_code' => 'DE',
+        ])
+        ->assertSessionHasNoErrors();
+
+    $here = UnitGuest::query()->sole()->guest;
+    expect($here->documents()->orderBy('id')->get()->pluck('number')->all())->toBe($numbers)
+        ->and($anna->documents()->orderBy('id')->get()->pluck('number')->all())->toBe($numbers);
+})->with([
+    'another number' => ['B2222222', ['C01X00T47', 'B2222222']],
+    'the same number' => ['C01X00T47', ['C01X00T47']],
+]);
+
 test('an event is quoted and saved for a guest of another property', function () {
     ['property' => $property, 'owner' => $owner] = eventSetup();
     ['anna' => $anna] = kinabatanganGuest($property);

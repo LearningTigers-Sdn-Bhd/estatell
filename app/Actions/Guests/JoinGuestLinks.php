@@ -32,14 +32,22 @@ class JoinGuestLinks
             return;
         }
 
-        $linked = Guest::query()->where('shared_key', $survivor->shared_key)->get(['id', 'property_id']);
+        $linked = Guest::query()->where('shared_key', $survivor->shared_key)->get();
         $linkedIds = $linked->modelKeys();
-        $taken = $linked->pluck('property_id')->all();
+        $holders = $linked->keyBy('property_id');
 
         $allJoined = true;
 
         foreach (Guest::query()->where('shared_key', $key)->whereKeyNot($merged->id)->orderBy('id')->get() as $guest) {
-            if (! in_array($guest->property_id, $taken, true)) {
+            $holder = $holders->get($guest->property_id);
+
+            // A guest merged into this one before still holds the place of its property in the kept guest's link.
+            if ($holder !== null && $holder->merged_into_id === $guest->id) {
+                $holder->forceFill(['shared_key' => null])->save();
+                $holder = null;
+            }
+
+            if ($holder === null) {
                 $guest->forceFill(['shared_key' => $survivor->shared_key])->save();
 
                 continue;
