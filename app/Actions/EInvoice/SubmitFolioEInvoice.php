@@ -65,7 +65,7 @@ class SubmitFolioEInvoice
                     : __('This folio already has an e-invoice.'));
             }
 
-            if (! $this->reportableLines->gross($folio)->isPositive()) {
+            if (! $this->reportableLines->hasSale($folio)) {
                 return EInvoiceResult::refused(EInvoiceResult::REFUSAL_NOTHING_TO_REPORT, __('Every charge on this folio was reversed, so there is nothing to e-invoice.'));
             }
 

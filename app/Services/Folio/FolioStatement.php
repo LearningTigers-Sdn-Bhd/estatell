@@ -436,7 +436,7 @@ class FolioStatement
         // A stay billed to a company gets its e-invoice through the city ledger invoice instead.
         // A folio whose charges were all reversed has nothing to report.
         $canSubmitEInvoice = $eInvoiceEnabled && $folio?->status === FolioStatus::Closed && $billedBy === null && $eInvoiceHold === null
-            && $this->reportableLines->gross($folio)->isPositive();
+            && $this->reportableLines->hasSale($folio);
         $buyer = $folio !== null ? BuyerResolver::forFolio($folio, $property) : null;
         $rejected = $canSubmitEInvoice && $latestSubmission?->status === EInvoiceStatus::Invalid ? $latestSubmission : null;
         if ($rejected !== null) {

@@ -5,6 +5,7 @@ require_once __DIR__.'/../Support/EInvoiceSetup.php';
 use App\Actions\EInvoice\ConsolidateMonthlyEInvoices;
 use App\Actions\EInvoice\IssueEInvoiceCreditNote;
 use App\Actions\EInvoice\SubmitArEInvoice;
+use App\Actions\EInvoice\SubmitFolioEInvoice;
 use App\Enums\ArInvoiceType;
 use App\Enums\EInvoiceDocumentType;
 use App\Enums\SystemTransactionCode;
@@ -17,6 +18,7 @@ use App\Models\Folio;
 use App\Models\FolioLine;
 use App\Models\Tax;
 use App\Models\TransactionCode;
+use App\Services\EInvoice\ConsolidatedBatchBuilder;
 use App\Services\EInvoice\MockMyInvoisClient;
 use Carbon\CarbonImmutable;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -286,4 +288,24 @@ it('leaves nothing to credit when only a rounding up is left', function () {
     expect(sstCreditNote($original, '350.01', 'CN-1'))->toBe('A credit note can take off at most 350.00, or all 350.02 that is left, with its rounding.')
         ->and(sstTotals(sstCreditNote($original, '350.00', 'CN-1')))->toEqual([350, 350, 0, 350])
         ->and(sstCreditNote($original, '0.02', 'CN-2'))->toBe('A credit note can take off at most 0.00, what is left on this e-invoice.');
+});
+
+it('has nothing to e-invoice when only a rounding is left', function () {
+    $setup = submissionSetup();
+    $folio = $setup['folio'];
+    $line = $folio->lines()->sole();
+    FolioLine::factory()->for($folio)->create(['transaction_code_id' => $line->transaction_code_id, 'kind' => TransactionKind::Charge, 'amount' => '-350.00', 'unit_amount' => '-350.00', 'reversal_of_id' => $line->id, 'description' => 'Reversal']);
+    sstRounding($setup, '0.02');
+
+    $this->actingAs($setup['owner'])
+        ->get(route('reservations.folio', ['property' => $setup['property']->code, 'reservation' => $setup['reservation']->id, 'folio' => $folio->id]))
+        ->assertInertia(fn (Assert $page) => $page->where('folio.canSubmitEInvoice', false)->etc());
+
+    $company = Company::factory()->for($setup['property'])->create(['tin' => 'C9876543210', 'brn' => '198201002233', 'billing_city' => 'Kuala Lumpur']);
+    $invoice = ArInvoice::factory()->for($setup['property'])->create(['company_id' => $company->id, 'folio_id' => $folio->id, 'type' => ArInvoiceType::Invoice, 'amount' => '0.02']);
+
+    expect(app(ConsolidatedBatchBuilder::class)->fitsInSummary($folio->fresh()))->toBeFalse()
+        ->and(app(SubmitFolioEInvoice::class)($folio->fresh(), $setup['owner'])->refusal)->toBe('nothing_to_report')
+        ->and(app(SubmitArEInvoice::class)($invoice, $setup['owner'])->refusal)->toBe('nothing_to_report')
+        ->and(EInvoiceSubmission::query()->count())->toBe(0);
 });

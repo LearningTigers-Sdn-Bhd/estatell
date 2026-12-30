@@ -56,6 +56,17 @@ class ReportableLines
     }
 
     /**
+     * Whether the folio has a sale to e-invoice: charges and taxes above 0, and still above 0 with the rounding. A
+     * rounding left alone after every charge was reversed is not a sale.
+     */
+    public function hasSale(Folio $folio): bool
+    {
+        $gross = $this->gross($folio);
+
+        return $gross->isPositive() && $gross->minus($this->rounding($folio))->isPositive();
+    }
+
+    /**
      * The stay as a monthly summary reports it: its charges before tax (`net`) and its taxes (`tax`); by LHDN tax
      * type, the tax, the charges it is on (`taxable`) and its rate when it is a percentage (`percent`); and the
      * charges with no tax on them (`untaxed`). `rounding` is the folio's rounding, which is in none of the others.

@@ -78,7 +78,7 @@ class ConsolidatedBatchBuilder
      */
     public function fitsInSummary(Folio $folio): bool
     {
-        return $this->reportableLines->gross($folio)->isPositive() && ! $this->staysNeedingOwnEInvoice->isOverLimit($folio);
+        return $this->reportableLines->hasSale($folio) && ! $this->staysNeedingOwnEInvoice->isOverLimit($folio);
     }
 
     /**

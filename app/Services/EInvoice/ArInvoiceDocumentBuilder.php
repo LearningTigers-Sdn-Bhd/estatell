@@ -13,17 +13,21 @@ use App\Models\ArInvoice;
  */
 class ArInvoiceDocumentBuilder
 {
-    public function __construct(private FolioDocumentBuilder $folioDocumentBuilder) {}
+    public function __construct(private FolioDocumentBuilder $folioDocumentBuilder, private ReportableLines $reportableLines) {}
 
     /**
      * @return array{format: string, document: string, documentHash: string, codeNumber: string, payload: array<string, mixed>, buyer: array<string, mixed>}
      *
-     * @throws MissingEInvoiceDetails when the hotel or the company lacks a detail LHDN needs, or the invoice has no stay.
+     * @throws MissingEInvoiceDetails when the hotel or the company lacks a detail LHDN needs, or the invoice has no stay or no charge left.
      */
     public function build(ArInvoice $invoice): array
     {
         if ($invoice->folio === null) {
             throw new MissingEInvoiceDetails(EInvoiceResult::REFUSAL_NOTHING_TO_REPORT, __('This City ledger invoice has no stay behind it, so it has no e-invoice.'));
+        }
+
+        if (! $this->reportableLines->hasSale($invoice->folio)) {
+            throw new MissingEInvoiceDetails(EInvoiceResult::REFUSAL_NOTHING_TO_REPORT, __('Every charge on this folio was reversed, so there is nothing to e-invoice.'));
         }
 
         return $this->folioDocumentBuilder->build($invoice->folio, BuyerResolver::forCompany($invoice->company, $invoice->property), $invoice->number);
