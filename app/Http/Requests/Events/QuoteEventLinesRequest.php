@@ -4,6 +4,7 @@ namespace App\Http\Requests\Events;
 
 use App\Data\Facilities\FacilityBookingInputData;
 use App\Enums\EventStatus;
+use App\Http\Requests\Guests\PickableGuest;
 use App\Models\Event;
 use App\Models\Property;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -27,10 +28,9 @@ class QuoteEventLinesRequest extends FormRequest
     public function rules(): array
     {
         $property = $this->route('property');
-        $propertyId = $property instanceof Property ? $property->id : null;
 
         return [
-            'payer_guest_id' => ['nullable', 'integer', Rule::exists('guests', 'id')->where('property_id', $propertyId)],
+            'payer_guest_id' => ['nullable', 'integer', new PickableGuest($property instanceof Property ? $property : null, $this->user())],
             'starts_on' => ['required', 'date_format:Y-m-d'],
             'ends_on' => ['required', 'date_format:Y-m-d', 'after_or_equal:starts_on'],
             'status' => ['required', Rule::in([EventStatus::Tentative->value, EventStatus::Confirmed->value])],

@@ -118,6 +118,22 @@ test('staff create an event for a guest and land on its folio', function () {
         ->and(Folio::query()->where('event_id', $event->id)->count())->toBe(1);
 });
 
+test('an event refuses a picked guest with an empty name', function () {
+    ['property' => $property, 'owner' => $owner] = eventSetup();
+    $guest = Guest::factory()->create(['property_id' => $property->id]);
+
+    $this->actingAs($owner)->post(route('events.store', $property->code), [
+        'name' => 'WWF field team lunch',
+        'payer_type' => 'guest',
+        'guest' => ['guest_id' => $guest->id, 'update_profile' => true, 'full_name' => ''],
+        'starts_on' => '2026-10-14',
+        'ends_on' => '2026-10-14',
+        'status' => 'confirmed',
+    ])->assertSessionHasErrors(['guest.full_name' => "Enter the guest's name."]);
+
+    expect(Event::query()->exists())->toBeFalse();
+});
+
 test('a new event that starts on or before the business date must be Confirmed', function () {
     ['property' => $property, 'owner' => $owner] = eventSetup();
     $guest = Guest::factory()->create(['property_id' => $property->id]);

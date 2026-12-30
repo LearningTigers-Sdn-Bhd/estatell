@@ -14,6 +14,7 @@ use App\Models\Guest;
 use App\Models\GuestIdentityDocument;
 use App\Models\Reservation;
 use App\Models\UnitGuest;
+use App\Services\Guests\LinkedGuests;
 use App\Services\Property\PropertyToday;
 use Illuminate\Support\Collection;
 
@@ -32,7 +33,10 @@ class ReservationGuestRows
         $options = collect($units)->keyBy('id');
         $occupants = UnitGuest::query()
             ->whereIn('reservation_unit_id', array_keys($options->all()))
-            ->with($canViewDocuments ? ['guest.documents.media'] : ['guest'])
+            ->with([
+                ...($canViewDocuments ? ['guest.documents.media'] : ['guest']),
+                ...($canViewGuest ? array_map(fn (string $relation): string => "guest.{$relation}", LinkedGuests::RELATIONS) : []),
+            ])
             ->orderBy('reservation_unit_id')
             ->orderByDesc('is_primary')
             ->orderBy('id')

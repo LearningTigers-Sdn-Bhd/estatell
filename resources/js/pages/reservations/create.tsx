@@ -677,6 +677,7 @@ export default function ReservationCreate({
             ? walkInPaymentPayload(
                   { ...data, departure_date: departure },
                   roomTypes,
+                  canManageGuests,
               )
             : null,
         paymentRefresh,
@@ -821,6 +822,7 @@ export default function ReservationCreate({
                     ...bookingPayload(
                         { ...values, departure_date: departure },
                         roomTypes,
+                        canManageGuests,
                     ),
                     activities: activitiesPayload(activities),
                 }) as unknown as BookingForm,

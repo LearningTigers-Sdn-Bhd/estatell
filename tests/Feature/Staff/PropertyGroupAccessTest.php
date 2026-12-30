@@ -154,12 +154,14 @@ test('admins create, rename and fill groups, and cannot take out a property whos
             ->component('admin/property-groups/index')
             ->has('groups', 1)
             ->has('groups.0.properties', 2)
+            ->where('groups.0.properties.0.name', 'Tanini Kinabatangan')
+            ->has('groups.0.properties.0.status.label')
             ->where('ungrouped', fn ($options) => collect($options)->pluck('value')->contains($loner->code)));
 
     $this->post(route('admin.property-groups.store'), ['name' => 'tanini'])->assertSessionHasErrors(['name' => 'Another group already has this name.']);
     $this->post(route('admin.property-groups.store'), ['name' => 'Borneo Lodges'])->assertSessionHasNoErrors();
     $borneo = PropertyGroup::query()->where('name', 'Borneo Lodges')->sole();
-    $this->put(route('admin.property-groups.update', $borneo->id), ['name' => 'Borneo Lodges Group'])->assertSessionHasNoErrors();
+    $this->put(route('admin.property-groups.update', $borneo->id), ['name' => 'Borneo Lodges Group', 'share_guest_profiles' => true])->assertSessionHasNoErrors();
     $this->post(route('admin.property-groups.properties.store', $borneo->id), ['property' => $loner->code])->assertInertiaFlash('toast.type', 'success');
     $this->post(route('admin.property-groups.properties.store', $borneo->id), ['property' => $setup['sepilok']->code])->assertInertiaFlash('toast.type', 'error');
 
@@ -171,6 +173,30 @@ test('admins create, rename and fill groups, and cannot take out a property whos
     expect($borneo->refresh()->name)->toBe('Borneo Lodges Group')
         ->and($loner->refresh()->property_group_id)->toBe($borneo->id)
         ->and($setup['kinabatangan']->refresh()->property_group_id)->not->toBeNull();
+});
+
+test('group settings save the name and guest sharing, and log only what changed', function () {
+    $setup = groupSetup();
+    $group = PropertyGroup::query()->where('name', 'Tanini')->sole();
+    $url = route('admin.property-groups.update', $group->id);
+    $events = fn (): array => Activity::query()->where('event', 'like', 'property-group.%')->orderBy('id')->pluck('event')->all();
+
+    $this->actingAs($setup['sepilokOwner'])->put($url, ['name' => 'Tanini', 'share_guest_profiles' => false])->assertNotFound();
+    expect($group->refresh()->share_guest_profiles)->toBeTrue();
+
+    $admin = User::factory()->admin()->withTwoFactor()->create();
+    $this->actingAs($admin)->withSession(['auth.two_factor_confirmed_at' => now()->getTimestamp()]);
+    $this->put($url, ['name' => 'Tanini'])->assertSessionHasErrors('share_guest_profiles');
+
+    $this->put($url, ['name' => 'Tanini', 'share_guest_profiles' => false])->assertInertiaFlash('toast.type', 'success');
+    $this->put($url, ['name' => 'Tanini', 'share_guest_profiles' => false]);
+    expect($events())->toBe(['property-group.guest-sharing-disabled']);
+    $this->get(route('admin.property-groups.index'))
+        ->assertInertia(fn (Assert $page) => $page->where('groups.0.shareGuestProfiles', false));
+
+    $this->put($url, ['name' => 'Tanini Lodges', 'share_guest_profiles' => true]);
+    expect($group->refresh())->name->toBe('Tanini Lodges')->share_guest_profiles->toBeTrue()
+        ->and($events())->toBe(['property-group.guest-sharing-disabled', 'property-group.renamed', 'property-group.guest-sharing-enabled']);
 });
 
 test('the access check and the switcher cost the same queries however many properties a user has', function () {

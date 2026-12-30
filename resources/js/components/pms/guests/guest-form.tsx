@@ -10,6 +10,7 @@ import {
     GuestAddressFields,
     GuestPersonalFields,
 } from '@/components/pms/guests/guest-details-fields';
+import { guestPageText } from '@/components/pms/guests/guest-edit-note';
 import { MyKadScanner } from '@/components/pms/mykad-scanner';
 import { TagInput } from '@/components/pms/guests/tag-input';
 import { PhoneInput } from '@/components/pms/phone-input';
@@ -29,6 +30,7 @@ import { Spinner } from '@/components/ui/spinner';
 import type { GuestMatchCriteria } from '@/hooks/use-guest-matches';
 import { base64ToFile } from '@/hooks/use-mykad-reader';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
+import { useUpdatedProperties } from '@/hooks/use-updated-properties';
 import { update } from '@/routes/guests';
 
 type Guest = App.Data.Guests.GuestData;
@@ -45,6 +47,8 @@ type Props = {
     canViewDocuments: boolean;
     documents: App.Data.Guests.GuestIdentityDocumentData[];
     identityTypes: EnumOption[];
+    /** The other properties where an edit is copied to. */
+    alsoUpdates: string[];
 };
 
 /**
@@ -81,7 +85,9 @@ export function GuestForm({
     canViewDocuments,
     documents,
     identityTypes,
+    alsoUpdates,
 }: Props) {
+    const updatedProperties = useUpdatedProperties(alsoUpdates);
     const [identitySavedVersion, setIdentitySavedVersion] = useState(0);
     const [scannedPhoto, setScannedPhoto] = useState<string | null>(null);
     const form = useForm({
@@ -352,6 +358,12 @@ export function GuestForm({
                     </FieldSet>
                 </div>
             </div>
+
+            {updatedProperties.length > 0 && (
+                <FieldDescription>
+                    {guestPageText(guest.fullName, updatedProperties)}
+                </FieldDescription>
+            )}
 
             <footer className="flex flex-wrap items-center justify-between gap-2">
                 <MyKadScanner

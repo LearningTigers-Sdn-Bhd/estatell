@@ -219,7 +219,7 @@ describe('the booking payload', () => {
     };
 
     test('an overnight booking sends its legs with the Stay row times', () => {
-        const payload = bookingPayload({ ...base, legs }, roomTypes);
+        const payload = bookingPayload({ ...base, legs }, roomTypes, true);
 
         expect(payload.legs?.boat.out?.time).toBe('11:00');
     });
@@ -228,6 +228,7 @@ describe('the booking payload', () => {
         const payload = bookingPayload(
             { ...base, stay_type: 'day_use', legs },
             roomTypes,
+            true,
         );
 
         expect(payload.legs).toBeNull();

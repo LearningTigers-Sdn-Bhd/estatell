@@ -16,14 +16,34 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  *
  * @property int $id
  * @property string $name
+ * @property bool $share_guest_profiles Linked guests of the group's properties keep the same details. See docs/11-guests/06-shared-profiles.md.
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  */
-#[Fillable(['name'])]
+#[Fillable(['name', 'share_guest_profiles'])]
 class PropertyGroup extends Model
 {
     /** @use HasFactory<PropertyGroupFactory> */
     use HasFactory;
+
+    /**
+     * As the column default, so a group just created has it without a reload.
+     *
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'share_guest_profiles' => true,
+    ];
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'share_guest_profiles' => 'boolean',
+        ];
+    }
 
     /** @return HasMany<Property, $this> */
     public function properties(): HasMany

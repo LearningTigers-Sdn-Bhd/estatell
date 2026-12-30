@@ -20,6 +20,7 @@ use App\Enums\TransportMode;
 use App\Features\Transportation;
 use App\Http\Requests\Concerns\ValidatesRemarks;
 use App\Http\Requests\Guests\GuestProfileRules;
+use App\Http\Requests\Guests\PickableGuest;
 use App\Http\Requests\Transportation\TransportLegRules;
 use App\Models\Bed;
 use App\Models\BookingSource;
@@ -424,6 +425,10 @@ class StoreBookingRequest extends FormRequest
             $this->checkIdentity($validator, $index, $tab);
 
             if ($this->canManageGuests()) {
+                if (GuestProfileRules::clearsName($tab)) {
+                    $validator->errors()->add("guests.{$index}.full_name", __('Enter the guest\'s name.'));
+                }
+
                 continue;
             }
 
@@ -483,14 +488,14 @@ class StoreBookingRequest extends FormRequest
             return;
         }
 
-        $guest = Guest::query()->where('property_id', $this->property()->id)->find((int) $tab['guest_id']);
+        $guest = PickableGuest::find($this->property(), $this->user(), (int) $tab['guest_id']);
 
         if ($guest === null || filled($guest->nationality_code)) {
             return;
         }
 
         if ($this->canManageGuests()) {
-            $validator->errors()->add($key, __('This guest has no nationality. Pick one and turn on Update guest profile.'));
+            $validator->errors()->add($key, __('This guest has no nationality. Pick one.'));
         } else {
             $validator->errors()->add("guests.{$index}.full_name", __('This guest has no nationality. Ask someone who can edit guests to add it.'));
         }

@@ -5,6 +5,7 @@ use App\Http\Controllers\Guests\GuestAnonymizeController;
 use App\Http\Controllers\Guests\GuestBulkController;
 use App\Http\Controllers\Guests\GuestController;
 use App\Http\Controllers\Guests\GuestIdentityDocumentController;
+use App\Http\Controllers\Guests\GuestLinkController;
 use App\Http\Controllers\Guests\GuestMatchController;
 use App\Http\Controllers\Guests\GuestMergeController;
 use App\Http\Controllers\Guests\GuestNoteController;
@@ -41,6 +42,8 @@ Route::prefix('guests')->name('guests.')->group(function () {
             Route::put('/', [GuestController::class, 'update'])->name('update');
             Route::post('vip', [GuestController::class, 'markVip'])->name('vip.store');
             Route::delete('vip', [GuestController::class, 'unmarkVip'])->name('vip.destroy');
+            Route::post('link', [GuestLinkController::class, 'store'])->name('link.store');
+            Route::delete('link', [GuestLinkController::class, 'destroy'])->name('link.destroy');
             Route::post('notes', [GuestNoteController::class, 'store'])->name('notes.store');
         });
 

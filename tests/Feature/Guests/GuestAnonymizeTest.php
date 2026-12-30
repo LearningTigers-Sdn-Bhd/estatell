@@ -6,6 +6,7 @@ use App\Enums\DefaultRoleEnum;
 use App\Models\Guest;
 use App\Models\GuestIdentityDocument;
 use App\Models\GuestNote;
+use App\Models\Property;
 use App\Models\Reservation;
 use App\Models\ReservationUnit;
 use App\Models\Tag;
@@ -36,6 +37,8 @@ function personalGuest(User $user): Guest
         'city' => 'Kuala Lumpur',
         'state' => 'Wilayah Persekutuan',
         'postal_code' => '55100',
+        'state_code' => '14',
+        'tin' => 'IG12345678900',
         'marketing_consent_at' => now(),
     ]);
     $guest->tags()->attach(Tag::factory()->for($user->property)->create(['name' => 'Corporate']));
@@ -65,7 +68,7 @@ test('anonymizing removes personal data and keeps the record', function () {
         ->and($guest->anonymized_at)->not->toBeNull()
         ->and($guest->property_id)->toBe($property->id)
         ->and($guest->is_vip)->toBeFalse()
-        ->and([$guest->email, $guest->phone, $guest->date_of_birth, $guest->gender, $guest->preferred_locale, $guest->nationality_code, $guest->address_line1, $guest->city, $guest->state, $guest->postal_code, $guest->country_code, $guest->blacklisted_at, $guest->blacklist_reason, $guest->marketing_consent_at])->each->toBeNull()
+        ->and([$guest->email, $guest->phone, $guest->date_of_birth, $guest->gender, $guest->preferred_locale, $guest->nationality_code, $guest->address_line1, $guest->city, $guest->state, $guest->postal_code, $guest->country_code, $guest->state_code, $guest->tin, $guest->blacklisted_at, $guest->blacklist_reason, $guest->marketing_consent_at])->each->toBeNull()
         ->and($guest->notes()->count())->toBe(0)
         ->and($guest->tags()->count())->toBe(0)
         ->and($tag->refresh()->name)->toBe('Corporate')
@@ -254,4 +257,31 @@ test('archiving from the guest list row menu returns to the list', function () {
 
     $this->get(route('guests.index', $property->code))
         ->assertInertia(fn (Assert $page) => $page->where('canBlacklist', true)->where('canAnonymize', true));
+});
+
+test('the migration clears the tax numbers and state codes left on archived and merged guests, and gives a tax number to a kept guest without any', function () {
+    $property = Property::factory()->create();
+    $guest = fn (array $attributes): Guest => Guest::factory()->for($property)->create($attributes);
+    $open = $guest(['tin' => 'IG10000000001', 'state_code' => '12']);
+    $archived = $guest(['tin' => 'IG10000000002', 'state_code' => '12', 'anonymized_at' => now()]);
+    $archivedWithoutTin = $guest(['tin' => null, 'state_code' => '12', 'anonymized_at' => now()]);
+    $keptWithout = $guest(['tin' => null, 'state_code' => null]);
+    $firstMerged = $guest(['tin' => 'IG10000000003', 'state_code' => '12', 'merged_into_id' => $keptWithout->id]);
+    $secondMerged = $guest(['tin' => 'IG10000000004', 'merged_into_id' => $keptWithout->id]);
+    $keptWith = $guest(['tin' => 'IG10000000005']);
+    $mergedIntoKeptWith = $guest(['tin' => 'IG10000000006', 'merged_into_id' => $keptWith->id]);
+    $mergedIntoArchived = $guest(['tin' => 'IG10000000007', 'merged_into_id' => $archived->id]);
+
+    (require database_path('migrations/2026_12_30_001345_clear_tax_numbers_of_archived_and_merged_guests.php'))->up();
+
+    expect($open->refresh()->tin)->toBe('IG10000000001')
+        ->and($open->state_code)->toBe('12')
+        ->and($keptWithout->refresh()->tin)->toBe('IG10000000003')
+        ->and($keptWithout->state_code)->toBeNull()
+        ->and($keptWith->refresh()->tin)->toBe('IG10000000005');
+
+    foreach ([$archived, $archivedWithoutTin, $firstMerged, $secondMerged, $mergedIntoKeptWith, $mergedIntoArchived] as $closed) {
+        expect($closed->refresh()->tin)->toBeNull()
+            ->and($closed->state_code)->toBeNull();
+    }
 });

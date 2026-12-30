@@ -36,6 +36,8 @@ import {
 } from '@/components/ui/sheet';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
+import { useUpdatedProperties } from '@/hooks/use-updated-properties';
+import { guestDocumentText } from '@/components/pms/guests/guest-edit-note';
 import type { GuestMatchCriteria } from '@/hooks/use-guest-matches';
 import { reveal, scan, store, update } from '@/routes/guests/documents';
 import { uploadToastCallbacks } from '@/lib/upload-with-toast';
@@ -68,12 +70,14 @@ function DocumentSheetForm({
     document,
     number,
     options,
+    alsoUpdates,
     onClose,
 }: {
     guest: Guest;
     document: Document | null;
     number: string;
     options: DocumentFormOptions;
+    alsoUpdates: string[];
     onClose: () => void;
 }) {
     const form = useForm({
@@ -88,6 +92,7 @@ function DocumentSheetForm({
         remove_back_scan: false,
     });
     const { data, errors } = form;
+    const updatedProperties = useUpdatedProperties(alsoUpdates);
     const [checked, setChecked] = useState<GuestMatchCriteria>({});
     const [confirmingDiscard, setConfirmingDiscard] = useState(false);
     const uploadToast = useMemo(() => uploadToastCallbacks('Uploading ID'), []);
@@ -300,6 +305,14 @@ function DocumentSheetForm({
                     </Field>
                     {scanField('front', 'Front scan', !!document?.hasFrontScan)}
                     {scanField('back', 'Back scan', !!document?.hasBackScan)}
+                    {updatedProperties.length > 0 && (
+                        <FieldDescription>
+                            {guestDocumentText(
+                                guest.fullName,
+                                updatedProperties,
+                            )}
+                        </FieldDescription>
+                    )}
                 </FieldGroup>
                 <SheetFooter>
                     <Button
@@ -355,6 +368,7 @@ function EditDocumentSheetForm(props: {
     guest: Guest;
     document: Document;
     options: DocumentFormOptions;
+    alsoUpdates: string[];
     onClose: () => void;
 }) {
     const [number, setNumber] = useState<string | null>(null);
@@ -420,12 +434,15 @@ export function DocumentSheet({
     guest,
     document,
     options,
+    alsoUpdates,
 }: {
     open: boolean;
     onOpenChange: (open: boolean) => void;
     guest: Guest;
     document: Document | null;
     options: DocumentFormOptions;
+    /** The other properties where an edit is copied to. */
+    alsoUpdates: string[];
 }) {
     const onClose = () => onOpenChange(false);
 
@@ -449,6 +466,7 @@ export function DocumentSheet({
                         guest={guest}
                         document={document}
                         options={options}
+                        alsoUpdates={alsoUpdates}
                         onClose={onClose}
                     />
                 ) : (
@@ -457,6 +475,7 @@ export function DocumentSheet({
                         document={null}
                         number=""
                         options={options}
+                        alsoUpdates={alsoUpdates}
                         onClose={onClose}
                     />
                 )}

@@ -9,6 +9,8 @@ use App\Actions\Guests\UnblacklistGuest;
 use App\Actions\Guests\UpdateGuest;
 use App\Data\Guests\GuestData;
 use App\Data\Guests\GuestIdentityDocumentData;
+use App\Data\Guests\GuestLinkedStayData;
+use App\Data\Guests\GuestLinkSuggestionData;
 use App\Data\Guests\GuestMatchData;
 use App\Data\Guests\GuestNoteData;
 use App\Data\Guests\GuestOptionData;
@@ -36,9 +38,12 @@ use App\Models\ReservationUnit;
 use App\Models\Tag;
 use App\Models\User;
 use App\Services\Guests\CountryOptions;
+use App\Services\Guests\GroupGuests;
 use App\Services\Guests\GuestDirectory;
 use App\Services\Guests\GuestMatcher;
+use App\Services\Guests\GuestNotes;
 use App\Services\Guests\GuestStayHistory;
+use App\Services\Guests\LinkedGuests;
 use App\Services\Property\PropertyToday;
 use App\Services\Reports\ReportLayoutResolver;
 use Illuminate\Http\JsonResponse;
@@ -65,6 +70,7 @@ class GuestController extends Controller
             'canEditLayout' => $request->user()->can(PermissionEnum::SettingsManage->value) && $request->user()->can(PermissionEnum::ReportsView->value),
             'canBlacklist' => $request->user()->can(PermissionEnum::GuestsBlacklist->value),
             'canAnonymize' => $request->user()->can(PermissionEnum::GuestsAnonymize->value),
+            'hasLinkedGuests' => Guest::query()->where('property_id', $property->id)->whereNotNull('shared_key')->exists(),
             'filters' => [
                 'search' => $request->string('filter.search')->toString(),
                 'status' => $request->string('filter.status')->toString(),
@@ -110,13 +116,23 @@ class GuestController extends Controller
     }
 
     /**
-     * The first guests matching `?q=`, for the guest picker. Two characters are needed before it looks.
+     * The first guests matching `?q=`, for the guest picker. Two characters are needed before it looks. With
+     * `?group=1` the guests of the other properties that share guest profiles come after them, for staff who may add
+     * guests, because picking one adds it here. Only forms that can save such a guest ask for it.
      */
-    public function search(Request $request, Property $property, GuestDirectory $guestDirectory): JsonResponse
+    public function search(Request $request, Property $property, GuestDirectory $guestDirectory, GroupGuests $groupGuests): JsonResponse
     {
-        $guests = $guestDirectory->lookup($property, $request->string('q')->toString());
+        $text = $request->string('q')->toString();
+        $guests = $guestDirectory->lookup($property, $text);
 
-        return response()->json(['guests' => $guests->map(GuestOptionData::fromModel(...))->all()]);
+        if (! $request->boolean('group') || ! $request->user()->can(PermissionEnum::GuestsManage->value)) {
+            return response()->json(['guests' => $guests->map(GuestOptionData::fromModel(...))->all()]);
+        }
+
+        return response()->json(['guests' => $guests->toBase()
+            ->concat($groupGuests->lookup($property, $text))
+            ->map(fn (Guest $guest): GuestOptionData => GuestOptionData::fromGroup($guest, $property))
+            ->all()]);
     }
 
     public function store(GuestRequest $request, Property $property, CreateGuest $createGuest): RedirectResponse
@@ -144,17 +160,21 @@ class GuestController extends Controller
                 fn (array $match): GuestMatchData => GuestMatchData::fromMatch($match),
                 $guestMatcher->forGuest($guest->load('documents'), $withIdNumbers),
             ),
+            'linkSuggestions' => $canEdit ? array_map(
+                fn (array $match): GuestLinkSuggestionData => GuestLinkSuggestionData::fromMatch($guest, $match),
+                $guestMatcher->atOtherProperties($guest, $withIdNumbers),
+            ) : [],
         ]);
     }
 
     /**
-     * Guest page, Notes tab. Notes load only here, newest first.
+     * Guest page, Notes tab. Notes load only here, newest first, with the shared notes of linked guests.
      */
-    public function notes(Request $request, Property $property, Guest $guest): Response
+    public function notes(Request $request, Property $property, Guest $guest, GuestNotes $guestNotes): Response
     {
         return $this->renderTab($request->user(), $guest, 'notes', [
-            'notes' => $guest->notes()->with('author')->latest()->latest('id')->get()
-                ->map(fn (GuestNote $note): GuestNoteData => GuestNoteData::fromModel($note))
+            'notes' => $guestNotes->of($guest)
+                ->map(fn (GuestNote $note): GuestNoteData => GuestNoteData::fromModel($note, $guest))
                 ->all(),
         ]);
     }
@@ -162,9 +182,13 @@ class GuestController extends Controller
     /**
      * Guest page, Stays tab: every stay, newest arrival first. A guest's stays are few, so the tab is not paginated.
      */
-    public function stays(Request $request, Property $property, Guest $guest): Response
+    public function stays(Request $request, Property $property, Guest $guest, GuestStayHistory $stayHistory): Response
     {
-        return $this->renderTab($request->user(), $guest, 'stays', withStays: true);
+        return $this->renderTab($request->user(), $guest, 'stays', [
+            'linkedStays' => $stayHistory->atOtherProperties($guest)
+                ->map(fn (ReservationUnit $unit): GuestLinkedStayData => GuestLinkedStayData::fromUnit($unit))
+                ->all(),
+        ], withStays: true);
     }
 
     /**
@@ -270,6 +294,8 @@ class GuestController extends Controller
             'canViewDocuments' => $user->can(PermissionEnum::GuestsViewDocuments->value),
             'canMerge' => $user->can(PermissionEnum::GuestsMerge->value),
             'canAnonymize' => $user->can(PermissionEnum::GuestsAnonymize->value),
+            'linkedProperties' => app(LinkedGuests::class)->propertyNames($guest),
+            'alsoUpdates' => app(LinkedGuests::class)->alsoUpdates($guest),
             'staySummary' => GuestStaySummaryData::fromStays($stays, $since),
             'currency' => CurrencyData::forProperty($guest->property),
             ...($withStays ? ['stays' => $stays->map(fn (ReservationUnit $unit): GuestStayData => GuestStayData::fromUnit($unit))->values()->all()] : []),

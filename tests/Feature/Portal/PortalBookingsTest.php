@@ -1,13 +1,16 @@
 <?php
 
 use App\Actions\FrontDesk\CancelUnits;
+use App\Actions\Guests\BringGuestToProperty;
 use App\Enums\CompanyStatus;
 use App\Enums\ReservationStatus;
 use App\Enums\UnitStatus;
 use App\Models\BusinessDate;
 use App\Models\Company;
 use App\Models\Guest;
+use App\Models\GuestIdentityDocument;
 use App\Models\Property;
+use App\Models\PropertyGroup;
 use App\Models\Reservation;
 use App\Models\ReservationUnit;
 use App\Models\Tag;
@@ -327,6 +330,30 @@ describe('guest profile', function () {
             ->and($guest->city)->toBeNull()
             ->and($guest->address_line1)->toBe('12 Jalan Ampang');
     });
+
+    test('an edit stays at the property of the booking and does not reach a linked guest', function (bool $hasDocument) {
+        $setup = portalBookingSetup();
+        $reservation = portalMakeBooking($setup);
+        $setup['property']->forceFill(['property_group_id' => PropertyGroup::factory()->create()->id])->save();
+        $lodge = Property::factory()->create(['property_group_id' => $setup['property']->property_group_id]);
+        $guest = $reservation->booker;
+        $guest->documents()->delete();
+        if ($hasDocument) {
+            GuestIdentityDocument::factory()->for($guest)->passport()->create(['number' => 'C01X00T47']);
+        }
+        $linked = app(BringGuestToProperty::class)(null, $guest, $lodge);
+
+        $this->actingAs($setup['portalUser'])
+            ->put(route('portal.bookings.guests.update', ['property' => $setup['property'], 'reservation' => $reservation->id]), ['guests' => [
+                ['guest_id' => $guest->id, 'full_name' => 'Changed', 'id_type' => 'passport', 'id_number' => 'C99X00T47'],
+            ]])
+            ->assertSessionHasNoErrors();
+
+        expect($guest->refresh()->full_name)->toBe('Changed')
+            ->and($guest->documents()->sole()->number)->toBe('C99X00T47')
+            ->and($linked->refresh()->full_name)->toBe('Guest 1')
+            ->and($linked->documents()->get()->pluck('number')->all())->toBe($hasDocument ? ['C01X00T47'] : []);
+    })->with(['a changed ID' => true, 'a new ID' => false]);
 
     test('a bad email or a future date of birth is refused', function () {
         $setup = portalBookingSetup();

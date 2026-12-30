@@ -59,6 +59,8 @@ const routes = {
 type Props = {
     selected: Set<string>;
     actions: EnumOption[];
+    /** Whether any guest of the property is linked to a guest at another one. */
+    hasLinkedGuests: boolean;
     onSelectionChange: (selected: Set<string>) => void;
     onBusyChange: (busy: boolean) => void;
 };
@@ -66,6 +68,7 @@ type Props = {
 export function GuestBulkActions({
     selected,
     actions,
+    hasLinkedGuests,
     onSelectionChange,
     onBusyChange,
 }: Props) {
@@ -314,6 +317,11 @@ export function GuestBulkActions({
                                 ? 'Personal data, notes and ID documents are permanently deleted. Reservation and financial history stays. This cannot be undone. Guests who cannot be archived are skipped.'
                                 : 'The blacklist reasons are cleared. Each change is recorded in the activity log. Guests not on the blacklist stay unchanged.'}
                         </AlertDialogDescription>
+                        {dialog === 'anonymize' && hasLinkedGuests && (
+                            <AlertDialogDescription>
+                                Guests linked at other properties stay there.
+                            </AlertDialogDescription>
+                        )}
                     </AlertDialogHeader>
                     <form
                         onSubmit={(event) =>

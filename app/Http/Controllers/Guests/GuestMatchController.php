@@ -28,6 +28,8 @@ class GuestMatchController extends Controller
             excludeGuestId: $request->validated('exclude_guest_id'),
         );
 
-        return response()->json(['matches' => array_map(fn (array $match): GuestMatchData => GuestMatchData::fromMatch($match), $matches)]);
+        $canManage = $request->user()->can(PermissionEnum::GuestsManage->value);
+
+        return response()->json(['matches' => array_map(fn (array $match): GuestMatchData => GuestMatchData::fromMatch($match, withGroupBlacklist: $canManage), $matches)]);
     }
 }

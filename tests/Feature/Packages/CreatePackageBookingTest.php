@@ -61,7 +61,7 @@ test('a package books the seller at the fixed package price and the partner at 0
         ->and($external->leg_order)->toBe(1);
 });
 
-test('the partner gets its own copy of the booker and the remarks', function () {
+test('the partner gets its own linked copy of the booker and the remarks', function () {
     $setup = packageBookingSetup();
 
     $partner = bookPackage($setup)->partners[0];
@@ -71,6 +71,7 @@ test('the partner gets its own copy of the booker and the remarks', function () 
         ->and($booker->id)->not->toBe($setup['guest']->id)
         ->and($booker->full_name)->toBe('Anna Weber')
         ->and($booker->nationality_code)->toBe('DE')
+        ->and($booker->shared_key)->toBeUuid()->toBe($setup['guest']->fresh()->shared_key)
         ->and($partner->units()->sole()->guests()->pluck('guest_id')->all())->toBe([$booker->id])
         ->and($partner->remarks()->where('kind', 'dietary')->value('body'))->toBe('No pork');
 });

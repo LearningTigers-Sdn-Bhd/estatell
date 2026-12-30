@@ -6,6 +6,7 @@ use App\Data\Guests\GuestBulkResultData;
 use App\Enums\GuestBulkAction;
 use App\Models\Guest;
 use App\Models\User;
+use App\Services\Guests\LinkedGuests;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -19,6 +20,7 @@ class BulkUpdateGuests
         private BlacklistGuest $blacklistGuest,
         private UnblacklistGuest $unblacklistGuest,
         private AnonymizeGuest $anonymizeGuest,
+        private LinkedGuests $linkedGuests,
     ) {}
 
     /**
@@ -34,7 +36,8 @@ class BulkUpdateGuests
 
         foreach ($guests as $guest) {
             $result = DB::transaction(function () use ($actor, $guest, $action, $reason): ?bool {
-                $guest = Guest::query()->where('property_id', $guest->property_id)->lockForUpdate()->find($guest->id);
+                // Locked with its linked guests, in the order that `SetVip` locks them.
+                $guest = $this->linkedGuests->lockMany([$guest->id])->firstWhere('property_id', $guest->property_id);
 
                 if ($guest === null || $guest->merged_into_id !== null || $guest->anonymized_at !== null) {
                     return null;

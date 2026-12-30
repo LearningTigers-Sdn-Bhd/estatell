@@ -7,12 +7,13 @@ use App\Enums\IdentityDocumentType;
 use App\Models\Guest;
 use App\Models\User;
 use App\Services\Guests\IdentityNumber;
+use App\Services\Guests\LinkedGuests;
 use Illuminate\Support\Facades\DB;
 
 /**
  * Saves the tax number and ID that LHDN accepted on a guest's e-invoice to their profile, so the next stay starts
  * from them. The ID updates the guest's document of that type, or adds one; a document's expiry and scans stay.
- * A merged or anonymized guest is left alone. Returns whether anything changed.
+ * Both are copied to the linked guests. A merged or anonymized guest is left alone. Returns whether anything changed.
  */
 class SetGuestTaxDetails
 {
@@ -20,12 +21,14 @@ class SetGuestTaxDetails
         private AddIdentityDocument $addIdentityDocument,
         private UpdateIdentityDocument $updateIdentityDocument,
         private IdentityNumber $identityNumber,
+        private LinkedGuests $linkedGuests,
+        private SyncLinkedGuests $syncLinkedGuests,
     ) {}
 
     public function __invoke(Guest $guest, ?string $tin, ?IdentityDocumentType $idType, ?string $idNumber, ?User $actor = null): bool
     {
         return DB::transaction(function () use ($guest, $tin, $idType, $idNumber, $actor): bool {
-            $guest = Guest::query()->lockForUpdate()->findOrFail($guest->id);
+            $guest = $this->linkedGuests->lock($guest->id);
 
             if ($guest->merged_into_id !== null || $guest->anonymized_at !== null) {
                 return false;
@@ -45,6 +48,8 @@ class SetGuestTaxDetails
                     ->event('guest.updated')
                     ->withProperties(['property_id' => $guest->property_id, 'changed' => ['tin'], 'source' => 'e_invoice'])
                     ->log('Guest updated');
+
+                ($this->syncLinkedGuests)($actor, $guest, ['tin']);
             }
 
             $number = $idNumber === null ? '' : $this->identityNumber->normalize($idNumber);

@@ -3,45 +3,34 @@ import { FormOverlay } from '@/components/pms/form-overlay';
 import { useFreshOnOpen } from '@/components/pms/use-fresh-on-open';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import { store, update } from '@/routes/admin/property-groups';
-
-type Group = App.Data.Platform.PropertyGroupData;
+import { store } from '@/routes/admin/property-groups';
 
 type Props = {
     open: boolean;
     onOpenChange: (open: boolean) => void;
-    /** The group to rename, or null to create one. */
-    group: Group | null;
 };
 
-function PropertyGroupForm({ open, onOpenChange, group }: Props) {
-    const form = useForm({ name: group?.name ?? '' });
+function PropertyGroupForm({ open, onOpenChange }: Props) {
+    const form = useForm({ name: '' });
     const { data, errors } = form;
 
-    const submit = () => {
-        const options = {
+    const submit = () =>
+        form.post(store.url(), {
             preserveScroll: true,
             onSuccess: () => onOpenChange(false),
-        };
-
-        if (group) {
-            form.put(update.url({ propertyGroup: group.id }), options);
-        } else {
-            form.post(store.url(), options);
-        }
-    };
+        });
 
     return (
         <FormOverlay
             variant="dialog"
             open={open}
             onOpenChange={onOpenChange}
-            title={group ? `Rename ${group.name}` : 'New property group'}
+            title="New property group"
             description="Properties run by one business. Their staff can be given access to each other's properties."
             errors={errors}
             dirty={form.isDirty}
             onSubmit={submit}
-            submitLabel={group ? 'Save name' : 'Create group'}
+            submitLabel="Create group"
             processing={form.processing}
         >
             <Field data-invalid={!!errors.name}>
@@ -64,12 +53,7 @@ function PropertyGroupForm({ open, onOpenChange, group }: Props) {
     );
 }
 
-/** Creates or renames one group of Admin › Property groups. */
+/** Creates a group of Admin › Property groups. */
 export function PropertyGroupDialog(props: Props) {
-    return (
-        <PropertyGroupForm
-            key={`${useFreshOnOpen(props.open)}-${props.group?.id ?? 'new'}`}
-            {...props}
-        />
-    );
+    return <PropertyGroupForm key={useFreshOnOpen(props.open)} {...props} />;
 }
