@@ -39,6 +39,9 @@ export type EInvoicePropertyDefaults = {
     contact_phone: string | null;
 };
 
+/** The tax registration numbers the hotel must give, because it charges Service Tax or tourism tax. */
+export type EInvoiceNeededRegistrations = { sst: boolean; ttx: boolean };
+
 export const ENVIRONMENT_LABEL: Record<string, string> = {
     mock: 'Test (offline)',
     sandbox: 'LHDN test site',

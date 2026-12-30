@@ -96,13 +96,14 @@ Required: registered name; tax number (letters then digits); company registratio
 
 Settings › E-invoicing is a fixed-height Workspace with three tabs. Each tab has its own URL and saves only its own fields from the floating Save bar (`EInvoiceSettingsController`).
 
-| Tab              | Fields                                                                                                                              |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| General          | Enable e-invoicing, Send at check-out, Monthly summary                                                                              |
-| Connection       | Send e-invoices to (Test (offline), LHDN test site, LHDN live), the live confirm box, MyInvois Client ID and Client secret          |
-| Business details | The hotel details above. An empty field shows the property's own value. SST, tourism tax and address line 2 show an Optional badge. |
+| Tab              | Fields                                                                                                                                                                                                                             |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| General          | Enable e-invoicing, Send at check-out, Monthly summary                                                                                                                                                                             |
+| Connection       | Send e-invoices to (Test (offline), LHDN test site, LHDN live), the live confirm box, MyInvois Client ID and Client secret                                                                                                         |
+| Business details | The hotel details above. An empty field shows the property's own value. Address line 2 shows an Optional badge; so do the SST and tourism tax numbers, unless the hotel charges that tax (`SupplierDetails::neededRegistrations`). |
 
 - Every tab has a 28rem **Status** rail: status, environment, MyInvois login, on since, the gaps with a link to Business details, **Test connection**, **Open MyInvois portal** and LHDN's main rules. It reads the saved settings.
+- **Test connection** only logs in, so it also works while e-invoicing is off (`MyInvoisClientFactory::hasLogin`). It needs a saved Client ID, Client secret and tax number, and says which one is missing. Sending needs e-invoicing on as well (`isReady`).
 - Switching to live LHDN needs the confirm box. Test (offline) is refused in production.
 - The client secret is stored encrypted. A blank secret keeps the saved one.
 

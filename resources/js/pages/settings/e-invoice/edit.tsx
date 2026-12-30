@@ -5,6 +5,7 @@ import { EInvoiceConnectionForm } from '@/components/pms/einvoice/einvoice-conne
 import { EInvoiceGeneralForm } from '@/components/pms/einvoice/einvoice-general-form';
 import { EInvoiceStatusRail } from '@/components/pms/einvoice/einvoice-status-rail';
 import type {
+    EInvoiceNeededRegistrations,
     EInvoicePropertyDefaults,
     EInvoiceSetting,
 } from '@/components/pms/einvoice/settings-types';
@@ -51,6 +52,7 @@ export default function EInvoiceSettings({
     problems,
     malaysiaStates = [],
     propertyDefaults,
+    neededRegistrations,
 }: {
     tab: Tab;
     setting: EInvoiceSetting | null;
@@ -60,6 +62,8 @@ export default function EInvoiceSettings({
     malaysiaStates?: EnumOption[];
     /** Business details tab only. */
     propertyDefaults?: EInvoicePropertyDefaults;
+    /** Business details tab only. */
+    neededRegistrations?: EInvoiceNeededRegistrations;
 }) {
     return (
         <>
@@ -94,13 +98,16 @@ export default function EInvoiceSettings({
                         {tab === 'connection' && (
                             <EInvoiceConnectionForm setting={setting} />
                         )}
-                        {tab === 'business' && propertyDefaults && (
-                            <EInvoiceBusinessForm
-                                setting={setting}
-                                propertyDefaults={propertyDefaults}
-                                malaysiaStates={malaysiaStates}
-                            />
-                        )}
+                        {tab === 'business' &&
+                            propertyDefaults &&
+                            neededRegistrations && (
+                                <EInvoiceBusinessForm
+                                    setting={setting}
+                                    propertyDefaults={propertyDefaults}
+                                    malaysiaStates={malaysiaStates}
+                                    neededRegistrations={neededRegistrations}
+                                />
+                            )}
                     </Workspace>
                 </TabLinks>
             </div>
