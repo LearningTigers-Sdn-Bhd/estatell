@@ -36,12 +36,15 @@ A price before tax and its tax are each rounded to the sen, so some totals canno
 
 `(User $actor, FolioLine $roundingLine): PostingResult`. It reverses the line and logs `folio.rounding_removed`.
 
-| Check, in order                     | Refusal                                          |
-| ----------------------------------- | ------------------------------------------------ |
-| A business date exists              | `no_business_date`                               |
-| The line is a rounding, no reversal | `not_a_rounding`                                 |
-| The line was not removed already    | `already_reversed`                               |
-| The folio is Open                   | `folio_not_open`, `folio_settled_to_city_ledger` |
+| Check, in order                                                                                                   | Refusal                                          |
+| ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| A business date exists                                                                                            | `no_business_date`                               |
+| The line is a rounding, no reversal                                                                               | `not_a_rounding`                                 |
+| The line was not removed already                                                                                  | `already_reversed`                               |
+| The folio is Open                                                                                                 | `folio_not_open`, `folio_settled_to_city_ledger` |
+| The code has an account, when the property sends daily journals and the rounding is from an earlier business date | `rounding_not_mapped`                            |
+
+A rounding posted on the current business date nets to zero in that day's journal, so it can be removed without an account.
 
 Both Actions end with `CloseSettledUnitFolio`, like every other posting.
 

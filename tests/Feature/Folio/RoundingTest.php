@@ -164,3 +164,20 @@ test('a hotel that sends journals maps the Rounding code first', function (bool 
     'connection off' => [false, true, null, null],
     'feature off' => [true, false, null, null],
 ]);
+
+test('a rounding of an earlier day is removed only when its code has an account', function (int $days, ?string $account, ?string $refusal) {
+    $setup = roundingSetup();
+    $line = roundFolio($setup, '-0.01')->line();
+    BusinessDate::query()->where('property_id', $setup['property']->id)->sole()->update(['date' => $line->posting_date->addDays($days)]);
+    AccountingConnection::factory()->for($setup['property'])->create(['enabled' => true]);
+    Feature::for($setup['property'])->activate(AccountingIntegration::class);
+    TransactionCode::query()->where('property_id', $setup['property']->id)->where('system_key', 'rounding')->update(['gl_account_code' => $account]);
+
+    expect(app(RemoveRounding::class)($setup['staff'], $line)->refusal)->toBe($refusal)
+        ->and($line->reversal()->exists())->toBe($refusal === null)
+        ->and(roundingEvents('folio.rounding_removed'))->toBe($refusal === null ? 1 : 0);
+})->with([
+    'next day, not mapped' => [1, null, PostingResult::REFUSAL_ROUNDING_NOT_MAPPED],
+    'next day, mapped' => [1, '900-000', null],
+    'same day, not mapped' => [0, null, null],
+]);

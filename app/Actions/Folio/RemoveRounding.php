@@ -7,6 +7,7 @@ use App\Enums\SystemTransactionCode;
 use App\Models\Folio;
 use App\Models\FolioLine;
 use App\Models\User;
+use App\Services\Accounting\MissingAccount;
 use App\Services\Folio\FolioOwner;
 use App\Services\Folio\FolioPostability;
 use App\Services\NightAudit\CurrentBusinessDate;
@@ -17,13 +18,15 @@ class RemoveRounding
     public function __construct(
         private CurrentBusinessDate $currentBusinessDate,
         private FolioPostability $folioPostability,
+        private MissingAccount $missingAccount,
         private ReverseLine $reverseLine,
         private CloseSettledUnitFolio $closeSettledUnitFolio,
     ) {}
 
     /**
      * Reverse a rounding line, so the folio can take another one. The folio row is locked first, and every check runs
-     * before the write, so a refusal writes and logs nothing. Permissions are checked by the route. See
+     * before the write, so a refusal writes and logs nothing. A rounding of an earlier day needs an account for its code,
+     * like posting one; one posted today nets to zero in today's journal, so it can always go. Permissions are checked by the route. See
      * docs/13-folio/10-rounding.md.
      */
     public function __invoke(User $actor, FolioLine $roundingLine): PostingResult
@@ -47,6 +50,10 @@ class RemoveRounding
 
             if ($folio->status !== FolioStatus::Open) {
                 return PostingResult::refused((string) $this->folioPostability->refusalFor($folio));
+            }
+
+            if ($current->posting_date->toDateString() !== $businessDate->toDateString() && $this->missingAccount->for($folio->property, $current->transactionCode)) {
+                return PostingResult::refused(PostingResult::REFUSAL_ROUNDING_NOT_MAPPED);
             }
 
             $lines = $this->reverseLine->post($actor, $current, $businessDate->toDateString(), null);
