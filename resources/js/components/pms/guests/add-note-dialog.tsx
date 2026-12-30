@@ -1,6 +1,7 @@
 import { Form } from '@inertiajs/react';
 import { StickyNote } from 'lucide-react';
 import { useState } from 'react';
+import { noteSharedWith } from '@/components/pms/guests/guest-edit-note';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -87,9 +88,14 @@ export function AddNoteDialog({
                                         <FieldContent>
                                             <FieldLabel htmlFor="note-shared">
                                                 Share with{' '}
-                                                {joinNames(shareWith)}
+                                                {noteSharedWith(
+                                                    shareWith,
+                                                    'other ',
+                                                )}
                                             </FieldLabel>
                                             <FieldDescription id="note-shared-description">
+                                                {shareWith.length > 1 &&
+                                                    `${joinNames(shareWith)}. `}
                                                 Properties linked later see it
                                                 too.
                                             </FieldDescription>

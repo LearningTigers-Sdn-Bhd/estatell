@@ -4,6 +4,7 @@ import {
     guestDocumentText,
     guestEditText,
     guestPageText,
+    noteSharedWith,
     guestRenamed,
 } from './guest-edit-note';
 
@@ -31,6 +32,14 @@ test('a linked guest names every property that changes', () => {
     expect(guestDocumentText('Anna Weber', lodges)).toBe(
         "Saving will update Anna Weber's ID at Tanini Sepilok and Tanini Kinabatangan. Scans change at Tanini Sepilok only.",
     );
+});
+
+test('a shared note names one property and counts more', () => {
+    expect(noteSharedWith(['Tanini Kinabatangan'], 'other ')).toBe(
+        'Tanini Kinabatangan',
+    );
+    expect(noteSharedWith(lodges)).toBe('2 properties');
+    expect(noteSharedWith(lodges, 'other ')).toBe('2 other properties');
 });
 
 test('a changed name says who is renamed, and how to pick another person where that is possible', () => {

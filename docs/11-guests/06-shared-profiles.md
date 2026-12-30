@@ -48,6 +48,7 @@ guest_notes      + is_shared (boolean, default false)
 
 **Add note** has a switch, **Share with {others}**, off by default. It shows only for a linked guest while the group shares.
 
+- One switch shares with every linked property, because a note worth sharing matters at all of them. With two or more it reads "Share with 3 other properties", with the names under it, and the table says "Shared with 3 properties".
 - `GuestNotes` reads a shared note where it was written. It is never copied. It says "From {property}" at the others, and "Shared with {others}" where it was written.
 - It stops showing at the others when the guests are unlinked, sharing is off, or the guest is archived where it was written. Archiving deletes it.
 - A property that is linked later sees it too.

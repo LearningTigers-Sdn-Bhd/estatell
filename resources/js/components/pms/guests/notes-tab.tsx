@@ -2,6 +2,7 @@ import { StickyNote } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { EmptyState } from '@/components/pms/empty-state';
 import { AddNoteDialog } from '@/components/pms/guests/add-note-dialog';
+import { noteSharedWith } from '@/components/pms/guests/guest-edit-note';
 import { PanelHeading } from '@/components/pms/panel-heading';
 import { Button } from '@/components/ui/button';
 import {
@@ -12,7 +13,6 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
-import { joinNames } from '@/lib/join-names';
 import { cn } from '@/lib/utils';
 
 type Guest = App.Data.Guests.GuestData;
@@ -135,7 +135,7 @@ export function NotesTab({
                                             shareWith.length > 0 && (
                                                 <p className="text-xs text-muted-foreground">
                                                     Shared with{' '}
-                                                    {joinNames(shareWith)}
+                                                    {noteSharedWith(shareWith)}
                                                 </p>
                                             )
                                         )}

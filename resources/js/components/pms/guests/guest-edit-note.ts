@@ -52,6 +52,16 @@ export function guestPageText(guestName: string, properties: string[]): string {
     return `Saving will update ${guestName} at ${joinNames(properties)}. Tags and blacklist change at ${properties[0]} only.`;
 }
 
+/** The properties a note is shared with: the name of one, or how many there are, because a list of names gets long. */
+export function noteSharedWith(
+    properties: string[],
+    other: 'other ' | '' = '',
+): string {
+    return properties.length === 1
+        ? properties[0]
+        : `${properties.length} ${other}properties`;
+}
+
 /** The note on the ID document form of a linked guest. */
 export function guestDocumentText(
     guestName: string,
