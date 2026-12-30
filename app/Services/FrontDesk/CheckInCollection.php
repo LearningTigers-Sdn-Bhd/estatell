@@ -150,6 +150,7 @@ class CheckInCollection
             (string) $chargesPaid->toScale(2),
             $masterOwed === null ? null : (string) $masterOwed->toScale(2),
             (string) $masterPaid->toScale(2),
+            $master === null ? '0.00' : (string) $this->folioRounding->total($master),
         );
     }
 

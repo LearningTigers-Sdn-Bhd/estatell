@@ -56,7 +56,7 @@ Both Actions end with `CloseSettledUnitFolio`, like every other posting.
 
 ## At check-in
 
-[Collect now](../18-front-desk/01-check-in-and-check-out.md#collect-now) asks for the rounded total. The rounding of the unit folio is part of the first charge on that folio (the Room, when it is there) and of the full bill. On a Master folio a rounding down lowers what the Master still owes; a rounding up stays on the Master, because no room owns it.
+[Collect now](../18-front-desk/01-check-in-and-check-out.md#collect-now) asks for the rounded total. The rounding of the unit folio is part of the first charge on that folio (the Room, when it is there) and of the full bill. No room owns the rounding of a Master folio, so the last room to pay takes it: a rounding down lowers what the Master still owes, and a rounding up joins the payment that would leave only the rounding (`CheckInCollectionData::masterPart()`, shown by `masterPart()` in `collect-rows.tsx`). While another room still owes its share, the rounding stays on the Master with it. A Master a company pays is not collected at check-in.
 
 ## Cancel and no-show
 

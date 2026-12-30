@@ -609,6 +609,36 @@ test('a ticked room on a Master no company pays is paid into the Master, up to w
         ->and($payment->amount)->toBe((string) BigDecimal::of($room['amount'])->minus('50.00')->toScale(2));
 });
 
+test('the last room to pay takes the rounding of a Master no company pays', function (string $rounding, bool $together, string $lastPays) {
+    $setup = uaSetup();
+    $cash = uaCheckInSetup($setup, ['security_deposit_amount' => '0.00']);
+    $second = uaSecondUnit($setup);
+    TransactionCode::factory()->for($setup['property'])->system(SystemTransactionCode::Rounding)->create();
+    $master = Folio::factory()->master()->create(['property_id' => $setup['property']->id, 'reservation_id' => $setup['reservation']->id]);
+    FolioRoutingRule::factory()->forCategory(TransactionCategory::Room)->toFolio($master)->create(['reservation_id' => $setup['reservation']->id]);
+    app(PostRounding::class)($setup['user'], $master, $rounding);
+    $room = $this->actingAs($setup['user'])->postJson(uaUrl($setup, 'check-in-preview'))->assertJsonPath('collection.masterRounding', $rounding)->json('collection.charges.0');
+    $rooms = [$setup['unit'], $second];
+
+    foreach ($together ? [$rooms] : [[$rooms[0]], [$rooms[1]]] as $units) {
+        $this->post(route('reservations.check-in-all', ['property' => $setup['property']->code, 'reservation' => $setup['reservation']->id]), [
+            'unit_ids' => array_column($units, 'id'),
+            'collect_now' => true,
+            'collect_taxes' => true,
+            'collect_charge_ids' => [$room['codeId']],
+            'payment_method_id' => $cash->id,
+            'idempotency_key' => fake()->uuid(),
+        ])->assertSessionHasNoErrors();
+    }
+
+    expect($room['amount'])->toBe('216.00')
+        ->and(Payment::query()->where('folio_id', $master->id)->orderBy('id')->pluck('amount')->all())->toBe(['216.00', $lastPays]);
+})->with([
+    'up, rooms together' => ['0.02', true, '216.02'],
+    'up, one room at a time' => ['0.02', false, '216.02'],
+    'down, rooms together' => ['-0.01', true, '215.99'],
+]);
+
 test('ticked room nights take the nights with their taxes and no separate tax payment', function () {
     $setup = uaSetup();
     $cash = uaCheckInSetup($setup, ['security_deposit_amount' => '0.00']);

@@ -7283,6 +7283,7 @@ payable: boolean,
 chargesPaid: string,
 masterOwed: string | null,
 masterPaid: string,
+masterRounding: string,
 };
 export type CheckOutAsDayUseData = {
 refusal: string | null,

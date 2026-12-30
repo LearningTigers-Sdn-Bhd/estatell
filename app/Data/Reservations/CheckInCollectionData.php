@@ -15,7 +15,7 @@ use Spatie\LaravelData\Data;
  * text, the server works them out again on submit. `charges` are the Scheduled charges that go to the unit's own
  * folio or elsewhere: a Room entry and one per other transaction code, each saying where it is charged and whether
  * the desk may take it (`chargesPaid` is what the unit folio already holds; `masterOwed` and `masterPaid` are what the
- * Master still owes and holds, null and 0 without one), so the check-in Dialog can take the ones the guest pays now.
+ * Master still owes and holds, null and 0 without one, and `masterRounding` is its rounding, signed), so the check-in Dialog can take the ones the guest pays now.
  */
 class CheckInCollectionData extends Data
 {
@@ -35,6 +35,7 @@ class CheckInCollectionData extends Data
         public string $chargesPaid = '0.00',
         public ?string $masterOwed = null,
         public string $masterPaid = '0.00',
+        public string $masterRounding = '0.00',
     ) {}
 
     /**
@@ -88,11 +89,22 @@ class CheckInCollectionData extends Data
     }
 
     /**
+     * The Master charges, never more than the Master still owes. No room owns the Master's rounding, so the payment that
+     * would leave only that rounding takes it too: the last room to pay. `masterPart()` in `collect-rows.tsx` shows the same.
+     *
      * @param  list<int>|null  $codeIds  Null for every charge.
      */
     private function masterPart(?array $codeIds): BigDecimal
     {
-        return $this->masterOwed === null ? BigDecimal::zero() : BigDecimal::min($this->sum('master', $codeIds), BigDecimal::of($this->masterOwed));
+        $charges = $this->sum('master', $codeIds);
+
+        if ($this->masterOwed === null || ! $charges->isPositive()) {
+            return BigDecimal::zero();
+        }
+
+        $owed = BigDecimal::of($this->masterOwed);
+
+        return $owed->minus($charges)->isLessThanOrEqualTo($this->masterRounding) ? $owed : BigDecimal::min($charges, $owed);
     }
 
     /**

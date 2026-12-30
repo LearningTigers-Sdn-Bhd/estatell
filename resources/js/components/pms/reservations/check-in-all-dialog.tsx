@@ -8,6 +8,7 @@ import {
     CollectRow,
     fullBillAmount,
     isCollectable,
+    masterPart,
     payableSum,
     isTickedByDefault,
     TaxRow,
@@ -233,17 +234,16 @@ function CheckInAllForm({
     // passes what the Master still owes. The server works it all out again.
     const billRooms = arrivingToday ? [] : collections;
     const charges = sumCharges(billRooms.map((one) => one.charges));
-    const masterOwed = Number(
-        billRooms.find((one) => one.masterOwed !== null)?.masterOwed ?? 0,
-    );
+    const masterRoom = billRooms.find((one) => one.masterOwed !== null);
     const billFor = (ids: number[] | null) =>
         billRooms.reduce((sum, one) => sum + fullBillAmount(one, ids).unit, 0) +
-        Math.min(
-            masterOwed,
+        masterPart(
             billRooms.reduce(
                 (sum, one) => sum + payableSum(one.charges, 'master', ids),
                 0,
             ),
+            Number(masterRoom?.masterOwed ?? 0),
+            Number(masterRoom?.masterRounding ?? 0),
         );
     const chargesOwed = billFor(null);
     const chargesShown = charges.length > 0;
