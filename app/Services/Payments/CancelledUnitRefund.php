@@ -6,9 +6,11 @@ use App\Enums\FolioStatus;
 use App\Enums\GatewayPaymentStatus;
 use App\Enums\PaymentMethodType;
 use App\Models\Folio;
+use App\Models\FolioLine;
 use App\Models\GatewayPayment;
 use App\Models\Payment;
 use App\Models\ReservationUnit;
+use App\Services\Folio\RoundingWithoutCharges;
 use App\Services\FrontDesk\CheckOutSettlement;
 use Brick\Math\BigDecimal;
 
@@ -20,15 +22,21 @@ use Brick\Math\BigDecimal;
  */
 class CancelledUnitRefund
 {
-    public function __construct(private CheckOutSettlement $settlement) {}
+    public function __construct(private CheckOutSettlement $settlement, private RoundingWithoutCharges $roundingWithoutCharges) {}
 
     public function for(ReservationUnit $unit, ?BigDecimal $stillToPost = null): CancelledUnitShare
     {
         $folios = $this->settlement->folios($unit);
+        $postsFee = $stillToPost?->isPositive() ?? false;
         $credit = $folios
             ->filter(fn (Folio $folio): bool => $folio->status === FolioStatus::Open)
-            ->reduce(function (BigDecimal $sum, Folio $folio): BigDecimal {
+            ->reduce(function (BigDecimal $sum, Folio $folio) use ($postsFee): BigDecimal {
                 $balance = $this->settlement->settledBalance($folio);
+
+                // With no fee to round, the cancel takes the rounding off, so it is not part of the credit.
+                if (! $postsFee) {
+                    $balance = $this->roundingWithoutCharges->lines($folio)->reduce(fn (BigDecimal $left, FolioLine $line): BigDecimal => $left->minus($line->amount), $balance);
+                }
 
                 return $balance->isNegative() ? $sum->minus($balance) : $sum;
             }, BigDecimal::zero());

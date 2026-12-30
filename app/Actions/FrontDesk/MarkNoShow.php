@@ -4,6 +4,7 @@ namespace App\Actions\FrontDesk;
 
 use App\Actions\Facilities\CancelFacilityBookings;
 use App\Actions\Folio\PostingResult;
+use App\Actions\Folio\RemoveRoundingWithoutCharges;
 use App\Actions\Reservations\SyncReservationStatus;
 use App\Actions\Webhooks\TriggerWebhook;
 use App\Enums\SystemTransactionCode;
@@ -33,6 +34,7 @@ class MarkNoShow
         private ReleaseUnitRooms $releaseUnitRooms,
         private SyncReservationStatus $syncReservationStatus,
         private CancelFacilityBookings $cancelFacilityBookings,
+        private RemoveRoundingWithoutCharges $removeRoundingWithoutCharges,
         private NoShowNights $noShowNights,
         private ChargeNoShowNights $chargeNoShowNights,
     ) {}
@@ -120,6 +122,8 @@ class MarkNoShow
                 ->log('Unit marked as no-show');
 
             $this->cancelFacilityBookings->forEndedReservation($actor, $locked->reservation);
+
+            ($this->removeRoundingWithoutCharges)($actor, $locked, $businessDate->toDateString());
 
             ($this->syncReservationStatus)($locked->reservation);
 

@@ -58,6 +58,15 @@ Both Actions end with `CloseSettledUnitFolio`, like every other posting.
 
 [Collect now](../18-front-desk/01-check-in-and-check-out.md#collect-now) asks for the rounded total. The rounding of the unit folio is part of the first charge on that folio (the Room, when it is there) and of the full bill. On a Master folio a rounding down lowers what the Master still owes; a rounding up stays on the Master, because no room owns it.
 
+## Cancel and no-show
+
+A rounding with no charge, adjustment or tax left on its folio goes when the unit is cancelled or marked as a no-show (`RemoveRoundingWithoutCharges`), so a free cancellation gives back all that was paid and leaves the folio at 0.00. It looks at the folios of the unit, and at every folio of the reservation once no unit is live.
+
+- A fee is a charge, so the rounding stays with it.
+- The refund preview leaves the same rounding out (`RoundingWithoutCharges`), so it equals what the cancel refunds.
+- A rounding of an earlier day whose code has no account stays, because its reversal would stop the daily journal. Map the code, then use Remove rounding.
+- A unit that is reinstated gets no rounding back. Post it again.
+
 ## On printed documents
 
 A **Rounding** row prints above the total, after the taxes. Gross and the taxes do not change. A folio with no rounding, or a removed one, prints no row.

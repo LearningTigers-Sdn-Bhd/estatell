@@ -3,6 +3,7 @@
 namespace App\Actions\FrontDesk;
 
 use App\Actions\Facilities\CancelFacilityBookings;
+use App\Actions\Folio\RemoveRoundingWithoutCharges;
 use App\Actions\Reservations\SyncReservationStatus;
 use App\Actions\Webhooks\TriggerWebhook;
 use App\Enums\UnitStatus;
@@ -28,6 +29,7 @@ class CancelUnit
         private ReleaseUnitRooms $releaseUnitRooms,
         private SyncReservationStatus $syncReservationStatus,
         private CancelFacilityBookings $cancelFacilityBookings,
+        private RemoveRoundingWithoutCharges $removeRoundingWithoutCharges,
     ) {}
 
     /**
@@ -42,6 +44,7 @@ class CancelUnit
      * refuses with `fee_changed`. `$doNotCharge` posts no fee and needs a `$reason`; the route passes it only for a
      * user with `front-desk.waive-fees`. `$removeAddOns` deletes the unit's unposted add-ons with
      * `RemoveUnpostedAddOns`; a posted add-on stays, and the correction is `ReverseLine`.
+     * A rounding with no charge left on its folio goes too (`RemoveRoundingWithoutCharges`).
      * `$cancelledOnOta` is logged only: staff said that the OTA already cancelled the room (`OtaCancelNotice`).
      * Permissions are checked by the route. See docs/18-front-desk/01-check-in-and-check-out.md.
      */
@@ -121,6 +124,8 @@ class CancelUnit
                 ->log('Unit cancelled');
 
             $this->cancelFacilityBookings->forEndedReservation($actor, $locked->reservation);
+
+            ($this->removeRoundingWithoutCharges)($actor, $locked, $businessDate->toDateString());
 
             ($this->syncReservationStatus)($locked->reservation);
 
