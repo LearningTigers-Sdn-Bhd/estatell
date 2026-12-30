@@ -1,3 +1,5 @@
+import { Combobox as ComboboxPrimitive } from '@base-ui/react/combobox';
+import { CheckIcon } from 'lucide-react';
 import { useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -5,7 +7,6 @@ import {
     ComboboxContent,
     ComboboxEmpty,
     ComboboxInput,
-    ComboboxItem,
     ComboboxList,
 } from '@/components/ui/combobox';
 import {
@@ -14,6 +15,37 @@ import {
 } from '@/hooks/use-guest-search';
 
 type Guest = App.Data.Guests.GuestOptionData;
+
+/**
+ * One guest in the list, highlighted in `bg-muted` so the badges keep their colours. It uses the Base UI item directly,
+ * because the shadcn item turns every child to the highlight's text colour.
+ */
+function GuestItem({ guest }: { guest: Guest }) {
+    return (
+        <ComboboxPrimitive.Item
+            value={guest}
+            data-slot="combobox-item"
+            className="relative flex w-full cursor-default items-center gap-2 rounded-md py-1 pr-8 pl-1.5 text-sm outline-hidden select-none data-highlighted:bg-muted data-disabled:pointer-events-none data-disabled:opacity-50"
+        >
+            <span className="flex min-w-0 flex-1 flex-col">
+                <span className="flex items-center gap-2 truncate">
+                    {guest.fullName}
+                    {guest.isVip && <Badge>VIP</Badge>}
+                    {guest.isBlacklisted && (
+                        <Badge variant="destructive">Blacklisted</Badge>
+                    )}
+                </span>
+                <span className="truncate text-xs text-muted-foreground">
+                    {[guest.phone, guest.email].filter(Boolean).join(' · ') ||
+                        'No contact details'}
+                </span>
+            </span>
+            <ComboboxPrimitive.ItemIndicator className="pointer-events-none absolute right-2 flex size-4 items-center justify-center">
+                <CheckIcon className="size-4" />
+            </ComboboxPrimitive.ItemIndicator>
+        </ComboboxPrimitive.Item>
+    );
+}
 
 /**
  * Pick one existing guest. The server searches name, email and phone and sends the first few matches, so the list
@@ -85,24 +117,7 @@ export function GuestPicker({
                 </ComboboxEmpty>
                 <ComboboxList>
                     {(guest: Guest) => (
-                        <ComboboxItem key={guest.id} value={guest}>
-                            <span className="flex min-w-0 flex-1 flex-col">
-                                <span className="flex items-center gap-2 truncate">
-                                    {guest.fullName}
-                                    {guest.isVip && <Badge>VIP</Badge>}
-                                    {guest.isBlacklisted && (
-                                        <Badge variant="destructive">
-                                            Blacklisted
-                                        </Badge>
-                                    )}
-                                </span>
-                                <span className="truncate text-xs text-muted-foreground">
-                                    {[guest.phone, guest.email]
-                                        .filter(Boolean)
-                                        .join(' · ') || 'No contact details'}
-                                </span>
-                            </span>
-                        </ComboboxItem>
+                        <GuestItem key={guest.id} guest={guest} />
                     )}
                 </ComboboxList>
             </ComboboxContent>

@@ -226,8 +226,7 @@ export function GuestAutocompleteField({
                                 aria-selected={index === highlight}
                                 className={cn(
                                     'flex cursor-pointer flex-col rounded-md px-2 py-1.5 text-sm',
-                                    index === highlight &&
-                                        'bg-accent text-accent-foreground',
+                                    index === highlight && 'bg-muted',
                                 )}
                                 onMouseEnter={() => setHighlight(index)}
                                 onClick={() => pick(guest)}
@@ -255,27 +254,13 @@ export function GuestAutocompleteField({
                                         </Badge>
                                     )}
                                 </span>
-                                <span
-                                    className={cn(
-                                        'text-xs',
-                                        index === highlight
-                                            ? 'text-accent-foreground'
-                                            : 'text-muted-foreground',
-                                    )}
-                                >
+                                <span className="text-xs text-muted-foreground">
                                     {[guest.phone, guest.email]
                                         .filter(Boolean)
                                         .join(' · ') || 'No contact details'}
                                 </span>
                                 {guest.propertyName && (
-                                    <span
-                                        className={cn(
-                                            'text-xs',
-                                            index === highlight
-                                                ? 'text-accent-foreground'
-                                                : 'text-muted-foreground',
-                                        )}
-                                    >
+                                    <span className="text-xs text-muted-foreground">
                                         {guest.propertyName}
                                     </span>
                                 )}
