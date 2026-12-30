@@ -54,6 +54,10 @@ Both Actions end with `CloseSettledUnitFolio`, like every other posting.
 - A rounding is a row of its own, with **Remove rounding** in its row menu. It opens an AlertDialog.
 - Both need `folio.discount`. While the folio has a rounding, Post rounding is not shown. An event folio has no rounding.
 
+## At check-in
+
+[Collect now](../18-front-desk/01-check-in-and-check-out.md#collect-now) asks for the rounded total. The rounding of the unit folio is part of the first charge on that folio (the Room, when it is there) and of the full bill. On a Master folio a rounding down lowers what the Master still owes; a rounding up stays on the Master, because no room owns it.
+
 ## On printed documents
 
 A **Rounding** row prints above the total, after the taxes. Gross and the taxes do not change. A folio with no rounding, or a removed one, prints no row.

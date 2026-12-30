@@ -9,7 +9,7 @@ use Spatie\LaravelData\Data;
  * What Collect now offers at check-in: one row for each tax flagged **Collect at check-in** (a foreign-only tax the
  * guest does not pay shows as exempt with 0; a waived tax shows with 0 and `waivedBy`; `waivable` is true when staff can
  * mark it as paid elsewhere), the security deposit, and whether the taxes are not collected because the
- * room charges route to a Master folio (`taxesHidden`: the rows then carry `chargedTo` and are information only). `billTotal` is what is still owed on the bill of the unit (every Scheduled row, less `billPaid`), which Collect now
+ * room charges route to a Master folio (`taxesHidden`: the rows then carry `chargedTo` and are information only). `billTotal` is what is still owed on the bill of the unit (every Scheduled row and the unit folio's rounding, less `billPaid`), which Collect now
  * takes as one Advance when Room charges and tax is ticked. `billPaid` is what the Unit folio already holds towards it. `billHidden` is true when the reservation has a company and
  * any billing mode but Each unit pays: the company is billed, so the bill is never collected. All amounts are read only
  * text, the server works them out again on submit. `charges` are the Scheduled charges that go to the unit's own

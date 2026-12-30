@@ -65,6 +65,14 @@ class FolioRounding
     }
 
     /**
+     * What the folio's roundings that were not removed add up to, signed.
+     */
+    public function total(Folio $folio): BigDecimal
+    {
+        return BigDecimal::of((string) $this->lines($folio)->whereDoesntHave('reversal')->sum('amount'))->toScale(2);
+    }
+
+    /**
      * Every rounding line posted on the folio, also the removed ones, without their reversals.
      *
      * @return Builder<FolioLine>

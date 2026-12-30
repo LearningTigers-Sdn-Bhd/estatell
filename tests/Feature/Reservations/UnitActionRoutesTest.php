@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\Folio\CreateFolio;
+use App\Actions\Folio\PostRounding;
 use App\Actions\FrontDesk\CheckInUnit;
 use App\Actions\FrontDesk\UndoCheckIn;
 use App\Actions\FrontDesk\UndoCheckOut;
@@ -620,6 +621,28 @@ test('ticked room nights take the nights with their taxes and no separate tax pa
 
     expect(Payment::query()->sole()->amount)->toBe($nights['amount']);
 });
+
+test('a rounding posted before arrival is part of what check-in collects', function (string $rounding, bool $fullBill) {
+    $setup = uaSetup();
+    $cash = uaCheckInSetup($setup, ['security_deposit_amount' => '0.00']);
+    TransactionCode::factory()->for($setup['property'])->system(SystemTransactionCode::Rounding)->create();
+    $before = $this->actingAs($setup['user'])->postJson(uaUrl($setup, 'check-in-preview'))->json('collection');
+    app(PostRounding::class)($setup['user'], app(CreateFolio::class)($setup['reservation'], $setup['unit']), $rounding);
+    $rounded = (string) BigDecimal::of($before['billTotal'])->plus($rounding)->toScale(2);
+
+    $this->postJson(uaUrl($setup, 'check-in-preview'))
+        ->assertJsonPath('collection.billTotal', $rounded)
+        ->assertJsonPath('collection.charges.0.amount', $rounded);
+
+    $this->post(uaUrl($setup, 'check-in'), ['collect_now' => true, 'collect_taxes' => true, ...($fullBill ? ['room_charges' => true] : ['collect_charge_ids' => [$before['charges'][0]['codeId']]]), 'payment_method_id' => $cash->id, 'idempotency_key' => fake()->uuid()])
+        ->assertSessionHasNoErrors();
+
+    expect(Payment::query()->sole()->amount)->toBe($rounded);
+})->with([
+    'down, ticked room' => ['-0.01', false],
+    'up, ticked room' => ['0.02', false],
+    'down, full bill' => ['-0.01', true],
+]);
 
 test('the full bill with ticked room nights is taken once', function () {
     $setup = uaSetup();
