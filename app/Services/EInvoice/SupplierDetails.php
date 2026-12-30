@@ -48,9 +48,7 @@ class SupplierDetails
     public function missing(Property $property, ?PropertyEInvoiceSetting $setting = null): array
     {
         $details = $this->for($property, $setting);
-        $taxes = Tax::query()->where('property_id', $property->id)->where('enabled', true)->get(['code', 'lhdn_tax_type']);
-        $chargesSst = $taxes->contains(fn (Tax $tax): bool => ($tax->lhdn_tax_type ?? (strtoupper($tax->code) === 'SST' ? LhdnTaxType::SERVICE_TAX : null)) === LhdnTaxType::SERVICE_TAX);
-        $chargesTtx = $taxes->contains(fn (Tax $tax): bool => ($tax->lhdn_tax_type ?? (strtoupper($tax->code) === 'TTX' ? LhdnTaxType::TOURISM_TAX : null)) === LhdnTaxType::TOURISM_TAX);
+        $needed = $this->neededRegistrations($property);
 
         $problems = [
             'supplier_name' => $details['name'] === '' ? __('Enter the registered business name.') : null,
@@ -64,8 +62,8 @@ class SupplierDetails
                 preg_match('/^\d{12}$/', $details['brn']) !== 1 && preg_match('/^[A-Z0-9]{5,12}-?[A-Z]$/', $details['brn']) !== 1 => __('Enter the 12-digit company registration number, such as 202001012345.'),
                 default => null,
             },
-            'supplier_sst_registration' => $chargesSst && $details['sst'] === '' ? __('The hotel charges SST, so enter its SST registration number.') : null,
-            'supplier_ttx_registration' => $chargesTtx && $details['ttx'] === '' ? __('The hotel charges tourism tax, so enter its tourism tax registration number.') : null,
+            'supplier_sst_registration' => $needed['sst'] && $details['sst'] === '' ? __('The hotel charges SST, so enter its SST registration number.') : null,
+            'supplier_ttx_registration' => $needed['ttx'] && $details['ttx'] === '' ? __('The hotel charges tourism tax, so enter its tourism tax registration number.') : null,
             'supplier_msic_code' => preg_match('/^\d{5}$/', $details['msic']) !== 1 ? __('Enter the 5-digit MSIC code, such as 55101 for hotels.') : null,
             'supplier_email' => filter_var($details['email'], FILTER_VALIDATE_EMAIL) === false ? __('Enter an email for e-invoice matters.') : null,
             'supplier_phone' => preg_match('/\d{7,}/', (string) preg_replace('/\D/', '', $details['phone'])) !== 1 ? __("Enter the hotel's phone number.") : null,
@@ -76,6 +74,22 @@ class SupplierDetails
         ];
 
         return array_filter($problems);
+    }
+
+    /**
+     * The tax registration numbers the hotel must give, because it charges the tax: Service Tax (`sst`) and tourism tax
+     * (`ttx`).
+     *
+     * @return array{sst: bool, ttx: bool}
+     */
+    public function neededRegistrations(Property $property): array
+    {
+        $taxes = Tax::query()->where('property_id', $property->id)->where('enabled', true)->get(['code', 'lhdn_tax_type']);
+
+        return [
+            'sst' => $taxes->contains(fn (Tax $tax): bool => ($tax->lhdn_tax_type ?? (strtoupper($tax->code) === 'SST' ? LhdnTaxType::SERVICE_TAX : null)) === LhdnTaxType::SERVICE_TAX),
+            'ttx' => $taxes->contains(fn (Tax $tax): bool => ($tax->lhdn_tax_type ?? (strtoupper($tax->code) === 'TTX' ? LhdnTaxType::TOURISM_TAX : null)) === LhdnTaxType::TOURISM_TAX),
+        ];
     }
 
     /**

@@ -29,6 +29,7 @@ final readonly class DocumentRow
      * @param  array<int, string>  $applyingTaxes  On a charge row of such a proforma, the names of the taxes that apply to it, by tax id.
      * @param  int|null  $packageGuests  On a room night of a package sold per guest, the guests who are its quantity.
      * @param  DocumentLineTax|null  $lineTax  Set by `DocumentLineTaxes`.
+     * @param  bool  $rounding  The folio's rounding, which prints above the total and never among the charges.
      */
     public function __construct(
         public TransactionKind $kind,
@@ -50,6 +51,7 @@ final readonly class DocumentRow
         public array $applyingTaxes = [],
         public ?int $packageGuests = null,
         public ?DocumentLineTax $lineTax = null,
+        public bool $rounding = false,
     ) {}
 
     public function withDescription(string $description): self

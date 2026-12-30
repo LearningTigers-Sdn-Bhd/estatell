@@ -64,9 +64,14 @@ class IssueEInvoiceCreditNote
                 $creditable = $this->creditNoteSplit->creditable($originalSubmission);
                 $credit = BigDecimal::of($amount)->toScale(2, RoundingMode::HalfUp);
 
-                return EInvoiceResult::refused(EInvoiceResult::REFUSAL_CREDIT_EXCEEDS_REMAINING, $credit->isGreaterThan($total) || $creditable->isEqualTo($total)
-                    ? __('A :document can take off at most :amount, what is left on this e-invoice.', ['document' => $document, 'amount' => number_format($total->toFloat(), 2)])
-                    : __('A :document can take off at most :creditable, or all :total that is left. Tourism tax is charged per room-night, so it only comes off when the whole amount is credited.', ['document' => $document, 'creditable' => number_format($creditable->toFloat(), 2), 'total' => number_format($total->toFloat(), 2)]));
+                $amounts = ['document' => $document, 'creditable' => number_format($creditable->toFloat(), 2), 'total' => number_format($total->toFloat(), 2)];
+
+                return EInvoiceResult::refused(EInvoiceResult::REFUSAL_CREDIT_EXCEEDS_REMAINING, match (true) {
+                    $credit->isGreaterThan($total) || $creditable->isEqualTo($total) => __('A :document can take off at most :total, what is left on this e-invoice.', $amounts),
+                    // Only the rounding is between the two.
+                    $this->creditNoteSplit->remaining($originalSubmission)['levies'] === [] => __('A :document can take off at most :creditable, or all :total that is left, with its rounding.', $amounts),
+                    default => __('A :document can take off at most :creditable, or all :total that is left. Tourism tax is charged per room-night, so it only comes off when the whole amount is credited.', $amounts),
+                });
             }
 
             try {

@@ -78,7 +78,7 @@ class ConsolidatedBatchBuilder
      */
     public function fitsInSummary(Folio $folio): bool
     {
-        return $this->reportableLines->gross($folio)->isPositive() && ! $this->staysNeedingOwnEInvoice->isOverLimit($folio);
+        return $this->reportableLines->hasSale($folio) && ! $this->staysNeedingOwnEInvoice->isOverLimit($folio);
     }
 
     /**
@@ -302,16 +302,20 @@ class ConsolidatedBatchBuilder
     }
 
     /**
-     * @param  list<array{number: string, key: string, net: BigDecimal, tax: BigDecimal, taxes: array<string, BigDecimal>, taxable: array<string, BigDecimal>, percent: array<string, BigDecimal|null>, untaxed: BigDecimal}>  $stays
+     * The document's totals. The stays' roundings add up in what is payable only: a line has no rounding of its own.
+     *
+     * @param  list<array{number: string, key: string, net: BigDecimal, tax: BigDecimal, taxes: array<string, BigDecimal>, taxable: array<string, BigDecimal>, percent: array<string, BigDecimal|null>, untaxed: BigDecimal, rounding?: BigDecimal}>  $stays
      * @return array<string, mixed>
      */
     private function monetaryTotal(array $stays): array
     {
         $net = BigDecimal::zero();
         $gross = BigDecimal::zero();
+        $rounding = BigDecimal::zero();
         foreach ($stays as $stay) {
             $net = $net->plus($stay['net']);
             $gross = $gross->plus($stay['net'])->plus($stay['tax']);
+            $rounding = $rounding->plus($stay['rounding'] ?? '0');
         }
 
         return [
@@ -320,8 +324,8 @@ class ConsolidatedBatchBuilder
             'TaxInclusiveAmount' => [['_' => LhdnAmount::of($gross), 'currencyID' => self::DEFAULT_CURRENCY]],
             'AllowanceTotalAmount' => [['_' => 0.0, 'currencyID' => self::DEFAULT_CURRENCY]],
             'ChargeTotalAmount' => [['_' => 0.0, 'currencyID' => self::DEFAULT_CURRENCY]],
-            'PayableRoundingAmount' => [['_' => 0.0, 'currencyID' => self::DEFAULT_CURRENCY]],
-            'PayableAmount' => [['_' => LhdnAmount::of($gross), 'currencyID' => self::DEFAULT_CURRENCY]],
+            'PayableRoundingAmount' => [['_' => LhdnAmount::of($rounding), 'currencyID' => self::DEFAULT_CURRENCY]],
+            'PayableAmount' => [['_' => LhdnAmount::of($gross->plus($rounding)), 'currencyID' => self::DEFAULT_CURRENCY]],
         ];
     }
 
@@ -330,7 +334,7 @@ class ConsolidatedBatchBuilder
      *
      * @param  Collection<int, Folio>  $folios
      * @param  Collection<int, PosOrder>  $posOrders
-     * @return list<array{number: string, key: string, net: BigDecimal, tax: BigDecimal, taxes: array<string, BigDecimal>, taxable: array<string, BigDecimal>, percent: array<string, BigDecimal|null>, untaxed: BigDecimal}>
+     * @return list<array{number: string, key: string, net: BigDecimal, tax: BigDecimal, taxes: array<string, BigDecimal>, taxable: array<string, BigDecimal>, percent: array<string, BigDecimal|null>, untaxed: BigDecimal, rounding?: BigDecimal}>
      */
     private function stays(Collection $folios, Collection $posOrders): array
     {

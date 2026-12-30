@@ -1,5 +1,5 @@
 {{--
-    The lines of a customer document: the groups, the tax summary, the total and, when switched on, the amount in
+    The lines of a customer document: the groups, the tax summary, the rounding when there is one, the total and, when switched on, the amount in
     words. Pass `'totalLabel'` to name the total row another way (the Old system block of the folio invoice). Pass `'words' => true` to print the amount in words under the total (only the sample does; the documents print them under Balance due). Expects $groups (App\Services\Folio\DocumentLineGroups) and $currency
     (Brick\Money\Currency). A tax that has registration numbers prints them next to its label, or under the one "Tax" line with Tax breakdown off. Empty values never print. See docs/02-property/05-printing-settings.md#line-grouper.
 --}}
@@ -56,6 +56,12 @@
             </tr>
         @endif
     @endforeach
+    @if ($groups->rounding !== null)
+        <tr class="sum">
+            <td colspan="{{ $span }}" class="num">{{ __('Rounding') }}</td>
+            <td class="num">{{ $money($groups->rounding) }}</td>
+        </tr>
+    @endif
     <tr class="total sum">
         <td colspan="{{ $span }}" class="num">{{ $totalLabel }}</td>
         <td class="num" style="width: 22%;">{{ $money($groups->total) }}</td>

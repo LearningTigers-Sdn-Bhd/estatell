@@ -372,6 +372,7 @@ class BookingSummarySpreadsheet
         return [
             $row(__('Gross'), $totals->gross),
             ...array_map(fn (DocumentTaxLine $tax): Row => $row($tax->label, $tax->amount), $totals->taxes),
+            ...($totals->rounding === null ? [] : [$row(__('Rounding'), $totals->rounding)]),
             $row(__('Total amount'), $totals->total, true),
             $row(__('Payment'), $totals->payment),
             $row(BigDecimal::of($totals->balance)->isNegative() ? __('Credit') : __('Balance due'), ltrim($totals->balance, '-'), true),

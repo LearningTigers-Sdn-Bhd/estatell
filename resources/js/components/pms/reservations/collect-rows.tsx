@@ -170,11 +170,30 @@ export function payableSum(
 }
 
 /**
+ * What the Master charges ask for, never more than the Master still owes. No room owns the Master's rounding, so a
+ * payment that would leave only that rounding takes it too. Compared in whole sen. The server applies the same rule.
+ */
+export function masterPart(
+    charges: number,
+    owed: number,
+    rounding: number,
+): number {
+    const left = Math.round(owed * 100) - Math.round(charges * 100);
+
+    return charges > 0 && left <= Math.round(rounding * 100)
+        ? owed
+        : Math.min(charges, owed);
+}
+
+/**
  * What the Full bill asks for, display only (the server works it out again): the unit-folio charges less what that
  * folio holds, plus the Master charges up to what the Master still owes. `ticked` limits it to the ticked charges.
  */
 export function fullBillAmount(
-    collection: Pick<Collection, 'charges' | 'chargesPaid' | 'masterOwed'>,
+    collection: Pick<
+        Collection,
+        'charges' | 'chargesPaid' | 'masterOwed' | 'masterRounding'
+    >,
     ticked: number[] | null,
 ): { unit: number; master: number } {
     const sum = (folio: string, ids: number[] | null) =>
@@ -186,9 +205,10 @@ export function fullBillAmount(
 
     return {
         unit: Math.min(sum('unit', ticked), unitOwed),
-        master: Math.min(
+        master: masterPart(
             sum('master', ticked),
             Number(collection.masterOwed ?? 0),
+            Number(collection.masterRounding),
         ),
     };
 }

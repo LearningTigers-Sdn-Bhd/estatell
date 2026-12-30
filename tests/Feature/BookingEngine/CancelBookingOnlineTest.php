@@ -3,6 +3,7 @@
 require_once __DIR__.'/../Support/CurlecSetup.php';
 
 use App\Actions\BookingEngine\PurgeBookingHoldGuestDetails;
+use App\Actions\Folio\PostRounding;
 use App\Enums\GatewayRefundStatus;
 use App\Enums\PolicyRateBasis;
 use App\Enums\ReservationStatus;
@@ -95,6 +96,19 @@ test('inside the free window the whole amount comes back', function () {
         ->assertOk()
         ->assertJson(['can_cancel' => true, 'fee' => '0.00', 'tax' => '0.00', 'refund' => '200.00']);
 });
+
+test('a rounding does not change what a free cancellation gives back', function (string $rounding) {
+    $booking = cancellableBooking();
+    TransactionCode::factory()->for($booking['property'])->system(SystemTransactionCode::Rounding)->create();
+    $folio = Folio::query()->where('reservation_id', $booking['reservation']->id)->sole();
+    app(PostRounding::class)(User::factory()->for($booking['property'])->create(), $folio, $rounding);
+
+    bookingApiGet('bookings/'.$booking['hold']->token.'/cancellation')->assertOk()->assertJson(['can_cancel' => true, 'refund' => '200.00']);
+    cancelOnline($booking, '200.00')->assertOk();
+
+    expect(GatewayRefund::query()->sole()->amount)->toBe('200.00')
+        ->and(app(FolioBalance::class)->forFolio($folio))->toBe('-200.00');
+})->with(['up' => '0.02', 'down' => '-0.01']);
 
 test('a guest cancels, the room is freed and one refund is asked of Curlec', function () {
     Notification::fake();

@@ -160,7 +160,7 @@ The **Tax columns** switch (Details tab, default off) only adds the tax of each 
 
 ### Totals block
 
-It prints Gross, each tax, Total amount, Payment (paid and billed to a company) and Balance due or Credit, with the amount in words beside it in even lines. The Payments table still lists each payment, without the balance. A trip prints one charges table per lodge, then one block that adds them up.
+It prints Gross, each tax, the [rounding](../13-folio/10-rounding.md) when the folio has one, Total amount, Payment (paid and billed to a company) and Balance due or Credit, with the amount in words beside it in even lines. The Payments table still lists each payment, without the balance. A trip prints one charges table per lodge, then one block that adds them up.
 
 With **Tax breakdown** on, an enabled tax that applies to a charge but was not charged (tourism tax for a Malaysian guest) prints 0.00. A tax left out for a missing nationality prints its note and no row. An event prints only the taxes charged.
 

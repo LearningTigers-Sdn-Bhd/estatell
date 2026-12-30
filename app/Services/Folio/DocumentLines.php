@@ -8,7 +8,7 @@ use Carbon\CarbonImmutable;
 
 /**
  * Turns folio rows into what a customer document prints: payments and reversal pairs dropped, lines grouped by
- * unit, equal nights merged and taxes summed. It reads nothing from the database. The booking summary, the folio
+ * unit, equal nights merged, taxes summed and the rounding kept apart. It reads nothing from the database. The booking summary, the folio
  * invoice and the AR invoice all use it. See docs/02-property/05-printing-settings.md#line-grouper.
  */
 class DocumentLines
@@ -21,6 +21,8 @@ class DocumentLines
     public function group(array $rows, DocumentLineOptions $options): DocumentLineGroups
     {
         $rows = $this->withoutPaymentsAndReversals($rows);
+        $rounding = $this->sum(array_values(array_filter($rows, fn (DocumentRow $row): bool => $row->rounding)));
+        $rows = array_values(array_filter($rows, fn (DocumentRow $row): bool => ! $row->rounding));
         $rows = $options->taxColumns ? $this->lineTaxes->apply($rows) : $rows;
         $taxRows = array_values(array_filter($rows, fn (DocumentRow $row): bool => $row->kind === TransactionKind::Tax));
         $chargeRows = array_values(array_filter($rows, fn (DocumentRow $row): bool => $row->kind !== TransactionKind::Tax));
@@ -32,7 +34,7 @@ class DocumentLines
 
         $subtotal = $this->sum($chargeRows);
         $taxes = $this->taxes($taxRows, $options->taxBreakdown);
-        $total = $subtotal->plus($this->sum($taxRows));
+        $total = $subtotal->plus($this->sum($taxRows))->plus($rounding);
 
         if ($options->amountColumns && $options->taxBreakdown) {
             $taxes = [...$taxes, ...$this->unchargedTaxes($chargeRows, $taxRows)];
@@ -50,6 +52,7 @@ class DocumentLines
             taxBreakdown: $options->taxBreakdown,
             showRoomColumn: ! $options->oneRowPerUnit && ! $options->unitOnLines && count(array_unique(array_filter(array_map(fn (DocumentRow $row): ?int => $row->unitId, $chargeRows)))) > 1,
             amountColumns: $options->amountColumns ? $this->amountColumns($chargeRows, $options->taxColumns ? $taxRows : []) : null,
+            rounding: $rounding->isZero() ? null : (string) $rounding->toScale(2),
         );
     }
 

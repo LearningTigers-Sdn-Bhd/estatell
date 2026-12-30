@@ -5,8 +5,10 @@ require_once __DIR__.'/../Support/EInvoiceSetup.php';
 use App\Actions\EInvoice\ConsolidateMonthlyEInvoices;
 use App\Actions\EInvoice\IssueEInvoiceCreditNote;
 use App\Actions\EInvoice\SubmitArEInvoice;
+use App\Actions\EInvoice\SubmitFolioEInvoice;
 use App\Enums\ArInvoiceType;
 use App\Enums\EInvoiceDocumentType;
+use App\Enums\SystemTransactionCode;
 use App\Enums\TaxRateType;
 use App\Enums\TransactionKind;
 use App\Models\ArInvoice;
@@ -15,8 +17,11 @@ use App\Models\EInvoiceSubmission;
 use App\Models\Folio;
 use App\Models\FolioLine;
 use App\Models\Tax;
+use App\Models\TransactionCode;
+use App\Services\EInvoice\ConsolidatedBatchBuilder;
 use App\Services\EInvoice\MockMyInvoisClient;
 use Carbon\CarbonImmutable;
+use Inertia\Testing\AssertableInertia as Assert;
 
 afterEach(fn () => MockMyInvoisClient::resetOverrides());
 
@@ -203,4 +208,104 @@ it('gives a note on a monthly summary the consolidated classification, as LHDN r
     expect($note['InvoiceLine'][0]['Item'][0]['CommodityClassification'][0]['ItemClassificationCode'][0]['_'])->toBe('004')
         ->and($note['AccountingCustomerParty'][0]['Party'][0]['PartyIdentification'][0]['ID'][0]['_'])->toBe('EI00000000010')
         ->and($stayNote['InvoiceLine'][0]['Item'][0]['CommodityClassification'][0]['ItemClassificationCode'][0]['_'])->toBe('022');
+});
+
+/** Adds the folio's rounding to the setup stay, as `PostRounding` posts it. */
+function sstRounding(array $setup, string $amount): void
+{
+    $code = TransactionCode::factory()->system(SystemTransactionCode::Rounding)->create(['property_id' => $setup['property']->id]);
+    FolioLine::factory()->for($setup['folio'])->create(['transaction_code_id' => $code->id, 'kind' => TransactionKind::Adjustment, 'amount' => $amount, 'unit_amount' => $amount, 'description' => 'Rounding', 'idempotency_key' => "rounding:{$setup['folio']->id}:1"]);
+}
+
+/**
+ * A document's totals: before tax, with tax, rounding, payable.
+ *
+ * @return list<float>
+ */
+function sstTotals(EInvoiceSubmission $submission): array
+{
+    $totals = $submission->document_payload['Invoice'][0]['LegalMonetaryTotal'][0];
+
+    return array_map(fn (string $key): float => (float) $totals[$key][0]['_'], ['TaxExclusiveAmount', 'TaxInclusiveAmount', 'PayableRoundingAmount', 'PayableAmount']);
+}
+
+it('sends the rounding in its own field, never as a line or in the tax', function (string $rounding, array $totals) {
+    $setup = submissionSetup();
+    sstStay($setup);
+    sstRounding($setup, $rounding);
+
+    $submission = submitSetupFolio($setup);
+    $document = $submission->document_payload['Invoice'][0];
+
+    expect($document['InvoiceLine'])->toHaveCount(1)
+        ->and(sstSubtotals($document['TaxTotal'][0]))->toEqual(['02' => [350, 28, null], '03' => [350, 10, null]])
+        ->and(sstTotals($submission))->toEqual($totals);
+})->with([
+    'down' => ['-0.01', [350, 388, -0.01, 387.99]],
+    'up' => ['0.02', [350, 388, 0.02, 388.02]],
+]);
+
+it('sends the rounding of the stays in a monthly summary, and shows it above the total', function () {
+    $setup = submissionSetup();
+    $setup['setting']->update(['consolidation_enabled' => true]);
+    $folio = sstStay($setup);
+    sstRounding($setup, '-0.01');
+    $folio->payerGuest->update(['tin' => null]);
+    $folio->update(['closed_at' => CarbonImmutable::parse('2026-09-15 10:00', 'UTC')]);
+
+    $summary = app(ConsolidateMonthlyEInvoices::class)($setup['property'], CarbonImmutable::parse('2026-09-01'))[0];
+    $line = $summary->document_payload['Invoice'][0]['InvoiceLine'][0];
+
+    expect(sstTotals($summary))->toEqual([350, 388, -0.01, 387.99])
+        ->and($line['LineExtensionAmount'][0]['_'])->toEqual(350)
+        ->and(sstSubtotals($line['TaxTotal'][0]))->toEqual(['02' => [350, 28, 8], '03' => [350, 10, null]]);
+
+    $this->actingAs($setup['owner'])->get("/p/{$setup['property']->code}/finance/e-invoices/{$summary->id}")
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('submission.amounts.rounding', '-0.01')
+            ->where('submission.amounts.total', '387.99')
+            ->where('submission.stays.0.total', '388.00')
+            ->etc());
+});
+
+it('takes the rounding back only with the whole amount that is left', function () {
+    $setup = submissionSetup();
+    sstStay($setup);
+    sstRounding($setup, '-0.01');
+    $original = submitSetupFolio($setup);
+
+    expect(sstTotals(sstCreditNote($original, '108.00', 'CN-1')))->toEqual([100, 108, 0, 108])
+        ->and(sstCreditNote($original, '280.00', 'CN-2'))->toBe('A credit note can take off at most 279.99, what is left on this e-invoice.')
+        ->and(sstTotals(sstCreditNote($original, '279.99', 'CN-2')))->toEqual([250, 280, -0.01, 279.99])
+        ->and(sstCreditNote($original, '0.01', 'CN-3'))->toBe('A credit note can take off at most 0.00, what is left on this e-invoice.');
+});
+
+it('leaves nothing to credit when only a rounding up is left', function () {
+    $setup = submissionSetup();
+    sstRounding($setup, '0.02');
+    $original = submitSetupFolio($setup);
+
+    expect(sstCreditNote($original, '350.01', 'CN-1'))->toBe('A credit note can take off at most 350.00, or all 350.02 that is left, with its rounding.')
+        ->and(sstTotals(sstCreditNote($original, '350.00', 'CN-1')))->toEqual([350, 350, 0, 350])
+        ->and(sstCreditNote($original, '0.02', 'CN-2'))->toBe('A credit note can take off at most 0.00, what is left on this e-invoice.');
+});
+
+it('has nothing to e-invoice when only a rounding is left', function () {
+    $setup = submissionSetup();
+    $folio = $setup['folio'];
+    $line = $folio->lines()->sole();
+    FolioLine::factory()->for($folio)->create(['transaction_code_id' => $line->transaction_code_id, 'kind' => TransactionKind::Charge, 'amount' => '-350.00', 'unit_amount' => '-350.00', 'reversal_of_id' => $line->id, 'description' => 'Reversal']);
+    sstRounding($setup, '0.02');
+
+    $this->actingAs($setup['owner'])
+        ->get(route('reservations.folio', ['property' => $setup['property']->code, 'reservation' => $setup['reservation']->id, 'folio' => $folio->id]))
+        ->assertInertia(fn (Assert $page) => $page->where('folio.canSubmitEInvoice', false)->etc());
+
+    $company = Company::factory()->for($setup['property'])->create(['tin' => 'C9876543210', 'brn' => '198201002233', 'billing_city' => 'Kuala Lumpur']);
+    $invoice = ArInvoice::factory()->for($setup['property'])->create(['company_id' => $company->id, 'folio_id' => $folio->id, 'type' => ArInvoiceType::Invoice, 'amount' => '0.02']);
+
+    expect(app(ConsolidatedBatchBuilder::class)->fitsInSummary($folio->fresh()))->toBeFalse()
+        ->and(app(SubmitFolioEInvoice::class)($folio->fresh(), $setup['owner'])->refusal)->toBe('nothing_to_report')
+        ->and(app(SubmitArEInvoice::class)($invoice, $setup['owner'])->refusal)->toBe('nothing_to_report')
+        ->and(EInvoiceSubmission::query()->count())->toBe(0);
 });
