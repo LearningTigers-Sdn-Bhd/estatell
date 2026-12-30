@@ -13,6 +13,7 @@ use App\Enums\PermissionEnum;
 use App\Enums\SellUnit;
 use App\Http\Requests\Concerns\ValidatesRemarks;
 use App\Http\Requests\Guests\GuestProfileRules;
+use App\Http\Requests\Guests\PickableGuest;
 use App\Models\BookingSource;
 use App\Models\Property;
 use App\Models\RatePlan;
@@ -51,7 +52,7 @@ class StorePackageBookingRequest extends FormRequest
             'rate_plan_id' => ['nullable', 'integer'],
             'booking_source_id' => ['required', 'integer', Rule::exists('booking_sources', 'id')->where('property_id', $this->property()->id)->where('is_active', true)],
             'external_reference' => ['nullable', 'string', 'max:100'],
-            'guest_id' => ['nullable', 'integer', Rule::exists('guests', 'id')->where('property_id', $this->property()->id)],
+            'guest_id' => ['nullable', 'integer', new PickableGuest($this->property(), $this->user())],
             ...GuestProfileRules::prefixed('booker.', $this->property()->country_code ?? 'MY', nameRequired: false),
             'booker.full_name' => ['required_without:guest_id', 'nullable', 'string', 'max:150'],
             'rooms' => ['required', 'array', 'min:1', 'max:20'],

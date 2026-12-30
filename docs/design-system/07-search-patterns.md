@@ -17,7 +17,7 @@ Rules:
 - Pressing `Tab` on a palette result shows that item's navigation actions in the same palette. The palette never starts impersonation or writes domain data.
 - Items and actions the user has no permission for are hidden.
 - Record search starts at 2 characters with a 250 ms debounce, stops at 5 per group, and ignores stale responses. The cache is small, short-lived and cleared on context changes.
-- The guest autocomplete field shows the `GuestMatcher` duplicate warning with "Use existing" and "Create new anyway". `GuestPicker` picks existing guests only and shows no warning.
+- The guest autocomplete field shows the `GuestMatcher` duplicate warning with "Use existing" and "Create new anyway". `GuestPicker` picks existing guests only and shows no warning. With `includeGroup` it also lists guests of the group's other properties, and the form shows the warnings for the picked guest (the trip form).
 
 `GuestPicker` and the `guests.search` route are built with the [reservation page](../12-reservations/06-reservation-page.md#guests-tab), where it picks existing guests only.
 
