@@ -121,7 +121,7 @@ The top of the guest page's Details tab shows **Same guest at other properties**
 ## Pages
 
 - **Forms that edit a guest:** a linked guest shows where the edit also applies. See [Saving edits and the note](#saving-edits-and-the-note).
-- **Booking form, a new guest row on the reservation Guests tab and the event form:** the guest search includes the group. See [Finding a guest of another property](#finding-a-guest-of-another-property).
+- **Booking form, trip form, a new guest row on the reservation Guests tab and the event form:** the guest search includes the group. See [Finding a guest of another property](#finding-a-guest-of-another-property).
 - **Guest page, Details tab:** suggested matches at the other properties with **Link**, and **Unlink** for a linked guest. See [Linking guests who already exist](#linking-guests-who-already-exist).
 
 ## Finding a guest of another property
@@ -138,8 +138,9 @@ The match list shows the guests of this property first, then up to 8 guests of t
 - Picking fills the form with the profile. The row says "Saving will add {name} to {this property}." After a change it says "Saving will add {name} to {this property} and update the details at {others}." A changed name shows only the rename line. Nothing is written before the save, and a refused save adds no guest.
 - **The person may already be here without a link.** After a pick, a warning shows the guests of this property with the same details: "This guest may already be here", or "A guest with the same name is already here" for a name alone. **Use existing** puts that guest in the row. It does not link the two. Staff can ignore it, for example when a couple shares a phone. It does not compare ID numbers.
 - On save, `PickGroupGuest` brings the guest here with the rule for trips (`BringGuestToProperty`): the guest already linked here, or a new linked copy with the ID documents and without scans. Changes typed in the form are then saved at every linked property.
+- **On the trip form** the booker is picked with `GuestPicker`, which has no profile fields. It shows the same list, blacklist warnings, "may already be here" warning and "Saving will add" line. The other lodges of the trip then get their linked guest as for any trip.
 - The server checks the permission, the group and the sharing switch again on save. The event quote takes such a guest too, because a tax can depend on the nationality.
-- `guests.search?group=1` asks for the group (`GroupGuests`). Only the forms above send it. The other guest pickers (POS, folios, room swap, facility bookings, package bookings and Edit event) and the Guests page stay at one property.
+- `guests.search?group=1` asks for the group (`GroupGuests`). Only the forms above send it. The other guest pickers (POS, folios, room swap, facility bookings and Edit event) and the Guests page stay at one property.
 
 ## Saving edits and the note
 

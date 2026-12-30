@@ -1,16 +1,10 @@
 import { EmailSuggestionHint } from '@/components/pms/email-suggestion-hint';
-import {
-    ArrowDown,
-    ArrowUp,
-    CornerDownLeft,
-    TriangleAlert,
-    UserRound,
-} from 'lucide-react';
+import { ArrowDown, ArrowUp, CornerDownLeft, UserRound } from 'lucide-react';
 import { Fragment, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { GuestContactLines } from '@/components/pms/guest-contact-lines';
+import { GuestBlacklistAlerts } from '@/components/pms/guests/guest-blacklist-alerts';
 import { PhoneInput } from '@/components/pms/phone-input';
-import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -411,28 +405,7 @@ export function GuestAutocompleteField({
                         </Button>
                     )}
                 </div>
-                {linked.isBlacklisted && (
-                    <Alert variant="destructive">
-                        <TriangleAlert aria-hidden />
-                        <AlertDescription>
-                            This guest is blacklisted
-                            {linked.profile.blacklistReason
-                                ? `: "${linked.profile.blacklistReason}".`
-                                : '.'}{' '}
-                            You can still book them.
-                        </AlertDescription>
-                    </Alert>
-                )}
-                {linked.blacklistedAt.map((place) => (
-                    <Alert key={place.propertyName} variant="destructive">
-                        <TriangleAlert aria-hidden />
-                        <AlertDescription>
-                            Blacklisted at {place.propertyName}
-                            {place.reason ? `: "${place.reason}".` : '.'} You
-                            can still book them.
-                        </AlertDescription>
-                    </Alert>
-                ))}
+                <GuestBlacklistAlerts guest={linked} />
             </div>
         ),
         notes: (
