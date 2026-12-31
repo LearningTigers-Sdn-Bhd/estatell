@@ -147,6 +147,13 @@
         "allow-plugins": {
             "pestphp/pest-plugin": true,
             "php-http/discovery": true
+        },
+        "policy": {
+            "advisories": {
+                "ignore-id": {
+                    "GHSA-2fvc-2hc6-3v92": "openspout XLSX reader: no fixed release yet (31 Dec 2026). Remove once a release after 5.20.2 is installed."
+                }
+            }
         }
     },
     "minimum-stability": "stable",
