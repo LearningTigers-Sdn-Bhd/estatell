@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\CollectedTaxesPayer;
+use App\Enums\UnitStatus;
 use App\Models\Tax;
 
 require_once __DIR__.'/../Support/BookingSetup.php';
@@ -89,7 +90,7 @@ test('the new booking page sends the lists the form needs', function () {
         ->assertInertia(fn (Assert $page) => $page
             ->component('reservations/create')
             ->where('isWalkIn', false)
-            ->where('sources', [['id' => $setup['phone']->id, 'name' => 'Phone', 'type' => 'direct', 'typeLabel' => 'Direct', 'isActive' => true], ['id' => $setup['ota']->id, 'name' => 'Booking.com', 'type' => 'ota', 'typeLabel' => 'OTA', 'isActive' => true]])
+            ->where('sources', [['id' => $setup['phone']->id, 'name' => 'Phone', 'type' => 'direct', 'typeLabel' => 'Direct', 'isActive' => true], ['id' => $setup['ota']->id, 'name' => 'Booking.com', 'type' => 'ota', 'typeLabel' => 'OTA', 'isActive' => true], ['id' => $setup['walkIn']->id, 'name' => 'Walk-in', 'type' => 'walk_in', 'typeLabel' => 'Walk-in', 'isActive' => true]])
             ->where('today', '2026-10-10')
             ->where('checkInTime', '15:00')
             ->where('checkOutTime', '11:00')
@@ -257,47 +258,47 @@ test('a restriction override reason lets the booking through', function () {
     expect(Reservation::query()->count())->toBe(1);
 });
 
-test('a walk-in needs a room or bed for every unit', function () {
+test('the walk-in form and its payment preview need a room or bed for every unit', function (string $route) {
     $setup = bookingSetup();
 
     $this->actingAs($setup['user'])
-        ->post(bookingFormUrl($setup, 'reservations.store'), bookingBody($setup, [
+        ->postJson(bookingFormUrl($setup, $route), bookingBody($setup, [
             'booking_source_id' => $setup['walkIn']->id,
+            'arrival_date' => '2026-10-10',
+            'departure_date' => '2026-10-11',
             'lines' => [bookingFormLine($setup), ['room_type_id' => $setup['dorm']->id, 'rate_plan_id' => $setup['bedPlan']->id, 'adults' => 1, 'beds' => 2, 'bed_ids' => [$setup['beds'][0]->id]]],
         ]))
-        ->assertSessionHasErrors(['lines.0.room_id' => 'Select a room.', 'lines.1.bed_ids.1' => 'Select a bed.']);
+        ->assertJsonValidationErrors(['lines.0.room_id' => 'Select a room.', 'lines.1.bed_ids.1' => 'Select a bed.']);
 
     expect(Reservation::query()->count())->toBe(0);
+})->with(['reservations.store-walk-in', 'reservations.walk-in-payment']);
 
-    $this->post(bookingFormUrl($setup, 'reservations.store'), bookingBody($setup, ['booking_source_id' => $setup['walkIn']->id, 'arrival_date' => '2026-10-10', 'departure_date' => '2026-10-11', 'lines' => [bookingFormLine($setup, ['room_id' => $setup['rooms'][0]->id])]]))
-        ->assertSessionHasErrors('form');
+test('the walk-in form needs no pick when auto-assign is on', function () {
+    $this->travelTo(now()->setDate(2026, 10, 20));
+    $setup = bookingSetup();
+    $setup['property']->settings->update(['auto_assign_rooms' => true]);
+
+    $this->actingAs($setup['user'])
+        ->post(bookingFormUrl($setup, 'reservations.store-walk-in'), bookingBody($setup, ['booking_source_id' => $setup['walkIn']->id]))
+        ->assertSessionHasNoErrors();
+
+    expect(Reservation::query()->sole()->units()->sole()->nights()->pluck('room_id')->all())->toHaveCount(2)->each->not->toBeNull();
 });
 
-test('a walk-in with no pick is saved when auto-assign is on and needs a pick when it is off', function (bool $autoAssign) {
+test('a new booking for a later date can have the Walk-in source, with no room and no check-in', function () {
     $setup = bookingSetup();
-    $setup['property']->settings->update(['auto_assign_rooms' => $autoAssign]);
+    $setup['property']->settings->update(['auto_assign_rooms' => false]);
 
-    $response = $this->actingAs($setup['user'])
-        ->post(bookingFormUrl($setup, 'reservations.store'), bookingBody($setup, [
-            'booking_source_id' => $setup['walkIn']->id,
-            'arrival_date' => '2026-10-20',
-            'departure_date' => '2026-10-22',
-            'lines' => [bookingFormLine($setup)],
-        ]));
+    $this->actingAs($setup['user'])
+        ->post(bookingFormUrl($setup, 'reservations.store'), bookingBody($setup, ['booking_source_id' => $setup['walkIn']->id]))
+        ->assertSessionHasNoErrors();
 
-    if ($autoAssign) {
-        $response->assertSessionHasNoErrors();
-        expect(Reservation::query()->count())->toBe(1);
+    $unit = Reservation::query()->sole()->units()->sole();
 
-        return;
-    }
-
-    $response->assertSessionHasErrors(['lines.0.room_id' => 'Select a room.']);
-    expect(Reservation::query()->count())->toBe(0);
-})->with([
-    'auto-assign on' => [true],
-    'auto-assign off' => [false],
-]);
+    expect($unit->reservation->booking_source_id)->toBe($setup['walkIn']->id)
+        ->and($unit->nights()->pluck('room_id')->all())->toBe([null, null])
+        ->and($unit->status)->toBe(UnitStatus::Confirmed);
+});
 
 test('the booking form checks its shape', function (string $case) {
     $setup = bookingSetup();
@@ -741,16 +742,16 @@ test('the Source select offers the Company source only to staff with company.vie
     $setup = bookingSetup();
     $offered = fn () => collect($this->actingAs($setup['user'])->get(bookingFormUrl($setup, 'reservations.new'))->original->getData()['page']['props']['sources'])->pluck('name')->all();
 
-    expect($offered())->toBe(['Phone', 'Booking.com']);
+    expect($offered())->toBe(['Phone', 'Booking.com', 'Walk-in']);
 
     Company::factory()->for($setup['property'])->create();
     BookingSource::factory()->inactive()->create(['property_id' => $setup['property']->id, 'name' => 'Old desk']);
 
-    expect($offered())->toBe(['Phone', 'Booking.com', 'Company / Travel agent']);
+    expect($offered())->toBe(['Phone', 'Booking.com', 'Company / Travel agent', 'Walk-in']);
 
     actionsRoleWith($setup['user'], ['reservations.view', 'reservations.manage', 'guests.view']);
 
-    expect($offered())->toBe(['Phone', 'Booking.com']);
+    expect($offered())->toBe(['Phone', 'Booking.com', 'Walk-in']);
 });
 
 test('a booking can name a sales person and a deactivated one saves nothing', function () {

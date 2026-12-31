@@ -101,7 +101,7 @@ Period [Last 7 days] [Last 30 days] [●This month] [Last month] [12 months] [Mo
 
 - Counts live units (Confirmed, CheckedIn, CheckedOut) with `arrival_date` in the range, overnight and day use.
 - Days = `arrival_date` − the booking's `created_at` converted to the property time zone, as a date. Same day is 0. A negative result (a time zone edge) counts as 0.
-- **Walk-ins are left out** (units whose booking source has type Walk-in). They are always 0 and would pull the average down. They still count in Channel mix.
+- **Same-day walk-ins are left out** (units whose booking source has type Walk-in and whose days are 0, also a past stay entered late). They would pull the average down. They still count in Channel mix. A walk-in guest who books a later stay counts like any booking.
 - Buckets: Same day (0), 1–7 days, 8–30 days, 31+ days, as a share of the counted units.
 - The Lead time card shows the average rounded to whole days.
 
@@ -146,7 +146,7 @@ Period [Last 7 days] [Last 30 days] [●This month] [Last month] [12 months] [Mo
 - No tab bar and no `performance` prop without `reports.view`. `?tab=performance` from that user shows Today.
 - Occupancy, ADR and RevPAR equal the Occupancy report totals for the same range, with closed dates and the open date.
 - Each preset builds the right range and comparison from the business date, including 31 Oct → 30 Sep and 12 months → one year earlier. The picker refuses months before the earliest data and after last month.
-- Lead time leaves out walk-ins and cancelled units, uses the property time zone for `created_at`, and counts a negative result as 0.
+- Lead time leaves out same-day walk-ins and cancelled units, uses the property time zone for `created_at`, and counts a negative result as 0.
 - Channel mix counts only live units' nights in the range, adds up to 100%, and puts a manual and a channel Booking.com booking in one source.
 - An empty range shows the empty text, not 0. A range with stays but no statistics shows "No night audit figures" for the Occupancy, ADR and RevPAR cards only.
 - The alert and the page header show on both tabs; quick actions and You're live only on Today.

@@ -226,6 +226,17 @@ test('an OTA trip saves without its booking number', function () {
         ->and($reservation->external_reference)->toBeNull();
 });
 
+test('a trip can have the Walk-in source', function () {
+    $setup = packageBookingSetup();
+    $source = BookingSourceFactory::systemFor($setup['kinabatangan']->id, BookingSourceType::WalkIn);
+
+    $this->actingAs($setup['manager'])
+        ->post(route('reservations.package.store', $setup['kinabatangan']->code), packagePageBody($setup, ['booking_source_id' => $source->id]))
+        ->assertSessionHasNoErrors();
+
+    expect(Reservation::query()->where('property_id', $setup['kinabatangan']->id)->sole()->booking_source_id)->toBe($source->id);
+});
+
 test('a changed price needs a reason', function () {
     $setup = packageBookingSetup();
 

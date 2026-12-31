@@ -262,7 +262,8 @@ class PerformanceSummary
 
     /**
      * Days from booking to arrival of the live units arriving in the range. The booking time is read in the property
-     * time zone as a date; a negative result counts as 0. Walk-ins are in `units` but left out of everything else.
+     * time zone as a date; a negative result counts as 0. Walk-ins with 0 days are in `units` but left out of
+     * everything else; a walk-in who booked a later stay counts like any booking.
      *
      * @return array{units: int, counted: int, days: int, buckets: list<int>}
      */
@@ -284,12 +285,12 @@ class PerformanceSummary
         $row = DB::query()->fromSub($units, 'leads')
             ->selectRaw(<<<'SQL'
                 COUNT(*) as units,
-                COUNT(*) FILTER (WHERE NOT is_walk_in) as counted,
-                COALESCE(SUM(days) FILTER (WHERE NOT is_walk_in), 0) as total_days,
+                COUNT(*) FILTER (WHERE NOT is_walk_in OR days > 0) as counted,
+                COALESCE(SUM(days), 0) as total_days,
                 COUNT(*) FILTER (WHERE NOT is_walk_in AND days = 0) as same_day,
-                COUNT(*) FILTER (WHERE NOT is_walk_in AND days BETWEEN 1 AND 7) as week,
-                COUNT(*) FILTER (WHERE NOT is_walk_in AND days BETWEEN 8 AND 30) as month,
-                COUNT(*) FILTER (WHERE NOT is_walk_in AND days >= 31) as longer
+                COUNT(*) FILTER (WHERE days BETWEEN 1 AND 7) as week,
+                COUNT(*) FILTER (WHERE days BETWEEN 8 AND 30) as month,
+                COUNT(*) FILTER (WHERE days >= 31) as longer
                 SQL)
             ->first();
 

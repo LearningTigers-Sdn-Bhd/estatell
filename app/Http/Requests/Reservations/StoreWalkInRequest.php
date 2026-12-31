@@ -108,6 +108,11 @@ class StoreWalkInRequest extends StoreBookingRequest
         return $this->boolean('without_card') && $this->user()->can(PermissionEnum::FrontDeskCheckInWithoutCard->value);
     }
 
+    protected function needsRoomPicks(): bool
+    {
+        return true;
+    }
+
     private function checkCheckedOut(Validator $validator): void
     {
         if ($validator->errors()->isNotEmpty()) {

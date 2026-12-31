@@ -128,7 +128,7 @@ test('the booking date is read in the property time zone', function () {
         ->where('rows.data', fn ($rows) => bookingPerformanceRows($rows) === ['2026-10-09' => [1, 1, '100.00', '100.00', 11]]));
 });
 
-test('walk-ins have no lead time, and the total lead time leaves them out', function () {
+test('same-day walk-ins have no lead time, and the total lead time leaves them out', function () {
     [$user, $property] = reportSetup();
     $roomType = RoomType::factory()->for($property)->create();
 
@@ -143,6 +143,18 @@ test('walk-ins have no lead time, and the total lead time leaves them out', func
             'Walk-in' => [1, 2, '200.00', '100.00', null],
         ])
         ->where('rows.data.0.source.name', 'Booking.com')
+        ->where('totals.figures.lead_time', 7));
+});
+
+test('a Walk-in booking for a later date has a lead time, and the same-day one beside it is left out', function () {
+    [$user, $property] = reportSetup();
+    $roomType = RoomType::factory()->for($property)->create();
+
+    bookingPerformanceUnit(bookingPerformanceReservation($property, '2026-10-01 04:00:00', 'walkIn'), $roomType, '2026-10-01', '2026-10-02');
+    bookingPerformanceUnit(bookingPerformanceReservation($property, '2026-10-01 04:00:00', 'walkIn'), $roomType, '2026-10-08', '2026-10-09');
+
+    $this->actingAs($user)->get(bookingPerformanceUrl($property, '?from=2026-10-01&to=2026-10-10&group=source&sort=group'))->assertInertia(fn (Assert $page) => $page
+        ->where('rows.data', fn ($rows) => bookingPerformanceRows($rows) === ['Walk-in' => [2, 2, '200.00', '100.00', 7]])
         ->where('totals.figures.lead_time', 7));
 });
 

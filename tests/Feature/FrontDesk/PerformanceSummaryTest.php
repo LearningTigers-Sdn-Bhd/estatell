@@ -116,7 +116,7 @@ test('a range with stays but no night audit figures has no occupancy, ADR or Rev
         ->and($summary->leadTime->units)->toBe(1);
 });
 
-test('lead time leaves out walk-ins and cancelled units, reads created_at in the property time zone and counts a negative as 0', function () {
+test('lead time leaves out same-day walk-ins and cancelled units, reads created_at in the property time zone and counts a negative as 0', function () {
     $property = dashboardSetup()['property'];
     PropertySetting::query()->where('property_id', $property->id)->update(['time_zone' => 'Asia/Kuala_Lumpur']);
     $booked = fn (string $createdAt, array $state = []) => Reservation::factory()->state($state)->create(['property_id' => $property->id, 'created_at' => $createdAt]);
@@ -126,7 +126,9 @@ test('lead time leaves out walk-ins and cancelled units, reads created_at in the
     dashboardBookedUnit($property, $booked('2026-10-12 00:00:00'), '2026-10-12', '2026-10-13');
     dashboardBookedUnit($property, $booked('2026-10-11 12:00:00'), '2026-10-10', '2026-10-11');
     dashboardBookedUnit($property, $booked('2026-09-01 12:00:00'), '2026-10-11', '2026-10-12', 'checkedIn');
-    dashboardBookedUnit($property, Reservation::factory()->walkIn()->create(['property_id' => $property->id, 'created_at' => '2026-10-01 12:00:00']), '2026-10-12', '2026-10-13');
+    dashboardBookedUnit($property, Reservation::factory()->walkIn()->create(['property_id' => $property->id, 'created_at' => '2026-10-12 02:00:00']), '2026-10-12', '2026-10-13');
+    // A past stay entered the day after the guest arrived.
+    dashboardBookedUnit($property, Reservation::factory()->walkIn()->create(['property_id' => $property->id, 'created_at' => '2026-10-10 02:00:00']), '2026-10-09', '2026-10-10');
     dashboardBookedUnit($property, $booked('2026-10-01 12:00:00'), '2026-10-09', '2026-10-10', 'cancelled');
 
     $lead = summaryFor($property)->leadTime;
@@ -135,6 +137,17 @@ test('lead time leaves out walk-ins and cancelled units, reads created_at in the
         ->and($lead->average->value)->toBe('11')
         ->and(collect($lead->buckets)->pluck('units', 'key')->all())->toBe(['same-day' => 2, '1-7' => 1, '8-30' => 0, '31-plus' => 1])
         ->and(collect($lead->buckets)->pluck('share')->all())->toBe([50, 25, 0, 25]);
+});
+
+test('lead time counts a walk-in who booked a later stay', function () {
+    $property = dashboardSetup()['property'];
+    dashboardBookedUnit($property, Reservation::factory()->walkIn()->create(['property_id' => $property->id, 'created_at' => '2026-10-03 04:00:00']), '2026-10-10', '2026-10-11');
+
+    $lead = summaryFor($property)->leadTime;
+
+    expect($lead->units)->toBe(1)
+        ->and($lead->average->value)->toBe('7')
+        ->and(collect($lead->buckets)->pluck('units', 'key')->all())->toBe(['same-day' => 0, '1-7' => 1, '8-30' => 0, '31-plus' => 0]);
 });
 
 test('lead time compares the average with the compared range in days', function () {
