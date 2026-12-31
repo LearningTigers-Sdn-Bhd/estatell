@@ -3,6 +3,7 @@ import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { EnumSelect } from '@/components/pms/enum-select';
 import { MultiCombobox } from '@/components/pms/multi-combobox';
+import { pricingBasisDescriptions } from '@/components/pms/rate-plans/pricing-basis-descriptions';
 import { roomTypeOption } from '@/components/pms/rate-plans/room-type-options';
 import { Button } from '@/components/ui/button';
 import {
@@ -30,18 +31,6 @@ import { store } from '@/routes/settings/rate-plans';
 
 type Option = { value: string; label: string };
 type RoomType = App.Data.Rates.NewRatePlanRoomTypeData;
-
-const basisDescriptions: Record<string, string> = {
-    per_room:
-        'Sells rooms. One price for the room, for the guests it includes.',
-    per_guest:
-        'Sells rooms. A price for one adult. Extra adults and children add to it.',
-    per_bed: 'Sells dorm beds. One price for each bed.',
-    package:
-        'Sells rooms or beds. One price for the whole stay, set by arrival date.',
-    day_use:
-        'Sells rooms by the hour on one day, at the front desk only. One price for each number of hours.',
-};
 
 /**
  * Create form in a right-side Sheet. Only the name and pricing basis are stored.
@@ -168,7 +157,7 @@ export function NewRatePlanSheet({
                                                     </span>
                                                     <FieldDescription>
                                                         {
-                                                            basisDescriptions[
+                                                            pricingBasisDescriptions[
                                                                 option.value
                                                             ]
                                                         }

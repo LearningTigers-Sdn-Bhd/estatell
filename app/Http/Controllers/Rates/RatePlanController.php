@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Rates;
 use App\Actions\BookingEngine\SetRatePlanBookableOnline;
 use App\Actions\Channels\QueueChannelRemoval;
 use App\Actions\Rates\ArchiveRatePlan;
+use App\Actions\Rates\ChangeRatePlanBasis;
 use App\Actions\Rates\CopyParentStayDiscounts;
 use App\Actions\Rates\CreateDerivedRatePlan;
 use App\Actions\Rates\CreateRatePlan;
@@ -33,6 +34,7 @@ use App\Data\Rates\RatePlanInclusionChargeItemData;
 use App\Data\Rates\RatePlanInclusionData;
 use App\Data\Rates\RatePlanInclusionMealPeriodData;
 use App\Data\Rates\RatePlanParentDiscountsData;
+use App\Data\Rates\RatePlanPricingTypeData;
 use App\Data\Rates\RatePlanRoomTypeChoiceData;
 use App\Data\Rates\RatePlanStayDiscountData;
 use App\Data\Rates\RatePlanSwitchData;
@@ -65,6 +67,7 @@ use App\Http\Requests\Rates\RatePlanChildPricesRequest;
 use App\Http\Requests\Rates\RatePlanDerivationRequest;
 use App\Http\Requests\Rates\RatePlanDiscountsPreviewRequest;
 use App\Http\Requests\Rates\RatePlanInclusionsRequest;
+use App\Http\Requests\Rates\RatePlanPricingTypeRequest;
 use App\Http\Requests\Rates\RatePlanRequest;
 use App\Http\Requests\Rates\RatePlanRoomTypesRequest;
 use App\Http\Requests\Rates\RatePlanStayDiscountsRequest;
@@ -85,6 +88,7 @@ use App\Services\Packages\PackageKeptPrices;
 use App\Services\Property\PropertyToday;
 use App\Services\Rates\DerivedRatePlans;
 use App\Services\Rates\DerivedRatePreview;
+use App\Services\Rates\PricingBasisLock;
 use App\Services\Rates\RateCalendarService;
 use App\Services\Rates\RatesEndingCheck;
 use App\Services\Rates\StayDiscountPreview;
@@ -174,12 +178,13 @@ class RatePlanController extends Controller
     /**
      * The Details tab of the plan editor. Each tab is its own URL and loads only its own data.
      */
-    public function edit(Request $request, Property $property, RatePlan $ratePlan, DerivedRatePlans $derivedRatePlans): Response
+    public function edit(Request $request, Property $property, RatePlan $ratePlan, DerivedRatePlans $derivedRatePlans, PricingBasisLock $pricingBasisLock): Response
     {
         return Inertia::render('settings/rate-plans/edit', [
             'ratePlan' => RatePlanData::fromModel($ratePlan->load('roomTypes')),
             'ratePlanSwitch' => RatePlanSwitchData::forProperty($property, $ratePlan),
             'currency' => CurrencyData::forProperty($property),
+            'pricingType' => RatePlanPricingTypeData::forPlan($ratePlan, $pricingBasisLock),
             'nightsLockedReason' => $ratePlan->pricing_basis === PricingBasis::Package ? $derivedRatePlans->nightsLockMessage($ratePlan) : null,
             'groupRateOptions' => $property->ratePlans()->active()->whereKeyNot($ratePlan->id)->whereNotNull('min_rooms')
                 ->whereNotIn('pricing_basis', [PricingBasis::PerBed->value, PricingBasis::DayUse->value])
@@ -412,6 +417,18 @@ class RatePlanController extends Controller
             : ['type' => 'error', 'message' => $ratePlan->archived_at !== null
                 ? __(':name is archived. Restore it before editing.', ['name' => $ratePlan->name])
                 : __('The rate plan changed. Reload the page and try again.')]);
+
+        return to_route('settings.rate-plans.edit', ['property' => $property, 'ratePlan' => $ratePlan]);
+    }
+
+    /**
+     * Change how the plan is priced, from the Details tab. The plan's prices are cleared.
+     */
+    public function updatePricingType(RatePlanPricingTypeRequest $request, Property $property, RatePlan $ratePlan, ChangeRatePlanBasis $changeRatePlanBasis): RedirectResponse
+    {
+        Inertia::flash('toast', $changeRatePlanBasis($request->user(), $ratePlan, $request->pricingBasis(), $request->packageUnit(), $request->fixedNights())
+            ? ['type' => 'success', 'message' => __('Pricing type changed. Set the new prices on the Pricing rules tab.')]
+            : ['type' => 'error', 'message' => __('The rate plan changed. Reload the page and try again.')]);
 
         return to_route('settings.rate-plans.edit', ['property' => $property, 'ratePlan' => $ratePlan]);
     }

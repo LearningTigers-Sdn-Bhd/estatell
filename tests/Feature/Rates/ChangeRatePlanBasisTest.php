@@ -16,6 +16,7 @@ use App\Models\FacilityBooking;
 use App\Models\PackagePrice;
 use App\Models\Property;
 use App\Models\PropertyAgeGroup;
+use App\Models\PropertySetting;
 use App\Models\Rate;
 use App\Models\RateOccupancyPrice;
 use App\Models\RatePlan;
@@ -30,6 +31,7 @@ use App\Models\TimelineSetting;
 use App\Models\User;
 use App\Services\Rates\PricingBasisLock;
 use Illuminate\Support\Facades\Event;
+use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Activitylog\Models\Activity;
 
 require_once __DIR__.'/../Support/TourSetup.php';
@@ -217,4 +219,52 @@ test('a package that sells beds cannot become a room plan, and archived beds are
 
     expect(($this->change)($package, PricingBasis::PerRoom))->toBeTrue()
         ->and($package->roomTypes()->pluck('room_types.id')->all())->toBe([$this->roomType->id]);
+});
+
+test('the Details tab offers the change and saves it', function () {
+    PropertySetting::factory()->for($this->property)->create();
+    $edit = route('settings.rate-plans.edit', [$this->property, $this->plan]);
+
+    $this->actingAs($this->owner)->get($edit)->assertInertia(fn (Assert $page) => $page
+        ->where('pricingType.label', 'Per room')
+        ->where('pricingType.lockedReason', null)
+        ->where('pricingType.options.2', ['value' => 'package', 'label' => 'Package', 'refusal' => null]));
+
+    $this->put(route('settings.rate-plans.pricing-type.update', [$this->property, $this->plan]), ['pricing_basis' => 'package', 'package_unit' => 'per_room', 'fixed_nights' => 3])
+        ->assertRedirect($edit)
+        ->assertInertiaFlash('toast.type', 'success');
+
+    expect($this->plan->refresh()->only(['package_unit', 'fixed_nights']))->toBe(['package_unit' => PackageUnit::PerRoom, 'fixed_nights' => 3]);
+
+    $this->get($edit)->assertInertia(fn (Assert $page) => $page->where('pricingType.label', 'Package, charged per room'));
+
+    $this->put(route('settings.rate-plans.pricing-type.update', [$this->property, $this->plan]), ['pricing_basis' => 'package', 'package_unit' => 'per_guest'])
+        ->assertSessionHasNoErrors();
+
+    expect($this->plan->refresh()->only(['package_unit', 'fixed_nights']))->toBe(['package_unit' => PackageUnit::PerGuest, 'fixed_nights' => 3]);
+});
+
+test('the request refuses wrong input, a locked plan and a room type that does not fit', function () {
+    PropertySetting::factory()->for($this->property)->create();
+    $put = fn (RatePlan $plan, array $data) => $this->actingAs($this->owner)->put(route('settings.rate-plans.pricing-type.update', [$this->property, $plan]), $data);
+
+    $put($this->plan, ['pricing_basis' => 'day_use'])->assertSessionHasErrors('pricing_basis');
+    $put($this->plan, ['pricing_basis' => 'package', 'fixed_nights' => 0])->assertSessionHasErrors(['package_unit', 'fixed_nights']);
+
+    $package = RatePlan::factory()->for($this->property)->package()->create();
+    $package->roomTypes()->attach(RoomType::factory()->for($this->property)->bed()->create());
+    $put($package, ['pricing_basis' => 'per_room'])->assertSessionHasErrors('pricing_basis');
+
+    ReservationUnit::factory()->for(Reservation::factory()->for($this->property))->create(['rate_plan_id' => $this->plan->id]);
+    $put($this->plan, ['pricing_basis' => 'per_guest'])->assertSessionHasErrors('form');
+
+    expect($this->plan->refresh()->pricing_basis)->toBe(PricingBasis::PerRoom);
+});
+
+test('the change needs settings.manage and a plan of the property', function () {
+    $other = RatePlan::factory()->create();
+    $this->actingAs($this->owner)->put(route('settings.rate-plans.pricing-type.update', [$this->property, $other]), ['pricing_basis' => 'per_guest'])->assertNotFound();
+
+    $staff = User::factory()->for($this->property)->withPermissions([])->create();
+    $this->actingAs($staff)->put(route('settings.rate-plans.pricing-type.update', [$this->property, $this->plan]), ['pricing_basis' => 'per_guest'])->assertForbidden();
 });

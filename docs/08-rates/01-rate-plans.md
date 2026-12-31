@@ -58,6 +58,32 @@ Staff with `settings.manage` use Settings, Rates, Rate plans (`settings.rate-pla
 - **Room type links:** `ReconcileRoomTypeRatePlans` links new and restored room types and re-checks links when the sell unit changes (see [Room types](../05-rooms/01-room-types.md)).
 - **Permission:** no `rates.*` permission exists yet, so all routes use `settings.manage`.
 
+## Change the pricing type
+
+Staff with `settings.manage` can change how a plan is priced while nothing uses it: Per room, Per guest and Package, and what a package is charged on. Day use, Per bed and day tours (0 nights) keep their type. It works the same before and after go-live, and changes one property's plan only.
+
+- **Details tab.** The **Pricing** row shows the type and a **Change** button. The button is disabled, with the reason under it, when the plan is locked or the form has unsaved changes. The dialog lists the three types. A new package asks for Nights (1 to 30) and Charged. A plan that is already a package keeps its nights, which change on the Details form.
+- **Code.** `settings.rate-plans.pricing-type.update` (`RatePlanPricingTypeRequest`) calls `ChangeRatePlanBasis`. `PricingBasisLock` holds the locks and their messages, for the page, the request and the Action. `RatePlanPricingTypeData` feeds the row and the dialog.
+
+| Change                          | Cleared                                                                                                                     | Kept                                                                         |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Per room to Per guest, and back | Prices                                                                                                                      | Long-stay discounts                                                          |
+| To Package                      | Prices, long-stay discounts, extra guest charges, single supplement, the Timeline default plan if it is this plan           |                                                                              |
+| From Package                    | Prices, extra guest charges, supplements, activities, itinerary, arrival weekdays, Extra nights plans and the drop out rule |                                                                              |
+| A package's Charged             | Prices, extra guest charges, supplements                                                                                    | Nights, activities, itinerary, arrival weekdays and package rules            |
+| Every change                    | Child prices. A plan charged per guest starts again with the youngest group free and the others 50%                         | Name, description, room types, inclusions, exclusivity, selling restrictions |
+
+A plan is locked when:
+
+- it was ever booked, as a stay or a day tour. A cancelled booking counts, because it still shows its plan
+- an online hold is open or paid, or a [concierge quote](../35-ai-assistant/03-places-and-routes.md#quote-links) has not expired
+- it follows another plan, or another plan follows it
+- a package uses it as a partner lodge's plan or for extra nights, or a plan uses it as its group rate. The message names the plan, and the lodge for a partner package. Archived plans count, because they can be restored
+- it is on the channel manager, or [dynamic rates](06-dynamic-rates.md) use it
+- it is archived
+
+A package that sells an active Bed room type cannot become Per room or Per guest: the dialog disables both and names the room type. A link to an archived Bed room type is removed by the change.
+
 ## Day use plans
 
 A plan with `pricing_basis = DayUse` sells a room for a number of hours on one day (see [Day use](../12-reservations/10-day-use.md)). It is optional: without one, staff sell day use with an entered price (see [Entered price](../12-reservations/10-day-use.md#entered-price)).
@@ -272,15 +298,15 @@ A right-side Sheet with one short form, not a wizard: a name, how it is priced (
 
 A full page with tab links (one URL per tab): **Details · Room types · Pricing rules · Saved prices · Children · Discounts · Portal**. Background text goes in info tooltips, not paragraphs under each heading.
 
-| Tab           | Content                                                                                                                                             |
-| ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Details       | Name, description (shown to guests and company users), rooms per booking, extra guest charges, single supplement                                    |
-| Room types    | A checkbox per room type. Room types of the other family are shown disabled, with the reason in a tooltip.                                          |
-| Pricing rules | Step 1: "Set prices directly" or "Follow another plan". Package plans show package prices instead, or follow a package with a percent.              |
-| Saved prices  | Read only. The rate calendar for this plan alone, for every plan type. See [Saved prices tab](02-daily-rates-and-restrictions.md#saved-prices-tab). |
-| Children      | PerGuest plans and per-guest packages only. One row per age group: Free, Percent or Fixed.                                                          |
-| Discounts     | Long-stay discounts and a price preview. "Add long-stay discount" sits in the table footer. Not for Package plans.                                  |
-| Exclusivity   | Who can use this rate: Everyone, All companies or Only these companies, with the front desk and portal switches. A 404 for Day use plans.           |
+| Tab           | Content                                                                                                                                                    |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Details       | Name, description (shown to guests and company users), [pricing type](#change-the-pricing-type), rooms per booking, extra guest charges, single supplement |
+| Room types    | A checkbox per room type. Room types of the other family are shown disabled, with the reason in a tooltip.                                                 |
+| Pricing rules | Step 1: "Set prices directly" or "Follow another plan". Package plans show package prices instead, or follow a package with a percent.                     |
+| Saved prices  | Read only. The rate calendar for this plan alone, for every plan type. See [Saved prices tab](02-daily-rates-and-restrictions.md#saved-prices-tab).        |
+| Children      | PerGuest plans and per-guest packages only. One row per age group: Free, Percent or Fixed.                                                                 |
+| Discounts     | Long-stay discounts and a price preview. "Add long-stay discount" sits in the table footer. Not for Package plans.                                         |
+| Exclusivity   | Who can use this rate: Everyone, All companies or Only these companies, with the front desk and portal switches. A 404 for Day use plans.                  |
 
 - The Pricing rules, Saved prices and Discounts tabs use the full panel width (`panelWidth="full"`), not the 80% of the other tabs. Pricing needs it for the By day view (7 columns). On Discounts, the rules table is full width. Under it, a 3-column grid holds the sample stay (column 1) and the price preview (columns 2–3). Save is in the form footer under the preview.
 - "Set prices directly" uses the shared [pricing form](02-daily-rates-and-restrictions.md#pricing-form). It writes `rates` rows and stores nothing on the plan.
