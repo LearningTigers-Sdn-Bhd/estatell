@@ -26,6 +26,7 @@ use App\Models\Reservation;
 use App\Models\ReservationUnit;
 use App\Services\Packages\TripPaymentRefunds;
 use App\Services\Packages\TripPaymentRefusals;
+use App\Services\Packages\TripPostingKeys;
 use App\Services\Payments\PaymentQuote;
 use App\Services\Payments\PaymentReceipt;
 use App\Services\Payments\PaymentRefusals;
@@ -71,8 +72,9 @@ class ReservationPaymentController extends Controller
     public function storeForUnit(StorePaymentRequest $request, Property $property, Reservation $reservation, ReservationUnit $unit, RecordPayment $recordPayment, PaymentRefusals $refusals): RedirectResponse
     {
         $result = $recordPayment($request->user(), $reservation, null, $unit, $request->toPaymentData());
+        $folio = $result->payment?->folio;
 
-        return $this->recorded($result, $refusals, $property, $reservation, $result->payment?->folio_id);
+        return $this->recorded($result, $refusals, $property, $reservation, $folio?->reservation_id === $reservation->id ? $folio->id : null);
     }
 
     /**
@@ -84,6 +86,10 @@ class ReservationPaymentController extends Controller
         if ($payment->trip_id !== null && $request->coversWholeTrip()) {
             $result = $refundTripPayment($request->user(), $property, $payment, $request->string('amount')->toString(), $request->reference(), $request->string('idempotency_key')->toString(), $request->methodId(), $request->reason(), $request->notes());
 
+            if (isset($result->refunds[0]) && app(TripPostingKeys::class)->isForOneStay($result->refunds[0], $request->string('idempotency_key')->toString())) {
+                return $this->alreadyPosted($this->page($property, $reservation, $folio->id), __('This refund of :amount was already recorded for this stay only. Nothing was added.', ['amount' => $result->refunds[0]->amount]));
+            }
+
             return $this->tripRefunded($result, $this->page($property, $reservation, $folio->id), __('Refund of :amount recorded across the trip.'));
         }
 
@@ -92,6 +98,10 @@ class ReservationPaymentController extends Controller
 
         if ($result->isRefused()) {
             return back(fallback: $page)->withErrors($refusals->errors((string) $result->refusal));
+        }
+
+        if ($payment->trip_id !== null && $result->payment !== null && ! app(TripPostingKeys::class)->isForOneStay($result->payment, $request->string('idempotency_key')->toString())) {
+            return $this->alreadyPosted($page, __('This refund was already recorded for the whole trip. Nothing was added.'));
         }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => $result->payment === null
@@ -190,6 +200,16 @@ class ReservationPaymentController extends Controller
             ->stream('receipt-'.$receipt->receiptNumber.'.pdf');
     }
 
+    /**
+     * The form was sent again with the other choice (whole trip or this stay), and the first one had posted.
+     */
+    private function alreadyPosted(string $page, string $message): RedirectResponse
+    {
+        Inertia::flash('toast', ['type' => 'warning', 'message' => $message]);
+
+        return back(fallback: $page);
+    }
+
     private function tripRefunded(TripRefundResult $result, string $page, string $message): RedirectResponse
     {
         if ($result->isRefused()) {
@@ -210,6 +230,13 @@ class ReservationPaymentController extends Controller
 
         $payment = $result->payment;
         $receipt = $payment?->receipt_number;
+
+        // The form was first sent for the whole trip: this stay's own payments never have a trip.
+        if ($payment?->trip_id !== null) {
+            Inertia::flash('toast', ['type' => 'warning', 'message' => __('This payment was already recorded for the whole trip. Receipt :receipt. Nothing was added.', ['receipt' => $receipt])]);
+
+            return redirect()->to($this->page($property, $reservation, $folioId));
+        }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => $receipt === null
             ? __('Payment of :amount recorded.', ['amount' => $payment?->amount])

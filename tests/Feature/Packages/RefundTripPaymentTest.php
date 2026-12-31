@@ -4,6 +4,8 @@ use App\Actions\Packages\RefundTripPayment;
 use App\Actions\Packages\TripRefundResult;
 use App\Actions\Payments\PaymentResult;
 use App\Actions\Payments\RefundPayment;
+use App\Data\Packages\PackageLegInputData;
+use App\Data\Packages\PackageLineInputData;
 use App\Enums\FolioStatus;
 use App\Enums\PaymentMethodType;
 use App\Enums\SystemTransactionCode;
@@ -11,9 +13,11 @@ use App\Models\BusinessDate;
 use App\Models\Folio;
 use App\Models\Payment;
 use App\Models\PaymentMethod;
+use App\Models\PropertySetting;
 use App\Models\Reservation;
 use App\Models\TransactionCode;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Spatie\Activitylog\Models\Activity;
@@ -227,3 +231,62 @@ test('the refund preview is for a share of a trip payment only', function () {
 
     rtPost($setup, $refund, 'reservations.folios.payments.refunds.quote', ['amount' => '5.00'])->assertNotFound();
 });
+
+test('one form sent for the whole trip and then for this stay refunds once', function (bool $tripFirst) {
+    [$setup, , , $share] = rtPaid();
+    $key = (string) Str::uuid();
+    $send = fn (bool $trip): TestResponse => rtPost($setup, $share, 'reservations.folios.payments.refunds.store', ['amount' => '80.00', 'scope' => $trip ? 'whole_trip' : 'this_stay', 'idempotency_key' => $key])->assertSessionHasNoErrors();
+
+    $send($tripFirst);
+    $before = rtRefunds();
+    $second = $send(! $tripFirst);
+
+    expect($before)->toBe($tripFirst ? ['10.00', '70.00'] : ['80.00'])
+        ->and(rtRefunds())->toBe($before);
+    $second->assertInertiaFlash('toast.type', 'warning');
+})->with(['whole trip first' => true, 'this stay first' => false]);
+
+test('two stays at one lodge are refunded and voided with the rest of the payment', function () {
+    $leg = fn (array $setup, string $lodge, string $plan, string $from, string $to): PackageLegInputData => new PackageLegInputData(
+        propertyId: $setup[$lodge]->id,
+        arrivalDate: CarbonImmutable::parse($from),
+        departureDate: CarbonImmutable::parse($to),
+        lines: [new PackageLineInputData(roomTypeId: $setup['roomTypes'][$lodge]->id, adults: 2)],
+        ratePlanId: $setup[$plan]->id,
+    );
+    [$setup, $lead] = ptSetup(fn (array $setup): array => [
+        $leg($setup, 'sepilok', 'roomRate', '2026-10-20', '2026-10-21'),
+        $leg($setup, 'kinabatangan', 'tk02', '2026-10-21', '2026-10-23'),
+        $leg($setup, 'sepilok', 'roomRate', '2026-10-23', '2026-10-24'),
+    ]);
+
+    foreach (['sepilok', 'kinabatangan'] as $lodge) {
+        TransactionCode::factory()->system(SystemTransactionCode::Refund)->create(['property_id' => $setup[$lodge]->id]);
+    }
+
+    $refunded = ptPay($setup, $lead, '900.00')->payments;
+    $voided = ptPay($setup, $lead, '900.00')->payments;
+
+    rtPost($setup, $refunded[0], 'reservations.folios.payments.refunds.store', ['amount' => '90.00', 'scope' => 'whole_trip'])->assertSessionHasNoErrors();
+    rtPost($setup, $voided[0], 'reservations.folios.payments.void')->assertSessionHasNoErrors();
+
+    expect(rtRefunds())->toBe(['10.00', '70.00', '10.00', '100.00', '700.00', '100.00']);
+});
+
+test('support access never refunds or voids across the trip, and needs the money switch for this stay', function (bool $allowed) {
+    [$setup, , , $share] = rtPaid();
+    PropertySetting::query()->updateOrCreate(['property_id' => $setup['sepilok']->id], ['allow_support_money_corrections' => $allowed]);
+    $setup['sepilok']->forceFill(['status' => 'live'])->save();
+    $support = User::factory()->admin()->create();
+    $this->actingAs($support)->post(route('view-as.store', $setup['sepilok']->code), ['user' => $setup['manager']->id, 'reason' => 'support'])->assertRedirect();
+    $send = fn (string $route, array $data = []): TestResponse => $this->post(route($route, [
+        'property' => $setup['sepilok']->code, 'reservation' => $share->folio->reservation_id, 'folio' => $share->folio_id, 'payment' => $share->id,
+    ]), ['idempotency_key' => (string) Str::uuid(), ...$data]);
+
+    $send('reservations.folios.payments.refunds.store', ['amount' => '80.00', 'scope' => 'whole_trip']);
+    $send('reservations.folios.payments.void');
+    expect(rtRefunds())->toBe([]);
+
+    $send('reservations.folios.payments.refunds.store', ['amount' => '80.00', 'scope' => 'this_stay']);
+    expect(rtRefunds())->toBe($allowed ? ['80.00'] : []);
+})->with(['switch on' => true, 'switch off' => false]);

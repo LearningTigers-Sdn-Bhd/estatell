@@ -122,7 +122,7 @@ export function FolioTab({
     folioDiscounts,
     manualReasons,
     paymentOptions,
-    tripBalanceDue = null,
+    tripAmountToPay = null,
     canViewCompany,
     companies,
     canManageRouting,
@@ -149,7 +149,7 @@ export function FolioTab({
     manualReasons: EnumOption[];
     paymentOptions?: App.Data.Payments.PaymentFormOptionsData;
     /** What the whole trip still owes, for Pay for in Record payment. */
-    tripBalanceDue?: string | null;
+    tripAmountToPay?: string | null;
     canViewCompany: boolean;
     companies?: App.Data.CityLedger.CompanyOptionData[];
     canManageRouting: boolean;
@@ -973,7 +973,7 @@ export function FolioTab({
                         owner={owner}
                         folio={folio}
                         options={paymentOptions}
-                        tripBalanceDue={tripBalanceDue}
+                        tripAmountToPay={tripAmountToPay}
                         currency={currency}
                     />
                 )}

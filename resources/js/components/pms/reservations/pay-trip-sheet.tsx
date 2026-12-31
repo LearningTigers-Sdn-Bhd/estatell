@@ -45,10 +45,9 @@ function PayTripForm({
     const methods = (paymentOptions?.methods ?? []).filter(
         (method) => !method.isOldSystem && !method.isOtaCollected,
     );
-    const balance = Number(money.balanceDue);
     const form = useForm({
         payment_method_id: '',
-        amount: balance > 0 ? money.balanceDue : '',
+        amount: Number(money.amountToPay) > 0 ? money.amountToPay : '',
         reference: '',
         received_on: '',
         notes: '',
@@ -58,11 +57,12 @@ function PayTripForm({
     const method = methods.find((one) => String(one.id) === methodId);
     const businessDate = paymentOptions?.businessDate ?? null;
     const receivedOn = data.received_on || (businessDate ?? '');
-    const quote = usePaymentQuote<App.Data.Packages.TripPaymentQuoteData>(
-        tripQuote.url({ reservation: reservationId }),
-        methodId,
-        data.amount,
-    );
+    const { quote, isCurrent } =
+        usePaymentQuote<App.Data.Packages.TripPaymentQuoteData>(
+            tripQuote.url({ reservation: reservationId }),
+            methodId,
+            data.amount,
+        );
     const ready = isQuoted(quote);
 
     const submit = () => {
@@ -99,7 +99,7 @@ function PayTripForm({
                 </>
             }
             processing={form.processing}
-            submitDisabled={!ready}
+            submitDisabled={!ready || !isCurrent}
             loading={paymentOptions === undefined}
         >
             <dl className="grid grid-cols-2 gap-1 text-sm">
@@ -115,6 +115,17 @@ function PayTripForm({
                 <dd className="text-end font-medium tabular-nums">
                     <MoneyText amount={money.balanceDue} currency={currency} />
                 </dd>
+                {money.amountToPay !== money.balanceDue && (
+                    <>
+                        <dt className="font-medium">To pay every stay</dt>
+                        <dd className="text-end font-medium tabular-nums">
+                            <MoneyText
+                                amount={money.amountToPay}
+                                currency={currency}
+                            />
+                        </dd>
+                    </>
+                )}
             </dl>
             <Field data-invalid={!!errors.payment_method_id}>
                 <FieldLabel htmlFor="pay-trip-method">Method</FieldLabel>
@@ -145,8 +156,10 @@ function PayTripForm({
                     invalid={!!errors.amount}
                 />
                 <FieldDescription>
-                    The whole balance pays every stay in full. A part payment is
-                    shared in proportion to what each stay owes.
+                    {money.amountToPay !== money.balanceDue &&
+                        'More than the balance, because one stay is in credit. '}
+                    Paying everything owed pays every stay in full. A part
+                    payment is shared in proportion to what each stay owes.
                 </FieldDescription>
                 <FieldError>{errors.amount}</FieldError>
             </Field>

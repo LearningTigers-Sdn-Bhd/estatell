@@ -72,17 +72,18 @@ function RefundForm({
     });
     const { data, errors } = form;
     const isOnline = row.methodType === 'online';
-    const quote = usePaymentQuote<App.Data.Packages.TripRefundQuoteData>(
-        wholeTrip
-            ? tripRefundQuote.url({
-                  reservation: owner.id,
-                  folio: folioId,
-                  payment: row.paymentId ?? 0,
-              })
-            : null,
-        data.payment_method_id === '' ? null : data.payment_method_id,
-        data.amount,
-    );
+    const { quote, isCurrent } =
+        usePaymentQuote<App.Data.Packages.TripRefundQuoteData>(
+            wholeTrip
+                ? tripRefundQuote.url({
+                      reservation: owner.id,
+                      folio: folioId,
+                      payment: row.paymentId ?? 0,
+                  })
+                : null,
+            data.payment_method_id === '' ? null : data.payment_method_id,
+            data.amount,
+        );
 
     /** Moves the amount along only while it is still the one the form filled in. */
     const changeScope = (next: Scope) => {
@@ -135,7 +136,8 @@ function RefundForm({
             submitLabel="Refund"
             processing={form.processing}
             submitDisabled={
-                data.amount === '' || (wholeTrip && !isQuoted(quote))
+                data.amount === '' ||
+                (wholeTrip && (!isQuoted(quote) || !isCurrent))
             }
         >
             {trip && (

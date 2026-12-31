@@ -9,12 +9,12 @@ use App\Models\FolioLine;
 use App\Models\Payment;
 use App\Models\Property;
 use App\Models\User;
+use App\Services\Packages\TripPostingKeys;
 use App\Services\Packages\TripReceipt;
 use App\Services\Packages\TripRefundPlanner;
 use Brick\Math\BigDecimal;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
-use Ramsey\Uuid\Uuid;
 
 class RefundTripPayment
 {
@@ -22,6 +22,7 @@ class RefundTripPayment
         private RefundPayment $refundPayment,
         private TripRefundPlanner $tripRefundPlanner,
         private TripReceipt $tripReceipt,
+        private TripPostingKeys $tripPostingKeys,
     ) {}
 
     /**
@@ -64,7 +65,7 @@ class RefundTripPayment
                     Folio::query()->lockForUpdate()->findOrFail($share->folio_id);
                 }
 
-                $recorded = $this->recorded(array_values($shares->map(fn (Payment $share): string => 'refund:'.$this->partKey($idempotencyKey, $share))->all()));
+                $recorded = $this->recorded(array_values($shares->flatMap(fn (Payment $share): array => $this->tripPostingKeys->refunds($idempotencyKey, $share))->unique()->all()));
 
                 if ($recorded !== []) {
                     return $recorded;
@@ -88,7 +89,7 @@ class RefundTripPayment
                         continue;
                     }
 
-                    $result = ($this->refundPayment)($actor, $part['payment'], (string) $part['amount']->toScale(2), $reference, $this->partKey($idempotencyKey, $part['payment']), methodId: $part['method']?->id, reason: $reason, void: $void, notes: $notes);
+                    $result = ($this->refundPayment)($actor, $part['payment'], (string) $part['amount']->toScale(2), $reference, $this->tripPostingKeys->refundPart($idempotencyKey, $part['payment']), methodId: $part['method']?->id, reason: $reason, void: $void, notes: $notes);
 
                     if ($result->isRefused() || $result->payment === null) {
                         throw new TripPaymentRefused((string) ($result->refusal ?? PaymentResult::REFUSAL_PAYMENT_NOT_FOUND), $part['lodge']->name);
@@ -118,15 +119,11 @@ class RefundTripPayment
         return TripRefundResult::refunded($refunds);
     }
 
-    private function partKey(string $idempotencyKey, Payment $share): string
-    {
-        return Uuid::uuid5($idempotencyKey, 'trip-refund:'.$share->id)->toString();
-    }
-
     /**
-     * The refunds an earlier request with the same form key recorded, in order.
+     * The refunds an earlier request with the same form key recorded, in order: every part, or the one refund of a form first
+     * sent for one stay.
      *
-     * @param  list<string>  $keys  The refund line key of every share
+     * @param  list<string>  $keys  From `TripPostingKeys::refunds()`, for every share
      * @return list<Payment>
      */
     private function recorded(array $keys): array

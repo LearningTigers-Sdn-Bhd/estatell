@@ -12,7 +12,6 @@ use App\Enums\FolioType;
 use App\Enums\PaymentPurpose;
 use App\Models\Folio;
 use App\Models\FolioLine;
-use App\Models\PackageStay;
 use App\Models\Payment;
 use App\Models\PaymentMethod;
 use App\Models\Property;
@@ -23,15 +22,16 @@ use App\Models\User;
 use App\Services\NightAudit\CurrentBusinessDate;
 use App\Services\NightAudit\NextDocumentNumber;
 use App\Services\Packages\TripPaymentPlanner;
+use App\Services\Packages\TripPostingKeys;
 use Brick\Math\BigDecimal;
 use Illuminate\Support\Facades\DB;
-use Ramsey\Uuid\Uuid;
 
 class PayTrip
 {
     public function __construct(
         private RecordPayment $recordPayment,
         private TripPaymentPlanner $tripPaymentPlanner,
+        private TripPostingKeys $tripPostingKeys,
         private CurrentBusinessDate $currentBusinessDate,
         private NextDocumentNumber $nextDocumentNumber,
     ) {}
@@ -74,7 +74,7 @@ class PayTrip
             return PayTripResult::refused(PayTripResult::REFUSAL_NOT_IN_TRIP);
         }
 
-        $keys = array_values(PackageStay::query()->where('package_group_id', $trip->id)->pluck('reservation_id')->map(fn (int $id): string => 'payment:'.$this->shareKey($data, $id))->all());
+        $keys = $this->tripPostingKeys->payments($data->idempotencyKey, $reservation);
         $recorded = $this->recorded($keys);
 
         if ($recorded !== []) {
@@ -118,7 +118,7 @@ class PayTrip
                         purpose: PaymentPurpose::Advance,
                         amount: (string) $share,
                         reference: $data->reference,
-                        idempotencyKey: $this->shareKey($data, $stay['reservation']->id),
+                        idempotencyKey: $this->tripPostingKeys->share($data->idempotencyKey, $stay['reservation']->id),
                         receivedOn: $this->receivedOnAt($stay['lodge'], $data->receivedOn),
                         notes: $data->notes,
                         tripId: $trip->id,
@@ -160,15 +160,11 @@ class PayTrip
         return $receivedOn !== null && $businessDate !== null && $receivedOn > $businessDate ? null : $receivedOn;
     }
 
-    private function shareKey(PayTripData $data, int $reservationId): string
-    {
-        return Uuid::uuid5($data->idempotencyKey, 'trip-stay:'.$reservationId)->toString();
-    }
-
     /**
-     * The payments an earlier request with the same form key recorded, in order.
+     * The payments an earlier request with the same form key recorded, in order: every share, or the one payment of a form
+     * first sent for one stay.
      *
-     * @param  list<string>  $keys  The payment line key of every stay of the trip
+     * @param  list<string>  $keys  From `TripPostingKeys::payments()`
      * @return list<Payment>
      */
     private function recorded(array $keys): array
@@ -181,7 +177,8 @@ class PayTrip
     }
 
     /**
-     * Lock where the stay's share goes: its open Master folio, else its first live unit and the folio that unit has.
+     * Lock where the stay's share goes: its open Master folio, else its first live unit and the folio that unit has. A stay
+     * with no live unit (checked out, or cancelled with a fee) takes it on its open unit folio that owes the most.
      *
      * @return array{0: Folio|null, 1: ReservationUnit|null}
      *
@@ -197,13 +194,18 @@ class PayTrip
 
         $unit = ReservationUnit::query()->where('reservation_id', $stay->id)->whereIn('status', ['confirmed', 'checked_in'])->orderBy('id')->lockForUpdate()->first();
 
-        if ($unit === null) {
-            throw new TripPaymentRefused('folio_not_open', $stay->property->name);
+        if ($unit !== null) {
+            Folio::query()->where('reservation_unit_id', $unit->id)->where('type', FolioType::Unit)->orderBy('id')->lockForUpdate()->first();
+
+            return [null, $unit];
         }
 
-        Folio::query()->where('reservation_unit_id', $unit->id)->where('type', FolioType::Unit)->orderBy('id')->lockForUpdate()->first();
+        $owing = Folio::query()->where('reservation_id', $stay->id)->where('type', FolioType::Unit)->where('status', FolioStatus::Open)->orderBy('id')->lockForUpdate()->get()
+            ->loadSum('lines', 'amount')
+            ->sortByDesc(fn (Folio $folio): float => (float) $folio->getAttribute('lines_sum_amount'))
+            ->first();
 
-        return [null, $unit];
+        return [$owing ?? throw new TripPaymentRefused('folio_not_open', $stay->property->name), null];
     }
 
     /**

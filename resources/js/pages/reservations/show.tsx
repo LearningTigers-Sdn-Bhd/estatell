@@ -777,7 +777,7 @@ export default function ReservationShow({
                                     folioDiscounts={folioDiscounts}
                                     manualReasons={manualReasons}
                                     paymentOptions={paymentOptions}
-                                    tripBalanceDue={tripMoney?.balanceDue}
+                                    tripAmountToPay={tripMoney?.amountToPay}
                                     canViewCompany={canViewCompany}
                                     companies={companies}
                                     canManageRouting={canManageRouting}

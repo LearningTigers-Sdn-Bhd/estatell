@@ -113,8 +113,8 @@ type Props = {
     owner: FolioOwner;
     folio: Folio;
     options?: Options;
-    /** What the whole trip still owes, for a folio that asks what the payment pays for. */
-    tripBalanceDue?: string | null;
+    /** What pays every stay of the trip in full, for a folio that asks what the payment pays for. */
+    tripAmountToPay?: string | null;
     currency: App.Data.Property.CurrencyData | null;
 };
 
@@ -134,7 +134,7 @@ function RecordPaymentForm({
     owner,
     folio,
     options = { methods: [], businessDate: null },
-    tripBalanceDue = null,
+    tripAmountToPay = null,
     currency,
     loading,
 }: Props & { loading: boolean }) {
@@ -147,7 +147,7 @@ function RecordPaymentForm({
     const wholeTrip = scope === 'whole_trip';
     const methods = methodsFor(options.methods, wholeTrip);
     const startAmount = (of: Scope): string => {
-        const owed = of === 'whole_trip' ? tripBalanceDue : folio.balance;
+        const owed = of === 'whole_trip' ? tripAmountToPay : folio.balance;
 
         return owed !== null && Number(owed) > 0 ? owed : '';
     };
@@ -187,7 +187,7 @@ function RecordPaymentForm({
     const quoteUrl = wholeTrip
         ? tripQuote.url({ reservation: owner.id })
         : folioRoutes(owner).paymentQuote().url;
-    const quote = usePaymentQuote<
+    const { quote, isCurrent } = usePaymentQuote<
         | App.Data.Payments.PaymentQuoteData
         | App.Data.Packages.TripPaymentQuoteData
     >(quoteUrl, data.payment_method_id, data.amount);
@@ -263,7 +263,7 @@ function RecordPaymentForm({
                 </>
             }
             processing={form.processing}
-            submitDisabled={!ready}
+            submitDisabled={!ready || !isCurrent}
             loading={loading}
         >
             {folio.tripPaymentStart && (

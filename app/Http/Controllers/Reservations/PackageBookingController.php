@@ -40,6 +40,7 @@ use App\Services\Packages\PackagePriceQuote;
 use App\Services\Packages\TripLodges;
 use App\Services\Packages\TripPaymentQuote;
 use App\Services\Packages\TripPaymentRefusals;
+use App\Services\Packages\TripPostingKeys;
 use App\Services\Property\PropertyToday;
 use App\Services\Reservations\BookingSourceOptions;
 use App\Services\Reservations\MarketSegments;
@@ -159,7 +160,7 @@ class PackageBookingController extends Controller
     /**
      * Pay the trip, from the Trip card or from Record payment with Whole trip. A refusal comes back as a `form` error naming the lodge.
      */
-    public function payTrip(PayTripRequest $request, Property $property, Reservation $reservation, PayTrip $payTrip, TripPaymentRefusals $refusals): RedirectResponse
+    public function payTrip(PayTripRequest $request, Property $property, Reservation $reservation, PayTrip $payTrip, TripPaymentRefusals $refusals, TripPostingKeys $tripPostingKeys): RedirectResponse
     {
         $result = $payTrip($request->user(), $property, $reservation, $request->toData());
 
@@ -168,6 +169,13 @@ class PackageBookingController extends Controller
         }
 
         $receipt = $result->payments[0]->receipt_number ?? null;
+
+        if (isset($result->payments[0]) && $tripPostingKeys->isForOneStay($result->payments[0], $request->toData()->idempotencyKey)) {
+            Inertia::flash('toast', ['type' => 'warning', 'message' => __('This payment of :amount was already recorded for this stay only. Nothing was added.', ['amount' => $result->payments[0]->amount])]);
+
+            return back();
+        }
+
         Inertia::flash('toast', ['type' => 'success', 'message' => trans_choice('Trip paid at :count lodge stay.|Trip paid across :count stays.', count($result->payments), ['count' => count($result->payments)]).($receipt === null ? '' : ' '.__('Receipt :receipt.', ['receipt' => $receipt]))]);
 
         return back();

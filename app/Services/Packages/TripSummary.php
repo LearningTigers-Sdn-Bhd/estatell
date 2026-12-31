@@ -46,7 +46,7 @@ class TripSummary
         $parts = [];
         $payments = [];
         $taxNotes = [];
-        $total = $paid = $billed = BigDecimal::zero();
+        $total = $paid = $billed = $amountToPay = BigDecimal::zero();
 
         foreach ($links as $link) {
             $stayProperty = $link->property_id === $property->id ? $property : $link->property;
@@ -81,6 +81,7 @@ class TripSummary
                 $total = $total->plus($summary->total() ?? '0');
                 $paid = $paid->plus($summary->paid ?? '0');
                 $billed = $billed->plus($summary->billed ?? '0');
+                $amountToPay = $amountToPay->plus(BigDecimal::max(BigDecimal::zero(), BigDecimal::of($summary->balanceDue ?? '0')));
             }
         }
 
@@ -123,6 +124,7 @@ class TripSummary
             balanceInWords: $showPrices && $property->bookingSummarySetting->show_amount_in_words ? $this->amountInWords->for((string) $balance, $property->settings->currency) : null,
             taxNotes: array_values(array_unique($taxNotes)),
             stay: $this->stay($parts),
+            amountToPay: $showPrices ? (string) $amountToPay->toScale(2) : null,
             totals: $forPrint && $charged !== [] ? DocumentTotals::of($charged, (string) $balance, $unlisted) : null,
         );
     }

@@ -106,17 +106,18 @@ The [booking summary](../12-reservations/08-booking-summary.md#rules) (the trip 
 
 ## Pay the trip
 
-A reservation in a trip with another stay shows the **trip total, paid and trip balance** on the Trip card (`tripMoney`, the sums of each stay's booking summary), and **Pay the trip** for a user with `payment.record` while the balance is above 0. The Sheet takes one method of this lodge, the amount (the trip balance to start), **Received on** (the business date to start), a reference and notes. **Record payment** on a folio of the trip offers the same payment as **Whole trip** ([Pay for](../14-payments/01-payments-and-refunds.md#pay-for)).
+A reservation in a trip with another stay shows the **trip total, paid and trip balance** on the Trip card (`tripMoney`, the sums of each stay's booking summary), and **Pay the trip** for a user with `payment.record` while a stay owes money. The Sheet takes one method of this lodge, the amount (**what pays every stay in full** to start, `TripMoneyData::$amountToPay`: a stay in credit does not lower it, so it can be above the trip balance), **Received on** (the business date to start), a reference and notes. **Record payment** on a folio of the trip offers the same payment as **Whole trip** ([Pay for](../14-payments/01-payments-and-refunds.md#pay-for)).
 
-`PayTrip` records one Advance per stay at its own lodge (`RecordPayment`), in one transaction, on the stay's Master folio (or its first live unit when it has none). The split (Tanini finance, 15 Dec 2026):
+`PayTrip` records one Advance per stay at its own lodge (`RecordPayment`), in one transaction, on the stay's Master folio, else its first live unit. A stay with no live unit (checked out, or cancelled with a fee) takes it on its open unit folio that owes the most. The split (Tanini finance, 15 Dec 2026):
 
-- The whole trip balance or more pays each stay's balance in full; anything above goes to the lead stay.
+- Everything owed or more pays each stay's balance in full; anything above goes to the lead stay (the first live stay when the lead is cancelled).
+- A **cancelled stay that still owes**, such as a cancellation fee, takes its share like any other. One that owes nothing is left out.
 - A part payment is shared in proportion to each stay's balance, in cents rounded down; the cents left go to the lead, or to the largest balance when the lead owes nothing.
 - Each lodge uses its own method of the same type and name, else its only active method of that type.
-- Each share's key is derived from the form's key (UUID v5). A repeat records nothing twice and returns the first payments, even when the balances changed in between.
+- Each share's key is derived from the form's key (UUID v5). A repeat records nothing twice and returns the first payments, even when the balances changed in between. A form first sent for the whole trip and then for this stay (or the other way round) also records once (`TripPostingKeys`), and the toast says what was recorded first.
 - A **Fixed** surcharge is charged once for the whole payment: on the lead's share, or on the largest share when the lead takes none. A **Percent** surcharge follows each share.
 
-**Preview:** before the user confirms, the form lists each stay with what it owes and its share, then the surcharge, its tax and the total to collect. Money above everything owed is named with the lodge that keeps it as credit. `TripPaymentPlanner` works out the shares, the methods and who charges a Fixed surcharge for both the preview (`TripPaymentQuote`) and `PayTrip`, so the two agree. A refusal shows as the preview's message, and the form cannot be sent.
+**Preview:** before the user confirms, the form lists each stay with what it owes and its share, then the surcharge, its tax and the total to collect. Money above everything owed is named with the lodge that keeps it as credit. `TripPaymentPlanner` works out the shares, the methods and who charges a Fixed surcharge for both the preview (`TripPaymentQuote`) and `PayTrip`, so the two agree. A refusal shows as the preview's message, and the form cannot be sent. It also cannot be sent while a new amount or method waits for its preview.
 
 **Received on** is kept on every share. A day after this lodge's business date is refused. A lodge whose night audit is behind has not reached that day yet, so its share takes its own business date.
 
@@ -147,7 +148,7 @@ A payment row whose payment has a `trip_id` is one share of a whole trip payment
 - Each part posts on the share's own folio, at its own lodge and business date, to the share's own method. Another method follows the same rule as [Pay the trip](#pay-the-trip): each lodge's own method like it (`TripLodgeMethod`).
 - A void needs every share posted on its own lodge's current business date. After one lodge's night audit, refund instead.
 - The surcharge stays, as in any refund.
-- Each part's key is derived from the form's key (UUID v5). A repeat refunds nothing twice and returns the first refunds.
+- Each part's key is derived from the form's key (UUID v5). A repeat refunds nothing twice and returns the first refunds, also when it is sent again with the other choice.
 - **Preview:** the refund form lists each stay with what is left and its part, then the total. `TripRefundPlanner` works it out for both the preview and `RefundTripPayment`, so the two agree.
 - **Refund credit** and the refunds at check-out stay at one stay.
 

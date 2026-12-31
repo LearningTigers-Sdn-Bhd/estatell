@@ -4490,6 +4490,7 @@ export type TripMoneyData = {
 total: string,
 paid: string,
 balanceDue: string,
+amountToPay: string,
 invoiceNumber: string | null,
 invoiced: boolean,
 openFolios: number,

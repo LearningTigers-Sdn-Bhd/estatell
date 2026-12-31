@@ -43,11 +43,12 @@ class TripPaymentPlanner
         foreach ($links as $link) {
             $stay = $link->reservation_id === $reservation->id ? $reservation : $link->reservation;
 
-            if ($stay->status === ReservationStatus::Cancelled) {
+            $lodge = $link->property_id === $property->id ? $property : $link->property;
+            $balance = BigDecimal::max(BigDecimal::zero(), BigDecimal::of($this->bookingSummary->for($lodge, $stay)->balanceDue ?? '0'));
+
+            if ($stay->status === ReservationStatus::Cancelled && $balance->isZero()) {
                 continue;
             }
-
-            $lodge = $link->property_id === $property->id ? $property : $link->property;
 
             if (! $this->tripLodges->allows($actor, $property, $lodge, PermissionEnum::PaymentRecord)) {
                 return TripPaymentPlan::refused(PayTripResult::REFUSAL_ACCESS_DENIED, $lodge->name);
@@ -63,7 +64,7 @@ class TripPaymentPlanner
                 'reservation' => $stay,
                 'lodge' => $lodge,
                 'method' => $lodgeMethod,
-                'balance' => BigDecimal::max(BigDecimal::zero(), BigDecimal::of($this->bookingSummary->for($lodge, $stay)->balanceDue ?? '0')),
+                'balance' => $balance,
             ];
         }
 
@@ -78,19 +79,22 @@ class TripPaymentPlanner
     }
 
     /**
-     * The lead stay, or the first live stay when the lead is cancelled.
+     * The lead stay, or the first live stay when the lead is cancelled: money above everything owed never goes to a
+     * cancelled stay.
      *
      * @param  non-empty-list<array{reservation: Reservation, lodge: Property, method: PaymentMethod, balance: BigDecimal}>  $stays
      */
     private function leadIndex(array $stays, Trip $trip): int
     {
-        foreach ($stays as $index => $stay) {
+        $live = array_filter($stays, fn (array $stay): bool => $stay['reservation']->status !== ReservationStatus::Cancelled);
+
+        foreach ($live as $index => $stay) {
             if ($stay['reservation']->id === $trip->lead_reservation_id) {
                 return $index;
             }
         }
 
-        return 0;
+        return array_key_first($live) ?? 0;
     }
 
     /**

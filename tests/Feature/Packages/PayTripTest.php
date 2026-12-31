@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Folio\CreateFolio;
 use App\Actions\Packages\PayTrip;
 use App\Actions\Packages\PayTripResult;
 use App\Actions\Payments\PaymentResult;
@@ -14,10 +15,12 @@ use App\Enums\PaymentPurpose;
 use App\Enums\PermissionEnum;
 use App\Enums\ReservationStatus;
 use App\Enums\SystemTransactionCode;
+use App\Enums\TransactionKind;
 use App\Enums\UnitStatus;
 use App\Models\BusinessDate;
 use App\Models\DocumentSequence;
 use App\Models\Folio;
+use App\Models\FolioLine;
 use App\Models\PackageStay;
 use App\Models\Payment;
 use App\Models\Reservation;
@@ -443,3 +446,106 @@ test('Record payment does not ask what it pays for without another live stay or 
     'the trip is invoiced' => [fn (Reservation $lead, Reservation $other) => Trip::query()->sole()->forceFill(['invoice_number' => 'INV-1', 'invoiced_at' => now()])->save()],
     'the booking is in no trip' => [fn (Reservation $lead, Reservation $other) => PackageStay::query()->delete()],
 ]);
+
+/**
+ * The amount the trip forms start with, from the reservation page.
+ *
+ * @param  array<string, mixed>  $setup
+ */
+function ptAmountToPay(array $setup, Reservation $reservation): string
+{
+    return test()->actingAs($setup['manager'])
+        ->get(route('reservations.show', ['property' => $setup['sepilok']->code, 'reservation' => $reservation->id]))
+        ->assertOk()
+        ->inertiaProps('tripMoney.amountToPay');
+}
+
+test('the fee of a cancelled stay is part of the amount to pay, and paying it clears every stay', function () {
+    [$setup, $lead, $cancelled, $last, $feeFolio] = ptCancelledWithFee();
+
+    expect(ptAmountToPay($setup, $lead))->toBe('500.00')
+        ->and(ptQuote($setup, $lead, '500.00')->json('extra'))->toBeNull();
+
+    $result = ptPay($setup, $lead, '500.00');
+
+    expect($result->refusal)->toBeNull()
+        ->and(array_map(fn (Payment $payment): string => $payment->amount, $result->payments))->toBe(['200.00', '100.00', '200.00'])
+        ->and($result->payments[1]->folio_id)->toBe($feeFolio->id)
+        ->and([ptBalance($setup, 'sepilok', $lead), ptBalance($setup, 'kinabatangan', $cancelled), ptBalance($setup, 'sepilok', $last)])->toBe(['0.00', '0.00', '0.00']);
+});
+
+test('a cancelled stay that owes nothing takes no share and needs no method', function () {
+    [$setup, $lead, , , $feeFolio] = ptCancelledWithFee();
+    FolioLine::factory()->create(['folio_id' => $feeFolio->id, 'kind' => TransactionKind::Charge, 'amount' => '-100.00']);
+    $setup['kinabatanganCash']->forceFill(['active' => false])->save();
+
+    expect(ptQuote($setup, $lead, '400.00')->json('shares.*.amount'))->toBe(['200.00', '200.00']);
+});
+
+test('money above everything owed never goes to a cancelled lead', function () {
+    [$setup, $lead, $other] = ptSetup();
+    $lead->units()->sole()->forceFill(['status' => UnitStatus::Cancelled])->save();
+    $lead->forceFill(['status' => ReservationStatus::Cancelled])->save();
+    ptRoomFolio($lead, '100.00');
+
+    $quote = ptQuote($setup, $lead, '1550.00')->json();
+
+    expect(array_column($quote['shares'], 'amount'))->toBe(['100.00', '1450.00'])
+        ->and($quote['extraPropertyName'])->toBe('Tanini Kinabatangan');
+});
+
+test('a stay in credit does not lower the amount that pays every other stay', function () {
+    [$setup, $lead, $other] = ptSetup();
+    app(RecordPayment::class)($setup['manager'], $lead, null, $lead->units()->sole(), new NewPaymentData(paymentMethodId: $setup['sepilokCash']->id, purpose: PaymentPurpose::Advance, amount: '300.00', reference: null, idempotencyKey: (string) Str::uuid()));
+
+    expect(ptAmountToPay($setup, $lead))->toBe('1400.00');
+
+    ptPay($setup, $lead, '1400.00');
+
+    expect(ptBalance($setup, 'kinabatangan', $other))->toBe('0.00');
+});
+
+test('a checked-out stay takes its share on its open room folio', function () {
+    [$setup, $lead, $other] = ptSetup();
+    $unit = $lead->units()->sole();
+    $folio = app(CreateFolio::class)($lead, $unit);
+    $unit->forceFill(['status' => UnitStatus::CheckedOut, 'checked_in_at' => now()->subDay(), 'checked_out_at' => now()])->save();
+
+    $result = ptPay($setup, $lead, '2000.00');
+
+    expect($result->refusal)->toBeNull()
+        ->and($result->payments[0]->folio_id)->toBe($folio->id)
+        ->and(ptBalance($setup, 'kinabatangan', $other))->toBe('0.00');
+});
+
+test('one form sent for the whole trip and then for this stay records one payment', function (bool $tripFirst) {
+    [$setup, $lead] = ptSetup();
+    $unit = $lead->units()->sole();
+    $folio = app(CreateFolio::class)($lead, $unit);
+    $key = (string) Str::uuid();
+    $route = fn (string $name, array $more = []): string => route($name, ['property' => $setup['sepilok']->code, 'reservation' => $lead->id, ...$more]);
+    $send = fn (bool $trip): TestResponse => $this->actingAs($setup['manager'])->post(
+        $trip ? $route('reservations.trip.payments.store') : $route('reservations.folios.payments.store', ['folio' => $folio->id]),
+        ['payment_method_id' => $setup['sepilokCash']->id, 'purpose' => 'advance', 'amount' => '80.00', 'idempotency_key' => $key],
+    );
+
+    $send($tripFirst)->assertSessionHasNoErrors();
+    $before = Payment::query()->orderBy('id')->pluck('amount')->all();
+    $second = $send(! $tripFirst)->assertSessionHasNoErrors();
+
+    expect($before)->toBe($tripFirst ? ['10.00', '70.00'] : ['80.00'])
+        ->and(Payment::query()->orderBy('id')->pluck('amount')->all())->toBe($before);
+    $second->assertInertiaFlash('toast.type', 'warning');
+})->with(['whole trip first' => true, 'this stay first' => false]);
+
+test('a whole trip form sent again for a stay that took no share records nothing more', function () {
+    [$setup, $lead] = ptSetup();
+    $unit = $lead->units()->sole();
+    $key = (string) Str::uuid();
+    app(RecordPayment::class)($setup['manager'], $lead, null, $unit, new NewPaymentData(paymentMethodId: $setup['sepilokCash']->id, purpose: PaymentPurpose::Advance, amount: '200.00', reference: null, idempotencyKey: (string) Str::uuid()));
+    ptPay($setup, $lead, '100.00', $key);
+
+    app(RecordPayment::class)($setup['manager'], $lead, null, $unit, new NewPaymentData(paymentMethodId: $setup['sepilokCash']->id, purpose: PaymentPurpose::Advance, amount: '100.00', reference: null, idempotencyKey: $key));
+
+    expect(Payment::query()->orderBy('id')->pluck('amount')->all())->toBe(['200.00', '100.00']);
+});
