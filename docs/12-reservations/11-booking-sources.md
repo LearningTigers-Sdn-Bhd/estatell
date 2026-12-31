@@ -151,6 +151,8 @@ OTA rows come from the onboarding [OTA lists](../17-onboarding/02-wizard-steps.m
 
 `PUT …/{reservation}/booking-details` (`reservations.booking-details.update`, `reservations.manage`) runs `UpdateBookingDetails`. It saves the source, External reference, company, [sales person](12-sales-person.md) and [market segment](15-market-segments.md) together. When one field is refused, nothing is saved. A field that is not sent does not change.
 
+**Edit** beside the **Booking details** heading of the summary card opens the Sheet (`BookingDetailsSheet`), with `reservations.manage`. The page loads its lists and locks when it opens: `bookingDetailsOptions` (the sources and `BookingDetailLocks`), `companies`, `salesPeople` and `marketSegments`. A locked field is disabled and says why. Company / Travel agent is offered only when the booking has a company or can still get one.
+
 | Case                                                 | Rule                                                                                                                          |
 | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | Booking Engine booking                               | The source is locked, because the commission reads it                                                                         |

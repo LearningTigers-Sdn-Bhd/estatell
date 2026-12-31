@@ -8,6 +8,7 @@ type OptionProp =
     | 'folioDiscounts'
     | 'paymentOptions'
     | 'companies'
+    | 'bookingDetailsOptions'
     | 'salesPeople'
     | 'marketSegments'
     | 'boatDepartures'
@@ -50,6 +51,7 @@ export const KEEP_OPTIONS = [
     'folioDiscounts',
     'paymentOptions',
     'companies',
+    'bookingDetailsOptions',
     'salesPeople',
     'marketSegments',
     'boatDepartures',

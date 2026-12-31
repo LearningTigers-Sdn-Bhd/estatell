@@ -3,6 +3,8 @@ import {
     ArrowRight,
     BadgePercent,
     CalendarClock,
+    ClipboardList,
+    Pencil,
     BedDouble,
     Building2,
     CalendarPlus,
@@ -26,6 +28,7 @@ import { DateText } from '@/components/pms/date-text';
 import { MoneyText } from '@/components/pms/money-text';
 import { AgentBillBreakdown } from '@/components/pms/payments/agent-bill-breakdown';
 import { PaymentScheduleList } from '@/components/pms/payments/payment-schedule-list';
+import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import {
     Tooltip,
@@ -120,6 +123,7 @@ export function ReservationSummary({
     agentBill = null,
     proofsWaiting = 0,
     canViewCompany,
+    onEditDetails,
     currency,
 }: {
     reservation: Reservation;
@@ -129,6 +133,8 @@ export function ReservationSummary({
     /** Proofs the agent sent that staff have not checked; they are reviewed on the Folio tab. */
     proofsWaiting?: number;
     canViewCompany: boolean;
+    /** Opens Edit booking details; set for staff who may manage reservations. */
+    onEditDetails?: () => void;
     currency: App.Data.Property.CurrencyData | null;
 }) {
     const { booker } = reservation;
@@ -268,6 +274,23 @@ export function ReservationSummary({
                 </>
             )}
             <Separator />
+            <div className="flex min-h-7 items-center justify-between gap-2">
+                <h2 className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
+                    <ClipboardList aria-hidden className="size-4" />
+                    Booking details
+                </h2>
+                {onEditDetails && (
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        aria-label="Edit booking details"
+                        onClick={onEditDetails}
+                    >
+                        <Pencil data-icon="inline-start" />
+                        Edit
+                    </Button>
+                )}
+            </div>
             <dl className="flex flex-col gap-2">
                 <Row icon={BedDouble} label="Units">
                     <span className="tabular-nums">

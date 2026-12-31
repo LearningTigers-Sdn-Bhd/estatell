@@ -31,7 +31,7 @@
 - A refusal returns `credit_limit_exceeded` and writes nothing. The limit stops **new** debt (a booking, a company change, a check-in), never the billing of debt that already exists.
 - **Settle over the limit:** `FolioData.settleCreditWarning` carries "Acme Sdn Bhd is over its credit limit by MYR 100.00. The invoice is still issued." (from `CreditCheck`, additional 0) for the Settle confirmation, or null. No reason is asked and nothing is logged as an override.
 - `company.credit-override` lets a user pass the check. The action takes an `overrideReason`. Without a reason the check still refuses. With one, the action goes ahead and logs `credit.overridden` on the company, with the exposure, the limit, the amount and the reason.
-- The Change company Dialog and the booking form show the refusal. A user with the override permission sees the warning and a required reason field, then can continue.
+- The Edit booking details Sheet and the booking form show the refusal. A user with the override permission sees the warning and a required reason field, then can continue.
 - There is no payment hold. A company over its limit shows a warning badge on the companies list and the company page (**Over limit**, danger tone), and nothing else changes.
 
 Decisions made at build time (checklist item 21, credit exposure):

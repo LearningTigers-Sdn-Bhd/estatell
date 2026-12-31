@@ -243,7 +243,7 @@ test('changing the company over the limit comes back as a credit field error', f
     $company = Company::factory()->for($setup['property'])->create(['credit_limit' => '10.00']);
     $reservation = Reservation::factory()->create(['property_id' => $setup['property']->id]);
     ReservationUnit::factory()->for($reservation)->withNights()->create();
-    $url = route('reservations.company.update', ['property' => $setup['property']->code, 'reservation' => $reservation->id]);
+    $url = route('reservations.booking-details.update', ['property' => $setup['property']->code, 'reservation' => $reservation->id]);
     $this->actingAs($setup['user']);
 
     $this->put($url, ['company_id' => $company->id])->assertSessionHasErrors('credit_override_reason');

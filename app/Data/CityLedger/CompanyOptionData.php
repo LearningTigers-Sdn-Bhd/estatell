@@ -6,7 +6,7 @@ use App\Models\Company;
 use Spatie\LaravelData\Data;
 
 /**
- * A company to pick on the booking form or the Change company Dialog.
+ * A company to pick on the booking form or the Edit booking details Sheet.
  */
 class CompanyOptionData extends Data
 {

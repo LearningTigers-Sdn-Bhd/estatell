@@ -14,8 +14,10 @@ use App\Models\PropertySetting;
 use App\Models\Reservation;
 use App\Models\ReservationUnit;
 use App\Models\User;
+use App\Services\Reservations\BookingDetailLocks;
 use Database\Factories\BookingSourceFactory;
 use Illuminate\Support\Facades\Queue;
+use Inertia\Inertia;
 use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Activitylog\Models\Activity;
 
@@ -163,6 +165,10 @@ test('a channel manager booking keeps its source and reference, also after the p
         $setup['channelProperty']->update(['status' => ChannelPropertyStatus::NotSynced]);
     }
 
+    expect(app(BookingDetailLocks::class))
+        ->locksSource($reservation)->toBeTrue()
+        ->locksReference($reservation)->toBeTrue();
+
     $url = bookingDetailsUrl($setup['property'], $reservation);
 
     $this->actingAs($setup['user'])->put($url, ['booking_source_id' => BookingSourceFactory::directFor($setup['property']->id)->id])
@@ -264,4 +270,77 @@ test('the activity tab shows the old and new source and reference', function () 
         ->get(route('reservations.activity', ['property' => $setup['property']->code, 'reservation' => $setup['reservation']->id]))
         ->assertInertia(fn (Assert $page) => $page->where('activity.data', fn ($entries) => collect($entries)->pluck('text')
             ->intersect(['Booking source: Direct → Booking.com', 'External reference: None → BK-1'])->count() === 2));
+});
+
+/**
+ * The options the Edit booking details Sheet asks for when it opens.
+ *
+ * @param  array{user: User, property: Property, reservation: Reservation}  $setup
+ * @return array{sources: list<array{id: int, name: string}>, sourceLocked: bool, referenceLocked: bool}|null
+ */
+function bookingDetailsOptions(array $setup, ?User $as = null): ?array
+{
+    $url = route('reservations.show', ['property' => $setup['property']->code, 'reservation' => $setup['reservation']->id]);
+    test()->actingAs($as ?? $setup['user'])->get($url)->assertOk();
+
+    return test()->get(
+        $url,
+        ['X-Inertia' => 'true', 'X-Inertia-Partial-Component' => 'reservations/show', 'X-Inertia-Partial-Data' => 'bookingDetailsOptions', 'X-Inertia-Version' => Inertia::getVersion()],
+    )->assertOk()->json('props.bookingDetailsOptions');
+}
+
+test('the Sheet offers the active Direct, OTA and Company sources, and the page loads them only when asked', function () {
+    $setup = bookingDetailsSetup();
+    PropertySetting::factory()->for($setup['property'])->create();
+    BookingSource::factory()->inactive()->create(['property_id' => $setup['property']->id]);
+    BookingSourceFactory::systemFor($setup['property']->id, BookingSourceType::WalkIn);
+    BookingSourceFactory::systemFor($setup['property']->id, BookingSourceType::BookingEngine);
+
+    $options = bookingDetailsOptions($setup);
+
+    expect(array_column($options['sources'], 'id'))->toBe([$setup['direct']->id, $setup['ota']->id, $setup['companySource']->id])
+        ->and($options['sourceLocked'])->toBeFalse()
+        ->and($options['referenceLocked'])->toBeFalse();
+
+    $this->get(route('reservations.show', ['property' => $setup['property']->code, 'reservation' => $setup['reservation']->id]))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('reservation.bookingSourceId', $setup['direct']->id)
+            ->missing('bookingDetailsOptions'));
+});
+
+test('the Sheet keeps the booking\'s own source when it can no longer be picked', function () {
+    $setup = bookingDetailsSetup();
+    PropertySetting::factory()->for($setup['property'])->create();
+    $setup['direct']->update(['is_active' => false]);
+    $setup['direct']->delete();
+
+    expect(array_column(bookingDetailsOptions($setup)['sources'], 'id'))->toContain($setup['direct']->id);
+});
+
+test('the Sheet leaves out the Company source when the booking cannot get a company', function (string $case) {
+    $setup = bookingDetailsSetup();
+    PropertySetting::factory()->for($setup['property'])->create();
+    $user = $setup['user'];
+
+    if ($case === 'closed') {
+        $setup['reservation']->forceFill(['status' => ReservationStatus::Completed])->save();
+    } else {
+        $user = User::factory()->for($setup['property'])->withPermissions(['reservations.view', 'reservations.manage'])->create();
+    }
+
+    expect(array_column(bookingDetailsOptions($setup, $user)['sources'], 'id'))->toBe([$setup['direct']->id, $setup['ota']->id]);
+})->with(['a closed booking with none' => 'closed', 'staff without company.view' => 'no-permission']);
+
+test('the Sheet locks the source of a Booking Engine booking, and Finance gets no options', function () {
+    $setup = bookingDetailsSetup();
+    PropertySetting::factory()->for($setup['property'])->create();
+    $engine = BookingSourceFactory::systemFor($setup['property']->id, BookingSourceType::BookingEngine);
+    $setup['reservation']->forceFill(['booking_source_id' => $engine->id])->save();
+    $finance = User::factory()->for($setup['property'])->withRole(DefaultRoleEnum::Finance)->create();
+
+    expect(bookingDetailsOptions($setup))
+        ->sourceLocked->toBeTrue()
+        ->referenceLocked->toBeFalse()
+        ->and(array_column(bookingDetailsOptions($setup)['sources'], 'id'))->toContain($engine->id)
+        ->and(bookingDetailsOptions($setup, $finance))->toBeNull();
 });

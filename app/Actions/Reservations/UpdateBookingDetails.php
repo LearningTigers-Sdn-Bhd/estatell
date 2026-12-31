@@ -7,7 +7,7 @@ use App\Enums\ReservationStatus;
 use App\Models\BookingSource;
 use App\Models\Reservation;
 use App\Models\User;
-use App\Services\Channels\ChannelBookingLink;
+use App\Services\Reservations\BookingDetailLocks;
 use Illuminate\Support\Facades\DB;
 
 class UpdateBookingDetails
@@ -16,7 +16,7 @@ class UpdateBookingDetails
         private UpdateReservationCompany $updateCompany,
         private UpdateReservationSalesPerson $updateSalesPerson,
         private UpdateReservationMarketSegment $updateMarketSegment,
-        private ChannelBookingLink $channelBookingLink,
+        private BookingDetailLocks $locks,
     ) {}
 
     /**
@@ -101,7 +101,7 @@ class UpdateBookingDetails
             return;
         }
 
-        if ($locked->bookingSource->type->isBookingEngine() || $this->channelBookingLink->cameFromChannel($locked)) {
+        if ($this->locks->locksSource($locked)) {
             $this->refuse(ReservationResult::REFUSAL_BOOKING_SOURCE_LOCKED);
         }
 
@@ -136,7 +136,7 @@ class UpdateBookingDetails
             return;
         }
 
-        if ($this->channelBookingLink->cameFromChannel($locked)) {
+        if ($this->locks->locksReference($locked)) {
             $this->refuse(ReservationResult::REFUSAL_EXTERNAL_REFERENCE_LOCKED);
         }
 
