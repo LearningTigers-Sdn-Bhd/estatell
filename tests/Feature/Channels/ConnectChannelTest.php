@@ -59,13 +59,16 @@ test('connecting an OTA tests the settings, creates a disabled channel at Channe
     expect($activity->subject_id)->toBe($property->id)->and($activity->properties['connection_id'])->toBe($connection->id);
 });
 
-test('the property email is sent only while booking emails are on', function () {
+test('booking emails from the Channel Manager stay off, even when the input turns them on', function () {
     $property = connectReadyProperty();
     fakeChannexConnect();
 
     connectChannel($property, bookingChannel(), ['hotel_id' => '5868189', 'send_email_notifications' => true, 'email' => 'reservations@seripagi.my']);
 
-    expect(ChannelConnection::query()->firstOrFail()->settings)->toEqual(['hotel_id' => '5868189', 'send_email_notifications' => true, 'email' => 'reservations@seripagi.my']);
+    $off = ['hotel_id' => '5868189', 'send_email_notifications' => false];
+    expect(ChannelConnection::query()->firstOrFail()->settings)->toEqual($off)
+        ->and(channexBodies('POST', '/channels/test_connection')[0]['settings'])->toBe($off)
+        ->and(channexBodies('POST', '/channels')[1]['channel']['settings'])->toBe($off);
 });
 
 test('a refused test connection saves nothing and creates nothing at Channex', function () {
@@ -126,7 +129,7 @@ test('an OTA with no Channex adapter or no hotel ID is refused before the OTA is
     expect(channexBodies('POST', '/channels/test_connection'))->toBe([]);
 });
 
-test('the Connect page draws the adapter fields and starts the hotel ID from the OTA lists row', function () {
+test('the Connect page draws the adapter fields without booking emails and starts the hotel ID from the OTA lists row', function () {
     $property = connectReadyProperty();
     $ota = bookingChannel();
     fakeChannexConnect();
@@ -141,11 +144,7 @@ test('the Connect page draws the adapter fields and starts the hotel ID from the
             ->where('connect.fields.0.name', 'hotel_id')
             ->where('connect.fields.0.required', true)
             ->where('connect.fields.0.placeholder', 'e.g. 5868189')
-            ->where('connect.fields.1.name', 'send_email_notifications')
-            ->where('connect.fields.2.name', 'email')
-            ->where('connect.fields.2.hiddenWhenField', 'send_email_notifications')
-            ->where('connect.fields.2.hiddenWhenValue', false)
-            ->has('connect.fields', 3)
+            ->has('connect.fields', 1)
             ->where('connect.values.hotel_id', '5868180')
             ->where('connect.otaList.propertyCode', '5868180'));
 });

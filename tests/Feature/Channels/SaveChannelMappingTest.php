@@ -72,6 +72,16 @@ test('saving a mapping sends the OTA codes as the OTA gave them and keeps the li
     expect(Activity::query()->where('event', 'channel.mapped')->sole()->subject_id)->toBe($property->id);
 });
 
+test('saving a mapping turns off booking emails a connection had on', function () {
+    ['connection' => $connection, 'mapping' => $mapping] = mapReadySetup();
+    $connection->update(['settings' => ['hotel_id' => '5868189', 'send_email_notifications' => true, 'email' => 'reservations@seripagi.my']]);
+    fakeChannexMapping();
+
+    saveMapping($connection, [line($mapping, 3, '586818903|16385046', true)]);
+
+    expect(channexBodies('PUT', '/channels/channel-1')[0]['channel']['settings'])->toBe(['hotel_id' => '5868189', 'send_email_notifications' => false]);
+});
+
 test('each OTA rate gets exactly one primary line: the flagged one, else the highest occupancy', function () {
     ['connection' => $connection, 'mapping' => $mapping] = mapReadySetup();
     fakeChannexMapping();
