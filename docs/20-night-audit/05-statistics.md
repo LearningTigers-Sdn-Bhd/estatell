@@ -61,7 +61,7 @@ The recipients are the active staff of the property (not admins, not deactivated
 
 - The occupancy, ADR and RevPAR and the front desk counts, from `daily_statistics`.
 - Revenue by code, from `daily_revenue`.
-- Payments by method: the completed folio payments whose folio line was posted on the business date, and the city ledger payments (`ar_payments`) received on the business date that are not voided (the rule of the Payments report), added together by method name, plus one total for refunds. Each method also has a count, which the packet prints.
+- Payments by method: the completed folio payments whose folio line was posted on the business date, and the city ledger payments (`ar_payments`) received on the business date that are not voided (the rule of the Payments report, with only this property's part of a payment for an [agent trip](../15-city-ledger/03-ar-payments.md#agent-trips)), added together by method name, plus one total for refunds. Each method also has a count, which the packet prints.
 - The meals to prepare, live from `MealCounts` (`app/Services/Meals/`, through `MealEntitlementResolver`), not stored in the snapshot. "Today" is the date that opens after the audit: the units that are Confirmed, CheckedIn or CheckedOut and have that date inside their stay (an early check-out has already moved the departure date), with their adults and children. The section is left out when no plan has a meal inclusion.
 - The open exceptions of the audit with the reason in plain words, and a link to the night audit sheet. `forAudit($audit, allExceptions: true)` returns every exception, open and resolved, for the packet. The message never uses it.
 
