@@ -68,7 +68,7 @@ class PolicyFeeQuotes
      */
     private function parts(ReservationUnit $unit, Money $fee): array
     {
-        $plan = $unit->ratePlan()->with(['parent', 'inclusions'])->first();
+        $plan = $unit->loadMissing(['ratePlan.parent', 'ratePlan.inclusions'])->ratePlan;
 
         if ($plan === null || ! ($plan->parent ?? $plan)->split_policy_fees) {
             return [];

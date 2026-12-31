@@ -726,7 +726,7 @@ class ReservationController extends Controller
                 ? UnitTaxWaiverFormData::forReservation($reservation, Tax::query()->where('property_id', $property->id)->waivable()->orderBy('id')->get())
                 : null),
             'canUpdatePriceParts' => $user->can(PermissionEnum::ReservationsChangePrice->value)
-                && ($overview['models']->contains(fn (ReservationUnit $unit): bool => $unit->ratePlan?->fixed_nights !== null) || Feature::for($property)->active(Facilities::class))
+                && ($overview['models']->loadMissing('ratePlan')->contains(fn (ReservationUnit $unit): bool => $unit->ratePlan?->fixed_nights !== null) || Feature::for($property)->active(Facilities::class))
                 && app(PricePartsUpdatePlan::class)->isOffered($reservation),
             'canOverrideRestrictions' => $user->can(PermissionEnum::RatesOverrideRestrictions->value),
             'billingModes' => BillingMode::options(),

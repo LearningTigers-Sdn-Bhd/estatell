@@ -687,7 +687,8 @@ class UnitActionPreview
             return CancelAllPreviewData::refused($this->refusals->message(UnitStayResult::REFUSAL_POLICY_NOT_FOUND));
         }
 
-        $units = $reservation->units()->with(['roomType', 'guests.guest', 'dayUse', 'reservation.booker'])->withCount(['addOns as unposted_add_ons_count' => fn ($query) => $query->whereNull('folio_line_id')])->orderBy('id')->get();
+        $units = $reservation->units()->with(['roomType', 'guests.guest', 'dayUse', 'reservation.booker', 'ratePlan.parent', 'ratePlan.inclusions'])->withCount(['addOns as unposted_add_ons_count' => fn ($query) => $query->whereNull('folio_line_id')])->orderBy('id')->get()
+            ->each(fn (ReservationUnit $unit) => $unit->setRelation('property', $property));
         $stayLabel = app(StayLabel::class);
         $rows = [];
 
