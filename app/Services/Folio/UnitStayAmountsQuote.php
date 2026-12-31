@@ -42,7 +42,7 @@ class UnitStayAmountsQuote
             ->where('system_key', $isDayUse ? SystemTransactionCode::DayUseRevenue->value : SystemTransactionCode::RoomRevenue->value)
             ->first();
         $propertyTaxes = $this->nightChargeQuote->propertyTaxes($property);
-        $nationality = $this->unitNationality->for($unit);
+        $nationality = $this->unitNationality->forUnits($unit->newCollection([$unit]))[$unit->id];
         $taxes = $this->unknownNationalityTaxes->known($propertyTaxes, $nationality);
         $percentTaxes = $taxes->filter(fn (Tax $tax): bool => $tax->enabled && $tax->rate_type === TaxRateType::Percent);
 

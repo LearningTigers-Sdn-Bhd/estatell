@@ -11,6 +11,7 @@ use App\Models\ReservationUnit;
 use App\Models\ReservationUnitChild;
 use App\Models\UnitNight;
 use App\Models\UnitTransportLeg;
+use App\Services\Folio\UnitStayAmounts;
 use App\Services\Reservations\StayLabel;
 use Brick\Math\BigDecimal;
 use Spatie\LaravelData\Data;
@@ -26,7 +27,8 @@ use Spatie\LaravelData\Data;
  * with `priceOverrideReason` when one was given. `canChangeGuests` shows Change on the Guests row.
  * `taxWaivers` lists the taxes the unit is not charged, and `taxWaiverForm` feeds the Taxes paid elsewhere Dialog (null
  * when the user may not waive taxes). `notes` and `remarks` are the unit's own, apart from the booking's, and
- * `canEditRemarks` shows Edit on them.
+ * `canEditRemarks` shows Edit on them. `taxAmounts` turns the Amount column into one without and one with percentage
+ * taxes. It is null when no such tax applies, and when the caller sends no `$stayAmounts` (only the Units tab does).
  */
 class ReservationUnitData extends Data
 {
@@ -76,13 +78,14 @@ class ReservationUnitData extends Data
         public ?string $notes = null,
         public array $remarks = [],
         public bool $canEditRemarks = false,
+        public ?UnitTaxAmountsData $taxAmounts = null,
     ) {}
 
     /**
      * @param  list<UnitActionData>  $actions
      * @param  list<int>  $chargedNightIds
      */
-    public static function fromModel(ReservationUnit $unit, bool $canViewGuest, ?string $overrideReason, ?string $overrideBy, array $actions = [], bool $canChangePrice = false, array $chargedNightIds = [], bool $canSetBoatIn = false, bool $canSetBoatOut = false, bool $hasPriceOverride = false, bool $canChangeGuests = false, ?UnitTaxWaiverFormData $taxWaiverForm = null, bool $canEditRemarks = false): self
+    public static function fromModel(ReservationUnit $unit, bool $canViewGuest, ?string $overrideReason, ?string $overrideBy, array $actions = [], bool $canChangePrice = false, array $chargedNightIds = [], bool $canSetBoatIn = false, bool $canSetBoatOut = false, bool $hasPriceOverride = false, bool $canChangeGuests = false, ?UnitTaxWaiverFormData $taxWaiverForm = null, bool $canEditRemarks = false, ?UnitStayAmounts $stayAmounts = null): self
     {
         $isDayUse = $unit->stay_type === StayType::DayUse;
         $trips = $unit->relationLoaded('boatTrips') ? $unit->boatTrips : collect();
@@ -92,6 +95,7 @@ class ReservationUnitData extends Data
             ? collect([$dayUse?->room?->number])
             : $nights->map(fn (UnitNight $night): ?string => $night->room->number ?? $night->bed?->label);
         $primary = $unit->guests->firstWhere('is_primary', true)?->guest;
+        $taxAmounts = UnitTaxAmountsData::fromAmounts($stayAmounts);
 
         return new self(
             id: $unit->id,
@@ -113,7 +117,7 @@ class ReservationUnitData extends Data
             primaryGuest: $primary?->full_name,
             primaryGuestId: $canViewGuest ? $primary?->id : null,
             total: $nights->reduce(fn (BigDecimal $sum, UnitNight $night): BigDecimal => $sum->plus($night->amount), BigDecimal::of($dayUse->amount ?? '0'))->toScale(2)->__toString(),
-            nights: array_values($nights->map(fn (UnitNight $night): ReservationNightData => ReservationNightData::fromModel($night, in_array($night->id, $chargedNightIds, true)))->all()),
+            nights: array_values($nights->map(fn (UnitNight $night): ReservationNightData => ReservationNightData::fromModel($night, in_array($night->id, $chargedNightIds, true), $taxAmounts === null ? null : ($stayAmounts->nights[$night->id] ?? null)))->all()),
             priceOverrideReason: $overrideReason,
             priceOverrideBy: $overrideBy,
             actions: $actions,
@@ -131,6 +135,7 @@ class ReservationUnitData extends Data
             notes: $unit->notes,
             remarks: ReservationRemarkData::inOrder($unit->loadMissing('remarks')->remarks),
             canEditRemarks: $canEditRemarks,
+            taxAmounts: $taxAmounts,
         );
     }
 

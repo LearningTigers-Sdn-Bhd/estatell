@@ -24,6 +24,7 @@ use App\Services\Folio\UnitStayAmounts;
 use App\Services\Folio\UnitStayAmountsQuote;
 use App\Services\NightAudit\CurrentBusinessDate;
 use Illuminate\Support\Facades\DB;
+use Inertia\Testing\AssertableInertia as Assert;
 
 function unitStayAmounts(array $setup): UnitStayAmounts
 {
@@ -194,4 +195,28 @@ test('more nights run no more queries', function () {
     wtPostNight($setup, '2026-10-13');
 
     expect($count())->toBe($before);
+});
+
+test('the units tab sends the amounts with the headings of the tax', function () {
+    $setup = wtSetup();
+
+    $this->actingAs($setup['user'])
+        ->get(route('reservations.show', ['property' => $setup['property']->code, 'reservation' => $setup['reservation']->id]))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('unit.taxAmounts', ['excludingLabel' => 'Excl. SST', 'includingLabel' => 'Incl. SST', 'excluding' => '200.00', 'including' => '216.00'])
+            ->where('unit.nights.0.excluding', '100.00')
+            ->where('unit.nights.0.including', '108.00')
+            ->where('unit.total', '200.00'));
+});
+
+test('the units tab keeps one amount without a percentage tax', function () {
+    $setup = wtSetup();
+    $setup['sst']->update(['enabled' => false]);
+
+    $this->actingAs($setup['user'])
+        ->get(route('reservations.show', ['property' => $setup['property']->code, 'reservation' => $setup['reservation']->id]))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('unit.taxAmounts', null)
+            ->where('unit.nights.0.excluding', null)
+            ->where('unit.nights.0.amount', '100.00'));
 });

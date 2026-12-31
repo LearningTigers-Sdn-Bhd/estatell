@@ -86,6 +86,7 @@ use App\Services\Folio\ManualFolioPage;
 use App\Services\Folio\ManualLineMenu;
 use App\Services\Folio\OldFolioPage;
 use App\Services\Folio\RoutingRuleList;
+use App\Services\Folio\UnitStayAmountsQuote;
 use App\Services\FrontDesk\GroupCheckOutPreview;
 use App\Services\Guests\CountryOptions;
 use App\Services\Keyport\UnitKeyCards;
@@ -234,7 +235,7 @@ class ReservationController extends Controller
                 return ['unit' => null];
             }
 
-            $data = $this->unitData($request->user(), $property, $reservation, $selected, $activityLog, $actionMenu);
+            $data = $this->unitData($request->user(), $property, $reservation, $selected, $activityLog, $actionMenu, withTaxAmounts: true);
             $live = $unitModels->filter(fn (ReservationUnit $unit): bool => $unit->status->holdsInventory());
             $single = $live->count() === 1 ? $live->first() : null;
 
@@ -492,11 +493,13 @@ class ReservationController extends Controller
     }
 
     /**
-     * The unit as the Units tab shows it, with the actions its status and the user's permissions allow.
+     * The unit as the Units tab shows it, with the actions its status and the user's permissions allow. Only the open
+     * unit panel shows the amounts with tax, so the other callers skip that work.
      */
-    private function unitData(User $user, Property $property, Reservation $reservation, ReservationUnit $unit, ReservationActivityLog $activityLog, UnitActionMenu $actionMenu): ReservationUnitData
+    private function unitData(User $user, Property $property, Reservation $reservation, ReservationUnit $unit, ReservationActivityLog $activityLog, UnitActionMenu $actionMenu, bool $withTaxAmounts = false): ReservationUnitData
     {
         $unit->load(['ratePlan', 'childAges', 'guests.guest', 'nights' => fn ($nights) => $nights->orderBy('date'), 'nights.room', 'nights.bed', 'nights.ratePlan']);
+        $unit->setRelation('reservation', $reservation);
         $boatsOn = Transportation::allows($property, TransportMode::Boat);
 
         if ($boatsOn) {
@@ -537,6 +540,7 @@ class ReservationController extends Controller
                 && $unit->roomType->sell_unit === SellUnit::Room,
             taxWaiverForm: $this->taxWaiverForm($user, $reservation, $unit),
             canEditRemarks: $user->can(PermissionEnum::ReservationsManage->value),
+            stayAmounts: $withTaxAmounts ? app(UnitStayAmountsQuote::class)->for($property, $unit) : null,
         );
     }
 
