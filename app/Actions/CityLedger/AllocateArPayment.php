@@ -6,11 +6,13 @@ use App\Actions\Accounting\QueueCompanyBillingSync;
 use App\Enums\ArInvoiceStatus;
 use App\Enums\ArInvoiceType;
 use App\Models\ArAllocation;
+use App\Models\ArAllocationShare;
 use App\Models\ArInvoice;
 use App\Models\ArPayment;
 use App\Models\User;
 use App\Services\CityLedger\ArInvoiceBalance;
 use App\Services\CityLedger\ArPaymentBalance;
+use App\Services\Packages\TripInvoiceShares;
 use Brick\Math\BigDecimal;
 use Illuminate\Support\Facades\DB;
 
@@ -20,13 +22,15 @@ class AllocateArPayment
         private ArInvoiceBalance $arInvoiceBalance,
         private ArPaymentBalance $arPaymentBalance,
         private SyncArInvoiceStatus $syncArInvoiceStatus,
+        private TripInvoiceShares $tripInvoiceShares,
     ) {}
 
     /**
      * Match part of a payment to invoices of its company, by invoice id and amount. All lines are saved or none. The
      * payment row is locked first, then the invoices in id order, and every check runs before the first write, so a
-     * refusal writes and logs nothing. An invoice that reaches a balance of 0 becomes Settled. Permissions are
-     * checked by the route. See docs/15-city-ledger/03-ar-payments.md.
+     * refusal writes and logs nothing. An invoice that reaches a balance of 0 becomes Settled. An allocation to
+     * the invoice of an agent trip also saves the share of each property (`TripInvoiceShares`). Permissions are checked by
+     * the route. See docs/15-city-ledger/03-ar-payments.md.
      *
      * @param  array<int, string>  $amounts  Amount by AR invoice id
      */
@@ -76,6 +80,7 @@ class AllocateArPayment
             $allocations = [];
 
             foreach ($amounts as $invoiceId => $amount) {
+                $shares = $this->tripInvoiceShares->forAllocation($invoices->get($invoiceId), (string) $amount);
                 $allocation = new ArAllocation([
                     'ar_payment_id' => $locked->id,
                     'ar_invoice_id' => $invoiceId,
@@ -83,6 +88,11 @@ class AllocateArPayment
                     'created_by' => $actor->id,
                 ]);
                 $allocation->save();
+                $allocation->setRelation('shares', $allocation->shares()->createMany(array_map(
+                    fn (int $propertyId, string $share): array => ['property_id' => $propertyId, 'amount' => $share],
+                    array_keys($shares),
+                    $shares,
+                )));
                 $allocations[] = $allocation;
 
                 ($this->syncArInvoiceStatus)($invoices->get($invoiceId));
@@ -98,7 +108,11 @@ class AllocateArPayment
                     'property_id' => $locked->property_id,
                     'ar_payment_id' => $locked->id,
                     'receipt_number' => $locked->receipt_number,
-                    'allocations' => collect($allocations)->map(fn (ArAllocation $one): array => ['ar_invoice_id' => $one->ar_invoice_id, 'amount' => $one->amount])->all(),
+                    'allocations' => collect($allocations)->map(fn (ArAllocation $one): array => [
+                        'ar_invoice_id' => $one->ar_invoice_id,
+                        'amount' => $one->amount,
+                        ...($one->shares->isEmpty() ? [] : ['shares' => $one->shares->map(fn (ArAllocationShare $share): array => ['property_id' => $share->property_id, 'amount' => $share->amount])->all()]),
+                    ])->all(),
                 ])
                 ->log('AR payment allocated');
 

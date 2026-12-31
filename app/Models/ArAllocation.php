@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * Part of an AR payment matched to an invoice. Never edited: a mistake is reversed, which sets `reversed_at`,
@@ -53,6 +54,16 @@ class ArAllocation extends Model
     public function invoice(): BelongsTo
     {
         return $this->belongsTo(ArInvoice::class, 'ar_invoice_id');
+    }
+
+    /**
+     * The part of each property, only when the invoice bills an agent trip over several properties.
+     *
+     * @return HasMany<ArAllocationShare, $this>
+     */
+    public function shares(): HasMany
+    {
+        return $this->hasMany(ArAllocationShare::class);
     }
 
     /**
