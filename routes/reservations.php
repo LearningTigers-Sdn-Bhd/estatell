@@ -8,6 +8,7 @@ use App\Http\Controllers\Reservations\PackageBookingController;
 use App\Http\Controllers\Reservations\ReservationAddOnController;
 use App\Http\Controllers\Reservations\ReservationBookerController;
 use App\Http\Controllers\Reservations\ReservationBookingController;
+use App\Http\Controllers\Reservations\ReservationBookingDetailsController;
 use App\Http\Controllers\Reservations\ReservationCityLedgerController;
 use App\Http\Controllers\Reservations\ReservationCompanyController;
 use App\Http\Controllers\Reservations\ReservationController;
@@ -237,6 +238,7 @@ Route::prefix('reservations')->name('reservations.')->scopeBindings()->group(fun
 
     Route::middleware('can:'.PermissionEnum::ReservationsManage->value)->prefix('{reservation}')->group(function () {
         Route::put('group', [ReservationGroupController::class, 'update'])->name('group.update');
+        Route::put('booking-details', [ReservationBookingDetailsController::class, 'update'])->name('booking-details.update');
         Route::put('sales-person', [ReservationSalesPersonController::class, 'update'])->name('sales-person.update');
         Route::put('market-segment', [ReservationMarketSegmentController::class, 'update'])->name('market-segment.update');
         Route::put('remarks', [ReservationRemarksController::class, 'update'])->name('remarks.update');

@@ -147,6 +147,23 @@ OTA rows come from the onboarding [OTA lists](../17-onboarding/02-wizard-steps.m
 - Each row has a ⋯ menu with **Edit** and **Delete** (not on system rows). Delete opens an AlertDialog; the edit Dialog has no Delete.
 - Names are unique within a property, ignoring case.
 
+## Change the details of a booking
+
+`PUT …/{reservation}/booking-details` (`reservations.booking-details.update`, `reservations.manage`) runs `UpdateBookingDetails`. It saves the source, External reference, company, [sales person](12-sales-person.md) and [market segment](15-market-segments.md) together. When one field is refused, nothing is saved. A field that is not sent does not change.
+
+| Case                                                 | Rule                                                                                                                          |
+| ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Booking Engine booking                               | The source is locked, because the commission reads it                                                                         |
+| Channel manager booking                              | The source and External reference are locked, also after the property leaves the channel manager                              |
+| New source                                           | An active Direct, OTA or Company / Travel agent source. A walk-in can change to one of them, but no booking becomes a Walk-in |
+| Company / Travel agent source                        | Needs a company. Leaving this source keeps the company                                                                        |
+| Closed (Cancelled or Completed)                      | The company is locked. The other fields can change                                                                            |
+| Company change                                       | The rules of `UpdateReservationCompany`, with the credit limit reason                                                         |
+| Staff without `company.view`                         | Cannot change the company or pick the Company / Travel agent source                                                           |
+| [Trip](../09-packages/04-cross-property-packages.md) | Only this lodge's reservation changes, because each lodge has its own sources                                                 |
+
+The Activity logs tab shows the old and new source and reference (`reservation.booking_source_updated`, `reservation.external_reference_updated`). Reports use the new source for past dates too. An issued owner statement is a saved copy, so it does not change.
+
 ## Settings page
 
 `GET /p/{code}/settings/booking-sources` (`settings.booking-sources.index`), needs `settings.manage`. It follows the [Charge items](../06-catalogues/02-charge-items.md#pages) list.
