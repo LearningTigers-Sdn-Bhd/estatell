@@ -1,12 +1,18 @@
 <?php
 
+use App\Actions\CityLedger\RecordArPayment;
 use App\Actions\Packages\SettleTripResult;
 use App\Actions\Packages\SettleTripToCityLedger;
+use App\Data\CityLedger\NewArPaymentData;
+use App\Enums\PaymentMethodType;
 use App\Enums\SystemTransactionCode;
 use App\Enums\UnitStatus;
+use App\Models\ArInvoice;
+use App\Models\ArPayment;
 use App\Models\Company;
 use App\Models\Folio;
 use App\Models\FolioLine;
+use App\Models\PaymentMethod;
 use App\Models\ReservationUnit;
 use App\Models\TransactionCode;
 
@@ -46,4 +52,40 @@ function stSetup(string $leadOwes = '300.00', string $otherOwes = '500.00'): arr
 function stSettle(array $setup, Folio $folio): SettleTripResult
 {
     return app(SettleTripToCityLedger::class)($setup['manager'], $setup['sepilok'], $folio->reservation);
+}
+
+/**
+ * @param  array{0: array<string, mixed>, 1: Folio, 2: Folio, 3: Company}  $made  From `stSetup()`
+ * @return array{setup: array<string, mixed>, agent: Company, invoice: ArInvoice, method: PaymentMethod}
+ */
+function shareSettle(array $made): array
+{
+    [$setup, $lead, , $agent] = $made;
+    stSettle($setup, $lead);
+    $invoice = ArInvoice::query()->sole();
+    $method = PaymentMethod::factory()->create(['property_id' => $setup['sepilok']->id, 'type' => PaymentMethodType::BankTransfer, 'requires_reference' => false]);
+
+    return compact('setup', 'agent', 'invoice', 'method');
+}
+
+/**
+ * A settled agent trip on one AR invoice from Sepilok, by default 300.00 for Sepilok and 500.00 for Kinabatangan.
+ *
+ * @return array{setup: array<string, mixed>, agent: Company, invoice: ArInvoice, method: PaymentMethod}
+ */
+function shareSetup(string $sepilok = '300.00', string $kinabatangan = '500.00'): array
+{
+    return shareSettle(stSetup($sepilok, $kinabatangan));
+}
+
+/**
+ * @param  array<string, mixed>  $trip
+ */
+function sharePay(array $trip, string $amount, bool $allocate = true): ArPayment
+{
+    return app(RecordArPayment::class)($trip['setup']['manager'], $trip['agent'], new NewArPaymentData(
+        paymentMethodId: $trip['method']->id,
+        amount: $amount,
+        idempotencyKey: fake()->uuid(),
+    ), $allocate)->payment;
 }

@@ -9,10 +9,10 @@ use App\Data\Reports\ReportTotals;
 use App\Enums\PaymentDateBasis;
 use App\Enums\PaymentMethodType;
 use App\Enums\ReportGroup;
-use App\Models\ArPayment;
 use App\Models\Payment;
 use App\Models\Property;
 use App\Models\User;
+use App\Services\CityLedger\ArPaymentsAtProperty;
 use App\Services\Reservations\ReservationRoomBox;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
@@ -25,6 +25,7 @@ use Illuminate\Database\Eloquent\Builder;
  * Completed payments count in the totals and in the summaries (by method or by staff, with In, Out and Net): Pending,
  * Failed and Voided rows add nothing. The `staff` filter keeps one receiver, and `refundsOnly` keeps only the refunds
  * (and so no city ledger rows). Payments of the Old system method (and their refunds) are left out of the rows, the totals, the staff list and both summaries.
+ * A city ledger payment shared between the lodges of an agent trip shows at each lodge with its own part.
  * See docs/22-reports/01-core-reports.md.
  */
 class PaymentsReport implements HasBreakdown, HasTotals, Report
@@ -32,6 +33,7 @@ class PaymentsReport implements HasBreakdown, HasTotals, Report
     public function __construct(
         private ReservationRoomBox $roomBox,
         private ReportSearch $search,
+        private ArPaymentsAtProperty $arPaymentsAtProperty,
     ) {}
 
     /**
@@ -69,18 +71,16 @@ class PaymentsReport implements HasBreakdown, HasTotals, Report
         }
 
         if (! $filters->refundsOnly && ($arIds === null || $arIds !== [])) {
-            $arPayments = ArPayment::query()
-                ->where('property_id', $property->id)
+            $arPayments = $this->arPaymentsAtProperty->get($property, fn (Builder $query) => $query
                 ->whereBetween('received_on', [$filters->from, $filters->to])
                 ->when($arIds !== null, fn (Builder $query) => $query->whereIn('id', $arIds))
                 ->when($filters->staff !== null, fn (Builder $query) => $query->where('received_by', $filters->staff))
                 ->with(['company', 'paymentMethod', 'receiver'])
                 ->orderBy('received_on')
-                ->orderBy('id')
-                ->get();
+                ->orderBy('id'));
 
             foreach ($arPayments as $arPayment) {
-                $rows[] = PaymentRow::fromArPayment($arPayment);
+                $rows[] = PaymentRow::fromArPayment($arPayment['payment'], $arPayment['amount']);
             }
         }
 
@@ -107,8 +107,7 @@ class PaymentsReport implements HasBreakdown, HasTotals, Report
             ->whereBetween($filters->dateBasis->column(), [$filters->from, $filters->to])
             ->select('payments.received_by');
 
-        $cityLedger = ArPayment::query()
-            ->where('property_id', $property->id)
+        $cityLedger = $this->arPaymentsAtProperty->query($property)
             ->whereBetween('received_on', [$filters->from, $filters->to])
             ->select('received_by');
 

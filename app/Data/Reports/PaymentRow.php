@@ -148,7 +148,10 @@ class PaymentRow extends Data implements ReportRow, SearchableReportRow
         );
     }
 
-    public static function fromArPayment(ArPayment $payment): self
+    /**
+     * @param  string  $amount  The property's own part, the whole payment unless an agent trip shares it.
+     */
+    public static function fromArPayment(ArPayment $payment, string $amount): self
     {
         return new self(
             key: "ar:{$payment->id}",
@@ -158,7 +161,7 @@ class PaymentRow extends Data implements ReportRow, SearchableReportRow
             method: $payment->paymentMethod->name,
             status: BadgeData::fromPaymentReportStatus($payment->voided_at === null ? PaymentReportStatus::Completed : PaymentReportStatus::Voided),
             staff: $payment->receiver->name,
-            amount: $payment->amount,
+            amount: $amount,
             reference: $payment->reference,
             staff_id: $payment->received_by,
             received_on: $payment->received_on->toDateString(),

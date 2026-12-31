@@ -3,58 +3,17 @@
 use App\Actions\CityLedger\AcceptCompanyPaymentSlip;
 use App\Actions\CityLedger\AllocateArPayment;
 use App\Actions\CityLedger\IssueCreditNote;
-use App\Actions\CityLedger\RecordArPayment;
 use App\Actions\CityLedger\ReverseAllocation;
-use App\Data\CityLedger\NewArPaymentData;
 use App\Enums\ArInvoiceStatus;
-use App\Enums\PaymentMethodType;
 use App\Enums\PaymentProofStatus;
 use App\Models\ArAllocation;
 use App\Models\ArAllocationShare;
 use App\Models\ArInvoice;
 use App\Models\ArPayment;
-use App\Models\Company;
-use App\Models\PaymentMethod;
 use App\Models\PaymentProof;
 use Spatie\Activitylog\Models\Activity;
 
 require_once __DIR__.'/../Support/AgentTripSetup.php';
-
-/**
- * @param  array{0: array<string, mixed>, 1: Folio, 2: Folio, 3: Company}  $made  From `stSetup()`
- * @return array{setup: array<string, mixed>, agent: Company, invoice: ArInvoice, method: PaymentMethod}
- */
-function shareSettle(array $made): array
-{
-    [$setup, $lead, , $agent] = $made;
-    stSettle($setup, $lead);
-    $invoice = ArInvoice::query()->sole();
-    $method = PaymentMethod::factory()->create(['property_id' => $setup['sepilok']->id, 'type' => PaymentMethodType::BankTransfer, 'requires_reference' => false]);
-
-    return compact('setup', 'agent', 'invoice', 'method');
-}
-
-/**
- * A settled agent trip on one AR invoice from Sepilok, by default 300.00 for Sepilok and 500.00 for Kinabatangan.
- *
- * @return array{setup: array<string, mixed>, agent: Company, invoice: ArInvoice, method: PaymentMethod}
- */
-function shareSetup(string $sepilok = '300.00', string $kinabatangan = '500.00'): array
-{
-    return shareSettle(stSetup($sepilok, $kinabatangan));
-}
-
-/**
- * @param  array<string, mixed>  $trip
- */
-function sharePay(array $trip, string $amount, bool $allocate = true): ArPayment
-{
-    return app(RecordArPayment::class)($trip['setup']['manager'], $trip['agent'], new NewArPaymentData(
-        paymentMethodId: $trip['method']->id,
-        amount: $amount,
-        idempotencyKey: fake()->uuid(),
-    ), $allocate)->payment;
-}
 
 /**
  * The shares of a payment's allocations as [Sepilok, Kinabatangan], null where a lodge has no share.
