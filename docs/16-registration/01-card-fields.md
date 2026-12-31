@@ -13,6 +13,7 @@ registration_card_fields    id, property_id, field (RegistrationCardField),
 ```
 
 - One row per field per property, always all 19. The model is `RegistrationCardFieldSetting`, because the enum already uses the name `RegistrationCardField`.
+- `booking_sources.hides_card_prices` (default false) and `registration_cards.show_prices` (nullable) decide if one card shows its prices. See [Hiding prices](#hiding-prices).
 - `position` is the card order. Seeding uses the enum order, and staff can move a field up or down inside its group (see [UI](#ui)). The groups keep their order: Guest details, Stay details, Prices.
 
 ## Enums
@@ -62,8 +63,26 @@ This is the price block printed on the registration card. It is not the [booking
 
 - Prices print the quote of the booking, with room charges and taxes only, under "Estimated charges at booking". Extras and payments stay on the folio.
 - The price is copied into the card snapshot when the card is signed, so a later rate change does not change a signed card.
-- The card hides prices when the reservation has a company, so a negotiated rate is not shown to the guest.
+- A card can hide its prices. See [Hiding prices](#hiding-prices).
 - With scope "Every adult", each adult sees the prices. A hotel that turns prices on accepts this.
+
+## Hiding prices
+
+Three settings decide, in this order. Nothing checks the property, the company or the name of a source.
+
+| Level           | Set by                                                          | Decides                                                                |
+| --------------- | --------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| Price fields    | Property, in the Layout table                                   | Which prices a card can show. A field that is off never shows          |
+| Booking sources | Property, in **Hide prices for these booking sources**          | Bookings from these sources start with prices hidden. Empty by default |
+| **Show prices** | Staff, on the [card sheet](04-signing-flow.md#staff-card-sheet) | This one card, before it is signed                                     |
+
+- `registration_cards.show_prices` is null until staff use the switch. While it is null, the card follows its booking's source, also when the source of the booking changes. After that the staff choice stays.
+- `RegistrationCardVisibleFields` is the one place that decides. The card sheet, the guest screen, the snapshot and the blank form all ask it. A hidden price leaves no empty label.
+- The guest screen never receives a hidden price. Only the staff sheet gets the price lines, so its preview can follow the switch.
+- Signing freezes the result in the snapshot. A later change of the source or its setting does not change a signed card. A new card after a void starts from the source again.
+- With scope "Every adult", each card has its own switch.
+- A turned-off or deleted source keeps its setting for its old bookings.
+- The [confirmation letter](../12-reservations/17-confirmation-letter.md) and the booking summary have their own rule for company bookings.
 
 ## UI
 
@@ -101,12 +120,13 @@ The Layout tab has the table in the main panel and the preview in the rail:
 - Required applies to guest-detail fields only, and only when the field is visible. Visible and not required is Optional.
 - A locked row shows its switch disabled with the reason.
 - An **Order** column has up and down arrows (no drag-and-drop package, like room types). A field moves only inside its group. The preview follows the new order at once, and the order saves automatically with the visibilities.
-- There is no Save button. Every change saves by itself 300 ms after the last click, as one request with all visibilities, the order and the header. The heading shows "Saving…" on the right and then "Changes save automatically." A success shows no toast. A refused save shows an error toast and the table snaps back to the server copy.
+- **Hide prices for these booking sources** is a multi-select (`MultiCombobox`) below the table. It lists the active sources, and a turned-off one while it is picked. When both price fields are off, the text below it says that no card shows prices now. The preview keeps its sample prices.
+- There is no Save button. Every change saves by itself 300 ms after the last click, as one request with all visibilities, the order, the header and the picked sources. The heading shows "Saving…" on the right and then "Changes save automatically." A success shows no toast. A refused save shows an error toast and the table snaps back to the server copy.
 - The preview is drawn in the browser from the table state, with sample data. The server sends the rows, the property name, the header choice and the Print configuration (`PrintLookData`, without the logo).
 
 ## Actions
 
-`SeedRegistrationCardFields`, `SaveRegistrationCardFields` (saves the header, and the visibility and order of all 19 rows, in one transaction, returns false without writing when Nationality would be hidden while a foreign-only tax is enabled or the order moves a field out of its group, logs `registration_card_fields.updated` when something changed).
+`SeedRegistrationCardFields`, `SaveRegistrationCardFields` (saves the header, the booking sources that hide prices, and the visibility and order of all 19 rows, in one transaction, returns false without writing when Nationality would be hidden while a foreign-only tax is enabled or the order moves a field out of its group, logs `registration_card_fields.updated` when something changed).
 
 ## Lessons from wastays
 

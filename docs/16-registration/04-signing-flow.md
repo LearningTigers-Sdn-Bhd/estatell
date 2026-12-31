@@ -18,11 +18,12 @@ Capture guest details, ID and signature at check-in, at the desk or remotely.
 
 ```
 registration_cards    id, property_id, unit_guest_id, number, status (RegistrationCardStatus),
-                      identity_document_id (nullable), terms_id, vehicle_plate (nullable), remarks (nullable), signed_at, signer_name,
+                      identity_document_id (nullable), terms_id, vehicle_plate (nullable), remarks (nullable), show_prices (nullable), signed_at, signer_name,
                       void_reason (nullable), voided_at (nullable), snapshot (jsonb, frozen at signing), timestamps
 ```
 
 - `vehicle_plate` and `remarks` (text, up to 500 characters) belong to the stay, not to the guest, so they live on the card.
+- `show_prices` is the staff choice for this card. Null follows the booking's source. See [Hiding prices](01-card-fields.md#hiding-prices).
 - `property_id` scopes every query. `unit_guest_id` has a foreign key (restrict). `terms_id` has a foreign key to `registration_card_terms` (restrict), so signed terms can never be removed. `identity_document_id` has a foreign key (null on delete).
 - A partial unique index allows one non-void card per `unit_guest_id`.
 - `number` comes from `DocumentSequence` with `DocumentType::RegistrationCard`.
@@ -35,7 +36,7 @@ registration_cards    id, property_id, unit_guest_id, number, status (Registrati
 ## Flow
 
 1. `PrepareRegistrationCard` finds or creates the draft card and pre-fills guest, ID document and stay details.
-2. Staff check the card in the staff card sheet and, if needed, pick the ID document and type the vehicle plate and remarks (`SaveRegistrationCardDraft`).
+2. Staff check the card in the staff card sheet and, if needed, pick the ID document and type the vehicle plate and remarks, and choose if the card shows prices (`SaveRegistrationCardDraft`).
 3. Hand to guest:
     - This device: staff open the guest screen. The guest checks the details, ticks the terms, signs and taps Sign card (`SignRegistrationCard`).
     - Guest's phone (step 3): the staff card sheet shows a QR code of the signed link. `SendRegistrationCardLink` also emails it. The link lasts 7 days and has a Resend button. The guest completes fields, uploads ID and signs on the same guest screen.
@@ -43,12 +44,12 @@ registration_cards    id, property_id, unit_guest_id, number, status (Registrati
 
 ## Actions
 
-| Action                      | Does                                                                                                                                                                                    |
-| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `PrepareRegistrationCard`   | Finds or creates the draft for a unit guest.                                                                                                                                            |
-| `SaveRegistrationCardDraft` | Sets `identity_document_id` (an existing document, or a new one through `AddIdentityDocument`) `vehicle_plate` and `remarks` on a draft. Refuses a card that is not a draft.            |
-| `SignRegistrationCard`      | Checks the checklist and the signature, updates the guest with `UpdateGuest`, sets `guests.preferred_locale`, stores the signature, freezes the snapshot and sets the status to Signed. |
-| `VoidRegistrationCard`      | Voids a Draft or Signed card with a reason and logs it.                                                                                                                                 |
+| Action                      | Does                                                                                                                                                                                         |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PrepareRegistrationCard`   | Finds or creates the draft for a unit guest.                                                                                                                                                 |
+| `SaveRegistrationCardDraft` | Sets `identity_document_id` (an existing document, or a new one through `AddIdentityDocument`), `vehicle_plate`, `remarks` and `show_prices` on a draft. Refuses a card that is not a draft. |
+| `SignRegistrationCard`      | Checks the checklist and the signature, updates the guest with `UpdateGuest`, sets `guests.preferred_locale`, stores the signature, freezes the snapshot and sets the status to Signed.      |
+| `VoidRegistrationCard`      | Voids a Draft or Signed card with a reason and logs it.                                                                                                                                      |
 
 `SignRegistrationCardRequest` checks the Required fields by the Layout tab, so errors show on the field. Expected refusals (already signed, closed unit, missing tick, bad signature, language with no terms) return false, not an HTTP error. The controller shows a toast.
 
@@ -59,7 +60,7 @@ Routes are in `routes/registration.php`. All need `registration-card.sign`, exce
 | Method and URL                           | Name                  | Does                                                                                        |
 | ---------------------------------------- | --------------------- | ------------------------------------------------------------------------------------------- |
 | `GET /p/{code}/registration/{unitGuest}` | `registration.show`   | Redirects to the reservation with the [card sheet](#staff-card-sheet) open                  |
-| `PUT …/{unitGuest}`                      | `registration.update` | Saves the ID document, vehicle plate and remarks on the draft                               |
+| `PUT …/{unitGuest}`                      | `registration.update` | Saves the ID document, vehicle plate, remarks and Show prices on the draft                  |
 | `GET …/{unitGuest}/guest`                | `registration.guest`  | Guest screen, with `?locale=`                                                               |
 | `POST …/{unitGuest}/sign`                | `registration.sign`   | Signs. Success goes to `registration.done`, a refusal back to the guest screen with a toast |
 | `GET …/{unitGuest}/done`                 | `registration.done`   | Thank-you screen                                                                            |
@@ -96,8 +97,9 @@ Built on 2026-12-03. It replaces the staff card page. Staff check the card in a 
 - The guest row on the reservation page opens it (`guest-table-row.tsx`, where it linked to the page before).
 - **Guest** menu: first in the fields column, when the reservation has more than one guest who can have a card. Guests are listed by unit with their card status (`RegistrationCardGuests`). A guest who stays in more than one unit has one card per unit, and the menu adds the room to the name. Units that share a label (two unassigned rooms of one type) are numbered "Unit 1", "Unit 2". Switching saves first, loads the other guest's card, and asks in the footer before anything unsaved is lost, like closing does.
 - The status badge is beside the guest name in the header.
-- **Fields**: the "Before handing over" form of the page: the MyKad reader status, ID document, document number, issuing country, vehicle plate and remarks. Only on a draft.
-- The chosen ID document, the plate and the remarks save by themselves (`use-auto-save` with `keepLocal`) through `registration.update` and `SaveRegistrationCardDraft`, with no toast. A refused save comes back as an error on the field or above the fields, and the typed text stays.
+- **Fields**: the "Before handing over" form of the page: the MyKad reader status, ID document, document number, issuing country, vehicle plate, remarks and **Show prices**. Only on a draft.
+- **Show prices** starts from the booking's source and changes only this card. The preview follows it at once. It is disabled, with the reason, when the Layout shows no price. See [Hiding prices](01-card-fields.md#hiding-prices).
+- The chosen ID document, the plate, the remarks and Show prices save by themselves (`use-auto-save` with `keepLocal`) through `registration.update` and `SaveRegistrationCardDraft`, with no toast. A refused save comes back as an error on the field or above the fields, and the typed text stays.
 - A **new** ID document has its own **Add ID** button, because saving it by itself would add half-typed numbers to the guest's profile. A MyKad scan fills the fields, and staff press the button. While the sheet is open, a scan does not fill a row of the Guests tab.
 - **Print** and **Hand to guest** (opens `registration.guest` in a new tab) wait for the last save, and stay off while a typed ID is not added. Closing the sheet saves first and asks inline in the footer before anything unsaved is lost.
 - **Preview**: `RegistrationCardPreview` filled with this card: the visible fields, the stay details and the terms in the card's language. It follows the fields as staff type, and all its text follows the Print configuration font and sizes, with the terms smaller as in the PDF. It shows the logo when **Show logo** is on. The Settings preview has no logo.
@@ -170,7 +172,7 @@ Tests:
 
 ## Snapshot
 
-`snapshot` is jsonb, allowed because it is an issued document. It holds the values of the visible fields, the stay details, the filled terms text, the terms parts (the text in reading order with the positions of the checklist items that follow each part, so the PDF draws the boxes in place; a card signed before this falls back to the boxes after the text), the ticked items, the locale, the signer name, and the ID type with a masked number. Remarks is part of the visible fields, so it is frozen with the rest. Prices appear only when their fields are visible. A signed card never reads the live ID document.
+`snapshot` is jsonb, allowed because it is an issued document. It holds the values of the visible fields, the stay details, the filled terms text, the terms parts (the text in reading order with the positions of the checklist items that follow each part, so the PDF draws the boxes in place; a card signed before this falls back to the boxes after the text), the ticked items, the locale, the signer name, and the ID type with a masked number. Remarks is part of the visible fields, so it is frozen with the rest. Prices appear only when their fields are visible and [the card does not hide them](01-card-fields.md#hiding-prices). A signed card never reads the live ID document.
 
 ## Labels in Bahasa Malaysia
 
@@ -201,4 +203,4 @@ wastays pairs a counter tablet (QR or 6-character code, 10 minutes, single use),
 - A staff page that also held the signature pad showed staff actions to the guest. Staff review and guest signing are separate pages, and every hand-over path opens one guest screen.
 - Clear next to Sign lost signatures. A cramped pad on a phone needed a full-screen mode.
 - After signing, the screen must not keep the last guest's ID number on a counter.
-- The "show pricing" setting is already covered here by the Prices visibility on the Layout tab.
+- The "show pricing" setting is already covered here by the Prices visibility on the Layout tab and [Hiding prices](01-card-fields.md#hiding-prices).

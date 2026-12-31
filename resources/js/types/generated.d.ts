@@ -6277,6 +6277,12 @@ cardDocumentId: number | null,
 walkPosition: number | null,
 walkTotal: number,
 };
+export type RegistrationCardPriceSourceData = {
+value: string,
+label: string,
+isActive: boolean,
+hidesPrices: boolean,
+};
 export type RegistrationCardPricesData = {
 choice: boolean | null,
 sourceShows: boolean,

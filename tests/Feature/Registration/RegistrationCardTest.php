@@ -381,3 +381,18 @@ test('a booking source of another property is refused', function () {
 
     expect($other->refresh()->hides_card_prices)->toBeFalse();
 });
+
+test('the layout tab lists the active booking sources and a turned off one that is picked', function () {
+    [$owner, $property] = registrationCardProperty();
+    $active = BookingSource::factory()->for($property)->create(['sort_order' => 1]);
+    $picked = BookingSource::factory()->for($property)->inactive()->create(['sort_order' => 2, 'hides_card_prices' => true]);
+    BookingSource::factory()->for($property)->inactive()->create();
+    BookingSource::factory()->create();
+
+    $this->actingAs($owner)
+        ->get(route('settings.registration-card.layout', $property->code))
+        ->assertInertia(fn (Assert $page) => $page->where('priceSources', [
+            ['value' => (string) $active->id, 'label' => $active->name, 'isActive' => true, 'hidesPrices' => false],
+            ['value' => (string) $picked->id, 'label' => $picked->name, 'isActive' => false, 'hidesPrices' => true],
+        ]));
+});

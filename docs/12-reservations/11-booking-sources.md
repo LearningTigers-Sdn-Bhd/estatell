@@ -11,6 +11,7 @@ Record where every booking came from, in the property's own words (Phone, WhatsA
 ```
 booking_sources   id, property_id (FK, cascade), name (string 60), type (BookingSourceType),
                   ota_channel_id (FK ota_channels, restrict, nullable), uses_channel_logo (bool, default false), is_system (bool, default false),
+                  hides_card_prices (bool, default false),
                   is_active (bool, default true), sort_order (int),
                   badge_icon (BookingSourceIcon, nullable), badge_letters (string 2, nullable),
                   badge_color (SwatchColor), timestamps
@@ -27,6 +28,7 @@ reservations      + booking_source_id (FK booking_sources, restrict, not null), 
 - Each property has its own list. A reservation points to one row, so renaming a source renames it on every booking.
 - The row's type carries the rules. Nothing else in the code branches on the name.
 - Company, Walk-in and Booking Engine are one system row each. The code finds them by type alone. System rows have `sort_order` 1000, 1001 and 1002, so they sit after the rows staff add (lists order by `is_system`, then `sort_order`).
+- `hides_card_prices` starts the registration cards of its bookings without prices. It is set on the registration card's Layout tab, not here. See [Hiding prices](../16-registration/01-card-fields.md#hiding-prices).
 - An OTA row points to an [OTA channel](../21-channels/01-connections-and-feature-gate.md#ota-channels). Each real channel has at most one row per property. The **Other** channel can have many rows, one per name (for example Traveloka), so this rule lives in the Actions, not in an index.
 
 ## Enums

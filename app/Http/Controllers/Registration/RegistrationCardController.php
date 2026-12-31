@@ -7,16 +7,19 @@ use App\Actions\Registration\SaveRegistrationCardFields;
 use App\Data\Property\PrintLookData;
 use App\Data\Property\PropertySettingsData;
 use App\Data\Registration\RegistrationCardFieldData;
+use App\Data\Registration\RegistrationCardPriceSourceData;
 use App\Enums\PermissionEnum;
 use App\Enums\RegistrationCardHeader;
 use App\Enums\RegistrationCardScope;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Registration\SaveRegistrationCardFieldsRequest;
 use App\Http\Requests\Registration\UpdateRegistrationCardSettingsRequest;
+use App\Models\BookingSource;
 use App\Models\Property;
 use App\Models\RegistrationCardFieldSetting;
 use App\Services\Property\SettingsLock;
 use App\Services\Registration\RegistrationCardFieldRules;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -54,6 +57,12 @@ class RegistrationCardController extends Controller
                 ->ordered()
                 ->get()
                 ->map(fn (RegistrationCardFieldSetting $setting): RegistrationCardFieldData => RegistrationCardFieldData::fromModel($setting, $property, $rules)),
+            // A source that is turned off stays while it is picked, so staff can unpick it.
+            'priceSources' => $property->bookingSources()
+                ->where(fn (Builder $query): Builder => $query->where('is_active', true)->orWhere('hides_card_prices', true))
+                ->ordered()
+                ->get()
+                ->map(fn (BookingSource $source): RegistrationCardPriceSourceData => RegistrationCardPriceSourceData::fromModel($source)),
         ]);
     }
 
