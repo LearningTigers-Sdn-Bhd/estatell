@@ -20,9 +20,9 @@ use Illuminate\Support\Collection;
 class BookingSourceOptions
 {
     /**
-     * The sources the booking form offers. Walk-in mode offers only the Walk-in source. New booking offers the active
-     * Direct and OTA sources, and Company / Travel agent when the staff member may use companies and the property has an
-     * Active company.
+     * The sources the booking form offers. Walk-in mode offers only the Walk-in source. The other forms offer the
+     * active Direct, OTA and Walk-in sources for any date, and Company / Travel agent when the staff member may use
+     * companies and the property has an Active company.
      *
      * @return list<BookingSourceOptionData>
      */
@@ -30,7 +30,7 @@ class BookingSourceOptions
     {
         $types = $walkIn
             ? [BookingSourceType::WalkIn]
-            : [BookingSourceType::Direct, BookingSourceType::Ota, ...($canUseCompany ? [BookingSourceType::Company] : [])];
+            : [BookingSourceType::Direct, BookingSourceType::Ota, BookingSourceType::WalkIn, ...($canUseCompany ? [BookingSourceType::Company] : [])];
 
         return $this->data($this->sources($property)->filter(
             fn (BookingSource $source): bool => $source->is_active && in_array($source->type, $types, true),
@@ -48,7 +48,7 @@ class BookingSourceOptions
         $isClosed = in_array($reservation->status, [ReservationStatus::Cancelled, ReservationStatus::Completed], true);
         $canHaveCompany = $reservation->company_id !== null
             || (! $isClosed && Company::query()->where('property_id', $reservation->property_id)->where('status', CompanyStatus::Active)->exists());
-        $types = [BookingSourceType::Direct, BookingSourceType::Ota, ...($canViewCompany && $canHaveCompany ? [BookingSourceType::Company] : [])];
+        $types = [BookingSourceType::Direct, BookingSourceType::Ota, BookingSourceType::WalkIn, ...($canViewCompany && $canHaveCompany ? [BookingSourceType::Company] : [])];
 
         return $this->data($this->sources($reservation->property, withDeletedInUse: true, ticked: [$reservation->booking_source_id])->filter(
             fn (BookingSource $source): bool => $source->id === $reservation->booking_source_id

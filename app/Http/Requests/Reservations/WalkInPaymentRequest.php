@@ -8,4 +8,10 @@ namespace App\Http\Requests\Reservations;
  * not read here, because the preview answers every amount. The `can:reservations.manage` and `can:payment.record`
  * route middleware authorize it.
  */
-class WalkInPaymentRequest extends StoreBookingRequest {}
+class WalkInPaymentRequest extends StoreBookingRequest
+{
+    protected function needsRoomPicks(): bool
+    {
+        return $this->bookingSource()?->type->isWalkIn() ?? false;
+    }
+}

@@ -108,7 +108,7 @@ class UpdateBookingDetails
         $isAvailable = BookingSource::query()
             ->where('property_id', $locked->property_id)
             ->where('is_active', true)
-            ->whereIn('type', [BookingSourceType::Direct, BookingSourceType::Ota, BookingSourceType::Company])
+            ->whereIn('type', [BookingSourceType::Direct, BookingSourceType::Ota, BookingSourceType::Company, BookingSourceType::WalkIn])
             ->whereKey($sourceId)
             ->exists();
 

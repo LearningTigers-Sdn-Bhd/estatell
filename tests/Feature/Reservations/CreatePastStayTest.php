@@ -111,6 +111,7 @@ test('the past stay page shows for a user with folio.manual', function () {
             ->component('reservations/create')
             ->where('isPastStay', true)
             ->where('isWalkIn', false)
+            ->where('sources', fn ($sources): bool => collect($sources)->contains('type', 'walk_in'))
             ->where('canEnterPastStay', true)
             ->where('goLiveDate', '2026-10-10'));
 });
