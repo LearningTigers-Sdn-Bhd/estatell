@@ -9,9 +9,11 @@ use App\Models\DailyRevenue;
 use App\Models\DailyStatistic;
 use App\Models\NightAudit;
 use App\Models\Payment;
+use App\Services\CityLedger\ArPaymentsAtProperty;
 use App\Services\Meals\MealCounts;
 use Brick\Money\Money;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
 /**
@@ -22,7 +24,7 @@ use Illuminate\Support\Collection;
  */
 class AuditResultSummary
 {
-    public function __construct(private MealCounts $mealCounts) {}
+    public function __construct(private MealCounts $mealCounts, private ArPaymentsAtProperty $arPaymentsAtProperty) {}
 
     /**
      * @param  bool  $allExceptions  True for the packet: every exception of the audit, open and resolved. The message
@@ -54,7 +56,7 @@ class AuditResultSummary
         $payments = array_values($ofDate
             ->whereNull('refund_of_id')
             ->map(fn (Payment $payment): array => ['name' => $payment->paymentMethod->name, 'amount' => (string) $payment->amount])
-            ->concat($this->arPaymentsOfDate($audit, $date)->map(fn (ArPayment $payment): array => ['name' => $payment->paymentMethod->name, 'amount' => (string) $payment->amount]))
+            ->concat($this->arPaymentsOfDate($audit, $date)->map(fn (array $row): array => ['name' => $row['payment']->paymentMethod->name, 'amount' => $row['amount']]))
             ->groupBy('name')
             ->map(fn (Collection $group, string $name): array => [
                 'name' => $name,
@@ -98,17 +100,16 @@ class AuditResultSummary
     }
 
     /**
-     * The city ledger payments received on the business date that are not voided, the same rule as the Payments report.
+     * The city ledger payments received on the business date that are not voided, each with the property's own part, the
+     * same rule as the Payments report.
      *
-     * @return Collection<int, ArPayment>
+     * @return Collection<int, array{payment: ArPayment, amount: string}>
      */
     private function arPaymentsOfDate(NightAudit $audit, CarbonImmutable $date): Collection
     {
-        return ArPayment::query()
+        return $this->arPaymentsAtProperty->get($audit->property, fn (Builder $payments) => $payments
             ->with('paymentMethod')
-            ->where('property_id', $audit->property_id)
             ->whereDate('received_on', $date->toDateString())
-            ->whereNull('voided_at')
-            ->get();
+            ->whereNull('voided_at'));
     }
 }

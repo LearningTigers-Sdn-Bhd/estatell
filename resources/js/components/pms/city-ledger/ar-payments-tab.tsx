@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { AllocateArPaymentDialog } from '@/components/pms/city-ledger/allocate-ar-payment-dialog';
-import { RecordArPaymentDialog } from '@/components/pms/city-ledger/record-ar-payment-dialog';
+import { RecordArPaymentSheet } from '@/components/pms/city-ledger/record-ar-payment-sheet';
 import { DateText } from '@/components/pms/date-text';
 import { EmptyState } from '@/components/pms/empty-state';
 import { MoneyText } from '@/components/pms/money-text';
@@ -235,7 +235,7 @@ export function ArPaymentsTab({
             )}
 
             {canRecordPayment && (
-                <RecordArPaymentDialog
+                <RecordArPaymentSheet
                     open={recording}
                     onOpenChange={setRecording}
                     companyId={companyId}

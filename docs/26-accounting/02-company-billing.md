@@ -74,6 +74,10 @@ accounting_documents     id, property_id, ar_invoice_id (nullable), ar_payment_i
 - **Bank account:** the account mapped to the payment method's transaction code (`CASH`, `BANK_TRANSFER`, and so on) on the Accounts tab. The same mapping is the debit account in the daily journal.
 - **Failure:** an expected failure (no account for `DIRECT_BILL`, no bank account, a refusal by the provider) is saved on the document as Failed with the message, and the others go on. The next sync tries it again.
 
+### Agent trips
+
+The receipt for a payment of an [agent trip](../15-city-ledger/03-ar-payments.md#agent-trips) is **not split** (user, 31 Dec 2026). The trip lodge sends the whole receipt, banked to its own account, and the balance between the lodges stays on their Trip settlement accounts. So a connected lodge's Payments report shows its part, while the accounting software shows the full amount at the trip lodge. Splitting it needs entries between the lodges: confirm those accounts with the hotel's accountant first.
+
 ### Triggers
 
 - `QueueCompanyBillingSync` is called by the city ledger Actions after they change an invoice, a credit note or a payment: `CreateArInvoiceFromFolio`, `IssueCreditNote`, `VoidArInvoice`, `RecordArPayment`, `AllocateArPayment`, `ReverseAllocation` and `VoidArPayment`. `AutoAllocateArPayment` goes through `AllocateArPayment`.

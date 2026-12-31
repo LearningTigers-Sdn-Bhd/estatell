@@ -1405,6 +1405,12 @@ amount: string,
 isReversed: boolean,
 reversalReason: string | null,
 canReverse: boolean,
+shares: App.Data.CityLedger.ArAllocationShareData[],
+};
+export type ArAllocationShareData = {
+propertyId: number,
+propertyName: string,
+amount: string,
 };
 export type ArInvoiceData = {
 row: App.Data.CityLedger.ArInvoiceRowData,

@@ -2,55 +2,20 @@
 
 use App\Actions\Packages\ReopenTripInvoice;
 use App\Actions\Packages\SettleTripResult;
-use App\Actions\Packages\SettleTripToCityLedger;
 use App\Actions\Packages\TripInvoiceResult;
 use App\Enums\FolioStatus;
 use App\Enums\SystemTransactionCode;
 use App\Enums\UnitStatus;
 use App\Models\ArInvoice;
-use App\Models\Company;
 use App\Models\Folio;
 use App\Models\FolioLine;
 use App\Models\ReservationUnit;
-use App\Models\TransactionCode;
 use App\Models\Trip;
 use App\Services\CityLedger\ArInvoicePrinter;
 use App\Services\Packages\TripInvoicing;
 use Spatie\Activitylog\Models\Activity;
 
-require_once __DIR__.'/../Support/TripSetup.php';
-
-/**
- * A checked-out agent trip: Sepilok (the trip lodge) with its Master folio paid by the agent and 300.00 of charges,
- * then Kinabatangan with its Master folio owing 500.00.
- *
- * @return array{0: array<string, mixed>, 1: Folio, 2: Folio, 3: Company}
- */
-function stSetup(): array
-{
-    $setup = tripSetup();
-    $result = bookTrip($setup, tripData($setup));
-    $agent = Company::factory()->create(['property_id' => $setup['sepilok']->id, 'name' => 'Borneo Trails']);
-
-    foreach (['sepilok', 'kinabatangan'] as $lodge) {
-        foreach ([SystemTransactionCode::TripSettlement, SystemTransactionCode::DirectBillPayment] as $code) {
-            TransactionCode::factory()->system($code)->create(['property_id' => $setup[$lodge]->id]);
-        }
-    }
-
-    ReservationUnit::query()->update(['status' => UnitStatus::CheckedOut, 'checked_in_at' => now(), 'checked_out_at' => now()]);
-    $lead = Folio::factory()->master()->create(['property_id' => $setup['sepilok']->id, 'reservation_id' => $result->lead->id, 'payer_company_id' => $agent->id]);
-    $other = Folio::factory()->master()->create(['property_id' => $setup['kinabatangan']->id, 'reservation_id' => $result->stays[0]->id]);
-    FolioLine::factory()->create(['folio_id' => $lead->id, 'unit_amount' => '300.00', 'amount' => '300.00']);
-    FolioLine::factory()->create(['folio_id' => $other->id, 'unit_amount' => '500.00', 'amount' => '500.00']);
-
-    return [$setup, $lead, $other, $agent];
-}
-
-function stSettle(array $setup, Folio $folio): SettleTripResult
-{
-    return app(SettleTripToCityLedger::class)($setup['manager'], $setup['sepilok'], $folio->reservation);
-}
+require_once __DIR__.'/../Support/AgentTripSetup.php';
 
 test('settling an agent trip moves each lodge balance to the lead and bills the trip total on one AR invoice', function () {
     [$setup, $lead, $other, $agent] = stSetup();
