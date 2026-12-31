@@ -220,6 +220,7 @@ function BookTourForm({
     return (
         <FormOverlay
             variant="sheet"
+            size="lg"
             open={open}
             onOpenChange={onOpenChange}
             title="Book tour"

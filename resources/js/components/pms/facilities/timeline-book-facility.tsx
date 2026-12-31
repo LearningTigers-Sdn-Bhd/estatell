@@ -597,6 +597,7 @@ export function TimelineBookFacility({
     return (
         <FormOverlay
             variant="sheet"
+            size="lg"
             open
             onOpenChange={(open) => !open && onClose()}
             title={

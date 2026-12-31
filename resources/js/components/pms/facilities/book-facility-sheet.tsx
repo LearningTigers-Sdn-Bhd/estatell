@@ -437,6 +437,7 @@ function BookFacilityForm({
         return (
             <FormOverlay
                 variant="sheet"
+                size="lg"
                 open={open}
                 onOpenChange={onOpenChange}
                 title="New third-party folio"
@@ -540,6 +541,7 @@ function BookFacilityForm({
     return (
         <FormOverlay
             variant="sheet"
+            size="lg"
             open={open}
             onOpenChange={onOpenChange}
             title={booking ? 'Edit booking' : 'Book activity or facility'}
