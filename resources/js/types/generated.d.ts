@@ -2659,6 +2659,7 @@ facilityName: string,
 capacity: number,
 sessions: App.Data.Facilities.FacilitySessionData[],
 stays: string[],
+companyIds: number[] | null,
 };
 }
 namespace Folio {
@@ -7865,6 +7866,7 @@ packageParts: {
 of: string,
 parts: string[],
 } | null,
+rateCompanyId: number | null,
 };
 export type NightPriceChangePreviewData = {
 nights: App.Data.Reservations.NightPriceNightData[],

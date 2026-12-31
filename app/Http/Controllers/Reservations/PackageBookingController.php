@@ -76,7 +76,7 @@ class PackageBookingController extends Controller
             'back' => app(BookingFormBack::class)->fromQuery($property, $request->query()),
             'packages' => $packageOptions,
             'lodges' => app(TripLodges::class)->options($request->user(), $property),
-            'dayTripLodges' => app(DayTripOptions::class)->lodges($request->user(), $property),
+            'dayTripLodges' => app(DayTripOptions::class)->lodgesForNewTrip($request->user(), $property),
             'activities' => array_merge(...$packageLodges->map(fn (Property $lodge): array => app(PackageActivityOptions::class)->forProperty($lodge))->all()),
             'sources' => $sources->forBooking($property, false, canUseCompany: $companies !== []),
             'companies' => $companies,

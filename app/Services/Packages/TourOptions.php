@@ -7,6 +7,7 @@ use App\Models\Property;
 use App\Models\RatePlan;
 use App\Services\Rates\CompanyRateAccess;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 
 /**
  * The tours the Book tour Sheet offers to a payer: the property's active day packages with an active facility, that the
@@ -21,13 +22,23 @@ class TourOptions
      */
     public function for(Property $property, ?int $companyId): array
     {
-        return array_values($this->bookable($property)
-            ->with(['tourFacility.sessions' => fn ($sessions) => $sessions->ordered(), 'companies:id', 'packageLegs'])
-            ->ordered()
-            ->get()
+        return array_values($this->plans($property)
             ->filter(fn (RatePlan $plan): bool => $this->companyRateAccess->deskAllows($plan, $companyId))
             ->map(fn (RatePlan $plan): TourOptionData => TourOptionData::fromModel($plan))
             ->all());
+    }
+
+    /**
+     * Every tour the Sheet could offer, whoever pays.
+     *
+     * @return Collection<int, RatePlan>
+     */
+    public function plans(Property $property): Collection
+    {
+        return $this->bookable($property)
+            ->with(['tourFacility.sessions' => fn ($sessions) => $sessions->ordered(), 'companies:id', 'packageLegs'])
+            ->ordered()
+            ->get();
     }
 
     /**

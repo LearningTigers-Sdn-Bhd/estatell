@@ -5,7 +5,6 @@ namespace App\Services\Packages;
 use App\Data\Packages\PackageBookingLegOptionData;
 use App\Data\Packages\PackageBookingOptionData;
 use App\Data\Reservations\RatePlanOptionData;
-use App\Enums\CompanyAccess;
 use App\Enums\PricingBasis;
 use App\Models\Company;
 use App\Models\Property;
@@ -18,14 +17,14 @@ use Illuminate\Database\Eloquent\Collection;
 
 /**
  * The packages that have an itinerary and that the user can book: this lodge's, then those of the other group lodges
- * the user can book a trip at (`TripLodges::canBookAt`) that are open to every company, since a company belongs to one
- * lodge. Every partner lodge of the itinerary is one the user has access to. Each stay lists the active room types its
+ * the user can book a trip at (`TripLodges::canBookAt`) with
+ * the companies of this lodge that may use them there (`TripCompanyRates`); one open to none of them is left out. Every partner lodge of the itinerary is one the user has access to. Each stay lists the active room types its
  * plan sells at that lodge.
  * See docs/09-packages/04-cross-property-packages.md#booking.
  */
 class PackageBookingOptions
 {
-    public function __construct(private StaffProperties $staffProperties, private TripLodges $tripLodges) {}
+    public function __construct(private StaffProperties $staffProperties, private TripLodges $tripLodges, private TripCompanyRates $tripCompanyRates) {}
 
     /**
      * @return list<PackageBookingOptionData>
@@ -41,7 +40,6 @@ class PackageBookingOptions
             ->modelKeys();
         $plans = RatePlan::query()
             ->whereIn('property_id', $lodgeIds)
-            ->where(fn ($query) => $query->where('property_id', $property->id)->orWhere('company_access', CompanyAccess::Everyone->value))
             ->whereNull('archived_at')
             ->where('pricing_basis', PricingBasis::Package->value)
             ->forStays()
@@ -57,7 +55,18 @@ class PackageBookingOptions
             ->map(fn ($companies): array => array_values($companies->pluck('id')->map(intval(...))->all()))
             ->all();
 
+        $openTo = [];
+
+        foreach ($plans->where('property_id', '<>', $property->id)->groupBy('property_id') as $lodgePlans) {
+            $companiesAt = $this->tripCompanyRates->companiesAt($property, $lodgePlans->first()->property);
+
+            foreach ($lodgePlans as $plan) {
+                $openTo[$plan->id] = $this->tripCompanyRates->openTo($plan, $companiesAt);
+            }
+        }
+
         return array_values($plans
+            ->filter(fn (RatePlan $plan): bool => ($openTo[$plan->id] ?? null) !== [])
             ->filter(fn (RatePlan $plan): bool => $plan->packageLegs->every(fn (RatePlanPackageLeg $leg): bool => $leg->partner_rate_plan_id === null || in_array($leg->leg_property_id, $activeIds, true)))
             ->map(fn (RatePlan $plan): PackageBookingOptionData => new PackageBookingOptionData(
                 $plan->id,
@@ -68,7 +77,7 @@ class PackageBookingOptions
                     $leg->partner_rate_plan_id === null => new PackageBookingLegOptionData($plan->property_id, $plan->property->name, true, $leg->default_nights, $plan->id, $this->roomTypes($plan->roomTypes)),
                     default => new PackageBookingLegOptionData($leg->leg_property_id, $leg->legProperty->name, false, $leg->default_nights, $leg->partner_rate_plan_id, $this->roomTypes($leg->partnerRatePlan->roomTypes)),
                 })->all()),
-                RatePlanOptionData::fromModel($plan, $plan->property_id === $property->id ? ($companyIdsByMarket[$plan->company_market->value] ?? []) : []),
+                RatePlanOptionData::fromModel($plan, $plan->property_id === $property->id ? ($companyIdsByMarket[$plan->company_market->value] ?? []) : [])->openToCompanies($openTo[$plan->id] ?? null),
                 $plan->property_id,
                 $plan->property->code,
                 $plan->property->name,

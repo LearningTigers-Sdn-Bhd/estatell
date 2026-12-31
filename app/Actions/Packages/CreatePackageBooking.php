@@ -25,6 +25,7 @@ use App\Models\Trip;
 use App\Models\User;
 use App\Services\Packages\PackageBedSharing;
 use App\Services\Packages\PackagePriceQuote;
+use App\Services\Packages\TripCompanyRates;
 use App\Services\Packages\TripGuests;
 use App\Services\Packages\TripLodges;
 use App\Services\Rates\PricingBasisLock;
@@ -45,6 +46,7 @@ class CreatePackageBooking
         private TripGuests $tripGuests,
         private PricingBasisLock $pricingBasisLock,
         private AddDayTrip $addDayTrip,
+        private TripCompanyRates $tripCompanyRates,
     ) {}
 
     /**
@@ -297,7 +299,8 @@ class CreatePackageBooking
     /**
      * Book one estatell stay through `CreateBooking` at `$legProperty`. `$price` gives each line its plan id, and for a
      * package stay its unit total and reason; a paid stay has none, so `CreateBooking` prices it. A stay at the trip lodge
-     * gets the company, billing, sales person and market segment.
+     * gets the company, billing, sales person and market segment; at another lodge the company only opens its agent plans
+     * (`TripCompanyRates`).
      *
      * @param  list<NewBookingGuestData>  $guests
      * @param  callable(int): array{0: int, 1: Money|null, 2: string|null}  $price
@@ -308,6 +311,7 @@ class CreatePackageBooking
     private function book(User $actor, Property $tripLodge, Property $legProperty, BookingSource $source, PackageLegInputData $leg, array $guests, int $legIndex, PackageBookingData $data, callable $price, ?string $notes, bool $packageLeg, array $packageParts = []): Reservation
     {
         $units = [];
+        $rateCompanyId = $this->tripCompanyRates->companyIdAt($tripLodge, $legProperty, $data->companyId);
 
         foreach ($leg->lines as $index => $line) {
             [$planId, $total, $reason] = $price($index);
@@ -328,6 +332,7 @@ class CreatePackageBooking
                     overrideReason: $reason,
                     packageLeg: $packageLeg,
                     packageParts: $packageParts[$index] ?? null,
+                    rateCompanyId: $rateCompanyId,
                 );
             }
         }

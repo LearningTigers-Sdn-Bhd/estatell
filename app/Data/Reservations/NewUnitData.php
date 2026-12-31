@@ -57,5 +57,7 @@ class NewUnitData extends Data
         public ?int $wholeRoomId = null,
         public bool $packageLeg = false,
         public ?array $packageParts = null,
+        /** The company to check an agent plan with, when the reservation does not hold it: the agent of a trip at another lodge (`TripCompanyRates`). Never from a request. */
+        public ?int $rateCompanyId = null,
     ) {}
 }

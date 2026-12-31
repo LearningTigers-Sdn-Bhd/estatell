@@ -2,6 +2,7 @@
 
 namespace App\Services\Packages;
 
+use App\Data\Facilities\TourOptionData;
 use App\Data\Packages\AddDayTripOptionsData;
 use App\Data\Packages\DayTripLodgeData;
 use App\Enums\PermissionEnum;
@@ -25,6 +26,7 @@ class DayTripOptions
         private TripLodges $tripLodges,
         private TourOptions $tourOptions,
         private AddTripStayOptions $addTripStayOptions,
+        private TripCompanyRates $tripCompanyRates,
     ) {}
 
     /**
@@ -51,12 +53,39 @@ class DayTripOptions
     }
 
     /**
-     * This lodge first, then the others by name. A lodge with no tour is left out. Only the trip lodge's tours count
-     * the trip's company, because a company belongs to one lodge.
+     * This lodge first, then the others by name, with the tours open to the trip's company, or to a guest with none. A
+     * lodge with no tour is left out.
      *
      * @return list<DayTripLodgeData>
      */
-    public function lodges(User $user, Property $property, ?Property $tripLodge = null, ?int $companyId = null): array
+    public function lodges(User $user, Property $property, Property $tripLodge, ?int $companyId): array
+    {
+        return $this->withTours($user, $property, fn (Property $lodge): array => $this->tourOptions->for($lodge, $this->tripCompanyRates->companyIdAt($tripLodge, $lodge, $companyId)));
+    }
+
+    /**
+     * The same lodges for a trip of this lodge that has no company yet: each agent tour lists the companies of this lodge
+     * that may book it, for the page to check with the company picked. A tour open to none of them is left out.
+     *
+     * @return list<DayTripLodgeData>
+     */
+    public function lodgesForNewTrip(User $user, Property $property): array
+    {
+        return $this->withTours($user, $property, function (Property $lodge) use ($property): array {
+            $companiesAt = $this->tripCompanyRates->companiesAt($property, $lodge);
+
+            return array_values($this->tourOptions->plans($lodge)
+                ->map(fn (RatePlan $plan): TourOptionData => TourOptionData::fromModel($plan, $this->tripCompanyRates->openTo($plan, $companiesAt)))
+                ->filter(fn (TourOptionData $tour): bool => $tour->companyIds !== [])
+                ->all());
+        });
+    }
+
+    /**
+     * @param  callable(Property): list<TourOptionData>  $tours
+     * @return list<DayTripLodgeData>
+     */
+    private function withTours(User $user, Property $property, callable $tours): array
     {
         $others = $property->property_group_id === null ? collect() : Property::query()
             ->where('property_group_id', $property->property_group_id)
@@ -66,7 +95,7 @@ class DayTripOptions
 
         return array_values(collect([$property])->concat($others)
             ->filter(fn (Property $lodge): bool => $this->canBookAt($user, $property, $lodge))
-            ->map(fn (Property $lodge): DayTripLodgeData => DayTripLodgeData::fromModel($lodge, $this->tourOptions->for($lodge, $lodge->id === $tripLodge?->id ? $companyId : null)))
+            ->map(fn (Property $lodge): DayTripLodgeData => DayTripLodgeData::fromModel($lodge, $tours($lodge)))
             ->filter(fn (DayTripLodgeData $lodge): bool => $lodge->tours !== [])
             ->all());
     }

@@ -27,11 +27,12 @@ class BookTour
     /**
      * Book a tour (a day package) on a non-room reservation: priced from the day package for the party on its date,
      * and booked as a facility booking on the package's facility that takes a place for every guest and is charged once
-     * at that price on the event folio. See `bookOn()`.
+     * at that price on the event folio. `$rateCompanyId` is the company to check an agent package with when it does not pay
+     * the event itself: the agent of a trip (`TripCompanyRates`). See `bookOn()`.
      */
-    public function forEvent(User $actor, Event $event, TourInputData $data): FacilityBookingResult
+    public function forEvent(User $actor, Event $event, TourInputData $data, ?int $rateCompanyId = null): FacilityBookingResult
     {
-        return $this->bookOn($actor, $event, $data, $event->payer_company_id);
+        return $this->bookOn($actor, $event, $data, $rateCompanyId ?? $event->payer_company_id);
     }
 
     /**

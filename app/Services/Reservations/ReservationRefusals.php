@@ -310,6 +310,7 @@ class ReservationRefusals
             ReservationResult::REFUSAL_WHOLE_ROOM_NOT_FREE => ['whole_room_id', __('A whole dorm can be booked only when every bed is free on every night. Pick another dorm or other dates.')],
             ReservationResult::REFUSAL_RATE_PLAN_NOT_LINKED_TO_COMPANY => ['rate_plan_id', __('This rate plan is for certain companies only. Pick one of them on the reservation first.')],
             ReservationResult::REFUSAL_COMPANY_PLAN_CONFLICT => ['company_id', __('Units use plans only the old company can book.')],
+            ReservationResult::REFUSAL_COMPANY_TRIP_CONFLICT => ['company_id', __('A stay or day trip of this trip at another lodge uses a rate only the old company can book. Cancel it first.')],
             ReservationResult::REFUSAL_ROOMS_BELOW_MIN => ['rate_plan_id', __('This rate needs more rooms in one booking. Pick another rate.')],
             ReservationResult::REFUSAL_ROOMS_ABOVE_MAX => ['rate_plan_id', __('This rate is for fewer rooms in one booking. Pick the group rate.')],
             ReservationResult::REFUSAL_CREDIT_LIMIT_EXCEEDED => ['credit_override_reason', __('This company is over its credit limit.')],

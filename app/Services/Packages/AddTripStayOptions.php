@@ -9,6 +9,7 @@ use App\Enums\SellUnit;
 use App\Models\Property;
 use App\Models\Reservation;
 use App\Models\ReservationUnit;
+use App\Models\Trip;
 use App\Models\User;
 use App\Services\NightAudit\CurrentBusinessDate;
 use App\Services\Property\PropertyToday;
@@ -39,9 +40,10 @@ class AddTripStayOptions
 
     public function for(User $user, Property $property, Reservation $reservation): AddTripStayOptionsData
     {
-        $reservation->loadMissing(['units.childAges', 'units.roomType', 'property']);
+        $reservation->loadMissing(['units.childAges', 'units.roomType', 'property', 'packageStay']);
         $rooms = $reservation->units->filter(fn (ReservationUnit $unit): bool => $unit->status->holdsInventory())->sortBy('id')->values();
         $package = $this->reservationPackage->for($user, $reservation);
+        $trip = $reservation->packageStay === null ? null : Trip::query()->with(['property', 'leadReservation'])->find($reservation->packageStay->package_group_id);
         $stays = $package === null
             ? ($rooms->isEmpty() ? [] : [['name' => $property->name, 'arrival' => $rooms->min('arrival_date')->toDateString(), 'departure' => $rooms->max('departure_date')->toDateString()]])
             : array_values(array_map(
@@ -50,7 +52,7 @@ class AddTripStayOptions
             ));
 
         return new AddTripStayOptionsData(
-            lodges: $this->tripLodges->options($user, $property),
+            lodges: $this->tripLodges->optionsForCompany($user, $property, $trip->property ?? $property, ($trip->leadReservation ?? $reservation)->company_id),
             rooms: self::parties($rooms),
             stays: $stays,
             today: ($this->businessDate->date($property) ?? $this->propertyToday->date($property))->toDateString(),

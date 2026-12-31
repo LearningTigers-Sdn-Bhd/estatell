@@ -12,6 +12,7 @@ use App\Models\Company;
 use App\Models\Reservation;
 use App\Models\User;
 use App\Services\CityLedger\CreditCheck;
+use App\Services\Packages\TripCompanyRates;
 use App\Services\Rates\CompanyRateAccess;
 use App\Services\Reservations\StayChargeTotal;
 use Illuminate\Support\Facades\DB;
@@ -25,12 +26,13 @@ class UpdateReservationCompany
         private StayChargeTotal $stayChargeTotal,
         private CompanyRateAccess $companyRateAccess,
         private SetReservationPaymentSchedule $setPaymentSchedule,
+        private TripCompanyRates $tripCompanyRates,
     ) {}
 
     /**
      * Set or clear the billed company. Refused when the reservation is closed (`reservation_closed`), when the company
      * is not an Active company of the property (`company_not_available`), or while the Master folio holds
-     * money (`master_has_payments`) or has an AR invoice that is not Void (`master_has_ar_invoice`), or while a live unit uses a plan the new company cannot use (`company_plan_conflict`), or when the stay charges with tax (`StayChargeTotal`) would take the company over its credit limit without an override reason (`credit_limit_exceeded`). The same company is not a change: nothing is written or logged, and a Suspended company a
+     * money (`master_has_payments`) or has an AR invoice that is not Void (`master_has_ar_invoice`), or while a live unit uses a plan the new company cannot use (`company_plan_conflict`), or a live stay or day trip at another lodge of the trip it leads does (`company_trip_conflict`), or when the stay charges with tax (`StayChargeTotal`) would take the company over its credit limit without an override reason (`credit_limit_exceeded`). The same company is not a change: nothing is written or logged, and a Suspended company a
      * reservation already holds can stay. The Master folio's payer follows with its charges, and `SyncRoutingRules` runs so a new
      * company gets its Master folio. The booking's own choice of who pays the taxes collected at check-in
      * (`collected_taxes_payer`) goes back to null, so the new company's default applies. See docs/15-city-ledger/01-companies.md.
@@ -71,6 +73,10 @@ class UpdateReservationCompany
 
             if ($usesPlanOfOldCompany) {
                 return ReservationResult::refused(ReservationResult::REFUSAL_COMPANY_PLAN_CONFLICT);
+            }
+
+            if ($this->tripCompanyRates->conflicts($locked, $companyId)) {
+                return ReservationResult::refused(ReservationResult::REFUSAL_COMPANY_TRIP_CONFLICT);
             }
 
             $refusal = ($this->followCompany)($locked, $companyId);

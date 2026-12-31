@@ -19,6 +19,7 @@ use App\Models\ReservationUnit;
 use App\Models\Trip;
 use App\Models\User;
 use App\Services\Packages\DayTripOptions;
+use App\Services\Packages\TripCompanyRates;
 use App\Services\Packages\TripLodges;
 use Illuminate\Support\Facades\DB;
 
@@ -31,6 +32,7 @@ class AddDayTrip
         private BringGuestToProperty $bringGuestToProperty,
         private DayTripOptions $dayTripOptions,
         private TripLodges $tripLodges,
+        private TripCompanyRates $tripCompanyRates,
     ) {}
 
     /**
@@ -38,7 +40,8 @@ class AddDayTrip
      * named after the tour, on its date, with its own folio, and the tour booked on it (`BookTour`). Its revenue and
      * taxes stay at that lodge; the trip's total, payment, invoice and agent bill include it. A reservation in no trip
      * becomes the lead of a new trip (`StartTrip`). At the trip lodge the lead's company pays; at another lodge, and
-     * without a company, the payer is the lead's booker, brought to that lodge (`BringGuestToProperty`).
+     * without a company, the payer is the lead's booker, brought to that lodge (`BringGuestToProperty`); the lead's company still opens its
+     * agent tours there (`TripCompanyRates`).
      *
      * Refuses, writing nothing: a reservation with no live room (`reservation_not_live`); a lodge outside the group,
      * without the Facilities feature, or where the actor lacks `events.manage` or `facilities.book`
@@ -98,7 +101,7 @@ class AddDayTrip
             'notes' => __('Part of trip :reference (:property).', ['reference' => $lead->reference, 'property' => $trip->property->name]),
         ]);
         $event->forceFill(['trip_id' => $trip->id])->save();
-        $booked = $this->bookTour->forEvent($actor, $event, $data->tour);
+        $booked = $this->bookTour->forEvent($actor, $event, $data->tour, $this->tripCompanyRates->companyIdAt($trip->property, $lodge, $lead->company_id));
 
         if ($booked->isRefused()) {
             throw new DayTripRefused(DayTripResult::fromTour($booked));

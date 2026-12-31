@@ -63,4 +63,22 @@ class RatePlanOptionData extends Data
             $ratePlan->group_rate_plan_id,
         );
     }
+
+    /**
+     * The plan of another lodge for a trip: `$companyIds` are the trip lodge's companies that may use it there (null: open
+     * to everyone), so the page checks it as an Only these companies plan of its own.
+     *
+     * @param  list<int>|null  $companyIds
+     */
+    public function openToCompanies(?array $companyIds): self
+    {
+        if ($companyIds !== null) {
+            $this->companyAccess = CompanyAccess::Selected;
+            $this->companyIds = $companyIds;
+            $this->companyMarket = CompanyRateMarket::All;
+            $this->marketCompanyIds = [];
+        }
+
+        return $this;
+    }
 }

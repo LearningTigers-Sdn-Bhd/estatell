@@ -132,7 +132,7 @@ class AddUnit
         }
 
         if (! $fromChannel && $ratePlan->company_access !== CompanyAccess::Everyone) {
-            $companyId = Reservation::query()->whereKey($reservation->id)->value('company_id');
+            $companyId = $data->rateCompanyId ?? Reservation::query()->whereKey($reservation->id)->value('company_id');
 
             if (! $this->companyRateAccess->deskAllows($ratePlan, $companyId)) {
                 return $refuse(ReservationResult::REFUSAL_RATE_PLAN_NOT_LINKED_TO_COMPANY);

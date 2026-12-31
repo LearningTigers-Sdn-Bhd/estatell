@@ -535,6 +535,17 @@ export default function PackageBooking({
             : [],
     );
     // A package limited to some companies is offered once one of them is picked, as on the booking form.
+    // The tours open to the picked company, or to a guest with none.
+    const openDayTripLodges = dayTripLodges
+        .map((lodge) => ({
+            ...lodge,
+            tours: lodge.tours.filter(
+                (tour) =>
+                    tour.companyIds === null ||
+                    tour.companyIds.includes(Number(data.company_id)),
+            ),
+        }))
+        .filter((lodge) => lodge.tours.length > 0);
     const openPackages = packages.filter((option) =>
         planOpenToCompany(option.access, data.company_id),
     );
@@ -826,7 +837,7 @@ export default function PackageBooking({
                 onOpenChange={setAddingDayTrip}
                 owner={{
                     type: 'trip',
-                    lodges: dayTripLodges,
+                    lodges: openDayTripLodges,
                     defaultDate: firstTourDate,
                     adults: Math.max(1, adults),
                     childAges: data.rooms.flatMap((room) =>
@@ -1302,7 +1313,8 @@ export default function PackageBooking({
                                 </div>
                             </FormSection>
 
-                            {dayTripLodges.length > 0 && (
+                            {(openDayTripLodges.length > 0 ||
+                                data.day_trips.length > 0) && (
                                 <FormSection
                                     title="Day trips"
                                     description="Day tours at a lodge where the guests do not stay. Each gets its own booking and folio at that lodge, on the trip's total."
