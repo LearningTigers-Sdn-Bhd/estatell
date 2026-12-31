@@ -407,6 +407,21 @@ export default function InvoiceShow({
                                             </TableCell>
                                             <TableCell>
                                                 {money(allocation.amount)}
+                                                {allocation.shares.map(
+                                                    (share) => (
+                                                        <div
+                                                            key={
+                                                                share.propertyId
+                                                            }
+                                                            className="text-xs text-muted-foreground"
+                                                        >
+                                                            {share.propertyName}{' '}
+                                                            {money(
+                                                                share.amount,
+                                                            )}
+                                                        </div>
+                                                    ),
+                                                )}
                                             </TableCell>
                                             <TableCell>
                                                 {allocation.isReversed ? (

@@ -3,13 +3,18 @@
 namespace App\Data\CityLedger;
 
 use App\Models\ArAllocation;
+use App\Models\ArAllocationShare;
 use Spatie\LaravelData\Data;
 
 /**
- * One allocation on the invoice page. `canReverse` includes the permission and the state.
+ * One allocation on the invoice page. `canReverse` includes the permission and the state. `shares` is the
+ * part of each property, empty unless the invoice bills an agent trip over several properties.
  */
 class ArAllocationRowData extends Data
 {
+    /**
+     * @param  list<ArAllocationShareData>  $shares
+     */
     public function __construct(
         public int $id,
         public int $paymentId,
@@ -20,10 +25,11 @@ class ArAllocationRowData extends Data
         public bool $isReversed,
         public ?string $reversalReason,
         public bool $canReverse,
+        public array $shares,
     ) {}
 
     /**
-     * Expects `payment` to be loaded.
+     * Expects `payment` and `shares.property` to be loaded.
      */
     public static function fromModel(ArAllocation $allocation, bool $mayReverse): self
     {
@@ -39,6 +45,7 @@ class ArAllocationRowData extends Data
             isReversed: $isReversed,
             reversalReason: $allocation->reversal_reason,
             canReverse: $mayReverse && ! $isReversed,
+            shares: array_values($allocation->shares->map(fn (ArAllocationShare $share): ArAllocationShareData => ArAllocationShareData::fromModel($share))->all()),
         );
     }
 }

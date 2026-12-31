@@ -11,6 +11,9 @@ use App\Models\ArAllocationShare;
 use App\Models\ArInvoice;
 use App\Models\ArPayment;
 use App\Models\PaymentProof;
+use App\Services\CityLedger\ArPaymentReceipt;
+use App\Services\CityLedger\ArReceiptLine;
+use App\Services\Property\PrintProfile;
 use Spatie\Activitylog\Models\Activity;
 
 require_once __DIR__.'/../Support/AgentTripSetup.php';
@@ -137,4 +140,43 @@ test('an accepted payment slip of the agent is split too', function () {
 
     expect($result->isRefused())->toBeFalse()
         ->and(sharesOf($trip, $result->payment))->toBe(['300.00', '500.00']);
+});
+
+test('the receipt of a trip payment lists each invoice and property, then the credit, and adds up to the payment', function () {
+    $trip = shareSetup();
+    $sepilok = $trip['setup']['sepilok'];
+    $normal = ArInvoice::factory()->create(['property_id' => $sepilok->id, 'company_id' => $trip['agent']->id, 'amount' => '150.00', 'due_on' => '2030-01-01']);
+    $payment = sharePay($trip, '1000.00');
+
+    $receipt = app(ArPaymentReceipt::class)->forPayment($payment);
+    $html = view('pdf.ar-receipt', ['receipt' => $receipt, 'print' => app(PrintProfile::class)->for($sepilok)])->render();
+
+    expect(array_map(fn (ArReceiptLine $line): array => [$line->invoiceNumber, $line->propertyName, $line->amount], $receipt->lines))->toBe([
+        [$trip['invoice']->number, 'Tanini Sepilok', '300.00'],
+        [$trip['invoice']->number, 'Tanini Kinabatangan', '500.00'],
+        [$normal->number, 'Tanini Sepilok', '150.00'],
+        [null, 'Tanini Sepilok', '50.00'],
+    ])->and($html)->toContain('This payment covers', 'Tanini Kinabatangan', 'Credit on account');
+});
+
+test('the receipt of a payment with no trip invoice has no property lines', function () {
+    $trip = shareSetup();
+    $payment = sharePay($trip, '100.00', allocate: false);
+    $normal = ArInvoice::factory()->create(['property_id' => $trip['setup']['sepilok']->id, 'company_id' => $trip['agent']->id, 'amount' => '100.00']);
+    app(AllocateArPayment::class)($trip['setup']['manager'], $payment, [$normal->id => '100.00']);
+
+    expect(app(ArPaymentReceipt::class)->forPayment($payment)->lines)->toBe([]);
+});
+
+test('the invoice page shows the part of each property under the payment', function () {
+    $trip = shareSetup();
+    sharePay($trip, '800.00');
+
+    $this->actingAs($trip['setup']['manager'])
+        ->get(route('finance.city-ledger.invoices.show', ['property' => $trip['setup']['sepilok']->code, 'invoice' => $trip['invoice']->id]))
+        ->assertInertia(fn ($page) => $page
+            ->where('invoice.allocations.0.shares.0.propertyName', 'Tanini Sepilok')
+            ->where('invoice.allocations.0.shares.0.amount', '300.00')
+            ->where('invoice.allocations.0.shares.1.propertyName', 'Tanini Kinabatangan')
+            ->where('invoice.allocations.0.shares.1.amount', '500.00'));
 });

@@ -97,7 +97,14 @@ function RecordForm({
 
     return (
         <FormOverlay
-            variant="dialog"
+            variant="sheet"
+            dirty={
+                data.amount !== '' ||
+                data.received_on !== '' ||
+                data.reference !== '' ||
+                data.notes !== ''
+            }
+            discardTitle="Discard this payment?"
             open={open}
             onOpenChange={onOpenChange}
             title="Record payment"
@@ -212,6 +219,6 @@ function RecordForm({
  * reference, a warning shows when the same reference was already recorded on a folio payment or another AR payment of
  * the company; it never blocks the payment.
  */
-export function RecordArPaymentDialog(props: Props) {
+export function RecordArPaymentSheet(props: Props) {
     return <RecordForm key={useFreshOnOpen(props.open)} {...props} />;
 }
