@@ -123,7 +123,7 @@ When a day tour runs on the facility, **What to book** shows above For: One acti
 
 The Activity Calendar's [Session Sheet](07-activities.md#session-sheet) opens the same flow with the session filled in too. Its header **+ Book** opens it with no facility: the Sheet is titled "Book activity" and staff pick the activity in the Book Sheet.
 
-**Next** swaps the Sheet for the [Book activity or facility](04-facility-bookings.md#book-activity-or-facility-sheet) Sheet with the facility, date and owner filled in. A **For** row names the owner, and **Change** goes back to the For step. Book saves through `facility-bookings.store`, which checks again, and the Timeline reloads with the new cell.
+**Next** swaps the Sheet for the [Book activity or facility](04-facility-bookings.md#book-activity-or-facility-sheet) Sheet with the facility, date and owner filled in. A card names the owner, and **Change** goes back to the For step. Book saves through `facility-bookings.store`, which checks again, and the Timeline reloads with the new cell.
 
 **Decided:** **+ New third-party folio…** is not offered from the Timeline. The Sheet's Charge to options come from one request when the reservation is picked, and a new folio would need them again. Staff make a third-party folio on the reservation's Activities & facilities tab.
 

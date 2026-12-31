@@ -179,14 +179,11 @@ The same Sheet on the event page, the reservation page and the Timeline View pee
 │ Book activity or facility              ✕ │
 │ Activity or facility                     │
 │ [ Search activities and facilities     ] │
-│ Date                                     │
-│ [ e.g. 12/12/2026                      ] │
-│ From              To                     │
-│ [ e.g. 18:00 ]    [ e.g. 23:00 ]         │
-│ Quantity                                 │
-│ [ 1 ]  item                              │
-│ Price (MYR)              Per day         │
-│ [ 1,200.00 ]   List price 1,500.00       │
+│ Date          From         To            │
+│ [12/12/2026]  [ 18:00 ]    [ 23:00 ]     │
+│ Quantity    item   Price       Per day   │
+│ [ 1            ]   [ MYR 1,200.00     ]  │
+│                    List price 1,500.00   │
 │ Charge to                                │
 │ [ Master folio · Borneo Trails       ▾ ] │
 │ ⚠ Riverside Hall is held 09:00–17:00     │
@@ -199,18 +196,16 @@ The same Sheet on the event page, the reservation page and the Timeline View pee
 A facility with sessions shows **Session** in place of From and To:
 
 ```
-│ Session                                  │
-│ [ 20:00–22:00 · 8 of 20 left         ▾ ] │
-│ Adults            Children               │
-│ [ 2 ]             [ 1 ]                  │
-│ 3 people.                                │
-│ Price (MYR)              Per person      │
-│ [ 80.00 ]                                │
+│ Date          Session                    │
+│ [12/12/2026]  [ 20:00–22:00 · 8 of 20 ▾] │
+│ Adults     Children 3 people  Price      │
+│ [ 2 ]      [ 1 ]              [ 80.00 ]  │
 │ 240.00 + SST 19.20                       │
 ```
 
-- **Notes** (optional) sits under Charge to, e.g. Round tables, stage on the left.
-- **Private booking** (a switch, above Price) shows only for a facility with a private price: "Takes the whole River Safari at this time, at one price for the group. Nobody else can join." Turning it on puts the private price in Price, which then reads "Per booking". The rows and the Facility bookings report mark the booking **Private**.
+- Fields share rows to keep the Sheet short. On a phone, Date takes its own row above From and To, and a Person facility's Price takes its own row under Adults and Children.
+- **Notes** (optional) starts at one line, grows as staff type, and sits under Charge to, e.g. Round tables, stage on the left.
+- **Private booking** (a switch, under the price row) shows only for a facility with a private price: "Takes the whole River Safari at this time, at one price for the group. Nobody else can join." Turning it on puts the private price in Price, which then reads "Per booking". The rows and the Facility bookings report mark the booking **Private**.
 - A Person facility asks **Adults** and **Children** in place of Quantity, and sends their sum as `quantity` with `children`. "Children cannot be more than the people booked." Book is disabled until the sum is at least 1.
 - Edit booking is the same Sheet with the facility locked.
 - Facility, date and time (or session) prefill from the Timeline cell that opened it.

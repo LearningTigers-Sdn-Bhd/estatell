@@ -39,6 +39,7 @@ import {
 } from '@/routes/facility-bookings/owners';
 import { BookFacilitySheet } from './book-facility-sheet';
 import type { BookingOwner } from './book-facility-sheet';
+import type { BookingFor } from './booking-for-card';
 import { BookTourSheet } from './book-tour-sheet';
 import type { TourOwner } from './book-tour-sheet';
 import {
@@ -85,10 +86,10 @@ type Picked =
     | {
           kind: 'activity';
           owner: BookingOwner;
-          label: string;
+          bookingFor: BookingFor;
           facilities: Facility[];
       }
-    | { kind: 'tour'; owner: TourOwner; label: string; tours: Tour[] }
+    | { kind: 'tour'; owner: TourOwner; bookingFor: BookingFor; tours: Tour[] }
     | null;
 
 const SEARCH_MIN_LENGTH = 2;
@@ -377,7 +378,11 @@ export function TimelineBookFacility({
     );
 
     /** Open Book tour with the payer's tours, or say there is none. */
-    const pickTour = (owner: TourOwner, label: string, offered: Tour[]) => {
+    const pickTour = (
+        owner: TourOwner,
+        bookingFor: BookingFor,
+        offered: Tour[],
+    ) => {
         const tours = toursOn(offered, cell.facilityId);
 
         if (tours.length === 0) {
@@ -386,7 +391,7 @@ export function TimelineBookFacility({
             return;
         }
 
-        setPicked({ kind: 'tour', owner, label, tours });
+        setPicked({ kind: 'tour', owner, bookingFor, tours });
     };
 
     const next = () => {
@@ -395,6 +400,11 @@ export function TimelineBookFacility({
 
         if (type === 'walk-in' && walkInName.trim() !== '') {
             const guestName = walkInName.trim();
+            const walkIn = {
+                icon: Footprints,
+                name: guestName,
+                detail: 'Walk-in',
+            };
 
             if (isTour) {
                 walkInHttp
@@ -416,7 +426,12 @@ export function TimelineBookFacility({
                                 defaultDate: cell.date,
                                 chargeTo: `New activity & event folio · ${company?.name ?? guestName}`,
                             },
-                            `${guestName} · Walk-in`,
+                            {
+                                ...walkIn,
+                                detail: company
+                                    ? `Walk-in, paid by ${company.name}`
+                                    : walkIn.detail,
+                            },
                             answer.tours,
                         ),
                     )
@@ -435,7 +450,7 @@ export function TimelineBookFacility({
                             guestName,
                             guestPhone: walkInPhone,
                         },
-                        label: `${guestName} · Walk-in`,
+                        bookingFor: walkIn,
                         facilities: answer.facilities,
                     }),
                 )
@@ -446,7 +461,11 @@ export function TimelineBookFacility({
 
         if (type === 'event' && chosenEvent && events) {
             const chargeTo = `Activity & event folio · ${chosenEvent.payerName}`;
-            const label = `${chosenEvent.name} · ${chosenEvent.number}`;
+            const bookingFor = {
+                icon: CalendarDays,
+                name: chosenEvent.name,
+                detail: `Event ${chosenEvent.number}, paid by ${chosenEvent.payerName}`,
+            };
 
             if (isTour) {
                 eventToursHttp
@@ -459,7 +478,7 @@ export function TimelineBookFacility({
                                 defaultDate: cell.date,
                                 chargeTo,
                             },
-                            label,
+                            bookingFor,
                             answer.tours,
                         ),
                     )
@@ -477,7 +496,7 @@ export function TimelineBookFacility({
                     endsOn: chosenEvent.endsOn,
                     chargeTo,
                 },
-                label,
+                bookingFor,
                 facilities: events.facilities,
             });
 
@@ -485,6 +504,12 @@ export function TimelineBookFacility({
         }
 
         if (type === 'reservation' && reservation) {
+            const bookingFor = {
+                icon: BedDouble,
+                name: reservation.label,
+                detail: reservation.detail,
+            };
+
             sheetHttp
                 .get(ownerReservation.url({ reservation: reservation.id }))
                 .then((sheet) => {
@@ -496,7 +521,7 @@ export function TimelineBookFacility({
                                 defaultDate: cell.date,
                                 chargeToOptions: sheet.chargeToOptions,
                             },
-                            reservation.label,
+                            bookingFor,
                             sheet.tours,
                         );
 
@@ -514,7 +539,7 @@ export function TimelineBookFacility({
                             canCreateFolio: false,
                             canViewCompany: false,
                         },
-                        label: reservation.label,
+                        bookingFor,
                         facilities: sheet.facilities,
                     });
                 })
@@ -531,7 +556,7 @@ export function TimelineBookFacility({
                 tours={picked.tours}
                 currency={currency}
                 initialSession={cell.session}
-                ownerLabel={picked.label}
+                bookingFor={picked.bookingFor}
                 onChangeOwner={() => setPicked(null)}
             />
         );
@@ -548,7 +573,7 @@ export function TimelineBookFacility({
                 initialFacilityId={cell.facilityId ?? undefined}
                 initialDate={cell.date}
                 initialSession={cell.session}
-                ownerLabel={picked.label}
+                bookingFor={picked.bookingFor}
                 onChangeOwner={() => setPicked(null)}
             />
         );

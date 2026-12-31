@@ -43,7 +43,7 @@ A day package is a package plan, so it keeps everything packages have: pax tiers
 
 **Book tour** on the event's Bookings tab and the reservation's Activities & facilities tab (`BookTourSheet`), shown with `facilities.book` when a day package with an active facility is open to the payer (`TourOptions`: the event's payer company, or the reservation's company, as `CompanyRateAccess::deskAllows()`).
 
-- Fields: Tour, Date, Session (the facility's sessions), Adults, Children's ages, Charge to (reservation), Change the price (total and reason), Notes. A tour with a third-party stay says so and asks for the hotel's confirmation number in Notes.
+- Fields: Tour, Date, Session (the facility's sessions), Adults, Children (a number, then one required age field for each child), Charge to (reservation), Change the price (total and reason), Notes. A tour with a third-party stay says so and asks for the hotel's confirmation number in Notes.
 - Price: `POST tours/quote` (`tours.quote`) answers `PackageQuoteData`: each part, the paying guests, the total. The browser calculates nothing.
 - Save: `POST tours` (`tours.store`, `TourController`, `TourRequest`) → `BookTour`.
 
@@ -66,7 +66,7 @@ A guest who is not staying books a tour in one save, as a [walk-in activity](../
 
 ### From the Activity Calendar and the Timeline
 
-The [Book flow](../33-facilities/05-timeline-and-report.md#book-from-the-timeline) starts with **What to book**: One activity (picked first) or Day tour. **Next** opens the Book tour Sheet with the date, a **For** row and **Change**.
+The [Book flow](../33-facilities/05-timeline-and-report.md#book-from-the-timeline) starts with **What to book**: One activity (picked first) or Day tour. **Next** opens the Book tour Sheet with the date and a card that names who it is for, with **Change**. The price is the last block, with **Change the price** inside it.
 
 - What to book shows only when a day tour runs on the facility the flow started from, or on any facility when it started from **+ Book**.
 - Started from a session, the Sheet offers only the tours of that facility and picks that session.
