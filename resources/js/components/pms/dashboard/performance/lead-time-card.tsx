@@ -68,7 +68,7 @@ export function LeadTimeCard({
 }
 
 /**
- * How far ahead guests book: four buckets as a share of the counted arrivals. Walk-ins are left out.
+ * How far ahead guests book: four buckets as a share of the counted arrivals. Same-day walk-ins are left out.
  */
 export function HowFarAheadCard({
     leadTime,
@@ -86,7 +86,7 @@ export function HowFarAheadCard({
                         <CardTitle>How far ahead guests book</CardTitle>
                         <CardDescription>
                             Arrivals {rangeLabel(period.from, period.to)} ·
-                            walk-ins not counted
+                            same-day walk-ins not counted
                         </CardDescription>
                     </div>
                 </div>
@@ -96,7 +96,7 @@ export function HowFarAheadCard({
                     <EmptyState
                         icon={Hourglass}
                         title="No arrivals in this period"
-                        description="Walk-ins are not counted here."
+                        description="Same-day walk-ins are not counted here."
                     />
                 ) : (
                     leadTime.buckets.map((bucket) => (
