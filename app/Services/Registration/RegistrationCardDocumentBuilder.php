@@ -2,7 +2,6 @@
 
 namespace App\Services\Registration;
 
-use App\Enums\FieldVisibility;
 use App\Enums\Locale;
 use App\Enums\RegistrationCardField;
 use App\Models\Property;
@@ -19,6 +18,7 @@ class RegistrationCardDocumentBuilder
         private TermsRenderer $termsRenderer,
         private RegistrationCardStay $stay,
         private RegistrationCardSnapshot $snapshot,
+        private RegistrationCardVisibleFields $visibleFields,
     ) {}
 
     /**
@@ -63,8 +63,7 @@ class RegistrationCardDocumentBuilder
 
         $rendered = $this->termsRenderer->render($resolved->terms->body, $this->termsRenderer->valuesFor($property));
         $answers = collect($this->snapshot->fields($property, $card, $guest, $card->identityDocument, $this->stay->valuesFor($unitGuest, $property)))->pluck('value', 'field');
-        $fields = array_values($property->registrationCardFields()->ordered()->get()
-            ->filter(fn ($setting): bool => $setting->visibility !== FieldVisibility::Hidden)
+        $fields = array_values($this->visibleFields->for($property, $card)
             ->map(fn ($setting): array => ['field' => $setting->field->value, 'label' => $setting->field->label(), 'value' => (string) ($answers[$setting->field->value] ?? '')])
             ->all());
 

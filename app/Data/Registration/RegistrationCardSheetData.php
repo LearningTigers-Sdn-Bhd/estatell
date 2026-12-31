@@ -23,6 +23,7 @@ class RegistrationCardSheetData extends Data
      */
     public function __construct(
         public ?RegistrationCardPageData $card,
+        public ?RegistrationCardPricesData $prices,
         public ?string $problem,
         public string $propertyName,
         public ?PrintLookData $look,
@@ -35,10 +36,11 @@ class RegistrationCardSheetData extends Data
     /**
      * @param  list<RegistrationCardGuestData>  $guests
      */
-    public static function forCard(Property $property, RegistrationCardPageData $card, CountryOptions $countries, array $guests): self
+    public static function forCard(Property $property, RegistrationCardPageData $card, ?RegistrationCardPricesData $prices, CountryOptions $countries, array $guests): self
     {
         return new self(
             card: $card,
+            prices: $prices,
             problem: null,
             propertyName: $property->name,
             look: PrintLookData::forProperty($property, withLogo: true),
@@ -51,6 +53,6 @@ class RegistrationCardSheetData extends Data
 
     public static function withProblem(Property $property, string $problem): self
     {
-        return new self(card: null, problem: $problem, propertyName: $property->name, look: null, header: RegistrationCardHeader::Compact, identityTypes: [], countries: [], guests: []);
+        return new self(card: null, prices: null, problem: $problem, propertyName: $property->name, look: null, header: RegistrationCardHeader::Compact, identityTypes: [], countries: [], guests: []);
     }
 }

@@ -4,6 +4,7 @@ namespace App\Services\Registration;
 
 use App\Data\Registration\RegistrationCardDoneData;
 use App\Data\Registration\RegistrationCardPageData;
+use App\Data\Registration\RegistrationCardPricesData;
 use App\Enums\Locale;
 use App\Enums\RegistrationCardStatus;
 use App\Models\Property;
@@ -22,6 +23,7 @@ class RegistrationCardPageBuilder
         private RegistrationCardLabels $labels,
         private RegistrationCardRequirement $requirement,
         private RegistrationCardSnapshot $snapshot,
+        private RegistrationCardVisibleFields $visibleFields,
     ) {}
 
     /**
@@ -49,7 +51,7 @@ class RegistrationCardPageBuilder
             $guest,
             $unit,
             $unitGuest->id,
-            $property->registrationCardFields()->ordered()->get(),
+            $this->visibleFields->for($property, $card),
             $resolved,
             $this->termsRenderer->render($resolved->terms->body, $this->termsRenderer->valuesFor($property)),
             $stay,
@@ -60,6 +62,33 @@ class RegistrationCardPageBuilder
             $position === false ? null : $position + 1,
             $required->count(),
         );
+    }
+
+    /**
+     * The Show prices switch for the staff sheet. Null unless the card is a draft, because a signed card never changes.
+     */
+    public function prices(Property $property, RegistrationCard $card): ?RegistrationCardPricesData
+    {
+        if ($card->status !== RegistrationCardStatus::Draft) {
+            return null;
+        }
+
+        return RegistrationCardPricesData::forCard(
+            $card,
+            $this->visibleFields->sourceShowsPrices($card),
+            $this->visibleFields->pricesInLayout($property),
+            $this->stay->valuesFor($card->unitGuest()->firstOrFail(), $property),
+        );
+    }
+
+    /**
+     * True when the prices on the guest's screen are no longer the prices of the card, so the guest must check them again.
+     *
+     * @param  array<string, string>|null  $seen  from `SignRegistrationCardData`
+     */
+    public function pricesChanged(Property $property, RegistrationCard $card, ?array $seen): bool
+    {
+        return ! $this->visibleFields->pricesMatch($property, $card, $seen, $this->stay->valuesFor($card->unitGuest()->firstOrFail(), $property));
     }
 
     /**

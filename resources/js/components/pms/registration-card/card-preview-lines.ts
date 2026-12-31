@@ -1,11 +1,14 @@
 import type { CardLine } from './registration-card-preview';
 
 type Card = App.Data.Registration.RegistrationCardPageData;
+type Prices = App.Data.Registration.RegistrationCardPricesData;
 
 export type CardDraft = {
     documentId: string;
     vehiclePlate: string;
     remarks: string;
+    /** Null until staff choose: the booking's source decides. */
+    showPrices: boolean | null;
 };
 
 export type CardPreviewLines = {
@@ -16,9 +19,13 @@ export type CardPreviewLines = {
     remarks: CardLine | null;
 };
 
+/** Whether the draft shows its prices, with the switch as staff see it now. */
+export const showsPrices = (draft: CardDraft, prices: Prices) =>
+    draft.showPrices ?? prices.sourceShows;
+
 /**
  * The lines of the card preview. A draft shows every visible field, with what staff typed in place of the saved
- * answer. A signed card shows only what it froze at signing.
+ * answer, and with prices as the switch says. A signed card shows only what it froze at signing.
  */
 export function cardPreviewLines(
     card: Pick<
@@ -26,6 +33,7 @@ export function cardPreviewLines(
         'fields' | 'draftFields' | 'signedFields' | 'documents' | 'labels'
     >,
     draft: CardDraft,
+    prices: Prices | null,
 ): CardPreviewLines {
     const word = (text: string) => card.labels[text] ?? text;
     const signed = card.signedFields;
@@ -59,13 +67,22 @@ export function cardPreviewLines(
                     line.field !== 'remarks',
             )
             .map(({ field, label, value }) => ({ field, label, value }));
+    const priceLines = (): CardLine[] => {
+        if (signed !== null || prices === null) {
+            return group('prices');
+        }
+
+        return showsPrices(draft, prices)
+            ? prices.lines.map((line) => ({ ...line, label: word(line.label) }))
+            : [];
+    };
     const offers = lines.find((line) => line.field === 'marketing_consent');
     const remarks = lines.find((line) => line.field === 'remarks');
 
     return {
         guest: group('guest'),
         stay: group('stay'),
-        prices: group('prices'),
+        prices: priceLines(),
         offers: offers === undefined ? null : offers.value !== '',
         remarks:
             remarks === undefined

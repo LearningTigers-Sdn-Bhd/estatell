@@ -6,6 +6,7 @@ use App\Enums\FieldVisibility;
 use App\Enums\RegistrationCardField;
 use App\Enums\RegistrationCardFieldGroup;
 use App\Enums\RegistrationCardHeader;
+use App\Models\BookingSource;
 use App\Models\Property;
 use App\Models\RegistrationCardFieldSetting;
 use App\Models\User;
@@ -38,7 +39,8 @@ class SaveRegistrationCardFields
     }
 
     /**
-     * Save the visibility and the order of every registration card field, and the header of the card.
+     * Save the visibility and the order of every registration card field, the header of the card,
+     * and the booking sources whose cards print no prices.
      *
      * Returns false, without writing, when a value is not allowed for its field right now,
      * for example Nationality hidden while a tax for foreign guests only is enabled,
@@ -47,14 +49,15 @@ class SaveRegistrationCardFields
      *
      * @param  array<string, FieldVisibility>  $visibilities  keyed by `RegistrationCardField` value, one entry per field
      * @param  list<RegistrationCardField>  $order  every field once, in card order
+     * @param  list<int>|null  $priceHiddenSourceIds  every booking source of the property that hides prices; null leaves them as they are
      */
-    public function __invoke(Property $property, User $actor, array $visibilities, array $order, RegistrationCardHeader $header): bool
+    public function __invoke(Property $property, User $actor, array $visibilities, array $order, RegistrationCardHeader $header, ?array $priceHiddenSourceIds = null): bool
     {
         if (! $this->keepsGroupsTogether($order)) {
             return false;
         }
 
-        return DB::transaction(function () use ($property, $actor, $visibilities, $order, $header): bool {
+        return DB::transaction(function () use ($property, $actor, $visibilities, $order, $header, $priceHiddenSourceIds): bool {
             $property = Property::query()->lockForUpdate()->findOrFail($property->id);
             $settings = $property->registrationCardFields()->get()->keyBy(fn (RegistrationCardFieldSetting $setting): string => $setting->field->value);
             $positions = array_flip(array_map(fn (RegistrationCardField $field): string => $field->value, $order));
@@ -92,9 +95,11 @@ class SaveRegistrationCardFields
                 $property->settings->update(['registration_card_header' => $header]);
             }
 
+            $sources = $priceHiddenSourceIds === null ? null : $this->savePriceHiddenSources($property, $priceHiddenSourceIds);
+
             $orderAfter = array_map(fn (RegistrationCardField $field): string => $field->value, $order);
 
-            if ($after === [] && $orderBefore === $orderAfter && $headerBefore === $header) {
+            if ($after === [] && $orderBefore === $orderAfter && $headerBefore === $header && $sources === null) {
                 return true;
             }
 
@@ -108,10 +113,32 @@ class SaveRegistrationCardFields
                     'after' => $after,
                     'order' => $orderBefore === $orderAfter ? null : ['before' => $orderBefore, 'after' => $orderAfter],
                     'header' => $headerBefore === $header ? null : ['before' => $headerBefore->value, 'after' => $header->value],
+                    'price_hidden_source_ids' => $sources,
                 ])
                 ->log('Registration card fields updated');
 
             return true;
         });
+    }
+
+    /**
+     * Returns the source ids before and after, or null when nothing changed. Deleted sources keep their value.
+     *
+     * @param  list<int>  $ids
+     * @return array{before: list<int>, after: list<int>}|null
+     */
+    private function savePriceHiddenSources(Property $property, array $ids): ?array
+    {
+        $sources = $property->bookingSources()->orderBy('id')->get();
+        $hidden = fn (): array => array_values($sources->where('hides_card_prices', true)->map(fn (BookingSource $source): int => $source->id)->all());
+        $before = $hidden();
+
+        foreach ($sources as $source) {
+            $source->update(['hides_card_prices' => in_array($source->id, $ids, true)]);
+        }
+
+        $after = $hidden();
+
+        return $before === $after ? null : ['before' => $before, 'after' => $after];
     }
 }

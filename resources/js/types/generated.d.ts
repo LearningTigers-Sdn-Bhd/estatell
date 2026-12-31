@@ -6206,6 +6206,7 @@ identity: App.Data.Guests.IdentityDocumentInputData | null,
 identityDocumentId: number | null,
 vehiclePlate: string | null,
 remarks: string | null,
+showPrices: boolean | null,
 };
 export type RegistrationCardFieldData = {
 field: string,
@@ -6276,8 +6277,24 @@ cardDocumentId: number | null,
 walkPosition: number | null,
 walkTotal: number,
 };
+export type RegistrationCardPriceSourceData = {
+value: string,
+label: string,
+isActive: boolean,
+hidesPrices: boolean,
+};
+export type RegistrationCardPricesData = {
+choice: boolean | null,
+sourceShows: boolean,
+lines: {
+field: string,
+label: string,
+value: string,
+}[],
+};
 export type RegistrationCardSheetData = {
 card: App.Data.Registration.RegistrationCardPageData | null,
+prices: App.Data.Registration.RegistrationCardPricesData | null,
 problem: string | null,
 propertyName: string,
 look: App.Data.Property.PrintLookData | null,
@@ -6303,6 +6320,7 @@ locale: App.Enums.Locale,
 ticks: number[],
 signature: string,
 signerName: string,
+seenPrices: Record<string, string> | null,
 };
 export type TermsDocumentData = {
 id: number,

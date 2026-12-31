@@ -5,9 +5,11 @@ namespace App\Http\Requests\Registration;
 use App\Enums\FieldVisibility;
 use App\Enums\RegistrationCardField;
 use App\Enums\RegistrationCardHeader;
+use App\Models\Property;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use LogicException;
 
 class SaveRegistrationCardFieldsRequest extends FormRequest
 {
@@ -38,7 +40,26 @@ class SaveRegistrationCardFieldsRequest extends FormRequest
 
         $rules['header'] = ['required', Rule::enum(RegistrationCardHeader::class)];
 
+        $rules['price_hidden_source_ids'] = ['sometimes', 'array'];
+        $rules['price_hidden_source_ids.*'] = [
+            'integer',
+            'distinct',
+            Rule::exists('booking_sources', 'id')->where('property_id', $this->property()->id)->withoutTrashed(),
+        ];
+
         return $rules;
+    }
+
+    /**
+     * The booking sources whose cards print no prices, or null when the request leaves them as they are.
+     *
+     * @return list<int>|null
+     */
+    public function priceHiddenSourceIds(): ?array
+    {
+        $ids = $this->validated('price_hidden_source_ids');
+
+        return $ids === null ? null : array_map(intval(...), array_values($ids));
     }
 
     public function cardHeader(): RegistrationCardHeader
@@ -68,5 +89,12 @@ class SaveRegistrationCardFieldsRequest extends FormRequest
             fn (string $visibility): FieldVisibility => FieldVisibility::from($visibility),
             $this->validated('fields'),
         );
+    }
+
+    private function property(): Property
+    {
+        $property = $this->route('property');
+
+        return $property instanceof Property ? $property : throw new LogicException('The property route binding is missing.');
     }
 }

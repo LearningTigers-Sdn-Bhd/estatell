@@ -100,6 +100,8 @@ class SignRegistrationCardRequest extends FormRequest
             'ticks.*' => ['integer', 'min:0', 'max:19'],
             'signer_name' => ['required', 'string', 'max:150'],
             'signature' => ['required', 'string', 'max:1500000'],
+            'seen_prices' => ['nullable', 'array:'.RegistrationCardField::RatePerNight->value.','.RegistrationCardField::TotalCharges->value],
+            'seen_prices.*' => ['required', 'string', 'max:50'],
         ];
     }
 
@@ -121,6 +123,7 @@ class SignRegistrationCardRequest extends FormRequest
             ticks: array_values(array_map('intval', $validated['ticks'] ?? [])),
             signature: $validated['signature'],
             signerName: $validated['signer_name'],
+            seenPrices: $validated['seen_prices'] ?? null,
         );
     }
 

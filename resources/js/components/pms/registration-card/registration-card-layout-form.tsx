@@ -10,10 +10,16 @@ import {
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { ChoiceCards } from '@/components/pms/choice-cards';
 import type { EnumOption } from '@/components/pms/enum-select';
+import { MultiCombobox } from '@/components/pms/multi-combobox';
 import { PanelHeading } from '@/components/pms/panel-heading';
 import { RegistrationCardSample } from '@/components/pms/registration-card/registration-card-sample';
 import { Workspace } from '@/components/pms/workspace';
 import { Button } from '@/components/ui/button';
+import {
+    Field as FormField,
+    FieldDescription,
+    FieldLabel,
+} from '@/components/ui/field';
 import { Spinner } from '@/components/ui/spinner';
 import { Switch } from '@/components/ui/switch';
 import {
@@ -24,10 +30,12 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
+import { toast } from '@/components/ui/toast';
 import { update } from '@/routes/settings/registration-card/fields';
 
 type Header = App.Enums.RegistrationCardHeader;
 type Field = App.Data.Registration.RegistrationCardFieldData;
+type PriceSource = App.Data.Registration.RegistrationCardPriceSourceData;
 
 const headerIcons: Record<Header, typeof PanelTop> = {
     compact: RectangleHorizontal,
@@ -37,17 +45,24 @@ const headerIcons: Record<Header, typeof PanelTop> = {
 const toVisibilities = (fields: Field[]) =>
     Object.fromEntries(fields.map((field) => [field.field, field.visibility]));
 
+const toHiding = (sources: PriceSource[]) =>
+    sources
+        .filter((source) => source.hidesPrices)
+        .map((source) => source.value);
+
 export function RegistrationCardLayoutForm({
     look,
     header: savedHeader,
     headers,
     fields,
+    priceSources,
     propertyName,
 }: {
     look: App.Data.Property.PrintLookData;
     header: App.Enums.RegistrationCardHeader;
     headers: (EnumOption & { description: string })[];
     fields: Field[];
+    priceSources: PriceSource[];
     propertyName: string;
 }) {
     const [visibilities, setVisibilities] = useState(() =>
@@ -57,6 +72,8 @@ export function RegistrationCardLayoutForm({
         fields.map((field) => field.field),
     );
     const [header, setHeader] = useState(savedHeader);
+    // The booking sources whose cards start without prices.
+    const [hiding, setHiding] = useState(() => toHiding(priceSources));
     const [saving, setSaving] = useState(false);
     // Bumped when the last save finishes, so the effect below re-reads the server copy.
     const [settled, setSettled] = useState(0);
@@ -77,7 +94,8 @@ export function RegistrationCardLayoutForm({
         setVisibilities(toVisibilities(fields));
         setOrder(fields.map((field) => field.field));
         setHeader(savedHeader);
-    }, [fields, savedHeader, settled]);
+        setHiding(toHiding(priceSources));
+    }, [fields, savedHeader, priceSources, settled]);
 
     useEffect(() => () => clearTimeout(timer.current), []);
 
@@ -86,6 +104,7 @@ export function RegistrationCardLayoutForm({
         nextVisibilities: Record<string, string>,
         nextOrder: string[],
         nextHeader: Header,
+        nextHiding: string[] = hiding,
     ) => {
         const edit = ++edits.current;
 
@@ -98,10 +117,16 @@ export function RegistrationCardLayoutForm({
                     fields: nextVisibilities,
                     order: nextOrder,
                     header: nextHeader,
+                    price_hidden_source_ids: nextHiding,
                 },
                 {
                     preserveScroll: true,
                     preserveState: true,
+                    onError: () =>
+                        toast.add({
+                            title: 'The change could not be saved. Try again.',
+                            type: 'error',
+                        }),
                     onFinish: () => {
                         saved.current = Math.max(saved.current, edit);
                         setSaving(edits.current !== saved.current);
@@ -124,6 +149,11 @@ export function RegistrationCardLayoutForm({
         queueSave(visibilities, order, next);
     };
 
+    const chooseHiding = (next: string[]) => {
+        setHiding(next);
+        queueSave(visibilities, order, header, next);
+    };
+
     // A field moves only inside its group, so the sections keep their order.
     const move = (index: number, step: -1 | 1) => {
         const next = [...order];
@@ -134,6 +164,11 @@ export function RegistrationCardLayoutForm({
     };
     const canMove = (index: number, step: -1 | 1) =>
         ordered[index + step]?.group === ordered[index].group;
+
+    const showsAnyPrice = fields.some(
+        (field) =>
+            field.group === 'prices' && visibilities[field.field] !== 'hidden',
+    );
 
     const requiredCell = (field: Field) => {
         const visibility = visibilities[field.field];
@@ -322,6 +357,31 @@ export function RegistrationCardLayoutForm({
                         </TableBody>
                     </Table>
                 </div>
+                <FormField>
+                    <FieldLabel htmlFor="price-hidden-sources">
+                        Hide prices for these booking sources
+                    </FieldLabel>
+                    <MultiCombobox
+                        id="price-hidden-sources"
+                        name="price_hidden_source_ids"
+                        items={priceSources.map((source) => ({
+                            value: source.value,
+                            label: source.label,
+                            description: source.isActive
+                                ? undefined
+                                : 'Turned off',
+                        }))}
+                        value={hiding}
+                        onValueChange={chooseHiding}
+                        placeholder="Choose booking sources"
+                        emptyLabel="No matching booking sources."
+                    />
+                    <FieldDescription>
+                        {showsAnyPrice
+                            ? 'Cards for these bookings start without prices. Staff can change it for one card before it is signed.'
+                            : 'Both prices are off in the table above, so no card shows them now.'}
+                    </FieldDescription>
+                </FormField>
             </section>
         </Workspace>
     );
