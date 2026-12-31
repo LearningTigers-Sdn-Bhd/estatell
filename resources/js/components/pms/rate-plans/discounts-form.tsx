@@ -132,6 +132,10 @@ export function DiscountsForm({
     );
 
     const save = (onSaved?: () => void) => {
+        form.transform((data) => ({
+            ...data,
+            pricing_basis: ratePlan.pricingBasis,
+        }));
         form.put(update.url({ ratePlan: ratePlan.id }), {
             preserveScroll: true,
             preserveState: true,

@@ -15,6 +15,8 @@ export type CellFormValues = {
 /** Where an edit goes: one plan, one room type and one date. */
 export type CellTarget = {
     ratePlanId: number;
+    /** The plan's pricing type when the edit started. The server refuses a price typed for another type. */
+    pricingBasis: App.Enums.PricingBasis;
     roomTypeId: number;
     /** `Y-m-d`. */
     date: string;
@@ -25,6 +27,7 @@ export type CellTarget = {
 /** One staged edit, as `rates.calendar.changes` takes it. A missing price leaves the saved price alone. */
 export type CellChange = {
     rate_plan_id: number;
+    pricing_basis: App.Enums.PricingBasis;
     room_type_id: number;
     date: string;
     amount?: string;
@@ -172,6 +175,7 @@ export function buildCellChange(
 
     return {
         rate_plan_id: target.ratePlanId,
+        pricing_basis: target.pricingBasis,
         room_type_id: target.roomTypeId,
         date: target.date,
         ...(sendPrice

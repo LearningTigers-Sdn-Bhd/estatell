@@ -78,6 +78,7 @@ class PortalBookingMessages
             PortalBookingResult::REFUSAL_NOT_ENOUGH_LEFT => ['rooms', __('Only :count left for these dates.', ['count' => (int) $left])],
             ReservationResult::REFUSAL_RESTRICTED => ['room_type_id', $violations === [] ? __('This stay breaks a rate restriction.') : implode(' ', $violations)],
             RateQuote::REFUSAL_STAY_LENGTH_MISMATCH => ['room_type_id', __('This package sells a fixed number of nights.')],
+            ReservationResult::REFUSAL_RATE_PLAN_CHANGED => ['room_type_id', __('The rate plan changed while you were booking. Check the price and try again.')],
             ReservationResult::REFUSAL_RATE_PLAN_NOT_LINKED => ['room_type_id', __('This room type is not sold on this rate. Pick another room type.')],
             ReservationResult::REFUSAL_CHILD_AGE_INVALID => ['child_ages', __('A child age must be from 0 to 17.')],
             PortalBookingResult::REFUSAL_TOO_MANY_CHILDREN => ['child_ages', __('Too many children for this room type.')],

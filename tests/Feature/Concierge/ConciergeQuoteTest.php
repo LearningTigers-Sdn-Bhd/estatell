@@ -4,6 +4,7 @@ use App\Actions\Concierge\CreateConciergeQuote;
 use App\Data\Kiosk\KioskWalkInData;
 use App\Data\Kiosk\KioskWalkInRoomData;
 use App\Enums\AiScope;
+use App\Enums\PricingBasis;
 use App\Events\ConciergeQuoteBooked;
 use App\Features\AiAssistant;
 use App\Features\Concierge;
@@ -14,6 +15,7 @@ use App\Models\Property;
 use App\Models\PropertyAiScope;
 use App\Models\PropertySetting;
 use App\Models\Rate;
+use App\Models\RatePlan;
 use App\Models\Reservation;
 use App\Models\ReservationUnit;
 use App\Models\Tax;
@@ -231,5 +233,15 @@ test('a room set quote is refused when too few units are free or it passes the r
     $setup['property']->settings->forceFill(['ai_max_quote_rooms' => 1])->save();
 
     expect($create())->toBe('too_many_rooms')
+        ->and(ConciergeQuote::query()->count())->toBe(0);
+});
+
+test('a quote is refused when the pricing type of its plan changes while it is saved', function () {
+    $setup = conciergeQuoteSetup();
+    ConciergeQuote::creating(fn () => RatePlan::query()->whereKey($setup['breakfast']->id)->update(['pricing_basis' => PricingBasis::PerGuest]));
+
+    $result = app(CreateConciergeQuote::class)($setup['property'], $setup['breakfast']->id, CarbonImmutable::parse('2026-11-02'), CarbonImmutable::parse('2026-11-04'), [new KioskWalkInRoomData($setup['type']->id, 2)]);
+
+    expect($result->refusal)->toBe('no_room_available')
         ->and(ConciergeQuote::query()->count())->toBe(0);
 });

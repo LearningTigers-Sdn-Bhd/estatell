@@ -34,6 +34,7 @@ export default function RatePlanPackagePricing({
 }) {
     const form = (following: boolean) => (
         <PackagePricingForm
+            key={ratePlan.packageUnit}
             ratePlan={ratePlan}
             roomTypes={roomTypes}
             prices={prices}

@@ -31,6 +31,7 @@ use App\Services\Rates\CompanyRateAccess;
 use App\Services\Rates\Pricing\NightPrice;
 use App\Services\Rates\Pricing\PackagePricing;
 use App\Services\Rates\Pricing\QuoteRefused;
+use App\Services\Rates\PricingBasisLock;
 use App\Services\Rates\QuoteParty;
 use App\Services\Rates\RateQuote;
 use App\Services\Rates\RateQuoteRequest;
@@ -57,6 +58,7 @@ class AddUnit
         private PackagePricing $packagePricing,
         private SetTransportLeg $setLeg,
         private CompanyRateAccess $companyRateAccess,
+        private PricingBasisLock $pricingBasisLock,
     ) {}
 
     /**
@@ -252,6 +254,11 @@ class AddUnit
             'late_arrival_expected' => $data->lateArrivalExpected,
         ]);
         $unit->forceFill(['property_id' => $reservation->property_id, 'status' => UnitStatus::Confirmed])->save();
+
+        if ($this->pricingBasisLock->changedSince($ratePlan)) {
+            throw new ReservationRefused($refuse(ReservationResult::REFUSAL_RATE_PLAN_CHANGED));
+        }
+
         event(ReservationChanged::forUnit($unit));
 
         $unit->nights()->createMany($unpricedChannelStay

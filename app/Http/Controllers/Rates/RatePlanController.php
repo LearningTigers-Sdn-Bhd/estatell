@@ -472,7 +472,7 @@ class RatePlanController extends Controller
 
     public function updatePackagePricing(PackagePricingRequest $request, Property $property, RatePlan $ratePlan, SavePackagePricing $savePackagePricing): RedirectResponse
     {
-        Inertia::flash('toast', $savePackagePricing($request->user(), $ratePlan, $request->prices(), $request->weekdays(), $request->shownRoomTypeIds())
+        Inertia::flash('toast', $savePackagePricing($request->user(), $ratePlan, $request->prices(), $request->weekdays(), $request->shownRoomTypeIds(), $request->enum('package_unit', PackageUnit::class))
             ? ['type' => 'success', 'message' => __('Package pricing saved.')]
             : ['type' => 'error', 'message' => __('The rate plan or room types changed. Reload the page and try again.')]);
 
@@ -483,7 +483,7 @@ class RatePlanController extends Controller
     {
         abort_if(in_array($ratePlan->pricing_basis, [PricingBasis::Package, PricingBasis::DayUse], true), 404);
 
-        Inertia::flash('toast', $saveRatePlanStayDiscounts($request->user(), $ratePlan, $request->discounts())
+        Inertia::flash('toast', $saveRatePlanStayDiscounts($request->user(), $ratePlan, $request->discounts(), $request->enum('pricing_basis', PricingBasis::class))
             ? ['type' => 'success', 'message' => __('Discounts saved.')]
             : ['type' => 'error', 'message' => __('The rate plan changed. Reload the page and try again.')]);
 
@@ -503,7 +503,7 @@ class RatePlanController extends Controller
     {
         abort_if($ratePlan->pricing_basis === PricingBasis::Package, 404);
 
-        $written = $saveRates($request->user(), $ratePlan, $request->string('from')->toString(), $request->string('to')->toString(), $request->roomTypes(), $request->toRestrictionsData());
+        $written = $saveRates($request->user(), $ratePlan, $request->string('from')->toString(), $request->string('to')->toString(), $request->roomTypes(), $request->toRestrictionsData(), $request->enum('pricing_basis', PricingBasis::class));
 
         Inertia::flash('toast', $written === false
             ? ['type' => 'error', 'message' => __('The rate plan or room types changed. Reload the page and try again.')]

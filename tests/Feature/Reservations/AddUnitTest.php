@@ -619,3 +619,13 @@ test('a unit with no times copies the times of the first unit of the reservation
     expect(substr($second->arrival_time, 0, 5))->toBe('18:30')
         ->and(substr($second->departure_time, 0, 5))->toBe('10:00');
 });
+
+test('a stay is refused when the pricing type of its plan changes while it is booked', function () {
+    $setup = unitSetup();
+    ReservationUnit::creating(fn () => RatePlan::query()->whereKey($setup['plan']->id)->update(['pricing_basis' => PricingBasis::PerGuest]));
+
+    $result = app(AddUnit::class)($setup['user'], $setup['reservation'], new NewUnitData(roomTypeId: $setup['roomType']->id, ratePlanId: $setup['plan']->id, arrivalDate: $setup['arrival'], departureDate: $setup['arrival']->addDays(2), adults: 2));
+
+    expect($result->refusal)->toBe(ReservationResult::REFUSAL_RATE_PLAN_CHANGED)
+        ->and($setup['reservation']->units()->count())->toBe(0);
+});

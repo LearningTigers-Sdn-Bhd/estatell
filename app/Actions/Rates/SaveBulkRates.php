@@ -3,6 +3,7 @@
 namespace App\Actions\Rates;
 
 use App\Data\Rates\RateRestrictionsData;
+use App\Enums\PricingBasis;
 use App\Models\Property;
 use App\Models\RatePlan;
 use App\Models\User;
@@ -20,7 +21,7 @@ class SaveBulkRates
      * plan or room type no longer fits (archived, unlinked, a price on a package or derived plan, a min stay above a
      * max stay).
      *
-     * @param  list<array{rate_plan_id: int, room_types: list<array{room_type_id: int, days: array<int, array{amount: string|null, hours: list<array{hours: int, amount: string}>, occupancy: list<array{adults: int, amount: string}>}>}>}>  $plans
+     * @param  list<array{rate_plan_id: int, pricing_basis?: PricingBasis|null, room_types: list<array{room_type_id: int, days: array<int, array{amount: string|null, hours: list<array{hours: int, amount: string}>, occupancy: list<array{adults: int, amount: string}>}>}>}>  $plans
      */
     public function __invoke(User $actor, Property $property, string $from, string $to, array $plans, RateRestrictionsData $restrictions): int|false
     {
@@ -36,7 +37,7 @@ class SaveBulkRates
         try {
             foreach ($plans as $plan) {
                 $ratePlan = $ratePlans->get($plan['rate_plan_id']);
-                $saved = $ratePlan === null ? false : ($this->saveRates)($actor, $ratePlan, $from, $to, $plan['room_types'], $restrictions);
+                $saved = $ratePlan === null ? false : ($this->saveRates)($actor, $ratePlan, $from, $to, $plan['room_types'], $restrictions, $plan['pricing_basis'] ?? null);
 
                 if ($saved === false) {
                     DB::rollBack();

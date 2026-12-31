@@ -11,6 +11,7 @@ use App\Services\BookingEngine\BookingWindow;
 use App\Services\Concierge\ConciergeRoomSets;
 use App\Services\Kiosk\KioskWalkIn;
 use App\Services\Kiosk\KioskWalkInOffer;
+use App\Services\Rates\PricingBasisLock;
 use Brick\Money\Money;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -32,6 +33,7 @@ class CreateConciergeQuote
         private BookingWindow $window,
         private ConciergeRoomSets $roomSets,
         private AvailabilityService $availability,
+        private PricingBasisLock $pricingBasisLock,
     ) {}
 
     /**
@@ -84,7 +86,7 @@ class CreateConciergeQuote
 
         $total = array_reduce($offers, fn (?Money $sum, KioskWalkInOffer $offer): Money => $sum === null ? $offer->total : $sum->plus($offer->total));
 
-        return ConciergeQuoteCreated::created(DB::transaction(function () use ($property, $offers, $rooms, $arrival, $departure, $total): ConciergeQuote {
+        $quote = DB::transaction(function () use ($property, $offers, $rooms, $arrival, $departure, $total): ?ConciergeQuote {
             $quote = ConciergeQuote::query()->create([
                 'property_id' => $property->id,
                 'token' => Str::random(40),
@@ -94,6 +96,12 @@ class CreateConciergeQuote
                 'quoted_total' => (string) $total->getAmount(),
                 'expires_at' => now()->addHours(self::VALID_HOURS),
             ]);
+
+            if ($this->pricingBasisLock->changedSince($offers[0]->ratePlan)) {
+                $quote->delete();
+
+                return null;
+            }
 
             foreach ($rooms as $index => $room) {
                 $saved = $quote->rooms()->create([
@@ -106,6 +114,8 @@ class CreateConciergeQuote
             }
 
             return $quote;
-        }));
+        });
+
+        return $quote === null ? ConciergeQuoteCreated::refused('no_room_available') : ConciergeQuoteCreated::created($quote);
     }
 }

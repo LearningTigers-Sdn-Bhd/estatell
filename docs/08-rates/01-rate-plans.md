@@ -67,7 +67,7 @@ Staff with `settings.manage` can change how a plan is priced while nothing uses 
 
 | Change                          | Cleared                                                                                                                     | Kept                                                                         |
 | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| Per room to Per guest, and back | Prices                                                                                                                      | Long-stay discounts                                                          |
+| Per room to Per guest, and back | Prices                                                                                                                      | Long-stay discounts. An amount is then taken once per room                   |
 | To Package                      | Prices, long-stay discounts, extra guest charges, single supplement, the Timeline default plan if it is this plan           |                                                                              |
 | From Package                    | Prices, extra guest charges, supplements, activities, itinerary, arrival weekdays, Extra nights plans and the drop out rule |                                                                              |
 | A package's Charged             | Prices, extra guest charges, supplements                                                                                    | Nights, activities, itinerary, arrival weekdays and package rules            |
@@ -76,11 +76,19 @@ Staff with `settings.manage` can change how a plan is priced while nothing uses 
 A plan is locked when:
 
 - it was ever booked, as a stay or a day tour. A cancelled booking counts, because it still shows its plan
-- an online hold is open or paid, or a [concierge quote](../35-ai-assistant/03-places-and-routes.md#quote-links) has not expired
-- it follows another plan, or another plan follows it
+- an online hold is open or paid, or it expired in the last 24 hours with a payment started and not paid, because [a bank can confirm late](../29-booking-engine/04-payment.md#paid-after-the-hold-expired)
+- a [concierge quote](../35-ai-assistant/03-places-and-routes.md#quote-links) has not expired
+- it follows another plan, or another plan follows it. During onboarding an archived follower does not count, because the wizard archives a follower it drops
 - a package uses it as a partner lodge's plan or for extra nights, or a plan uses it as its group rate. The message names the plan, and the lodge for a partner package. Archived plans count, because they can be restored
 - it is on the channel manager, or [dynamic rates](06-dynamic-rates.md) use it
 - it is archived
+
+**Amount discounts.** From Per room to Per guest an amount keeps its value, because it stays once per room. From Per guest to Per room an amount that was taken for each guest is now taken once per room, so the dialog asks staff to check it.
+
+**While someone else works on the plan.**
+
+- **A booking.** `AddUnit`, `CreatePackageBooking`, `CreateBookingHold` and `CreateConciergeQuote` compare the pricing type again (`PricingBasisLock::changedSince()`) after they save the row that points to the plan, and refuse if it changed. From that save the foreign key makes `ChangeRatePlanBasis` wait, and its lock check then finds the row.
+- **An open price page.** The price, package price and discount forms send the pricing type they show. A price or discount typed for another type is refused with "Reload the page and try again". Restrictions still save.
 
 A package that sells an active Bed room type cannot become Per room or Per guest: the dialog disables both and names the room type. A link to an archived Bed room type is removed by the change.
 

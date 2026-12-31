@@ -71,6 +71,7 @@ class SaveBulkRatesRequest extends FormRequest
                     }
                 },
             ],
+            'plans.*.pricing_basis' => ['nullable', Rule::enum(PricingBasis::class)],
             'plans.*.room_types' => ['required', 'array', 'min:1'],
             'plans.*.room_types.*.room_type_id' => [
                 'required', 'integer',
@@ -162,12 +163,13 @@ class SaveBulkRatesRequest extends FormRequest
      * The plans with their room types and days keyed by ISO weekday. A blank amount means "leave that weekday's
      * price alone".
      *
-     * @return list<array{rate_plan_id: int, room_types: list<array{room_type_id: int, days: array<int, array{amount: string|null, hours: list<never>, occupancy: list<array{adults: int, amount: string}>}>}>}>
+     * @return list<array{rate_plan_id: int, pricing_basis: PricingBasis|null, room_types: list<array{room_type_id: int, days: array<int, array{amount: string|null, hours: list<never>, occupancy: list<array{adults: int, amount: string}>}>}>}>
      */
     public function plans(): array
     {
         return array_map(fn (array $plan): array => [
             'rate_plan_id' => (int) $plan['rate_plan_id'],
+            'pricing_basis' => PricingBasis::tryFrom((string) ($plan['pricing_basis'] ?? '')),
             'room_types' => array_map(function (array $roomType): array {
                 $days = [];
 

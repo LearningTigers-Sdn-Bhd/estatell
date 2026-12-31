@@ -6,8 +6,10 @@ use App\Data\Packages\PackageBookingData;
 use App\Data\Packages\PackageLegInputData;
 use App\Data\Packages\PackageLineInputData;
 use App\Enums\PackageStayRole;
+use App\Enums\PricingBasis;
 use App\Models\PackageExternalLeg;
 use App\Models\PackageStay;
+use App\Models\RatePlan;
 use App\Models\RatePlanPackageLeg;
 use App\Models\Reservation;
 use App\Models\UnitNight;
@@ -177,4 +179,15 @@ test('a partner stay the partner cannot book rolls back the whole package', func
         ->and(Reservation::query()->exists())->toBeFalse()
         ->and(PackageStay::query()->exists())->toBeFalse()
         ->and(Activity::query()->where('event', 'package.booked')->exists())->toBeFalse();
+});
+
+test('a package booking is refused when the package stops being one while it is booked', function () {
+    $setup = packageBookingSetup();
+    $data = packageBookingData($setup);
+    Reservation::creating(fn () => RatePlan::query()->whereKey($data->ratePlanId)->update(['pricing_basis' => PricingBasis::PerRoom, 'package_unit' => null, 'fixed_nights' => null, 'drop_out_pricing' => null]));
+
+    $result = app(CreatePackageBooking::class)($setup['manager'], $setup['kinabatangan'], $data);
+
+    expect($result->refusal)->toBe(PackageBookingResult::REFUSAL_PACKAGE_NOT_FOUND)
+        ->and(Reservation::query()->count())->toBe(0);
 });

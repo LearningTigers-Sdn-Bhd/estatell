@@ -153,6 +153,8 @@ A bank can confirm late. When `order.paid` arrives for an Expired hold, the room
 
 In the Taken case, the `gateway_payments` row becomes Paid and `RequestOnlineRefund` runs with no actor and no parts. A repeat of the event refunds and tells nobody again. The guest gets `LateOnlinePaymentRefunded`, staff with `payment.refund` get `OnlineRefundNeedsAttention`, and admins get `OnlinePaymentNeedsAttention`. The hold stays Expired, because a Paid hold counts in availability. If this refund fails, admins handle it in the Curlec dashboard, because there is no folio to retry from.
 
+The rate plan's pricing type cannot change for 24 hours after the hold expires while its order is not paid (see [Change the pricing type](../08-rates/01-rate-plans.md#change-the-pricing-type)), so a late payment still finds a price for the stay.
+
 ## On the folio
 
 | Item          | Rule                                                                                                                                              |

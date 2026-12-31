@@ -7,6 +7,7 @@ const rate = (roomTypeId: number, ratePlanId: number) => ({
     roomTypeName: `Type ${roomTypeId}`,
     ratePlanId,
     ratePlanName: `Plan ${ratePlanId}`,
+    pricingBasis: 'per_room' as const,
     derived: ratePlanId === 12,
     followsId: null,
     followsName: null,

@@ -23,6 +23,9 @@ class ReservationResult
 
     public const REFUSAL_RATE_PLAN_NOT_LINKED = 'rate_plan_not_linked';
 
+    /** The plan's pricing type changed while the stay was being booked. */
+    public const REFUSAL_RATE_PLAN_CHANGED = 'rate_plan_changed';
+
     public const REFUSAL_INVALID_STAY = 'invalid_stay';
 
     public const REFUSAL_ARRIVAL_IN_PAST = 'arrival_in_past';

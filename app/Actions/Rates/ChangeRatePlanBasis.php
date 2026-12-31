@@ -5,6 +5,7 @@ namespace App\Actions\Rates;
 use App\Enums\AgeBandPricing;
 use App\Enums\PackageUnit;
 use App\Enums\PricingBasis;
+use App\Enums\StayDiscountType;
 use App\Events\RatesChanged;
 use App\Models\Property;
 use App\Models\Rate;
@@ -26,7 +27,8 @@ class ChangeRatePlanBasis
      * The plan's prices are cleared, because an amount means something else on the other basis. Selling restrictions stay.
      * A plan charged per guest gets the starter child prices (youngest group free, every other group 50%), any other plan
      * has none. Entering or leaving Package also clears the long-stay discounts, the activities, the itinerary, the arrival
-     * weekdays and the package rules. A new package cannot be the Timeline's default plan, so it is removed there.
+     * weekdays and the package rules. Between Per room and Per guest the discounts stay, and an amount is taken once per room,
+     * as it was on the Per room plan. A new package cannot be the Timeline's default plan, so it is removed there.
      *
      * Returns false, writing nothing, when `PricingBasisLock` refuses the plan or a room type it sells, when the new basis is
      * not one of the three, or when a new package has no unit or not 1 to 30 nights. Choosing the current basis and unit
@@ -62,6 +64,8 @@ class ChangeRatePlanBasis
             if ($from !== $basis && ($isPackage || $from === PricingBasis::Package)) {
                 $this->clearPackageSetup($ratePlan);
             }
+
+            $ratePlan->stayDiscounts()->where('discount_type', StayDiscountType::Amount)->update(['per_room' => $basis === PricingBasis::PerGuest]);
 
             if ($isPackage) {
                 TimelineSetting::query()->where('property_id', $property->id)->where('default_rate_plan_id', $ratePlan->id)->update(['default_rate_plan_id' => null]);

@@ -52,6 +52,7 @@ class SaveRateCalendarChangesRequest extends FormRequest
 
             $rules += [
                 $prefix.'.rate_plan_id' => ['required', 'integer', Rule::exists('rate_plans', 'id')->where('property_id', $property->id)],
+                $prefix.'.pricing_basis' => ['nullable', Rule::enum(PricingBasis::class)],
                 $prefix.'.room_type_id' => ['required', 'integer', Rule::exists('room_types', 'id')->where('property_id', $property->id)],
                 $prefix.'.date' => ['required', 'date_format:Y-m-d'],
                 $prefix.'.amount' => [$isDayUse ? 'prohibited' : 'nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:9999999999.99'],
@@ -130,7 +131,7 @@ class SaveRateCalendarChangesRequest extends FormRequest
     /**
      * The changes with a blank price left out and only the restriction columns that were sent.
      *
-     * @return list<array{rate_plan_id: int, room_type_id: int, date: string, amount: string|null, occupancy: list<array{adults: int, amount: string}>, restrictions: RateRestrictionsData}>
+     * @return list<array{rate_plan_id: int, pricing_basis: PricingBasis|null, room_type_id: int, date: string, amount: string|null, occupancy: list<array{adults: int, amount: string}>, restrictions: RateRestrictionsData}>
      */
     public function changes(): array
     {
@@ -140,6 +141,7 @@ class SaveRateCalendarChangesRequest extends FormRequest
 
             return [
                 'rate_plan_id' => (int) $change['rate_plan_id'],
+                'pricing_basis' => PricingBasis::tryFrom((string) ($change['pricing_basis'] ?? '')),
                 'room_type_id' => (int) $change['room_type_id'],
                 'date' => (string) $change['date'],
                 'amount' => $amount,

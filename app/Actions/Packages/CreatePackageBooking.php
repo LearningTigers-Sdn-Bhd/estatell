@@ -27,6 +27,7 @@ use App\Services\Packages\PackageBedSharing;
 use App\Services\Packages\PackagePriceQuote;
 use App\Services\Packages\TripGuests;
 use App\Services\Packages\TripLodges;
+use App\Services\Rates\PricingBasisLock;
 use Brick\Math\BigDecimal;
 use Brick\Money\AllocationMode;
 use Brick\Money\Money;
@@ -42,6 +43,7 @@ class CreatePackageBooking
         private PackageBedSharing $bedSharing,
         private TripLodges $tripLodges,
         private TripGuests $tripGuests,
+        private PricingBasisLock $pricingBasisLock,
     ) {}
 
     /**
@@ -182,6 +184,11 @@ class CreatePackageBooking
 
                     $lead ??= $reservation;
                     $booked[$index] = $reservation;
+                }
+
+                // The package was priced before its stays were saved.
+                if ($plan !== null && $this->pricingBasisLock->changedSince($plan)) {
+                    throw new PackageRefused(PackageBookingResult::refused(PackageBookingResult::REFUSAL_PACKAGE_NOT_FOUND));
                 }
 
                 $anchor = $seller ?? $lead;

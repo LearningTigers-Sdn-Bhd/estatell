@@ -468,6 +468,7 @@ export function RateCalendarGrid({
                         ?.get(column.date);
                     const target = {
                         ratePlanId: row.plan.id,
+                        pricingBasis: row.plan.pricingBasis,
                         roomTypeId: row.roomType.id,
                         date: column.date,
                         isoWeekday: column.isoWeekday,

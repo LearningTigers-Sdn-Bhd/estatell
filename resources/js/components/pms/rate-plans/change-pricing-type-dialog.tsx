@@ -20,7 +20,11 @@ import { update } from '@/routes/settings/rate-plans/pricing-type';
 type RatePlan = App.Data.Rates.RatePlanData;
 
 /** What the change removes and what it keeps, by the side of Package it starts and ends on. */
-function changeEffect(wasPackage: boolean, isPackage: boolean): string {
+function changeEffect(
+    wasPackage: boolean,
+    isPackage: boolean,
+    toPerRoom: boolean,
+): string {
     if (wasPackage && isPackage) {
         return 'Extra guest charges go back to 0. The activities and itinerary stay.';
     }
@@ -33,7 +37,9 @@ function changeEffect(wasPackage: boolean, isPackage: boolean): string {
         return 'The activities, itinerary and package rules are removed too, and extra guest charges go back to 0.';
     }
 
-    return 'Discounts and restrictions stay.';
+    return toPerRoom
+        ? 'Discounts and restrictions stay. A discount that is an amount is now taken once per room, not for each guest, so check it on the Discounts tab.'
+        : 'Discounts and restrictions stay. A discount that is an amount is still taken once per room.';
 }
 
 /**
@@ -186,7 +192,11 @@ export function ChangePricingTypeDialog({
                     <TriangleAlert />
                     <AlertTitle>This clears the plan&apos;s prices</AlertTitle>
                     <AlertDescription>
-                        {changeEffect(wasPackage, isPackage)}
+                        {changeEffect(
+                            wasPackage,
+                            isPackage,
+                            form.data.pricing_basis === 'per_room',
+                        )}
                         {usesChildPrices &&
                             ' Child prices start again: the youngest group free, the others 50%.'}{' '}
                         Set the new prices on the Pricing rules tab.

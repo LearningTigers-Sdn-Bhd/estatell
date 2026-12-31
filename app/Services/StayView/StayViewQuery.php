@@ -189,6 +189,7 @@ class StayViewQuery
                     roomTypeName: $group['roomType']->name,
                     ratePlanId: $plan->id,
                     ratePlanName: $plan->name,
+                    pricingBasis: $plan->pricingBasis,
                     derived: $plan->derived,
                     followsId: $plan->followsId,
                     followsName: $plan->followsName,

@@ -175,10 +175,8 @@ test('Set all leaves a column with no saved price, and ignores a blank or bad nu
 });
 
 test('builds the payload with one entry for each plan', () => {
-    const grids = buildPairGrids(
-        [plan(10), plan(11, { derived: true, hasOwnPrices: false })],
-        [],
-    );
+    const plans = [plan(10), plan(11, { derived: true, hasOwnPrices: false })];
+    const grids = buildPairGrids(plans, []);
     const priced = applySetAll(
         grids,
         bulkColumns('every-day', FRI_SAT),
@@ -186,9 +184,10 @@ test('builds the payload with one entry for each plan', () => {
         '99',
         {},
     );
-    const payload = toBulkPayload(priced);
+    const payload = toBulkPayload(priced, plans);
 
     expect(payload.map((entry) => entry.rate_plan_id)).toEqual([10, 11]);
+    expect(payload[0].pricing_basis).toBe('per_room');
     expect(payload[0].room_types).toHaveLength(2);
     expect(payload[0].room_types[0].days[0]).toMatchObject({
         weekday: 1,

@@ -30,12 +30,13 @@ class SaveRates
      *
      * @param  list<array{room_type_id: int, days: array<int, array{amount: string|null, hours?: list<array{hours: int, amount: string}>, occupancy: list<array{adults: int, amount: string}>}>}>  $roomTypes
      * @param  RateRestrictionsData  $restrictions  Only the columns sent on it are changed.
+     * @param  PricingBasis|null  $shownBasis  The pricing type the page showed. A price typed for another type is refused. Null skips the check.
      */
-    public function __invoke(User $actor, RatePlan $ratePlan, string $from, string $to, array $roomTypes, RateRestrictionsData $restrictions = new RateRestrictionsData): int|false
+    public function __invoke(User $actor, RatePlan $ratePlan, string $from, string $to, array $roomTypes, RateRestrictionsData $restrictions = new RateRestrictionsData, ?PricingBasis $shownBasis = null): int|false
     {
         $columns = $restrictions->columns();
 
-        return DB::transaction(function () use ($actor, $ratePlan, $from, $to, $roomTypes, $columns): int|false {
+        return DB::transaction(function () use ($actor, $ratePlan, $from, $to, $roomTypes, $columns, $shownBasis): int|false {
             $ratePlan = RatePlan::query()->lockForUpdate()->findOrFail($ratePlan->id);
             $first = Date::parse($from)->startOfDay();
             $last = Date::parse($to)->startOfDay();
@@ -82,7 +83,7 @@ class SaveRates
 
                     $pricesSent = $pricesSent || $amount !== null || $dayHours !== [];
 
-                    if ($amount !== null && ($ratePlan->pricing_basis === PricingBasis::Package || $ratePlan->parent_rate_plan_id !== null)) {
+                    if ($amount !== null && ($ratePlan->pricing_basis === PricingBasis::Package || $ratePlan->parent_rate_plan_id !== null || ($shownBasis !== null && $ratePlan->pricing_basis !== $shownBasis))) {
                         return false;
                     }
 

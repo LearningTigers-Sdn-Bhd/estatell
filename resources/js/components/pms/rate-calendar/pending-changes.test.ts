@@ -35,7 +35,13 @@ const change = (
     const initial = cellFormValues(cell({ date }), true);
 
     return {
-        target: { ratePlanId, roomTypeId: 1, date, isoWeekday: 1 },
+        target: {
+            ratePlanId,
+            pricingBasis: 'per_room',
+            roomTypeId: 1,
+            date,
+            isoWeekday: 1,
+        },
         roomTypeName: 'Twin',
         planName: 'Basic Rate',
         initial,

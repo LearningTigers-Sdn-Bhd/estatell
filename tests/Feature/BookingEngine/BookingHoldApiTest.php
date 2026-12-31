@@ -8,6 +8,7 @@ use App\Actions\Reservations\AddUnit;
 use App\Actions\Reservations\ReservationResult;
 use App\Data\Reservations\NewUnitData;
 use App\Enums\BookingHoldStatus;
+use App\Enums\PricingBasis;
 use App\Events\InventoryChanged;
 use App\Models\BookingClient;
 use App\Models\BookingHold;
@@ -507,5 +508,15 @@ it('refuses a stay of more than 365 nights', function () {
     bookingMicrositeClient();
 
     postHold($setup, ['departure' => '2027-10-21'])->assertUnprocessable()->assertJsonValidationErrors('departure', 'error.fields');
+    expect(BookingHold::query()->count())->toBe(0);
+});
+
+test('a hold is refused when the pricing type of its plan changes while it is saved', function () {
+    $setup = bookingApiProperty();
+    bookingMicrositeClient();
+    BookingHoldLine::creating(fn () => RatePlan::query()->whereKey($setup['plan']->id)->update(['pricing_basis' => PricingBasis::PerGuest]));
+
+    postHold($setup)->assertUnprocessable()->assertJsonPath('error.code', 'plan_not_available');
+
     expect(BookingHold::query()->count())->toBe(0);
 });

@@ -18,6 +18,7 @@ const row = (
     roomTypeName: `Type ${roomTypeId}`,
     ratePlanId,
     ratePlanName: `Plan ${ratePlanId}`,
+    pricingBasis: 'per_room' as const,
     derived: false,
     followsId: null,
     followsName: null,

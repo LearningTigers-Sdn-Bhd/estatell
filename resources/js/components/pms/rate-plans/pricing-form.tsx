@@ -282,6 +282,7 @@ export function PricingForm({
     const save = (onSaved?: () => void) => {
         form.transform((data) => ({
             ...data,
+            pricing_basis: basis,
             room_types: toPayload(grids),
             ...(restrictions
                 ? { restrictions: restrictionsToPayload(choices) }

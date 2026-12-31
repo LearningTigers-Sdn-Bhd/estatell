@@ -2,11 +2,15 @@
 
 namespace App\Services\Rates;
 
+use App\Enums\BookingHoldStatus;
+use App\Enums\GatewayPaymentStatus;
 use App\Enums\PricingBasis;
+use App\Enums\PropertyStatus;
 use App\Models\BookingHoldLine;
 use App\Models\ConciergeQuote;
 use App\Models\DynamicRateSetting;
 use App\Models\FacilityBooking;
+use App\Models\GatewayPayment;
 use App\Models\RatePlan;
 use App\Models\RatePlanPackageLeg;
 use App\Models\ReservationUnit;
@@ -25,6 +29,9 @@ class PricingBasisLock
     /** The pricing types a plan can leave and enter. */
     public const array CHANGEABLE = [PricingBasis::PerRoom, PricingBasis::PerGuest, PricingBasis::Package];
 
+    /** How long after a hold expires a bank can still confirm its payment, so the plan stays locked. */
+    private const int LATE_PAYMENT_HOURS = 24;
+
     public function __construct(private ChannelArchiveGuard $channelGuard) {}
 
     /**
@@ -38,6 +45,7 @@ class PricingBasisLock
             $plan->fixed_nights === 0 => __('The pricing type of a day tour cannot change.'),
             $this->isBooked($plan) => __('This plan has bookings, so its pricing type cannot change. Cancelled bookings count too.'),
             $this->isOnHold($plan) => __('A guest is booking this plan online now. Try again later.'),
+            $this->awaitsPayment($plan) => __('A guest started to pay for this plan online, and the bank can still confirm it. Try again within :hours hours.', ['hours' => self::LATE_PAYMENT_HOURS]),
             $this->isQuoted($plan) => __('A guest has an open quote for this plan. Try again after the quote expires.'),
             default => $this->planMessage($plan) ?? $this->channelGuard->ratePlanMessage($plan) ?? $this->dynamicRatesMessage($plan),
         };
@@ -59,6 +67,17 @@ class PricingBasisLock
     }
 
     /**
+     * Whether the plan is priced another way now than when `$plan` was read. Call it after you save a row that points to the
+     * plan: from then on the foreign key keeps `ChangeRatePlanBasis` waiting, and its lock check then finds the new row.
+     */
+    public function changedSince(RatePlan $plan): bool
+    {
+        $current = RatePlan::query()->findOrFail($plan->id, ['id', 'pricing_basis', 'package_unit']);
+
+        return $current->pricing_basis !== $plan->pricing_basis || $current->package_unit !== $plan->package_unit;
+    }
+
+    /**
      * Bookings in any status count, because a cancelled booking still shows its plan.
      */
     private function isBooked(RatePlan $plan): bool
@@ -71,6 +90,19 @@ class PricingBasisLock
     private function isOnHold(RatePlan $plan): bool
     {
         return BookingHoldLine::query()->where('rate_plan_id', $plan->id)->whereHas('hold', fn ($hold) => $hold->open())->exists();
+    }
+
+    /**
+     * An expired hold whose order is not paid yet. A late payment books it, so the plan must still price the stay the same way.
+     */
+    private function awaitsPayment(RatePlan $plan): bool
+    {
+        return BookingHoldLine::query()->where('rate_plan_id', $plan->id)
+            ->whereHas('hold', fn ($hold) => $hold
+                ->whereIn('status', [BookingHoldStatus::Held, BookingHoldStatus::Expired])
+                ->where('expires_at', '>', now()->subHours(self::LATE_PAYMENT_HOURS))
+                ->whereIn('id', GatewayPayment::query()->whereIn('status', [GatewayPaymentStatus::Created, GatewayPaymentStatus::Failed])->select('booking_hold_id')))
+            ->exists();
     }
 
     private function isQuoted(RatePlan $plan): bool
@@ -87,7 +119,12 @@ class PricingBasisLock
             return __('This plan follows :name, so its pricing type cannot change.', ['name' => $plan->loadMissing('parent')->parent->name]);
         }
 
-        $followers = $this->names(RatePlan::query()->where('parent_rate_plan_id', $plan->id)->ordered()->get());
+        // The setup wizard archives a follower it drops, and the same save can change the plan it followed.
+        $isOnboarding = $plan->loadMissing('property')->property->status === PropertyStatus::Onboarding;
+        $followers = $this->names(RatePlan::query()
+            ->where('parent_rate_plan_id', $plan->id)
+            ->when($isOnboarding, fn ($query) => $query->active())
+            ->ordered()->get());
 
         if ($followers->isNotEmpty()) {
             return __('Plans that follow this plan: :names. Its pricing type cannot change.', ['names' => $this->join($followers)]);

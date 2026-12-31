@@ -2,6 +2,7 @@
 
 namespace App\Actions\Rates;
 
+use App\Enums\PackageUnit;
 use App\Enums\PricingBasis;
 use App\Enums\Weekday;
 use App\Events\ChannelStructureChanged;
@@ -36,12 +37,12 @@ class SavePackagePricing
      * @param  list<string>  $weekdays
      * @param  list<int>|null  $shownRoomTypeIds  The room types the page showed, so a page opened before a room type was added back does not remove its prices. Null for every room type the plan sells.
      */
-    public function __invoke(User $actor, RatePlan $ratePlan, array $prices, array $weekdays, ?array $shownRoomTypeIds = null): bool
+    public function __invoke(User $actor, RatePlan $ratePlan, array $prices, array $weekdays, ?array $shownRoomTypeIds = null, ?PackageUnit $shownUnit = null): bool
     {
-        return DB::transaction(function () use ($actor, $ratePlan, $prices, $weekdays, $shownRoomTypeIds): bool {
+        return DB::transaction(function () use ($actor, $ratePlan, $prices, $weekdays, $shownRoomTypeIds, $shownUnit): bool {
             $ratePlan = RatePlan::query()->lockForUpdate()->findOrFail($ratePlan->id);
 
-            if ($ratePlan->archived_at !== null || $ratePlan->pricing_basis !== PricingBasis::Package || ($ratePlan->parent_rate_plan_id !== null && $prices !== [])) {
+            if ($ratePlan->archived_at !== null || $ratePlan->pricing_basis !== PricingBasis::Package || ($ratePlan->parent_rate_plan_id !== null && $prices !== []) || ($shownUnit !== null && $ratePlan->package_unit !== $shownUnit)) {
                 return false;
             }
 
