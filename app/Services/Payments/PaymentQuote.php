@@ -27,17 +27,18 @@ class PaymentQuote
      * `$amount` is the amount paid on the bill (a decimal string). A Fixed surcharge is the method's value, a Percent
      * one that percent of the amount (rounded half up). An Old system, OTA collected or Online payment never has one: that money
      * was not taken at the desk. The tax on the fee follows the code of the method's surcharge
-     * charge item and the booker's nationality. A fee that rounds to 0.00 adds nothing.
+     * charge item and the booker's nationality. A fee that rounds to 0.00 adds nothing. `$chargeFixedFee` off leaves a Fixed
+     * one out: another share of the same trip payment charges it.
      */
-    public function quote(Reservation $reservation, PaymentMethod $method, string $amount): PaymentQuoteResult
+    public function quote(Reservation $reservation, PaymentMethod $method, string $amount, bool $chargeFixedFee = true): PaymentQuoteResult
     {
-        return $this->quoteFor($reservation->property, $reservation->booker?->nationality_code, $method, $amount);
+        return $this->quoteFor($reservation->property, $reservation->booker?->nationality_code, $method, $amount, $chargeFixedFee);
     }
 
     /**
      * The same quote for a folio with no reservation (an event folio): the fee's tax follows the given nationality.
      */
-    public function quoteFor(Property $property, ?string $nationalityCode, PaymentMethod $method, string $amount): PaymentQuoteResult
+    public function quoteFor(Property $property, ?string $nationalityCode, PaymentMethod $method, string $amount, bool $chargeFixedFee = true): PaymentQuoteResult
     {
         if (preg_match('/^\d+(\.\d{1,2})?$/', $amount) !== 1 || (float) $amount <= 0) {
             return PaymentQuoteResult::refused(PaymentResult::REFUSAL_AMOUNT_INVALID);
@@ -49,7 +50,7 @@ class PaymentQuote
         $surchargeType = in_array($method->type, [PaymentMethodType::OldSystem, PaymentMethodType::OtaCollected, PaymentMethodType::Online], true) ? SurchargeType::None : $method->surcharge_type;
         $surcharge = match ($surchargeType) {
             SurchargeType::None => Money::zero($currency),
-            SurchargeType::Fixed => Money::of((string) $method->surcharge_value, $currency),
+            SurchargeType::Fixed => $chargeFixedFee ? Money::of((string) $method->surcharge_value, $currency) : Money::zero($currency),
             SurchargeType::Percent => $paid->multipliedBy(BigDecimal::of((string) $method->surcharge_value)->dividedBy(100, 4), RoundingMode::HalfUp),
         };
 

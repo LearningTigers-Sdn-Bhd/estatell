@@ -11,17 +11,19 @@ payments    id, property_id, folio_id, payment_method_id, amount,
             purpose (PaymentPurpose), status (PaymentStatus), reference (nullable),
             received_on (date), notes (nullable, ≤ 500),
             refund_of_id (nullable), refund_reason (nullable), voided (bool),
-            receipt_number (nullable),
+            receipt_number (nullable), trip_id (nullable: a share of a trip payment),
             folio_line_id, surcharge_line_id (nullable),
             received_by (nullable: a booking engine payment has none), received_at, timestamps
             checks: amount > 0; a refund has no receipt number;
             only a refund has a reason or is voided; notes is trimmed and not empty;
-            unique (property_id, receipt_number); unique folio_line_id
+            unique (property_id, receipt_number) without a trip_id;
+            unique (folio_id, receipt_number) with one; unique folio_line_id
 ```
 
 - `amount` is always positive. For a payment it is the **total collected** (the amount paid on the bill, plus any surcharge and its tax). For a refund it is the amount given back.
 - `folio_line_id` is the payment line on the folio (negative for a payment, positive for a refund). `surcharge_line_id` is the surcharge charge line, when there is one.
 - A refund copies the `purpose` of the payment it refunds. It copies the `payment_method_id` too, unless it goes to [another method](#refund-to-another-method). `refund_reason` holds the reason for another method. `voided` marks a [void](#voidpayment).
+- `trip_id` marks a share of one payment for a whole trip. The shares have one receipt number, from the trip lodge, so a lodge can have a number of another lodge, or the same number on two stays. See [Pay the trip](../09-packages/04-cross-property-packages.md#pay-the-trip).
 - A payment row is never updated after it is created. Its `status` is Completed.
 - `received_on` is the day the money came in, and `received_at` the moment staff recorded it. Staff pick `received_on` in Record payment (default: the business date). A day after the business date is refused (`received_on_in_future`, on the `received_on` field). Without a day, a payment takes its service date: the business date, or the day the old PMS took the money for an Old system payment. A refund takes its service date. It never moves the posting date, so the ledger, the night audit and the cash-up are not changed. The folio row shows "Received {date}" when it differs from the posting date, and the receipt shows **Received on** and **Recorded** then. Existing rows were filled from the service date of their payment line.
 - `notes` is a free remark for staff, for any method (Cash too). It shows under the folio row, on the receipt and in the Payments report. `reference` still shows only for a method that needs one.
@@ -59,7 +61,7 @@ payments    id, property_id, folio_id, payment_method_id, amount,
 - **No `PostCharge` for the fee.** `PostCharge` needs a CheckedIn or CheckedOut unit, and a deposit has none. The line-writing core of `PostCharge` (tax calculation, the charge line and its tax children, for a given folio) moves into an Action `PostFolioCharge`. `PostCharge` keeps its own checks and calls it, and so does `RecordPayment`.
 - Keys use the form's UUID, not the payment id (the payment row needs its line first): payment line `payment:{uuid}`, fee `payment:{uuid}:surcharge`, its tax lines `payment:{uuid}:surcharge:tax:{tax_id}`. A repeated key finds the payment line, then the payment by `folio_line_id`, and returns it. No column stores the key.
 - `posting_date` is the business date. The payment line's code is the method's own transaction code.
-- The receipt number comes from `document_sequences` (`DocumentType::Receipt`) in the same transaction. A rolled-back payment gives its number back.
+- The receipt number comes from `document_sequences` (`DocumentType::Receipt`) in the same transaction. For a share of a trip payment, `PayTrip` takes it once at the trip lodge and gives it to every share. A rolled-back payment gives its number back.
 - Overpayment is allowed. The balance can go negative (a credit), for example a deposit before any charge.
 - Logs `payment.recorded` on the reservation.
 

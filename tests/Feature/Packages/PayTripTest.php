@@ -2,16 +2,27 @@
 
 use App\Actions\Packages\PayTrip;
 use App\Actions\Packages\PayTripResult;
+use App\Actions\Payments\RecordPayment;
+use App\Data\Packages\PackageLegInputData;
+use App\Data\Packages\PackageLineInputData;
 use App\Data\Packages\PayTripData;
+use App\Data\Payments\NewPaymentData;
+use App\Enums\DocumentType;
 use App\Enums\PaymentMethodType;
 use App\Enums\PaymentPurpose;
+use App\Enums\SurchargeType;
 use App\Enums\SystemTransactionCode;
+use App\Models\BusinessDate;
+use App\Models\ChargeItem;
+use App\Models\DocumentSequence;
 use App\Models\Payment;
 use App\Models\PaymentMethod;
 use App\Models\Reservation;
+use App\Models\Tax;
 use App\Models\TransactionCode;
 use App\Services\Reservations\BookingSummary;
 use Brick\Math\BigDecimal;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
 use Spatie\Activitylog\Models\Activity;
 
@@ -21,9 +32,10 @@ require_once __DIR__.'/../Support/TripSetup.php';
  * A booked trip (Sepilok 1 night at 200.00, then TK02 at Kinabatangan at 1,400.00) with Room revenue codes and a
  * "Cash" method at both lodges.
  *
- * @return array{0: array<string, mixed>, 1: Reservation, 2: Reservation}
+ * @param  (Closure(array<string, mixed>): list<PackageLegInputData>)|null  $legs
+ * @return array{0: array<string, mixed>, 1: Reservation, 2: Reservation, 3?: Reservation}
  */
-function ptSetup(): array
+function ptSetup(?Closure $legs = null): array
 {
     $setup = tripSetup();
 
@@ -32,9 +44,9 @@ function ptSetup(): array
         $setup[$lodge.'Cash'] = PaymentMethod::factory()->create(['property_id' => $setup[$lodge]->id, 'name' => 'Cash', 'type' => PaymentMethodType::Cash, 'requires_reference' => false]);
     }
 
-    $result = bookTrip($setup, tripData($setup));
+    $result = bookTrip($setup, tripData($setup, $legs === null ? null : $legs($setup)));
 
-    return [$setup, $result->lead->fresh(), $result->stays[0]->fresh()];
+    return [$setup, $result->lead->fresh(), ...array_map(fn (Reservation $stay): Reservation => $stay->fresh(), $result->stays)];
 }
 
 function ptPay(array $setup, Reservation $reservation, string $amount, ?string $key = null, string $actor = 'manager'): PayTripResult
@@ -125,4 +137,117 @@ test('the Trip card offers Pay the trip and the route records it', function () {
         ->assertSessionHasNoErrors();
 
     expect(Payment::query()->count())->toBe(2);
+});
+
+/**
+ * Give the method of each lodge the same fixed fee.
+ *
+ * @param  array<string, mixed>  $setup
+ */
+function ptFixedFee(array $setup, string $fee): void
+{
+    foreach (['sepilok', 'kinabatangan'] as $lodge) {
+        $setup[$lodge.'Cash']->forceFill([
+            'surcharge_type' => SurchargeType::Fixed,
+            'surcharge_value' => $fee,
+            'surcharge_charge_item_id' => ChargeItem::factory()->create(['property_id' => $setup[$lodge]->id])->id,
+        ])->save();
+    }
+}
+
+test('every share takes one receipt number from the trip lodge', function () {
+    [$setup, $sepilokStay] = ptSetup();
+    $kinabatanganPrefix = $setup['kinabatangan']->fresh()->document_prefix;
+
+    ptPay($setup, $sepilokStay, '100.00');
+    ptPay($setup, $sepilokStay, '100.00');
+
+    $payments = Payment::query()->orderBy('id')->get();
+    $numbers = $payments->pluck('receipt_number')->unique()->values();
+
+    expect($payments)->toHaveCount(4)
+        ->and($numbers)->toHaveCount(2)
+        ->and($numbers->every(fn (string $number): bool => str_starts_with($number, $setup['sepilok']->fresh()->document_prefix.'-') && ! str_starts_with($number, $kinabatanganPrefix.'-')))->toBeTrue()
+        ->and($payments->pluck('trip_id')->unique()->all())->toBe([$sepilokStay->packageStay->package_group_id]);
+});
+
+test('a trip that returns to a lodge keeps one receipt number for both of its stays there', function () {
+    $stay = fn (array $setup, string $lodge, string $plan, string $from, string $to): PackageLegInputData => new PackageLegInputData(
+        propertyId: $setup[$lodge]->id,
+        arrivalDate: CarbonImmutable::parse($from),
+        departureDate: CarbonImmutable::parse($to),
+        lines: [new PackageLineInputData(roomTypeId: $setup['roomTypes'][$lodge]->id, adults: 2)],
+        ratePlanId: $setup[$plan]->id,
+    );
+    [$setup, $lead] = ptSetup(fn (array $setup): array => [
+        $stay($setup, 'sepilok', 'roomRate', '2026-10-20', '2026-10-21'),
+        $stay($setup, 'kinabatangan', 'tk02', '2026-10-21', '2026-10-23'),
+        $stay($setup, 'sepilok', 'roomRate', '2026-10-23', '2026-10-24'),
+    ]);
+
+    $result = ptPay($setup, $lead, '1800.00');
+
+    expect($result->isRefused())->toBeFalse()
+        ->and(Payment::query()->orderBy('id')->pluck('amount')->all())->toBe(['200.00', '1400.00', '200.00'])
+        ->and(Payment::query()->distinct()->count('receipt_number'))->toBe(1);
+});
+
+test('the shares follow what each stay owes with its own taxes', function () {
+    [$setup, $sepilokStay, $kinabatanganStay] = ptSetup();
+    $roomCode = TransactionCode::query()->where('property_id', $setup['sepilok']->id)->where('system_key', SystemTransactionCode::RoomRevenue->value)->sole();
+    Tax::factory()->for($setup['sepilok'])->create(['rate' => '8.00'])->applicableTransactionCodes()->attach($roomCode);
+
+    // 216.00 with tax at one lodge and 1,400.00 without at the other.
+    ptPay($setup, $sepilokStay, '161.60');
+
+    expect((string) Payment::query()->where('property_id', $setup['sepilok']->id)->sole()->amount)->toBe('21.60')
+        ->and((string) Payment::query()->where('property_id', $setup['kinabatangan']->id)->sole()->amount)->toBe('140.00')
+        ->and(ptBalance($setup, 'sepilok', $sepilokStay))->toBe('194.40')
+        ->and(ptBalance($setup, 'kinabatangan', $kinabatanganStay))->toBe('1260.00');
+});
+
+test('a repeat records nothing twice when the lead owed nothing the first time', function () {
+    [$setup, $sepilokStay] = ptSetup();
+    app(RecordPayment::class)($setup['manager'], $sepilokStay, null, $sepilokStay->units()->sole(), new NewPaymentData($setup['sepilokCash']->id, PaymentPurpose::Advance, '200.00', null, (string) Str::uuid()));
+    $key = (string) Str::uuid();
+
+    $first = ptPay($setup, $sepilokStay, '1400.00', $key);
+    $again = ptPay($setup, $sepilokStay, '1400.00', $key);
+
+    expect(Payment::query()->count())->toBe(2)
+        ->and(array_map(fn (Payment $payment): int => $payment->id, $again->payments))->toBe(array_map(fn (Payment $payment): int => $payment->id, $first->payments))
+        ->and(Activity::query()->where('event', 'trip.paid')->count())->toBe(1);
+});
+
+test('a fixed fee is charged once for the whole payment, at the trip lodge', function () {
+    [$setup, $sepilokStay] = ptSetup();
+    ptFixedFee($setup, '5.00');
+
+    ptPay($setup, $sepilokStay, '1600.00');
+
+    expect((string) Payment::query()->sum('amount'))->toBe('1605.00')
+        ->and(Payment::query()->whereNotNull('surcharge_line_id')->sole()->property_id)->toBe($setup['sepilok']->id);
+});
+
+test('a fixed fee goes with the largest share when the trip lodge takes none', function () {
+    [$setup, $sepilokStay] = ptSetup();
+    app(RecordPayment::class)($setup['manager'], $sepilokStay, null, $sepilokStay->units()->sole(), new NewPaymentData($setup['sepilokCash']->id, PaymentPurpose::Advance, '200.00', null, (string) Str::uuid()));
+    ptFixedFee($setup, '5.00');
+
+    ptPay($setup, $sepilokStay, '1400.00');
+
+    expect((string) Payment::query()->whereNotNull('surcharge_line_id')->sole()->amount)->toBe('1405.00')
+        ->and(Payment::query()->whereNotNull('surcharge_line_id')->sole()->property_id)->toBe($setup['kinabatangan']->id);
+});
+
+test('a refused share gives the receipt number back', function () {
+    [$setup, $sepilokStay] = ptSetup();
+    BusinessDate::query()->where('property_id', $setup['kinabatangan']->id)->delete();
+
+    $refused = ptPay($setup, $sepilokStay, '100.00');
+
+    expect($refused->isRefused())->toBeTrue()
+        ->and($refused->lodgeName)->toBe('Tanini Kinabatangan')
+        ->and(Payment::query()->count())->toBe(0)
+        ->and(DocumentSequence::query()->where('property_id', $setup['sepilok']->id)->where('type', DocumentType::Receipt)->exists())->toBeFalse();
 });

@@ -113,9 +113,14 @@ A reservation in a trip with another stay shows the **trip total, paid and trip 
 - The whole trip balance or more pays each stay's balance in full; anything above goes to the lead stay.
 - A part payment is shared in proportion to each stay's balance, in cents rounded down; the cents left go to the lead, or to the largest balance when the lead owes nothing.
 - Each lodge uses its own method of the same type and name, else its only active method of that type.
-- Each share's key is derived from the form's key (UUID v5), so a repeat records nothing twice.
+- Each share's key is derived from the form's key (UUID v5). A repeat records nothing twice and returns the first payments, even when the balances changed in between.
+- A **Fixed** surcharge is charged once for the whole payment: on the lead's share, or on the largest share when the lead takes none. A **Percent** surcharge follows each share.
 
-Refusals, nothing written: not in a trip, no `payment.record` at a lodge (`trip_payment_access_denied`), no matching method at a lodge (`trip_method_missing`), and any `RecordPayment` refusal, named with its lodge. Logs `trip.paid` on the lead with each share. Each lodge's payment has its own receipt number from its own series; the toast lists them.
+`TripShareSplit` does the split. It sees only what each stay owes, never a tax, a package or a lodge name.
+
+**One receipt number (2026-12-31):** every share carries the same number, the next receipt number of the trip lodge, and `payments.trip_id`. The other lodges use no number of their own. Trip payments made before keep a number per lodge and no `trip_id`.
+
+Refusals, nothing written: not in a trip, no `payment.record` at a lodge (`trip_payment_access_denied`), no matching method at a lodge (`trip_method_missing`), and any `RecordPayment` refusal, named with its lodge. Logs `trip.paid` on the lead with each share. The toast names the receipt.
 
 | Route                                                         | Name                               | Permission       |
 | ------------------------------------------------------------- | ---------------------------------- | ---------------- |
@@ -205,7 +210,7 @@ On the booking page a room type sold by the bed books one bed for each adult (`P
 
 Trip work still to come (plan: `Jesselton-Pixel/docs/estatell/tanini/2026-12-14-package-extra-stays-build-plan.md`):
 
-- One receipt for a trip payment; today each lodge prints its own receipt for its share.
+- One printed receipt for a trip payment; the shares have one number, but each lodge still prints its own share.
 - Sending the trip invoice to MyInvois for a buyer with a tax number; today each lodge's folio goes into its monthly consolidated e-invoice.
 - One e-invoice for a whole agent trip; today the AR invoice's e-invoice covers the trip lodge's lines.
 - The inter-lodge account names for Trip settlement: confirm with Tanini's accountant before go-live.

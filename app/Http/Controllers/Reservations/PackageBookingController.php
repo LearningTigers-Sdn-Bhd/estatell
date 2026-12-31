@@ -161,8 +161,8 @@ class PackageBookingController extends Controller
             return back()->withErrors(['form' => $message]);
         }
 
-        $receipts = array_filter(array_map(fn ($payment): ?string => $payment->receipt_number, $result->payments));
-        Inertia::flash('toast', ['type' => 'success', 'message' => trans_choice('Trip paid at :count lodge stay.|Trip paid across :count stays.', count($result->payments), ['count' => count($result->payments)]).($receipts === [] ? '' : ' '.__('Receipts: :numbers.', ['numbers' => implode(', ', $receipts)]))]);
+        $receipt = $result->payments[0]->receipt_number ?? null;
+        Inertia::flash('toast', ['type' => 'success', 'message' => trans_choice('Trip paid at :count lodge stay.|Trip paid across :count stays.', count($result->payments), ['count' => count($result->payments)]).($receipt === null ? '' : ' '.__('Receipt :receipt.', ['receipt' => $receipt]))]);
 
         return back();
     }

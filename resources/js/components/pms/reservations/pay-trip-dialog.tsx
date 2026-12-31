@@ -158,7 +158,7 @@ function PayTripForm({
 
 /**
  * Pay the trip, from the Trip card: one amount on one method, recorded at every lodge of the trip as each stay's
- * share. The server splits it by each stay's balance; the toast lists the receipts.
+ * share. The server splits it by each stay's balance; the toast names the one receipt.
  */
 export function PayTripDialog(props: Props) {
     return <PayTripForm key={useFreshOnOpen(props.open)} {...props} />;

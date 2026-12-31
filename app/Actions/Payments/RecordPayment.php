@@ -59,7 +59,8 @@ class RecordPayment
      * charges go to the Master folio (`advance_on_master`), unless it pays the guest's taxes or the unit folio's own charges. The last step closes the folio when it is an Open Unit folio of a
      * CheckedOut unit at 0 (`CloseSettledUnitFolio`). An Old system payment (`folio.manual` and an open migration window) takes no receipt number and no surcharge, needs a
      * reference and a service date of any real day up to the business date, and prints as "Paid in old system · {reference}". A payment with
-     * `issueReceipt` off (an OTA collected payment a channel booking posts) takes no receipt number either. A surcharge
+     * `issueReceipt` off (an OTA collected payment a channel booking posts) takes no receipt number either. A share of a trip
+     * payment (`tripId`) carries the `receiptNumber` that `PayTrip` took at the trip lodge. A surcharge
      * posts as a charge on the same folio, and the payment line covers the amount, the fee and its tax, so the balance
      * falls by the amount entered. The key `payment:{uuid}` (or the given `lineKey`) makes a repeat return the existing payment. The route
      * checks the permission and that the folio or unit belongs to the reservation's property. `$actor` is null for a
@@ -116,7 +117,7 @@ class RecordPayment
                 return PaymentResult::refused(PaymentResult::REFUSAL_METHOD_NOT_AVAILABLE);
             }
 
-            $quote = $this->paymentQuote->quote($reservation, $method, $data->amount);
+            $quote = $this->paymentQuote->quote($reservation, $method, $data->amount, $data->chargeFixedFee);
 
             if ($quote->refusal === PaymentResult::REFUSAL_AMOUNT_INVALID) {
                 return PaymentResult::refused(PaymentResult::REFUSAL_AMOUNT_INVALID);
@@ -257,7 +258,7 @@ class RecordPayment
     {
         $isOldSystem = $method->type === PaymentMethodType::OldSystem;
         $notes = filled($data->notes) ? trim((string) $data->notes) : null;
-        $receiptNumber = $isOldSystem || ! $data->issueReceipt ? null : ($this->nextDocumentNumber)($property, DocumentType::Receipt)->reference;
+        $receiptNumber = $isOldSystem || ! $data->issueReceipt ? null : ($data->receiptNumber ?? ($this->nextDocumentNumber)($property, DocumentType::Receipt)->reference);
         $surchargeLines = [];
 
         if ($quote->tax !== null && $quote->surcharge !== null) {
@@ -293,6 +294,7 @@ class RecordPayment
             'received_on' => $receivedOn,
             'notes' => $notes,
             'receipt_number' => $receiptNumber,
+            'trip_id' => $data->tripId,
             'folio_line_id' => $line->id,
             'surcharge_line_id' => $surchargeLines[0]->id ?? null,
             'received_by' => $actor?->id,

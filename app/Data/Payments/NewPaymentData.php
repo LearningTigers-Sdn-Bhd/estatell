@@ -18,6 +18,8 @@ use Spatie\LaravelData\Data;
  * `allowOnline` lets the method be the system Online one. Only `ConfirmBookingHold` sets it.
  * `receivedOn` is the day the money came in (`Y-m-d`), up to the business date. Without it the payment takes the
  * service date, or the business date. `notes` is a free remark for staff.
+ * `tripId` and `receiptNumber` mark a share of one payment for a whole trip: `PayTrip` gives every share the trip lodge's number,
+ * so no number is taken here. `chargeFixedFee` off leaves out a Fixed surcharge, because another share of the trip charges it.
  * See docs/14-payments/01-payments-and-refunds.md.
  */
 class NewPaymentData extends Data
@@ -39,5 +41,8 @@ class NewPaymentData extends Data
         public bool $allowOnline = false,
         public ?string $receivedOn = null,
         public ?string $notes = null,
+        public ?string $tripId = null,
+        public ?string $receiptNumber = null,
+        public bool $chargeFixedFee = true,
     ) {}
 }

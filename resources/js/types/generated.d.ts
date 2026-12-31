@@ -4513,6 +4513,9 @@ paysUnitFolioCharges: boolean,
 allowOnline: boolean,
 receivedOn: string | null,
 notes: string | null,
+tripId: string | null,
+receiptNumber: string | null,
+chargeFixedFee: boolean,
 };
 export type PaymentFormOptionsData = {
 methods: App.Data.Payments.PaymentMethodOptionData[],
