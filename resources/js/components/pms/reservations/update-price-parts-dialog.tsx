@@ -58,9 +58,17 @@ function UpdateRow({ row, currency }: { row: Row; currency: Currency }) {
                 <span className="text-muted-foreground">
                     {parts.length === 0
                         ? 'No parts: the whole price is your own.'
-                        : parts
-                              .map(([name, amount]) => `${name} ${amount}`)
-                              .join(' · ')}
+                        : parts.map(([name, amount], index) => (
+                              <span key={name}>
+                                  {index > 0 && ' · '}
+                                  {name}{' '}
+                                  <MoneyText
+                                      amount={amount}
+                                      currency={currency}
+                                      plain
+                                  />
+                              </span>
+                          ))}
                     {row.charged && ' · charged again on the business date'}
                 </span>
             )}

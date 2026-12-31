@@ -1,3 +1,4 @@
+import { MoneyText } from '@/components/pms/money-text';
 import { useForm } from '@inertiajs/react';
 import { Plus, Trash2, TriangleAlert } from 'lucide-react';
 import { Fragment, useState } from 'react';
@@ -738,26 +739,46 @@ export function PackagePricingForm({
                                                         {previews[index] ? (
                                                             <span className="tabular-nums">
                                                                 {currency.code}{' '}
-                                                                {
-                                                                    previews[
-                                                                        index
-                                                                    ].own
-                                                                }
+                                                                <MoneyText
+                                                                    amount={
+                                                                        previews[
+                                                                            index
+                                                                        ].own
+                                                                    }
+                                                                    currency={
+                                                                        currency
+                                                                    }
+                                                                    plain
+                                                                />
                                                                 <span className="text-muted-foreground">
                                                                     {' '}
                                                                     · tax{' '}
-                                                                    {
-                                                                        previews[
-                                                                            index
-                                                                        ].tax
-                                                                    }{' '}
+                                                                    <MoneyText
+                                                                        amount={
+                                                                            previews[
+                                                                                index
+                                                                            ]
+                                                                                .tax
+                                                                        }
+                                                                        currency={
+                                                                            currency
+                                                                        }
+                                                                        plain
+                                                                    />{' '}
                                                                     · total with
                                                                     tax{' '}
-                                                                    {
-                                                                        previews[
-                                                                            index
-                                                                        ].total
-                                                                    }
+                                                                    <MoneyText
+                                                                        amount={
+                                                                            previews[
+                                                                                index
+                                                                            ]
+                                                                                .total
+                                                                        }
+                                                                        currency={
+                                                                            currency
+                                                                        }
+                                                                        plain
+                                                                    />
                                                                 </span>
                                                             </span>
                                                         ) : (
