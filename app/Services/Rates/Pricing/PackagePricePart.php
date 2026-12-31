@@ -2,6 +2,7 @@
 
 namespace App\Services\Rates\Pricing;
 
+use App\Enums\PackagePriceSource;
 use Brick\Money\Money;
 
 /**
@@ -16,5 +17,7 @@ final readonly class PackagePricePart
         public Money $unitAmount,
         public Money $amount,
         public bool $extra = false,
+        public PackagePriceSource $source = PackagePriceSource::RowPrice,
+        public ?int $ageGroupId = null,
     ) {}
 }

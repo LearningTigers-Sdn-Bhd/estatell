@@ -118,6 +118,7 @@ class ChargeForecast
                 'reservation', 'discount', 'taxWaivers', 'dayUse', 'ratePlan.inclusions.chargeItem.transactionCode',
                 'nights' => fn ($nights) => $nights->orderBy('date'),
                 'nights.ratePlan.inclusions.chargeItem.transactionCode',
+                'nights.priceParts.chargeItem.transactionCode',
                 'addOns' => fn ($addOns) => $addOns->whereNull('folio_line_id'),
                 'addOns.chargeItem.transactionCode',
             ])

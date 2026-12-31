@@ -352,6 +352,7 @@ class ReservationRefusals
             RateQuote::REFUSAL_PACKAGE_PRICE_MISSING => [self::FORM, $detail ?? __('The package has no price for these dates.')],
             RateQuote::REFUSAL_PACKAGE_MIN_GUESTS => ['adults', __('This room type needs more guests for this package price.')],
             RateQuote::REFUSAL_PACKAGE_BELOW_INCLUSIONS => [self::FORM, __('The package price is less than its inclusions.')],
+            RateQuote::REFUSAL_PACKAGE_BELOW_PARTS => [self::FORM, __('The price parts and inclusions of the package add up to more than its price. Check them in Pricing rules.')],
             RateQuote::REFUSAL_RATE_BELOW_INCLUSIONS => [self::FORM, $day === '' ? __('The rate is less than its inclusions.') : __('The rate on :date is less than its inclusions.', ['date' => $day])],
             RateQuote::REFUSAL_CHILD_PRICE_MISSING => ['child_ages', __('No child price is set for these ages.')],
             RateQuote::REFUSAL_BEDS_REQUIRED => [self::FORM, __('At least one bed is required.')],

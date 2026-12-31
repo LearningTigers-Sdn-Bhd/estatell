@@ -12,10 +12,12 @@ use App\Services\NightAudit\FirstBusinessDate;
 use App\Services\Rates\Pricing\DayUsePricing;
 use App\Services\Rates\Pricing\NightPrice;
 use App\Services\Rates\Pricing\PackagePricePart;
+use App\Services\Rates\Pricing\PackagePriceParts;
 use App\Services\Rates\Pricing\PackagePricing;
 use App\Services\Rates\Pricing\PricedNights;
 use App\Services\Rates\Pricing\QuoteRefused;
 use App\Services\Rates\Pricing\StayContext;
+use App\Services\Rates\Pricing\StayPricePart;
 use Brick\Money\Money;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
@@ -30,7 +32,7 @@ use InvalidArgumentException;
  */
 class RateQuoteService
 {
-    public function __construct(private StayDiscount $stayDiscount, private DerivedRateResolver $derivedRateResolver, private DayUsePricing $dayUsePricing, private FirstBusinessDate $firstBusinessDate, private DynamicRates $dynamicRates) {}
+    public function __construct(private StayDiscount $stayDiscount, private DerivedRateResolver $derivedRateResolver, private DayUsePricing $dayUsePricing, private FirstBusinessDate $firstBusinessDate, private DynamicRates $dynamicRates, private PackagePriceParts $packagePriceParts) {}
 
     public function quote(RateQuoteRequest $request): RateQuote
     {
@@ -143,15 +145,38 @@ class RateQuoteService
 
         if ($nights !== []) {
             $nights = $strategy->fitInclusions($nights, $plan->loadMissing('inclusions')->inclusions, $stay->adults + count($stay->childAgeGroupIds));
+            $nights = $this->withParts($nights, $stay, $plan, $arrival);
         }
 
-        $all = array_values([...$unpriced, ...$nights]);
+        $all = [...$unpriced, ...$nights];
 
         if ($all === []) {
             throw new QuoteRefused(RateQuote::REFUSAL_INVALID_STAY);
         }
 
         return new PricedNights($all, $strategy->discountUnits($stay));
+    }
+
+    /**
+     * A package's nights with its price parts, read from the plan that prices the stay.
+     *
+     * @param  non-empty-list<NightPrice>  $nights
+     * @return non-empty-list<NightPrice>
+     *
+     * @throws QuoteRefused when the parts and the inclusions take more than the price
+     */
+    private function withParts(array $nights, StayContext $stay, RatePlan $plan, CarbonImmutable $arrival): array
+    {
+        if ($stay->ratePlan->pricing_basis !== PricingBasis::Package || $stay->ratePlan->loadMissing('parts')->parts->isEmpty()) {
+            return $nights;
+        }
+
+        $pricing = app(PackagePricing::class);
+        $row = $pricing->priceRow($stay, $arrival);
+        $lines = $pricing->parts($stay, $row, $arrival);
+        $of = Money::sum(...array_map(fn (PackagePricePart $line): Money => $line->amount, $lines));
+
+        return $this->packagePriceParts->onNights($nights, $this->packagePriceParts->ofStay($stay->ratePlan, $row, $lines, $stay->currency), $of, $plan->inclusions, $stay->adults + count($stay->childAgeGroupIds));
     }
 
     /**
@@ -225,7 +250,7 @@ class RateQuoteService
      * and the party's paying guests, for the package booking page's breakdown. Priced as `quote()` prices it, so they add
      * up to the quote's total.
      *
-     * @return array{parts: list<PackagePricePart>, minPax: int|null, maxPax: int|null, payingPax: int}
+     * @return array{parts: list<PackagePricePart>, priceParts: list<StayPricePart>, minPax: int|null, maxPax: int|null, payingPax: int}
      *
      * @throws QuoteRefused when the stay cannot be priced
      */
@@ -240,7 +265,9 @@ class RateQuoteService
         $arrival = $request->arrival->toImmutable()->startOfDay();
         $row = $pricing->priceRow($stay, $arrival);
 
-        return ['parts' => $pricing->parts($stay, $row, $arrival), 'minPax' => $row->min_pax, 'maxPax' => $row->max_pax, 'payingPax' => $stay->partyPax];
+        $parts = $pricing->parts($stay, $row, $arrival);
+
+        return ['parts' => $parts, 'priceParts' => $this->packagePriceParts->ofStay($pricingPlan, $row, $parts, $currency), 'minPax' => $row->min_pax, 'maxPax' => $row->max_pax, 'payingPax' => $stay->partyPax];
     }
 
     /**

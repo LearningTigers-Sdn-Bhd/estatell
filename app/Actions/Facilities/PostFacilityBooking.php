@@ -30,7 +30,7 @@ class PostFacilityBooking
 
     /**
      * Post one Confirmed booking to its folio on the business date: one charge line with its tax children, the key
-     * `facility:{id}`, the facility's transaction code and the booking as the source. `service_date` is the booking date,
+     * `facility:{id}`, the facility's transaction code and the booking as the source. A tour's price parts post as their own charge lines after it (`facility:{id}:part:{part id}`). `service_date` is the booking date,
      * or the business date when Post now runs before the booking date (a line never serves after it posts); the
      * description then adds the booking date. Post now and the night audit both call it; a null actor is the night audit. The booking row is locked
      * first and the folio next, so two clicks post once, and a repeat returns the existing lines as replayed. Refuses a
@@ -85,6 +85,16 @@ class PostFacilityBooking
                 return PostingResult::refused((string) $charge['tax']->refusalReason);
             }
 
+            foreach ($charge['parts'] as $part) {
+                if ($part['code']->kind !== TransactionKind::Charge) {
+                    return PostingResult::refused(PostingResult::REFUSAL_CHARGE_NOT_FOUND);
+                }
+
+                if (! $part['tax']->isCalculated()) {
+                    return PostingResult::refused((string) $part['tax']->refusalReason);
+                }
+            }
+
             $postsEarly = $current->booking_date->isAfter($businessDate);
             $lines = ($this->postFolioCharge)(
                 $actor,
@@ -99,6 +109,23 @@ class PostFacilityBooking
                 $current,
                 serviceDate: ($postsEarly ? $businessDate : $current->booking_date)->toDateString(),
             );
+
+            foreach ($charge['parts'] as $part) {
+                array_push($lines, ...($this->postFolioCharge)(
+                    $actor,
+                    $folio,
+                    $part['code'],
+                    $part['description'],
+                    1,
+                    $part['amount'],
+                    $part['tax'],
+                    $part['key'],
+                    $businessDate->toDateString(),
+                    $current,
+                    serviceDate: ($postsEarly ? $businessDate : $current->booking_date)->toDateString(),
+                ));
+            }
+
             ($this->resolveExceptions)($actor, $current);
 
             return PostingResult::posted($lines);

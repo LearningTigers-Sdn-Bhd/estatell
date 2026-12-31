@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * One night of a unit: the quoted amounts at booking and the room or bed assigned for that night.
@@ -87,5 +88,15 @@ class UnitNight extends Model
     public function bed(): BelongsTo
     {
         return $this->belongsTo(Bed::class);
+    }
+
+    /**
+     * The parts of the price that are charged on their own item. Empty when the price has none.
+     *
+     * @return HasMany<BookedPricePart, $this>
+     */
+    public function priceParts(): HasMany
+    {
+        return $this->hasMany(BookedPricePart::class)->orderBy('position')->orderBy('id');
     }
 }

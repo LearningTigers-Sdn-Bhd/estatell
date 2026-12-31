@@ -558,6 +558,7 @@ Route::prefix('settings')->name('settings.')->group(function () {
         Route::get('{ratePlan}/pricing', [RatePlanController::class, 'editPricing'])->name('pricing.edit');
         Route::put('{ratePlan}/pricing', [RatePlanController::class, 'updatePricing'])->name('pricing.update');
         Route::put('{ratePlan}/pricing/package', [RatePlanController::class, 'updatePackagePricing'])->name('pricing.package.update');
+        Route::post('{ratePlan}/pricing/parts/preview', [RatePlanController::class, 'previewPriceParts'])->name('pricing.parts.preview');
         Route::put('{ratePlan}/pricing/derivation', [RatePlanController::class, 'updateDerivation'])->name('pricing.derivation.update');
         Route::post('{ratePlan}/pricing/derivation/preview', [RatePlanController::class, 'previewDerivation'])->name('pricing.derivation.preview');
         Route::post('{ratePlan}/pricing/extend', [RatePlanController::class, 'extendPricing'])->name('pricing.extend');

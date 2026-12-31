@@ -10,7 +10,9 @@ use App\Enums\SellUnit;
 use App\Models\RatePlan;
 use App\Models\RoomType;
 use App\Services\Rates\Pricing\PackagePricePart;
+use App\Services\Rates\Pricing\PackagePriceParts;
 use App\Services\Rates\Pricing\QuoteRefused;
+use App\Services\Rates\Pricing\StayPricePart;
 use App\Services\Rates\QuoteParty;
 use App\Services\Rates\RateQuoteRequest;
 use App\Services\Rates\RateQuoteService;
@@ -25,24 +27,25 @@ use Carbon\CarbonImmutable;
  */
 class PackagePriceQuote
 {
-    public function __construct(private RateQuoteService $rateQuoteService) {}
+    public function __construct(private RateQuoteService $rateQuoteService, private PackagePriceParts $packagePriceParts) {}
 
     /**
-     * One total per line, in line order, or the refusal of the first line the package cannot price.
+     * One total per line, in line order, with the price parts in it (null when it has none), or the refusal of the first line the package cannot price.
      *
      * @param  list<PackageLineInputData>  $lines
-     * @return array{totals: list<Money>, refusal: string|null, lineIndex: int|null, detail: string|null}
+     * @return array{totals: list<Money>, parts: list<array{of: string, parts: array<int, string>}|null>, refusal: string|null, lineIndex: int|null, detail: string|null}
      */
     public function lines(RatePlan $plan, CarbonImmutable $packageStart, array $lines): array
     {
         $totals = [];
+        $parts = [];
         $party = QuoteParty::ofLines(array_map(fn (PackageLineInputData $line): array => $line->partyShare(), $lines));
 
         foreach ($lines as $index => $line) {
             $roomType = RoomType::query()->where('property_id', $plan->property_id)->find($line->roomTypeId);
 
             if ($roomType === null) {
-                return ['totals' => [], 'refusal' => 'room_type_not_found', 'lineIndex' => $index, 'detail' => null];
+                return ['totals' => [], 'parts' => [], 'refusal' => 'room_type_not_found', 'lineIndex' => $index, 'detail' => null];
             }
 
             $quote = $this->rateQuoteService->quote(new RateQuoteRequest(
@@ -57,13 +60,14 @@ class PackagePriceQuote
             ));
 
             if ($quote->isRefused() || $quote->total === null) {
-                return ['totals' => [], 'refusal' => (string) $quote->refusal, 'lineIndex' => $index, 'detail' => $quote->refusalDetail];
+                return ['totals' => [], 'parts' => [], 'refusal' => (string) $quote->refusal, 'lineIndex' => $index, 'detail' => $quote->refusalDetail];
             }
 
             $totals[] = $quote->total;
+            $parts[] = $this->packagePriceParts->ofNights($quote->nights);
         }
 
-        return ['totals' => $totals, 'refusal' => null, 'lineIndex' => null, 'detail' => null];
+        return ['totals' => $totals, 'parts' => $parts, 'refusal' => null, 'lineIndex' => null, 'detail' => null];
     }
 
     /**
@@ -110,6 +114,17 @@ class PackagePriceQuote
      */
     public function dayTour(RatePlan $plan, CarbonImmutable $date, int $adults, array $childAges): ?PackageQuoteData
     {
+        return $this->dayTourPrice($plan, $date, $adults, $childAges)['quote'] ?? null;
+    }
+
+    /**
+     * The same price with the price parts in it, for the booking to keep.
+     *
+     * @param  list<int>  $childAges
+     * @return array{quote: PackageQuoteData, parts: list<StayPricePart>}|null
+     */
+    public function dayTourPrice(RatePlan $plan, CarbonImmutable $date, int $adults, array $childAges): ?array
+    {
         $tour = new RoomType(['name' => $plan->name, 'sell_unit' => SellUnit::Room, 'max_adults' => 99, 'max_children' => 99, 'base_occupancy' => 1]);
         $tour->property_id = $plan->property_id;
 
@@ -121,13 +136,17 @@ class PackagePriceQuote
 
         $total = Money::sum(...array_map(fn (PackagePricePart $part): Money => $part->amount, $breakdown['parts']));
 
-        return new PackageQuoteData(
+        if (Money::sum(Money::zero($total->getCurrency()), ...array_map(fn (StayPricePart $part): Money => $part->amount, $breakdown['priceParts']))->isGreaterThan($total)) {
+            return ['quote' => PackageQuoteData::refused(__('The price parts of the package add up to more than its price. Check them in Pricing rules.')), 'parts' => []];
+        }
+
+        return ['quote' => new PackageQuoteData(
             (string) $total->getAmount(),
             null,
             [new PackageQuoteRoomData($plan->name, $adults, count($childAges), 1, array_map(PackageQuotePartData::fromPart(...), $breakdown['parts']), (string) $total->getAmount())],
             $breakdown['payingPax'],
             $breakdown['minPax'],
             $breakdown['maxPax'],
-        );
+        ), 'parts' => $breakdown['priceParts']];
     }
 }

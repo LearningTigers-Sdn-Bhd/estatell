@@ -7,10 +7,13 @@ use App\Enums\PricingBasis;
 use App\Enums\Weekday;
 use App\Events\ChannelStructureChanged;
 use App\Events\RatesChanged;
+use App\Models\ChargeItem;
 use App\Models\PackagePrice;
 use App\Models\PackagePriceChildAmount;
+use App\Models\PackagePricePartAmount;
 use App\Models\PropertyAgeGroup;
 use App\Models\RatePlan;
+use App\Models\RatePlanPart;
 use App\Models\User;
 use App\Services\Packages\PackageKeptPrices;
 use App\Services\Packages\PackagePriceOverlap;
@@ -29,17 +32,22 @@ class SavePackagePricing
      *
      * A package that follows another has no prices of its own, so only its arrival weekdays save.
      *
-     * Returns false for an archived plan, a plan that is not a package, prices on a package that follows another, a price row whose `id` is not the plan's, a room
-     * type the plan does not sell, periods that overlap for one room type and the same paying guests, or a child amount
-     * for an age group of another property. A save that changes nothing is not logged.
+     * `$parts` are the plan's price parts (`rate_plan_parts`): parts with an `id` are updated, new ones added and parts
+     * left out removed, with their amounts. Each price's `part_amounts` name a part by its index in `$parts`, so a new
+     * part and its amounts save together. Null leaves the parts and their amounts as they are.
      *
-     * @param  list<array{id: int|null, room_type_id: int|null, arrival_from: string, arrival_to: string, min_pax?: int|null, max_pax?: int|null, min_guests?: int|null, amount: string|int|float, child_amounts?: array<int, string>}>  $prices  Dates as `Y-m-d`; child amounts by age group id.
+     * Returns false for an archived plan, a plan that is not a package, prices on a package that follows another, a price row whose `id` is not the plan's, a room
+     * type the plan does not sell, periods that overlap for one room type and the same paying guests, a child amount
+     * for an age group of another property, or a part or charge item that is not the plan's or the property's. A save that changes nothing is not logged.
+     *
+     * @param  list<array{id: int|null, room_type_id: int|null, arrival_from: string, arrival_to: string, min_pax?: int|null, max_pax?: int|null, min_guests?: int|null, amount: string|int|float, child_amounts?: array<int, string>, part_amounts?: list<array{part: int, age_group_id: int|null, amount: string}>}>  $prices  Dates as `Y-m-d`; child amounts by age group id.
      * @param  list<string>  $weekdays
      * @param  list<int>|null  $shownRoomTypeIds  The room types the page showed, so a page opened before a room type was added back does not remove its prices. Null for every room type the plan sells.
+     * @param  list<array{id: int|null, name: string, charge_item_id: int, single_supplement_amount: string}>|null  $parts
      */
-    public function __invoke(User $actor, RatePlan $ratePlan, array $prices, array $weekdays, ?array $shownRoomTypeIds = null, ?PackageUnit $shownUnit = null): bool
+    public function __invoke(User $actor, RatePlan $ratePlan, array $prices, array $weekdays, ?array $shownRoomTypeIds = null, ?PackageUnit $shownUnit = null, ?array $parts = null, ?bool $splitPolicyFees = null): bool
     {
-        return DB::transaction(function () use ($actor, $ratePlan, $prices, $weekdays, $shownRoomTypeIds, $shownUnit): bool {
+        return DB::transaction(function () use ($actor, $ratePlan, $prices, $weekdays, $shownRoomTypeIds, $shownUnit, $parts, $splitPolicyFees): bool {
             $ratePlan = RatePlan::query()->lockForUpdate()->findOrFail($ratePlan->id);
 
             if ($ratePlan->archived_at !== null || $ratePlan->pricing_basis !== PricingBasis::Package || ($ratePlan->parent_rate_plan_id !== null && $prices !== []) || ($shownUnit !== null && $ratePlan->package_unit !== $shownUnit)) {
@@ -58,11 +66,18 @@ class SavePackagePricing
                     : array_diff(array_column($prices, 'room_type_id'), $linked) !== [])
                 || $this->overlap->firstOverlap($prices) !== null
                 || array_diff(collect($prices)->flatMap(fn (array $price): array => array_keys($price['child_amounts'] ?? []))->all(), $ageGroupIds) !== []
+                || ! $this->partsAreValid($ratePlan, $parts ?? [], $prices, $ageGroupIds)
             ) {
                 return false;
             }
 
             $changed = false;
+            $partIds = $parts === null ? null : $this->saveParts($ratePlan, $parts, $changed);
+
+            if ($splitPolicyFees !== null && $ratePlan->split_policy_fees !== $splitPolicyFees) {
+                $ratePlan->forceFill(['split_policy_fees' => $splitPolicyFees])->save();
+                $changed = true;
+            }
 
             foreach ($prices as $price) {
                 $row = $price['id'] === null ? null : $existing->get($price['id']);
@@ -93,6 +108,10 @@ class SavePackagePricing
                 }
 
                 if ($this->saveChildAmounts($row, $price['child_amounts'] ?? [])) {
+                    $changed = true;
+                }
+
+                if ($partIds !== null && $this->savePartAmounts($row, $price['part_amounts'] ?? [], $partIds)) {
                     $changed = true;
                 }
             }
@@ -127,6 +146,91 @@ class SavePackagePricing
 
             return true;
         });
+    }
+
+    /**
+     * Every part is the plan's own or new, on a charge item of the property, and every amount names a part and an age
+     * group that exist.
+     *
+     * @param  list<array{id: int|null, name: string, charge_item_id: int, single_supplement_amount: string}>  $parts
+     * @param  list<array<string, mixed>>  $prices
+     * @param  array<int, int>  $ageGroupIds
+     */
+    private function partsAreValid(RatePlan $ratePlan, array $parts, array $prices, array $ageGroupIds): bool
+    {
+        $amounts = collect($prices)->flatMap(fn (array $price): array => $price['part_amounts'] ?? []);
+        $ids = array_filter(array_column($parts, 'id'), fn (?int $id): bool => $id !== null);
+        $itemIds = array_unique(array_column($parts, 'charge_item_id'));
+
+        return ($parts === [] || ($ratePlan->parent_rate_plan_id === null
+            && array_diff($ids, $ratePlan->parts()->pluck('id')->all()) === []
+            && ChargeItem::query()->where('property_id', $ratePlan->property_id)->whereIn('id', $itemIds)->count() === count($itemIds)))
+            && $amounts->every(fn (array $amount): bool => isset($parts[$amount['part']]) && ($amount['age_group_id'] === null || in_array($amount['age_group_id'], $ageGroupIds, true)));
+    }
+
+    /**
+     * @param  list<array{id: int|null, name: string, charge_item_id: int, single_supplement_amount: string}>  $parts
+     * @return list<int> The part ids, in the order given.
+     */
+    private function saveParts(RatePlan $ratePlan, array $parts, bool &$changed): array
+    {
+        $existing = $ratePlan->parts()->get()->keyBy('id');
+        $ids = [];
+
+        foreach ($parts as $position => $part) {
+            // A page saved twice still has no id for the part it added: the part keeps its row, so bookings stay linked to it.
+            $row = $part['id'] === null
+                ? $existing->first(fn (RatePlanPart $own): bool => $own->name === $part['name'] && ! in_array($own->id, [...array_column($parts, 'id'), ...$ids], true)) ?? $ratePlan->parts()->make()
+                : $existing->get($part['id']);
+            $row->fill([
+                'name' => $part['name'],
+                'charge_item_id' => $part['charge_item_id'],
+                'single_supplement_amount' => number_format((float) $part['single_supplement_amount'], 2, '.', ''),
+                'position' => $position,
+            ]);
+            $changed = $changed || $row->isDirty();
+            $row->save();
+            $ids[] = $row->id;
+        }
+
+        $changed = $ratePlan->parts()->whereNotIn('id', $ids)->delete() > 0 || $changed;
+
+        return $ids;
+    }
+
+    /**
+     * Make the row's part amounts match the given ones. An amount of 0.00 is not stored for the row's own price, and is
+     * for a child: it means the child's price has none of the part.
+     *
+     * @param  list<array{part: int, age_group_id: int|null, amount: string}>  $amounts
+     * @param  list<int>  $partIds
+     */
+    private function savePartAmounts(PackagePrice $row, array $amounts, array $partIds): bool
+    {
+        $wanted = [];
+
+        foreach ($amounts as $amount) {
+            if ($amount['age_group_id'] !== null || (float) $amount['amount'] > 0) {
+                $wanted[$partIds[$amount['part']].':'.$amount['age_group_id']] = number_format((float) $amount['amount'], 2, '.', '');
+            }
+        }
+
+        $current = $row->partAmounts()->get()->mapWithKeys(fn (PackagePricePartAmount $amount): array => [$amount->rate_plan_part_id.':'.$amount->property_age_group_id => $amount->amount])->all();
+        ksort($wanted);
+        ksort($current);
+
+        if ($wanted === $current) {
+            return false;
+        }
+
+        $row->partAmounts()->delete();
+        $row->partAmounts()->createMany(array_map(function (string $key, string $amount): array {
+            [$partId, $groupId] = explode(':', $key);
+
+            return ['rate_plan_part_id' => (int) $partId, 'property_age_group_id' => $groupId === '' ? null : (int) $groupId, 'amount' => $amount];
+        }, array_keys($wanted), $wanted));
+
+        return true;
     }
 
     /**

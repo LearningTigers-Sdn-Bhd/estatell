@@ -99,7 +99,7 @@ class UnitPartyChangePreview
         foreach ($package['amounts'] ?? [] as $nightId => $amount) {
             $night = $nights->firstWhere('id', $nightId);
             $price = Money::of($amount, $unit->property->settings->currency->getCurrencyCode());
-            $prices[$night->date->toDateString()] = NightPrice::of($night->date, $price, $price->multipliedBy(0), $price->multipliedBy(0));
+            $prices[$night->date->toDateString()] = NightPrice::of($night->date, $price, $price->multipliedBy(0), $price->multipliedBy(0))->withParts($package['parts'][$nightId] ?? []);
         }
 
         // A package's nights beyond the package (Extend) are on another plan: they are quoted on it, run by run.

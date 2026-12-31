@@ -7,6 +7,7 @@ use App\Enums\ChargingUnit;
 use App\Enums\StayType;
 use App\Enums\SystemTransactionCode;
 use App\Enums\UnitStatus;
+use App\Models\BookedPricePart;
 use App\Models\Reservation;
 use App\Models\ReservationUnit;
 use App\Models\TransactionCode;
@@ -17,6 +18,7 @@ use App\Services\ExtraBeds\ExtraBedAvailability;
 use App\Services\ExtraBeds\ExtraBedParty;
 use App\Services\Folio\NightChargeQuote;
 use App\Services\Folio\ScheduledFolioRows;
+use App\Services\Rates\Pricing\NightPricePart;
 use App\Services\Rates\RateQuoteRequest;
 use App\Services\Rates\RateQuoteService;
 use App\Services\Reservations\UnitNationality;
@@ -150,6 +152,7 @@ class PendingNightQuote
             'discount_amount' => (string) $price->discountAmount->getAmount(),
         ]);
         $night->setRelation('ratePlan', $ratePlan);
+        $night->setRelation('priceParts', collect($price->parts)->map(fn (NightPricePart $part): BookedPricePart => $part->toBooked()));
         $unit->loadMissing('discount');
         $nationality = $this->unitNationality->for($unit);
         $nightQuote = $this->nightChargeQuote->quote($property, $this->unknownNationalityTaxes->known($this->nightChargeQuote->propertyTaxes($property), $nationality), $unit, $night, false, $roomCode, $nationality);

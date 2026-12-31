@@ -114,6 +114,7 @@ class CreatePackageBooking
         }
 
         $totals = [];
+        $packageParts = [];
         $quoted = null;
 
         if ($plan !== null) {
@@ -125,11 +126,12 @@ class CreatePackageBooking
             }
 
             $quoted = Money::sum(...$quote['totals']);
+            $packageParts = $quote['parts'];
             $totals = $data->overrideTotal === null ? $quote['totals'] : $this->shareOverride($data->overrideTotal, $quote['totals']);
         }
 
         try {
-            return DB::transaction(function () use ($actor, $property, $plan, $data, $sellerIndex, $leadIndex, $totals, $quoted): PackageBookingResult {
+            return DB::transaction(function () use ($actor, $property, $plan, $data, $sellerIndex, $leadIndex, $totals, $packageParts, $quoted): PackageBookingResult {
                 $groupId = (string) Str::uuid();
                 $order = array_values(array_unique(array_merge([$leadIndex], $sellerIndex === null ? [] : [$sellerIndex], array_keys($data->legs))));
                 $booked = [];
@@ -156,7 +158,7 @@ class CreatePackageBooking
                     if ($index === $sellerIndex) {
                         $reason = $data->overrideTotal === null ? __('Package price') : trim((string) $data->overrideReason);
                         $reservation = $this->book($actor, $property, $legProperty, $source, $leg, $guests, $index, $data,
-                            fn (int $line): array => [$plan->id, $totals[$line], $reason], $this->tripNote($lead, $property, $data->notes), true);
+                            fn (int $line): array => [$plan->id, $totals[$line], $reason], $this->tripNote($lead, $property, $data->notes), true, $packageParts);
                         $seller = $reservation;
                         $sellerLodge = $legProperty;
                     } elseif ($leg->isPaidStay()) {
@@ -289,10 +291,11 @@ class CreatePackageBooking
      *
      * @param  list<NewBookingGuestData>  $guests
      * @param  callable(int): array{0: int, 1: Money|null, 2: string|null}  $price
+     * @param  list<array{of: string, parts: array<int, string>}|null>  $packageParts  The price parts of each line of the package's own stay.
      *
      * @throws PackageRefused
      */
-    private function book(User $actor, Property $tripLodge, Property $legProperty, BookingSource $source, PackageLegInputData $leg, array $guests, int $legIndex, PackageBookingData $data, callable $price, ?string $notes, bool $packageLeg): Reservation
+    private function book(User $actor, Property $tripLodge, Property $legProperty, BookingSource $source, PackageLegInputData $leg, array $guests, int $legIndex, PackageBookingData $data, callable $price, ?string $notes, bool $packageLeg, array $packageParts = []): Reservation
     {
         $units = [];
 
@@ -314,6 +317,7 @@ class CreatePackageBooking
                     overrideTotal: $share === null ? null : (string) $share->getAmount(),
                     overrideReason: $reason,
                     packageLeg: $packageLeg,
+                    packageParts: $packageParts[$index] ?? null,
                 );
             }
         }

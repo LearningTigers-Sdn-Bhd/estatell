@@ -3,6 +3,7 @@
 namespace App\Actions\Reservations;
 
 use App\Actions\Folio\SyncRoutingRules;
+use App\Actions\Packages\SaveNightPriceParts;
 use App\Actions\Transportation\SetTransportLeg;
 use App\Actions\Transportation\SetTransportLegs;
 use App\Data\Reservations\NewUnitData;
@@ -19,9 +20,11 @@ use App\Enums\UnitStatus;
 use App\Events\ReservationChanged;
 use App\Models\Discount;
 use App\Models\RatePlan;
+use App\Models\RatePlanPart;
 use App\Models\Reservation;
 use App\Models\ReservationUnit;
 use App\Models\RoomType;
+use App\Models\UnitNight;
 use App\Models\User;
 use App\Services\Availability\AvailabilityService;
 use App\Services\Availability\NightAvailability;
@@ -29,8 +32,10 @@ use App\Services\NightAudit\CurrentBusinessDate;
 use App\Services\Property\PropertyToday;
 use App\Services\Rates\CompanyRateAccess;
 use App\Services\Rates\Pricing\NightPrice;
+use App\Services\Rates\Pricing\PackagePriceParts;
 use App\Services\Rates\Pricing\PackagePricing;
 use App\Services\Rates\Pricing\QuoteRefused;
+use App\Services\Rates\Pricing\StayPricePart;
 use App\Services\Rates\PricingBasisLock;
 use App\Services\Rates\QuoteParty;
 use App\Services\Rates\RateQuote;
@@ -40,6 +45,7 @@ use App\Services\Rates\RestrictionCheck;
 use Brick\Math\RoundingMode;
 use Brick\Money\Money;
 use Carbon\CarbonInterface;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 class AddUnit
@@ -59,6 +65,8 @@ class AddUnit
         private SetTransportLeg $setLeg,
         private CompanyRateAccess $companyRateAccess,
         private PricingBasisLock $pricingBasisLock,
+        private PackagePriceParts $packagePriceParts,
+        private SaveNightPriceParts $saveNightPriceParts,
     ) {}
 
     /**
@@ -261,7 +269,7 @@ class AddUnit
 
         event(ReservationChanged::forUnit($unit));
 
-        $unit->nights()->createMany($unpricedChannelStay
+        $nights = $unit->nights()->createMany($unpricedChannelStay
             ? array_map(
                 fn (string $date, int $index): array => [
                     'date' => $date,
@@ -290,6 +298,8 @@ class AddUnit
                 $quote->nights,
                 array_keys($quote->nights),
             ));
+
+        $this->savePriceParts($ratePlan, $nights, $quote, $data, $overrides);
 
         $unit->childAges()->createMany(array_map(fn (int $age): array => ['age' => $age], $data->childAges));
 
@@ -324,6 +334,32 @@ class AddUnit
         $routing = ($this->syncRoutingRules)($reservation);
 
         return ReservationResult::created($reservation, $routing->unitsWithPostedRoomLines, $routing->unitAdvances, $unit);
+    }
+
+    /**
+     * Keep a package's price parts on the booked nights: the ones each night was quoted with, or a package leg's share of
+     * the parts of the whole package. See docs/09-packages/06-price-parts.md#bookings.
+     *
+     * @param  Collection<int, UnitNight>  $nights
+     * @param  list<Money>|null  $overrides
+     */
+    private function savePriceParts(RatePlan $ratePlan, Collection $nights, RateQuote $quote, NewUnitData $data, ?array $overrides): void
+    {
+        $split = array_map(fn (NightPrice $night): array => $night->parts, $quote->nights);
+
+        if ($data->packageParts !== null && $overrides !== null && $overrides !== []) {
+            $currency = $overrides[0]->getCurrency();
+            $amounts = $data->packageParts['parts'];
+            $parts = $ratePlan->parts()->whereIn('id', array_keys($amounts))->get()
+                ->map(fn (RatePlanPart $part): StayPricePart => new StayPricePart($part, Money::of($amounts[$part->id], $currency)))->all();
+            $split = $this->packagePriceParts->split($overrides, array_values($parts), Money::of($data->packageParts['of'], $currency), $ratePlan->inclusions, $data->adults + count($data->childAges));
+        }
+
+        foreach ($nights->values() as $index => $night) {
+            if (($split[$index] ?? []) !== []) {
+                ($this->saveNightPriceParts)($night, $split[$index]);
+            }
+        }
     }
 
     private function isRoomOnlyDiscountOf(Reservation $reservation, int $discountId): bool

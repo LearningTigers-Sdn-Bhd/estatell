@@ -92,7 +92,7 @@ class ScheduledFolioRows
         $this->propertyTaxes = null;
         $units = $reservation->units()
             ->whereIn('status', array_map(fn (UnitStatus $status): string => $status->value, UnitStatus::holdingInventory()))
-            ->with(['discount', 'taxWaivers', 'nights' => fn ($nights) => $nights->orderBy('date'), 'nights.ratePlan.inclusions.chargeItem.transactionCode', 'addOns' => fn ($addOns) => $addOns->whereNull('folio_line_id'), 'addOns.chargeItem.transactionCode', 'addOns.ageGroup', 'addOns.legLinks.unitTransportLeg'])
+            ->with(['discount', 'taxWaivers', 'nights' => fn ($nights) => $nights->orderBy('date'), 'nights.ratePlan.inclusions.chargeItem.transactionCode', 'nights.priceParts.chargeItem.transactionCode', 'addOns' => fn ($addOns) => $addOns->whereNull('folio_line_id'), 'addOns.chargeItem.transactionCode', 'addOns.ageGroup', 'addOns.legLinks.unitTransportLeg'])
             ->orderBy('id')
             ->get();
         $dayUseUnits = $units->filter(fn (ReservationUnit $unit): bool => $unit->stay_type === StayType::DayUse)->load('dayUse', 'ratePlan.inclusions.chargeItem.transactionCode');
@@ -252,6 +252,21 @@ class ScheduledFolioRows
                 'taxesLeftOut' => $charge['taxesLeftOut'],
                 'quantity' => $charge['quantity'],
             ];
+
+            foreach ($charge['parts'] as $part) {
+                $blocks[] = [
+                    'target' => $booking->folio_id,
+                    'unit' => 0,
+                    'date' => $date,
+                    'code' => $part['code'],
+                    'rows' => [
+                        $this->row($part['key'], $date, $part['description'], 0, null, $part['tax']->netAmount ?? $part['amount'], [FolioRowTag::Scheduled]),
+                        ...$this->taxRows($part['key'], $date, null, $part['tax']),
+                    ],
+                    'taxesLeftOut' => $part['taxesLeftOut'],
+                    'quantity' => 1,
+                ];
+            }
         }
 
         return $blocks;

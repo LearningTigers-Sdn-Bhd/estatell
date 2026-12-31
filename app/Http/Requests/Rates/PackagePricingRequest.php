@@ -2,10 +2,13 @@
 
 namespace App\Http\Requests\Rates;
 
+use App\Enums\AgeBandPricing;
 use App\Enums\PackageUnit;
 use App\Enums\Weekday;
 use App\Models\RatePlan;
 use App\Services\Packages\PackagePriceOverlap;
+use Brick\Math\BigDecimal;
+use Brick\Math\RoundingMode;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -45,6 +48,16 @@ class PackagePricingRequest extends FormRequest
             'prices.*.child_amounts.*.property_age_group_id' => ['required', 'integer', Rule::exists('property_age_groups', 'id')->where('property_id', $ratePlan->property_id)],
             'prices.*.child_amounts.*.amount' => ['nullable', 'decimal:0,2', 'numeric', 'min:0', 'max:9999999999.99'],
             'package_unit' => ['nullable', Rule::enum(PackageUnit::class)],
+            'parts' => ['sometimes', 'array', 'max:10'],
+            'parts.*.id' => ['nullable', 'integer', 'distinct'],
+            'parts.*.name' => ['required', 'string', 'max:100'],
+            'parts.*.charge_item_id' => ['required', 'integer', Rule::exists('charge_items', 'id')->where('property_id', $ratePlan->property_id)],
+            'parts.*.single_supplement_amount' => ['nullable', 'decimal:0,2', 'numeric', 'min:0', 'max:9999999999.99'],
+            'prices.*.part_amounts' => ['nullable', 'array', 'max:100'],
+            'prices.*.part_amounts.*.part' => ['required', 'integer', 'min:0'],
+            'prices.*.part_amounts.*.property_age_group_id' => ['nullable', 'integer', Rule::exists('property_age_groups', 'id')->where('property_id', $ratePlan->property_id)],
+            'prices.*.part_amounts.*.amount' => ['nullable', 'decimal:0,2', 'numeric', 'min:0', 'max:9999999999.99'],
+            'split_policy_fees' => ['sometimes', 'boolean'],
             'room_type_ids' => ['sometimes', 'array'],
             'room_type_ids.*' => ['integer'],
             'weekdays' => ['required', 'array', 'min:1'],
@@ -77,6 +90,10 @@ class PackagePricingRequest extends FormRequest
             'prices.*.max_pax' => __('most guests'),
             'prices.*.min_guests' => __('fewest in room'),
             'prices.*.child_amounts.*.amount' => __('child price'),
+            'prices.*.part_amounts.*.amount' => __('part of the price'),
+            'parts.*.name' => __('part name'),
+            'parts.*.charge_item_id' => __('charge item'),
+            'parts.*.single_supplement_amount' => __('part of the single supplement'),
         ];
     }
 
@@ -99,6 +116,10 @@ class PackagePricingRequest extends FormRequest
                     }
                 }
 
+                foreach ($this->partsAbovePrice() as $key => $message) {
+                    $validator->errors()->add($key, $message);
+                }
+
                 $overlap = app(PackagePriceOverlap::class)->firstOverlap($this->prices());
 
                 if ($overlap !== null) {
@@ -111,7 +132,7 @@ class PackagePricingRequest extends FormRequest
     /**
      * A child amount left empty is not stored, so the plan's child price applies to that age group.
      *
-     * @return list<array{id: int|null, room_type_id: int|null, arrival_from: string, arrival_to: string, min_pax: int|null, max_pax: int|null, min_guests: int|null, amount: string, child_amounts: array<int, string>}>
+     * @return list<array{id: int|null, room_type_id: int|null, arrival_from: string, arrival_to: string, min_pax: int|null, max_pax: int|null, min_guests: int|null, amount: string, child_amounts: array<int, string>, part_amounts: list<array{part: int, age_group_id: int|null, amount: string}>}>
      */
     public function prices(): array
     {
@@ -126,9 +147,89 @@ class PackagePricingRequest extends FormRequest
                 'min_guests' => isset($price['min_guests']) ? (int) $price['min_guests'] : null,
                 'amount' => (string) $price['amount'],
                 'child_amounts' => $this->childAmounts($price['child_amounts'] ?? []),
+                'part_amounts' => $this->partAmounts($price['part_amounts'] ?? []),
             ],
             array_values($this->validated('prices')),
         );
+    }
+
+    /**
+     * The price parts in the order of the page, or null when it did not send them.
+     *
+     * @return list<array{id: int|null, name: string, charge_item_id: int, single_supplement_amount: string}>|null
+     */
+    public function parts(): ?array
+    {
+        $parts = $this->validated('parts');
+
+        return $parts === null ? null : array_map(fn (array $part): array => [
+            'id' => isset($part['id']) ? (int) $part['id'] : null,
+            'name' => trim($part['name']),
+            'charge_item_id' => (int) $part['charge_item_id'],
+            'single_supplement_amount' => (string) ($part['single_supplement_amount'] ?? '0'),
+        ], array_values($parts));
+    }
+
+    public function splitPolicyFees(): ?bool
+    {
+        return $this->has('split_policy_fees') ? $this->boolean('split_policy_fees') : null;
+    }
+
+    /**
+     * The errors of the prices whose parts add up to more than they have: a row's price, a child's price (the row's, or
+     * the plan's when none is typed) and the flat single supplement.
+     *
+     * @return array<string, string>
+     */
+    private function partsAbovePrice(): array
+    {
+        /** @var RatePlan $ratePlan */
+        $ratePlan = $this->route('ratePlan');
+        $parts = $this->parts() ?? [];
+        $childPrices = $parts === [] ? collect() : $ratePlan->childPrices()->get()->keyBy('property_age_group_id');
+        $message = __('The parts add up to more than the price.');
+        $errors = [];
+
+        foreach ($this->prices() as $index => $price) {
+            foreach (collect($price['part_amounts'])->groupBy(fn (array $amount): string => (string) $amount['age_group_id']) as $group => $amounts) {
+                $childPrice = $group === '' ? null : $childPrices->get((int) $group);
+                $limit = match (true) {
+                    $group === '' => $price['amount'],
+                    isset($price['child_amounts'][(int) $group]) => $price['child_amounts'][(int) $group],
+                    $childPrice?->pricing === AgeBandPricing::Percent => BigDecimal::of($price['amount'])->multipliedBy((string) $childPrice->value)->dividedBy(100, 2, RoundingMode::HalfUp),
+                    default => $childPrice->value ?? '0',
+                };
+
+                if (BigDecimal::sum(...$amounts->pluck('amount')->all())->isGreaterThan($limit)) {
+                    $errors["prices.{$index}.".($group === '' ? 'parts' : "child_parts.{$group}")] = $message;
+                }
+            }
+        }
+
+        $supplements = array_column($parts, 'single_supplement_amount');
+
+        if ($supplements !== [] && $ratePlan->single_supplement_percent === null && BigDecimal::sum(...$supplements)->isGreaterThan($ratePlan->single_supplement)) {
+            $errors['parts.0.single_supplement_amount'] = __('The parts add up to more than the single supplement.');
+        }
+
+        return $errors;
+    }
+
+    /**
+     * The typed amounts of the parts in one row; an empty amount is left out.
+     *
+     * @param  array<int, array{part: int|string, property_age_group_id?: int|string|null, amount?: string|int|float|null}>  $amounts
+     * @return list<array{part: int, age_group_id: int|null, amount: string}>
+     */
+    private function partAmounts(array $amounts): array
+    {
+        $typed = array_filter($amounts, fn (array $amount): bool => isset($amount['amount']) && $amount['amount'] !== '');
+
+        return array_values(array_map(fn (array $amount): array => [
+            'part' => (int) $amount['part'],
+            'age_group_id' => isset($amount['property_age_group_id']) ? (int) $amount['property_age_group_id'] : null,
+            'amount' => (string) $amount['amount'],
+        ], $typed));
     }
 
     /**

@@ -5958,12 +5958,29 @@ maxPax: number | null,
 minGuests: number | null,
 amount: string,
 childAmounts: Record<number, string>,
+partAmounts: App.Data.Rates.PackagePricePartAmountData[],
+};
+export type PackagePricePartAmountData = {
+partId: number,
+ageGroupId: number | null,
+amount: string,
 };
 export type PackagePriceRoomTypeData = {
 id: number,
 name: string,
 sellUnit: App.Enums.SellUnit,
 sellUnitLabel: string,
+};
+export type PricePartChargeItemData = {
+id: number,
+name: string,
+active: boolean,
+taxes: string,
+};
+export type PricePartsPreviewData = {
+own: string,
+tax: string,
+total: string,
 };
 export type RateBulkPlanData = {
 id: number,
@@ -6199,6 +6216,12 @@ packageUnits: {
 value: string,
 label: string,
 }[],
+};
+export type RatePlanPartData = {
+id: number,
+name: string,
+chargeItemId: number,
+singleSupplementAmount: string,
 };
 export type RatePlanRoomTypeChoiceData = {
 id: number,
@@ -7796,6 +7819,10 @@ declinedAutoAddOns: number[],
 legs: App.Data.Transportation.TransportLegData[],
 wholeRoomId: number | null,
 packageLeg: boolean,
+packageParts: {
+of: string,
+parts: string[],
+} | null,
 };
 export type NightPriceChangePreviewData = {
 nights: App.Data.Reservations.NightPriceNightData[],
@@ -9280,6 +9307,7 @@ export type OwnerSetupMethod = 'email_link' | 'initial_password';
 export type OwnerStatementRowStatus = 'not_issued' | 'issued' | 'out_of_date' | 'in_progress';
 export type OwnerStatementStatus = 'issued' | 'superseded';
 export type PackageDropOutPricing = 'keep_price' | 'reprice';
+export type PackagePriceSource = 'row_price' | 'child' | 'single_supplement' | 'bed_supplement' | 'extra_guest';
 export type PackageStayRole = 'seller' | 'partner' | 'stay';
 export type PackageUnit = 'per_guest' | 'per_room';
 export type PageOrientation = 'portrait' | 'landscape';

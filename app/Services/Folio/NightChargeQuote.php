@@ -14,6 +14,7 @@ use App\Services\Catalogues\BedTaxRates;
 use App\Services\Catalogues\TaxCalculationResult;
 use App\Services\Catalogues\TaxCalculator;
 use App\Services\Catalogues\TaxWaivers;
+use App\Services\Packages\BookedPriceSplit;
 use App\Services\Packages\InclusionAllocator;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
@@ -23,11 +24,12 @@ use Illuminate\Support\Collection;
 /**
  * Works out the lines of one unit night, for `PostRoomCharges` to post and for the folio page to show as Scheduled
  * rows, so the two never differ. It reads and writes nothing. The gross is the night's parts, or the override.
- * `InclusionAllocator` splits it into the room and the inclusions of the night's rate plan. The stay discount and the
+ * `InclusionAllocator` splits it into the room and the inclusions of the night's rate plan, and `BookedPriceSplit` takes a
+ * package's price parts from the room, each on its own item with its own taxes. The stay discount and the
  * booking-time discount apply to the room only, and an overridden night has none. Tax is calculated on each charge
  * after its discounts. A tax waived for the unit (`TaxWaivers`) is left out. The booker's nationality drives
  * foreign-guest taxes, as `PostCharge` does. The night needs
- * `ratePlan.inclusions.chargeItem.transactionCode` loaded and the unit needs `discount`. See
+ * `ratePlan.inclusions.chargeItem.transactionCode` and `priceParts.chargeItem.transactionCode` loaded and the unit needs `discount`. See
  * docs/13-folio/02-posting-charges.md.
  */
 class NightChargeQuote
@@ -37,6 +39,7 @@ class NightChargeQuote
         private InclusionAllocator $inclusionAllocator,
         private TaxWaivers $taxWaivers,
         private BedTaxRates $bedTaxRates,
+        private BookedPriceSplit $bookedPriceSplit,
     ) {}
 
     /**
@@ -76,6 +79,7 @@ class NightChargeQuote
             $inclusionLines = $split->lines;
         }
 
+        ['own' => $room, 'parts' => $partLines] = $this->bookedPriceSplit->of($room, $night->priceParts);
         $stayDiscount = $overridden ? Money::zero($currency) : Money::of($night->discount_amount, $currency);
         $net = $room->minus($stayDiscount);
 
@@ -106,6 +110,12 @@ class NightChargeQuote
             $code = $inclusion->chargeItem->transactionCode;
             $lineTax = $this->tax($property, $propertyTaxes, $code, $line->amount, $nationality);
             $charges[] = new QuotedCharge($key.':incl:'.$inclusion->id, $code, $inclusion->chargeItem->name, $line->amount, $lineTax->isCalculated() ? $lineTax->netAmount : $line->amount, [], $lineTax, $roomCode);
+        }
+
+        foreach ($partLines as ['part' => $part, 'amount' => $amount]) {
+            $code = $part->chargeItem->transactionCode;
+            $lineTax = $this->tax($property, $propertyTaxes, $code, $amount, $nationality);
+            $charges[] = new QuotedCharge($key.':part:'.($part->id ?? $part->rate_plan_part_id), $code, $part->name, $amount, $lineTax->isCalculated() ? $lineTax->netAmount : $amount, [], $lineTax, $roomCode);
         }
 
         return NightQuote::calculated($charges);

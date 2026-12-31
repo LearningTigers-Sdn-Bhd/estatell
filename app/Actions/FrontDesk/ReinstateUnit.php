@@ -3,6 +3,7 @@
 namespace App\Actions\FrontDesk;
 
 use App\Actions\ExtraBeds\ShiftExtraBedsWithStay;
+use App\Actions\Packages\SaveNightPriceParts;
 use App\Actions\Reservations\SyncReservationStatus;
 use App\Enums\StayType;
 use App\Enums\UnitStatus;
@@ -32,6 +33,7 @@ class ReinstateUnit
         private SyncReservationStatus $syncReservationStatus,
         private ShiftExtraBedsWithStay $shiftExtraBedsWithStay,
         private ExtraBedParty $extraBedParty,
+        private SaveNightPriceParts $saveNightPriceParts,
     ) {}
 
     /**
@@ -126,6 +128,10 @@ class ReinstateUnit
                     'discount_amount' => (string) $price->discountAmount->getAmount(),
                     'amount' => $night->override_amount ?? (string) $price->net()->getAmount(),
                 ])->save();
+
+                if ($price->parts !== []) {
+                    ($this->saveNightPriceParts)($night, $price->parts);
+                }
             }
 
             $previousStatus = $locked->status;

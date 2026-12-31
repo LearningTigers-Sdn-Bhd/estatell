@@ -1,17 +1,24 @@
 <?php
 
 use App\Actions\Facilities\BookTour;
+use App\Actions\Facilities\CancelFacilityBooking;
 use App\Actions\Facilities\FacilityBookingResult;
 use App\Actions\Facilities\PostFacilityBooking;
 use App\Enums\CompanyAccess;
 use App\Enums\FolioType;
+use App\Enums\TransactionKind;
 use App\Models\BusinessDate;
+use App\Models\ChargeItem;
 use App\Models\Company;
 use App\Models\FacilityBooking;
 use App\Models\Folio;
 use App\Models\FolioLine;
+use App\Models\RatePlanPart;
 use App\Models\Reservation;
 use App\Models\ReservationUnit;
+use App\Models\Tax;
+use App\Services\Folio\ScheduledFolioRows;
+use Brick\Math\BigDecimal;
 use Spatie\Activitylog\Models\Activity;
 
 require_once __DIR__.'/../Support/TourSetup.php';
@@ -149,4 +156,58 @@ test('a staying guest books a tour on their reservation, charged to the folio pi
             ->where('facilityBookings.0.tourName', 'TK07 Kinabatangan River Day Trip')
             ->where('facilityBookings.0.amount', '796.00')
             ->where('facilityBookings.0.canEdit', false));
+});
+
+/**
+ * The tour of `tourSetup()` with 8% SST on the boat's item and 100.00 of each adult's price (50.00 of a child's) on
+ * an item with no tax.
+ *
+ * @return array<string, mixed>
+ */
+function tourWithParts(): array
+{
+    $setup = tourSetup();
+    Tax::factory()->for($setup['property'])->create(['rate' => '8.00', 'is_inclusive' => false])->applicableTransactionCodes()->attach($setup['boat']->chargeItem->transaction_code_id);
+    $part = RatePlanPart::factory()->for($setup['plan'])->create(['charge_item_id' => ChargeItem::factory()->for($setup['property'])->create()->id, 'name' => 'Park fees']);
+
+    foreach ($setup['plan']->packagePrices()->with('childAmounts')->get() as $row) {
+        $row->partAmounts()->create(['rate_plan_part_id' => $part->id, 'amount' => '100.00']);
+        $row->partAmounts()->create(['rate_plan_part_id' => $part->id, 'property_age_group_id' => $row->childAmounts->sole()->property_age_group_id, 'amount' => '50.00']);
+    }
+
+    return $setup;
+}
+
+/** @return array<string, string> The folio's lines net of reversals, by description. */
+function tourLines(): array
+{
+    return FolioLine::query()->orderBy('id')->get()->groupBy(fn (FolioLine $line): string => $line->transactionCode->kind === TransactionKind::Tax ? 'tax' : explode(' · ', $line->description)[0])
+        ->map(fn ($lines): string => (string) BigDecimal::sum('0.00', ...$lines->pluck('amount')))->all();
+}
+
+test('a tour with price parts is taxed only on the hotel part, once, and Scheduled shows the same', function () {
+    $setup = tourWithParts();
+    app(BookTour::class)->forEvent($setup['owner'], $setup['event'], tourInput($setup));
+    $booking = FacilityBooking::query()->sole();
+    $scheduled = collect(app(ScheduledFolioRows::class)->forFacilityBookings($setup['property'], [$booking->folio_id]))->flatMap(fn (array $block): array => array_column($block['rows'], 'amount'))->all();
+    BusinessDate::query()->where('property_id', $setup['property']->id)->update(['date' => '2026-10-20']);
+
+    app(PostFacilityBooking::class)($setup['owner'], $booking);
+    app(PostFacilityBooking::class)($setup['owner'], $booking);
+
+    // 963.00: 2 adults 200.00 and a child 50.00 of park fees; the boat 713.00 at 8%.
+    expect(tourLines())->toBe(['TK07 Kinabatangan River Day Trip' => '713.00', 'tax' => '57.04', 'Park fees' => '250.00'])
+        ->and($scheduled)->toBe(['713.00', '57.04', '250.00']);
+});
+
+test('a changed tour price keeps the proportion, and cancelling reverses every part', function () {
+    $setup = tourWithParts();
+    app(BookTour::class)->forEvent($setup['owner'], $setup['event'], tourInput($setup, ['childAges' => [], 'overrideTotal' => '398.00', 'overrideReason' => 'Half price']));
+    $booking = FacilityBooking::query()->sole();
+    app(PostFacilityBooking::class)($setup['owner'], $booking);
+
+    expect(tourLines())->toBe(['TK07 Kinabatangan River Day Trip' => '298.00', 'tax' => '23.84', 'Park fees' => '100.00']);
+
+    expect(app(CancelFacilityBooking::class)($setup['owner'], $booking)->isRefused())->toBeFalse()
+        ->and((string) BigDecimal::sum('0.00', ...FolioLine::query()->pluck('amount')))->toBe('0.00');
 });

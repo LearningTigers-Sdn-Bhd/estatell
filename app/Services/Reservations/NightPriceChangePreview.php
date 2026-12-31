@@ -62,7 +62,7 @@ class NightPriceChangePreview
         }
 
         $ids = array_values(array_unique($nightIds));
-        $nights = $ids === [] ? new EloquentCollection : $unit->nights()->whereIn('id', $ids)->with('ratePlan.inclusions.chargeItem.transactionCode')->orderBy('date')->get();
+        $nights = $ids === [] ? new EloquentCollection : $unit->nights()->whereIn('id', $ids)->with(['ratePlan.inclusions.chargeItem.transactionCode', 'priceParts.chargeItem.transactionCode'])->orderBy('date')->get();
 
         if ($nights->isEmpty() || $nights->count() !== count($ids)) {
             return NightPricePlan::refused(NightPriceResult::REFUSAL_NIGHTS_INVALID);

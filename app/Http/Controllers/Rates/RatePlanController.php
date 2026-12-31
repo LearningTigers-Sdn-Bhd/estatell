@@ -26,6 +26,7 @@ use App\Data\Property\WeekendNightsOptionData;
 use App\Data\Rates\NewRatePlanRoomTypeData;
 use App\Data\Rates\PackagePriceData;
 use App\Data\Rates\PackagePriceRoomTypeData;
+use App\Data\Rates\PricePartChargeItemData;
 use App\Data\Rates\RatePlanChildPriceData;
 use App\Data\Rates\RatePlanData;
 use App\Data\Rates\RatePlanDerivationData;
@@ -34,6 +35,7 @@ use App\Data\Rates\RatePlanInclusionChargeItemData;
 use App\Data\Rates\RatePlanInclusionData;
 use App\Data\Rates\RatePlanInclusionMealPeriodData;
 use App\Data\Rates\RatePlanParentDiscountsData;
+use App\Data\Rates\RatePlanPartData;
 use App\Data\Rates\RatePlanPricingTypeData;
 use App\Data\Rates\RatePlanRoomTypeChoiceData;
 use App\Data\Rates\RatePlanStayDiscountData;
@@ -62,6 +64,7 @@ use App\Http\Requests\Rates\ArchiveRatePlanRequest;
 use App\Http\Requests\Rates\CreateDerivedRatePlanRequest;
 use App\Http\Requests\Rates\CreateRatePlanRequest;
 use App\Http\Requests\Rates\PackagePricingRequest;
+use App\Http\Requests\Rates\PricePartsPreviewRequest;
 use App\Http\Requests\Rates\RateCalendarRequest;
 use App\Http\Requests\Rates\RatePlanChildPricesRequest;
 use App\Http\Requests\Rates\RatePlanDerivationRequest;
@@ -81,10 +84,12 @@ use App\Models\Property;
 use App\Models\RatePlan;
 use App\Models\RatePlanChildPrice;
 use App\Models\RatePlanInclusion;
+use App\Models\RatePlanPart;
 use App\Models\RatePlanStayDiscount;
 use App\Models\RoomType;
 use App\Services\CityLedger\CompanyOptions;
 use App\Services\Packages\PackageKeptPrices;
+use App\Services\Packages\PricePartsPreview;
 use App\Services\Property\PropertyToday;
 use App\Services\Rates\DerivedRatePlans;
 use App\Services\Rates\DerivedRatePreview;
@@ -270,7 +275,9 @@ class RatePlanController extends Controller
     private function editPackagePricing(Property $property, RatePlan $ratePlan, DerivedRatePlans $derivedRatePlans, PackageKeptPrices $keptPrices): Response
     {
         $stored = $ratePlan->arrivalWeekdays()->get()->map(fn ($row): string => $row->weekday->value)->all();
-        $prices = $ratePlan->packagePrices()->with('childAmounts')->orderBy('arrival_from')->orderByRaw('min_pax NULLS FIRST')->get();
+        $prices = $ratePlan->packagePrices()->with(['childAmounts', 'partAmounts'])->orderBy('arrival_from')->orderByRaw('min_pax NULLS FIRST')->get();
+        $parts = $ratePlan->parts()->get();
+        $taxes = $property->taxes()->where('enabled', true)->with('applicableTransactionCodes:id')->get();
 
         return Inertia::render('settings/rate-plans/package-pricing', [
             'ratePlan' => RatePlanData::fromModel($ratePlan->load('roomTypes')),
@@ -279,6 +286,12 @@ class RatePlanController extends Controller
                 ->map(fn (RoomType $roomType): PackagePriceRoomTypeData => PackagePriceRoomTypeData::fromModel($roomType)),
             'prices' => $prices->whereInStrict('room_type_id', $keptPrices->shownRoomTypeIds($ratePlan))->values()
                 ->map(fn (PackagePrice $price): PackagePriceData => PackagePriceData::fromModel($price)),
+            'parts' => $parts->map(fn (RatePlanPart $part): RatePlanPartData => RatePlanPartData::fromModel($part)),
+            'splitPolicyFees' => $ratePlan->split_policy_fees,
+            'chargeItems' => $property->chargeItems()
+                ->where(fn ($query) => $query->where('active', true)->orWhereIn('id', $parts->pluck('charge_item_id')))
+                ->ordered()->get()
+                ->map(fn (ChargeItem $item): PricePartChargeItemData => PricePartChargeItemData::fromModel($item, $taxes)),
             'hasOwnPrices' => $prices->isNotEmpty(),
             'ageGroups' => $ratePlan->package_unit === PackageUnit::PerGuest
                 ? $property->ageGroups()->orderBy('min_age')->get()->map(PropertyAgeGroupData::fromModel(...))
@@ -472,11 +485,21 @@ class RatePlanController extends Controller
 
     public function updatePackagePricing(PackagePricingRequest $request, Property $property, RatePlan $ratePlan, SavePackagePricing $savePackagePricing): RedirectResponse
     {
-        Inertia::flash('toast', $savePackagePricing($request->user(), $ratePlan, $request->prices(), $request->weekdays(), $request->shownRoomTypeIds(), $request->enum('package_unit', PackageUnit::class))
+        Inertia::flash('toast', $savePackagePricing($request->user(), $ratePlan, $request->prices(), $request->weekdays(), $request->shownRoomTypeIds(), $request->enum('package_unit', PackageUnit::class), $request->parts(), $request->splitPolicyFees())
             ? ['type' => 'success', 'message' => __('Package pricing saved.')]
             : ['type' => 'error', 'message' => __('The rate plan or room types changed. Reload the page and try again.')]);
 
         return to_route('settings.rate-plans.pricing.edit', ['property' => $property, 'ratePlan' => $ratePlan]);
+    }
+
+    /**
+     * The split and tax of the unsaved prices of the Pricing tab. Nothing is saved.
+     */
+    public function previewPriceParts(PricePartsPreviewRequest $request, Property $property, RatePlan $ratePlan, PricePartsPreview $preview): JsonResponse
+    {
+        abort_if($ratePlan->pricing_basis !== PricingBasis::Package, 404);
+
+        return response()->json(['rows' => $preview->rows($property, $ratePlan, $request->rows())]);
     }
 
     public function updateDiscounts(RatePlanStayDiscountsRequest $request, Property $property, RatePlan $ratePlan, SaveRatePlanStayDiscounts $saveRatePlanStayDiscounts): RedirectResponse

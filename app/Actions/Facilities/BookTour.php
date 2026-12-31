@@ -10,6 +10,9 @@ use App\Models\Reservation;
 use App\Models\User;
 use App\Services\Packages\PackagePriceQuote;
 use App\Services\Rates\CompanyRateAccess;
+use App\Services\Rates\Pricing\NightPricePart;
+use App\Services\Rates\Pricing\StayPricePart;
+use Brick\Money\Money;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
@@ -62,9 +65,10 @@ class BookTour
             return FacilityBookingResult::refused(FacilityBookingResult::REFUSAL_TOUR_NOT_FOR_COMPANY, $plan->name);
         }
 
-        $quote = $this->priceQuote->dayTour($plan, CarbonImmutable::parse($data->tourDate), $data->adults, $data->childAges);
+        $price = $this->priceQuote->dayTourPrice($plan, CarbonImmutable::parse($data->tourDate), $data->adults, $data->childAges);
+        $quote = $price['quote'] ?? null;
 
-        if ($quote === null || $quote->total === null) {
+        if ($price === null || $quote->total === null) {
             return FacilityBookingResult::refused(FacilityBookingResult::REFUSAL_TOUR_PRICE_MISSING, $plan->name);
         }
 
@@ -89,10 +93,16 @@ class BookTour
             tourChildAges: $data->childAges,
         );
 
-        return DB::transaction(function () use ($actor, $owner, $input, $data, $quote, $reason): FacilityBookingResult {
+        return DB::transaction(function () use ($actor, $owner, $input, $data, $quote, $price, $reason): FacilityBookingResult {
             $result = $owner instanceof Event
                 ? $this->bookFacility->forEvent($actor, $owner, $input)
                 : $this->bookFacility->forReservation($actor, $owner, $input);
+
+            // The parts keep the sheet's proportions, so a changed price splits the same way.
+            $result->booking?->priceParts()->createMany(array_map(
+                fn (StayPricePart $part): array => (new NightPricePart($part->part, $part->amount, Money::of($quote->total, $part->amount->getCurrency())))->toColumns(),
+                $price['parts'],
+            ));
 
             if (! $result->isRefused() && $data->overrideTotal !== null) {
                 activity()
