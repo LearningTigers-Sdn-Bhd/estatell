@@ -2,8 +2,6 @@
 
 namespace App\Http\Requests\Facilities;
 
-use App\Http\Requests\Guests\GuestProfileRules;
-use App\Models\Property;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Support\Arr;
 
@@ -15,17 +13,14 @@ use Illuminate\Support\Arr;
  */
 class WalkInBookingRequest extends FacilityBookingRequest
 {
+    use ReadsWalkInGuest;
+
     /**
      * @return array<string, ValidationRule|array<mixed>|string>
      */
     public function rules(): array
     {
-        return [
-            ...Arr::except(parent::rules(), ['event_id', 'reservation_id', 'charge_to']),
-            'guest' => ['required', 'array'],
-            'guest.full_name' => ['required', 'string', 'max:150'],
-            'guest.phone' => GuestProfileRules::for($this->phoneRegion())['phone'],
-        ];
+        return [...Arr::except(parent::rules(), ['event_id', 'reservation_id', 'charge_to']), ...$this->guestRules()];
     }
 
     /**
@@ -33,29 +28,6 @@ class WalkInBookingRequest extends FacilityBookingRequest
      */
     public function messages(): array
     {
-        return [
-            ...parent::messages(),
-            'guest.full_name.required' => __('Enter the guest\'s name.'),
-        ];
-    }
-
-    /**
-     * The walk-in's name and phone, the phone in E.164, as `BookWalkIn` takes them.
-     *
-     * @return array<string, mixed>
-     */
-    public function guestProfile(): array
-    {
-        /** @var array<string, mixed> $guest */
-        $guest = $this->validated('guest');
-
-        return GuestProfileRules::attributes(Arr::only($guest, ['full_name', 'phone']), $this->phoneRegion());
-    }
-
-    private function phoneRegion(): string
-    {
-        $property = $this->route('property');
-
-        return $property instanceof Property ? ($property->country_code ?? 'MY') : 'MY';
+        return [...parent::messages(), ...$this->guestMessages()];
     }
 }

@@ -49,6 +49,21 @@ A day package is a package plan, so it keeps everything packages have: pax tiers
 
 `BookTour` (`forEvent`, `forReservation`) refuses, writing nothing: not an active day package (`tour_not_found`), no facility (`tour_facility_missing`), an agent package the payer may not use (`tour_not_for_company`), no price for the date or party (`tour_price_missing`), a changed price with no reason (`tour_reason_required`), and every refusal of `BookFacility` (`facility_full`, a closed folio, a reservation not live). It books a facility booking on the package's facility: `quantity` = every guest (places), `unit_amount` = the tour's price, the day package, the adults and each child's age. A changed price is logged (`facility_bookings.tour_price_changed`, with the sheet price and the reason).
 
+### Book a tour for a walk-in
+
+> **Server side built** 2026-12-31. The Activity Calendar and the Timeline do not offer it yet.
+
+A guest who is not staying books a tour in one save, as a [walk-in activity](../33-facilities/04-facility-bookings.md#walk-in) does. `POST tours/walk-in` (`tours.walk-in`, `TourController::storeWalkIn`, `WalkInTourRequest`) → `BookWalkInTour`: a **Confirmed** non-room reservation named after the guest on the tour date, its folio, and the tour through `BookTour::forEvent()`. A refusal rolls everything back, the reservation number included.
+
+| Who pays                          | Payer of the reservation and folio | Guest profile | Phone                                      |
+| --------------------------------- | ---------------------------------- | ------------- | ------------------------------------------ |
+| The guest (no `company_id`)       | The new guest                      | Made          | On the guest                               |
+| A company or agent (`company_id`) | The company                        | Not made      | In the reservation's Notes: "Guest phone:" |
+
+- A reservation has one payer (`events_payer_check`), so an agent's walk-in keeps the guest's name only as the reservation's name.
+- With an agent, agent-only tours and their prices work, as `CompanyRateAccess::deskAllows()` checks the payer.
+- It needs `facilities.book`, `events.manage` and `guests.manage`. `company_id` also needs `company.view` and an Active company of the property.
+
 ## Posting and lists
 
 A tour is a facility booking, so posting, Post now, the night audit, cancelling and the run sheet are those of [facility bookings](../33-facilities/04-facility-bookings.md). It is charged once: `FacilityBookingCharge` uses quantity 1 and the description "{tour} · {from}–{to} · 2 adults, 1 child", on the facility's transaction code, with its taxes. The booking rows show the tour name with "Tour · {facility}", the tour's price, and no Edit (cancel and book again).
