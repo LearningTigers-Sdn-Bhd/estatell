@@ -2,6 +2,7 @@
 
 namespace App\Data\StayView;
 
+use App\Enums\PricingBasis;
 use App\Enums\RateDerivation;
 use Spatie\LaravelData\Data;
 
@@ -22,6 +23,7 @@ class RatePriceRowData extends Data
         public string $roomTypeName,
         public int $ratePlanId,
         public string $ratePlanName,
+        public PricingBasis $pricingBasis,
         public bool $derived,
         public ?int $followsId,
         public ?string $followsName,

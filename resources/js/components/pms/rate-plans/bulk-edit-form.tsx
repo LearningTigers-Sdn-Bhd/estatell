@@ -304,7 +304,7 @@ export function BulkEditForm({
     const save = (onSaved?: () => void) => {
         form.transform((data) => ({
             ...data,
-            plans: toBulkPayload(grids),
+            plans: toBulkPayload(grids, plans),
             restrictions: restrictionsToPayload(choices),
         }));
         form.put(bulkSave.url(), {

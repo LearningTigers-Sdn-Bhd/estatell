@@ -6117,6 +6117,19 @@ export type RatePlanParentOptionData = {
 id: number,
 name: string,
 };
+export type RatePlanPricingTypeData = {
+label: string,
+lockedReason: string | null,
+options: {
+value: string,
+label: string,
+refusal: string | null,
+}[],
+packageUnits: {
+value: string,
+label: string,
+}[],
+};
 export type RatePlanRoomTypeChoiceData = {
 id: number,
 name: string,
@@ -8561,6 +8574,7 @@ roomTypeId: number,
 roomTypeName: string,
 ratePlanId: number,
 ratePlanName: string,
+pricingBasis: App.Enums.PricingBasis,
 derived: boolean,
 followsId: number | null,
 followsName: string | null,

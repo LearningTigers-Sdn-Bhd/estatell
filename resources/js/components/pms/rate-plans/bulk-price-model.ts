@@ -231,13 +231,15 @@ export function hasPairValues(grids: PairGrid[]): boolean {
 
 /**
  * The request part: each plan with its room types and weekday prices. A plan with no price of its own sends its room
- * types with no prices, so only the restrictions apply to them.
+ * types with no prices, so only the restrictions apply to them. The server refuses a price typed for another pricing type.
  */
-export function toBulkPayload(grids: PairGrid[]) {
+export function toBulkPayload(grids: PairGrid[], plans: Plan[]) {
     const planIds = [...new Set(grids.map((grid) => grid.ratePlanId))];
 
     return planIds.map((ratePlanId) => ({
         rate_plan_id: ratePlanId,
+        pricing_basis: plans.find((plan) => plan.id === ratePlanId)
+            ?.pricingBasis,
         room_types: toPayload(
             grids.filter((grid) => grid.ratePlanId === ratePlanId),
         ),

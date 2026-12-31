@@ -13,6 +13,7 @@ use App\Data\Rates\RatePlanData;
 use App\Data\Rates\RatePlanSavedPricesData;
 use App\Data\Rates\RatePricingRoomTypeData;
 use App\Enums\PermissionEnum;
+use App\Enums\PricingBasis;
 use App\Enums\WeekendNights;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Rates\RateBulkRequest;
@@ -98,7 +99,7 @@ class RateCalendarController extends Controller
     {
         $from = $request->string('from')->toString();
         $to = $request->string('to')->toString();
-        $written = $saveRates($request->user(), $ratePlan, $from, $to, $request->roomTypes(), $request->toRestrictionsData());
+        $written = $saveRates($request->user(), $ratePlan, $from, $to, $request->roomTypes(), $request->toRestrictionsData(), $request->enum('pricing_basis', PricingBasis::class));
 
         if ($written === false) {
             Inertia::flash('toast', ['type' => 'error', 'message' => __('The rate plan or room types changed. Reload the page and try again.')]);

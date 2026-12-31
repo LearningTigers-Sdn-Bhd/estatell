@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Rates;
 
+use App\Enums\PackageUnit;
 use App\Enums\Weekday;
 use App\Models\RatePlan;
 use App\Services\Packages\PackagePriceOverlap;
@@ -43,6 +44,7 @@ class PackagePricingRequest extends FormRequest
             'prices.*.child_amounts' => ['nullable', 'array', 'max:10'],
             'prices.*.child_amounts.*.property_age_group_id' => ['required', 'integer', Rule::exists('property_age_groups', 'id')->where('property_id', $ratePlan->property_id)],
             'prices.*.child_amounts.*.amount' => ['nullable', 'decimal:0,2', 'numeric', 'min:0', 'max:9999999999.99'],
+            'package_unit' => ['nullable', Rule::enum(PackageUnit::class)],
             'room_type_ids' => ['sometimes', 'array'],
             'room_type_ids.*' => ['integer'],
             'weekdays' => ['required', 'array', 'min:1'],

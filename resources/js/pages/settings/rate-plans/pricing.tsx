@@ -70,6 +70,7 @@ export default function RatePlanPricing({
                                     roomTypes={roomTypes}
                                 />
                                 <PricingForm
+                                    key={ratePlan.pricingBasis}
                                     ratePlan={ratePlan}
                                     roomTypes={roomTypes}
                                     currency={currency}

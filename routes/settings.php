@@ -527,6 +527,7 @@ Route::prefix('settings')->name('settings.')->group(function () {
         Route::put('order', [RatePlanController::class, 'reorder'])->name('reorder');
         Route::get('{ratePlan}', [RatePlanController::class, 'edit'])->name('edit');
         Route::put('{ratePlan}', [RatePlanController::class, 'update'])->name('update');
+        Route::put('{ratePlan}/pricing-type', [RatePlanController::class, 'updatePricingType'])->name('pricing-type.update');
         Route::get('{ratePlan}/room-types', [RatePlanController::class, 'editRoomTypes'])->name('room-types.edit');
         Route::put('{ratePlan}/room-types', [RatePlanController::class, 'updateRoomTypes'])->name('room-types.update');
         Route::get('{ratePlan}/child-prices', [RatePlanController::class, 'editChildPrices'])->name('child-prices.edit');

@@ -5,7 +5,6 @@ use App\Actions\Rates\ChangeRatePlanBasis;
 use App\Actions\Rates\CreateDerivedRatePlan;
 use App\Actions\Rates\ReconcileRoomTypeRatePlans;
 use App\Enums\PricingBasis;
-use App\Enums\PropertyStatus;
 use App\Enums\PropertyType;
 use App\Enums\RateDerivation;
 use App\Enums\StepState;
@@ -154,7 +153,7 @@ test('the save is refused until room types are done', function () {
         ->assertSessionHasErrors('onboarding');
 });
 
-test('changing the basis is refused after go-live, with followers, and for the same basis does nothing', function () {
+test('changing the basis is refused with followers, and for the same basis does nothing', function () {
     $plan = ($this->plans)()->sole();
     $change = app(ChangeRatePlanBasis::class);
 
@@ -164,11 +163,6 @@ test('changing the basis is refused after go-live, with followers, and for the s
 
     expect($change($this->owner, $plan, PricingBasis::PerGuest))->toBeFalse()
         ->and($plan->refresh()->pricing_basis)->toBe(PricingBasis::PerRoom);
-
-    $this->property->update(['status' => PropertyStatus::Live]);
-    $loneParent = RatePlan::factory()->for($this->property)->create(['name' => 'Other']);
-
-    expect($change($this->owner, $loneParent, PricingBasis::PerGuest))->toBeFalse();
 });
 
 test('the check is not started, in progress, then done once every room type has 30 days', function () {

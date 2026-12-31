@@ -132,6 +132,10 @@ function RangeForm({
     const [processing, setProcessing] = useState(false);
     const [errors, setErrors] = useState<string[]>([]);
     const plans = plansFor(from);
+    // Kept from the start: the page can reload its plans while the sheet is open.
+    const [shownBases] = useState(() =>
+        Object.fromEntries(plans.map((plan) => [plan.id, plan.pricingBasis])),
+    );
     const picked = planIds
         .map((id) => plans.find((plan) => plan.id === id))
         .filter((plan): plan is RangePlan => plan !== undefined);
@@ -140,6 +144,7 @@ function RangeForm({
         planIds,
         plans,
         prices,
+        shownBases,
         restrictions,
         back,
     });

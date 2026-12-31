@@ -199,6 +199,7 @@ export function PackagePricingForm({
     const save = (onSaved?: () => void) => {
         form.transform((data) => ({
             ...data,
+            package_unit: ratePlan.packageUnit,
             room_type_ids: roomTypes.map((roomType) => roomType.id),
             prices: data.prices.map((row) => ({
                 ...row,

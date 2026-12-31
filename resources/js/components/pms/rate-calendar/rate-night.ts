@@ -32,7 +32,11 @@ export function editingFromNight(
         roomType,
         plan,
         cell: plan.cells.find((cell) => cell.date === target.date),
-        target: { ...target, isoWeekday: isoWeekdayOf(target.date) },
+        target: {
+            ...target,
+            pricingBasis: plan.pricingBasis,
+            isoWeekday: isoWeekdayOf(target.date),
+        },
         staged: undefined,
     };
 }

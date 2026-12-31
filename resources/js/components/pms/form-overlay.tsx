@@ -220,7 +220,7 @@ export function FormOverlay(props: Props) {
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent
                 className={cn(
-                    'max-w-full max-md:top-auto max-md:bottom-0 max-md:translate-y-0 max-md:rounded-b-none sm:max-w-none',
+                    'max-w-full max-md:top-auto max-md:bottom-0 max-md:max-h-dvh max-md:translate-y-0 max-md:overflow-y-auto max-md:rounded-b-none sm:max-w-none',
                     DIALOG_SIZE[props.size ?? 'md'],
                 )}
             >
