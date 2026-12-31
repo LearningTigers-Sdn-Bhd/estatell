@@ -27,6 +27,7 @@ use App\Services\Facilities\FacilityTimeline;
 use App\Services\Housekeeping\HousekeepingDate;
 use App\Services\NightAudit\CurrentBusinessDate;
 use App\Services\Packages\TourOptions;
+use App\Services\Packages\TripLodges;
 use App\Services\Property\PropertyToday;
 use App\Services\StayView\StayFolioPeek;
 use App\Services\StayView\StayViewQuery;
@@ -43,7 +44,7 @@ class StayViewController extends Controller
      * options are bounded lists the page filters in the browser. Only a change of window asks the server again. With
      * the Facilities feature on, the facility rows and their day cells come too; otherwise `facilities` is null.
      */
-    public function timeline(StayViewTimelineRequest $request, Property $property, PropertyToday $propertyToday, StayViewQuery $query, FacilityTimeline $facilities, ChannelAriWindow $channelAriWindow, TourOptions $tours): Response
+    public function timeline(StayViewTimelineRequest $request, Property $property, PropertyToday $propertyToday, StayViewQuery $query, FacilityTimeline $facilities, ChannelAriWindow $channelAriWindow, TourOptions $tours, TripLodges $tripLodges): Response
     {
         [$from, $to] = $request->window($propertyToday->date($property));
         $window = $query->window($property, $from, $to);
@@ -73,6 +74,7 @@ class StayViewController extends Controller
             // The facilities with a day tour: the Book flow offers Day tour when it can book one of them.
             'tourFacilityIds' => $hasFacilities && $request->user()->can(PermissionEnum::FacilitiesBook->value) ? $tours->facilityIds($property) : [],
             'canManageReservations' => $request->user()->can(PermissionEnum::ReservationsManage->value),
+            'offersTrips' => $tripLodges->offersTrips($property),
             'canOverrideRestrictions' => $request->user()->can(PermissionEnum::RatesOverrideRestrictions->value),
             'canWaiveFees' => $request->user()->can(PermissionEnum::FrontDeskWaiveFees->value),
             'canBlockRooms' => $request->user()->can(PermissionEnum::RoomsBlock->value),
