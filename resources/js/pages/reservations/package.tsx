@@ -1006,7 +1006,10 @@ export default function PackageBooking({
                                                     id="package-company"
                                                     value={data.company_id}
                                                     onValueChange={(value) => {
+                                                        // A trip with no package keeps its stays.
                                                         const stillOpen =
+                                                            data.rate_plan_id ===
+                                                                '' ||
                                                             packages.some(
                                                                 (option) =>
                                                                     String(
