@@ -33,12 +33,14 @@ import {
     hasChangedPrice,
     packageTripRows,
     nightsBetween,
+    packageStart,
+    paidStay,
     sortByArrival,
-    stayPlans,
     stayRoomTypes,
     stayRow,
     tripDates,
     withChainedDates,
+    withStayPlan,
 } from '@/components/pms/reservations/package-booking';
 import type { PackageLegRow } from '@/components/pms/reservations/package-booking';
 import { StayRow } from '@/components/pms/reservations/trip-stay-row';
@@ -47,7 +49,6 @@ import {
     useStayQuotes,
 } from '@/components/pms/reservations/use-trip-stays';
 import {
-    addDays,
     planOpenToCompany,
     resizeAges,
 } from '@/components/pms/reservations/booking-lines';
@@ -458,12 +459,8 @@ export default function PackageBooking({
     const packageOption = packages.find(
         (option) => String(option.id) === data.rate_plan_id,
     );
-    // A package's stays keep their order among the rows; paid stays sit between them.
-    const packageRoomTypes = (position: number) =>
-        packageOption?.legs[
-            data.legs.slice(0, position).filter((leg) => leg.kind !== 'stay')
-                .length
-        ]?.roomTypes ?? [];
+    const packageLeg = (leg: PackageLegRow) =>
+        packageOption?.legs[leg.package_leg ?? -1];
     const roomLodges: RoomLodge[] = data.legs.flatMap((leg, position) =>
         leg.property_id
             ? [
@@ -473,7 +470,7 @@ export default function PackageBooking({
                       options:
                           leg.kind === 'stay'
                               ? stayRoomTypes(lodgeOf(leg), leg.rate_plan_id)
-                              : packageRoomTypes(position),
+                              : (packageLeg(leg)?.roomTypes ?? []),
                   },
               ]
             : [],
@@ -501,22 +498,27 @@ export default function PackageBooking({
         rooms: [],
     });
     const [answer, setAnswer] = useState<QuoteAnswer | null>(null);
+    const packageFirstDay = packageStart(data.legs, dates);
     const quoteKey = JSON.stringify([
         data.rate_plan_id,
         packageOption?.lodgeCode,
-        data.start_date,
+        packageFirstDay,
         seller?.room_type_id,
         roomsBody(data.rooms, sellerIndex),
     ]);
 
     useEffect(() => {
-        if (!seller?.room_type_id || data.rate_plan_id === '') {
+        if (
+            !seller?.room_type_id ||
+            data.rate_plan_id === '' ||
+            packageFirstDay === ''
+        ) {
             return;
         }
 
         http.transform(() => ({
             rate_plan_id: data.rate_plan_id,
-            start_date: data.start_date,
+            start_date: packageFirstDay,
             room_type_id: seller.room_type_id,
             rooms: roomsBody(data.rooms, sellerIndex),
         }));
@@ -553,34 +555,47 @@ export default function PackageBooking({
             ),
         );
 
-    /** A paid stay's lodge or plan changed: keep its room type and nights valid for the new plan. */
+    /** A paid stay's lodge changed: keep its plan, room type and nights valid for the new lodge. */
     const setStay = (position: number, values: Partial<PackageLegRow>) => {
-        const leg = { ...data.legs[position], ...values };
-        const lodge = lodgeOf(leg);
-        const plans = stayPlans(lodge);
-        const plan =
-            plans.find((item) => String(item.id) === leg.rate_plan_id) ??
-            plans[0];
-        const roomTypes = stayRoomTypes(lodge, plan ? String(plan.id) : '');
-        const nights = plan?.fixedNights ?? null;
-        const arrival = dates[position].arrival;
+        const row = data.legs[position];
 
-        setLeg(position, {
-            ...values,
-            name: lodge?.name ?? leg.name,
-            rate_plan_id: plan ? String(plan.id) : '',
-            room_type_id: roomTypes.some(
-                (roomType) => roomType.value === leg.room_type_id,
-            )
-                ? leg.room_type_id
-                : (roomTypes[0]?.value ?? ''),
-            ...(nights !== null
-                ? {
-                      nights: String(nights),
-                      departure: arrival ? addDays(arrival, nights) : '',
-                  }
-                : {}),
-        });
+        setLeg(
+            position,
+            paidStay(
+                row,
+                values,
+                lodges.find(
+                    (lodge) =>
+                        String(lodge.id) ===
+                        (values.property_id ?? row.property_id),
+                ),
+                data.company_id,
+                dates[position].arrival,
+            ),
+        );
+    };
+
+    const setPlan = (position: number, planId: string) => {
+        const next = withStayPlan(
+            data.legs,
+            position,
+            planId,
+            packageOption,
+            lodges,
+            data.company_id,
+            dates,
+        );
+
+        form.setData((current) => ({
+            ...current,
+            legs: next.rows,
+            ...(next.endsPackage ? { rate_plan_id: '' } : {}),
+        }));
+
+        if (next.endsPackage) {
+            setChoices({});
+            setChangePrice(false);
+        }
     };
 
     const addStay = () => {
@@ -1064,7 +1079,7 @@ export default function PackageBooking({
                                 description={
                                     customDates
                                         ? 'Each stay has its own dates. Sold-out nights are struck through. A gap between stays is allowed; overlapping stays are not.'
-                                        : 'Each stay starts the day the one before it ends. Partner lodges of a package book at 0.00; a third-party hotel is an itinerary row only.'
+                                        : 'Each stay starts the day the one before it ends. Each stay can take its own rate plan: a partner lodge of a package is 0.00 while it is included in the package. A third-party hotel is an itinerary row only.'
                                 }
                             >
                                 <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1124,9 +1139,19 @@ export default function PackageBooking({
                                                     today={today}
                                                     lodges={lodges}
                                                     companyId={data.company_id}
-                                                    packageRoomTypes={packageRoomTypes(
-                                                        position,
-                                                    )}
+                                                    packageRoomTypes={
+                                                        packageLeg(leg)
+                                                            ?.roomTypes ?? []
+                                                    }
+                                                    packageName={
+                                                        packageOption &&
+                                                        String(
+                                                            packageLeg(leg)
+                                                                ?.propertyId,
+                                                        ) === leg.property_id
+                                                            ? packageOption.name
+                                                            : null
+                                                    }
                                                     error={
                                                         allErrors[
                                                             `legs.${position}`
@@ -1149,7 +1174,8 @@ export default function PackageBooking({
                                                     roomsNeeded={roomsNeeded}
                                                     availability={availability}
                                                     canRemove={
-                                                        leg.kind === 'stay' &&
+                                                        (leg.kind === 'stay' ||
+                                                            !packageOption) &&
                                                         data.legs.length > 1
                                                     }
                                                     onChange={(values) =>
@@ -1159,6 +1185,12 @@ export default function PackageBooking({
                                                         setStay(
                                                             position,
                                                             values,
+                                                        )
+                                                    }
+                                                    onPlan={(planId) =>
+                                                        setPlan(
+                                                            position,
+                                                            planId,
                                                         )
                                                     }
                                                     onDates={(

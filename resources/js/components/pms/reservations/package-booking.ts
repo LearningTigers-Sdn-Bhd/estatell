@@ -1,4 +1,4 @@
-import { addDays, nightsBetween } from './booking-lines';
+import { addDays, nightsBetween, planOpenToCompany } from './booking-lines';
 
 type PackageOption = App.Data.Packages.PackageBookingOptionData;
 type Lodge = App.Data.Packages.TripLodgeOptionData;
@@ -16,6 +16,8 @@ export type PackageLegRow = {
     property_id: string;
     name: string;
     is_seller: boolean;
+    /** The position in the package's itinerary this row came from; unset for a stay staff added. */
+    package_leg?: number;
     /** A paid stay's rate plan id as text; "" for the package's own stays. */
     rate_plan_id: string;
     nights: string;
@@ -40,7 +42,7 @@ export function legRows(
     option: Pick<PackageOption, 'legs'>,
     start: string,
 ): PackageLegRow[] {
-    const rows = option.legs.map((leg): PackageLegRow => ({
+    const rows = option.legs.map((leg, index): PackageLegRow => ({
         kind: leg.isSeller
             ? 'seller'
             : leg.propertyId === null
@@ -49,6 +51,7 @@ export function legRows(
         property_id: leg.propertyId === null ? '' : String(leg.propertyId),
         name: leg.name,
         is_seller: leg.isSeller,
+        package_leg: index,
         rate_plan_id: '',
         nights: String(leg.defaultNights),
         arrival: '',
@@ -209,4 +212,125 @@ export function packageTripRows(
     }
 
     return withChainedDates([stayRow(thisLodge, start), ...rows], start);
+}
+
+/** The rate plan value of a stay that keeps the package's price (its own stay) or 0.00 (a partner lodge). */
+export const PACKAGE_PLAN = 'package';
+
+/**
+ * A row as a paid stay on its lodge's own plan: `values` over the row, with a plan, a room type and fixed nights that
+ * go together. A plan the lodge does not have falls back to the first one open to the company.
+ */
+export function paidStay(
+    row: PackageLegRow,
+    values: Partial<PackageLegRow>,
+    lodge: Lodge | undefined,
+    companyId: string,
+    arrival: string,
+): PackageLegRow {
+    const leg = { ...row, ...values };
+    const plans = stayPlans(lodge).filter((plan) =>
+        planOpenToCompany(plan, companyId),
+    );
+    const plan =
+        plans.find((item) => String(item.id) === leg.rate_plan_id) ?? plans[0];
+    const planId = plan ? String(plan.id) : '';
+    const roomTypes = stayRoomTypes(lodge, planId);
+    const nights = plan?.fixedNights ?? null;
+
+    return {
+        ...leg,
+        kind: 'stay',
+        is_seller: false,
+        name: lodge?.name ?? leg.name,
+        rate_plan_id: planId,
+        room_type_id: roomTypes.some(
+            (roomType) => roomType.value === leg.room_type_id,
+        )
+            ? leg.room_type_id
+            : (roomTypes[0]?.value ?? ''),
+        ...(nights !== null
+            ? {
+                  nights: String(nights),
+                  departure: arrival ? addDays(arrival, nights) : '',
+              }
+            : {}),
+    };
+}
+
+/**
+ * The rows after staff pick a rate plan on one of the package's stays. A partner lodge can take a plan of its own, next
+ * to the package, and go back to 0.00. The package's own stay holds the package price, so a plan of its own there ends
+ * the package: every partner lodge then becomes a paid stay too. `endsPackage` says so.
+ */
+export function withStayPlan(
+    rows: PackageLegRow[],
+    position: number,
+    planId: string,
+    option: Pick<PackageOption, 'legs'> | undefined,
+    lodges: Lodge[],
+    companyId: string,
+    dates: { arrival: string }[],
+): { rows: PackageLegRow[]; endsPackage: boolean } {
+    const lodgeOf = (row: PackageLegRow) =>
+        lodges.find((lodge) => String(lodge.id) === row.property_id);
+    const paid = (row: PackageLegRow, index: number, plan: string) =>
+        paidStay(
+            row,
+            { rate_plan_id: plan },
+            lodgeOf(row),
+            companyId,
+            dates[index]?.arrival ?? '',
+        );
+    const picked = rows[position];
+
+    if (planId === PACKAGE_PLAN) {
+        const leg = option?.legs[picked.package_leg ?? -1];
+
+        if (picked.kind !== 'stay' || !leg) {
+            return { rows, endsPackage: false };
+        }
+
+        const back: PackageLegRow = {
+            ...picked,
+            kind: 'partner',
+            rate_plan_id: '',
+            override_total: '',
+            override_reason: '',
+            room_type_id: leg.roomTypes.some(
+                (roomType) => roomType.value === picked.room_type_id,
+            )
+                ? picked.room_type_id
+                : (leg.roomTypes[0]?.value ?? ''),
+        };
+
+        return {
+            rows: rows.map((row, index) => (index === position ? back : row)),
+            endsPackage: false,
+        };
+    }
+
+    const endsPackage = picked.kind === 'seller';
+
+    return {
+        rows: rows.map((row, index) => {
+            const next =
+                index === position
+                    ? paid(row, index, planId)
+                    : endsPackage && row.kind === 'partner'
+                      ? paid(row, index, '')
+                      : row;
+
+            return endsPackage ? { ...next, package_leg: undefined } : next;
+        }),
+        endsPackage,
+    };
+}
+
+/** The first day of the package: its price is read from its first stay, not from a paid stay before it. */
+export function packageStart(
+    rows: Pick<PackageLegRow, 'kind'>[],
+    dates: { arrival: string }[],
+): string {
+    return dates[rows.findIndex((row) => row.kind !== 'stay')]?.arrival ?? '';
 }
