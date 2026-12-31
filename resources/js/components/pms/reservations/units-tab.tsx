@@ -698,17 +698,15 @@ export function UnitsTab({
                                                 Charged
                                             </span>
                                         )}
-                                        <span className="block text-xs whitespace-normal text-muted-foreground @2xl:hidden">
-                                            {[
-                                                night.isCharged
-                                                    ? 'Charged'
-                                                    : null,
-                                                night.assigned ?? 'Unassigned',
-                                                night.ratePlan,
-                                            ]
-                                                .filter(Boolean)
-                                                .join(' · ')}
-                                        </span>
+                                        <div className="flex flex-col text-xs whitespace-normal text-muted-foreground @2xl:hidden">
+                                            {night.isCharged && (
+                                                <span>Charged</span>
+                                            )}
+                                            <span>
+                                                {night.assigned ?? 'Unassigned'}
+                                            </span>
+                                            <span>{night.ratePlan}</span>
+                                        </div>
                                     </TableCell>
                                     <TableCell className="hidden @2xl:table-cell">
                                         {night.assigned ?? (
