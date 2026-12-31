@@ -10,6 +10,8 @@ use Illuminate\Foundation\Http\FormRequest;
  */
 class TourQuoteRequest extends FormRequest
 {
+    use TourPartyMessages;
+
     /**
      * The `can:facilities.book` route middleware authorizes this request.
      */
@@ -30,5 +32,13 @@ class TourQuoteRequest extends FormRequest
             'child_ages' => ['nullable', 'array', 'max:30'],
             'child_ages.*' => ['integer', 'between:0,17'],
         ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return $this->partyMessages();
     }
 }

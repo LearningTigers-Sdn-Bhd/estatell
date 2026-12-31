@@ -476,6 +476,8 @@ export function TimelineBookFacility({
                                 type: 'event',
                                 id: chosenEvent.id,
                                 defaultDate: cell.date,
+                                startsOn: chosenEvent.startsOn,
+                                endsOn: chosenEvent.endsOn,
                                 chargeTo,
                             },
                             bookingFor,

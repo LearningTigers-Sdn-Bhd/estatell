@@ -110,6 +110,27 @@ test('the Book tour Sheet quotes the tour and books it on the event', function (
         ->assertSessionHasErrors(['adults' => 'TK07 Kinabatangan River Day Trip has no price for this date or party.']);
 });
 
+test('a tour outside the dates of its event is refused on the date', function () {
+    $setup = tourSetup();
+
+    $this->actingAs($setup['owner'])
+        ->post(route('tours.store', $setup['property']->code), ['event_id' => $setup['event']->id, 'rate_plan_id' => $setup['plan']->id, 'tour_date' => '2026-10-25', 'starts_at' => '16:00', 'ends_at' => '19:00', 'adults' => 2])
+        ->assertSessionHasErrors('booking_date');
+
+    expect($setup['event']->facilityBookings()->count())->toBe(0);
+});
+
+test('the quote names the field it refuses', function (array $input, string $field, string $message) {
+    $setup = tourSetup();
+
+    $this->actingAs($setup['owner'])
+        ->postJson(route('tours.quote', $setup['property']->code), ['rate_plan_id' => $setup['plan']->id, 'tour_date' => '2026-10-20', 'adults' => 2, 'child_ages' => [], ...$input])
+        ->assertJsonValidationErrors([$field => $message]);
+})->with([
+    'child too old' => [['child_ages' => [8, 18]], 'child_ages.1', 'Enter an age from 0 to 17.'],
+    'no adult' => [['adults' => 0], 'adults', 'Enter 1 to 99 adults.'],
+]);
+
 test('a staying guest books a tour on their reservation, charged to the folio picked, and the Activities tab offers it', function () {
     $setup = tourSetup();
     $reservation = Reservation::factory()->create(['property_id' => $setup['property']->id]);

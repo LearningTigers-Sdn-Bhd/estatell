@@ -15,6 +15,8 @@ use Illuminate\Validation\Rule;
  */
 class TourRequest extends FormRequest
 {
+    use TourPartyMessages;
+
     /**
      * The `can:facilities.book` route middleware authorizes this request.
      */
@@ -54,6 +56,7 @@ class TourRequest extends FormRequest
     public function messages(): array
     {
         return [
+            ...$this->partyMessages(),
             'rate_plan_id.required' => __('Choose a tour.'),
             'starts_at.required' => __('Choose a session.'),
             'charge_to.required' => __('Choose the folio to charge.'),

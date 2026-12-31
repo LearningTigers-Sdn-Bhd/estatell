@@ -1,5 +1,5 @@
 import { useForm, useHttp } from '@inertiajs/react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { DatePicker } from '@/components/pms/date-picker';
 import { EnumSelect } from '@/components/pms/enum-select';
 import { FormOverlay } from '@/components/pms/form-overlay';
@@ -46,7 +46,15 @@ export type TourOwner =
           defaultDate: string;
           chargeTo: string;
       }
-    | { type: 'event'; id: number; defaultDate: string; chargeTo: string }
+    | {
+          type: 'event';
+          id: number;
+          defaultDate: string;
+          /** The tour takes a date of the event only. */
+          startsOn: string;
+          endsOn: string;
+          chargeTo: string;
+      }
     | {
           type: 'reservation';
           id: number;
@@ -65,6 +73,13 @@ type Props = {
     /** The card that names the owner, with **Change**, which goes back to the Book flow's For step. */
     bookingFor?: BookingFor;
     onChangeOwner?: () => void;
+};
+
+/** The answer for one tour, date and party (`key`): its price, or the errors of the fields the server refused. */
+type Quoted = {
+    key: string;
+    quote: Quote | null;
+    errors: Record<string, string | undefined>;
 };
 
 type FormData = {
@@ -139,15 +154,9 @@ function BookTourForm({
         notes: '',
     });
     const { data } = form;
-    const errors = form.errors as Record<string, string | undefined>;
     const tour = tours.find((one) => String(one.id) === data.rate_plan_id);
     const agesMissing = data.child_ages.some((age) => !/^\d+$/.test(age));
     const ages = agesMissing ? [] : data.child_ages.map(Number);
-    const childError =
-        errors.child_ages ??
-        Object.entries(errors).find(([field]) =>
-            field.startsWith('child_ages.'),
-        )?.[1];
     const http = useHttp<
         {
             rate_plan_id: string;
@@ -157,21 +166,37 @@ function BookTourForm({
         },
         Quote
     >({ rate_plan_id: '', tour_date: '', adults: '', child_ages: [] });
-    const [quote, setQuote] = useState<Quote | null>(null);
+    const [quoted, setQuoted] = useState<Quoted | null>(null);
     const quoteKey = JSON.stringify([
         data.rate_plan_id,
         data.tour_date,
         data.adults,
         data.child_ages,
     ]);
+    const quotable =
+        data.rate_plan_id !== '' &&
+        data.tour_date !== '' &&
+        data.adults !== '' &&
+        !agesMissing;
+    // An answer for an earlier tour, date or party is never shown.
+    const answer = quotable && quoted?.key === quoteKey ? quoted : null;
+    const quote = answer?.quote ?? null;
+    const quoting = quotable && answer === null;
+    const quoteRefused =
+        answer !== null && Object.keys(answer.errors).length > 0;
+    const errors: Record<string, string | undefined> = {
+        ...form.errors,
+        ...answer?.errors,
+    };
+    const dateError = errors.tour_date ?? errors.booking_date;
+    const childError =
+        errors.child_ages ??
+        Object.entries(errors).find(([field]) =>
+            field.startsWith('child_ages.'),
+        )?.[1];
 
     useEffect(() => {
-        if (
-            !open ||
-            data.rate_plan_id === '' ||
-            data.adults === '' ||
-            agesMissing
-        ) {
+        if (!open || !quotable) {
             return;
         }
 
@@ -183,9 +208,20 @@ function BookTourForm({
                 adults: data.adults,
                 child_ages: ages,
             }));
-            http.post(quoteRoute.url())
-                .then((answer) => current && setQuote(answer))
-                .catch(() => current && setQuote(null));
+            const settle = (
+                quote: Quote | null,
+                errors: Quoted['errors'] = {},
+            ) => current && setQuoted({ key: quoteKey, quote, errors });
+            let refusal: Quoted['errors'] = {};
+
+            // A refused field resolves with no answer, so its errors come from onError.
+            http.post(quoteRoute.url(), {
+                onError: (refused) => {
+                    refusal = refused;
+                },
+            })
+                .then((next) => settle(next ?? null, refusal))
+                .catch(() => settle(null));
         }, 300);
 
         return () => {
@@ -246,6 +282,12 @@ function BookTourForm({
     const room = quote?.rooms[0];
     const ownerError =
         errors['guest.full_name'] ?? errors['guest.phone'] ?? errors.company_id;
+    const ownerErrorRef = useRef<HTMLDivElement>(null);
+
+    // Book tour is at the bottom of the Sheet and this error at the top.
+    useEffect(() => {
+        ownerErrorRef.current?.scrollIntoView({ block: 'center' });
+    }, [form.errors]);
 
     return (
         <FormOverlay
@@ -264,7 +306,9 @@ function BookTourForm({
             submitDisabled={
                 data.rate_plan_id === '' ||
                 data.session === '' ||
-                agesMissing ||
+                !quotable ||
+                quoting ||
+                quoteRefused ||
                 (isReservation && data.charge_to === '') ||
                 (quote !== null && quote.total === null)
             }
@@ -276,7 +320,9 @@ function BookTourForm({
                         onChange={onChangeOwner}
                     />
                 )}
-                {ownerError && <FieldError>{ownerError}</FieldError>}
+                {ownerError && (
+                    <FieldError ref={ownerErrorRef}>{ownerError}</FieldError>
+                )}
                 <Field data-invalid={!!errors.rate_plan_id}>
                     <div className="flex items-baseline justify-between gap-3">
                         <FieldLabel htmlFor="tour-plan">Tour</FieldLabel>
@@ -304,7 +350,7 @@ function BookTourForm({
                     <FieldError>{errors.rate_plan_id}</FieldError>
                 </Field>
                 <div className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4">
-                    <Field data-invalid={!!errors.tour_date}>
+                    <Field data-invalid={!!dateError}>
                         <FieldLabel htmlFor="tour-date">Date</FieldLabel>
                         <DatePicker
                             id="tour-date"
@@ -312,8 +358,19 @@ function BookTourForm({
                             onChange={(value) =>
                                 form.setData('tour_date', value)
                             }
+                            min={
+                                owner.type === 'event'
+                                    ? owner.startsOn
+                                    : undefined
+                            }
+                            max={
+                                owner.type === 'event'
+                                    ? owner.endsOn
+                                    : undefined
+                            }
+                            aria-invalid={!!dateError}
                         />
-                        <FieldError>{errors.tour_date}</FieldError>
+                        <FieldError>{dateError}</FieldError>
                     </Field>
                     <Field data-invalid={!!errors.starts_at}>
                         <FieldLabel htmlFor="tour-session">Session</FieldLabel>
@@ -448,23 +505,18 @@ function BookTourForm({
                     <div className="flex flex-col gap-2 px-4 py-2.5 sm:py-3">
                         <div className="flex items-baseline justify-between gap-3 text-sm">
                             <span className="font-medium">Price</span>
-                            {!agesMissing &&
-                                !http.processing &&
-                                room &&
-                                quote?.payingPax != null && (
-                                    <span className="text-muted-foreground">
-                                        {quote.payingPax} paying{' '}
-                                        {quote.payingPax === 1
-                                            ? 'guest'
-                                            : 'guests'}
-                                    </span>
-                                )}
+                            {room && quote?.payingPax != null && (
+                                <span className="text-muted-foreground">
+                                    {quote.payingPax} paying{' '}
+                                    {quote.payingPax === 1 ? 'guest' : 'guests'}
+                                </span>
+                            )}
                         </div>
                         {agesMissing ? (
                             <p className="text-sm text-muted-foreground">
                                 Enter each child's age to see the price.
                             </p>
-                        ) : http.processing ? (
+                        ) : quoting ? (
                             <Spinner />
                         ) : room ? (
                             <dl className="flex flex-col gap-1.5 text-sm">
@@ -494,11 +546,16 @@ function BookTourForm({
                             </dl>
                         ) : (
                             <p className="text-sm text-muted-foreground">
-                                {quote?.error ?? 'Pick the tour and the party.'}
+                                {quoteRefused
+                                    ? 'Correct the fields above to see the price.'
+                                    : (quote?.error ??
+                                      (quotable
+                                          ? 'The price could not be loaded.'
+                                          : 'Pick the tour, date and party.'))}
                             </p>
                         )}
                     </div>
-                    {room && !agesMissing && !http.processing && (
+                    {room && (
                         <div className="flex justify-between gap-3 px-4 py-2.5 text-sm font-medium sm:py-3">
                             <span>Total</span>
                             <MoneyText
