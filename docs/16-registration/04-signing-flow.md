@@ -51,7 +51,7 @@ registration_cards    id, property_id, unit_guest_id, number, status (Registrati
 | `SignRegistrationCard`      | Checks the checklist and the signature, updates the guest with `UpdateGuest`, sets `guests.preferred_locale`, stores the signature, freezes the snapshot and sets the status to Signed.      |
 | `VoidRegistrationCard`      | Voids a Draft or Signed card with a reason and logs it.                                                                                                                                      |
 
-`SignRegistrationCardRequest` checks the Required fields by the Layout tab, so errors show on the field. Expected refusals (already signed, closed unit, missing tick, bad signature, language with no terms) return false, not an HTTP error. The controller shows a toast.
+`SignRegistrationCardRequest` checks the Required fields by the Layout tab, so errors show on the field. Expected refusals (already signed, closed unit, missing tick, bad signature, changed prices, language with no terms) return false, not an HTTP error. The controller shows a toast.
 
 ## Routes
 
@@ -180,6 +180,7 @@ The card's labels are in `lang/ms.json` (new folder `lang/` at the project root,
 
 ## Rules
 
+- The guest screen sends the prices it showed (`seen_prices`). When the card's prices are different by then (shown, hidden or another amount), `SignRegistrationCard` refuses without writing. The guest screen scrolls up to the new prices, keeps the typed details and the ticks, empties the signature and asks the guest to check and sign again. The kiosk shows no prices, so it sends none and is not checked.
 - Signed cards are never edited. Changes void the card and a new card is signed.
 - The PDF is rendered with dompdf in the signed locale, with its content from the snapshot only. The header lines (address, contact, tax numbers), the fonts and the footer come from [Print configuration](../02-property/05-printing-settings.md) and the [header choice](01-card-fields.md#ui) at the first download. The property name is the signed one. `StoreRegistrationCardPdf` keeps it as the `pdf` media on the first download. A signed card never changes, so the stored file is reused.
 - The PDF layout follows the preview on the Layout tab: the header with "Registration card" and the number, sections (Guest details, Stay details, Estimated charges at booking) with a small heading and two columns of label over value, the offers line as a checkbox, Terms with each checklist box drawn where the terms put it, then Remarks as a full-width box just before the signature (the blank form shows it empty to write in), then the signature line with "Guest signature" below it.

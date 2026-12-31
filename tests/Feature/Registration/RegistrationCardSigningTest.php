@@ -934,3 +934,47 @@ test('a new card after a void follows the source again', function () {
 
     expect(app(PrepareRegistrationCard::class)($setup['unitGuest'])->refresh()->show_prices)->toBeNull();
 });
+
+test('a draft save without a price choice keeps the one on the card', function () {
+    $setup = cardSetup();
+    $url = route('registration.update', [$setup['property']->code, $setup['unitGuest']]);
+    $this->actingAs($setup['owner'])->put($url, ['show_prices' => false])->assertSessionHasNoErrors();
+
+    $this->put($url, ['remarks' => 'Late arrival', 'show_prices' => null])->assertSessionHasNoErrors();
+
+    expect(RegistrationCard::query()->sole())
+        ->remarks->toBe('Late arrival')
+        ->show_prices->toBeFalse();
+});
+
+test('signing is refused when the prices are not the ones the guest saw', function (bool $showsNow, array $seen) {
+    $setup = cardSetup();
+    $setup['property']->registrationCardFields()->where('field', 'total_charges')->update(['visibility' => 'required']);
+    $card = app(PrepareRegistrationCard::class)($setup['unitGuest']);
+    $card->forceFill(['show_prices' => $showsNow])->save();
+
+    $this->actingAs($setup['owner'])
+        ->post(signUrl($setup), cardPayload($setup, ['seen_prices' => $seen]))
+        ->assertRedirect(route('registration.guest', [$setup['property']->code, $setup['unitGuest'], 'locale' => 'ms']))
+        ->assertSessionHas('inertia.flash_data.toast.message', 'The prices on this card have changed. Check them, then sign again.');
+
+    expect($card->refresh()->status)->toBe(RegistrationCardStatus::Draft)
+        ->and($card->number)->toBeNull()
+        ->and($setup['guest']->refresh()->full_name)->not->toBe('Aisyah Rahman')
+        ->and(Activity::query()->where('event', 'registration_card.signed')->count())->toBe(0);
+})->with([
+    'prices were hidden, now shown' => [true, []],
+    'prices were shown, now hidden' => [false, ['total_charges' => 'MYR 300.00']],
+    'the amount changed' => [true, ['total_charges' => 'MYR 250.00']],
+]);
+
+test('signing works with the prices the guest saw', function (bool $shows, array $seen) {
+    $setup = cardSetup();
+    $setup['property']->registrationCardFields()->whereIn('field', ['rate_per_night', 'total_charges'])->update(['visibility' => 'required']);
+    app(PrepareRegistrationCard::class)($setup['unitGuest'])->forceFill(['show_prices' => $shows])->save();
+
+    expect(signedCard($setup, ['seen_prices' => $seen])->status)->toBe(RegistrationCardStatus::Signed);
+})->with([
+    'shown, in any order' => [true, ['total_charges' => 'MYR 300.00', 'rate_per_night' => 'MYR 100.00']],
+    'hidden' => [false, []],
+]);

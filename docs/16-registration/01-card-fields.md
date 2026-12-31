@@ -76,9 +76,10 @@ Three settings decide, in this order. Nothing checks the property, the company o
 | Booking sources | Property, in **Hide prices for these booking sources**          | Bookings from these sources start with prices hidden. Empty by default |
 | **Show prices** | Staff, on the [card sheet](04-signing-flow.md#staff-card-sheet) | This one card, before it is signed                                     |
 
-- `registration_cards.show_prices` is null until staff use the switch. While it is null, the card follows its booking's source, also when the source of the booking changes. After that the staff choice stays.
+- `registration_cards.show_prices` is null until staff use the switch. While it is null, the card follows its booking's source, also when the source of the booking changes. After that the staff choice stays. A draft save without a choice keeps the one on the card, so an older open sheet cannot bring hidden prices back.
 - `RegistrationCardVisibleFields` is the one place that decides. The card sheet, the guest screen, the snapshot and the blank form all ask it. A hidden price leaves no empty label.
 - The guest screen never receives a hidden price. Only the staff sheet gets the price lines, so its preview can follow the switch.
+- The guest signs only the prices on their screen. See [Rules](04-signing-flow.md#rules).
 - Signing freezes the result in the snapshot. A later change of the source or its setting does not change a signed card. A new card after a void starts from the source again.
 - With scope "Every adult", each card has its own switch.
 - A turned-off or deleted source keeps its setting for its old bookings.

@@ -6320,6 +6320,7 @@ locale: App.Enums.Locale,
 ticks: number[],
 signature: string,
 signerName: string,
+seenPrices: Record<string, string> | null,
 };
 export type TermsDocumentData = {
 id: number,

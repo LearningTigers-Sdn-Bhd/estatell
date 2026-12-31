@@ -82,6 +82,16 @@ class RegistrationCardPageBuilder
     }
 
     /**
+     * True when the prices on the guest's screen are no longer the prices of the card, so the guest must check them again.
+     *
+     * @param  array<string, string>|null  $seen  from `SignRegistrationCardData`
+     */
+    public function pricesChanged(Property $property, RegistrationCard $card, ?array $seen): bool
+    {
+        return ! $this->visibleFields->pricesMatch($property, $card, $seen, $this->stay->valuesFor($card->unitGuest()->firstOrFail(), $property));
+    }
+
+    /**
      * The thank-you screen: the next guest of the same unit who still needs a card, in the language the guest signed in.
      */
     public function done(Property $property, UnitGuest $unitGuest): RegistrationCardDoneData

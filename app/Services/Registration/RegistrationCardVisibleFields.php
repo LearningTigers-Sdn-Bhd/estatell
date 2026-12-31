@@ -38,6 +38,28 @@ class RegistrationCardVisibleFields
         return $this->inLayout($property)->filter($this->isPrice(...))->values();
     }
 
+    /**
+     * True when the prices the guest saw are the ones this card shows now. Null means the screen shows no prices to compare.
+     *
+     * @param  array<string, string>|null  $seen  keyed by `RegistrationCardField` value
+     * @param  array<string, string>  $stay  from `RegistrationCardStay`
+     */
+    public function pricesMatch(Property $property, RegistrationCard $card, ?array $seen, array $stay): bool
+    {
+        if ($seen === null) {
+            return true;
+        }
+
+        $shown = $this->for($property, $card)->filter($this->isPrice(...))
+            ->mapWithKeys(fn (RegistrationCardFieldSetting $setting): array => [$setting->field->value => $stay[$setting->field->value] ?? ''])
+            ->all();
+
+        ksort($seen);
+        ksort($shown);
+
+        return $seen === $shown;
+    }
+
     public function sourceShowsPrices(RegistrationCard $card): bool
     {
         $unit = $card->unitGuest()->firstOrFail()->reservationUnit()->with('reservation.bookingSource')->firstOrFail();

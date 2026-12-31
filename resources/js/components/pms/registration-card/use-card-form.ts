@@ -2,6 +2,16 @@ import { useForm } from '@inertiajs/react';
 
 type Card = App.Data.Registration.RegistrationCardPageData;
 
+/** The prices on the guest's screen, by field. The server refuses the signature when they are no longer the card's. */
+export const seenPrices = (
+    card: Pick<Card, 'fields'>,
+): Record<string, string> =>
+    Object.fromEntries(
+        card.fields
+            .filter((field) => field.group === 'prices')
+            .map((field) => [field.field, field.value ?? '']),
+    );
+
 /** The guest screen's form state, started from the card's current answers. */
 export function useCardForm(card: Card) {
     return useForm({

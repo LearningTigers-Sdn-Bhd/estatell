@@ -15,6 +15,7 @@ use App\Services\NightAudit\NextDocumentNumber;
 use App\Services\Registration\RegistrationCardRequirement;
 use App\Services\Registration\RegistrationCardSnapshot;
 use App\Services\Registration\RegistrationCardStay;
+use App\Services\Registration\RegistrationCardVisibleFields;
 use App\Services\Registration\RegistrationTermsResolver;
 use App\Services\Registration\TermsRenderer;
 use Illuminate\Support\Facades\DB;
@@ -35,6 +36,7 @@ class SignRegistrationCard
         private TermsRenderer $termsRenderer,
         private RegistrationCardStay $stay,
         private RegistrationCardSnapshot $snapshot,
+        private RegistrationCardVisibleFields $visibleFields,
         private NextDocumentNumber $nextDocumentNumber,
     ) {}
 
@@ -45,7 +47,8 @@ class SignRegistrationCard
      * `$actor` is null when the guest signs alone at the kiosk.
      *
      * Returns false, without writing, when the card is not a draft, the unit or guest is closed, the language has
-     * no published terms, the ticks do not cover every checklist item, or the signature is not a PNG image.
+     * no published terms, the ticks do not cover every checklist item, the prices are not the ones the guest saw, or the
+     * signature is not a PNG image.
      * Required fields are checked by the Form Request.
      */
     public function __invoke(?User $actor, RegistrationCard $card, SignRegistrationCardData $data): bool
@@ -68,6 +71,12 @@ class SignRegistrationCard
             $resolved = $this->termsResolver->resolve($property, $card->unitGuest->reservationUnit->roomType, $guest, $data->locale);
 
             if ($resolved === null || $resolved->locale !== $data->locale || ! $this->ticksCover($resolved->terms->body, $data->ticks)) {
+                return false;
+            }
+
+            $stay = $this->stay->valuesFor($card->unitGuest, $property);
+
+            if (! $this->visibleFields->pricesMatch($property, $card, $data->seenPrices, $stay)) {
                 return false;
             }
 
@@ -98,7 +107,7 @@ class SignRegistrationCard
                     $guest,
                     $document,
                     $resolved->terms,
-                    $this->stay->valuesFor($card->unitGuest, $property),
+                    $stay,
                     $data->ticks,
                     $data->signerName,
                     $signedAt,

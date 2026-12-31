@@ -7,7 +7,7 @@ use Spatie\LaravelData\Data;
 
 /**
  * The staff draft of a registration card: the ID document, the vehicle plate, the remarks and whether this card shows
- * prices (null follows the booking's source). `identity` is a new
+ * prices (null keeps what the card has). `identity` is a new
  * document to add to the guest's profile; `identityDocumentId` picks one the guest already has.
  */
 class RegistrationCardDraftData extends Data

@@ -84,18 +84,21 @@ class GuestCardController extends Controller
         ]);
     }
 
-    public function sign(SignRegistrationCardRequest $request, Property $property, UnitGuest $unitGuest, PrepareRegistrationCard $prepareRegistrationCard, SignRegistrationCard $signRegistrationCard): RedirectResponse
+    public function sign(SignRegistrationCardRequest $request, Property $property, UnitGuest $unitGuest, PrepareRegistrationCard $prepareRegistrationCard, SignRegistrationCard $signRegistrationCard, RegistrationCardPageBuilder $builder): RedirectResponse
     {
         $this->ensureOwned($property, $unitGuest);
 
         $card = $prepareRegistrationCard($unitGuest);
-        $signed = $card !== null && $signRegistrationCard($request->user(), $card, $request->toSignData());
+        $data = $request->toSignData();
+        $signed = $card !== null && $signRegistrationCard($request->user(), $card, $data);
 
         if ($signed) {
             return to_route('registration.done', [$property, $unitGuest]);
         }
 
-        Inertia::flash('toast', ['type' => 'error', 'message' => __('The card could not be signed. Tick every box, sign in the box, and try again.')]);
+        Inertia::flash('toast', ['type' => 'error', 'message' => $card !== null && $builder->pricesChanged($property, $card, $data->seenPrices)
+            ? __('The prices on this card have changed. Check them, then sign again.')
+            : __('The card could not be signed. Tick every box, sign in the box, and try again.')]);
 
         return to_route('registration.guest', [$property, $unitGuest, 'locale' => $request->validated('locale')]);
     }
