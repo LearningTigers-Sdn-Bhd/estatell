@@ -38,6 +38,7 @@ class ChargeItemController extends Controller
         return Inertia::render('settings/charge-items/index', [
             'chargeItems' => $property->chargeItems()
                 ->exceptFacilities()
+                ->exceptExtraBeds()
                 ->with('transactionCode.applicableTaxes')
                 ->orderByDesc('active')
                 ->ordered()
@@ -76,6 +77,10 @@ class ChargeItemController extends Controller
             return to_route($facility->kind->settingsRouteName().'.show', [$property, $facility]);
         }
 
+        if ($chargeItem->extraBed()->exists()) {
+            return to_route('settings.extra-beds.index', $property);
+        }
+
         $prices = $chargeItem->childPrices()->get()->keyBy('property_age_group_id');
 
         return Inertia::render('settings/charge-items/edit', [
@@ -98,6 +103,8 @@ class ChargeItemController extends Controller
 
     public function update(ChargeItemRequest $request, Property $property, ChargeItem $chargeItem, UpdateChargeItem $updateChargeItem): RedirectResponse
     {
+        abort_if($chargeItem->extraBed()->exists(), 404);
+
         $updateChargeItem($request->user(), $chargeItem, $request->validated());
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __(':name saved.', ['name' => $chargeItem->name])]);

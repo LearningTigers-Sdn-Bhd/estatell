@@ -2323,6 +2323,76 @@ status: App.Data.Shared.BadgeData,
 balance: string,
 };
 }
+namespace ExtraBeds {
+export type ExtraBedAssignmentData = {
+id: number,
+name: string,
+room: string,
+guest: string | null,
+reservationId: number,
+reference: string,
+startsOn: string,
+endsOn: string,
+status: App.Data.Shared.BadgeData,
+};
+export type ExtraBedData = {
+id: number,
+name: string,
+quantity: number,
+amount: string | null,
+taxIds: number[],
+taxNames: string[],
+active: boolean,
+assignedTonight: number,
+};
+export type ExtraBedGuestData = {
+id: number,
+name: string,
+};
+export type ExtraBedOptionData = {
+id: number,
+name: string,
+amount: string | null,
+free: Record<string, number>,
+};
+export type ExtraBedStockRowData = {
+id: number,
+name: string,
+quantity: number,
+active: boolean,
+free: number[],
+};
+export type ExtraBedUnitData = {
+id: number,
+label: string,
+arrival: string,
+departure: string,
+takesAdult: boolean,
+takesChild: boolean,
+guests: App.Data.ExtraBeds.ExtraBedGuestData[],
+};
+export type ReservationExtraBedsData = {
+beds: App.Data.ExtraBeds.UnitExtraBedData[],
+options: App.Data.ExtraBeds.ExtraBedOptionData[],
+units: App.Data.ExtraBeds.ExtraBedUnitData[],
+today: string,
+};
+export type UnitExtraBedData = {
+id: number,
+unitId: number,
+unitLabel: string,
+extraBedId: number,
+name: string,
+startsOn: string,
+endsOn: string,
+nights: number,
+unitAmount: string,
+unitGuestId: number | null,
+guest: string | null,
+started: boolean,
+canChange: boolean,
+};
+}
 namespace Facilities {
 export type ActivitySessionData = {
 slot: App.Data.Facilities.ActivitySlotData,
@@ -7819,6 +7889,7 @@ folioId: number | null,
 folioLabel: string | null,
 postedOn: string | null,
 routedTo: string | null,
+isExtraBed: boolean,
 };
 export type ReservationBookerData = {
 id: number | null,
@@ -9234,7 +9305,7 @@ export type PdfTableStyle = 'minimal' | 'lined' | 'shaded';
 export type PerformancePreset = '7d' | '30d' | 'month' | 'last-month' | '12m';
 export type PermissionEnum = 'front-desk.view' | 'front-desk.check-in' | 'front-desk.check-out' | 'front-desk.check-in-without-card' | 'front-desk.waive-fees' | 'front-desk.undo-check-in' | 'front-desk.undo-check-out' | 'registration-card.sign' | 'registration-card.send-link' | 'registration-card.void' | 'reservations.view' | 'reservations.manage' | 'reservations.change-price' | 'events.view' | 'events.manage' | 'facilities.book' | 'rates.view' | 'rates.manage' | 'rates.override-restrictions' | 'channel.view' | 'channel.reply' | 'guests.view' | 'guests.manage' | 'guests.blacklist' | 'guests.view-documents' | 'guests.merge' | 'guests.anonymize' | 'guest-requests.view' | 'guest-requests.manage' | 'guest-requests.resolve' | 'ai-chats.close' | 'folio.post-charge' | 'folio.reverse' | 'folio.transfer' | 'folio.discount' | 'folio.discount-open' | 'folio.close' | 'folio.reopen' | 'folio.print-voucher' | 'folio.manual' | 'folio.view-manual-entries' | 'folio.waive-tax' | 'payment.record' | 'payment.refund' | 'payment.refund-other-method' | 'rooms.view' | 'rooms.manage' | 'rooms.block' | 'housekeeping.view' | 'housekeeping.update' | 'housekeeping.inspect' | 'housekeeping.edit-times' | 'night-audit.run' | 'night-audit.force' | 'night-audit.receive-report' | 'reports.view' | 'company.view' | 'company.manage' | 'company.credit-override' | 'city-ledger.invoice' | 'city-ledger.credit-note' | 'city-ledger.payment' | 'city-ledger.allocate' | 'einvoice.view' | 'einvoice.manage' | 'payouts.view' | 'owner_statements.view' | 'owner_statements.manage' | 'pos.view' | 'pos.manage' | 'pos.resolve' | 'meals.redeem' | 'pos.sell' | 'pos.shift' | 'pos.void' | 'pos.discount' | 'pos.refund' | 'pos.kds' | 'pos.menu' | 'pos.inventory' | 'pos.hardware' | 'pos.reports' | 'settings.manage' | 'notification.manage' | 'registration-card.manage-terms' | 'booking-website.manage' | 'booking-website.publish' | 'booking-website.api' | 'booking-website.payment-mode' | 'staff.view' | 'staff.manage' | 'roles.manage';
 export type PlaceDistanceKind = 'walk' | 'road' | 'straight_line';
-export type PlatformFeature = 'channel-manager' | 'transportation' | 'accounting-integration' | 'door-locks' | 'e-invoicing' | 'kiosks' | 'booking-engine' | 'concierge' | 'bed-room-types' | 'pos' | 'facilities' | 'ai-assistant' | 'unit-owners' | 'mykad-reader' | 'market-calendar' | 'dynamic-rates';
+export type PlatformFeature = 'channel-manager' | 'transportation' | 'accounting-integration' | 'door-locks' | 'e-invoicing' | 'kiosks' | 'booking-engine' | 'concierge' | 'bed-room-types' | 'pos' | 'facilities' | 'ai-assistant' | 'unit-owners' | 'mykad-reader' | 'market-calendar' | 'dynamic-rates' | 'extra-beds';
 export type PolicyChargeMode = 'free' | 'fixed_amount' | 'percentage';
 export type PolicyRateBasis = 'booked_rate' | 'current_rate';
 export type PolicyScope = 'first_night' | 'whole_stay' | 'unused_nights' | 'one_charge' | 'nightly';

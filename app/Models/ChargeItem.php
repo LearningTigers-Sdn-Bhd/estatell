@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * A property-configured product or service that staff may post as a charge.
@@ -76,6 +77,12 @@ class ChargeItem extends Model
         return $this->hasMany(ChargeItemChildPrice::class);
     }
 
+    /** @return HasOne<ExtraBed, $this> */
+    public function extraBed(): HasOne
+    {
+        return $this->hasOne(ExtraBed::class);
+    }
+
     /** @return HasMany<PaymentMethod, $this> */
     public function surchargePaymentMethods(): HasMany
     {
@@ -96,6 +103,16 @@ class ChargeItem extends Model
     public function scopeExceptFacilities(Builder $query): void
     {
         $query->whereHas('transactionCode', fn (Builder $code) => $code->where('category', '!=', TransactionCategory::Facility->value));
+    }
+
+    /**
+     * Leaves out the charge items of extra beds, which the Extra beds page edits and `AssignExtraBed` charges.
+     *
+     * @param  Builder<ChargeItem>  $query
+     */
+    public function scopeExceptExtraBeds(Builder $query): void
+    {
+        $query->whereDoesntHave('extraBed');
     }
 
     /** @param Builder<ChargeItem> $query */

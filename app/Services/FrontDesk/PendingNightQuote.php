@@ -13,6 +13,8 @@ use App\Models\TransactionCode;
 use App\Models\UnitAddOn;
 use App\Models\UnitNight;
 use App\Services\Catalogues\UnknownNationalityTaxes;
+use App\Services\ExtraBeds\ExtraBedAvailability;
+use App\Services\ExtraBeds\ExtraBedParty;
 use App\Services\Folio\NightChargeQuote;
 use App\Services\Folio\ScheduledFolioRows;
 use App\Services\Rates\RateQuoteRequest;
@@ -31,6 +33,8 @@ use Carbon\CarbonImmutable;
 class PendingNightQuote
 {
     public function __construct(
+        private ExtraBedParty $extraBedParty,
+        private ExtraBedAvailability $extraBedAvailability,
         private StayDay $stayDay,
         private ScheduledFolioRows $scheduledFolioRows,
         private CheckOutSettlement $checkOutSettlement,
@@ -120,13 +124,14 @@ class PendingNightQuote
         $property = $unit->property()->with('settings')->firstOrFail();
         $roomCode = TransactionCode::query()->where('property_id', $property->id)->where('system_key', SystemTransactionCode::RoomRevenue->value)->first();
         $ratePlan = $unit->ratePlan()->with('inclusions.chargeItem.transactionCode')->firstOrFail();
+        $party = $this->extraBedParty->priced($unit);
         $quote = $this->rateQuoteService->quote(new RateQuoteRequest(
             $ratePlan,
             $unit->roomType()->firstOrFail(),
             $businessDate,
             $businessDate->addDay(),
-            $unit->adults,
-            array_values($unit->childAges()->pluck('age')->map(fn (mixed $age): int => (int) $age)->all()),
+            $party['adults'],
+            $party['childAges'],
             1,
             reservationId: $unit->reservation_id,
         ));
@@ -163,7 +168,7 @@ class PendingNightQuote
 
         $nightly = [ChargingUnit::PerNight->value, ChargingUnit::PerGuestNight->value];
         $templates = $unit->addOns()->with('chargeItem.transactionCode', 'ageGroup')
-            ->whereHas('chargeItem', fn ($item) => $item->whereIn('charging_unit', $nightly))
+            ->whereHas('chargeItem', fn ($item) => $item->whereIn('charging_unit', $nightly)->whereDoesntHave('extraBed'))
             ->orderBy('id')
             ->get()
             ->keyBy(fn (UnitAddOn $addOn): string => $addOn->charge_item_id.':'.($addOn->property_age_group_id ?? 'adult'));
@@ -173,6 +178,14 @@ class PendingNightQuote
 
             if (! $exists) {
                 array_push($rows, ...$this->scheduledFolioRows->addOnRows($property, $template, $template->chargeItem->transactionCode, $date, $currency, $nationality, null));
+            }
+        }
+
+        // Another night extends the extra beds that end with the stay, while they are free (`ShiftExtraBedsWithStay`).
+        foreach ($unit->extraBeds()->with('extraBed.chargeItem.transactionCode')->whereDate('ends_on', $date)->where('unit_amount', '>', 0)->orderBy('id')->get() as $bed) {
+            if ($this->extraBedAvailability->firstFullNight($bed->extraBed, $businessDate, $businessDate->addDay(), $bed->id) === null) {
+                $row = (new UnitAddOn(['charge_item_id' => $bed->extraBed->charge_item_id, 'quantity' => 1, 'unit_amount' => $bed->unit_amount]))->setRelation('chargeItem', $bed->extraBed->chargeItem);
+                array_push($rows, ...$this->scheduledFolioRows->addOnRows($property, $row, $bed->extraBed->chargeItem->transactionCode, $date, $currency, $nationality, null));
             }
         }
 

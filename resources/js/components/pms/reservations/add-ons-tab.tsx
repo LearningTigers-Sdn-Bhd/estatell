@@ -12,6 +12,7 @@ import { DateText } from '@/components/pms/date-text';
 import { EmptyState } from '@/components/pms/empty-state';
 import { MoneyText } from '@/components/pms/money-text';
 import { AddAddOnDialog } from '@/components/pms/reservations/add-add-on-dialog';
+import { ExtraBedsSection } from '@/components/pms/reservations/extra-beds-section';
 import { RemoveAddOnDialog } from '@/components/pms/reservations/remove-add-on-dialog';
 import { Button, buttonVariants } from '@/components/ui/button';
 import {
@@ -146,6 +147,7 @@ function AddOnBillingCell({
 export function AddOnsTab({
     reservationId,
     addOns,
+    extraBeds,
     units,
     chargeItems,
     canManage,
@@ -153,6 +155,8 @@ export function AddOnsTab({
 }: {
     reservationId: number;
     addOns: AddOn[];
+    /** Null while the property has no extra beds. */
+    extraBeds: App.Data.ExtraBeds.ReservationExtraBedsData | null;
     units: Unit[];
     chargeItems?: App.Data.Reservations.ChargeItemOptionData[];
     canManage: boolean;
@@ -172,6 +176,14 @@ export function AddOnsTab({
 
     return (
         <div className="flex flex-col gap-4">
+            {extraBeds && (
+                <ExtraBedsSection
+                    reservationId={reservationId}
+                    extraBeds={extraBeds}
+                    canManage={canManage}
+                    currency={currency}
+                />
+            )}
             <div className="flex items-center justify-between gap-3 ps-3 pt-2">
                 <h2 className="font-heading text-base font-medium">Add-ons</h2>
                 {canAdd && (
@@ -254,6 +266,7 @@ export function AddOnsTab({
                                         {canManage && (
                                             <TableCell className="text-right">
                                                 {!row.posted &&
+                                                    !row.isExtraBed &&
                                                     openIds.has(row.unitId) && (
                                                         <RemoveAddOnDialog
                                                             reservationId={

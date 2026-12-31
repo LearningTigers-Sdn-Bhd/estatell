@@ -123,6 +123,9 @@ class ReservationActivityLog
                 'quantity' => $properties->get('quantity'),
                 'amount' => $properties->get('unit_amount'),
             ]),
+            'reservation.extra_bed_assigned' => __('Extra bed added: :item, :from to :to, :amount per night', $this->extraBedText($name('charge_item_id'), $properties)),
+            'reservation.extra_bed_changed' => __('Extra bed changed: :item, :from to :to, :amount per night', $this->extraBedText($name('charge_item_id'), $properties)),
+            'reservation.extra_bed_removed' => __('Extra bed removed: :item, :from to :to', $this->extraBedText($name('charge_item_id'), $properties)),
             'reservation.auto_add_on_declined' => __(':item was not added (removed on the booking form)', [
                 'item' => $name('charge_item_id'),
             ]),
@@ -294,6 +297,15 @@ class ReservationActivityLog
             ->whereIn('id', $ids)
             ->pluck($column, 'id')
             ->all();
+    }
+
+    /**
+     * @param  Collection<array-key, mixed>  $properties
+     * @return array{item: string|null, from: mixed, to: mixed, amount: mixed}
+     */
+    private function extraBedText(?string $item, Collection $properties): array
+    {
+        return ['item' => $item, 'from' => $properties->get('starts_on'), 'to' => $properties->get('ends_on'), 'amount' => $properties->get('unit_amount')];
     }
 
     /**

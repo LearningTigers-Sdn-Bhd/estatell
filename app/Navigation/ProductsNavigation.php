@@ -5,6 +5,7 @@ namespace App\Navigation;
 use App\Data\Navigation\NavGroupData;
 use App\Data\Navigation\NavItemData;
 use App\Enums\PermissionEnum;
+use App\Features\ExtraBeds;
 use App\Features\Facilities;
 use App\Features\Transportation;
 use App\Models\Property;
@@ -67,6 +68,12 @@ class ProductsNavigation
                     href: route('settings.charge-items.index', ['property' => $property->code], absolute: false),
                     icon: 'wallet',
                     active: request()->routeIs('settings.charge-items.*'),
+                ) : null,
+                $managesSettings && Feature::for($property)->active(ExtraBeds::class) ? new NavItemData(
+                    title: __('Extra beds'),
+                    href: route('settings.extra-beds.index', ['property' => $property->code], absolute: false),
+                    icon: 'bed-single',
+                    active: request()->routeIs('settings.extra-beds.*'),
                 ) : null,
                 $managesSettings && $hasFacilities ? new NavItemData(
                     title: __('Facilities'),

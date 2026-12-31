@@ -10,6 +10,7 @@ use App\Models\FolioLine;
 use App\Models\RatePlan;
 use App\Models\ReservationUnit;
 use App\Models\UnitNight;
+use App\Services\ExtraBeds\ExtraBedParty;
 use App\Services\NightAudit\CurrentBusinessDate;
 use App\Services\Packages\PackagePartyPrice;
 use App\Services\Property\PropertyToday;
@@ -27,7 +28,7 @@ use Illuminate\Support\Collection;
  * by hand. A charged night takes it only with `$repriceCharged`. A channel booking keeps its OTA price. The charged
  * per-guest add-ons to correct come from `PostedAddOnAdjustments`. A unit on a package plan is priced by
  * `PackagePartyPrice` instead: its nights not charged yet take the package's new price, set by hand as the package booking set it. A channel revision (`$channelRevision`) is never
- * refused for too many guests, because the OTA booking is already sold. It writes nothing. See docs/12-reservations/14-change-guests.md.
+ * refused for too many guests (an extra bed also allows one more, `ExtraBedParty`), because the OTA booking is already sold. It writes nothing. See docs/12-reservations/14-change-guests.md.
  */
 class UnitPartyChangePreview
 {
@@ -47,6 +48,7 @@ class UnitPartyChangePreview
         private CurrentBusinessDate $currentBusinessDate,
         private PropertyToday $propertyToday,
         private PackagePartyPrice $packagePartyPrice,
+        private ExtraBedParty $extraBedParty,
     ) {}
 
     /**
@@ -69,7 +71,7 @@ class UnitPartyChangePreview
             return UnitPartyPlan::refused(self::REFUSAL_BED_UNIT);
         }
 
-        if ($adults < 1 || (! $channelRevision && ($adults > $unit->roomType->max_adults || count($childAges) > $unit->roomType->max_children))) {
+        if ($adults < 1 || (! $channelRevision && ! $this->extraBedParty->fits($unit, $adults, count($childAges)))) {
             return UnitPartyPlan::refused(self::REFUSAL_TOO_MANY_GUESTS);
         }
 
@@ -84,6 +86,8 @@ class UnitPartyChangePreview
             ->whereIn('idempotency_key', $nights->map(fn (UnitNight $night): string => 'night:'.$night->id)->all())
             ->pluck('idempotency_key')
             ->flip();
+        // An extra bed's own price covers a guest past the room's limit, so the room rate leaves that guest out.
+        $priced = $this->extraBedParty->priced($unit, $adults, $childAges);
         $fromChannel = $unit->reservation->bookingSource?->type === BookingSourceType::Ota;
         $prices = [];
         $package = $fromChannel ? null : $this->packagePartyPrice->plan($unit, $nights, $charged, $adults, $childAges);
@@ -100,7 +104,7 @@ class UnitPartyChangePreview
 
         // A package's nights beyond the package (Extend) are on another plan: they are quoted on it, run by run.
         foreach ($package === null ? [] : $this->extraRuns($unit, $nights) as $run) {
-            $quote = $this->rateQuoteService->quote(new RateQuoteRequest($run['plan'], $unit->roomType, $run['from'], $run['to'], $adults, $childAges, reservationId: $unit->reservation_id));
+            $quote = $this->rateQuoteService->quote(new RateQuoteRequest($run['plan'], $unit->roomType, $run['from'], $run['to'], $priced['adults'], $priced['childAges'], reservationId: $unit->reservation_id));
 
             if ($quote->isRefused()) {
                 return UnitPartyPlan::refused((string) $quote->refusal, $quote->refusalDetail);
@@ -117,8 +121,8 @@ class UnitPartyChangePreview
                 $unit->roomType,
                 $unit->arrival_date,
                 $unit->departure_date,
-                $adults,
-                $childAges,
+                $priced['adults'],
+                $priced['childAges'],
                 reservationId: $unit->reservation_id,
             ));
 

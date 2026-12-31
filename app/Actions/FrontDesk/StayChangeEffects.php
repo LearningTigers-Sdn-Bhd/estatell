@@ -14,6 +14,8 @@ class StayChangeEffects
     public function __construct(
         public readonly FacilityBookingsMoved $facilityBookings = new FacilityBookingsMoved,
         public readonly AddOnsShifted $addOns = new AddOnsShifted,
+        /** @var list<string> The extra beds that are not free on the new nights, or not in the new stay. */
+        public readonly array $extraBeds = [],
     ) {}
 
     public static function none(): self
@@ -23,7 +25,7 @@ class StayChangeEffects
 
     public function plus(self $other): self
     {
-        return new self($this->facilityBookings->plus($other->facilityBookings), $this->addOns->plus($other->addOns));
+        return new self($this->facilityBookings->plus($other->facilityBookings), $this->addOns->plus($other->addOns), [...$this->extraBeds, ...$other->extraBeds]);
     }
 
     /**
@@ -32,7 +34,7 @@ class StayChangeEffects
     public function needsCheck(): bool
     {
         return $this->facilityBookings->cancelled !== [] || $this->facilityBookings->kept !== []
-            || $this->addOns->kept !== [] || $this->addOns->removed !== [];
+            || $this->addOns->kept !== [] || $this->addOns->removed !== [] || $this->extraBeds !== [];
     }
 
     /**
@@ -65,6 +67,10 @@ class StayChangeEffects
 
         if ($kept !== []) {
             $parts[] = __('Check these, they stayed on their date: :items.', ['items' => implode(', ', $kept)]);
+        }
+
+        if ($this->extraBeds !== []) {
+            $parts[] = __('Check the extra beds, not free or not needed on every night: :items.', ['items' => implode(', ', array_unique($this->extraBeds))]);
         }
 
         return $parts === [] ? null : implode(' ', $parts);

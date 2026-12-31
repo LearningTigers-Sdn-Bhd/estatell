@@ -10,6 +10,7 @@ use App\Enums\PropertyStatus;
 use App\Enums\TransportMode;
 use App\Features\AiAssistant;
 use App\Features\ChannelManager;
+use App\Features\ExtraBeds;
 use App\Features\Facilities;
 use App\Features\Transportation;
 use App\Models\Property;
@@ -106,6 +107,12 @@ class FrontDeskNavigation
                     href: route('front-desk.room-blocks.index', ['property' => $property->code], absolute: false),
                     icon: 'ban',
                     active: request()->routeIs('front-desk.room-blocks.*'),
+                ) : null,
+                $user->can(PermissionEnum::FrontDeskView->value) && Feature::for($property)->active(ExtraBeds::class) ? new NavItemData(
+                    title: __('Extra beds'),
+                    href: route('front-desk.extra-beds', ['property' => $property->code], absolute: false),
+                    icon: 'bed-single',
+                    active: request()->routeIs('front-desk.extra-beds'),
                 ) : null,
                 $user->can(PermissionEnum::HousekeepingView->value) ? new NavItemData(
                     title: __('Housekeeping'),

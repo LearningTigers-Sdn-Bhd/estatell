@@ -17,6 +17,7 @@ use App\Http\Middleware\EnsureDoorLocksAreActive;
 use App\Http\Middleware\EnsureDynamicRatesAreActive;
 use App\Http\Middleware\EnsureEInvoicingIsActive;
 use App\Http\Middleware\EnsureEmailIsVerified;
+use App\Http\Middleware\EnsureExtraBedsAreActive;
 use App\Http\Middleware\EnsureFacilitiesAreActive;
 use App\Http\Middleware\EnsureGroupAccess;
 use App\Http\Middleware\EnsureKeyportVersion;
@@ -115,6 +116,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'portal' => EnsurePortalAccess::class,
             'market-calendar' => EnsureMarketCalendarIsActive::class,
             'dynamic-rates' => EnsureDynamicRatesAreActive::class,
+            'extra-beds' => EnsureExtraBedsAreActive::class,
             'unit-owners' => EnsureUnitOwnersAreActive::class,
             'unit-owner' => EnsureUnitOwnerAccess::class,
             'property.access' => EnsurePropertyAccess::class,

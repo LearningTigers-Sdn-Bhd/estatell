@@ -49,6 +49,7 @@ use App\Services\Catalogues\PolicyCharge;
 use App\Services\Catalogues\PolicyChargeCalculator;
 use App\Services\Catalogues\TaxCalculator;
 use App\Services\CityLedger\CreditCheck;
+use App\Services\ExtraBeds\ExtraBedParty;
 use App\Services\Facilities\ReservationFacilityBookings;
 use App\Services\FrontDesk\ArrivedEarlier;
 use App\Services\FrontDesk\AuditPendingNotice;
@@ -85,6 +86,7 @@ use Illuminate\Support\Facades\DB;
 class UnitActionPreview
 {
     public function __construct(
+        private ExtraBedParty $extraBedParty,
         private CurrentBusinessDate $currentBusinessDate,
         private PolicyChargeCalculator $policyChargeCalculator,
         private RateQuoteService $rateQuoteService,
@@ -858,13 +860,14 @@ class UnitActionPreview
         }
 
         $nights = $unit->nights()->orderBy('date')->get();
+        $party = $this->extraBedParty->priced($unit);
         $quote = $this->rateQuoteService->quote(new RateQuoteRequest(
             $unit->ratePlan()->firstOrFail(),
             $unit->roomType()->firstOrFail(),
             $unit->arrival_date->toImmutable()->startOfDay(),
             $unit->departure_date->toImmutable()->startOfDay(),
-            $unit->adults,
-            $this->childAges($unit),
+            $party['adults'],
+            $party['childAges'],
             1,
             reservationId: $unit->reservation_id,
         ));
@@ -993,14 +996,16 @@ class UnitActionPreview
             $total = $total->plus(Money::of($firstNight->amount, $currency)->multipliedBy($earlier));
         }
 
+        $party = $added === [] ? null : $this->extraBedParty->priced($unit);
+
         foreach ($added as $run) {
             $quote = $this->rateQuoteService->quote(new RateQuoteRequest(
                 $ratePlan,
                 $roomType,
                 $run[0],
                 $run[array_key_last($run)]->addDay(),
-                $unit->adults,
-                $this->childAges($unit),
+                $party['adults'],
+                $party['childAges'],
                 1,
                 reservationId: $unit->reservation_id,
             ));
@@ -1047,14 +1052,6 @@ class UnitActionPreview
     private function currency(ReservationUnit $unit): string
     {
         return $unit->property()->firstOrFail()->settings->currency->getCurrencyCode();
-    }
-
-    /**
-     * @return list<int>
-     */
-    private function childAges(ReservationUnit $unit): array
-    {
-        return array_values($unit->childAges()->pluck('age')->map(fn (mixed $age): int => (int) $age)->all());
     }
 
     /**

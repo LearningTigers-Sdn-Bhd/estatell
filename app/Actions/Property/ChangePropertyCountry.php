@@ -141,6 +141,7 @@ class ChangePropertyCountry
 
         DB::table('rate_plan_inclusions')->whereIn('rate_plan_id', $planIds)->delete();
         $property->discounts()->delete();
+        $property->extraBeds()->delete();
         $property->chargeItems()->delete();
 
         $this->clearPrices($property, $planIds);

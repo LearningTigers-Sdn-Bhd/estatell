@@ -8,6 +8,7 @@ use App\Models\RatePlan;
 use App\Models\ReservationUnit;
 use App\Models\RoomType;
 use App\Models\UnitNight;
+use App\Services\ExtraBeds\ExtraBedParty;
 use App\Services\Rates\RateQuoteRequest;
 use App\Services\Rates\RateQuoteService;
 use Brick\Money\AllocationMode;
@@ -38,7 +39,7 @@ class PackageStayDates
     /** The night columns a package night carries to its new date. */
     private const array COLUMNS = ['base_amount', 'extra_amount', 'supplement_amount', 'discount_amount', 'amount', 'override_amount', 'rate_plan_id'];
 
-    public function __construct(private RateQuoteService $rateQuoteService) {}
+    public function __construct(private ExtraBedParty $extraBedParty, private RateQuoteService $rateQuoteService) {}
 
     public function plan(ReservationUnit $unit, CarbonImmutable $arrival, CarbonImmutable $departure): PackageDatesPlan
     {
@@ -92,13 +93,14 @@ class PackageStayDates
         $nights = [];
 
         foreach ($this->runs($plan->extraDates) as $run) {
+            $party = $this->extraBedParty->priced($unit);
             $quote = $this->rateQuoteService->quote(new RateQuoteRequest(
                 $plan->extraPlan,
                 $roomType,
                 $run[0],
                 $run[array_key_last($run)]->addDay(),
-                $unit->adults,
-                array_values($unit->childAges()->pluck('age')->map(fn (mixed $age): int => (int) $age)->all()),
+                $party['adults'],
+                $party['childAges'],
                 1,
                 reservationId: $unit->reservation_id,
             ));

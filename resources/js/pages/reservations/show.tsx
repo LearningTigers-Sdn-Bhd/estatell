@@ -167,6 +167,7 @@ type Props = {
     genders?: EnumOption[];
     locales?: EnumOption[];
     addOns?: App.Data.Reservations.ReservationAddOnData[];
+    extraBeds?: App.Data.ExtraBeds.ReservationExtraBedsData | null;
     folios?: App.Data.Folio.FolioRailItemData[];
     folio?: App.Data.Folio.FolioData | null;
     canManageRouting?: boolean;
@@ -345,6 +346,7 @@ export default function ReservationShow({
     genders = [],
     locales = [],
     addOns = [],
+    extraBeds = null,
     folios = [],
     folio = null,
     canManageRouting = false,
@@ -735,6 +737,7 @@ export default function ReservationShow({
                             <AddOnsTab
                                 reservationId={reservation.id}
                                 addOns={addOns}
+                                extraBeds={extraBeds}
                                 units={units}
                                 chargeItems={chargeItems}
                                 canManage={canManage}

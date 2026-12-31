@@ -11,6 +11,7 @@ use App\Features\Concierge;
 use App\Features\DoorLocks;
 use App\Features\DynamicRates;
 use App\Features\EInvoicing;
+use App\Features\ExtraBeds;
 use App\Features\Facilities;
 use App\Features\Kiosks;
 use App\Features\MarketCalendar;
@@ -40,6 +41,7 @@ enum PlatformFeature: string
     case MykadReader = 'mykad-reader';
     case MarketCalendar = 'market-calendar';
     case DynamicRates = 'dynamic-rates';
+    case ExtraBeds = 'extra-beds';
 
     public function label(): string
     {
@@ -60,6 +62,7 @@ enum PlatformFeature: string
             self::MykadReader => __('MyKad Reader'),
             self::MarketCalendar => __('Holidays and events'),
             self::DynamicRates => __('Dynamic rates'),
+            self::ExtraBeds => __('Extra beds'),
         };
     }
 
@@ -82,6 +85,7 @@ enum PlatformFeature: string
             self::MykadReader => __('Fill guest details from a MyKad in a USB card reader at the front desk. Staff can still type IC numbers while this is off.'),
             self::MarketCalendar => __('Public and school holidays and local events on the rate calendar, with reminders to check rates before an event. The hotel keeps its own dates while this is off.'),
             self::DynamicRates => __('Room rates that go up or down with the occupancy of each room type. The hotel sets its own tiers and switch. While this is off, every night sells at its saved rate and the settings are kept.'),
+            self::ExtraBeds => __('Extra beds and mattresses: how many the property owns, which rooms have them on which nights, and a price per night. While this is off, beds already assigned stay and are still charged.'),
         };
     }
 
@@ -136,6 +140,7 @@ enum PlatformFeature: string
             self::MykadReader => MykadReader::class,
             self::MarketCalendar => MarketCalendar::class,
             self::DynamicRates => DynamicRates::class,
+            self::ExtraBeds => ExtraBeds::class,
         };
     }
 }

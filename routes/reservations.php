@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\PermissionEnum;
+use App\Http\Controllers\ExtraBeds\UnitExtraBedController;
 use App\Http\Controllers\Reservations\ArrivalImportController;
 use App\Http\Controllers\Reservations\BookingSummaryController;
 use App\Http\Controllers\Reservations\ConfirmationLetterController;
@@ -270,6 +271,11 @@ Route::prefix('reservations')->name('reservations.')->scopeBindings()->group(fun
                 Route::middleware('transportation')->group(function () {
                     Route::put('transport/{mode}/{direction}', [ReservationTransportController::class, 'set'])->name('transport.set');
                     Route::delete('transport/{mode}/{direction}', [ReservationTransportController::class, 'clear'])->name('transport.clear');
+                });
+                Route::middleware('extra-beds')->prefix('extra-beds')->name('extra-beds.')->group(function () {
+                    Route::post('/', [UnitExtraBedController::class, 'store'])->name('store');
+                    Route::put('{extraBed}', [UnitExtraBedController::class, 'update'])->name('update');
+                    Route::delete('{extraBed}', [UnitExtraBedController::class, 'destroy'])->name('destroy');
                 });
                 Route::post('add-ons', [ReservationUnitAddOnController::class, 'store'])->name('add-ons.store');
                 Route::delete('add-ons/{addOn}', [ReservationUnitAddOnController::class, 'destroy'])->name('add-ons.destroy');

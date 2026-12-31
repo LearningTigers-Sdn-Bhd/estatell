@@ -23,10 +23,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property CarbonImmutable|null $service_date
  * @property int|null $property_age_group_id The age group of a child price row. Null for the adult price.
  * @property int|null $folio_line_id The charge line that posted this add-on. Null while it is only scheduled.
+ * @property int|null $unit_extra_bed_id The extra bed this row charges for one night. `SyncExtraBedCharges` owns the row.
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
  */
-#[Fillable(['charge_item_id', 'quantity', 'unit_amount', 'service_date', 'property_age_group_id'])]
+#[Fillable(['charge_item_id', 'quantity', 'unit_amount', 'service_date', 'property_age_group_id', 'unit_extra_bed_id'])]
 class UnitAddOn extends Model
 {
     /** @use HasFactory<UnitAddOnFactory> */

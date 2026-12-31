@@ -2,6 +2,7 @@
 
 namespace App\Actions\FrontDesk;
 
+use App\Actions\ExtraBeds\ShiftExtraBedsWithStay;
 use App\Actions\Reservations\SyncReservationStatus;
 use App\Enums\StayType;
 use App\Enums\UnitStatus;
@@ -14,6 +15,7 @@ use App\Models\User;
 use App\Services\Availability\AvailabilityService;
 use App\Services\Availability\DayUseAvailability;
 use App\Services\Availability\NightAvailability;
+use App\Services\ExtraBeds\ExtraBedParty;
 use App\Services\NightAudit\CurrentBusinessDate;
 use App\Services\Rates\RateQuoteRequest;
 use App\Services\Rates\RateQuoteService;
@@ -28,6 +30,8 @@ class ReinstateUnit
         private DayUseAvailability $dayUseAvailability,
         private RateQuoteService $rateQuoteService,
         private SyncReservationStatus $syncReservationStatus,
+        private ShiftExtraBedsWithStay $shiftExtraBedsWithStay,
+        private ExtraBedParty $extraBedParty,
     ) {}
 
     /**
@@ -38,6 +42,7 @@ class ReinstateUnit
      *
      * The unit is priced again with `RateQuoteService` from its plan, dates, adults and the ages in
      * `reservation_unit_children`. A stay override stays: a night with an `override_amount` keeps it as its amount.
+     * Its extra beds come back when they are still free; the result names the others.
      * The room or bed of every night is cleared again, as a safeguard (cancel and no-show already released them).
      * Staff assign with `AssignRoom` or `AssignBed`. A fee already posted stays on the folio, and the
      * correction is `ReverseLine`.
@@ -86,13 +91,14 @@ class ReinstateUnit
                 return UnitStayResult::refused(UnitStayResult::REFUSAL_NOT_AVAILABLE);
             }
 
+            $party = $this->extraBedParty->priced($locked);
             $quote = $this->rateQuoteService->quote(new RateQuoteRequest(
                 $locked->ratePlan()->firstOrFail(),
                 $roomType,
                 $arrival,
                 $departure,
-                $locked->adults,
-                array_values($locked->childAges()->pluck('age')->map(fn (mixed $age): int => (int) $age)->all()),
+                $party['adults'],
+                $party['childAges'],
                 1,
                 reservationId: $locked->reservation_id,
             ));
@@ -126,6 +132,7 @@ class ReinstateUnit
             $locked->status = UnitStatus::Confirmed;
             $locked->save();
             event(ReservationChanged::forUnit($locked));
+            $extraBeds = ($this->shiftExtraBedsWithStay)($locked, $arrival->toImmutable(), $departure->toImmutable(), $businessDate->toImmutable(), recheck: true);
 
             activity()
                 ->performedOn($locked->reservation)
@@ -144,7 +151,7 @@ class ReinstateUnit
 
             ($this->syncReservationStatus)($locked->reservation);
 
-            return UnitStayResult::done($locked);
+            return UnitStayResult::done($locked)->withStayEffects(new StayChangeEffects(extraBeds: $extraBeds));
         });
     }
 

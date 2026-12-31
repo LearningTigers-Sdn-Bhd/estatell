@@ -36,6 +36,7 @@ Housekeeping
 | Housekeeping items | `HousekeepingItems` | `HousekeepingItemsReport` over `unit_add_ons` | One date | Portrait    | Front desk | `spray-can` |
 
 - **Which items:** charge items with **Show to housekeeping** (`charge_items.housekeeping_item`, default off), a switch in the New bookings section of the charge item page. Sand Bay ticks Extra bed, Baby cot and Cake.
+- **Extra beds:** every [extra bed](../39-extra-beds/01-overview.md) assigned to a room is listed too, free ones included, with no switch.
 - **Which rooms:** overnight units of a status that holds a room (Confirmed, Checked in, Checked out) whose stay covers the date, arrival to departure day.
 - **Nights in the room:** an undated or one-off item (PerStay, PerItem, PerGuest) is in the room every night of the stay. A nightly item (PerNight, PerGuestNight) is in the room on the nights of its rows.
 - **Action** on the date: **Set up** (a night with the item, the night before without), **In room** (both nights with it), **Remove** (the night before with it, the date without). A date with neither shows no row.

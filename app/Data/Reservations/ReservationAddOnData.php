@@ -28,6 +28,8 @@ class ReservationAddOnData extends Data
         public ?string $folioLabel = null,
         public ?string $postedOn = null,
         public ?string $routedTo = null,
+        /** The nightly charge of an extra bed, which is changed on the bed. */
+        public bool $isExtraBed = false,
     ) {}
 
     public static function fromModel(UnitAddOn $addOn, string $unitLabel, ?string $folioLabel = null, ?string $routedTo = null): self
@@ -46,6 +48,7 @@ class ReservationAddOnData extends Data
             folioLabel: $folioLabel,
             postedOn: $addOn->folioLine?->posting_date?->toDateString(),
             routedTo: $routedTo,
+            isExtraBed: $addOn->unit_extra_bed_id !== null,
         );
     }
 }

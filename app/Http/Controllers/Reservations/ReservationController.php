@@ -78,6 +78,7 @@ use App\Services\CityLedger\ArInvoiceDetail;
 use App\Services\CityLedger\CompanyOptions;
 use App\Services\DoorLocks\StayLocks;
 use App\Services\DoorLocks\UnitDoorPins;
+use App\Services\ExtraBeds\ReservationExtraBeds;
 use App\Services\Facilities\ReservationFacilityBookings;
 use App\Services\Folio\AddOnBilling;
 use App\Services\Folio\FolioStatement;
@@ -353,9 +354,9 @@ class ReservationController extends Controller
     /**
      * Reservation page, Add-ons tab. Rows are ordered by unit, then service date.
      */
-    public function addOns(Request $request, Property $property, Reservation $reservation, AddOnBilling $billing): Response
+    public function addOns(Request $request, Property $property, Reservation $reservation, AddOnBilling $billing, ReservationExtraBeds $extraBeds): Response
     {
-        return $this->renderTab($request->user(), $property, $reservation, 'add-ons', function (array $units, Collection $models) use ($reservation, $billing): array {
+        return $this->renderTab($request->user(), $property, $reservation, 'add-ons', function (array $units, EloquentCollection $models) use ($request, $property, $reservation, $billing, $extraBeds): array {
             $labels = collect($units)->mapWithKeys(fn (ReservationUnitOptionData $unit): array => [$unit->id => $unit->label]);
             $addOns = UnitAddOn::query()
                 ->whereIn('reservation_unit_id', $labels->keys()->all())
@@ -367,6 +368,7 @@ class ReservationController extends Controller
             $where = $billing->for($reservation, $addOns, $models, $labels->all());
 
             return [
+                'extraBeds' => $extraBeds->for($property, $models, $labels->all(), $request->user()->can(PermissionEnum::GuestsView->value)),
                 'addOns' => $addOns
                     ->map(fn (UnitAddOn $addOn): ReservationAddOnData => ReservationAddOnData::fromModel($addOn, $labels[$addOn->reservation_unit_id], $where[$addOn->id]['folio'], $where[$addOn->id]['routedTo']))
                     ->all(),

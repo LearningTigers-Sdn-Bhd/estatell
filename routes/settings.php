@@ -21,6 +21,7 @@ use App\Http\Controllers\CityLedger\AgentPaymentTermsController;
 use App\Http\Controllers\Concierge\ConciergeSettingsController;
 use App\Http\Controllers\DoorLocks\DoorLockSettingsController;
 use App\Http\Controllers\DoorLocks\KeyportSettingsController;
+use App\Http\Controllers\ExtraBeds\ExtraBedController;
 use App\Http\Controllers\Facilities\FacilityBoatController;
 use App\Http\Controllers\Facilities\FacilityController;
 use App\Http\Controllers\Facilities\FacilityGuideController;
@@ -204,6 +205,12 @@ Route::prefix('settings')->name('settings.')->group(function () {
         Route::put('order', [RoomGroupController::class, 'reorder'])->name('reorder');
         Route::put('{roomGroup}', [RoomGroupController::class, 'update'])->name('update');
         Route::delete('{roomGroup}', [RoomGroupController::class, 'destroy'])->name('destroy');
+    });
+
+    Route::prefix('extra-beds')->name('extra-beds.')->middleware(['extra-beds', 'can:'.PermissionEnum::SettingsManage->value])->scopeBindings()->group(function () {
+        Route::get('/', [ExtraBedController::class, 'index'])->name('index');
+        Route::post('/', [ExtraBedController::class, 'store'])->name('store');
+        Route::put('{extraBed}', [ExtraBedController::class, 'update'])->name('update');
     });
 
     Route::prefix('charge-items')->name('charge-items.')->middleware('can:'.PermissionEnum::SettingsManage->value)->scopeBindings()->group(function () {
