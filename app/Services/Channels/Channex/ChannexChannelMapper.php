@@ -74,10 +74,12 @@ class ChannexChannelMapper
     }
 
     /**
+     * The settings with booking emails off. An adapter without that param is left as it is.
+     *
      * @param  array<string, mixed>  $settings
      * @return array<string, mixed>
      */
-    private function withoutBookingEmails(array $settings): array
+    public function withoutBookingEmails(array $settings): array
     {
         if (! array_key_exists('send_email_notifications', $settings)) {
             return $settings;
