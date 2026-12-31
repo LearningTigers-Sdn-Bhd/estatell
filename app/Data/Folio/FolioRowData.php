@@ -2,6 +2,7 @@
 
 namespace App\Data\Folio;
 
+use App\Data\Packages\TripRefundData;
 use App\Data\Shared\BadgeData;
 use App\Enums\TransactionKind;
 use Spatie\LaravelData\Data;
@@ -25,7 +26,8 @@ use Spatie\LaravelData\Data;
  * A collected tax that Move charges put back under its room line carries `undo_tax_move` and `taxMoveGroup`, the move it
  * came with, so the Undo move Dialog can count the taxes that go back together. A credit move line (and its reversal)
  * has `pairFolio`, the folio of the other line of its pair, and the move's note in `notes`. A room charge from a Native POS
- * order has its `posOrderId`, which opens the read-only receipt.
+ * order has its `posOrderId`, which opens the read-only receipt. A share of a whole trip
+ * payment that can be refunded has `tripPayment`, every share of that payment.
  */
 class FolioRowData extends Data
 {
@@ -60,5 +62,6 @@ class FolioRowData extends Data
         public ?string $taxMoveGroup = null,
         public ?FolioOptionData $pairFolio = null,
         public ?int $posOrderId = null,
+        public ?TripRefundData $tripPayment = null,
     ) {}
 }

@@ -1,7 +1,7 @@
 import { ExternalLink, HandCoins, Landmark } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { router } from '@inertiajs/react';
-import { RecordPaymentDialog } from '@/components/pms/folio/record-payment-dialog';
+import { RecordPaymentSheet } from '@/components/pms/folio/record-payment-sheet';
 import { SettleCityLedgerDialog } from '@/components/pms/folio/settle-city-ledger-dialog';
 import { MoneyText } from '@/components/pms/money-text';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -12,7 +12,7 @@ type Options = App.Data.Payments.PaymentFormOptionsData;
 
 /**
  * The Open Master and Third party folios that still hold money once every room is out, one row each with what the user
- * may do: Record payment and Settle to City ledger (the same Dialogs as the folio tab) and Open folio, which opens
+ * may do: Record payment and Settle to City ledger (the same forms as the folio tab) and Open folio, which opens
  * the folio tab in a new tab. The page asks the server again when its tab regains focus, so a change made in the other
  * tab shows here. Refund is not offered: it needs a payment line, so it stays on the folio tab.
  */
@@ -101,7 +101,7 @@ export function GroupCheckOutFolios({
                 ))}
             </div>
             {paying !== null && (
-                <RecordPaymentDialog
+                <RecordPaymentSheet
                     open
                     onOpenChange={(open) => !open && setPaying(null)}
                     owner={reservationOwner(reservationId)}

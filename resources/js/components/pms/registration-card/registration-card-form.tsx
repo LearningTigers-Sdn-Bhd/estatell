@@ -1,6 +1,6 @@
 import { router } from '@inertiajs/react';
 import { Globe, PenLine } from 'lucide-react';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { EnumSelect } from '@/components/pms/enum-select';
 import type { EnumOption } from '@/components/pms/enum-select';
@@ -13,7 +13,10 @@ import {
 import { SignSection } from '@/components/pms/registration-card/sign-section';
 import { StaySummary } from '@/components/pms/registration-card/stay-summary';
 import { TermsSection } from '@/components/pms/registration-card/terms-section';
-import { useCardForm } from '@/components/pms/registration-card/use-card-form';
+import {
+    seenPrices,
+    useCardForm,
+} from '@/components/pms/registration-card/use-card-form';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { guest, sign } from '@/routes/registration';
@@ -60,6 +63,16 @@ export function RegistrationCardForm({
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [card.locale]);
 
+    const body = useRef<HTMLDivElement | null>(null);
+    const prices = JSON.stringify(seenPrices(card));
+
+    // New prices need a new signature, and the guest sees them at the top. `SignSection` empties its pad too.
+    useEffect(() => {
+        form.setData('signature', '');
+        body.current?.scrollTo({ top: 0 });
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [prices]);
+
     const switchLanguage = (locale: string) =>
         router.get(
             guest.url({ unitGuest: card.unitGuestId }),
@@ -94,12 +107,16 @@ export function RegistrationCardForm({
             className="flex min-h-0 flex-1 flex-col"
             onSubmit={(event) => {
                 event.preventDefault();
+                form.transform((data) => ({
+                    ...data,
+                    seen_prices: seenPrices(card),
+                }));
                 form.post(sign.url({ unitGuest: card.unitGuestId }), {
                     preserveScroll: true,
                 });
             }}
         >
-            <div className="flex-1 overflow-y-auto">
+            <div ref={body} className="flex-1 overflow-y-auto">
                 <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 p-4">
                     <div className="flex flex-wrap items-start justify-between gap-3">
                         <div className="flex flex-col gap-1">

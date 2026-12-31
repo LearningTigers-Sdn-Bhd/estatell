@@ -1405,6 +1405,12 @@ amount: string,
 isReversed: boolean,
 reversalReason: string | null,
 canReverse: boolean,
+shares: App.Data.CityLedger.ArAllocationShareData[],
+};
+export type ArAllocationShareData = {
+propertyId: number,
+propertyName: string,
+amount: string,
 };
 export type ArInvoiceData = {
 row: App.Data.CityLedger.ArInvoiceRowData,
@@ -2698,6 +2704,7 @@ creditMove: App.Data.Folio.CreditMoveData | null,
 paymentCreditWarning: App.Data.Folio.PaymentCreditWarningData | null,
 canPostRounding: boolean,
 suggestedRounding: string | null,
+tripPaymentStart: App.Enums.TripPaymentScope | null,
 };
 export type FolioDiscountOptionData = {
 id: number,
@@ -2751,6 +2758,7 @@ onFolio: App.Data.Folio.FolioOptionData | null,
 taxMoveGroup: string | null,
 pairFolio: App.Data.Folio.FolioOptionData | null,
 posOrderId: number | null,
+tripPayment: App.Data.Packages.TripRefundData | null,
 };
 export type ManualFolioOptionData = {
 id: number,
@@ -4447,6 +4455,7 @@ amount: string,
 reference: string | null,
 idempotencyKey: string,
 notes: string | null,
+receivedOn: string | null,
 };
 export type ReservationPackageData = {
 role: App.Data.Shared.BadgeData,
@@ -4487,12 +4496,46 @@ export type TripMoneyData = {
 total: string,
 paid: string,
 balanceDue: string,
+amountToPay: string,
 invoiceNumber: string | null,
 invoiced: boolean,
 openFolios: number,
 billsAgent: boolean,
 arInvoiceId: number | null,
 arInvoiceNumber: string | null,
+};
+export type TripPaymentQuoteData = {
+shares: App.Data.Packages.TripPaymentShareData[],
+amount: string | null,
+surcharge: string | null,
+surchargeTax: string | null,
+total: string | null,
+extra: string | null,
+extraPropertyName: string | null,
+error: string | null,
+};
+export type TripPaymentShareData = {
+propertyName: string,
+reference: string,
+owes: string,
+amount: string,
+};
+export type TripRefundData = {
+amount: string,
+left: string,
+startsOn: App.Enums.TripPaymentScope,
+shares: App.Data.Packages.TripRefundShareData[],
+};
+export type TripRefundQuoteData = {
+shares: App.Data.Packages.TripRefundShareData[],
+total: string | null,
+error: string | null,
+};
+export type TripRefundShareData = {
+propertyName: string,
+reference: string,
+left: string,
+amount: string,
 };
 }
 namespace Payments {
@@ -4513,6 +4556,9 @@ paysUnitFolioCharges: boolean,
 allowOnline: boolean,
 receivedOn: string | null,
 notes: string | null,
+tripId: string | null,
+receiptNumber: string | null,
+chargeFixedFee: boolean,
 };
 export type PaymentFormOptionsData = {
 methods: App.Data.Payments.PaymentMethodOptionData[],
@@ -6071,6 +6117,19 @@ export type RatePlanParentOptionData = {
 id: number,
 name: string,
 };
+export type RatePlanPricingTypeData = {
+label: string,
+lockedReason: string | null,
+options: {
+value: string,
+label: string,
+refusal: string | null,
+}[],
+packageUnits: {
+value: string,
+label: string,
+}[],
+};
 export type RatePlanRoomTypeChoiceData = {
 id: number,
 name: string,
@@ -6160,6 +6219,7 @@ identity: App.Data.Guests.IdentityDocumentInputData | null,
 identityDocumentId: number | null,
 vehiclePlate: string | null,
 remarks: string | null,
+showPrices: boolean | null,
 };
 export type RegistrationCardFieldData = {
 field: string,
@@ -6230,8 +6290,24 @@ cardDocumentId: number | null,
 walkPosition: number | null,
 walkTotal: number,
 };
+export type RegistrationCardPriceSourceData = {
+value: string,
+label: string,
+isActive: boolean,
+hidesPrices: boolean,
+};
+export type RegistrationCardPricesData = {
+choice: boolean | null,
+sourceShows: boolean,
+lines: {
+field: string,
+label: string,
+value: string,
+}[],
+};
 export type RegistrationCardSheetData = {
 card: App.Data.Registration.RegistrationCardPageData | null,
+prices: App.Data.Registration.RegistrationCardPricesData | null,
 problem: string | null,
 propertyName: string,
 look: App.Data.Property.PrintLookData | null,
@@ -6257,6 +6333,7 @@ locale: App.Enums.Locale,
 ticks: number[],
 signature: string,
 signerName: string,
+seenPrices: Record<string, string> | null,
 };
 export type TermsDocumentData = {
 id: number,
@@ -8497,6 +8574,7 @@ roomTypeId: number,
 roomTypeName: string,
 ratePlanId: number,
 ratePlanName: string,
+pricingBasis: App.Enums.PricingBasis,
 derived: boolean,
 followsId: number | null,
 followsName: string | null,
@@ -9251,6 +9329,7 @@ export type TransactionKind = 'charge' | 'payment' | 'adjustment' | 'tax';
 export type TransportChargeType = 'per_person' | 'private' | 'included' | 'own';
 export type TransportDirection = 'in' | 'out';
 export type TransportMode = 'boat' | 'road';
+export type TripPaymentScope = 'whole_trip' | 'this_stay';
 export type UnitAction = 'check-in' | 'check-out' | 'check-out-as-day-use' | 'late-check-out' | 'change-dates' | 'cancel' | 'no-show' | 'reinstate' | 'move-room' | 'swap-room' | 'undo-check-in' | 'undo-check-out' | 'waive-tax';
 export type UnitMovement = 'arrivals' | 'departures';
 export type UnitOwnerKind = 'individual' | 'company';

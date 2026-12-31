@@ -3,7 +3,6 @@
 namespace App\Data\Registration;
 
 use App\Data\Shared\BadgeData;
-use App\Enums\FieldVisibility;
 use App\Enums\Locale;
 use App\Enums\RegistrationCardField;
 use App\Enums\RegistrationCardFieldGroup;
@@ -64,7 +63,7 @@ class RegistrationCardPageData extends Data
     ) {}
 
     /**
-     * @param  Collection<int, RegistrationCardFieldSetting>  $settings  every field setting of the property, in card order
+     * @param  Collection<int, RegistrationCardFieldSetting>  $visible  the fields this card shows, in card order
      * @param  Collection<int, GuestIdentityDocument>  $documents  the guest's ID documents
      * @param  array{html: string, text: string, items: list<array{position: int, text: string}>}  $rendered  the terms, filled and rendered
      * @param  array<string, string>  $stay  printed Stay and Prices values
@@ -76,7 +75,7 @@ class RegistrationCardPageData extends Data
         Guest $guest,
         ReservationUnit $unit,
         int $unitGuestId,
-        Collection $settings,
+        Collection $visible,
         ResolvedTerms $resolved,
         array $rendered,
         array $stay,
@@ -87,7 +86,6 @@ class RegistrationCardPageData extends Data
         ?int $walkPosition,
         int $walkTotal,
     ): self {
-        $visible = $settings->filter(fn (RegistrationCardFieldSetting $setting): bool => $setting->visibility !== FieldVisibility::Hidden);
         $signed = $card->snapshot;
 
         return new self(

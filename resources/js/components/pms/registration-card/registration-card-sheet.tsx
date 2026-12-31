@@ -7,7 +7,10 @@ import { EnumSelect } from '@/components/pms/enum-select';
 import { FooterQuestion } from '@/components/pms/footer-question';
 import { MyKadScanner } from '@/components/pms/mykad-scanner';
 import { documentStyles } from '@/components/pms/print-styles';
-import { cardPreviewLines } from '@/components/pms/registration-card/card-preview-lines';
+import {
+    cardPreviewLines,
+    showsPrices,
+} from '@/components/pms/registration-card/card-preview-lines';
 import type { CardDraft } from '@/components/pms/registration-card/card-preview-lines';
 import { IdentityDocumentFields } from '@/components/pms/registration-card/identity-document-fields';
 import type { IdentityInput } from '@/components/pms/registration-card/identity-document-fields';
@@ -16,7 +19,13 @@ import { StatusBadge } from '@/components/pms/status-badge';
 import { TermsPreview } from '@/components/pms/terms-preview';
 import { useFreshOnOpen } from '@/components/pms/use-fresh-on-open';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { Field, FieldError, FieldLabel } from '@/components/ui/field';
+import {
+    Field,
+    FieldContent,
+    FieldDescription,
+    FieldError,
+    FieldLabel,
+} from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import {
     InputGroup,
@@ -25,6 +34,7 @@ import {
     InputGroupTextarea,
 } from '@/components/ui/input-group';
 import { Spinner } from '@/components/ui/spinner';
+import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { useAutoSave } from '@/hooks/use-auto-save';
 import { useCanCorrectMoney } from '@/hooks/use-is-impersonating';
@@ -36,7 +46,6 @@ import {
     voidMethod as voidCard,
 } from '@/routes/registration';
 
-type Card = App.Data.Registration.RegistrationCardPageData;
 type Sheet = App.Data.Registration.RegistrationCardSheetData;
 type Errors = Partial<Record<string, string>>;
 
@@ -61,17 +70,25 @@ const EMPTY_IDENTITY: IdentityInput = {
     expires_on: '',
 };
 
-const toDraft = (card?: Card | null): CardDraft => ({
-    documentId:
-        card && card.cardDocumentId !== null ? String(card.cardDocumentId) : '',
-    vehiclePlate: (card?.values.vehicle_plate as string | null) ?? '',
-    remarks: (card?.values.remarks as string | null) ?? '',
-});
+const toDraft = (sheet?: Sheet | null): CardDraft => {
+    const card = sheet?.card;
+
+    return {
+        documentId:
+            card && card.cardDocumentId !== null
+                ? String(card.cardDocumentId)
+                : '',
+        vehiclePlate: (card?.values.vehicle_plate as string | null) ?? '',
+        remarks: (card?.values.remarks as string | null) ?? '',
+        showPrices: sheet?.prices?.choice ?? null,
+    };
+};
 
 const toPayload = (draft: CardDraft) => ({
     identity_document_id: draft.documentId,
     vehicle_plate: draft.vehiclePlate,
     remarks: draft.remarks,
+    show_prices: draft.showPrices,
 });
 
 /** Asks the reason inline. The sheet is already the one overlay, so it cannot open an AlertDialog. */
@@ -148,6 +165,7 @@ function CardSheet({ open, onOpenChange, unitGuestId, sheet: answer }: Props) {
     const [loading, setLoading] = useState(true);
     const sheet = loaded ? (answer ?? null) : null;
     const card = sheet?.card ?? null;
+    const prices = sheet?.prices ?? null;
     const canCorrectMoney = useCanCorrectMoney();
     const [errors, setErrors] = useState<Errors>({});
     // A new ID is added only by its button. Saving it by itself would add half-typed numbers to the guest's profile.
@@ -182,7 +200,7 @@ function CardSheet({ open, onOpenChange, unitGuestId, sheet: answer }: Props) {
             onSuccess: (page) => {
                 const next = page.props.registrationCard as Sheet | null;
 
-                form.reset(toDraft(next?.card));
+                form.reset(toDraft(next));
                 setErrors({});
                 setIdentity(EMPTY_IDENTITY);
                 setAddingId(next?.card?.cardDocumentId === null);
@@ -386,6 +404,37 @@ function CardSheet({ open, onOpenChange, unitGuestId, sheet: answer }: Props) {
                         <FieldError>{errors.remarks}</FieldError>
                     </Field>
                 )}
+                {prices && (
+                    <Field
+                        orientation="horizontal"
+                        className="items-start"
+                        data-disabled={prices.lines.length === 0}
+                    >
+                        <Switch
+                            id="card-show_prices"
+                            className="mt-0.5"
+                            checked={
+                                prices.lines.length > 0 &&
+                                showsPrices(form.value, prices)
+                            }
+                            disabled={prices.lines.length === 0}
+                            onCheckedChange={(showPrices) =>
+                                change({ showPrices })
+                            }
+                        />
+                        <FieldContent>
+                            <FieldLabel htmlFor="card-show_prices">
+                                Show prices
+                            </FieldLabel>
+                            <FieldDescription>
+                                {prices.lines.length === 0
+                                    ? 'Prices are off for every card, in Settings › Registration card › Layout.'
+                                    : 'Changes only this card.'}
+                            </FieldDescription>
+                            <FieldError>{errors.show_prices}</FieldError>
+                        </FieldContent>
+                    </Field>
+                )}
             </>
         );
     }
@@ -492,7 +541,7 @@ function CardSheet({ open, onOpenChange, unitGuestId, sheet: answer }: Props) {
                         header={sheet.header}
                         propertyName={sheet.propertyName}
                         number={card.number}
-                        {...cardPreviewLines(card, form.value)}
+                        {...cardPreviewLines(card, form.value, prices)}
                         terms={
                             <TermsPreview
                                 body={card.termsText}

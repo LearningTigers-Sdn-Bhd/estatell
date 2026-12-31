@@ -63,7 +63,6 @@ use App\Models\FolioLine;
 use App\Models\PaymentProof;
 use App\Models\PosQrSession;
 use App\Models\Property;
-use App\Models\RatePlanPackageLeg;
 use App\Models\Reservation;
 use App\Models\ReservationUnit;
 use App\Models\ReservationView;
@@ -96,6 +95,7 @@ use App\Services\Packages\AddTripStayOptions;
 use App\Services\Packages\ReservationPackage;
 use App\Services\Packages\ReservationPackageTags;
 use App\Services\Packages\TripInvoicing;
+use App\Services\Packages\TripLodges;
 use App\Services\Packages\TripSummary;
 use App\Services\Payments\PaymentReceipt;
 use App\Services\Payments\ProofPaymentMethods;
@@ -214,7 +214,7 @@ class ReservationController extends Controller
             'hasReservations' => $property->reservations()->exists(),
             'canManage' => $request->user()->can(PermissionEnum::ReservationsManage->value),
             'canImport' => $request->user()->can(PermissionEnum::ReservationsManage->value) && $request->user()->can(PermissionEnum::FolioManual->value),
-            'offersTrips' => $property->property_group_id !== null || RatePlanPackageLeg::query()->where('property_id', $property->id)->exists(),
+            'offersTrips' => app(TripLodges::class)->offersTrips($property),
             'layout' => $viewFields->layout($property, $open),
             'canEditLayout' => $request->user()->can(PermissionEnum::SettingsManage->value),
             'canViewReports' => $request->user()->can(PermissionEnum::ReportsView->value),
@@ -633,11 +633,12 @@ class ReservationController extends Controller
             return RegistrationCardSheetData::withProblem($property, __('This guest cannot have a registration card now.'));
         }
 
-        $page = app(RegistrationCardPageBuilder::class)->build($property, $card, null, $user->can(PermissionEnum::RegistrationCardVoid->value));
+        $builder = app(RegistrationCardPageBuilder::class);
+        $page = $builder->build($property, $card, null, $user->can(PermissionEnum::RegistrationCardVoid->value));
 
         return $page === null
             ? RegistrationCardSheetData::withProblem($property, __('Publish the registration terms first, in Settings.'))
-            : RegistrationCardSheetData::forCard($property, $page, app(CountryOptions::class), app(RegistrationCardGuests::class)->for($reservation));
+            : RegistrationCardSheetData::forCard($property, $page, $builder->prices($property, $card), app(CountryOptions::class), app(RegistrationCardGuests::class)->for($reservation));
     }
 
     /**

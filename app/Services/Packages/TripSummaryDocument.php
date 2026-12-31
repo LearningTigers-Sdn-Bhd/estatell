@@ -29,6 +29,8 @@ final readonly class TripSummaryDocument
         public array $taxNotes = [],
         /** The dates and nights of the whole trip: "3–5 Jan 2027, 2 nights". */
         public string $stay = '',
+        /** What pays every stay in full, as `TripPaymentPlanner` splits it: a stay in credit does not lower it. */
+        public ?string $amountToPay = null,
         /** The totals block of every lodge together, only on a print with tax columns and charges. */
         public ?DocumentTotals $totals = null,
     ) {}

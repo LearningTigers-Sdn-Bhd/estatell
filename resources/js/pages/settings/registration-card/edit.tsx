@@ -54,6 +54,7 @@ export default function RegistrationCard({
     header,
     headers = [],
     fields = [],
+    priceSources = [],
     termsDocuments = [],
     termsPresets = [],
     defaultTermsPreset = '',
@@ -67,6 +68,7 @@ export default function RegistrationCard({
     header?: App.Enums.RegistrationCardHeader;
     headers?: (EnumOption & { description: string })[];
     fields?: App.Data.Registration.RegistrationCardFieldData[];
+    priceSources?: App.Data.Registration.RegistrationCardPriceSourceData[];
     termsDocuments?: App.Data.Registration.TermsDocumentData[];
     termsPresets?: EnumOption[];
     defaultTermsPreset?: string;
@@ -101,6 +103,7 @@ export default function RegistrationCard({
                             header={header}
                             headers={headers}
                             fields={fields}
+                            priceSources={priceSources}
                             propertyName={propertyName}
                         />
                     )}

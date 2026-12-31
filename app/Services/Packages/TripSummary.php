@@ -19,7 +19,7 @@ use Carbon\CarbonImmutable;
 
 /**
  * The whole trip of a reservation for the guest's documents: each lodge's stay from its own `BookingSummary` (so the
- * trip's numbers are each lodge's numbers), each third-party hotel, every payment, and one total, paid and balance due.
+ * trip's numbers are each lodge's numbers), each third-party hotel, every payment (a whole trip payment as one row), and one total, paid and balance due.
  * Null for a reservation in no trip. Without prices (asked for, on a trip with a company at any stay) every amount is
  * left out, at every lodge. Trip settlement rows are left out: each pair cancels out across the trip. A cancelled stay keeps its charges, such as a cancellation fee. It writes nothing.
  * See docs/09-packages/04-cross-property-packages.md#trip-documents.
@@ -46,7 +46,7 @@ class TripSummary
         $parts = [];
         $payments = [];
         $taxNotes = [];
-        $total = $paid = $billed = BigDecimal::zero();
+        $total = $paid = $billed = $amountToPay = BigDecimal::zero();
 
         foreach ($links as $link) {
             $stayProperty = $link->property_id === $property->id ? $property : $link->property;
@@ -81,6 +81,7 @@ class TripSummary
                 $total = $total->plus($summary->total() ?? '0');
                 $paid = $paid->plus($summary->paid ?? '0');
                 $billed = $billed->plus($summary->billed ?? '0');
+                $amountToPay = $amountToPay->plus(BigDecimal::max(BigDecimal::zero(), BigDecimal::of($summary->balanceDue ?? '0')));
             }
         }
 
@@ -106,6 +107,7 @@ class TripSummary
 
         usort($parts, fn (TripSummaryPart $a, TripSummaryPart $b): int => [$a->arrival, $a->isThirdParty] <=> [$b->arrival, $b->isThirdParty]);
         usort($payments, fn ($a, $b): int => $a->date <=> $b->date);
+        $payments = DocumentPayment::mergeTripShares($payments);
         $balance = $total->minus($paid)->minus($billed)->toScale(2);
         $charged = array_values(array_filter(array_map(fn (TripSummaryPart $part): ?DocumentLineGroups => $part->hasCharges() ? $part->lines : null, $parts)));
 
@@ -122,6 +124,7 @@ class TripSummary
             balanceInWords: $showPrices && $property->bookingSummarySetting->show_amount_in_words ? $this->amountInWords->for((string) $balance, $property->settings->currency) : null,
             taxNotes: array_values(array_unique($taxNotes)),
             stay: $this->stay($parts),
+            amountToPay: $showPrices ? (string) $amountToPay->toScale(2) : null,
             totals: $forPrint && $charged !== [] ? DocumentTotals::of($charged, (string) $balance, $unlisted) : null,
         );
     }

@@ -152,7 +152,7 @@ export default function RateBulkEdit({
                             />
                         ) : (
                             <PricingForm
-                                key={ratePlan.id}
+                                key={`${ratePlan.id}-${ratePlan.pricingBasis}`}
                                 ratePlan={ratePlan}
                                 roomTypes={roomTypes}
                                 currency={currency}

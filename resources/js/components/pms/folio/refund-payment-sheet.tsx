@@ -1,14 +1,19 @@
 import { useForm } from '@inertiajs/react';
+import { BedDouble, Route } from 'lucide-react';
 import { useState } from 'react';
+import { ChoiceCards } from '@/components/pms/choice-cards';
+import { FormError } from '@/components/pms/form-error';
 import { FormOverlay } from '@/components/pms/form-overlay';
 import { MoneyInput } from '@/components/pms/money-input';
 import { MoneyText } from '@/components/pms/money-text';
+import { QuoteLine, ShareLine } from '@/components/pms/payment-quote-summary';
 import { RefundMethodFields } from '@/components/pms/folio/refund-method-fields';
 import {
     KEEP_OPTIONS,
     useFormOptions,
 } from '@/components/pms/use-form-options';
 import { useFreshOnOpen } from '@/components/pms/use-fresh-on-open';
+import { isQuoted, usePaymentQuote } from '@/components/pms/use-payment-quote';
 import { useRetainedValue } from '@/components/pms/use-retained-value';
 import {
     Field,
@@ -18,10 +23,12 @@ import {
 } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { quote as tripRefundQuote } from '@/routes/reservations/folios/payments/refunds';
 import { folioRoutes } from '@/components/pms/folio/folio-owner';
 import type { FolioOwner } from '@/components/pms/folio/folio-owner';
 
 type Row = App.Data.Folio.FolioRowData;
+type Scope = App.Enums.TripPaymentScope;
 
 type FormProps = {
     open: boolean;
@@ -51,8 +58,13 @@ function RefundForm({
     );
 
     const [key] = useState(() => crypto.randomUUID());
+    const trip = row.tripPayment;
+    const [scope, setScope] = useState<Scope>(trip?.startsOn ?? 'this_stay');
+    const wholeTrip = trip !== null && scope === 'whole_trip';
+    const leftOf = (of: Scope): string =>
+        (of === 'whole_trip' ? trip?.left : row.refundable) ?? '';
     const form = useForm({
-        amount: row.refundable ?? '',
+        amount: leftOf(scope),
         reference: '',
         payment_method_id: '',
         reason: '',
@@ -60,11 +72,36 @@ function RefundForm({
     });
     const { data, errors } = form;
     const isOnline = row.methodType === 'online';
+    const { quote, isCurrent } =
+        usePaymentQuote<App.Data.Packages.TripRefundQuoteData>(
+            wholeTrip
+                ? tripRefundQuote.url({
+                      reservation: owner.id,
+                      folio: folioId,
+                      payment: row.paymentId ?? 0,
+                  })
+                : null,
+            data.payment_method_id === '' ? null : data.payment_method_id,
+            data.amount,
+        );
+
+    /** Moves the amount along only while it is still the one the form filled in. */
+    const changeScope = (next: Scope) => {
+        setScope(next);
+        form.setData((previous) => ({
+            ...previous,
+            amount:
+                previous.amount === leftOf(scope)
+                    ? leftOf(next)
+                    : previous.amount,
+        }));
+    };
 
     const submit = () => {
         form.transform((values) => ({
             ...values,
             reason: values.payment_method_id === '' ? '' : values.reason,
+            scope: wholeTrip ? 'whole_trip' : 'this_stay',
             idempotency_key: key,
         }));
         form.post(folioRoutes(owner).refund(folioId, row.paymentId ?? 0).url, {
@@ -76,21 +113,55 @@ function RefundForm({
 
     return (
         <FormOverlay
-            variant="dialog"
+            variant="sheet"
+            dirty={
+                data.reference !== '' ||
+                data.notes !== '' ||
+                data.reason !== '' ||
+                data.amount !== leftOf(scope)
+            }
+            discardTitle="Discard this refund?"
             open={open}
             onOpenChange={(next) => !next && onClose()}
             title={`Refund ${row.description}`}
             description={
                 isOnline
                     ? 'Curlec gives the money back to the card or bank that paid. The refund posts on this folio when Curlec confirms it.'
-                    : 'The refund posts on this folio. A surcharge stays: reverse it on its own if needed.'
+                    : wholeTrip
+                      ? 'Each part posts on its own folio, at its own property. A surcharge stays: reverse it on its own if needed.'
+                      : 'The refund posts on this folio. A surcharge stays: reverse it on its own if needed.'
             }
             errors={errors}
             onSubmit={submit}
             submitLabel="Refund"
             processing={form.processing}
-            submitDisabled={data.amount === ''}
+            submitDisabled={
+                data.amount === '' ||
+                (wholeTrip && (!isQuoted(quote) || !isCurrent))
+            }
         >
+            {trip && (
+                <ChoiceCards
+                    id="refund-scope"
+                    legend="Refund"
+                    value={scope}
+                    onValueChange={(value) => changeScope(value as Scope)}
+                    choices={[
+                        {
+                            value: 'whole_trip',
+                            label: 'Whole trip payment',
+                            description: 'Shared by what is left at each stay.',
+                            icon: Route,
+                        },
+                        {
+                            value: 'this_stay',
+                            label: 'This stay only',
+                            description: "Only this stay's share.",
+                            icon: BedDouble,
+                        },
+                    ]}
+                />
+            )}
             <Field data-invalid={!!errors.amount}>
                 <FieldLabel htmlFor="refund-amount">Amount</FieldLabel>
                 <MoneyInput
@@ -100,13 +171,10 @@ function RefundForm({
                     currency={currency}
                     invalid={!!errors.amount}
                 />
-                {row.refundable !== null && (
+                {leftOf(scope) !== '' && (
                     <FieldDescription>
                         Up to{' '}
-                        <MoneyText
-                            amount={row.refundable}
-                            currency={currency}
-                        />{' '}
+                        <MoneyText amount={leftOf(scope)} currency={currency} />{' '}
                         can be refunded.
                     </FieldDescription>
                 )}
@@ -161,6 +229,28 @@ function RefundForm({
                     <FieldError>{errors.notes}</FieldError>
                 </Field>
             )}
+            {wholeTrip && quote?.error && (
+                <FormError errors={{ form: quote.error }} />
+            )}
+            {wholeTrip && isQuoted(quote) && (
+                <dl className="flex flex-col gap-1 rounded-lg bg-muted px-3 py-2 text-sm">
+                    {quote.shares.map((share) => (
+                        <ShareLine
+                            key={share.reference}
+                            share={share}
+                            detail="left"
+                            detailAmount={share.left}
+                            currency={currency}
+                        />
+                    ))}
+                    <QuoteLine
+                        label="Total to refund"
+                        amount={quote.total}
+                        currency={currency}
+                        strong
+                    />
+                </dl>
+            )}
         </FormOverlay>
     );
 }
@@ -168,9 +258,10 @@ function RefundForm({
 /**
  * Gives money back from a payment. The amount defaults to what is left to refund. The money goes back to the payment's
  * own method; a user with `payment.refund-other-method` can pick another one and must give a reason. The method surcharge is not
- * refunded: reverse that charge on its own when the fee must go too.
+ * refunded: reverse that charge on its own when the fee must go too. A share of a whole trip payment starts on the whole
+ * payment and shows the part of each stay, or refunds this stay's share only.
  */
-export function RefundPaymentDialog({
+export function RefundPaymentSheet({
     owner,
     folioId,
     row,

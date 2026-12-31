@@ -23,6 +23,7 @@ export type RateRange = {
 export type RangePlan = {
     id: number;
     name: string;
+    pricingBasis: App.Enums.PricingBasis;
     derived: boolean;
     followsName: string | null;
     /** A package. Its price is for the whole stay and is set in Settings, so only restrictions change here. */
@@ -41,6 +42,7 @@ export type RangePayload = {
     back: RangePage;
     plans: {
         rate_plan_id: number;
+        pricing_basis?: App.Enums.PricingBasis;
         room_types: {
             room_type_id: number;
             days: { weekday: number; amount: string; occupancy: never[] }[];
@@ -62,6 +64,7 @@ export function rangePlans(
         .map((row) => ({
             id: row.ratePlanId,
             name: row.ratePlanName,
+            pricingBasis: row.pricingBasis,
             derived: row.derived,
             followsName: row.followsName,
             firstPrice:
@@ -97,6 +100,7 @@ export function rangePayload({
     planIds,
     plans,
     prices,
+    shownBases,
     restrictions,
     back,
 }: {
@@ -104,6 +108,8 @@ export function rangePayload({
     planIds: number[];
     plans: RangePlan[];
     prices: Record<number, string>;
+    /** The pricing type of each plan when the sheet opened. The server refuses a price typed for another type. */
+    shownBases: Record<number, App.Enums.PricingBasis>;
     restrictions: RestrictionChoices;
     back: RangePage;
 }): RangePayload {
@@ -125,6 +131,7 @@ export function rangePayload({
             .filter(({ amount }) => amount !== '' || restrictionsChange)
             .map(({ id, amount }) => ({
                 rate_plan_id: id,
+                pricing_basis: shownBases[id],
                 room_types: [
                     {
                         room_type_id: range.roomTypeId,

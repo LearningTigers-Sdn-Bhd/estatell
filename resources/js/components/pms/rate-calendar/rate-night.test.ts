@@ -68,6 +68,7 @@ test('the sheet edits the night of the plan and room type', () => {
     expect(editing?.cell?.minStay).toBe(2);
     expect(editing?.target).toEqual({
         ratePlanId: 3,
+        pricingBasis: 'per_room',
         roomTypeId: 7,
         date: '2026-10-15',
         isoWeekday: 4,

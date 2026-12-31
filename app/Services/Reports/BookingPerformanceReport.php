@@ -25,7 +25,7 @@ use Illuminate\Support\Facades\DB;
  * revenue (`unit_nights.amount` less the night's inclusions, as `InclusionAllocator` splits them when the night posts),
  * ADR (room revenue ÷ the nights not on a complimentary plan) and lead time, grouped by room type, source, rate plan, sales person, market segment, status or booking date.
  * Only overnight units count. A booking with units in two groups counts in both, and once in the total. Cancelled and
- * no-show units count only when grouped by status. Walk-ins have no lead time. See
+ * no-show units count only when grouped by status. Walk-ins arriving the day they are booked have no lead time. See
  * docs/22-reports/02-guest-list-and-daily-report.md#5-booking-performance. Each group tab is a `BookingPerformanceGrouping`
  * strategy chosen by `ReportGroup::bookingPerformanceGrouping()`.
  */
@@ -56,7 +56,7 @@ class BookingPerformanceReport implements HasTotals, Report
             $bucket['paidNights'] += (int) $unit->paid_nights;
             $bucket['revenue'] = $bucket['revenue']->plus((string) $unit->amount)->minus($inclusions[(int) $unit->unit_id] ?? BigDecimal::zero());
 
-            if (! $unit->is_walk_in) {
+            if (! $unit->is_walk_in || (int) $unit->lead_days > 0) {
                 $bucket['leadDays'] += (int) $unit->lead_days;
                 $bucket['leadUnits']++;
             }

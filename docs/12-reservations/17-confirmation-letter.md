@@ -87,7 +87,7 @@ It is not the [booking summary](08-booking-summary.md). The booking summary is a
 
 - The figures come from `BookingSummary::for()`, so the letter, the booking summary and the reservation page cannot disagree. Deposit paid is its `paid`.
 - A child block (CheckInOutTimes, MainGuest, RatePlan, Inclusions) prints with its parent, right after it, and only when the parent does.
-- **Prices are hidden for a company booking**: a reservation with a `company_id` prints no RatePlan, TotalPrice, DepositPaid, BalanceDue or PaymentDetails, whatever the Layout says. This is the [registration card rule](../16-registration/01-card-fields.md#booking-summary): a negotiated rate never reaches the guest.
+- **Prices are hidden for a company booking**: a reservation with a `company_id` prints no RatePlan, TotalPrice, DepositPaid, BalanceDue or PaymentDetails, whatever the Layout says. A negotiated rate never reaches the guest. The registration card has its own rule, by booking source: [Hiding prices](../16-registration/01-card-fields.md#hiding-prices).
 - Cancelled and NoShow units are left out. A reservation with no live unit has no letter (see [Route and entry](#route-and-entry)).
 - Empty values never print.
 - **A reservation in a trip** with another live stay or a third-party hotel prints the whole trip from any of its lodges (`TripSummary`): Your trip lists every stay, and Total price ("Trip total"), Deposit paid and Balance due are the sums of every stay's booking summary. A trip with a company at any stay prints no prices at any lodge. The Itinerary block was added on 15 Dec 2026 before Total price for every property (migration `add_itinerary_to_confirmation_letter_blocks`).

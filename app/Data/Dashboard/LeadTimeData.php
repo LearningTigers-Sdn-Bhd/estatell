@@ -5,7 +5,7 @@ namespace App\Data\Dashboard;
 use Spatie\LaravelData\Data;
 
 /**
- * Days from booking to arrival for the live units arriving in the range, walk-ins left out.
+ * Days from booking to arrival for the live units arriving in the range, same-day walk-ins left out.
  */
 class LeadTimeData extends Data
 {

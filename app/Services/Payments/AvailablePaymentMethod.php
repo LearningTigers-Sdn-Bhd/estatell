@@ -14,7 +14,7 @@ use App\Services\Property\MigrationWindow;
 
 /**
  * Finds the payment method that staff can take money with on a reservation: an active method of its property. City
- * ledger is never offered, OTA collected only when the caller allows it (the Record payment Dialog and the wastays
+ * ledger is never offered, OTA collected only when the caller allows it (the Record payment Sheet and the wastays
  * replay), and Online only to the booking engine, which posts the money Curlec took. The method's code must be an active payment code, and a surcharge needs an active charge item on an active
  * charge code. The system Old system method is offered by the migration window and
  * `folio.manual`, not by its `active` flag, and never has a surcharge. `RecordPayment` and the manual folio preview

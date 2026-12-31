@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Rates;
 
+use App\Enums\PricingBasis;
 use App\Enums\StayDiscountType;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -24,6 +25,7 @@ class RatePlanStayDiscountsRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'pricing_basis' => ['nullable', Rule::enum(PricingBasis::class)],
             'discounts' => ['present', 'array', 'max:20'],
             'discounts.*.min_nights' => ['required', 'integer', 'between:2,365', 'distinct'],
             'discounts.*.discount_type' => ['required', Rule::enum(StayDiscountType::class)],

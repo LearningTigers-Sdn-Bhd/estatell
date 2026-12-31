@@ -29,6 +29,7 @@ use App\Services\Folio\FolioRouter;
 use App\Services\Folio\ServiceDateRange;
 use App\Services\NightAudit\CurrentBusinessDate;
 use App\Services\NightAudit\NextDocumentNumber;
+use App\Services\Packages\TripPostingKeys;
 use App\Services\Payments\AvailablePaymentMethod;
 use App\Services\Payments\PaymentQuote;
 use App\Services\Payments\PaymentQuoteResult;
@@ -49,6 +50,7 @@ class RecordPayment
         private ServiceDateRange $serviceDateRange,
         private AvailablePaymentMethod $availablePaymentMethod,
         private StaffProperties $staffProperties,
+        private TripPostingKeys $tripPostingKeys,
     ) {}
 
     /**
@@ -59,9 +61,11 @@ class RecordPayment
      * charges go to the Master folio (`advance_on_master`), unless it pays the guest's taxes or the unit folio's own charges. The last step closes the folio when it is an Open Unit folio of a
      * CheckedOut unit at 0 (`CloseSettledUnitFolio`). An Old system payment (`folio.manual` and an open migration window) takes no receipt number and no surcharge, needs a
      * reference and a service date of any real day up to the business date, and prints as "Paid in old system · {reference}". A payment with
-     * `issueReceipt` off (an OTA collected payment a channel booking posts) takes no receipt number either. A surcharge
+     * `issueReceipt` off (an OTA collected payment a channel booking posts) takes no receipt number either. A share of a trip
+     * payment (`tripId`) carries the `receiptNumber` that `PayTrip` took at the trip lodge. A surcharge
      * posts as a charge on the same folio, and the payment line covers the amount, the fee and its tax, so the balance
-     * falls by the amount entered. The key `payment:{uuid}` (or the given `lineKey`) makes a repeat return the existing payment. The route
+     * falls by the amount entered. The key `payment:{uuid}` (or the given `lineKey`) makes a repeat return the existing payment,
+     * also when the same form already recorded a whole trip payment (`TripPostingKeys`). The route
      * checks the permission and that the folio or unit belongs to the reservation's property. `$actor` is null for a
      * payment no staff member took (the booking engine): `received_by` stays empty and an Old system method is refused.
      * `received_on` is the day given, else the service date (an Old system payment keeps the day the old PMS took it).
@@ -77,12 +81,14 @@ class RecordPayment
         return DB::transaction(function () use ($actor, $reservation, $folio, $unit, $data): PaymentResult {
             [$lockedUnit, $target] = $unit === null ? [null, $this->lockFolio($reservation, $folio)] : $this->lockUnit($reservation, $unit);
             $key = $data->lineKey ?? 'payment:'.$data->idempotencyKey;
-            $existing = FolioLine::query()->where('idempotency_key', $key)->first();
+            $existing = FolioLine::query()->whereIn('idempotency_key', $data->lineKey === null ? $this->tripPostingKeys->payments($data->idempotencyKey, $reservation) : [$key])->orderBy('id')->get();
 
-            if ($existing !== null) {
-                $payment = Payment::query()->with('folio')->where('folio_line_id', $existing->id)->first();
+            if ($existing->isNotEmpty()) {
+                $payments = Payment::query()->with('folio')->whereIn('folio_line_id', $existing->pluck('id'))->orderBy('id')->get();
+                $payment = $payments->first(fn (Payment $payment): bool => $payment->folio->reservation_id === $reservation->id)
+                    ?? $payments->first(fn (Payment $payment): bool => $payment->trip_id !== null);
 
-                return $payment === null || $payment->folio->reservation_id !== $reservation->id
+                return $payment === null
                     ? PaymentResult::refused(PaymentResult::REFUSAL_PAYMENT_NOT_FOUND)
                     : PaymentResult::replayed($payment);
             }
@@ -116,7 +122,7 @@ class RecordPayment
                 return PaymentResult::refused(PaymentResult::REFUSAL_METHOD_NOT_AVAILABLE);
             }
 
-            $quote = $this->paymentQuote->quote($reservation, $method, $data->amount);
+            $quote = $this->paymentQuote->quote($reservation, $method, $data->amount, $data->chargeFixedFee);
 
             if ($quote->refusal === PaymentResult::REFUSAL_AMOUNT_INVALID) {
                 return PaymentResult::refused(PaymentResult::REFUSAL_AMOUNT_INVALID);
@@ -257,7 +263,7 @@ class RecordPayment
     {
         $isOldSystem = $method->type === PaymentMethodType::OldSystem;
         $notes = filled($data->notes) ? trim((string) $data->notes) : null;
-        $receiptNumber = $isOldSystem || ! $data->issueReceipt ? null : ($this->nextDocumentNumber)($property, DocumentType::Receipt)->reference;
+        $receiptNumber = $isOldSystem || ! $data->issueReceipt ? null : ($data->receiptNumber ?? ($this->nextDocumentNumber)($property, DocumentType::Receipt)->reference);
         $surchargeLines = [];
 
         if ($quote->tax !== null && $quote->surcharge !== null) {
@@ -293,6 +299,7 @@ class RecordPayment
             'received_on' => $receivedOn,
             'notes' => $notes,
             'receipt_number' => $receiptNumber,
+            'trip_id' => $data->tripId,
             'folio_line_id' => $line->id,
             'surcharge_line_id' => $surchargeLines[0]->id ?? null,
             'received_by' => $actor?->id,

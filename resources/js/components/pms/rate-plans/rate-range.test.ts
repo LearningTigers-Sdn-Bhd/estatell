@@ -20,6 +20,7 @@ const plans: RangePlan[] = [
     {
         id: 1,
         name: 'Walk-in',
+        pricingBasis: 'per_room',
         derived: false,
         followsName: null,
         firstPrice: '200.00',
@@ -27,6 +28,7 @@ const plans: RangePlan[] = [
     {
         id: 2,
         name: 'Booking.com',
+        pricingBasis: 'per_room',
         derived: false,
         followsName: null,
         firstPrice: null,
@@ -34,6 +36,7 @@ const plans: RangePlan[] = [
     {
         id: 3,
         name: 'Half Board',
+        pricingBasis: 'per_room',
         derived: true,
         followsName: 'Walk-in',
         firstPrice: '250.00',
@@ -50,6 +53,7 @@ function row(
         roomTypeName: 'Deluxe',
         ratePlanId,
         ratePlanName: `Plan ${ratePlanId}`,
+        pricingBasis: 'per_room',
         derived: false,
         followsId: null,
         followsName: null,
@@ -76,6 +80,7 @@ test('lists the plans of one room type with their first night price', () => {
 
 test('each plan sends its own price for every weekday of the range', () => {
     const payload = rangePayload({
+        shownBases: { 1: 'per_room' },
         back: 'timeline',
         range,
         planIds: [1, 2],
@@ -100,6 +105,7 @@ test('each plan sends its own price for every weekday of the range', () => {
 
 test('a plan with no price is left out unless a restriction changes', () => {
     const priceOnly = rangePayload({
+        shownBases: { 1: 'per_room' },
         back: 'timeline',
         range,
         planIds: [1, 2],
@@ -111,6 +117,7 @@ test('a plan with no price is left out unless a restriction changes', () => {
     expect(priceOnly.plans.map((plan) => plan.rate_plan_id)).toEqual([1]);
 
     const withStopSell = rangePayload({
+        shownBases: { 1: 'per_room' },
         back: 'timeline',
         range,
         planIds: [1, 2],
@@ -126,6 +133,7 @@ test('a plan with no price is left out unless a restriction changes', () => {
 
 test('a derived plan never sends a price', () => {
     const payload = rangePayload({
+        shownBases: { 1: 'per_room' },
         back: 'timeline',
         range,
         planIds: [3],
@@ -140,6 +148,7 @@ test('a derived plan never sends a price', () => {
 
 test('nothing to save without dates', () => {
     const payload = rangePayload({
+        shownBases: { 1: 'per_room' },
         back: 'timeline',
         range: { ...range, to: '' },
         planIds: [1],
@@ -161,6 +170,7 @@ test('a package keeps its price and takes only restrictions', () => {
     const packagePlan: RangePlan = {
         id: 4,
         name: 'Dive Package',
+        pricingBasis: 'per_room',
         derived: false,
         followsName: null,
         isPackage: true,
@@ -168,6 +178,7 @@ test('a package keeps its price and takes only restrictions', () => {
     };
     const send = (restrictions = emptyRestrictionChoices()) =>
         rangePayload({
+            shownBases: { 1: 'per_room' },
             back: 'calendar',
             range,
             planIds: [4],

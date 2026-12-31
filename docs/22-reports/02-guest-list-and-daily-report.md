@@ -244,7 +244,7 @@ Bookings made in these dates, with their room nights, room revenue, ADR and lead
 - **ADR** is Revenue ÷ the room nights not on a complimentary plan. A complimentary night (a partner lodge's package stay) counts in Room nights only.
 - **Cancelled and no-show units count only when grouped by Status.** Every other grouping counts Confirmed, Checked in and Checked out units.
 - The total row counts distinct bookings, so it can be less than the sum of the rows. ADR is worked out again from the totals, with the same rule.
-- **Lead time** is the average days from the booking date to arrival, per unit, rounded to whole days, as on the [dashboard Performance tab](../18-front-desk/06-dashboard-performance.md). Walk-ins have no lead time, shown as "—", and the total leaves them out.
+- **Lead time** is the average days from the booking date to arrival, per unit, rounded to whole days, as on the [dashboard Performance tab](../18-front-desk/06-dashboard-performance.md). A walk-in who arrives the day it is booked has no lead time, shown as "—", and the total leaves it out. A Walk-in booking for a later date counts like any booking.
 - The default sort is Revenue, highest first. Grouped by Day it is the date.
 
 ## Layouts

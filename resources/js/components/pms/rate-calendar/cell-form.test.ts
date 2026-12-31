@@ -29,6 +29,7 @@ const cell = (overrides: Partial<Cell> = {}): Cell => ({
 
 const target = {
     ratePlanId: 10,
+    pricingBasis: 'per_room' as const,
     roomTypeId: 1,
     date: '2026-10-05',
     isoWeekday: 1,
@@ -156,6 +157,7 @@ test('sends the price and prices by adults only when they changed', () => {
 
     expect(priced).toMatchObject({
         rate_plan_id: 10,
+        pricing_basis: 'per_room',
         room_type_id: 1,
         date: '2026-10-05',
         amount: '210',

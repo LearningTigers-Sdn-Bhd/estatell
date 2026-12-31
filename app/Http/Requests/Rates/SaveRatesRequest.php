@@ -10,6 +10,7 @@ use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Date;
+use Illuminate\Validation\Rule;
 use Spatie\LaravelData\Optional;
 
 class SaveRatesRequest extends FormRequest
@@ -49,6 +50,7 @@ class SaveRatesRequest extends FormRequest
                     }
                 },
             ],
+            'pricing_basis' => ['nullable', Rule::enum(PricingBasis::class)],
             'room_types' => ['required', 'array', 'min:1'],
             'room_types.*.room_type_id' => [
                 'required', 'integer', 'distinct',

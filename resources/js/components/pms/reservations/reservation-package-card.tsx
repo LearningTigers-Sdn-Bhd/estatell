@@ -154,7 +154,7 @@ export function ReservationPackageCard({
                     </dd>
                 </dl>
             )}
-            {money && onPay && Number(money.balanceDue) > 0 && (
+            {money && onPay && Number(money.amountToPay) > 0 && (
                 <Button variant="outline" size="sm" onClick={onPay}>
                     Pay the trip
                 </Button>

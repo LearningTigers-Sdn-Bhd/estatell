@@ -15,8 +15,9 @@ class SaveRegistrationCardDraft
     public function __construct(private AddIdentityDocument $addIdentityDocument) {}
 
     /**
-     * Staff pick the ID document and type the vehicle plate and remarks before the card goes to the guest.
-     * A new document is added to the guest's profile.
+     * Staff pick the ID document, type the vehicle plate and remarks and choose if the card shows prices before the card goes to the guest.
+     * A new document is added to the guest's profile. A save without a price choice keeps the one on the card, so an
+     * older screen cannot bring hidden prices back.
      *
      * Returns false, without writing, when the card is not a draft or the guest's profile is closed.
      */
@@ -41,7 +42,7 @@ class SaveRegistrationCardDraft
                 $documentId = $document->id;
             }
 
-            $card->forceFill(['identity_document_id' => $documentId, 'vehicle_plate' => $data->vehiclePlate, 'remarks' => $data->remarks])->save();
+            $card->forceFill(['identity_document_id' => $documentId, 'vehicle_plate' => $data->vehiclePlate, 'remarks' => $data->remarks, 'show_prices' => $data->showPrices ?? $card->show_prices])->save();
 
             return true;
         });

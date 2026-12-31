@@ -36,6 +36,7 @@ class SaveRegistrationCardDraftRequest extends FormRequest
             ...CardIdentityRules::for($this->unitGuest()->guest_id, $this->input('identity.type'), false, false),
             'vehicle_plate' => ['nullable', 'string', 'max:20'],
             'remarks' => ['nullable', 'string', 'max:500'],
+            'show_prices' => ['nullable', 'boolean'],
         ];
     }
 
@@ -48,6 +49,7 @@ class SaveRegistrationCardDraftRequest extends FormRequest
             identityDocumentId: isset($validated['identity_document_id']) ? (int) $validated['identity_document_id'] : null,
             vehiclePlate: $validated['vehicle_plate'] ?? null,
             remarks: $validated['remarks'] ?? null,
+            showPrices: isset($validated['show_prices']) ? (bool) $validated['show_prices'] : null,
         );
     }
 

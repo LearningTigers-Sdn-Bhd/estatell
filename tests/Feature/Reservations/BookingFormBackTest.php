@@ -8,12 +8,12 @@ beforeEach(function () {
     $this->travelTo(now()->setDate(2026, 10, 10)->setTime(12, 0));
 });
 
-test('a form opened from the Timeline goes back to the same window and filters', function () {
+test('a form opened from the Timeline goes back to the same window and filters', function (string $route) {
     $setup = bookingSetup();
     $code = $setup['property']->code;
 
     $this->actingAs($setup['user'])
-        ->get(route('reservations.new', [
+        ->get(route($route, [
             'property' => $code,
             'back' => 'timeline',
             'back_query' => 'from=2026-10-12&to=2026-10-25&groups%5B%5D=3&q=Tan&group_by=room_type&evil=https%3A%2F%2Fexample.com',
@@ -22,7 +22,7 @@ test('a form opened from the Timeline goes back to the same window and filters',
             ->where('back.href', route('front-desk.timeline', ['property' => $code, 'from' => '2026-10-12', 'to' => '2026-10-25', 'q' => 'Tan', 'group_by' => 'room_type', 'groups' => ['3']]))
             ->where('back.label', 'Timeline View')
             ->where('back.query', ['back' => 'timeline', 'back_query' => 'from=2026-10-12&to=2026-10-25&q=Tan&group_by=room_type&groups%5B0%5D=3']));
-});
+})->with(['reservations.new', 'reservations.package.create']);
 
 test('a form opened from the Room View goes back to the same date and filters', function () {
     $setup = bookingSetup();
@@ -50,19 +50,19 @@ test('every booking type goes back to the Dashboard when it opened from there', 
             ->where('back.href', route('dashboard', ['property' => $code]))
             ->where('back.label', 'Dashboard')
             ->where('back.query', ['back' => 'dashboard']));
-})->with(['reservations.new', 'reservations.walk-in', 'reservations.past']);
+})->with(['reservations.new', 'reservations.walk-in', 'reservations.past', 'reservations.package.create']);
 
-test('no back, an unknown name or a URL goes back to Reservations', function (array $query) {
+test('no back, an unknown name or a URL goes back to Reservations', function (string $route, array $query) {
     $setup = bookingSetup();
     $code = $setup['property']->code;
 
     $this->actingAs($setup['user'])
-        ->get(route('reservations.new', ['property' => $code, ...$query]))
+        ->get(route($route, ['property' => $code, ...$query]))
         ->assertInertia(fn (Assert $page) => $page
             ->where('back.href', route('reservations.index', ['property' => $code]))
             ->where('back.label', 'Reservations')
             ->where('back.query', []));
-})->with([
+})->with(['reservations.new', 'reservations.package.create'])->with([
     'none' => [[]],
     'unknown' => [['back' => 'settings']],
     'a URL' => [['back' => 'https://example.com']],

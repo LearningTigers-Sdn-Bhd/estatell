@@ -163,7 +163,7 @@ class StoreBookingRequest extends FormRequest
             $this->checkBookingSource($validator);
             $this->checkOccupancy($validator);
 
-            if ($validator->errors()->isNotEmpty() || ! $this->bookingSource()?->type->isWalkIn() || $this->property()->settings?->auto_assign_rooms) {
+            if ($validator->errors()->isNotEmpty() || ! $this->needsRoomPicks() || $this->property()->settings?->auto_assign_rooms) {
                 return;
             }
 
@@ -183,6 +183,15 @@ class StoreBookingRequest extends FormRequest
                 }
             }
         }];
+    }
+
+    /**
+     * Whether every unit needs a room or bed when the property does not assign rooms by itself. Only the walk-in form
+     * does, because it checks the guest in. The Walk-in source on a booking for a later date does not.
+     */
+    protected function needsRoomPicks(): bool
+    {
+        return false;
     }
 
     /**

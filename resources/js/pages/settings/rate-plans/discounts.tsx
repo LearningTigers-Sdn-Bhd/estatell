@@ -33,6 +33,7 @@ export default function RatePlanDiscounts({
                 panelWidth="full"
             >
                 <DiscountsForm
+                    key={ratePlan.pricingBasis}
                     ratePlan={ratePlan}
                     discounts={discounts}
                     types={discountTypes}

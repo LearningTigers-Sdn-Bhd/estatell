@@ -5,9 +5,11 @@ use App\Enums\DefaultRoleEnum;
 use App\Enums\RateDerivation;
 use App\Models\BusinessDate;
 use App\Models\ChannelProperty;
+use App\Models\PropertyGroup;
 use App\Models\PropertySetting;
 use App\Models\Rate;
 use App\Models\RatePlan;
+use App\Models\RatePlanPackageLeg;
 use App\Models\Reservation;
 use App\Models\ReservationUnit;
 use App\Models\Room;
@@ -159,6 +161,28 @@ test('the timeline carries the block room props, and canBlockRooms needs rooms.b
         ->get(route('front-desk.timeline', $property->code))
         ->assertInertia(fn (Assert $page) => $page->where('canBlockRooms', false));
 });
+
+test('the New menu offers Trip in a property group or with a package itinerary', function (string $case, bool $expected) {
+    [$owner, $property] = timelineSetup();
+
+    if ($case === 'group') {
+        $property->forceFill(['property_group_id' => PropertyGroup::factory()->create()->id])->save();
+    }
+    if ($case === 'itinerary') {
+        $plan = RatePlan::factory()->for($property)->package()->create();
+        RatePlanPackageLeg::factory()->for($plan)->create();
+    }
+
+    foreach (['front-desk.timeline', 'reservations.index'] as $route) {
+        $this->actingAs($owner)
+            ->get(route($route, $property->code))
+            ->assertInertia(fn (Assert $page) => $page->where('offersTrips', $expected));
+    }
+})->with([
+    'neither' => ['neither', false],
+    'a group' => ['group', true],
+    'an itinerary' => ['itinerary', true],
+]);
 
 test('canEditRates needs rates.manage', function () {
     [$owner, $property] = timelineSetup();

@@ -120,7 +120,7 @@ class EventPaymentController extends Controller
 
         $receipt = $paymentReceipt->forPayment($payment);
 
-        return $printedPdf->make($property, 'pdf.receipt', ['receipt' => $receipt])
+        return $printedPdf->make($receipt->issuer, 'pdf.receipt', ['receipt' => $receipt])
             ->stream('receipt-'.$receipt->receiptNumber.'.pdf');
     }
 

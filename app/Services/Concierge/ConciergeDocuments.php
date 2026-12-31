@@ -8,6 +8,8 @@ use App\Models\Folio;
 use App\Models\Payment;
 use App\Models\ReservationUnit;
 use App\Services\FrontDesk\CheckOutSettlement;
+use App\Services\Packages\TripReceipt;
+use Brick\Math\BigDecimal;
 use Illuminate\Support\Collection;
 
 /**
@@ -17,7 +19,7 @@ use Illuminate\Support\Collection;
  */
 class ConciergeDocuments
 {
-    public function __construct(private CheckOutSettlement $settlement) {}
+    public function __construct(private CheckOutSettlement $settlement, private TripReceipt $tripReceipt) {}
 
     /**
      * @return list<ConciergeDocumentData>
@@ -28,7 +30,7 @@ class ConciergeDocuments
 
         foreach ($this->receipts($stay) as $payment) {
             $documents[] = new ConciergeDocumentData(
-                __('Receipt :number (:amount)', ['number' => $payment->receipt_number, 'amount' => $payment->amount]),
+                __('Receipt :number (:amount)', ['number' => $payment->receipt_number, 'amount' => $this->collected($payment)]),
                 route('concierge.documents.receipt', ['token' => $token, 'payment' => $payment->id], absolute: false),
             );
         }
@@ -38,6 +40,16 @@ class ConciergeDocuments
         }
 
         return $documents;
+    }
+
+    /**
+     * The total on the payment's receipt: for a share of a whole trip payment, every share of it.
+     */
+    private function collected(Payment $payment): string
+    {
+        return $payment->trip_id === null
+            ? $payment->amount
+            : (string) BigDecimal::sum(BigDecimal::zero(), ...$this->tripReceipt->shares($payment)->pluck('amount')->all())->toScale(2);
     }
 
     /**

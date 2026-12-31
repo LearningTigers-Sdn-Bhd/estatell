@@ -14,9 +14,11 @@ ar_payments      id, property_id, company_id, payment_method_id, amount, receive
 ar_allocations   id, ar_payment_id, ar_invoice_id, amount, created_by,
                  reversed_at (nullable), reversed_by (nullable), reversal_reason (nullable), timestamps
                  CHECK amount > 0
+ar_allocation_shares   id, ar_allocation_id, property_id, amount, timestamps
+                 UNIQUE (ar_allocation_id, property_id), CHECK amount > 0
 ```
 
-Payments and allocations are never edited. Only the void and reversal columns are set, once.
+Payments, allocations and shares are never edited. Only the void and reversal columns are set, once. An allocation has shares only when its invoice bills an agent trip over several properties ([Agent trips](#agent-trips)).
 
 ## Rules
 
@@ -33,7 +35,7 @@ Payments and allocations are never edited. Only the void and reversal columns ar
 - **Void invoice** ([AR invoices](02-ar-invoices.md#rules)) is refused while the invoice has active allocations.
 - **Void payment:** allowed only while the payment has no active allocations. Reverse them first.
 - **Which place records company money.** Money received before check-out (an early payment for a stay) is an Advance on the Master folio ([Payments](../14-payments/01-payments-and-refunds.md)). Money received after the invoice is an AR payment here. Recording one transfer in both places counts it twice.
-- **Reference warning.** As the reference is typed, the Dialog asks `FolioPaymentReferences` (`app/Services/CityLedger/`) whether the same reference was already recorded, and shows a warning under the field. It never blocks the payment. A match is exact after trim, ignoring case; a blank reference never matches; refunds and voided AR payments never match. It looks at:
+- **Reference warning.** As the reference is typed, the Sheet asks `FolioPaymentReferences` (`app/Services/CityLedger/`) whether the same reference was already recorded, and shows a warning under the field. It never blocks the payment. A match is exact after trim, ignoring case; a blank reference never matches; refunds and voided AR payments never match. It looks at:
     - Completed folio payments on a folio the company pays, or on any folio of a reservation of the company: "Reference MBB-88231 was already recorded on folio F-0031 (receipt R-1002) on 08 Oct. Check it is not the same money before you record it.";
     - the company's other AR payments: "Reference MBB-88231 was already recorded as AR payment RC-0045 on 08 Oct. Check it is not the same money before you record it."
     - With more matches it adds "and 2 more." The date is the business posting date (folio) or `received_on` (AR).
@@ -81,11 +83,28 @@ Viewing the Payments tab and the receipt needs `company.view`.
 | Receipt PDF                | `GET .../companies/{company}/payments/{payment}/receipt`                                                                                                                               | `company.view`         |
 
 - **Payments tab:** a **Record payment** button, then the list: receipt number, date, method, reference, amount, unallocated amount and status (Voided is a neutral badge). The row menu has Allocate, Receipt, **View slip** (a payment accepted from a slip, `ArPaymentRowData.slipUrl`) and Void. Under it, **Payment slips** is always shown: the slips waiting for a check and the rejected ones ("No slips to check" when empty). An accepted slip leaves that table, because it is the payment above.
-- **Record payment Dialog:** method, amount, received on, reference (required when the method requires it), notes and an **Allocate to oldest invoices** tick, on by default. Under the reference, the reference warning (debounced 300 ms, like the payment quote) when there is a match. The Record button is never disabled by it.
+- **Record payment Sheet** (`RecordArPaymentSheet`, a Sheet like Record payment on a folio): method, amount, received on, reference (required when the method requires it), notes and an **Allocate to oldest invoices** tick, on by default. Under the reference, the reference warning (debounced 300 ms, like the payment quote) when there is a match. The Record button is never disabled by it.
 - **Allocate Dialog:** the payment's unallocated amount at the top, then the company's open invoices (number, due date, balance) with an amount box each.
-- **Invoice page:** an **Allocations** section (payment receipt number, date, amount, status) with **Reverse** on each active allocation, which asks for a reason.
+- **Invoice page:** an **Allocations** section (payment receipt number, date, amount, status) with **Reverse** on each active allocation, which asks for a reason. Under the amount of a payment for an agent trip, the part of each property.
 - The tab, the open invoices and the payment methods are read in a constant number of queries (grouped sums, no query per row).
-- **Receipt PDF:** titled "Receipt", with the shared letterhead, the company name and "Received against the city ledger", the method, reference, date, amount and who received it. It is rendered on demand and not stored.
+- **Receipt PDF:** titled "Receipt", with the shared letterhead, the company name and "Received against the city ledger", the method, reference, date, amount and who received it. For an agent trip it also lists what the payment covers ([Agent trips](#agent-trips)). It is rendered on demand and not stored.
+
+## Agent trips
+
+An [agent trip](../09-packages/04-cross-property-packages.md#agent-trips) is billed on one AR invoice from the trip lodge. The payment and its receipt stay at the trip lodge. The money is split **when the payment is matched to that invoice** (user, 31 Dec 2026), because one payment can cover several invoices or stay as credit. `AllocateArPayment` saves the share of each property (`TripInvoiceShares`), so Record payment, Allocate and an accepted payment slip all split.
+
+| Case                  | Rule                                                                                                                                                                     |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Part of each property | What it moved to the invoice with its Trip settlement lines. The rest is the trip lodge's. A property that moved nothing gets no share                                   |
+| Split                 | By what each property has left unpaid, with the split of [Pay the trip](../09-packages/04-cross-property-packages.md#pay-the-trip) (`TripShareSplit`), exact to the cent |
+| Credit note           | Lowers every part in proportion                                                                                                                                          |
+| No shares             | A normal invoice, a trip billed for one property, and an allocation made before this split. All of it belongs to the property that recorded the payment                  |
+| Reversed allocation   | Its shares stop counting. Matching again splits again                                                                                                                    |
+| Permission            | Only at the trip lodge, as for any AR payment                                                                                                                            |
+
+- **Reports:** the [Payments report](../22-reports/01-core-reports.md) and the night audit summary show each property its own part, with the receipt number and `received_on` of the payment (`ArPaymentsAtProperty`). The trip lodge has the rest, credit included, and no row when nothing is left. A payment matched or reversed later changes the report of the day it was received.
+- **Receipt:** **This payment covers** lists each invoice and property, then **Credit on account**, and adds up to the total. It shows how the payment is matched when it is printed.
+- **Not split:** the receipt sent to the accounting software ([Company billing](../26-accounting/02-company-billing.md#agent-trips)), and the company's balance, aging and statement, which stay at the trip lodge.
 
 ## Build order
 

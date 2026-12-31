@@ -30,6 +30,26 @@
         @endif
     </table>
 
+    @if ($receipt->lines !== [])
+        <div class="heading gap-24">{{ __('This payment covers') }}</div>
+        <table class="gap-8">
+            <thead>
+                <tr class="rule">
+                    <th style="width: 30%;">{{ __('Invoice') }}</th>
+                    <th>{{ __('Property') }}</th>
+                    <th class="num" style="width: 20%;">{{ __('Amount') }}</th>
+                </tr>
+            </thead>
+            @foreach ($receipt->lines as $line)
+                <tr class="rule">
+                    <td class="nowrap">{{ $line->invoiceNumber ?? __('Credit on account') }}</td>
+                    <td>{{ $line->propertyName }}</td>
+                    <td class="num">{{ number_format((float) $line->amount, 2) }}</td>
+                </tr>
+            @endforeach
+        </table>
+    @endif
+
     <table class="gap-24">
         <tr class="total"><td>{{ __('Total received') }}</td><td class="num">{{ $money($receipt->total) }}</td></tr>
     </table>

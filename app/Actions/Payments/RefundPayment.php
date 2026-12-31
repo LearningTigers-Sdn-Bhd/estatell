@@ -20,6 +20,7 @@ use App\Models\User;
 use App\Services\Folio\FolioOwner;
 use App\Services\Folio\ServiceDateRange;
 use App\Services\NightAudit\CurrentBusinessDate;
+use App\Services\Packages\TripPostingKeys;
 use Brick\Money\Money;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -31,6 +32,7 @@ class RefundPayment
         private CurrentBusinessDate $currentBusinessDate,
         private CloseSettledUnitFolio $closeSettledUnitFolio,
         private ServiceDateRange $serviceDateRange,
+        private TripPostingKeys $tripPostingKeys,
     ) {}
 
     /**
@@ -38,7 +40,7 @@ class RefundPayment
      * receipt number, and a positive line with the system Refund code on the payment's folio. A refund of a payment copied from the old system is `migrated` too. The surcharge is not
      * refunded: staff reverse that charge by hand. The folio row is locked first, so two refunds of one payment never
      * exceed it, and every check runs before the first write. The key `refund:{uuid}` makes a repeat return the
-     * existing refund. The last step closes the folio when it is an Open Unit folio of a CheckedOut unit at 0
+     * existing refund, also when the same form already refunded across the trip (`TripPostingKeys`). The last step closes the folio when it is an Open Unit folio of a CheckedOut unit at 0
      * (`CloseSettledUnitFolio`). `$methodId` gives the money back by another method: it needs `payment.refund-other-method`
      * and a `$reason`, and only a cash payment goes back in cash. `$void` refunds a whole payment taken on the current
      * business date that has no refund yet. An Online payment refunds only through Curlec, so it is refused
@@ -51,7 +53,7 @@ class RefundPayment
             $current = Payment::query()->findOrFail($payment->id);
             $folio = Folio::query()->lockForUpdate()->findOrFail($current->folio_id);
             $key = 'refund:'.$idempotencyKey;
-            $existing = FolioLine::query()->where('idempotency_key', $key)->first();
+            $existing = FolioLine::query()->whereIn('idempotency_key', $this->tripPostingKeys->refunds($idempotencyKey, $current))->first();
 
             if ($existing !== null) {
                 $refund = Payment::query()->where('folio_line_id', $existing->id)->first();

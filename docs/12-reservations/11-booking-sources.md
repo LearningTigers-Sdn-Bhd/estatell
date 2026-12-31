@@ -11,6 +11,7 @@ Record where every booking came from, in the property's own words (Phone, WhatsA
 ```
 booking_sources   id, property_id (FK, cascade), name (string 60), type (BookingSourceType),
                   ota_channel_id (FK ota_channels, restrict, nullable), uses_channel_logo (bool, default false), is_system (bool, default false),
+                  hides_card_prices (bool, default false),
                   is_active (bool, default true), sort_order (int),
                   badge_icon (BookingSourceIcon, nullable), badge_letters (string 2, nullable),
                   badge_color (SwatchColor), timestamps
@@ -27,19 +28,20 @@ reservations      + booking_source_id (FK booking_sources, restrict, not null), 
 - Each property has its own list. A reservation points to one row, so renaming a source renames it on every booking.
 - The row's type carries the rules. Nothing else in the code branches on the name.
 - Company, Walk-in and Booking Engine are one system row each. The code finds them by type alone. System rows have `sort_order` 1000, 1001 and 1002, so they sit after the rows staff add (lists order by `is_system`, then `sort_order`).
+- `hides_card_prices` starts the registration cards of its bookings without prices. It is set on the registration card's Layout tab, not here. See [Hiding prices](../16-registration/01-card-fields.md#hiding-prices).
 - An OTA row points to an [OTA channel](../21-channels/01-connections-and-feature-gate.md#ota-channels). Each real channel has at most one row per property. The **Other** channel can have many rows, one per name (for example Traveloka), so this rule lives in the Actions, not in an index.
 
 ## Enums
 
 `BookingSourceType`: label, tone and the rules.
 
-| Case          | Label                  | Tone    | Staff can add | Rule                                                                        |
-| ------------- | ---------------------- | ------- | ------------- | --------------------------------------------------------------------------- |
-| Direct        | Direct                 | neutral | Yes           | None                                                                        |
-| Ota           | OTA                    | info    | Yes           | Needs an OTA channel. The External reference is optional.                   |
-| Company       | Company / Travel agent | warning | No (system)   | The booking needs a company.                                                |
-| WalkIn        | Walk-in                | success | No (system)   | Only in Walk-in mode. Every unit needs a room or bed.                       |
-| BookingEngine | Booking Engine         | info    | No (system)   | Only the booking engine books on it. Staff forms and imports cannot use it. |
+| Case          | Label                  | Tone    | Staff can add | Rule                                                                         |
+| ------------- | ---------------------- | ------- | ------------- | ---------------------------------------------------------------------------- |
+| Direct        | Direct                 | neutral | Yes           | None                                                                         |
+| Ota           | OTA                    | info    | Yes           | Needs an OTA channel. The External reference is optional.                    |
+| Company       | Company / Travel agent | warning | No (system)   | The booking needs a company.                                                 |
+| WalkIn        | Walk-in                | success | No (system)   | Any arrival date. Picking it does not check the guest in; Walk-in mode does. |
+| BookingEngine | Booking Engine         | info    | No (system)   | Only the booking engine books on it. Staff forms and imports cannot use it.  |
 
 - `options()` lists the types staff can add: Direct and OTA.
 - `requiresOtaChannel()`, `requiresCompany()`, `isWalkIn()` and `isBookingEngine()` hold the rules.
@@ -153,16 +155,16 @@ OTA rows come from the onboarding [OTA lists](../17-onboarding/02-wizard-steps.m
 
 **Edit** beside the **Booking details** heading of the summary card opens the Sheet (`BookingDetailsSheet`), with `reservations.manage`. The page loads its lists and locks when it opens: `bookingDetailsOptions` (the sources and `BookingDetailLocks`), `companies`, `salesPeople` and `marketSegments`. A locked field is disabled and says why. The Sheet sends only the fields the user changed, so it does not undo a change someone else made to another field while the page was open. Company / Travel agent is offered only when the booking has a company or can still get one.
 
-| Case                                                 | Rule                                                                                                                          |
-| ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| Booking Engine booking                               | The source is locked, because the commission reads it                                                                         |
-| Channel manager booking                              | The source and External reference are locked, also after the property leaves the channel manager                              |
-| New source                                           | An active Direct, OTA or Company / Travel agent source. A walk-in can change to one of them, but no booking becomes a Walk-in |
-| Company / Travel agent source                        | Needs a company. Leaving this source keeps the company                                                                        |
-| Closed (Cancelled or Completed)                      | The company is locked. The other fields can change                                                                            |
-| Company change                                       | The rules of `UpdateReservationCompany`, with the credit limit reason                                                         |
-| Staff without `company.view`                         | Cannot change the company or pick the Company / Travel agent source                                                           |
-| [Trip](../09-packages/04-cross-property-packages.md) | Only this lodge's reservation changes, because each lodge has its own sources                                                 |
+| Case                                                 | Rule                                                                                                             |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Booking Engine booking                               | The source is locked, because the commission reads it                                                            |
+| Channel manager booking                              | The source and External reference are locked, also after the property leaves the channel manager                 |
+| New source                                           | An active Direct, OTA, Company / Travel agent or Walk-in source. Changing to Walk-in does not check the guest in |
+| Company / Travel agent source                        | Needs a company. Leaving this source keeps the company                                                           |
+| Closed (Cancelled or Completed)                      | The company is locked. The other fields can change                                                               |
+| Company change                                       | The rules of `UpdateReservationCompany`, with the credit limit reason                                            |
+| Staff without `company.view`                         | Cannot change the company or pick the Company / Travel agent source                                              |
+| [Trip](../09-packages/04-cross-property-packages.md) | Only this lodge's reservation changes, because each lodge has its own sources                                    |
 
 The Activity logs tab shows the old and new source and reference (`reservation.booking_source_updated`, `reservation.external_reference_updated`). Reports use the new source for past dates too. An issued owner statement is a saved copy, so it does not change.
 

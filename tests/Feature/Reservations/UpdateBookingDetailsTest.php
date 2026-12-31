@@ -121,7 +121,6 @@ test('a source that cannot be picked is refused', function (Closure $source) {
 
     expect($setup['reservation']->fresh()->booking_source_id)->toBe($setup['direct']->id);
 })->with([
-    'Walk-in' => [fn (Property $property) => BookingSourceFactory::systemFor($property->id, BookingSourceType::WalkIn)],
     'Booking Engine' => [fn (Property $property) => BookingSourceFactory::systemFor($property->id, BookingSourceType::BookingEngine)],
     'turned off' => [fn (Property $property) => BookingSource::factory()->inactive()->create(['property_id' => $property->id])],
     'another property' => [fn (Property $property) => BookingSource::factory()->create()],
@@ -136,6 +135,18 @@ test('a walk-in can change to another source', function () {
     expect($result->isRefused())->toBeFalse()
         ->and($setup['reservation']->fresh()->booking_source_id)->toBe($setup['direct']->id);
 });
+
+test('a booking can change to the Walk-in source, also when it is closed', function (ReservationStatus $status) {
+    $setup = bookingDetailsSetup();
+    $setup['reservation']->forceFill(['status' => $status])->save();
+    $walkIn = BookingSourceFactory::systemFor($setup['property']->id, BookingSourceType::WalkIn);
+
+    $this->actingAs($setup['user'])
+        ->put(bookingDetailsUrl($setup['property'], $setup['reservation']), ['booking_source_id' => $walkIn->id])
+        ->assertSessionHasNoErrors();
+
+    expect($setup['reservation']->fresh()->booking_source_id)->toBe($walkIn->id);
+})->with([ReservationStatus::Confirmed, ReservationStatus::Completed]);
 
 test('a Booking Engine booking keeps its source and its other details can change', function () {
     $setup = bookingDetailsSetup();
@@ -289,16 +300,16 @@ function bookingDetailsOptions(array $setup, ?User $as = null): ?array
     )->assertOk()->json('props.bookingDetailsOptions');
 }
 
-test('the Sheet offers the active Direct, OTA and Company sources, and the page loads them only when asked', function () {
+test('the Sheet offers the active Direct, OTA, Company and Walk-in sources, and the page loads them only when asked', function () {
     $setup = bookingDetailsSetup();
     PropertySetting::factory()->for($setup['property'])->create();
     BookingSource::factory()->inactive()->create(['property_id' => $setup['property']->id]);
-    BookingSourceFactory::systemFor($setup['property']->id, BookingSourceType::WalkIn);
+    $walkIn = BookingSourceFactory::systemFor($setup['property']->id, BookingSourceType::WalkIn);
     BookingSourceFactory::systemFor($setup['property']->id, BookingSourceType::BookingEngine);
 
     $options = bookingDetailsOptions($setup);
 
-    expect(array_column($options['sources'], 'id'))->toBe([$setup['direct']->id, $setup['ota']->id, $setup['companySource']->id])
+    expect(array_column($options['sources'], 'id'))->toBe([$setup['direct']->id, $setup['ota']->id, $setup['companySource']->id, $walkIn->id])
         ->and($options['sourceLocked'])->toBeFalse()
         ->and($options['referenceLocked'])->toBeFalse();
 

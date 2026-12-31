@@ -16,6 +16,7 @@ use App\Enums\RegistrationCardScope;
 use App\Enums\RegistrationCardStatus;
 use App\Enums\TermsDocumentKind;
 use App\Enums\UnitStatus;
+use App\Models\BookingSource;
 use App\Models\Guest;
 use App\Models\GuestIdentityDocument;
 use App\Models\Property;
@@ -851,3 +852,129 @@ test('a signed card keeps the property name it was signed with in the header', f
         ->toContain(e($old))
         ->not->toContain('Renamed Hotel');
 });
+
+test('a source that hides prices leaves them off the card, the blank form and the signed copy', function (bool $hides) {
+    $setup = cardSetup();
+    $setup['property']->registrationCardFields()->whereIn('field', ['rate_per_night', 'total_charges'])->update(['visibility' => 'required']);
+    $setup['unit']->reservation->bookingSource->update(['hides_card_prices' => $hides]);
+    $prices = fn (array $fields): array => array_values(array_intersect(array_column($fields, 'field'), ['rate_per_night', 'total_charges']));
+    $this->actingAs($setup['owner']);
+
+    $sheet = cardSheet($setup)['card'];
+    $blank = app(RegistrationCardDocumentBuilder::class)->forBlank($setup['property'], RegistrationCard::query()->sole(), Locale::English);
+    $signed = signedCard($setup);
+
+    $expected = $hides ? [] : ['rate_per_night', 'total_charges'];
+    expect($prices($sheet['fields']))->toBe($expected)
+        ->and($prices($sheet['draftFields']))->toBe($expected)
+        ->and($prices($blank->fields))->toBe($expected)
+        ->and($prices($signed->snapshot['fields']))->toBe($expected)
+        ->and(array_column($blank->fields, 'field'))->toContain('booking_number', 'room');
+})->with(['hidden' => true, 'shown' => false]);
+
+test('a draft follows the booking to its new source, and a signed card keeps its prices', function () {
+    $setup = cardSetup();
+    $setup['property']->registrationCardFields()->where('field', 'total_charges')->update(['visibility' => 'required']);
+    $hiding = BookingSource::factory()->for($setup['property'])->create(['hides_card_prices' => true]);
+    $draft = app(PrepareRegistrationCard::class)($setup['unitGuest']);
+    $builder = app(RegistrationCardDocumentBuilder::class);
+
+    $setup['unit']->reservation->forceFill(['booking_source_id' => $hiding->id])->save();
+    expect(array_column($builder->forBlank($setup['property'], $draft, Locale::English)->fields, 'field'))->not->toContain('total_charges');
+
+    $hiding->update(['hides_card_prices' => false]);
+    $this->actingAs($setup['owner']);
+    $signed = signedCard($setup);
+    $hiding->update(['hides_card_prices' => true]);
+    expect(array_column($builder->forSigned($signed)->fields, 'field'))->toContain('total_charges');
+});
+
+test('the staff choice for one card wins over the source, up to the signed copy', function (bool $sourceHides, bool $choice) {
+    $setup = cardSetup();
+    $setup['property']->registrationCardFields()->where('field', 'total_charges')->update(['visibility' => 'required']);
+    $setup['unit']->reservation->bookingSource->update(['hides_card_prices' => $sourceHides]);
+    $this->actingAs($setup['owner'])
+        ->put(route('registration.update', [$setup['property']->code, $setup['unitGuest']]), ['show_prices' => $choice])
+        ->assertSessionHasNoErrors();
+
+    $sheet = cardSheet($setup);
+    $guestFields = $this->get(route('registration.guest', [$setup['property']->code, $setup['unitGuest']]))->inertiaProps('card.fields');
+    $blank = app(RegistrationCardDocumentBuilder::class)->forBlank($setup['property'], RegistrationCard::query()->sole(), Locale::English);
+    $signed = signedCard($setup);
+
+    expect($sheet['prices'])->toMatchArray(['choice' => $choice, 'sourceShows' => ! $sourceHides])
+        ->and(in_array('total_charges', array_column($guestFields, 'field'), true))->toBe($choice)
+        ->and(in_array('total_charges', array_column($blank->fields, 'field'), true))->toBe($choice)
+        ->and(in_array('total_charges', array_column($signed->snapshot['fields'], 'field'), true))->toBe($choice);
+})->with([
+    'shown although the source hides' => [true, true],
+    'hidden although the source shows' => [false, false],
+]);
+
+test('the sheet offers only the prices the Layout shows, and a signed card has no switch', function () {
+    $setup = cardSetup();
+    $this->actingAs($setup['owner'])
+        ->put(route('registration.update', [$setup['property']->code, $setup['unitGuest']]), ['show_prices' => true]);
+
+    expect(cardSheet($setup)['prices']['lines'])->toBe([])
+        ->and(array_column(cardSheet($setup)['card']['fields'], 'field'))->not->toContain('total_charges', 'rate_per_night');
+
+    $setup['property']->registrationCardFields()->where('field', 'total_charges')->update(['visibility' => 'required']);
+    expect(cardSheet($setup)['prices']['lines'])->toBe([['field' => 'total_charges', 'label' => 'Total charges', 'value' => 'MYR 300.00']]);
+
+    signedCard($setup);
+    expect(cardSheet($setup)['prices'])->toBeNull();
+});
+
+test('a new card after a void follows the source again', function () {
+    $setup = cardSetup();
+    $card = app(PrepareRegistrationCard::class)($setup['unitGuest']);
+    $card->forceFill(['show_prices' => true])->save();
+    app(VoidRegistrationCard::class)($setup['owner'], $card, 'Wrong guest');
+
+    expect(app(PrepareRegistrationCard::class)($setup['unitGuest'])->refresh()->show_prices)->toBeNull();
+});
+
+test('a draft save without a price choice keeps the one on the card', function () {
+    $setup = cardSetup();
+    $url = route('registration.update', [$setup['property']->code, $setup['unitGuest']]);
+    $this->actingAs($setup['owner'])->put($url, ['show_prices' => false])->assertSessionHasNoErrors();
+
+    $this->put($url, ['remarks' => 'Late arrival', 'show_prices' => null])->assertSessionHasNoErrors();
+
+    expect(RegistrationCard::query()->sole())
+        ->remarks->toBe('Late arrival')
+        ->show_prices->toBeFalse();
+});
+
+test('signing is refused when the prices are not the ones the guest saw', function (bool $showsNow, array $seen) {
+    $setup = cardSetup();
+    $setup['property']->registrationCardFields()->where('field', 'total_charges')->update(['visibility' => 'required']);
+    $card = app(PrepareRegistrationCard::class)($setup['unitGuest']);
+    $card->forceFill(['show_prices' => $showsNow])->save();
+
+    $this->actingAs($setup['owner'])
+        ->post(signUrl($setup), cardPayload($setup, ['seen_prices' => $seen]))
+        ->assertRedirect(route('registration.guest', [$setup['property']->code, $setup['unitGuest'], 'locale' => 'ms']))
+        ->assertSessionHas('inertia.flash_data.toast.message', 'The prices on this card have changed. Check them, then sign again.');
+
+    expect($card->refresh()->status)->toBe(RegistrationCardStatus::Draft)
+        ->and($card->number)->toBeNull()
+        ->and($setup['guest']->refresh()->full_name)->not->toBe('Aisyah Rahman')
+        ->and(Activity::query()->where('event', 'registration_card.signed')->count())->toBe(0);
+})->with([
+    'prices were hidden, now shown' => [true, []],
+    'prices were shown, now hidden' => [false, ['total_charges' => 'MYR 300.00']],
+    'the amount changed' => [true, ['total_charges' => 'MYR 250.00']],
+]);
+
+test('signing works with the prices the guest saw', function (bool $shows, array $seen) {
+    $setup = cardSetup();
+    $setup['property']->registrationCardFields()->whereIn('field', ['rate_per_night', 'total_charges'])->update(['visibility' => 'required']);
+    app(PrepareRegistrationCard::class)($setup['unitGuest'])->forceFill(['show_prices' => $shows])->save();
+
+    expect(signedCard($setup, ['seen_prices' => $seen])->status)->toBe(RegistrationCardStatus::Signed);
+})->with([
+    'shown, in any order' => [true, ['total_charges' => 'MYR 300.00', 'rate_per_night' => 'MYR 100.00']],
+    'hidden' => [false, []],
+]);

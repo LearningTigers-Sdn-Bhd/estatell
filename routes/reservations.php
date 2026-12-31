@@ -137,6 +137,7 @@ Route::prefix('reservations')->name('reservations.')->scopeBindings()->group(fun
                 Route::post('reopen', [ReservationFolioController::class, 'reopen'])->name('reopen');
                 Route::post('void-invoice-and-reopen', [ReservationFolioController::class, 'voidInvoiceAndReopen'])->middleware(['can:'.PermissionEnum::CityLedgerInvoice->value, 'can:'.PermissionEnum::FolioReopen->value])->name('void-invoice-and-reopen');
                 Route::post('payments', [ReservationPaymentController::class, 'storeForFolio'])->middleware('can:'.PermissionEnum::PaymentRecord->value)->name('payments.store');
+                Route::post('payments/{payment}/refunds/quote', [ReservationPaymentController::class, 'quoteTripRefund'])->middleware('can:'.PermissionEnum::PaymentRefund->value)->name('payments.refunds.quote');
                 Route::post('payments/{payment}/refunds', [ReservationPaymentController::class, 'refund'])->middleware('can:'.PermissionEnum::PaymentRefund->value)->name('payments.refunds.store');
                 Route::post('payments/{payment}/void', [ReservationPaymentController::class, 'void'])->middleware('can:'.PermissionEnum::PaymentRefund->value)->name('payments.void');
                 Route::post('credit-moves', [ReservationCreditMoveController::class, 'store'])->middleware('can:'.PermissionEnum::PaymentRecord->value)->name('credit-moves.store');
@@ -248,6 +249,7 @@ Route::prefix('reservations')->name('reservations.')->scopeBindings()->group(fun
         Route::put('dates', [ReservationUnitStayController::class, 'changeGroupDates'])->name('dates');
         Route::post('package/cancel-linked', [PackageBookingController::class, 'cancelLinked'])->name('package.cancel-linked');
         Route::post('trip/stays', [PackageBookingController::class, 'addStay'])->name('trip.stays.store');
+        Route::post('trip/payments/quote', [PackageBookingController::class, 'quoteTripPayment'])->middleware('can:'.PermissionEnum::PaymentRecord->value)->name('trip.payments.quote');
         Route::post('trip/payments', [PackageBookingController::class, 'payTrip'])->middleware('can:'.PermissionEnum::PaymentRecord->value)->name('trip.payments.store');
         Route::post('trip/invoice', [TripInvoiceController::class, 'store'])->middleware('can:'.PermissionEnum::FolioClose->value)->name('trip.invoice.store');
         Route::post('trip/invoice/reopen', [TripInvoiceController::class, 'reopen'])->middleware('can:'.PermissionEnum::FolioReopen->value)->name('trip.invoice.reopen');

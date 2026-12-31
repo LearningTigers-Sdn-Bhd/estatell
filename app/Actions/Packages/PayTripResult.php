@@ -5,7 +5,7 @@ namespace App\Actions\Packages;
 use App\Models\Payment;
 
 /**
- * What `PayTrip` returns: one payment per lodge that took a share, or a refusal. `lodgeName` names the lodge a refusal
+ * What `PayTrip` returns: one payment per lodge that took a share, all with one receipt number, or a refusal. `lodgeName` names the lodge a refusal
  * is about; a refusal of `RecordPayment` keeps its code in `refusal`.
  */
 final readonly class PayTripResult

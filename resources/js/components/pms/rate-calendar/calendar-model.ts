@@ -520,6 +520,7 @@ export function rangePlansOf(roomType: RoomType | undefined, from: string) {
             name: plan.name,
             derived: plan.derived,
             followsName: plan.followsName,
+            pricingBasis: plan.pricingBasis,
             isPackage: plan.pricingBasis === 'package',
             firstPrice:
                 plan.cells.find((cell) => cell.date === from)?.amount ?? null,

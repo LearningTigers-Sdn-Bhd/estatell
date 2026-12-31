@@ -2,7 +2,6 @@
 
 namespace App\Services\Registration;
 
-use App\Enums\FieldVisibility;
 use App\Models\Guest;
 use App\Models\GuestIdentityDocument;
 use App\Models\Property;
@@ -17,7 +16,7 @@ use Carbon\CarbonInterface;
  */
 class RegistrationCardSnapshot
 {
-    public function __construct(private TermsRenderer $renderer, private CountryOptions $countries) {}
+    public function __construct(private TermsRenderer $renderer, private CountryOptions $countries, private RegistrationCardVisibleFields $visibleFields) {}
 
     /**
      * @param  array<string, string>  $stay  from `RegistrationCardStay`
@@ -68,12 +67,10 @@ class RegistrationCardSnapshot
      */
     public function fields(Property $property, RegistrationCard $card, Guest $guest, ?GuestIdentityDocument $document, array $stay): array
     {
-        $visible = $property->registrationCardFields()->ordered()->get()
-            ->filter(fn ($setting): bool => $setting->visibility !== FieldVisibility::Hidden);
         $guestValues = $this->guestValues($guest, $document, $card);
         $fields = [];
 
-        foreach ($visible as $setting) {
+        foreach ($this->visibleFields->for($property, $card) as $setting) {
             $key = $setting->field->value;
             $value = $guestValues[$key] ?? $stay[$key] ?? null;
 

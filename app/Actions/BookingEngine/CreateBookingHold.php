@@ -14,6 +14,7 @@ use App\Services\BookingEngine\BookingBasket;
 use App\Services\BookingEngine\BookingHoldLimits;
 use App\Services\BookingEngine\BookingOffer;
 use App\Services\BookingEngine\BookingWindow;
+use App\Services\Rates\PricingBasisLock;
 use Brick\Math\BigDecimal;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -32,6 +33,7 @@ class CreateBookingHold
         private BookingBasket $basket,
         private BookingHoldLimits $limits,
         private AnnounceBookingHoldRooms $announce,
+        private PricingBasisLock $pricingBasisLock,
     ) {}
 
     public function __invoke(BookingClient $client, Property $property, NewBookingHoldData $data): BookingHoldResult
@@ -96,6 +98,12 @@ class CreateBookingHold
 
         foreach ($data->lines as $position => $line) {
             $this->addLine($hold, $line, $offers[$position], $position);
+        }
+
+        if (array_any($offers, fn (BookingOffer $offer): bool => $this->pricingBasisLock->changedSince($offer->ratePlan))) {
+            $hold->delete();
+
+            return BookingHoldResult::refused(BookingHoldResult::REFUSAL_PLAN_NOT_AVAILABLE, __('This rate has changed. Choose your room again.'));
         }
 
         ($this->announce)($hold);

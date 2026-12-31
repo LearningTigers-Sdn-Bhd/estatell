@@ -1,4 +1,5 @@
 import { useForm } from '@inertiajs/react';
+import { ArrowLeftRight } from 'lucide-react';
 import { EnumSelect } from '@/components/pms/enum-select';
 import type { EnumOption } from '@/components/pms/enum-select';
 import { UnsavedChangesDialog } from '@/components/pms/unsaved-changes-dialog';
@@ -10,6 +11,7 @@ import {
     FieldError,
     FieldGroup,
     FieldLabel,
+    FieldTitle,
 } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import {
@@ -107,10 +109,12 @@ function PercentField({
 
 /**
  * Name, description and the extra guest charges that fit the plan's pricing basis.
- * The pricing basis itself is fixed when the plan is created.
+ * The pricing basis has its own Change dialog, open only while nothing uses the plan.
  */
 export function DetailsForm({
     ratePlan,
+    pricingType,
+    onChangePricingType,
     currency,
     nightsLockedReason = null,
     groupRateOptions = [],
@@ -120,6 +124,9 @@ export function DetailsForm({
     tourFacilityOptions = [],
 }: {
     ratePlan: RatePlan;
+    pricingType: App.Data.Rates.RatePlanPricingTypeData;
+    /** Opens the Change pricing type dialog, which the page renders outside this form. */
+    onChangePricingType: () => void;
     currency: App.Data.Property.CurrencyData;
     /** The plans a larger booking can switch to: active, with a fewest rooms set. */
     groupRateOptions?: EnumOption[];
@@ -236,6 +243,33 @@ export function DetailsForm({
                         Shown to guests and agents.
                     </FieldDescription>
                     <FieldError>{form.errors.description}</FieldError>
+                </Field>
+                <Field>
+                    <FieldTitle>Pricing</FieldTitle>
+                    <div className="flex flex-wrap items-center gap-3">
+                        <span className="text-sm">{pricingType.label}</span>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={
+                                pricingType.lockedReason !== null ||
+                                form.isDirty
+                            }
+                            aria-label="Change pricing type"
+                            aria-describedby="pricing-type-note"
+                            onClick={() => onChangePricingType()}
+                        >
+                            <ArrowLeftRight data-icon="inline-start" />
+                            Change
+                        </Button>
+                    </div>
+                    <FieldDescription id="pricing-type-note">
+                        {pricingType.lockedReason ??
+                            (form.isDirty
+                                ? 'Save your changes first.'
+                                : 'You can change it until the plan is booked or another plan uses it.')}
+                    </FieldDescription>
                 </Field>
                 {hasRoomLimits && (
                     <Field

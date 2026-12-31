@@ -13,19 +13,19 @@ class SaveRatePlanStayDiscounts
     /**
      * Replace the plan's long-stay discounts with the given list. Rows are matched by `min_nights`.
      *
-     * Returns false for an archived plan or a Package plan. A save that changes nothing is not logged.
+     * Returns false for an archived plan, a Package plan, or a plan whose pricing type is not the `$shownBasis` of the page. A save that changes nothing is not logged.
      *
      * Amount rules on a PerGuest plan keep `per_room` (an Amount once per room, not per guest). Every other rule
      * stores false.
      *
      * @param  list<array{min_nights: int, discount_type: string, value: string|int|float, per_room?: bool, from_night: int}>  $discounts
      */
-    public function __invoke(User $actor, RatePlan $ratePlan, array $discounts): bool
+    public function __invoke(User $actor, RatePlan $ratePlan, array $discounts, ?PricingBasis $shownBasis = null): bool
     {
-        return DB::transaction(function () use ($actor, $ratePlan, $discounts): bool {
+        return DB::transaction(function () use ($actor, $ratePlan, $discounts, $shownBasis): bool {
             $ratePlan = RatePlan::query()->lockForUpdate()->findOrFail($ratePlan->id);
 
-            if ($ratePlan->archived_at !== null || in_array($ratePlan->pricing_basis, [PricingBasis::Package, PricingBasis::DayUse], true)) {
+            if ($ratePlan->archived_at !== null || in_array($ratePlan->pricing_basis, [PricingBasis::Package, PricingBasis::DayUse], true) || ($shownBasis !== null && $ratePlan->pricing_basis !== $shownBasis)) {
                 return false;
             }
 

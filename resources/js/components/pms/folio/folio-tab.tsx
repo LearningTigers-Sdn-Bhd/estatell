@@ -46,14 +46,14 @@ import {
     PrintVoucherDialog,
     type VoucherOptions,
 } from '@/components/pms/folio/print-voucher-dialog';
-import { RecordPaymentDialog } from '@/components/pms/folio/record-payment-dialog';
+import { RecordPaymentSheet } from '@/components/pms/folio/record-payment-sheet';
 import { SettleCityLedgerDialog } from '@/components/pms/folio/settle-city-ledger-dialog';
 import { VoidPaymentDialog } from '@/components/pms/folio/void-payment-dialog';
 import { MoveCreditDialog } from '@/components/pms/folio/move-credit-dialog';
 import { RefundCreditDialog } from '@/components/pms/folio/refund-credit-dialog';
 import { UndoCreditMoveDialog } from '@/components/pms/folio/undo-credit-move-dialog';
 import { UndoTaxMoveDialog } from '@/components/pms/folio/undo-tax-move-dialog';
-import { RefundPaymentDialog } from '@/components/pms/folio/refund-payment-dialog';
+import { RefundPaymentSheet } from '@/components/pms/folio/refund-payment-sheet';
 import { RemoveDiscountDialog } from '@/components/pms/folio/remove-discount-dialog';
 import { RemoveRoundingDialog } from '@/components/pms/folio/remove-rounding-dialog';
 import { ReverseLineDialog } from '@/components/pms/folio/reverse-line-dialog';
@@ -122,6 +122,7 @@ export function FolioTab({
     folioDiscounts,
     manualReasons,
     paymentOptions,
+    tripAmountToPay = null,
     canViewCompany,
     companies,
     canManageRouting,
@@ -147,6 +148,8 @@ export function FolioTab({
     /** The reasons the manual folio dialog offers. */
     manualReasons: EnumOption[];
     paymentOptions?: App.Data.Payments.PaymentFormOptionsData;
+    /** What the whole trip still owes, for Pay for in Record payment. */
+    tripAmountToPay?: string | null;
     canViewCompany: boolean;
     companies?: App.Data.CityLedger.CompanyOptionData[];
     canManageRouting: boolean;
@@ -964,16 +967,17 @@ export function FolioTab({
                     />
                 )}
                 {folio.canRecordPayment && (
-                    <RecordPaymentDialog
+                    <RecordPaymentSheet
                         open={paying}
                         onOpenChange={setPaying}
                         owner={owner}
                         folio={folio}
                         options={paymentOptions}
+                        tripAmountToPay={tripAmountToPay}
                         currency={currency}
                     />
                 )}
-                <RefundPaymentDialog
+                <RefundPaymentSheet
                     owner={owner}
                     folioId={Number(folio.key)}
                     row={refunding}
