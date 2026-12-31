@@ -570,7 +570,7 @@ export function TimelineBookFacility({
                   {
                       value: 'event',
                       label: 'Event',
-                      description: 'A group or a non-staying guest.',
+                      description: 'A group or function.',
                       icon: CalendarDays,
                   },
               ]
@@ -580,7 +580,7 @@ export function TimelineBookFacility({
                   {
                       value: 'walk-in',
                       label: 'Walk-in',
-                      description: 'Not staying. Makes a non-room reservation.',
+                      description: 'Not staying here.',
                       icon: Footprints,
                   },
               ]
@@ -650,6 +650,7 @@ export function TimelineBookFacility({
                 <ChoiceCards
                     id="book-for-type"
                     legend="For"
+                    columns={choices.length === 3 ? 3 : 2}
                     choices={choices}
                     value={type}
                     onValueChange={(value) => setType(value as OwnerType)}
