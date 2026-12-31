@@ -618,7 +618,7 @@ export function UnitsTab({
                     )}
                 </div>
             ) : (
-                <div className="overflow-hidden rounded-xl border">
+                <div className="@container overflow-hidden rounded-xl border">
                     <Table>
                         <TableHeader>
                             <TableRow>
@@ -636,21 +636,29 @@ export function UnitsTab({
                                     </TableHead>
                                 )}
                                 <TableHead>Night</TableHead>
-                                <TableHead>Room</TableHead>
-                                <TableHead>Rate</TableHead>
+                                <TableHead className="hidden @2xl:table-cell">
+                                    Room
+                                </TableHead>
+                                <TableHead className="hidden @2xl:table-cell">
+                                    Rate
+                                </TableHead>
                                 {taxAmounts === null ? (
                                     <TableHead className="text-right">
                                         Amount
                                     </TableHead>
                                 ) : (
                                     <>
-                                        <TableHead className="text-right">
+                                        <TableHead className="py-2 text-right @2xl:py-0">
                                             {taxAmounts.excludingLabel}
-                                            {currencyLabel}
+                                            <span className="block font-normal text-muted-foreground @2xl:inline @2xl:font-medium @2xl:text-foreground">
+                                                {currencyLabel}
+                                            </span>
                                         </TableHead>
-                                        <TableHead className="text-right">
+                                        <TableHead className="py-2 text-right @2xl:py-0">
                                             {taxAmounts.includingLabel}
-                                            {currencyLabel}
+                                            <span className="block font-normal text-muted-foreground @2xl:inline @2xl:font-medium @2xl:text-foreground">
+                                                {currencyLabel}
+                                            </span>
                                         </TableHead>
                                     </>
                                 )}
@@ -686,19 +694,32 @@ export function UnitsTab({
                                     <TableCell>
                                         <DateText date={night.date} />
                                         {night.isCharged && (
-                                            <span className="ms-2 text-xs text-muted-foreground">
+                                            <span className="ms-2 hidden text-xs text-muted-foreground @2xl:inline">
                                                 Charged
                                             </span>
                                         )}
+                                        <span className="block text-xs whitespace-normal text-muted-foreground @2xl:hidden">
+                                            {[
+                                                night.isCharged
+                                                    ? 'Charged'
+                                                    : null,
+                                                night.assigned ?? 'Unassigned',
+                                                night.ratePlan,
+                                            ]
+                                                .filter(Boolean)
+                                                .join(' · ')}
+                                        </span>
                                     </TableCell>
-                                    <TableCell>
+                                    <TableCell className="hidden @2xl:table-cell">
                                         {night.assigned ?? (
                                             <Badge variant="outline">
                                                 Unassigned
                                             </Badge>
                                         )}
                                     </TableCell>
-                                    <TableCell>{night.ratePlan}</TableCell>
+                                    <TableCell className="hidden @2xl:table-cell">
+                                        {night.ratePlan}
+                                    </TableCell>
                                     {taxAmounts === null ? (
                                         <TableCell className="text-right">
                                             <MoneyText
@@ -733,10 +754,14 @@ export function UnitsTab({
                         <TableFooter>
                             <TableRow>
                                 <TableCell
-                                    colSpan={unit.canChangePrice ? 4 : 3}
+                                    colSpan={unit.canChangePrice ? 2 : 1}
                                 >
                                     Total
                                 </TableCell>
+                                <TableCell
+                                    colSpan={2}
+                                    className="hidden @2xl:table-cell"
+                                />
                                 {taxAmounts === null ? (
                                     <TableCell className="text-right">
                                         <MoneyText
