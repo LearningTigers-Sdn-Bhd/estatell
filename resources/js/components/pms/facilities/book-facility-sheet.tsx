@@ -38,6 +38,9 @@ import {
     walkIn as storeWalkIn,
 } from '@/routes/facility-bookings';
 import { store as storeFolio } from '@/routes/facility-bookings/folios';
+import { cn } from '@/lib/utils';
+import { BookingForCard } from './booking-for-card';
+import type { BookingFor } from './booking-for-card';
 
 type Facility = App.Data.Facilities.FacilityOptionData;
 type Booking = App.Data.Facilities.FacilityBookingRowData;
@@ -92,8 +95,8 @@ type Props = {
     initialDate?: string;
     /** A new booking starts on this session of the initial facility, as Book on the Session Sheet does. */
     initialSession?: { startsAt: string; endsAt: string };
-    /** Shows "For {ownerLabel}" with **Change**, which goes back to the Timeline's For step. */
-    ownerLabel?: string;
+    /** The card that names the owner, with **Change**, which goes back to the Timeline's For step. */
+    bookingFor?: BookingFor;
     onChangeOwner?: () => void;
 };
 
@@ -128,7 +131,7 @@ function BookFacilityForm({
     initialFacilityId,
     initialDate,
     initialSession,
-    ownerLabel,
+    bookingFor,
     onChangeOwner,
 }: Props) {
     const isReservation = owner.type === 'reservation';
@@ -437,6 +440,7 @@ function BookFacilityForm({
         return (
             <FormOverlay
                 variant="sheet"
+                size="lg"
                 open={open}
                 onOpenChange={onOpenChange}
                 title="New third-party folio"
@@ -540,6 +544,7 @@ function BookFacilityForm({
     return (
         <FormOverlay
             variant="sheet"
+            size="lg"
             open={open}
             onOpenChange={onOpenChange}
             title={booking ? 'Edit booking' : 'Book activity or facility'}
@@ -547,7 +552,7 @@ function BookFacilityForm({
                 booking
                     ? undefined
                     : owner.type === 'walk-in'
-                      ? 'Book an activity, a hall or equipment for a walk-in. Saving makes a non-room reservation with its own folio.'
+                      ? 'Saving makes a non-room reservation with its own folio.'
                       : `Book an activity, a hall or equipment for this ${isReservation ? 'reservation' : 'event'}.`
             }
             errors={errors}
@@ -566,24 +571,12 @@ function BookFacilityForm({
                 (quote?.refusal ?? null) !== null
             }
         >
-            <FieldGroup>
-                {ownerLabel !== undefined && (
-                    <Field orientation="horizontal">
-                        <FieldLabel>For</FieldLabel>
-                        <span className="min-w-0 flex-1 truncate text-sm">
-                            {ownerLabel}
-                        </span>
-                        {onChangeOwner && (
-                            <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                onClick={onChangeOwner}
-                            >
-                                Change
-                            </Button>
-                        )}
-                    </Field>
+            <FieldGroup className="gap-4">
+                {bookingFor && (
+                    <BookingForCard
+                        owner={bookingFor}
+                        onChange={onChangeOwner}
+                    />
                 )}
                 <Field data-invalid={!!errors.facility_id}>
                     <FieldLabel htmlFor="booking-facility">
@@ -601,85 +594,172 @@ function BookFacilityForm({
                     <FieldError>{errors.facility_id}</FieldError>
                 </Field>
 
-                <Field data-invalid={!!errors.booking_date}>
-                    <FieldLabel htmlFor="booking-date">Date</FieldLabel>
-                    <DatePicker
-                        id="booking-date"
-                        value={data.booking_date}
-                        onChange={(value) => setData('booking_date', value)}
-                        min={
-                            owner.type === 'event' ? owner.startsOn : undefined
-                        }
-                        max={owner.type === 'event' ? owner.endsOn : undefined}
-                        placeholder="e.g. 12/12/2026"
-                        aria-invalid={!!errors.booking_date}
-                    />
-                    <FieldError>{errors.booking_date}</FieldError>
-                </Field>
-
-                {hasSessions ? (
-                    <Field data-invalid={!!errors.starts_at}>
-                        <FieldLabel htmlFor="booking-session">
-                            Session
-                        </FieldLabel>
-                        <EnumSelect
-                            id="booking-session"
-                            name="session"
-                            options={sessionOptions}
-                            value={
-                                data.starts_at === ''
-                                    ? ''
-                                    : sessionKey(data.starts_at, data.ends_at)
+                <div
+                    className={cn(
+                        'grid gap-x-3 gap-y-4 sm:gap-x-4',
+                        // The session label carries its places left, so it gets the wider column on a phone.
+                        hasSessions
+                            ? 'grid-cols-[8rem_minmax(0,1fr)] sm:grid-cols-2'
+                            : 'grid-cols-2 sm:grid-cols-3',
+                    )}
+                >
+                    <Field
+                        data-invalid={!!errors.booking_date}
+                        className={cn(
+                            !hasSessions && 'col-span-2 sm:col-span-1',
+                        )}
+                    >
+                        <FieldLabel htmlFor="booking-date">Date</FieldLabel>
+                        <DatePicker
+                            id="booking-date"
+                            value={data.booking_date}
+                            onChange={(value) => setData('booking_date', value)}
+                            min={
+                                owner.type === 'event'
+                                    ? owner.startsOn
+                                    : undefined
                             }
-                            onValueChange={pickSession}
-                            placeholder="Choose a session"
-                            aria-invalid={!!errors.starts_at}
+                            max={
+                                owner.type === 'event'
+                                    ? owner.endsOn
+                                    : undefined
+                            }
+                            placeholder="e.g. 12/12/2026"
+                            aria-invalid={!!errors.booking_date}
                         />
-                        <FieldError>{errors.starts_at}</FieldError>
+                        <FieldError>{errors.booking_date}</FieldError>
                     </Field>
-                ) : (
-                    <div className="grid grid-cols-2 gap-4">
+
+                    {hasSessions ? (
                         <Field data-invalid={!!errors.starts_at}>
-                            <FieldLabel htmlFor="booking-from">From</FieldLabel>
-                            <Input
-                                id="booking-from"
-                                type="time"
-                                value={data.starts_at}
-                                onChange={(change) =>
-                                    setData('starts_at', change.target.value)
+                            <FieldLabel htmlFor="booking-session">
+                                Session
+                            </FieldLabel>
+                            <EnumSelect
+                                id="booking-session"
+                                name="session"
+                                options={sessionOptions}
+                                value={
+                                    data.starts_at === ''
+                                        ? ''
+                                        : sessionKey(
+                                              data.starts_at,
+                                              data.ends_at,
+                                          )
                                 }
+                                onValueChange={pickSession}
+                                placeholder="Choose a session"
                                 aria-invalid={!!errors.starts_at}
                             />
                             <FieldError>{errors.starts_at}</FieldError>
                         </Field>
-                        <Field data-invalid={!!errors.ends_at}>
-                            <FieldLabel htmlFor="booking-to">To</FieldLabel>
-                            <Input
-                                id="booking-to"
-                                type="time"
-                                value={data.ends_at}
-                                onChange={(change) =>
-                                    setData('ends_at', change.target.value)
-                                }
-                                aria-invalid={!!errors.ends_at}
-                            />
-                            <FieldError>{errors.ends_at}</FieldError>
-                        </Field>
-                    </div>
-                )}
+                    ) : (
+                        <>
+                            <Field data-invalid={!!errors.starts_at}>
+                                <FieldLabel htmlFor="booking-from">
+                                    From
+                                </FieldLabel>
+                                <Input
+                                    id="booking-from"
+                                    type="time"
+                                    value={data.starts_at}
+                                    onChange={(change) =>
+                                        setData(
+                                            'starts_at',
+                                            change.target.value,
+                                        )
+                                    }
+                                    aria-invalid={!!errors.starts_at}
+                                />
+                                <FieldError>{errors.starts_at}</FieldError>
+                            </Field>
+                            <Field data-invalid={!!errors.ends_at}>
+                                <FieldLabel htmlFor="booking-to">To</FieldLabel>
+                                <Input
+                                    id="booking-to"
+                                    type="time"
+                                    value={data.ends_at}
+                                    onChange={(change) =>
+                                        setData('ends_at', change.target.value)
+                                    }
+                                    aria-invalid={!!errors.ends_at}
+                                />
+                                <FieldError>{errors.ends_at}</FieldError>
+                            </Field>
+                        </>
+                    )}
+                </div>
 
-                {byPerson ? (
-                    <div className="grid grid-cols-2 gap-4">
+                <div
+                    className={cn(
+                        'grid grid-cols-2 gap-4',
+                        byPerson && 'sm:grid-cols-3',
+                    )}
+                >
+                    {byPerson ? (
+                        <>
+                            <Field data-invalid={!!errors.quantity}>
+                                <FieldLabel htmlFor="booking-adults">
+                                    Adults
+                                </FieldLabel>
+                                <Input
+                                    id="booking-adults"
+                                    type="number"
+                                    inputMode="numeric"
+                                    min={0}
+                                    placeholder="e.g. 2"
+                                    value={data.quantity}
+                                    onChange={(change) =>
+                                        setData('quantity', change.target.value)
+                                    }
+                                    aria-invalid={!!errors.quantity}
+                                />
+                                <FieldError>{errors.quantity}</FieldError>
+                            </Field>
+                            <Field data-invalid={!!errors.children}>
+                                <div className="flex items-baseline justify-between gap-2">
+                                    <FieldLabel htmlFor="booking-children">
+                                        Children
+                                    </FieldLabel>
+                                    <span className="truncate text-sm leading-snug text-muted-foreground">
+                                        {headCount === 1
+                                            ? '1 person'
+                                            : `${headCount} people`}
+                                    </span>
+                                </div>
+                                <Input
+                                    id="booking-children"
+                                    type="number"
+                                    inputMode="numeric"
+                                    min={0}
+                                    placeholder="0"
+                                    value={data.children}
+                                    onChange={(change) =>
+                                        setData('children', change.target.value)
+                                    }
+                                    aria-invalid={!!errors.children}
+                                />
+                                <FieldError>{errors.children}</FieldError>
+                            </Field>
+                        </>
+                    ) : (
                         <Field data-invalid={!!errors.quantity}>
-                            <FieldLabel htmlFor="booking-adults">
-                                Adults
-                            </FieldLabel>
+                            <div className="flex items-baseline justify-between gap-2">
+                                <FieldLabel htmlFor="booking-quantity">
+                                    Quantity
+                                </FieldLabel>
+                                {facility && (
+                                    <span className="truncate text-sm leading-snug text-muted-foreground">
+                                        {facility.capacityUnitLabel}
+                                    </span>
+                                )}
+                            </div>
                             <Input
-                                id="booking-adults"
+                                id="booking-quantity"
                                 type="number"
                                 inputMode="numeric"
-                                min={0}
-                                placeholder="e.g. 2"
+                                min={1}
+                                placeholder="e.g. 20"
                                 value={data.quantity}
                                 onChange={(change) =>
                                     setData('quantity', change.target.value)
@@ -688,58 +768,47 @@ function BookFacilityForm({
                             />
                             <FieldError>{errors.quantity}</FieldError>
                         </Field>
-                        <Field data-invalid={!!errors.children}>
-                            <FieldLabel htmlFor="booking-children">
-                                Children
-                            </FieldLabel>
-                            <Input
-                                id="booking-children"
-                                type="number"
-                                inputMode="numeric"
-                                min={0}
-                                placeholder="0"
-                                value={data.children}
-                                onChange={(change) =>
-                                    setData('children', change.target.value)
-                                }
-                                aria-invalid={!!errors.children}
-                            />
-                            <FieldError>{errors.children}</FieldError>
-                        </Field>
-                        <FieldDescription className="col-span-2">
-                            {headCount === 1
-                                ? '1 person.'
-                                : `${headCount} people.`}
-                        </FieldDescription>
-                    </div>
-                ) : (
-                    <Field data-invalid={!!errors.quantity}>
-                        <FieldLabel htmlFor="booking-quantity">
-                            Quantity
-                        </FieldLabel>
-                        <div className="flex items-center gap-2">
-                            <Input
-                                id="booking-quantity"
-                                type="number"
-                                inputMode="numeric"
-                                min={1}
-                                className="w-28"
-                                placeholder="e.g. 20"
-                                value={data.quantity}
-                                onChange={(change) =>
-                                    setData('quantity', change.target.value)
-                                }
-                                aria-invalid={!!errors.quantity}
-                            />
-                            {facility && (
-                                <span className="text-sm text-muted-foreground">
-                                    {facility.capacityUnitLabel}
-                                </span>
+                    )}
+                    {facility && !chargedByHand && !inPackage && (
+                        <Field
+                            data-invalid={!!errors.unit_amount}
+                            className={cn(
+                                byPerson && 'col-span-2 sm:col-span-1',
                             )}
-                        </div>
-                        <FieldError>{errors.quantity}</FieldError>
-                    </Field>
-                )}
+                        >
+                            <div className="flex items-baseline justify-between gap-2">
+                                <FieldLabel htmlFor="booking-price">
+                                    Price
+                                </FieldLabel>
+                                <span className="truncate text-sm leading-snug text-muted-foreground">
+                                    {data.private
+                                        ? 'Per booking'
+                                        : facility.rateBasisLabel}
+                                </span>
+                            </div>
+                            <MoneyInput
+                                id="booking-price"
+                                currency={currency}
+                                value={data.unit_amount}
+                                onChange={(value) =>
+                                    setData('unit_amount', value)
+                                }
+                                invalid={!!errors.unit_amount}
+                            />
+                            {priceChanged && listPrice !== null && (
+                                <FieldDescription>
+                                    List price{' '}
+                                    <MoneyText
+                                        amount={listPrice}
+                                        currency={currency}
+                                        plain
+                                    />
+                                </FieldDescription>
+                            )}
+                            <FieldError>{errors.unit_amount}</FieldError>
+                        </Field>
+                    )}
+                </div>
 
                 {facility?.privatePrice != null && (
                     <Field
@@ -766,39 +835,6 @@ function BookFacilityForm({
                     </Field>
                 )}
 
-                {facility && !chargedByHand && !inPackage && (
-                    <Field data-invalid={!!errors.unit_amount}>
-                        <div className="flex items-baseline justify-between gap-2">
-                            <FieldLabel htmlFor="booking-price">
-                                Price{currency ? ` (${currency.code})` : ''}
-                            </FieldLabel>
-                            <span className="text-sm text-muted-foreground">
-                                {data.private
-                                    ? 'Per booking'
-                                    : facility.rateBasisLabel}
-                            </span>
-                        </div>
-                        <MoneyInput
-                            id="booking-price"
-                            currency={currency}
-                            value={data.unit_amount}
-                            onChange={(value) => setData('unit_amount', value)}
-                            invalid={!!errors.unit_amount}
-                        />
-                        {priceChanged && listPrice !== null && (
-                            <FieldDescription>
-                                List price{' '}
-                                <MoneyText
-                                    amount={listPrice}
-                                    currency={currency}
-                                    plain
-                                />
-                            </FieldDescription>
-                        )}
-                        <FieldError>{errors.unit_amount}</FieldError>
-                    </Field>
-                )}
-
                 <Field data-invalid={!!errors.charge_to}>
                     {owner.type === 'reservation' ? (
                         <>
@@ -818,12 +854,14 @@ function BookFacilityForm({
                         </>
                     ) : (
                         <>
-                            <FieldLabel>Charge to</FieldLabel>
-                            <p className="text-sm">
-                                {owner.type === 'event'
-                                    ? owner.chargeTo
-                                    : `New activity & event folio · ${owner.guestName}`}
-                            </p>
+                            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm">
+                                <span className="font-medium">Charge to</span>
+                                <span className="text-muted-foreground">
+                                    {owner.type === 'event'
+                                        ? owner.chargeTo
+                                        : `New activity & event folio · ${owner.guestName}`}
+                                </span>
+                            </div>
                             <FieldError>
                                 {errors['guest.full_name'] ??
                                     errors['guest.phone']}
@@ -849,6 +887,8 @@ function BookFacilityForm({
                     <FieldLabel htmlFor="booking-notes">Notes</FieldLabel>
                     <Textarea
                         id="booking-notes"
+                        rows={1}
+                        className="min-h-9"
                         maxLength={2000}
                         placeholder="e.g. Round tables, stage on the left"
                         value={data.notes}

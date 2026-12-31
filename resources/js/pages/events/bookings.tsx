@@ -103,6 +103,8 @@ export default function EventBookings(props: Props) {
                         type: 'event',
                         id: event.id,
                         defaultDate: event.startsOn,
+                        startsOn: event.startsOn,
+                        endsOn: event.endsOn,
                         chargeTo: `Activity & event folio · ${event.payerName}`,
                     }}
                     tours={tours}

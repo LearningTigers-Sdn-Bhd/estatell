@@ -30,6 +30,9 @@ Route::prefix('facility-bookings')
         Route::get('owners/events', [FacilityOwnerController::class, 'events'])
             ->middleware('can:'.PermissionEnum::EventsView->value)
             ->name('owners.events');
+        Route::get('owners/events/{event}', [FacilityOwnerController::class, 'event'])
+            ->middleware('can:'.PermissionEnum::EventsView->value)
+            ->name('owners.event');
         Route::get('owners/walk-in', [FacilityOwnerController::class, 'walkIn'])
             ->middleware(['can:'.PermissionEnum::EventsManage->value, 'can:'.PermissionEnum::GuestsManage->value])
             ->name('owners.walk-in');
@@ -44,7 +47,8 @@ Route::prefix('facility-bookings')
     });
 
 /*
- * Tours: day packages booked on an event or a reservation. See docs/09-packages/05-day-packages.md#book-a-tour.
+ * Tours: day packages booked on an event or a reservation, or for a walk-in. See
+ * docs/09-packages/05-day-packages.md#book-a-tour.
  */
 Route::prefix('tours')
     ->name('tours.')
@@ -52,4 +56,7 @@ Route::prefix('tours')
     ->group(function () {
         Route::post('/', [TourController::class, 'store'])->name('store');
         Route::post('quote', [TourController::class, 'quote'])->name('quote');
+        Route::post('walk-in', [TourController::class, 'storeWalkIn'])
+            ->middleware(['can:'.PermissionEnum::EventsManage->value, 'can:'.PermissionEnum::GuestsManage->value])
+            ->name('walk-in');
     });

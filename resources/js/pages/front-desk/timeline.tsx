@@ -72,6 +72,7 @@ export default function Timeline({
     canBookFacility,
     canManageEvents,
     canBookWalkIn,
+    tourFacilityIds,
     canManageReservations,
     canOverrideRestrictions,
     canWaiveFees,
@@ -107,6 +108,8 @@ export default function Timeline({
     canBookFacility: boolean;
     canManageEvents: boolean;
     canBookWalkIn: boolean;
+    /** The facilities a day tour runs on. */
+    tourFacilityIds: number[];
     canManageReservations: boolean;
     canOverrideRestrictions: boolean;
     canWaiveFees: boolean;
@@ -497,6 +500,7 @@ export default function Timeline({
                         canViewEvents={canViewEvents}
                         canManageEvents={canManageEvents}
                         canBookWalkIn={canBookWalkIn}
+                        tourFacilityIds={tourFacilityIds}
                         currency={currency}
                     />
                     <RateRangeSheet

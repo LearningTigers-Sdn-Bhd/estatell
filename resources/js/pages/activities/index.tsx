@@ -86,6 +86,7 @@ export default function ActivityCalendar({
     canViewEvents,
     canManageEvents,
     canBookWalkIn,
+    tourFacilityIds,
     canViewSessionGuests,
     currency,
     guides,
@@ -107,6 +108,8 @@ export default function ActivityCalendar({
     canViewEvents: boolean;
     canManageEvents: boolean;
     canBookWalkIn: boolean;
+    /** The facilities a day tour runs on. */
+    tourFacilityIds: number[];
     /** `reservations.view` or `events.view`: who is on a session. Without it no Session Sheet opens. */
     canViewSessionGuests: boolean;
     currency: App.Data.Property.CurrencyData | null;
@@ -423,6 +426,7 @@ export default function ActivityCalendar({
                 canViewEvents={canViewEvents}
                 canManageEvents={canManageEvents}
                 canBookWalkIn={canBookWalkIn}
+                tourFacilityIds={tourFacilityIds}
                 currency={currency}
             />
         </>
