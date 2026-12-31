@@ -51,7 +51,7 @@ A day package is a package plan, so it keeps everything packages have: pax tiers
 
 ### Book a tour for a walk-in
 
-> **Server side built** 2026-12-31. The Activity Calendar and the Timeline do not offer it yet.
+> **Server side built** 2026-12-31. The Activity Calendar and the Timeline send what the form needs, but do not offer it yet.
 
 A guest who is not staying books a tour in one save, as a [walk-in activity](../33-facilities/04-facility-bookings.md#walk-in) does. `POST tours/walk-in` (`tours.walk-in`, `TourController::storeWalkIn`, `WalkInTourRequest`) → `BookWalkInTour`: a **Confirmed** non-room reservation named after the guest on the tour date, its folio, and the tour through `BookTour::forEvent()`. A refusal rolls everything back, the reservation number included.
 
@@ -63,6 +63,19 @@ A guest who is not staying books a tour in one save, as a [walk-in activity](../
 - A reservation has one payer (`events_payer_check`), so an agent's walk-in keeps the guest's name only as the reservation's name.
 - With an agent, agent-only tours and their prices work, as `CompanyRateAccess::deskAllows()` checks the payer.
 - It needs `facilities.book`, `events.manage` and `guests.manage`. `company_id` also needs `company.view` and an Active company of the property.
+
+### Tours by payer
+
+The Book flow of the Activity Calendar and the Timeline asks which tours the payer may book (`TourOptions::for()`), so an agent-only tour shows only for its agent.
+
+| For         | Route                                              | Payer                                            |
+| ----------- | -------------------------------------------------- | ------------------------------------------------ |
+| Reservation | `GET facility-bookings/owners/reservations/{id}`   | The reservation's company                        |
+| Event       | `GET facility-bookings/owners/events/{id}`         | The event's payer company                        |
+| Walk-in     | `GET facility-bookings/owners/walk-in?company_id=` | The company picked, or the guest with no company |
+
+- The walk-in answer also has `companies`, the Active companies that can pay (empty without `company.view`).
+- Both pages send `tourFacilityIds` (`TourOptions::facilityIds()`): the active facilities with a day tour, whoever may book it. It is empty without `facilities.book`.
 
 ## Posting and lists
 

@@ -2,12 +2,8 @@
 
 namespace App\Http\Requests\Facilities;
 
-use App\Enums\CompanyStatus;
-use App\Enums\PermissionEnum;
-use App\Models\Property;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Support\Arr;
-use Illuminate\Validation\Rule;
 
 /**
  * Book a tour for a walk-in: the Book tour fields without an owner or Charge to, the walk-in's name and phone, and the
@@ -17,25 +13,17 @@ use Illuminate\Validation\Rule;
  */
 class WalkInTourRequest extends TourRequest
 {
-    use ReadsWalkInGuest;
+    use ReadsTourCompany, ReadsWalkInGuest;
 
     /**
      * @return array<string, ValidationRule|array<mixed>|string>
      */
     public function rules(): array
     {
-        /** @var Property $property */
-        $property = $this->route('property');
-
         return [
             ...Arr::except(parent::rules(), ['event_id', 'reservation_id', 'charge_to']),
             ...$this->guestRules(),
-            'company_id' => [
-                Rule::prohibitedIf(! $this->user()->can(PermissionEnum::CompanyView->value)),
-                'nullable',
-                'integer',
-                Rule::exists('companies', 'id')->where('property_id', $property->id)->where('status', CompanyStatus::Active->value),
-            ],
+            ...$this->companyRules(),
         ];
     }
 
@@ -47,12 +35,7 @@ class WalkInTourRequest extends TourRequest
         return [
             ...parent::messages(),
             ...$this->guestMessages(),
-            'company_id.exists' => __('Choose an active company.'),
+            ...$this->companyMessages(),
         ];
-    }
-
-    public function companyId(): ?int
-    {
-        return $this->filled('company_id') ? $this->integer('company_id') : null;
     }
 }

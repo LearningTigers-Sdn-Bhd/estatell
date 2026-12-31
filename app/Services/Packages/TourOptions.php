@@ -6,6 +6,7 @@ use App\Data\Facilities\TourOptionData;
 use App\Models\Property;
 use App\Models\RatePlan;
 use App\Services\Rates\CompanyRateAccess;
+use Illuminate\Database\Eloquent\Builder;
 
 /**
  * The tours the Book tour Sheet offers to a payer: the property's active day packages with an active facility, that the
@@ -20,16 +21,41 @@ class TourOptions
      */
     public function for(Property $property, ?int $companyId): array
     {
-        return array_values(RatePlan::query()
-            ->where('property_id', $property->id)
-            ->dayPackages()
-            ->whereNull('archived_at')
-            ->whereHas('tourFacility', fn ($facilities) => $facilities->where('active', true))
+        return array_values($this->bookable($property)
             ->with(['tourFacility.sessions' => fn ($sessions) => $sessions->ordered(), 'companies:id', 'packageLegs'])
             ->ordered()
             ->get()
             ->filter(fn (RatePlan $plan): bool => $this->companyRateAccess->deskAllows($plan, $companyId))
             ->map(fn (RatePlan $plan): TourOptionData => TourOptionData::fromModel($plan))
             ->all());
+    }
+
+    /**
+     * The facilities that at least one active tour runs on, whoever may book it: the Book flow offers Day tour on these.
+     *
+     * @return list<int>
+     */
+    public function facilityIds(Property $property): array
+    {
+        return array_values($this->bookable($property)
+            ->distinct()
+            ->orderBy('tour_facility_id')
+            ->pluck('tour_facility_id')
+            ->map(intval(...))
+            ->all());
+    }
+
+    /**
+     * The property's active day packages with an active facility.
+     *
+     * @return Builder<RatePlan>
+     */
+    private function bookable(Property $property): Builder
+    {
+        return RatePlan::query()
+            ->where('property_id', $property->id)
+            ->dayPackages()
+            ->whereNull('archived_at')
+            ->whereHas('tourFacility', fn ($facilities) => $facilities->where('active', true));
     }
 }

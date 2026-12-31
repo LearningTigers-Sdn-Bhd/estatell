@@ -296,6 +296,7 @@ Need `facilities.book` and the `Facilities` feature. The Activities & facilities
 | `GET /p/{code}/facility-bookings/owners/reservations?q=`             | `facility-bookings.owners.reservations` |
 | `GET /p/{code}/facility-bookings/owners/reservations/{reservation}`  | `facility-bookings.owners.reservation`  |
 | `GET /p/{code}/facility-bookings/owners/events?date=`                | `facility-bookings.owners.events`       |
-| `GET /p/{code}/facility-bookings/owners/walk-in`                     | `facility-bookings.owners.walk-in`      |
+| `GET /p/{code}/facility-bookings/owners/events/{event}`              | `facility-bookings.owners.event`        |
+| `GET /p/{code}/facility-bookings/owners/walk-in?company_id=`         | `facility-bookings.owners.walk-in`      |
 
-The four `owners.*` routes are the [Timeline's For step](05-timeline-and-report.md#book-from-the-timeline). They answer JSON. The two reservation routes also need `reservations.view`, and the events route `events.view`. The two walk-in routes also need `events.manage` and `guests.manage`.
+The five `owners.*` routes are the [Timeline's For step](05-timeline-and-report.md#book-from-the-timeline). They answer JSON. The two reservation routes also need `reservations.view`, and the two event routes `events.view`. The two walk-in routes also need `events.manage` and `guests.manage`. The event and walk-in answers carry the [tours the payer may book](../09-packages/05-day-packages.md#tours-by-payer).

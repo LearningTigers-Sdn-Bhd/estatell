@@ -30,6 +30,9 @@ Route::prefix('facility-bookings')
         Route::get('owners/events', [FacilityOwnerController::class, 'events'])
             ->middleware('can:'.PermissionEnum::EventsView->value)
             ->name('owners.events');
+        Route::get('owners/events/{event}', [FacilityOwnerController::class, 'event'])
+            ->middleware('can:'.PermissionEnum::EventsView->value)
+            ->name('owners.event');
         Route::get('owners/walk-in', [FacilityOwnerController::class, 'walkIn'])
             ->middleware(['can:'.PermissionEnum::EventsManage->value, 'can:'.PermissionEnum::GuestsManage->value])
             ->name('owners.walk-in');
