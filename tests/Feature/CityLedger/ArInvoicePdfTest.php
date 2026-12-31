@@ -2,6 +2,7 @@
 
 use App\Actions\CityLedger\SettleToCityLedger;
 use App\Actions\Folio\CreateFolio;
+use App\Actions\Folio\PostRounding;
 use App\Actions\NightAudit\PostRoomCharges;
 use App\Enums\ArInvoiceType;
 use App\Enums\DefaultRoleEnum;
@@ -246,4 +247,20 @@ test('a company with only a country has no address line', function () {
 
     expect(app(CompanyBillTo::class)->lines($bare))->toBe([])
         ->and(app(CompanyBillTo::class)->lines($setup['company']))->toContain('Malaysia');
+});
+
+test('a rounding prints above the total, which is the amount due', function () {
+    $setup = arpSetup();
+    TransactionCode::factory()->system(SystemTransactionCode::Rounding)->create(['property_id' => $setup['property']->id]);
+    $unit = arpUnit($setup);
+    $folio = app(CreateFolio::class)($setup['reservation'], $unit);
+    $folio->forceFill(['payer_guest_id' => null, 'payer_company_id' => $setup['company']->id])->save();
+    app(PostRoomCharges::class)(null, $unit, CarbonImmutable::parse('2026-10-10'));
+    app(PostRounding::class)($setup['user'], $folio, '0.02');
+    app(SettleToCityLedger::class)($setup['user'], $folio->fresh());
+    $invoice = ArInvoice::query()->where('folio_id', $folio->id)->sole();
+    $document = arpDocument($invoice);
+
+    expect([$document->lines->rounding, $document->lines->total, $document->amountDue])->toBe(['0.02', '108.02', '108.02'])
+        ->and(preg_match('/Rounding.*0\.02.*Total MYR.*108\.02/s', arpHtml($setup, $invoice)))->toBe(1);
 });

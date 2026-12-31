@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Folio\PostRounding;
 use App\Actions\FrontDesk\CancelUnit;
 use App\Actions\FrontDesk\MarkNoShow;
 use App\Actions\FrontDesk\ReinstateUnit;
@@ -10,6 +11,8 @@ use App\Enums\ReservationStatus;
 use App\Enums\SystemTransactionCode;
 use App\Enums\UnitStatus;
 use App\Events\ReservationChanged;
+use App\Features\AccountingIntegration;
+use App\Models\AccountingConnection;
 use App\Models\BusinessDate;
 use App\Models\Folio;
 use App\Models\FolioLine;
@@ -27,7 +30,9 @@ use App\Models\Tax;
 use App\Models\TransactionCode;
 use App\Models\UnitAddOn;
 use App\Models\User;
+use App\Services\Folio\FolioBalance;
 use Illuminate\Support\Facades\Event;
+use Laravel\Pennant\Feature;
 use Spatie\Activitylog\Models\Activity;
 
 /**
@@ -398,4 +403,57 @@ test('cancelling a unit tells the channels its nights are free again', function 
     Event::assertDispatched(ReservationChanged::class, fn (ReservationChanged $event): bool => $event->roomTypeId === $setup['roomType']->id
         && $event->dateFrom === $setup['unit']->arrival_date->toDateString()
         && $event->dateTo === $setup['unit']->departure_date->subDay()->toDateString());
+});
+
+/**
+ * Posts a -0.01 rounding on a new folio of the setup unit, or on a Master folio of its reservation.
+ *
+ * @param  array{property: Property, actor: User, reservation: Reservation, unit: ReservationUnit}  $setup
+ */
+function cancellationRounding(array $setup, bool $onMaster = false): Folio
+{
+    TransactionCode::factory()->for($setup['property'])->system(SystemTransactionCode::Rounding)->create();
+    $factory = $onMaster ? Folio::factory()->master() : Folio::factory()->forUnit($setup['unit']);
+    $folio = $factory->create(['property_id' => $setup['property']->id, 'reservation_id' => $setup['reservation']->id]);
+    app(PostRounding::class)($setup['actor'], $folio, '-0.01');
+
+    return $folio;
+}
+
+test('cancel and no-show take off a rounding with no charge left, and keep it beside a fee', function (string $action, bool $charged, string $balance) {
+    $setup = cancellationSetup();
+    $folio = cancellationRounding($setup);
+
+    expect($action($setup, ! $charged, 'Guest was ill')->isRefused())->toBeFalse()
+        ->and(app(FolioBalance::class)->forFolio($folio))->toBe($balance)
+        ->and(Activity::query()->where('event', 'folio.rounding_removed')->count())->toBe($charged ? 0 : 1);
+})->with([
+    'cancel, no fee' => ['cancelUnit', false, '0.00'],
+    'cancel, fee' => ['cancelUnit', true, '74.99'],
+    'no-show, no fee' => ['markNoShow', false, '0.00'],
+    'no-show, fee' => ['markNoShow', true, '59.99'],
+]);
+
+test('the rounding on a Master folio goes with the last live unit', function () {
+    $setup = cancellationSetup();
+    $folio = cancellationRounding($setup, onMaster: true);
+    $other = ReservationUnit::factory()->for($setup['reservation'])->withNights()->create(['room_type_id' => $setup['roomType']->id, 'rate_plan_id' => $setup['plan']->id, 'arrival_date' => today()->toDateString(), 'departure_date' => today()->addDay()->toDateString()]);
+
+    cancelUnit($setup, doNotCharge: true, reason: 'Fewer guests');
+    expect(app(FolioBalance::class)->forFolio($folio))->toBe('-0.01');
+
+    cancelUnit([...$setup, 'unit' => $other], doNotCharge: true, reason: 'Fewer guests');
+    expect(app(FolioBalance::class)->forFolio($folio))->toBe('0.00');
+});
+
+test('a cancel leaves an old rounding whose code has no account, so the daily journal can be sent', function () {
+    $setup = cancellationSetup();
+    $folio = cancellationRounding($setup);
+    BusinessDate::query()->where('property_id', $setup['property']->id)->sole()->update(['date' => today()->addDay()->toDateString()]);
+    TransactionCode::query()->where('property_id', $setup['property']->id)->where('system_key', 'rounding')->update(['gl_account_code' => null]);
+    AccountingConnection::factory()->for($setup['property'])->create(['enabled' => true]);
+    Feature::for($setup['property'])->activate(AccountingIntegration::class);
+
+    expect(cancelUnit($setup, doNotCharge: true, reason: 'Guest was ill')->isRefused())->toBeFalse()
+        ->and(app(FolioBalance::class)->forFolio($folio))->toBe('-0.01');
 });

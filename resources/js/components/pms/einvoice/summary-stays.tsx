@@ -13,8 +13,8 @@ import { folio as folioTab } from '@/routes/reservations';
 import { type Submission } from '@/components/pms/einvoice/submission';
 
 /**
- * The stays in a monthly summary, to check against the folios. Amounts are split as LHDN received them; the totals
- * row matches the summary.
+ * The stays in a monthly summary, to check against the folios. Amounts are split as LHDN received them; the
+ * stays' rounding has a row of its own, as LHDN takes it for the whole document, so the totals row matches the summary.
  */
 export function SummaryStays({
     submission,
@@ -30,6 +30,7 @@ export function SummaryStays({
         submission.stays
             .reduce((total, stay) => total + Number(stay[key]), 0)
             .toFixed(2);
+    const rounding = submission.amounts.rounding;
 
     return (
         <section className="flex flex-col gap-2">
@@ -100,6 +101,14 @@ export function SummaryStays({
                                 </TableCell>
                             </TableRow>
                         ))}
+                        {rounding !== null && (
+                            <TableRow>
+                                <TableCell colSpan={6}>Rounding</TableCell>
+                                <TableCell className="text-right">
+                                    {money(rounding)}
+                                </TableCell>
+                            </TableRow>
+                        )}
                         <TableRow className="font-medium">
                             <TableCell colSpan={4}>Total</TableCell>
                             <TableCell className="text-right">
@@ -109,7 +118,12 @@ export function SummaryStays({
                                 {money(sum('tax'))}
                             </TableCell>
                             <TableCell className="text-right">
-                                {money(sum('total'))}
+                                {money(
+                                    (
+                                        Number(sum('total')) +
+                                        Number(rounding ?? 0)
+                                    ).toFixed(2),
+                                )}
                             </TableCell>
                         </TableRow>
                     </TableBody>

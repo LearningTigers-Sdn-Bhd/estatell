@@ -5,7 +5,7 @@ namespace App\Actions\Folio;
 use App\Models\FolioLine;
 
 /**
- * What `PostCharge`, `ReverseLine`, `TransferLines`, `ApplyDiscount`, `RemoveDiscount`, `PostRoomCharges`, `PostOpeningBalance`, `ChangeOpeningBalance`, `SplitLine`, `RemoveLineTax`, `AddLineTax` and `RecalculateLineTax` return: the lines that were written, or a refusal code.
+ * What `PostCharge`, `ReverseLine`, `TransferLines`, `ApplyDiscount`, `RemoveDiscount`, `PostRoomCharges`, `PostOpeningBalance`, `ChangeOpeningBalance`, `SplitLine`, `RemoveLineTax`, `AddLineTax`, `RecalculateLineTax`, `PostRounding` and `RemoveRounding` return: the lines that were written, or a refusal code.
  * `lines` starts with the main line (the charge, the reversal of the given line, or the first copy on the target),
  * followed by its children. A repeated idempotency key returns the existing lines with `replayed` set and writes nothing.
  */
@@ -110,6 +110,14 @@ class PostingResult
     public const REFUSAL_NOT_A_CREDIT_MOVE = 'not_a_credit_move';
 
     public const REFUSAL_NOT_A_TAX_MOVE = 'not_a_tax_move';
+
+    public const REFUSAL_ROUNDING_AMOUNT_INVALID = 'rounding_amount_invalid';
+
+    public const REFUSAL_ROUNDING_EXISTS = 'rounding_exists';
+
+    public const REFUSAL_ROUNDING_NOT_MAPPED = 'rounding_not_mapped';
+
+    public const REFUSAL_NOT_A_ROUNDING = 'not_a_rounding';
 
     /**
      * @param  list<FolioLine>  $lines

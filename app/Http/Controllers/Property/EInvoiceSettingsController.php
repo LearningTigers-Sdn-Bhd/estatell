@@ -49,6 +49,7 @@ class EInvoiceSettingsController extends Controller
     {
         return $this->renderTab($property, $supplierDetails, 'business', [
             'malaysiaStates' => MalaysiaStates::options(),
+            'neededRegistrations' => $supplierDetails->neededRegistrations($property),
             'propertyDefaults' => [
                 'brn' => $supplierDetails->for($property)['brn'],
                 'legal_name' => $property->legal_name ?: $property->name,
@@ -106,11 +107,20 @@ class EInvoiceSettingsController extends Controller
         return $this->save($property, $validated, $request, $saveAction);
     }
 
-    public function test(Property $property): RedirectResponse
+    /**
+     * Log in to MyInvois with the saved connection. It sends no document, so it also works while e-invoicing is off.
+     */
+    public function test(Property $property, SupplierDetails $supplierDetails): RedirectResponse
     {
         $setting = $property->eInvoiceSetting;
-        if ($setting === null || ! MyInvoisClientFactory::isReady($setting)) {
+        if ($setting === null || ! MyInvoisClientFactory::hasLogin($setting)) {
             Inertia::flash('toast', ['type' => 'error', 'message' => __('Enter and save the MyInvois Client ID and Client secret first.')]);
+
+            return back();
+        }
+
+        if ($supplierDetails->for($property)['tin'] === '') {
+            Inertia::flash('toast', ['type' => 'error', 'message' => __("Enter and save the hotel's tax number (TIN) in Business details first.")]);
 
             return back();
         }

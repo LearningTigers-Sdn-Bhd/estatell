@@ -109,6 +109,8 @@ class TripSummary
         $balance = $total->minus($paid)->minus($billed)->toScale(2);
         $charged = array_values(array_filter(array_map(fn (TripSummaryPart $part): ?DocumentLineGroups => $part->hasCharges() ? $part->lines : null, $parts)));
 
+        $unlisted = array_values(array_filter(array_map(fn (TripSummaryPart $part): ?DocumentLineGroups => $part->hasCharges() ? null : $part->lines, $parts)));
+
         return new TripSummaryDocument(
             parts: $parts,
             showPrices: $showPrices,
@@ -120,7 +122,7 @@ class TripSummary
             balanceInWords: $showPrices && $property->bookingSummarySetting->show_amount_in_words ? $this->amountInWords->for((string) $balance, $property->settings->currency) : null,
             taxNotes: array_values(array_unique($taxNotes)),
             stay: $this->stay($parts),
-            totals: $forPrint && $charged !== [] ? DocumentTotals::of($charged, (string) $balance) : null,
+            totals: $forPrint && $charged !== [] ? DocumentTotals::of($charged, (string) $balance, $unlisted) : null,
         );
     }
 

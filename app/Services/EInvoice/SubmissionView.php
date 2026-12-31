@@ -262,18 +262,21 @@ class SubmissionView
     }
 
     /**
-     * The totals LHDN holds for the document, read from what was sent.
+     * The totals LHDN holds for the document, read from what was sent. `rounding` is null when it has none.
      *
-     * @return array{subtotal: string|null, tax: string|null, total: string|null}
+     * @return array{subtotal: string|null, tax: string|null, rounding: string|null, total: string|null}
      */
     private function amounts(EInvoiceSubmission $submission): array
     {
         $document = data_get($submission->document_payload, 'Invoice.0') ?? data_get($submission->document_payload, 'CreditNote.0');
         $money = fn (mixed $value): ?string => $value === null ? null : (string) BigDecimal::of((string) $value)->toScale(2);
 
+        $rounding = $money(data_get($document, 'LegalMonetaryTotal.0.PayableRoundingAmount.0._'));
+
         return [
             'subtotal' => $money(data_get($document, 'LegalMonetaryTotal.0.TaxExclusiveAmount.0._')),
             'tax' => $money(data_get($document, 'TaxTotal.0.TaxAmount.0._')),
+            'rounding' => $rounding === null || BigDecimal::of($rounding)->isZero() ? null : $rounding,
             'total' => $money(data_get($document, 'LegalMonetaryTotal.0.PayableAmount.0._')),
         ];
     }

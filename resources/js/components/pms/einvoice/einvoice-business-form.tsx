@@ -2,6 +2,7 @@ import { Building2, MapPin, Save } from 'lucide-react';
 import EInvoiceSettingsController from '@/actions/App/Http/Controllers/Property/EInvoiceSettingsController';
 import type { EnumOption } from '@/components/pms/enum-select';
 import type {
+    EInvoiceNeededRegistrations,
     EInvoicePropertyDefaults,
     EInvoiceSetting,
 } from '@/components/pms/einvoice/settings-types';
@@ -22,10 +23,13 @@ export function EInvoiceBusinessForm({
     setting,
     propertyDefaults,
     malaysiaStates,
+    neededRegistrations,
 }: {
     setting: EInvoiceSetting | null;
     propertyDefaults: EInvoicePropertyDefaults;
     malaysiaStates: EnumOption[];
+    /** The registration numbers the hotel must give, because it charges the tax. */
+    neededRegistrations: EInvoiceNeededRegistrations;
 }) {
     return (
         <SettingsSection
@@ -89,12 +93,19 @@ export function EInvoiceBusinessForm({
                             name="supplier_sst_registration"
                             label={
                                 <>
-                                    SST registration number <OptionalBadge />
+                                    SST registration number{' '}
+                                    {!neededRegistrations.sst && (
+                                        <OptionalBadge />
+                                    )}
                                 </>
                             }
                             value={setting?.supplier_sst_registration ?? ''}
                             placeholder="e.g. W10-1808-12345678"
-                            description="Needed when the hotel charges SST."
+                            description={
+                                neededRegistrations.sst
+                                    ? 'Required because the hotel charges SST.'
+                                    : 'Needed when the hotel charges SST.'
+                            }
                             error={errors.supplier_sst_registration}
                         />
                         <SettingsInput
@@ -102,12 +113,18 @@ export function EInvoiceBusinessForm({
                             label={
                                 <>
                                     Tourism tax registration number{' '}
-                                    <OptionalBadge />
+                                    {!neededRegistrations.ttx && (
+                                        <OptionalBadge />
+                                    )}
                                 </>
                             }
                             value={setting?.supplier_ttx_registration ?? ''}
                             placeholder="e.g. TTX-12345678"
-                            description="Needed when the hotel charges tourism tax."
+                            description={
+                                neededRegistrations.ttx
+                                    ? 'Required because the hotel charges tourism tax.'
+                                    : 'Needed when the hotel charges tourism tax.'
+                            }
                             error={errors.supplier_ttx_registration}
                         />
                         <div className="md:col-span-2">

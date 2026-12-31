@@ -20,6 +20,7 @@ use App\Models\Tax;
 use App\Models\TransactionCode;
 use App\Services\Catalogues\CheckInTaxRule;
 use App\Services\Folio\CollectedTaxPayer;
+use App\Services\Folio\FolioRounding;
 use App\Services\Folio\FolioRouter;
 use App\Services\Folio\ScheduledFolioRows;
 use Brick\Math\BigDecimal;
@@ -41,6 +42,7 @@ class CheckInCollection
         private FolioRouter $folioRouter,
         private CollectedTaxPayer $collectedTaxPayer,
         private CheckInTaxRule $checkInTaxRule,
+        private FolioRounding $folioRounding,
     ) {}
 
     public function for(ReservationUnit $unit): CheckInCollectionData
@@ -121,10 +123,13 @@ class CheckInCollection
             }
         }
 
-        $bill = $this->billTotal($blocks);
-        $paid = BigDecimal::min($bill, BigDecimal::max(BigDecimal::zero(), $this->paidOnUnitFolio($unit, $master)));
         $unitFolio = $this->folioRouter->unitFolio($unit);
-        $charges = $this->charges($blocks, $unitFolio?->id);
+        $rounding = $unitFolio === null ? BigDecimal::zero() : $this->folioRounding->total($unitFolio);
+        $bill = $this->billTotal($blocks);
+        // With no Master the whole bill is on the unit folio, and so is its rounding.
+        $bill = $master === null && $bill->isPositive() ? $bill->plus($rounding) : $bill;
+        $paid = BigDecimal::min($bill, BigDecimal::max(BigDecimal::zero(), $this->paidOnUnitFolio($unit, $master)));
+        $charges = $this->withRounding($this->charges($blocks, $unitFolio?->id), $rounding);
         $unitTotal = array_reduce(array_filter($charges, fn (array $charge): bool => $charge['folio'] === 'unit'), fn (BigDecimal $sum, array $charge): BigDecimal => $sum->plus($charge['amount']), BigDecimal::zero());
         // The unit folio also holds the collected taxes the guest pays apart from the room (`guestTax`), which are not
         // in `charges`. A payment covers those first, so a tax paid earlier does not lower what the charges still ask.
@@ -145,6 +150,7 @@ class CheckInCollection
             (string) $chargesPaid->toScale(2),
             $masterOwed === null ? null : (string) $masterOwed->toScale(2),
             (string) $masterPaid->toScale(2),
+            $master === null ? '0.00' : (string) $this->folioRounding->total($master),
         );
     }
 
@@ -292,6 +298,26 @@ class CheckInCollection
                 'payable' => $place === 'unit' || ($place === 'master' && $company === null),
             ];
         }, $entries), fn (array $charge): bool => BigDecimal::of($charge['amount'])->isPositive()));
+    }
+
+    /**
+     * The charges with the unit folio's rounding on the first one charged there (the Room, when it is one), so the desk
+     * asks for the same total as the folio. No charge on the unit folio leaves the rounding out.
+     *
+     * @param  list<array{codeId: int, name: string, count: int, perNight: bool, label: string, amount: string, isStay: bool, holdsTaxes: bool, folio: string, chargedTo: string|null, payable: bool}>  $charges
+     * @return list<array{codeId: int, name: string, count: int, perNight: bool, label: string, amount: string, isStay: bool, holdsTaxes: bool, folio: string, chargedTo: string|null, payable: bool}>
+     */
+    private function withRounding(array $charges, BigDecimal $rounding): array
+    {
+        foreach ($charges as $index => $charge) {
+            if ($charge['folio'] === 'unit') {
+                $charges[$index]['amount'] = (string) $rounding->plus($charge['amount'])->toScale(2);
+
+                break;
+            }
+        }
+
+        return $charges;
     }
 
     /**

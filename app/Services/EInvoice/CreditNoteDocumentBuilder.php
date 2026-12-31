@@ -35,7 +35,7 @@ class CreditNoteDocumentBuilder
      * `CreditNoteSplit` splits it: one line for each SST rate with its rate and tax, one for untaxed charges, and the
      * levies when the whole remaining amount is credited.
      *
-     * @param  array{sst: array<string, array{net: BigDecimal, tax: BigDecimal, percent: BigDecimal}>, untaxed: BigDecimal, levies: array<string, BigDecimal>}  $split
+     * @param  array{sst: array<string, array{net: BigDecimal, tax: BigDecimal, percent: BigDecimal}>, untaxed: BigDecimal, levies: array<string, BigDecimal>, rounding: BigDecimal}  $split
      * @return array{format: string, document: string, documentHash: string, codeNumber: string, payload: array<string, mixed>}
      *
      * @throws MissingEInvoiceDetails when the hotel or the original buyer lacks a detail LHDN needs.
@@ -95,7 +95,7 @@ class CreditNoteDocumentBuilder
 
     /**
      * @param  array<string, mixed>  $buyer
-     * @param  array{sst: array<string, array{net: BigDecimal, tax: BigDecimal, percent: BigDecimal}>, untaxed: BigDecimal, levies: array<string, BigDecimal>}  $split
+     * @param  array{sst: array<string, array{net: BigDecimal, tax: BigDecimal, percent: BigDecimal}>, untaxed: BigDecimal, levies: array<string, BigDecimal>, rounding: BigDecimal}  $split
      * @return array<string, mixed>
      */
     private function payload(EInvoiceSubmission $originalSubmission, Property $property, array $buyer, string $creditNoteNumber, array $split, string $reason, EInvoiceDocumentType $type): array
@@ -131,7 +131,7 @@ class CreditNoteDocumentBuilder
             'AccountingCustomerParty' => [['Party' => [$this->buyerParty($buyer)]]],
             'InvoiceLine' => array_map(fn (array $line): array => $line['document'], $lines),
             'TaxTotal' => [$this->taxTotal($lines)],
-            'LegalMonetaryTotal' => [$this->monetaryTotal($lines)],
+            'LegalMonetaryTotal' => [$this->monetaryTotal($lines, $split['rounding'])],
         ];
 
         return $signer->apply(array_merge(FolioDocumentBuilder::UBL_NAMESPACES, ['Invoice' => [$body]]));
@@ -140,7 +140,7 @@ class CreditNoteDocumentBuilder
     /**
      * The note's lines, each with its amounts kept for the totals.
      *
-     * @param  array{sst: array<string, array{net: BigDecimal, tax: BigDecimal, percent: BigDecimal}>, untaxed: BigDecimal, levies: array<string, BigDecimal>}  $split
+     * @param  array{sst: array<string, array{net: BigDecimal, tax: BigDecimal, percent: BigDecimal}>, untaxed: BigDecimal, levies: array<string, BigDecimal>, rounding: BigDecimal}  $split
      * @return list<array{net: BigDecimal, subtotals: list<array{type: string, taxable: BigDecimal, tax: BigDecimal}>, document: array<string, mixed>}>
      */
     private function lines(array $split, string $description, string $classification): array
@@ -237,7 +237,7 @@ class CreditNoteDocumentBuilder
      * @param  list<array{net: BigDecimal, subtotals: list<array{type: string, taxable: BigDecimal, tax: BigDecimal}>, document: array<string, mixed>}>  $lines
      * @return array<string, mixed>
      */
-    private function monetaryTotal(array $lines): array
+    private function monetaryTotal(array $lines, BigDecimal $rounding): array
     {
         $net = BigDecimal::zero();
         $total = BigDecimal::zero();
@@ -255,8 +255,8 @@ class CreditNoteDocumentBuilder
             'TaxInclusiveAmount' => [['_' => LhdnAmount::of($total), 'currencyID' => self::DEFAULT_CURRENCY]],
             'AllowanceTotalAmount' => [['_' => 0.0, 'currencyID' => self::DEFAULT_CURRENCY]],
             'ChargeTotalAmount' => [['_' => 0.0, 'currencyID' => self::DEFAULT_CURRENCY]],
-            'PayableRoundingAmount' => [['_' => 0.0, 'currencyID' => self::DEFAULT_CURRENCY]],
-            'PayableAmount' => [['_' => LhdnAmount::of($total), 'currencyID' => self::DEFAULT_CURRENCY]],
+            'PayableRoundingAmount' => [['_' => LhdnAmount::of($rounding), 'currencyID' => self::DEFAULT_CURRENCY]],
+            'PayableAmount' => [['_' => LhdnAmount::of($total->plus($rounding)), 'currencyID' => self::DEFAULT_CURRENCY]],
         ];
     }
 

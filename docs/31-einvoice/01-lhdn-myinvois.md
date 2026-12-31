@@ -68,7 +68,7 @@ Signing is hidden, the same as in WAStays. `DocumentSigner` does not yet build t
 - **Refresh errors are not hidden.** For the first seconds LHDN may refuse the status read (`403`). The submit actions then leave the document Submitted and the job retries; a job that keeps failing ends in `failed_jobs`. The Refresh button shows LHDN's error in a toast.
 - **Rejected documents.** A document LHDN rejects is Invalid, and staff with `einvoice.manage` get an in-app notification (`NotifyEInvoiceRejected`). It does not count as active, so staff can correct the buyer and submit the folio or AR invoice again with the same number (verified on preprod). The submission page lists LHDN's reasons from each failed validation step.
 - **A folio on an e-invoice stays closed.** LHDN does not allow an issued e-invoice to change: within 72 hours of acceptance it can be cancelled and issued again, and after that only a credit, debit or refund note adjusts it (LHDN e-Invoice General FAQ, questions 47 to 51, updated 4 Sep 2026). So `ReopenFolio` and Undo check-out refuse a folio whose own e-invoice, or a monthly summary it is in, is Preparing, Being checked or Valid (`folio_has_e_invoice`, `FolioEInvoiceLock`). A late charge goes on a new folio, which gets its own e-invoice; a lower amount takes a credit note; cancelling the e-invoice within 72 hours frees the folio. A Rejected or Cancelled e-invoice does not hold the folio. This is why debit notes are not built: a raise in price on the same stay would need one, and the hotel posts late charges on a new folio instead.
-- **Amounts are exact.** Every sum is made with `BigDecimal` (`ReportableLines`) and becomes a JSON number only in the finished document (`LhdnAmount`, half up to the sen). The lines an e-invoice reports are the folio's charges, adjustments and taxes that are not reversals and were not reversed; a reversal is always on the folio of the line it reverses.
+- **Amounts are exact.** Every sum is made with `BigDecimal` (`ReportableLines`) and becomes a JSON number only in the finished document (`LhdnAmount`, half up to the sen). The lines an e-invoice reports are the folio's charges, adjustments and taxes, without its [rounding](#rounding), that are not reversals and were not reversed; a reversal is always on the folio of the line it reverses.
 - **Buyer snapshot.** A submission stores the buyer exactly as LHDN received it (alpha-3 country, foreign TIN filled in). Credit notes reuse it, so LHDN sees the same buyer (`DR308` otherwise).
 
 ## Buyer Resolution Rules
@@ -96,13 +96,14 @@ Required: registered name; tax number (letters then digits); company registratio
 
 Settings › E-invoicing is a fixed-height Workspace with three tabs. Each tab has its own URL and saves only its own fields from the floating Save bar (`EInvoiceSettingsController`).
 
-| Tab              | Fields                                                                                                                              |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| General          | Enable e-invoicing, Send at check-out, Monthly summary                                                                              |
-| Connection       | Send e-invoices to (Test (offline), LHDN test site, LHDN live), the live confirm box, MyInvois Client ID and Client secret          |
-| Business details | The hotel details above. An empty field shows the property's own value. SST, tourism tax and address line 2 show an Optional badge. |
+| Tab              | Fields                                                                                                                                                                                                                             |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| General          | Enable e-invoicing, Send at check-out, Monthly summary                                                                                                                                                                             |
+| Connection       | Send e-invoices to (Test (offline), LHDN test site, LHDN live), the live confirm box, MyInvois Client ID and Client secret                                                                                                         |
+| Business details | The hotel details above. An empty field shows the property's own value. Address line 2 shows an Optional badge; so do the SST and tourism tax numbers, unless the hotel charges that tax (`SupplierDetails::neededRegistrations`). |
 
 - Every tab has a 28rem **Status** rail: status, environment, MyInvois login, on since, the gaps with a link to Business details, **Test connection**, **Open MyInvois portal** and LHDN's main rules. It reads the saved settings.
+- **Test connection** only logs in, so it also works while e-invoicing is off (`MyInvoisClientFactory::hasLogin`). It needs a saved Client ID, Client secret and tax number, and says which one is missing. Sending needs e-invoicing on as well (`isReady`).
 - Switching to live LHDN needs the confirm box. Test (offline) is refused in production.
 - The client secret is stored encrypted. A blank secret keeps the saved one.
 
@@ -121,6 +122,20 @@ Each tax line's LHDN type comes from the tax catalogue (`LhdnTaxType`): `SST` is
 - **Verified on LHDN preprod (12 Nov 2026)**: a stay e-invoice and a monthly summary with the rate and an exempt part, a credit note on the summary and a refund note on the stay were all Valid, then cancelled.
 
 The summary page lists its stays (reservation, guest, folio, closed date, before tax, tax, total) with a totals row, read from the document LHDN received, so managers can check each stay against its folio.
+
+### Rounding
+
+A folio's [rounding](../13-folio/10-rounding.md) is sent as `PayableRoundingAmount`, signed. LHDN takes it for the whole document only. `TaxInclusiveAmount` leaves it out; `PayableAmount` has it. `ReportableLines::charges` leaves it out of the lines, and `ReportableLines::rounding` gives it.
+
+| Document                                | Rounding                                                                                                                                     |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Stay and City ledger e-invoice          | The folio's rounding                                                                                                                         |
+| Monthly summary                         | The sum of its stays' roundings. The summary page shows it on a Rounding row above the total                                                 |
+| Credit or refund note, part             | None                                                                                                                                         |
+| Credit or refund note, all that is left | The e-invoice's rounding, so the two bring the payable amount to 0.00. Once every charge is credited, a rounding alone is not left to credit |
+
+- POS cash rounding is still not sent.
+- **Verified on LHDN preprod (31 Dec 2026)**: stay e-invoices with -0.01 and +0.04, a monthly summary with -0.03, and full credit notes on the first stay and the summary were all Valid, with LHDN's payable total equal to ours. All five were then cancelled.
 
 ## Sending to LHDN
 
@@ -200,7 +215,7 @@ For guests who do not request an individual e-invoice upon check-out:
 - **The answer is reported as it is.** After sending, the toast says whether LHDN accepted it, is still checking it, or rejected it, with the first reason (`SubmissionToast`). A rejected send is an error, not a success.
 - **LHDN not reachable.** A failed login is recorded as not sent ("Submit again in a few minutes"). A send whose answer was lost waits for LHDN and is looked up: see [Unconfirmed sends](#unconfirmed-sends).
 - **Credit notes** cannot take off more than what is left on the e-invoice after earlier credit notes.
-- **Nothing to report.** A folio whose charges were all reversed (total RM0) offers no e-invoice.
+- **Nothing to report.** A folio whose charges were all reversed (total RM0) offers no e-invoice, also when a [rounding](#rounding) is left on it (`ReportableLines::hasSale`). It is left out of the monthly summary, and its City ledger invoice is refused.
 - **City ledger stays already with LHDN.** A City ledger invoice whose stay is already in a monthly summary, or has its own e-invoice, shows that instead of **Send e-invoice to LHDN**, and sending is refused (`already_reported`).
 - **Rejections that were fixed.** A rejected document that was sent again (or whose stay went into a monthly summary, or a later credit or refund note on the same e-invoice) shows "Rejected, sent again" with a link to what replaced it, offers no fixes, and is not counted in the list's rejected alert.
 - **Debit notes are not built.** A late extra (minibar, damage) is a new sale on a new folio with its own e-invoice, and an error found within 72 hours is fixed by cancelling and sending again. A debit note is only for an undercharge on the same stay found after 72 hours; building it also needs a rule so the money collected for it is not e-invoiced a second time.

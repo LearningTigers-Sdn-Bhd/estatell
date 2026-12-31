@@ -3,6 +3,7 @@
 use App\Actions\CityLedger\SettleToCityLedger;
 use App\Actions\Folio\CloseFolio;
 use App\Actions\Folio\CreateFolio;
+use App\Actions\Folio\PostRounding;
 use App\Actions\Folio\ReverseLine;
 use App\Actions\Folio\TransferLines;
 use App\Actions\NightAudit\PostRoomCharges;
@@ -389,4 +390,19 @@ test('the invoice notes a tax waived for a unit on the folio', function () {
 
     expect(fiInvoice($folio)->taxNotes)->toBe(['Service tax 8% paid by Trip.com (ref 1128000012345678).'])
         ->and(fiHtml($setup, $folio))->toContain('Service tax 8% paid by Trip.com (ref 1128000012345678).');
+});
+
+test('a rounding prints between the tax and the total', function () {
+    $setup = fiSetup();
+    TransactionCode::factory()->system(SystemTransactionCode::Rounding)->create(['property_id' => $setup['property']->id]);
+    $unit = fiUnit($setup);
+    $folio = app(CreateFolio::class)($setup['reservation'], $unit);
+    app(PostRoomCharges::class)(null, $unit, CarbonImmutable::parse('2026-10-10'));
+    app(PostRounding::class)($setup['user'], $folio, '-0.02');
+    fiPayBalance($folio);
+    $folio = fiClose($setup, $folio);
+    $invoice = fiInvoice($folio);
+
+    expect([$invoice->lines->chargesSubtotal, $invoice->lines->taxes[0]->amount, $invoice->lines->rounding, $invoice->total, $invoice->balance])->toBe(['100.00', '8.00', '-0.02', '107.98', '0.00'])
+        ->and(preg_match('/Service tax 8%.*Rounding.*-0\.02.*Total MYR.*107\.98/s', fiHtml($setup, $folio)))->toBe(1);
 });

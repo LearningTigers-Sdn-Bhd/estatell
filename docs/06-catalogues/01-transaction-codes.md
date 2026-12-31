@@ -58,6 +58,7 @@ transaction_codes    id, property_id, system_key (nullable), code, name,
 | opening_balance           | OPENING_BAL      | Opening balance         | Adjustment | OpeningBalance  |
 | adjustment                | ADJUSTMENT       | Adjustment              | Adjustment | Adjustment      |
 | discount                  | DISCOUNT         | Discount                | Adjustment | Discount        |
+| rounding                  | ROUNDING         | Rounding                | Adjustment | Adjustment      |
 
 ## Rules
 

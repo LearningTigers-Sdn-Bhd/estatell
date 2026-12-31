@@ -7,6 +7,7 @@ use App\Models\PropertyEInvoiceSetting;
 use App\Models\PropertySetting;
 use App\Models\Tax;
 use App\Models\User;
+use Illuminate\Support\Facades\Http;
 use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Pennant\Feature;
 
@@ -165,6 +166,68 @@ it('tests connection successfully with Mock environment', function () {
         ->assertRedirect("/p/{$property->code}/settings/e-invoice")
         ->assertInertiaFlash('toast.type', 'success');
 });
+
+it('tests the LHDN login while e-invoicing is off', function () {
+    Http::fake(['*/connect/token' => Http::response(['access_token' => 'token'])]);
+    [$owner, $property] = eInvoiceOwner(feature: true);
+    PropertyEInvoiceSetting::factory()->for($property)->create([
+        'enabled' => false,
+        'api_environment' => EInvoiceEnvironment::Sandbox,
+        'client_id' => 'off-id',
+        'client_secret' => 'off-secret',
+        'supplier_tin' => 'C1234567890',
+    ]);
+
+    $this->actingAs($owner)
+        ->post("/p/{$property->code}/settings/e-invoice/test")
+        ->assertInertiaFlash('toast.message', 'LHDN accepted the MyInvois login.');
+
+    Http::assertSentCount(1);
+});
+
+it('names what is missing when the LHDN login cannot be tested', function (array $setting, string $message) {
+    Http::fake();
+    [$owner, $property] = eInvoiceOwner(feature: true);
+    $property->forceFill(['tin' => null])->save();
+    PropertyEInvoiceSetting::factory()->for($property)->create([
+        'enabled' => false,
+        'api_environment' => EInvoiceEnvironment::Sandbox,
+        'client_id' => 'some-id',
+        'client_secret' => 'some-secret',
+        'supplier_tin' => 'C1234567890',
+        ...$setting,
+    ]);
+
+    $this->actingAs($owner)
+        ->post("/p/{$property->code}/settings/e-invoice/test")
+        ->assertRedirect()
+        ->assertInertiaFlash('toast.type', 'error')
+        ->assertInertiaFlash('toast.message', $message);
+
+    Http::assertNothingSent();
+})->with([
+    'no client secret' => [['client_secret' => null], 'Enter and save the MyInvois Client ID and Client secret first.'],
+    'no tax number' => [['supplier_tin' => null], "Enter and save the hotel's tax number (TIN) in Business details first."],
+]);
+
+it('says which tax registration numbers the hotel needs', function (array $taxes, bool $sst, bool $ttx) {
+    [$owner, $property] = eInvoiceOwner(feature: true);
+
+    foreach ($taxes as $code => $enabled) {
+        Tax::factory()->for($property)->create(['code' => $code, 'enabled' => $enabled]);
+    }
+
+    $this->actingAs($owner)
+        ->get("/p/{$property->code}/settings/e-invoice/business")
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('neededRegistrations.sst', $sst)
+            ->where('neededRegistrations.ttx', $ttx));
+})->with([
+    'no taxes' => [[], false, false],
+    'SST only' => [['SST' => true], true, false],
+    'both' => [['SST' => true, 'TTX' => true], true, true],
+    'switched off' => [['SST' => false, 'TTX' => false], false, false],
+]);
 
 it('requires confirmation when switching to production environment', function () {
     [$owner, $property] = eInvoiceOwner(feature: true);

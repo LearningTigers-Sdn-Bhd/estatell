@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\Folio\CreateFolio;
+use App\Actions\Folio\PostRounding;
 use App\Actions\FrontDesk\CheckInUnit;
 use App\Actions\FrontDesk\UndoCheckIn;
 use App\Actions\FrontDesk\UndoCheckOut;
@@ -608,6 +609,36 @@ test('a ticked room on a Master no company pays is paid into the Master, up to w
         ->and($payment->amount)->toBe((string) BigDecimal::of($room['amount'])->minus('50.00')->toScale(2));
 });
 
+test('the last room to pay takes the rounding of a Master no company pays', function (string $rounding, bool $together, string $lastPays) {
+    $setup = uaSetup();
+    $cash = uaCheckInSetup($setup, ['security_deposit_amount' => '0.00']);
+    $second = uaSecondUnit($setup);
+    TransactionCode::factory()->for($setup['property'])->system(SystemTransactionCode::Rounding)->create();
+    $master = Folio::factory()->master()->create(['property_id' => $setup['property']->id, 'reservation_id' => $setup['reservation']->id]);
+    FolioRoutingRule::factory()->forCategory(TransactionCategory::Room)->toFolio($master)->create(['reservation_id' => $setup['reservation']->id]);
+    app(PostRounding::class)($setup['user'], $master, $rounding);
+    $room = $this->actingAs($setup['user'])->postJson(uaUrl($setup, 'check-in-preview'))->assertJsonPath('collection.masterRounding', $rounding)->json('collection.charges.0');
+    $rooms = [$setup['unit'], $second];
+
+    foreach ($together ? [$rooms] : [[$rooms[0]], [$rooms[1]]] as $units) {
+        $this->post(route('reservations.check-in-all', ['property' => $setup['property']->code, 'reservation' => $setup['reservation']->id]), [
+            'unit_ids' => array_column($units, 'id'),
+            'collect_now' => true,
+            'collect_taxes' => true,
+            'collect_charge_ids' => [$room['codeId']],
+            'payment_method_id' => $cash->id,
+            'idempotency_key' => fake()->uuid(),
+        ])->assertSessionHasNoErrors();
+    }
+
+    expect($room['amount'])->toBe('216.00')
+        ->and(Payment::query()->where('folio_id', $master->id)->orderBy('id')->pluck('amount')->all())->toBe(['216.00', $lastPays]);
+})->with([
+    'up, rooms together' => ['0.02', true, '216.02'],
+    'up, one room at a time' => ['0.02', false, '216.02'],
+    'down, rooms together' => ['-0.01', true, '215.99'],
+]);
+
 test('ticked room nights take the nights with their taxes and no separate tax payment', function () {
     $setup = uaSetup();
     $cash = uaCheckInSetup($setup, ['security_deposit_amount' => '0.00']);
@@ -620,6 +651,28 @@ test('ticked room nights take the nights with their taxes and no separate tax pa
 
     expect(Payment::query()->sole()->amount)->toBe($nights['amount']);
 });
+
+test('a rounding posted before arrival is part of what check-in collects', function (string $rounding, bool $fullBill) {
+    $setup = uaSetup();
+    $cash = uaCheckInSetup($setup, ['security_deposit_amount' => '0.00']);
+    TransactionCode::factory()->for($setup['property'])->system(SystemTransactionCode::Rounding)->create();
+    $before = $this->actingAs($setup['user'])->postJson(uaUrl($setup, 'check-in-preview'))->json('collection');
+    app(PostRounding::class)($setup['user'], app(CreateFolio::class)($setup['reservation'], $setup['unit']), $rounding);
+    $rounded = (string) BigDecimal::of($before['billTotal'])->plus($rounding)->toScale(2);
+
+    $this->postJson(uaUrl($setup, 'check-in-preview'))
+        ->assertJsonPath('collection.billTotal', $rounded)
+        ->assertJsonPath('collection.charges.0.amount', $rounded);
+
+    $this->post(uaUrl($setup, 'check-in'), ['collect_now' => true, 'collect_taxes' => true, ...($fullBill ? ['room_charges' => true] : ['collect_charge_ids' => [$before['charges'][0]['codeId']]]), 'payment_method_id' => $cash->id, 'idempotency_key' => fake()->uuid()])
+        ->assertSessionHasNoErrors();
+
+    expect(Payment::query()->sole()->amount)->toBe($rounded);
+})->with([
+    'down, ticked room' => ['-0.01', false],
+    'up, ticked room' => ['0.02', false],
+    'down, full bill' => ['-0.01', true],
+]);
 
 test('the full bill with ticked room nights is taken once', function () {
     $setup = uaSetup();
