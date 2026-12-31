@@ -2,19 +2,26 @@
 
 use App\Actions\Packages\PayTrip;
 use App\Actions\Packages\PayTripResult;
+use App\Actions\Payments\PaymentResult;
 use App\Actions\Payments\RecordPayment;
 use App\Data\Packages\PackageLegInputData;
 use App\Data\Packages\PackageLineInputData;
 use App\Data\Packages\PayTripData;
 use App\Data\Payments\NewPaymentData;
 use App\Enums\DocumentType;
+use App\Enums\FolioType;
 use App\Enums\PaymentMethodType;
 use App\Enums\PaymentPurpose;
+use App\Enums\PermissionEnum;
+use App\Enums\ReservationStatus;
 use App\Enums\SurchargeType;
 use App\Enums\SystemTransactionCode;
+use App\Enums\UnitStatus;
 use App\Models\BusinessDate;
 use App\Models\ChargeItem;
 use App\Models\DocumentSequence;
+use App\Models\Folio;
+use App\Models\PackageStay;
 use App\Models\Payment;
 use App\Models\PaymentMethod;
 use App\Models\Reservation;
@@ -31,7 +38,9 @@ use App\Services\Reservations\BookingSummary;
 use Brick\Math\BigDecimal;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
+use Illuminate\Testing\TestResponse;
 use Spatie\Activitylog\Models\Activity;
+use Spatie\Permission\Models\Role;
 
 require_once __DIR__.'/../Support/TripSetup.php';
 
@@ -342,3 +351,151 @@ test('the trip invoice prints one row for a whole trip payment', function () {
     expect(array_column($invoice->payments, 'amount'))->toBe(['-800.00'])
         ->and($invoice->payments[0]->receiptNumber)->toBe(Payment::query()->orderBy('id')->value('receipt_number'));
 });
+
+/**
+ * Ask for the preview of a whole trip payment from the Sepilok stay.
+ *
+ * @param  array<string, mixed>  $setup
+ */
+function ptQuote(array $setup, Reservation $reservation, string $amount): TestResponse
+{
+    return test()->actingAs($setup['manager'])->postJson(route('reservations.trip.payments.quote', ['property' => $setup['sepilok']->code, 'reservation' => $reservation->id]), [
+        'payment_method_id' => $setup['sepilokCash']->id,
+        'amount' => $amount,
+    ]);
+}
+
+/**
+ * The start of Pay for on the folio tab of a stay.
+ *
+ * @param  array<string, mixed>  $setup
+ */
+function ptPayForStart(array $setup, Reservation $reservation, ?int $folioId = null, string $actor = 'manager'): ?string
+{
+    return test()->actingAs($setup[$actor])
+        ->get(route('reservations.folio', ['property' => $setup['sepilok']->code, 'reservation' => $reservation->id, 'folio' => $folioId]))
+        ->assertOk()
+        ->inertiaProps('folio.tripPaymentStart');
+}
+
+test('the preview shows the shares and total that the payment then records', function () {
+    [$setup, $sepilokStay, $kinabatanganStay] = ptSetup();
+    ptFixedFee($setup, '5.00');
+
+    $quote = ptQuote($setup, $sepilokStay, '100.01')->assertOk()->json();
+
+    expect(Payment::query()->count())->toBe(0)
+        ->and($quote['shares'])->toBe([
+            ['propertyName' => $setup['sepilok']->name, 'reference' => $sepilokStay->reference, 'owes' => '200.00', 'amount' => '12.51'],
+            ['propertyName' => $setup['kinabatangan']->name, 'reference' => $kinabatanganStay->reference, 'owes' => '1400.00', 'amount' => '87.50'],
+        ])
+        ->and([$quote['surcharge'], $quote['total'], $quote['extra'], $quote['error']])->toBe(['5.00', '105.01', null, null]);
+
+    ptPay($setup, $sepilokStay, '100.01');
+
+    expect((string) Payment::query()->sum('amount'))->toBe('105.01');
+});
+
+test('the preview says where money above everything owed stays', function () {
+    [$setup, $sepilokStay] = ptSetup();
+
+    $quote = ptQuote($setup, $sepilokStay, '1700.00')->json();
+
+    expect([$quote['extra'], $quote['extraPropertyName']])->toBe(['100.00', $setup['sepilok']->name])
+        ->and(array_column($quote['shares'], 'amount'))->toBe(['300.00', '1400.00']);
+});
+
+test('the preview refuses with a message', function (Closure $break, string $amount, string $message) {
+    [$setup, $sepilokStay] = ptSetup();
+    $break($setup);
+
+    $quote = ptQuote($setup, $sepilokStay, $amount)->assertOk()->json();
+
+    expect($quote['error'])->toContain($message)
+        ->and($quote['shares'])->toBe([])
+        ->and($quote['total'])->toBeNull();
+})->with([
+    'an amount of 0' => [fn (array $setup) => null, '0', 'greater than 0'],
+    'an amount that is not a number' => [fn (array $setup) => null, 'abc', 'greater than 0'],
+    'a lodge without the method' => [fn (array $setup) => $setup['kinabatanganCash']->forceFill(['active' => false])->save(), '100.00', 'Tanini Kinabatangan has no active payment method'],
+]);
+
+test('the preview needs a method of this lodge and the permission', function () {
+    [$setup, $sepilokStay] = ptSetup();
+    $url = route('reservations.trip.payments.quote', ['property' => $setup['sepilok']->code, 'reservation' => $sepilokStay->id]);
+
+    $this->actingAs($setup['manager'])->postJson($url, ['payment_method_id' => $setup['kinabatanganCash']->id, 'amount' => '10.00'])->assertNotFound();
+
+    setPermissionsTeamId($setup['sepilok']->id);
+    Role::query()->whereHas('permissions', fn ($query) => $query->where('name', PermissionEnum::PaymentRecord->value))->get()
+        ->each(fn (Role $role) => $role->revokePermissionTo(PermissionEnum::PaymentRecord->value));
+
+    $this->actingAs($setup['manager']->fresh())->postJson($url, ['payment_method_id' => $setup['sepilokCash']->id, 'amount' => '10.00'])->assertForbidden();
+});
+
+test('the day the money came in is kept on every share', function () {
+    [$setup, $sepilokStay] = ptSetup();
+    BusinessDate::query()->update(['date' => '2026-10-10']);
+
+    $this->actingAs($setup['manager'])
+        ->post(route('reservations.trip.payments.store', ['property' => $setup['sepilok']->code, 'reservation' => $sepilokStay->id]), [
+            'payment_method_id' => $setup['sepilokCash']->id,
+            'amount' => '50.00',
+            'received_on' => '2026-10-07',
+            'idempotency_key' => (string) Str::uuid(),
+        ])
+        ->assertSessionHasNoErrors();
+
+    expect(Payment::query()->get()->map(fn (Payment $payment): string => $payment->received_on->toDateString())->all())->toBe(['2026-10-07', '2026-10-07']);
+});
+
+test('a lodge whose business date is behind takes its own date for its share', function () {
+    [$setup, $sepilokStay] = ptSetup();
+    BusinessDate::query()->where('property_id', $setup['sepilok']->id)->update(['date' => '2026-10-10']);
+    BusinessDate::query()->where('property_id', $setup['kinabatangan']->id)->update(['date' => '2026-10-09']);
+
+    $result = app(PayTrip::class)($setup['manager'], $setup['sepilok'], $sepilokStay, new PayTripData($setup['sepilokCash']->id, '100.00', null, (string) Str::uuid(), receivedOn: '2026-10-10'));
+
+    expect($result->isRefused())->toBeFalse()
+        ->and(array_map(fn (Payment $payment): string => $payment->received_on->toDateString(), $result->payments))->toBe(['2026-10-10', '2026-10-09']);
+});
+
+test('a day after the business date is refused and records nothing', function () {
+    [$setup, $sepilokStay] = ptSetup();
+    BusinessDate::query()->update(['date' => '2026-10-10']);
+
+    $result = app(PayTrip::class)($setup['manager'], $setup['sepilok'], $sepilokStay, new PayTripData($setup['sepilokCash']->id, '100.00', null, (string) Str::uuid(), receivedOn: '2026-10-11'));
+
+    expect($result->refusal)->toBe(PaymentResult::REFUSAL_RECEIVED_ON_IN_FUTURE)
+        ->and(Payment::query()->count())->toBe(0);
+});
+
+test('Record payment starts on the whole trip on the folio that holds the stay\'s bill', function () {
+    [$setup, $sepilokStay] = ptSetup();
+    $unit = Folio::factory()->create(['property_id' => $setup['sepilok']->id, 'reservation_id' => $sepilokStay->id, 'reservation_unit_id' => $sepilokStay->units()->sole()->id, 'type' => FolioType::Unit]);
+    $sepilokStay->units()->update(['status' => UnitStatus::CheckedIn, 'checked_in_at' => now()]);
+
+    expect(ptPayForStart($setup, $sepilokStay, $unit->id))->toBe('whole_trip');
+
+    $master = Folio::factory()->master()->create(['property_id' => $setup['sepilok']->id, 'reservation_id' => $sepilokStay->id]);
+
+    expect(ptPayForStart($setup, $sepilokStay, $master->id))->toBe('whole_trip')
+        ->and(ptPayForStart($setup, $sepilokStay, $unit->id))->toBe('this_stay');
+});
+
+test('Record payment starts on this stay when the other lodge is closed to the user', function () {
+    [$setup, $sepilokStay] = ptSetup();
+
+    expect(ptPayForStart($setup, $sepilokStay, actor: 'frontDesk'))->toBe('this_stay');
+});
+
+test('Record payment does not ask what it pays for without another live stay or after the trip invoice', function (Closure $change) {
+    [$setup, $sepilokStay, $kinabatanganStay] = ptSetup();
+    $change($sepilokStay, $kinabatanganStay);
+
+    expect(ptPayForStart($setup, $sepilokStay))->toBeNull();
+})->with([
+    'the other stay is cancelled' => [fn (Reservation $lead, Reservation $other) => $other->forceFill(['status' => ReservationStatus::Cancelled])->save()],
+    'the trip is invoiced' => [fn (Reservation $lead, Reservation $other) => Trip::query()->sole()->forceFill(['invoice_number' => 'INV-1', 'invoiced_at' => now()])->save()],
+    'the booking is in no trip' => [fn (Reservation $lead, Reservation $other) => PackageStay::query()->delete()],
+]);

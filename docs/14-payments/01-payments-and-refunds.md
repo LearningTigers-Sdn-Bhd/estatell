@@ -219,6 +219,23 @@ Others owe:
 - The second line shows only when `othersCount` is above 0.
 - Unit folios warn too: overpaying a unit also leaves credit.
 
+### Pay for
+
+On a folio of a [trip](../09-packages/04-cross-property-packages.md#pay-the-trip), Record payment opens as a Sheet and first asks what the money pays for.
+
+| Pay for        | What happens                                                                                                  |
+| -------------- | ------------------------------------------------------------------------------------------------------------- |
+| Whole trip     | `PayTrip` shares it by what each stay owes, with one receipt. The form shows each share. No Purpose is asked. |
+| This stay only | A normal payment on this folio. A security deposit is always this stay only.                                  |
+
+`TripPaymentOffer` gives the start (`FolioData::$tripPaymentStart`, a `TripPaymentScope`):
+
+- **Whole trip** on the folio that holds the stay's bill: the Master folio, or the only folio of a stay still to come or in-house.
+- **This stay only** on a guest's own folio beside others, after check-out, and for a user who cannot record payments at every lodge of the trip.
+- **Not asked** (null): no trip, no other live stay at a lodge, a cancelled stay, a Third party folio, or a trip already invoiced or settled.
+
+The amount starts on what the choice owes and follows a change of choice until the user types one. Whole trip leaves out Old system and OTA collected methods, and always shows Reference, because another lodge's method may need one. The group check-out never asks.
+
 ### Purposes by stage
 
 `PaymentPurposeChoices` (`app/Services/Payments/`) gives each folio its purposes, through `PaymentPurpose::forStage(FolioType, PaymentStage)`. The first one is the default. When there is one, the Dialog hides the Purpose field and sends it. When there is none, the folio has no Record payment button.

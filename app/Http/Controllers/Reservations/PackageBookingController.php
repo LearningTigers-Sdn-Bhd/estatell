@@ -7,7 +7,6 @@ use App\Actions\Packages\AddTripStay;
 use App\Actions\Packages\CancelLinkedPackageStay;
 use App\Actions\Packages\CreatePackageBooking;
 use App\Actions\Packages\PayTrip;
-use App\Actions\Packages\PayTripResult;
 use App\Data\Packages\PackageBookingOptionData;
 use App\Data\Packages\PackageLineInputData;
 use App\Data\Packages\PackageQuoteData;
@@ -18,11 +17,13 @@ use App\Enums\PermissionEnum;
 use App\Enums\PricingBasis;
 use App\Enums\RemarkKind;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Payments\QuotePaymentRequest;
 use App\Http\Requests\Reservations\AddTripStayRequest;
 use App\Http\Requests\Reservations\CancelLinkedPackageStayRequest;
 use App\Http\Requests\Reservations\PayTripRequest;
 use App\Http\Requests\Reservations\QuotePackageBookingRequest;
 use App\Http\Requests\Reservations\StorePackageBookingRequest;
+use App\Models\PaymentMethod;
 use App\Models\Property;
 use App\Models\RatePlan;
 use App\Models\Reservation;
@@ -37,7 +38,8 @@ use App\Services\Packages\PackageBookingOptions;
 use App\Services\Packages\PackageBookingRefusals;
 use App\Services\Packages\PackagePriceQuote;
 use App\Services\Packages\TripLodges;
-use App\Services\Payments\PaymentRefusals;
+use App\Services\Packages\TripPaymentQuote;
+use App\Services\Packages\TripPaymentRefusals;
 use App\Services\Property\PropertyToday;
 use App\Services\Reservations\BookingSourceOptions;
 use App\Services\Reservations\MarketSegments;
@@ -144,21 +146,25 @@ class PackageBookingController extends Controller
     }
 
     /**
-     * Pay the trip, from the Trip card. A refusal comes back as a `form` error naming the lodge.
+     * Quote one payment for the whole trip: the share of each stay, the surcharge, its tax and the total to collect. It
+     * writes nothing. A refused quote still answers 200 with its message. A method of another property is a 404.
      */
-    public function payTrip(PayTripRequest $request, Property $property, Reservation $reservation, PayTrip $payTrip, PaymentRefusals $paymentRefusals): RedirectResponse
+    public function quoteTripPayment(QuotePaymentRequest $request, Property $property, Reservation $reservation, TripPaymentQuote $tripPaymentQuote): JsonResponse
+    {
+        $method = PaymentMethod::query()->where('property_id', $property->id)->findOrFail($request->integer('payment_method_id'));
+
+        return response()->json($tripPaymentQuote->quote($request->user(), $property, $reservation, $method, $request->string('amount')->toString()));
+    }
+
+    /**
+     * Pay the trip, from the Trip card or from Record payment with Whole trip. A refusal comes back as a `form` error naming the lodge.
+     */
+    public function payTrip(PayTripRequest $request, Property $property, Reservation $reservation, PayTrip $payTrip, TripPaymentRefusals $refusals): RedirectResponse
     {
         $result = $payTrip($request->user(), $property, $reservation, $request->toData());
 
         if ($result->isRefused()) {
-            $message = match ($result->refusal) {
-                PayTripResult::REFUSAL_NOT_IN_TRIP => __('This booking is not part of a trip.'),
-                PayTripResult::REFUSAL_METHOD_MISSING => __(':lodge has no active payment method like this one. Add it there, or pick another method.', ['lodge' => $result->lodgeName]),
-                PayTripResult::REFUSAL_ACCESS_DENIED => __('You cannot record payments at :lodge. Ask its owner for access with Record payment.', ['lodge' => $result->lodgeName]),
-                default => __(':lodge: :message', ['lodge' => $result->lodgeName, 'message' => current($paymentRefusals->errors((string) $result->refusal)) ?: __('The payment could not be recorded.')]),
-            };
-
-            return back()->withErrors(['form' => $message]);
+            return back()->withErrors(['form' => $refusals->message((string) $result->refusal, $result->lodgeName)]);
         }
 
         $receipt = $result->payments[0]->receipt_number ?? null;

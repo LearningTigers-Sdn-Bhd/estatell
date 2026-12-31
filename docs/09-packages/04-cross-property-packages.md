@@ -106,7 +106,7 @@ The [booking summary](../12-reservations/08-booking-summary.md#rules) (the trip 
 
 ## Pay the trip
 
-A reservation in a trip with another stay shows the **trip total, paid and trip balance** on the Trip card (`tripMoney`, the sums of each stay's booking summary), and **Pay the trip** for a user with `payment.record` while the balance is above 0. The dialog takes one method of this lodge, the amount (the trip balance to start), a reference and notes.
+A reservation in a trip with another stay shows the **trip total, paid and trip balance** on the Trip card (`tripMoney`, the sums of each stay's booking summary), and **Pay the trip** for a user with `payment.record` while the balance is above 0. The Sheet takes one method of this lodge, the amount (the trip balance to start), **Received on** (the business date to start), a reference and notes. **Record payment** on a folio of the trip offers the same payment as **Whole trip** ([Pay for](../14-payments/01-payments-and-refunds.md#pay-for)).
 
 `PayTrip` records one Advance per stay at its own lodge (`RecordPayment`), in one transaction, on the stay's Master folio (or its first live unit when it has none). The split (Tanini finance, 15 Dec 2026):
 
@@ -116,6 +116,10 @@ A reservation in a trip with another stay shows the **trip total, paid and trip 
 - Each share's key is derived from the form's key (UUID v5). A repeat records nothing twice and returns the first payments, even when the balances changed in between.
 - A **Fixed** surcharge is charged once for the whole payment: on the lead's share, or on the largest share when the lead takes none. A **Percent** surcharge follows each share.
 
+**Preview:** before the user confirms, the form lists each stay with what it owes and its share, then the surcharge, its tax and the total to collect. Money above everything owed is named with the lodge that keeps it as credit. `TripPaymentPlanner` works out the shares, the methods and who charges a Fixed surcharge for both the preview (`TripPaymentQuote`) and `PayTrip`, so the two agree. A refusal shows as the preview's message, and the form cannot be sent.
+
+**Received on** is kept on every share. A day after this lodge's business date is refused. A lodge whose night audit is behind has not reached that day yet, so its share takes its own business date.
+
 `TripShareSplit` does the split. It sees only what each stay owes, never a tax, a package or a lodge name.
 
 **One receipt number (2026-12-31):** every share carries the same number, the next receipt number of the trip lodge, and `payments.trip_id`. The other lodges use no number of their own. Trip payments made before keep a number per lodge and no `trip_id`.
@@ -124,9 +128,10 @@ A reservation in a trip with another stay shows the **trip total, paid and trip 
 
 Refusals, nothing written: not in a trip, no `payment.record` at a lodge (`trip_payment_access_denied`), no matching method at a lodge (`trip_method_missing`), and any `RecordPayment` refusal, named with its lodge. Logs `trip.paid` on the lead with each share. The toast names the receipt.
 
-| Route                                                         | Name                               | Permission       |
-| ------------------------------------------------------------- | ---------------------------------- | ---------------- |
-| `POST /p/{property}/reservations/{reservation}/trip/payments` | `reservations.trip.payments.store` | `payment.record` |
+| Route                                                               | Name                               | Permission       |
+| ------------------------------------------------------------------- | ---------------------------------- | ---------------- |
+| `POST /p/{property}/reservations/{reservation}/trip/payments`       | `reservations.trip.payments.store` | `payment.record` |
+| `POST /p/{property}/reservations/{reservation}/trip/payments/quote` | `reservations.trip.payments.quote` | `payment.record` |
 
 ## Trip invoice
 

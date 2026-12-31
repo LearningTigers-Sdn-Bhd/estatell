@@ -3,6 +3,7 @@
 namespace App\Data\Folio;
 
 use App\Data\Shared\BadgeData;
+use App\Enums\TripPaymentScope;
 use Spatie\LaravelData\Data;
 
 /**
@@ -102,5 +103,7 @@ class FolioData extends Data
         public bool $canPostRounding = false,
         /** The rounding that brings the projected total to 0.00, when 0.05 or less is left. */
         public ?string $suggestedRounding = null,
+        /** Set when Record payment asks what the money pays for (a trip with another live stay), with the answer it starts on. */
+        public ?TripPaymentScope $tripPaymentStart = null,
     ) {}
 }

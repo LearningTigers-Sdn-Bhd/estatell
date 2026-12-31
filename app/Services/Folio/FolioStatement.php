@@ -53,6 +53,7 @@ use App\Services\EInvoice\SubmissionStatusBadge;
 use App\Services\FrontDesk\CheckOutSettlement;
 use App\Services\Guests\CountryOptions;
 use App\Services\NightAudit\CurrentBusinessDate;
+use App\Services\Packages\TripPaymentOffer;
 use App\Services\Payments\OnlineRefundLedger;
 use App\Services\Payments\PaymentPurposeChoices;
 use Brick\Math\BigDecimal;
@@ -87,6 +88,7 @@ class FolioStatement
         private CollectedTaxRows $collectedTaxRows,
         private MovedCollectedTaxes $movedCollectedTaxes,
         private FolioRounding $folioRounding,
+        private TripPaymentOffer $tripPaymentOffer,
     ) {}
 
     /**
@@ -505,6 +507,9 @@ class FolioStatement
             collectedTaxNote: $this->collectedTaxRows->note($rows, $entries->pluck('folio')->filter()->keyBy('id'), $user),
             creditMove: $isOpen && ($can['recordPayment'] ?? false) ? $this->creditMove($folio, $balance, $entries, $balances) : null,
             paymentCreditWarning: $purposes !== [] ? $this->paymentCreditWarning($entry, $projected, $entries, $blocks, $balances) : null,
+            tripPaymentStart: $purposes !== [] && $owner instanceof Reservation && $user !== null
+                ? $this->tripPaymentOffer->startsOn($user, $property, $owner, $folio, $entry['unit'], $entries->reject(fn (array $other): bool => $other['folio']?->type === FolioType::ThirdParty)->count() === 1)
+                : null,
             canPostRounding: $canPostRounding,
             suggestedRounding: $canPostRounding ? $this->folioRounding->suggestion((string) $projected) : null,
             eInvoiceRejection: $rejected === null ? [] : array_map(
