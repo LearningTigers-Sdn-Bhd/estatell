@@ -283,8 +283,28 @@ The page shows no dash for an empty value: a missing room is `Not assigned` (an 
 #### Unit panel
 
 - **Choose unit** list on the left: room type, primary guest (`No primary guest` when there is none), assigned room or bed (`Not assigned`, or `Auto` when `auto_assign_rooms` is on; the tooltip reads "No free room when booked. Check-in assigns one."), status. Hidden when the reservation has one unit. Below `lg` it becomes a select.
-- The unit panel: room type and rate plan, status, then three detail rows, each label with an icon before it: Stay (dates with the expected times, and nights); Room and Guests side by side (Guests has **Change**, see [Change guests](14-change-guests.md)) (room or bed, per night when it changes mid-stay; adults and child ages); Primary guest. Below them a rounded, bordered night table from `unit_nights` (date, room or bed, rate plan, amount). An override shows a note from the activity log (`hasPriceOverride`), with the reason when one was given. An empty or blank reason counts as none (`priceOverrideReason` is null), so the note never shows empty quotes. With `reservations.change-price` the table has a checkbox per night and **Change price** for a Confirmed, CheckedIn or CheckedOut unit (see [Change a night's price](09-change-night-price.md)).
+- The unit panel: room type and rate plan, status, then three detail rows, each label with an icon before it: Stay (dates with the expected times, and nights); Room and Guests side by side (Guests has **Change**, see [Change guests](14-change-guests.md)) (room or bed, per night when it changes mid-stay; adults and child ages); Primary guest. Below them a rounded, bordered night table from `unit_nights` (date, room or bed, rate plan, amount; see [Night amounts](#night-amounts)). An override shows a note from the activity log (`hasPriceOverride`), with the reason when one was given. An empty or blank reason counts as none (`priceOverrideReason` is null), so the note never shows empty quotes. With `reservations.change-price` the table has a checkbox per night and **Change price** for a Confirmed, CheckedIn or CheckedOut unit (see [Change a night's price](09-change-night-price.md)).
 - The unit **⋯** menu shows only the actions that exist and that `UnitStatus::canTransitionTo()` allows: Change room, Cancel unit, Mark no-show, Reinstate, Change dates, Check in, Check out. They arrive with [front desk](../18-front-desk/01-check-in-and-check-out.md). The server sends the list as `unit.actions`, and the menu is hidden when it is empty. Built so far: Check in, Check out, Late check-out, Cancel unit, Mark no-show, Reinstate and Change dates.
+
+#### Night amounts
+
+`UnitStayAmountsQuote` works out each night's amount for the open unit panel only. No other tab, Dialog or page sends it.
+
+| Case                                                 | What the night table shows                                                                                                                               |
+| ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A percentage tax applies to the room or an inclusion | Two columns, **Excl. SST** and **Incl. SST**, with a total each. The name is the tax's own code, or "tax" for two or more percentage taxes               |
+| No percentage tax applies                            | One **Amount** column, from `unit_nights.amount`                                                                                                         |
+| Night not charged                                    | The night audit's quote (`NightChargeQuote`), also for a night that is never charged (before go-live, cancelled)                                         |
+| Night charged                                        | What the folios hold for it now (`PostedNightAmounts`): corrections, moves, later discounts and removed taxes count. A night reversed by hand shows 0.00 |
+| Night that cannot be quoted                          | Its stored price, and "Not available" with tax                                                                                                           |
+| Day use                                              | The same two amounts on its one line, always from `DayUseChargeQuote`, also after it is charged                                                          |
+
+- Both columns are after discounts, the booking discount included, so **Excl.** can be lower than the price typed in Change price. With a tax included in the price, it is lower by that tax.
+- A flat tax (Tourism tax) is in neither column. A waived tax is left out. While the nationality is missing, the foreign-guest taxes are left out.
+- A foreign-guest tax gives a local guest no column. A day use with an entered price ignores the inclusions of the per-night plan it is stored on.
+- Known limit: a folio line does not store whether its tax was flat or a percentage. When a hotel changes a tax from one to the other, nights already charged follow the new type here. The folio does not change.
+- Where the table is narrow (a phone, under 42rem), Charged, Room and Rate move under the date in small text, one row each, so the amounts show without scrolling sideways.
+- **Room total** in the All view does not change: it stays the sum of `unit_nights.amount`.
 
 ### Guests tab
 

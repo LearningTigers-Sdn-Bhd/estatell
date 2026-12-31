@@ -209,6 +209,23 @@ export function UnitsList({
     );
 }
 
+/** An amount with tax, or words when the server could not work the tax out. */
+function AmountWithTax({
+    amount,
+    currency,
+    plain,
+}: {
+    amount: string | null;
+    currency: App.Data.Property.CurrencyData | null;
+    plain?: boolean;
+}) {
+    return amount === null ? (
+        <span className="text-muted-foreground">Not available</span>
+    ) : (
+        <MoneyText amount={amount} currency={currency} plain={plain} />
+    );
+}
+
 /**
  * The Units tab: the panel of the open unit. The unit list is a separate slot of the workspace. `viewToggle` (the
  * All / Grouped toggle of a group) sits above the panel when there is one; `summaryToggle` ends the unit's header row,
@@ -268,6 +285,8 @@ export function UnitsTab({
         return <p className="text-sm text-muted-foreground">No units.</p>;
     }
 
+    const taxAmounts = unit.taxAmounts;
+    const currencyLabel = currency ? ` (${currency.code})` : '';
     const hasNotes = unit.notes !== null || unit.remarks.length > 0;
     const nightIds = unit.nights.map((night) => night.id);
     const tickedNow = ticked.filter((id) => nightIds.includes(id));
@@ -568,12 +587,38 @@ export function UnitsTab({
                     <span>
                         {unit.stayLabel} · {unit.ratePlan}
                     </span>
-                    <span className="font-medium">
-                        <MoneyText amount={unit.total} currency={currency} />
-                    </span>
+                    {taxAmounts === null ? (
+                        <span className="font-medium">
+                            <MoneyText
+                                amount={unit.total}
+                                currency={currency}
+                            />
+                        </span>
+                    ) : (
+                        <dl className="grid grid-cols-[auto_auto] gap-x-3 gap-y-1 text-right">
+                            <dt className="text-muted-foreground">
+                                {taxAmounts.excludingLabel}
+                            </dt>
+                            <dd className="font-medium">
+                                <MoneyText
+                                    amount={taxAmounts.excluding}
+                                    currency={currency}
+                                />
+                            </dd>
+                            <dt className="text-muted-foreground">
+                                {taxAmounts.includingLabel}
+                            </dt>
+                            <dd className="font-medium">
+                                <AmountWithTax
+                                    amount={taxAmounts.including}
+                                    currency={currency}
+                                />
+                            </dd>
+                        </dl>
+                    )}
                 </div>
             ) : (
-                <div className="overflow-hidden rounded-xl border">
+                <div className="@container overflow-hidden rounded-xl border">
                     <Table>
                         <TableHeader>
                             <TableRow>
@@ -591,11 +636,32 @@ export function UnitsTab({
                                     </TableHead>
                                 )}
                                 <TableHead>Night</TableHead>
-                                <TableHead>Room</TableHead>
-                                <TableHead>Rate</TableHead>
-                                <TableHead className="text-right">
-                                    Amount
+                                <TableHead className="hidden @2xl:table-cell">
+                                    Room
                                 </TableHead>
+                                <TableHead className="hidden @2xl:table-cell">
+                                    Rate
+                                </TableHead>
+                                {taxAmounts === null ? (
+                                    <TableHead className="text-right">
+                                        Amount
+                                    </TableHead>
+                                ) : (
+                                    <>
+                                        <TableHead className="py-2 text-right @2xl:py-0">
+                                            {taxAmounts.excludingLabel}
+                                            <span className="block font-normal text-muted-foreground @2xl:inline @2xl:font-medium @2xl:text-foreground">
+                                                {currencyLabel}
+                                            </span>
+                                        </TableHead>
+                                        <TableHead className="py-2 text-right @2xl:py-0">
+                                            {taxAmounts.includingLabel}
+                                            <span className="block font-normal text-muted-foreground @2xl:inline @2xl:font-medium @2xl:text-foreground">
+                                                {currencyLabel}
+                                            </span>
+                                        </TableHead>
+                                    </>
+                                )}
                             </TableRow>
                         </TableHeader>
                         <TableBody>
@@ -628,41 +694,97 @@ export function UnitsTab({
                                     <TableCell>
                                         <DateText date={night.date} />
                                         {night.isCharged && (
-                                            <span className="ms-2 text-xs text-muted-foreground">
+                                            <span className="ms-2 hidden text-xs text-muted-foreground @2xl:inline">
                                                 Charged
                                             </span>
                                         )}
+                                        <div className="flex flex-col text-xs whitespace-normal text-muted-foreground @2xl:hidden">
+                                            {night.isCharged && (
+                                                <span>Charged</span>
+                                            )}
+                                            <span>
+                                                {night.assigned ?? 'Unassigned'}
+                                            </span>
+                                            <span>{night.ratePlan}</span>
+                                        </div>
                                     </TableCell>
-                                    <TableCell>
+                                    <TableCell className="hidden @2xl:table-cell">
                                         {night.assigned ?? (
                                             <Badge variant="outline">
                                                 Unassigned
                                             </Badge>
                                         )}
                                     </TableCell>
-                                    <TableCell>{night.ratePlan}</TableCell>
-                                    <TableCell className="text-right">
-                                        <MoneyText
-                                            amount={night.amount}
-                                            currency={currency}
-                                        />
+                                    <TableCell className="hidden @2xl:table-cell">
+                                        {night.ratePlan}
                                     </TableCell>
+                                    {taxAmounts === null ? (
+                                        <TableCell className="text-right">
+                                            <MoneyText
+                                                amount={night.amount}
+                                                currency={currency}
+                                            />
+                                        </TableCell>
+                                    ) : (
+                                        <>
+                                            <TableCell className="text-right">
+                                                <MoneyText
+                                                    amount={
+                                                        night.excluding ??
+                                                        night.amount
+                                                    }
+                                                    currency={currency}
+                                                    plain
+                                                />
+                                            </TableCell>
+                                            <TableCell className="text-right">
+                                                <AmountWithTax
+                                                    amount={night.including}
+                                                    currency={currency}
+                                                    plain
+                                                />
+                                            </TableCell>
+                                        </>
+                                    )}
                                 </TableRow>
                             ))}
                         </TableBody>
                         <TableFooter>
                             <TableRow>
                                 <TableCell
-                                    colSpan={unit.canChangePrice ? 4 : 3}
+                                    colSpan={unit.canChangePrice ? 2 : 1}
                                 >
                                     Total
                                 </TableCell>
-                                <TableCell className="text-right">
-                                    <MoneyText
-                                        amount={unit.total}
-                                        currency={currency}
-                                    />
-                                </TableCell>
+                                <TableCell
+                                    colSpan={2}
+                                    className="hidden @2xl:table-cell"
+                                />
+                                {taxAmounts === null ? (
+                                    <TableCell className="text-right">
+                                        <MoneyText
+                                            amount={unit.total}
+                                            currency={currency}
+                                        />
+                                    </TableCell>
+                                ) : (
+                                    <>
+                                        <TableCell className="text-right">
+                                            <MoneyText
+                                                amount={taxAmounts.excluding}
+                                                currency={currency}
+                                                plain
+                                            />
+                                        </TableCell>
+                                        <TableCell className="text-right">
+                                            <AmountWithTax
+                                                amount={taxAmounts.including}
+                                                currency={currency}
+                                                plain
+                                            />
+                                        </TableCell>
+                                    </>
+                                )}
                             </TableRow>
                         </TableFooter>
                     </Table>
