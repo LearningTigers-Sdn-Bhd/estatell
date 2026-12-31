@@ -36,6 +36,7 @@ use App\Models\Folio;
 use App\Models\FolioLine;
 use App\Models\FolioManualBatch;
 use App\Models\GatewayRefund;
+use App\Models\Payment;
 use App\Models\PosOrder;
 use App\Models\Property;
 use App\Models\Reservation;
@@ -54,6 +55,7 @@ use App\Services\FrontDesk\CheckOutSettlement;
 use App\Services\Guests\CountryOptions;
 use App\Services\NightAudit\CurrentBusinessDate;
 use App\Services\Packages\TripPaymentOffer;
+use App\Services\Packages\TripPaymentRefunds;
 use App\Services\Payments\OnlineRefundLedger;
 use App\Services\Payments\PaymentPurposeChoices;
 use Brick\Math\BigDecimal;
@@ -89,6 +91,7 @@ class FolioStatement
         private MovedCollectedTaxes $movedCollectedTaxes,
         private FolioRounding $folioRounding,
         private TripPaymentOffer $tripPaymentOffer,
+        private TripPaymentRefunds $tripPaymentRefunds,
     ) {}
 
     /**
@@ -404,6 +407,10 @@ class FolioStatement
             ->map(fn (ReservationUnitOptionData $unit): int => $unit->id)
             ->all()) : [];
         [$posted, $discountable] = $folio === null ? [collect(), false] : $this->postedRows($folio, $allowed, $isOpen && ($can['discount'] ?? false), $isOpen && ($can['refund'] ?? false), $can['recordPayment'] ?? false, $can['printVoucher'] ?? false, $labels, $priceUnitIds, $can['viewManual'] ?? false, fn (): ?string => $this->currentBusinessDate->date($property)?->toDateString(), $isOpen && ($can['recordPayment'] ?? false));
+        if ($owner instanceof Reservation && $user !== null && $owner->packageStay !== null) {
+            $this->addTripPayments($user, $property, $posted);
+        }
+
         $old = $posted->where('state', 'old')->values();
         $posted = $posted->where('state', 'posted')->values();
         $lineCount = $old->merge($posted)->whereNull('onFolio')->count();
@@ -517,6 +524,32 @@ class FolioStatement
                 array_values(array_filter($this->lhdnRejectionReasons->for($rejected), fn (array $reason): bool => $reason['where'] === 'buyer')),
             ),
         );
+    }
+
+    /**
+     * Give each refundable share of a trip payment every share of that payment. A void takes the whole payment back, so it
+     * is not offered once any share has a refund.
+     *
+     * @param  Collection<int, FolioRowData>  $rows
+     */
+    private function addTripPayments(User $user, Property $property, Collection $rows): void
+    {
+        $refundable = $rows->filter(fn (FolioRowData $row): bool => $row->paymentId !== null && in_array('refund', $row->actions, true));
+        $payments = $refundable->isEmpty() ? collect() : Payment::query()->whereKey($refundable->pluck('paymentId')->all())->whereNotNull('trip_id')->get()->keyBy('id');
+
+        foreach ($refundable as $row) {
+            $payment = $payments->get($row->paymentId);
+
+            if ($payment === null) {
+                continue;
+            }
+
+            $row->tripPayment = $this->tripPaymentRefunds->of($user, $property, $payment);
+
+            if ($row->tripPayment->left !== $row->tripPayment->amount) {
+                $row->actions = array_values(array_diff($row->actions, ['void']));
+            }
+        }
     }
 
     /**

@@ -3,7 +3,7 @@ import { MoneyText } from '@/components/pms/money-text';
 
 type Currency = App.Data.Property.CurrencyData | null;
 
-function QuoteLine({
+export function QuoteLine({
     label,
     amount,
     currency,
@@ -26,6 +26,45 @@ function QuoteLine({
     );
 }
 
+/** One stay's part of a trip payment or refund, with what it owes or has left under its name. */
+export function ShareLine({
+    share,
+    detail,
+    detailAmount,
+    currency,
+}: {
+    share: { propertyName: string; reference: string; amount: string };
+    detail?: string;
+    detailAmount?: string;
+    currency: Currency;
+}) {
+    return (
+        <QuoteLine
+            label={
+                <span className="flex flex-col">
+                    <span className="text-foreground">
+                        {share.propertyName}
+                    </span>
+                    <span>
+                        {share.reference}
+                        {detail && detailAmount && (
+                            <>
+                                , {detail}{' '}
+                                <MoneyText
+                                    amount={detailAmount}
+                                    currency={currency}
+                                />
+                            </>
+                        )}
+                    </span>
+                </span>
+            }
+            amount={share.amount}
+            currency={currency}
+        />
+    );
+}
+
 /**
  * What a payment comes to before it is recorded: the surcharge, its tax and the total to collect. A trip payment lists
  * the share of each stay first, and says where money above everything owed stays.
@@ -42,23 +81,11 @@ export function PaymentQuoteSummary({
     return (
         <dl className="flex flex-col gap-1 rounded-lg bg-muted px-3 py-2 text-sm">
             {trip?.shares.map((share) => (
-                <QuoteLine
+                <ShareLine
                     key={share.reference}
-                    label={
-                        <span className="flex flex-col">
-                            <span className="text-foreground">
-                                {share.propertyName}
-                            </span>
-                            <span>
-                                {share.reference}, owes{' '}
-                                <MoneyText
-                                    amount={share.owes}
-                                    currency={currency}
-                                />
-                            </span>
-                        </span>
-                    }
-                    amount={share.amount}
+                    share={share}
+                    detail="owes"
+                    detailAmount={share.owes}
                     currency={currency}
                 />
             ))}

@@ -1,15 +1,16 @@
 import { useHttp } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 
-type Refusable = App.Data.Payments.PaymentQuoteData;
+type Refusable = { total: string | null; error: string | null };
 
 /**
  * Asks the server what a payment comes to, 300 ms after the method or the amount changes. The answer to another url (a
- * trip payment in place of a folio payment) never shows for this one. Null without a method, an amount or an answer.
+ * trip payment in place of a folio payment) never shows for this one. Null without a url, a method, an amount or an
+ * answer. A null method means there is none to choose, such as a refund to the original method.
  */
 export function usePaymentQuote<Quote extends Refusable>(
-    url: string,
-    methodId: string,
+    url: string | null,
+    methodId: string | null,
     amount: string,
 ): Quote | null {
     const http = useHttp<{ payment_method_id: string; amount: string }, Quote>({
@@ -21,7 +22,7 @@ export function usePaymentQuote<Quote extends Refusable>(
     );
 
     useEffect(() => {
-        if (methodId === '' || amount === '') {
+        if (url === null || methodId === '' || amount === '') {
             setAnswer(null);
 
             return;
@@ -29,7 +30,10 @@ export function usePaymentQuote<Quote extends Refusable>(
 
         let current = true;
         const timer = window.setTimeout(() => {
-            http.transform(() => ({ payment_method_id: methodId, amount }));
+            http.transform(() => ({
+                payment_method_id: methodId ?? '',
+                amount,
+            }));
             http.submit('post', url)
                 .then((quote) => current && setAnswer({ url, quote }))
                 .catch(() => current && setAnswer(null));

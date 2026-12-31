@@ -39,6 +39,36 @@ class TripShareSplit
     }
 
     /**
+     * The same split, where no part can take more than its own amount: a refund by what is left of each part. Rounding cents
+     * that do not fit in the main part go to the first parts with room.
+     *
+     * @param  BigDecimal  $amount  At most the sum of the parts
+     * @param  non-empty-list<BigDecimal>  $left  What each part can give, none below 0
+     * @param  int  $main  The index of the main part
+     * @return list<BigDecimal> The share of each part, in the same order
+     */
+    public function capped(BigDecimal $amount, array $left, int $main): array
+    {
+        $shares = $this->shares($amount, $left, $main);
+        $over = BigDecimal::zero();
+
+        foreach ($shares as $index => $share) {
+            if ($share->isGreaterThan($left[$index])) {
+                $over = $over->plus($share->minus($left[$index]));
+                $shares[$index] = $left[$index];
+            }
+        }
+
+        foreach ($shares as $index => $share) {
+            $taken = BigDecimal::min($over, $left[$index]->minus($share));
+            $shares[$index] = $share->plus($taken)->toScale(2);
+            $over = $over->minus($taken);
+        }
+
+        return $shares;
+    }
+
+    /**
      * The index of the largest amount, the first one when several are equal.
      *
      * @template TKey of int

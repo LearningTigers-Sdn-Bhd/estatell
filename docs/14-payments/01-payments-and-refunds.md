@@ -90,6 +90,7 @@ payments    id, property_id, folio_id, payment_method_id, amount,
 - A refund gives money back from the collected total. **The surcharge is not refunded.** It is a charge on the folio, and staff reverse it by hand with `ReverseLine` when the fee must go too.
 - Key: `refund:{uuid}`, from the form's UUID. A repeated key returns the existing refund. A refund has no receipt number.
 - Logs `payment.refunded` on the reservation (`payment.voided` for a void). The log carries the method and the reason.
+- A share of a whole trip payment can be refunded across the trip. See [Refund or void a trip payment](../09-packages/04-cross-property-packages.md#refund-or-void-a-trip-payment).
 
 An Online payment refunds only through Curlec: staff refunds go through `RefundHeldPayment`, and the line posts when Curlec confirms. See [Rules for Online payments](../29-booking-engine/05-cancel-and-refund.md#rules-for-online-payments).
 
@@ -109,6 +110,7 @@ An Online payment refunds only through Curlec: staff refunds go through `RefundH
 - The refund line reads "Void payment". The row is tagged Refund like any refund. The surcharge stays, as in a refund: reverse it by hand when the fee must go too.
 - Staff can add notes, such as why the payment was wrong. They are saved on the refund row.
 - Later days use a normal refund.
+- A share of a whole trip payment voids the whole payment. See [Refund or void a trip payment](../09-packages/04-cross-property-packages.md#refund-or-void-a-trip-payment).
 
 ### `RefundFolioCredit`
 
@@ -151,7 +153,7 @@ A migration syncs the permissions: it creates `payment.refund-other-method` and 
 
 - **Record payment** button in the folio header, on an Open folio, with `payment.record`. A Sheet (method, purpose, amount, received on, reference when required, notes) shows the surcharge, its tax and the **total to collect** from the quote route before the user confirms.
 - The "not started" rail entry gets Record payment, and only that: it creates the unit's folio on the first payment ([Folio page](../13-folio/05-folio-page.md)).
-- A payment row shows its method and reference. Its row menu has **Refund** (`payment.refund`, a Completed payment with an amount left to refund) and **Void payment** (`payment.refund`, same business day, no refund yet). The Refund Dialog takes the amount (default: what is left), a **Refund to** field, an optional reference and optional **Notes** (≤ 500). An Online payment shows neither reference nor notes. Refund to lists the payment's own method first. A user with `payment.refund-other-method` also sees the other methods, and picking one shows a required Reason. Cash is greyed out with "Only a cash payment is refunded in cash." when the payment is not cash. Void payment is an AlertDialog with optional **Notes**. The notes of a refund or void show under its folio row and in the Payments report.
+- A payment row shows its method and reference. Its row menu has **Refund** (`payment.refund`, a Completed payment with an amount left to refund) and **Void payment** (`payment.refund`, same business day, no refund yet). Refund opens a Sheet, which takes the amount (default: what is left), a **Refund to** field, an optional reference and optional **Notes** (≤ 500). An Online payment shows neither reference nor notes. Refund to lists the payment's own method first. A user with `payment.refund-other-method` also sees the other methods, and picking one shows a required Reason. Cash is greyed out with "Only a cash payment is refunded in cash." when the payment is not cash. Void payment is an AlertDialog with optional **Notes**. The notes of a refund or void show under its folio row and in the Payments report.
 - **Refund credit** in the folio header (`payment.refund`, an Open folio with a credit). A Dialog takes the amount (default: the most that can go back), and the same Refund to and Reason fields. The Dialog says the money comes from the newest payment first, security deposits last. The refusal messages are in [Refusal messages](#refusal-messages).
 - A refund row is tagged "Refund".
 - Payment and refund rows get no Reverse or Transfer action (see the `payment_line` rule).
@@ -303,7 +305,7 @@ Decisions made at build time:
 - A repeated key from another reservation (or, for a refund, of another payment) is refused with `payment_not_found`.
 - The quote's Data class for the Dialog comes with the folio tab item.
 
-Built (folio tab item): `ReservationPaymentController` with `quote`, `storeForFolio`, `storeForUnit` and `refund`, the four routes, `QuotePaymentRequest`, `StorePaymentRequest`, `StoreRefundRequest`, `PaymentRefusals`, `PaymentQuoteData`, `PaymentMethodOptionData`, `PaymentFormOptionsData` and the optional prop `paymentOptions`, `FolioData.canRecordPayment` and `paymentUnitId`, `FolioRowData.note`, `paymentId` and `refundable`, the `refund` row action, `RecordPaymentSheet`, `RefundPaymentDialog`, and the reference and Refund tag in the rows table.
+Built (folio tab item): `ReservationPaymentController` with `quote`, `storeForFolio`, `storeForUnit` and `refund`, the four routes, `QuotePaymentRequest`, `StorePaymentRequest`, `StoreRefundRequest`, `PaymentRefusals`, `PaymentQuoteData`, `PaymentMethodOptionData`, `PaymentFormOptionsData` and the optional prop `paymentOptions`, `FolioData.canRecordPayment` and `paymentUnitId`, `FolioRowData.note`, `paymentId` and `refundable`, the `refund` row action, `RecordPaymentSheet`, `RefundPaymentSheet`, and the reference and Refund tag in the rows table.
 
 Decisions made at build time (folio tab):
 

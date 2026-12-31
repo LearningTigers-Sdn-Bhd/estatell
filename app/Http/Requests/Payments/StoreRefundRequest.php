@@ -2,8 +2,10 @@
 
 namespace App\Http\Requests\Payments;
 
+use App\Enums\TripPaymentScope;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class StoreRefundRequest extends FormRequest
 {
@@ -28,6 +30,7 @@ class StoreRefundRequest extends FormRequest
             'payment_method_id' => ['nullable', 'integer'],
             'reason' => ['nullable', 'string', 'max:255'],
             'notes' => ['nullable', 'string', 'max:500'],
+            'scope' => ['nullable', Rule::enum(TripPaymentScope::class)],
             'idempotency_key' => ['required', 'uuid'],
         ];
     }
@@ -40,6 +43,14 @@ class StoreRefundRequest extends FormRequest
         return [
             'amount.regex' => __('Enter an amount such as 25.00.'),
         ];
+    }
+
+    /**
+     * Whether the refund is of a whole trip payment. The controller checks that the payment is a share of one.
+     */
+    public function coversWholeTrip(): bool
+    {
+        return $this->enum('scope', TripPaymentScope::class) === TripPaymentScope::WholeTrip;
     }
 
     public function methodId(): ?int

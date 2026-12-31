@@ -133,6 +133,32 @@ Refusals, nothing written: not in a trip, no `payment.record` at a lodge (`trip_
 | `POST /p/{property}/reservations/{reservation}/trip/payments`       | `reservations.trip.payments.store` | `payment.record` |
 | `POST /p/{property}/reservations/{reservation}/trip/payments/quote` | `reservations.trip.payments.quote` | `payment.record` |
 
+## Refund or void a trip payment
+
+A payment row whose payment has a `trip_id` is one share of a whole trip payment. **Refund** and **Void payment** on it cover the whole payment (`RefundTripPayment`). Payments made before 2026-12-31 have no `trip_id`, so each one is refunded or voided on its own.
+
+| Action | Covers                                                                                                                                                                                                                                                                    |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Refund | **Whole trip payment** (the start) or **This stay only**, which is the normal [`RefundPayment`](../14-payments/01-payments-and-refunds.md#refundpayment) of this share. It starts on This stay only for a user who may not refund at every lodge that still holds a part. |
+| Void   | Always the whole payment, because it has one receipt. Not offered once any share has a refund.                                                                                                                                                                            |
+
+- **Split:** in proportion to what is left of each share, in cents rounded down. The cents left go to the lead, but no share gives back more than it has left (`TripShareSplit::capped`).
+- **All or nothing:** one transaction. If one lodge refuses, nothing is saved at any lodge and the message names it.
+- Each part posts on the share's own folio, at its own lodge and business date, to the share's own method. Another method follows the same rule as [Pay the trip](#pay-the-trip): each lodge's own method like it (`TripLodgeMethod`).
+- A void needs every share posted on its own lodge's current business date. After one lodge's night audit, refund instead.
+- The surcharge stays, as in any refund.
+- Each part's key is derived from the form's key (UUID v5). A repeat refunds nothing twice and returns the first refunds.
+- **Preview:** the refund form lists each stay with what is left and its part, then the total. `TripRefundPlanner` works it out for both the preview and `RefundTripPayment`, so the two agree.
+- **Refund credit** and the refunds at check-out stay at one stay.
+
+Refusals, nothing written: no `payment.refund` at a lodge, or no `payment.refund-other-method` there for another method (`trip_refund_access_denied`), no matching method at a lodge (`trip_method_missing`), more than what is left of the whole payment (`refund_exceeds_payment`), and any `RefundPayment` refusal, named with its lodge. Logs `trip.refunded` or `trip.payment_voided` on the lead with each part, besides each lodge's own `payment.refunded` or `payment.voided`.
+
+| Route                                                                                           | Name                                         | Permission       |
+| ----------------------------------------------------------------------------------------------- | -------------------------------------------- | ---------------- |
+| `POST /p/{property}/reservations/{reservation}/folios/{folio}/payments/{payment}/refunds/quote` | `reservations.folios.payments.refunds.quote` | `payment.refund` |
+
+The refund and void themselves use the normal payment routes. The refund route takes `scope` (`whole_trip` or `this_stay`).
+
 ## Trip invoice
 
 One tax invoice for a trip with another stay, from the trip lodge (Tanini, 15 Dec 2026: both lodges are one company).

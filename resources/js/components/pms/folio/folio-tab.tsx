@@ -53,7 +53,7 @@ import { MoveCreditDialog } from '@/components/pms/folio/move-credit-dialog';
 import { RefundCreditDialog } from '@/components/pms/folio/refund-credit-dialog';
 import { UndoCreditMoveDialog } from '@/components/pms/folio/undo-credit-move-dialog';
 import { UndoTaxMoveDialog } from '@/components/pms/folio/undo-tax-move-dialog';
-import { RefundPaymentDialog } from '@/components/pms/folio/refund-payment-dialog';
+import { RefundPaymentSheet } from '@/components/pms/folio/refund-payment-sheet';
 import { RemoveDiscountDialog } from '@/components/pms/folio/remove-discount-dialog';
 import { RemoveRoundingDialog } from '@/components/pms/folio/remove-rounding-dialog';
 import { ReverseLineDialog } from '@/components/pms/folio/reverse-line-dialog';
@@ -977,7 +977,7 @@ export function FolioTab({
                         currency={currency}
                     />
                 )}
-                <RefundPaymentDialog
+                <RefundPaymentSheet
                     owner={owner}
                     folioId={Number(folio.key)}
                     row={refunding}

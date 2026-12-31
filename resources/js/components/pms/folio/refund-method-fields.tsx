@@ -7,7 +7,7 @@ type Method = App.Data.Payments.PaymentMethodOptionData;
 const REFUND_TYPES = ['cash', 'card', 'bank_transfer', 'e_wallet'];
 
 /**
- * The "Refund to" field of a refund Dialog, and the Reason it asks for once another method is picked. Only a user with
+ * The "Refund to" field of a refund form, and the Reason it asks for once another method is picked. Only a user with
  * `payment.refund-other-method` sees it. Cash is greyed out unless every payment being refunded was paid in cash. The
  * server checks all of it again.
  */

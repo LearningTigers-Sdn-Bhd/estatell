@@ -1,6 +1,7 @@
 import { Form } from '@inertiajs/react';
 import { useState } from 'react';
 import { MoneyText } from '@/components/pms/money-text';
+import { ShareLine } from '@/components/pms/payment-quote-summary';
 import { KEEP_OPTIONS } from '@/components/pms/use-form-options';
 import { useFreshOnOpen } from '@/components/pms/use-fresh-on-open';
 import { useRetainedValue } from '@/components/pms/use-retained-value';
@@ -46,12 +47,27 @@ function VoidForm({
                     <AlertDialogTitle>Void {row.description}?</AlertDialogTitle>
                     <AlertDialogDescription>
                         All of{' '}
-                        <MoneyText amount={row.amount} currency={currency} />{' '}
-                        goes back to the same method. Use this only for a
-                        payment recorded by mistake today. A surcharge stays:
-                        reverse it on its own if needed.
+                        <MoneyText
+                            amount={row.tripPayment?.amount ?? row.amount}
+                            currency={currency}
+                        />{' '}
+                        goes back to the same method
+                        {row.tripPayment && ', at every stay of the trip'}. Use
+                        this only for a payment recorded by mistake today. A
+                        surcharge stays: reverse it on its own if needed.
                     </AlertDialogDescription>
                 </AlertDialogHeader>
+                {row.tripPayment && (
+                    <dl className="flex flex-col gap-1 rounded-lg bg-muted px-3 py-2 text-sm">
+                        {row.tripPayment.shares.map((share) => (
+                            <ShareLine
+                                key={share.reference}
+                                share={share}
+                                currency={currency}
+                            />
+                        ))}
+                    </dl>
+                )}
                 <Form
                     {...folioRoutes(owner).voidPayment(
                         folioId,
@@ -109,7 +125,8 @@ function VoidForm({
 
 /**
  * Voids a payment taken today by mistake after a confirmation: all of it goes back to its own method. A refusal (an
- * older payment, a payment that already has a refund) shows in the Dialog.
+ * older payment, a payment that already has a refund) shows in the Dialog. A share of a whole trip payment voids the
+ * whole payment, because it has one receipt.
  */
 export function VoidPaymentDialog({
     owner,

@@ -27,6 +27,7 @@ class TripPaymentPlanner
         private BookingSummary $bookingSummary,
         private TripLodges $tripLodges,
         private TripShareSplit $tripShareSplit,
+        private TripLodgeMethod $tripLodgeMethod,
     ) {}
 
     /**
@@ -52,7 +53,7 @@ class TripPaymentPlanner
                 return TripPaymentPlan::refused(PayTripResult::REFUSAL_ACCESS_DENIED, $lodge->name);
             }
 
-            $lodgeMethod = $this->methodAt($lodge, $method);
+            $lodgeMethod = $this->tripLodgeMethod->at($lodge, $method);
 
             if ($lodgeMethod === null) {
                 return TripPaymentPlan::refused(PayTripResult::REFUSAL_METHOD_MISSING, $lodge->name);
@@ -108,21 +109,5 @@ class TripPaymentPlanner
             isset($fixed[$lead]) => $lead,
             default => $this->tripShareSplit->largest($fixed),
         };
-    }
-
-    /**
-     * The lodge's own method for the one picked here: itself at this lodge; elsewhere the active method of the same type
-     * and name, else the only active one of that type.
-     */
-    private function methodAt(Property $lodge, PaymentMethod $picked): ?PaymentMethod
-    {
-        if ($lodge->id === $picked->property_id) {
-            return $picked;
-        }
-
-        $sameType = PaymentMethod::query()->where('property_id', $lodge->id)->where('type', $picked->type)->where('active', true)->get();
-
-        return $sameType->first(fn (PaymentMethod $method): bool => mb_strtolower(trim($method->name)) === mb_strtolower(trim($picked->name)))
-            ?? ($sameType->count() === 1 ? $sameType->first() : null);
     }
 }

@@ -2752,6 +2752,7 @@ onFolio: App.Data.Folio.FolioOptionData | null,
 taxMoveGroup: string | null,
 pairFolio: App.Data.Folio.FolioOptionData | null,
 posOrderId: number | null,
+tripPayment: App.Data.Packages.TripRefundData | null,
 };
 export type ManualFolioOptionData = {
 id: number,
@@ -4510,6 +4511,23 @@ export type TripPaymentShareData = {
 propertyName: string,
 reference: string,
 owes: string,
+amount: string,
+};
+export type TripRefundData = {
+amount: string,
+left: string,
+startsOn: App.Enums.TripPaymentScope,
+shares: App.Data.Packages.TripRefundShareData[],
+};
+export type TripRefundQuoteData = {
+shares: App.Data.Packages.TripRefundShareData[],
+total: string | null,
+error: string | null,
+};
+export type TripRefundShareData = {
+propertyName: string,
+reference: string,
+left: string,
 amount: string,
 };
 }
