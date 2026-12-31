@@ -2,6 +2,7 @@
 
 namespace App\Services\CityLedger;
 
+use App\Enums\PaymentMethodType;
 use App\Models\ArPayment;
 use App\Models\Property;
 use Brick\Math\BigDecimal;
@@ -37,17 +38,20 @@ class ArPaymentsAtProperty
     }
 
     /**
-     * The payments the property recorded, and those of another lodge with an active share for it.
+     * The payments the property recorded, and those of another lodge with an active share for it. Credit brought from the old
+     * system is left out: no property received that money here, and it has no receipt number.
      *
      * @return Builder<ArPayment>
      */
     public function query(Property $property): Builder
     {
-        return ArPayment::query()->where(fn (Builder $payments) => $payments
-            ->where('property_id', $property->id)
-            ->orWhereHas('allocations', fn ($allocations) => $allocations
-                ->active()
-                ->whereHas('shares', fn ($shares) => $shares->where('property_id', $property->id))));
+        return ArPayment::query()
+            ->whereHas('paymentMethod', fn ($methods) => $methods->where('type', '!=', PaymentMethodType::OldSystem->value))
+            ->where(fn (Builder $payments) => $payments
+                ->where('property_id', $property->id)
+                ->orWhereHas('allocations', fn ($allocations) => $allocations
+                    ->active()
+                    ->whereHas('shares', fn ($shares) => $shares->where('property_id', $property->id))));
     }
 
     private function amount(Property $property, ArPayment $payment): string

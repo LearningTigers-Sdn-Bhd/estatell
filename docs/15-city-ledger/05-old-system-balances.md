@@ -76,6 +76,7 @@ Logged on the company: `city_ledger.old_invoice_added`.
 
 - The invoice page and the list show a **Migrated** badge on a migrated invoice, and no **Print** for it.
 - Aging and the statement include migrated invoices by their real dates.
+- The Payments report and the night audit summary leave out credit on account, also when it is matched to an invoice: the old PMS received that money.
 
 ## Build order
 

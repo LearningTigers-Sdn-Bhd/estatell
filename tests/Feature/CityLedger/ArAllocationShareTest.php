@@ -4,13 +4,28 @@ use App\Actions\CityLedger\AcceptCompanyPaymentSlip;
 use App\Actions\CityLedger\AllocateArPayment;
 use App\Actions\CityLedger\IssueCreditNote;
 use App\Actions\CityLedger\ReverseAllocation;
+use App\Actions\CityLedger\VoidArInvoice;
+use App\Actions\Folio\ReopenFolio;
+use App\Actions\Folio\ReverseLine;
+use App\Actions\Packages\ReopenTripInvoice;
 use App\Enums\ArInvoiceStatus;
+use App\Enums\DefaultRoleEnum;
 use App\Enums\PaymentProofStatus;
+use App\Enums\PropertyStatus;
+use App\Enums\SystemTransactionCode;
 use App\Models\ArAllocation;
 use App\Models\ArAllocationShare;
 use App\Models\ArInvoice;
 use App\Models\ArPayment;
+use App\Models\BusinessDate;
+use App\Models\Folio;
+use App\Models\FolioLine;
+use App\Models\PackageStay;
 use App\Models\PaymentProof;
+use App\Models\PropertySetting;
+use App\Models\Reservation;
+use App\Models\TransactionCode;
+use App\Models\User;
 use App\Services\CityLedger\ArPaymentReceipt;
 use App\Services\CityLedger\ArReceiptLine;
 use App\Services\Property\PrintProfile;
@@ -180,3 +195,74 @@ test('the invoice page shows the part of each property under the payment', funct
             ->where('invoice.allocations.0.shares.1.propertyName', 'Tanini Kinabatangan')
             ->where('invoice.allocations.0.shares.1.amount', '500.00'));
 });
+
+test('a trip over three lodges is split between all three, to the exact cent', function () {
+    $made = stSetup('100.00', '100.00');
+    [$setup, $lead, $other] = $made;
+    $owner = User::factory()->owner()->create();
+    $third = $owner->property;
+    $third->forceFill(['property_group_id' => $setup['sepilok']->property_group_id, 'name' => 'Tanini Lahad Datu', 'status' => PropertyStatus::Live])->save();
+    PropertySetting::factory()->for($third)->create();
+    BusinessDate::factory()->create(['property_id' => $third->id, 'date' => '2026-10-14']);
+    TransactionCode::factory()->system(SystemTransactionCode::TripSettlement)->create(['property_id' => $third->id]);
+    grantKinabatangan(['kinabatangan' => $third, 'kinabatanganOwner' => $owner], $setup['manager'], DefaultRoleEnum::Manager);
+    $stay = Reservation::factory()->create(['property_id' => $third->id]);
+    PackageStay::query()->create([...PackageStay::query()->where('reservation_id', $other->reservation_id)->sole()->only(['package_group_id', 'selling_reservation_id', 'selling_property_id', 'role']), 'reservation_id' => $stay->id, 'property_id' => $third->id, 'leg_order' => 9]);
+    $folio = Folio::factory()->master()->create(['property_id' => $third->id, 'reservation_id' => $stay->id]);
+    FolioLine::factory()->create(['folio_id' => $folio->id, 'unit_amount' => '100.00', 'amount' => '100.00']);
+    $trip = shareSettle($made);
+    $shares = fn (ArPayment $payment): array => ArAllocationShare::query()->whereIn('ar_allocation_id', $payment->allocations()->select('id'))->orderBy('id')->pluck('amount')->all();
+
+    expect((string) $trip['invoice']->amount)->toBe('300.00')
+        ->and($shares(sharePay($trip, '100.00')))->toBe(['33.34', '33.33', '33.33'])
+        ->and($shares(sharePay($trip, '200.00')))->toBe(['66.66', '66.67', '66.67']);
+});
+
+test('a credit note between two part payments, and voiding it, move only what is left to pay', function () {
+    $trip = shareSetup();
+    $manager = $trip['setup']['manager'];
+
+    expect(sharesOf($trip, sharePay($trip, '400.00')))->toBe(['150.00', '250.00']);
+
+    $note = app(IssueCreditNote::class)($manager, $trip['invoice'], '80.00', 'Discount agreed')->invoice;
+
+    expect(sharesOf($trip, sharePay($trip, '320.00')))->toBe(['120.00', '200.00'])
+        ->and($trip['invoice']->fresh()->status)->toBe(ArInvoiceStatus::Settled);
+
+    app(VoidArInvoice::class)($manager, $note);
+
+    expect(sharesOf($trip, sharePay($trip, '80.00')))->toBe(['30.00', '50.00'])
+        ->and($trip['invoice']->fresh()->status)->toBe(ArInvoiceStatus::Settled);
+});
+
+test('a trip settled again after its invoice is voided splits by the new balances', function (bool $undoSettlement, array $expected) {
+    $made = stSetup();
+    [$setup, $lead, $other] = $made;
+    $trip = shareSettle($made);
+    $manager = $setup['manager'];
+    $line = fn (Folio $folio, SystemTransactionCode $code): FolioLine => FolioLine::query()->where('folio_id', $folio->id)
+        ->whereHas('transactionCode', fn ($codes) => $codes->where('system_key', $code->value))->sole();
+    $settled = [$line($lead, SystemTransactionCode::TripSettlement), $line($other, SystemTransactionCode::TripSettlement)];
+
+    expect(app(VoidArInvoice::class)($manager, $trip['invoice'])->isRefused())->toBeFalse()
+        ->and(app(ReopenTripInvoice::class)($manager, $setup['sepilok'], $lead->reservation)->isRefused())->toBeFalse()
+        ->and(app(ReopenFolio::class)($manager, $lead->fresh())->isRefused())->toBeFalse()
+        ->and(app(ReopenFolio::class)($manager, $other->fresh())->isRefused())->toBeFalse()
+        ->and(app(ReverseLine::class)($manager, $line($lead, SystemTransactionCode::DirectBillPayment))->isRefused())->toBeFalse();
+
+    if ($undoSettlement) {
+        foreach ($settled as $one) {
+            expect(app(ReverseLine::class)($manager, $one)->isRefused())->toBeFalse();
+        }
+    }
+
+    FolioLine::factory()->create(['folio_id' => $other->id, 'unit_amount' => '100.00', 'amount' => '100.00']);
+    expect(stSettle($setup, $lead)->isRefused())->toBeFalse();
+    $trip['invoice'] = ArInvoice::query()->where('status', ArInvoiceStatus::Open)->sole();
+
+    expect((string) $trip['invoice']->amount)->toBe('900.00')
+        ->and(sharesOf($trip, sharePay($trip, '900.00')))->toBe($expected);
+})->with([
+    'the first settlement kept' => [false, ['300.00', '600.00']],
+    'the first settlement reversed' => [true, ['300.00', '600.00']],
+]);

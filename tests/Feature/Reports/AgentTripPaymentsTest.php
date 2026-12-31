@@ -1,10 +1,13 @@
 <?php
 
+use App\Actions\CityLedger\AllocateArPayment;
 use App\Actions\CityLedger\ReverseAllocation;
 use App\Data\Reports\ReportFilters;
+use App\Enums\PaymentMethodType;
 use App\Models\ArPayment;
 use App\Models\BusinessDate;
 use App\Models\NightAudit;
+use App\Models\PaymentMethod;
 use App\Models\Property;
 use App\Services\NightAudit\AuditResultSummary;
 use App\Services\Reports\PaymentsReport;
@@ -78,4 +81,31 @@ test('a lodge outside the trip sees nothing, and the staff filter keeps the shar
     expect(tripReportRows(Property::factory()->live()->create()))->toBe([])
         ->and(tripReportRows($kinabatangan, $payment->received_by))->toBe([[$payment->receipt_number, '500.00']])
         ->and(tripReportRows($kinabatangan, $payment->received_by + 1000))->toBe([]);
+});
+
+test('credit from the old system is in no report, matched to a trip invoice or not', function (bool $match) {
+    $trip = shareSetup();
+    ['sepilok' => $sepilok, 'kinabatangan' => $kinabatangan, 'manager' => $manager] = $trip['setup'];
+    $method = PaymentMethod::factory()->create(['property_id' => $sepilok->id, 'type' => PaymentMethodType::OldSystem]);
+    $credit = ArPayment::factory()->create(['property_id' => $sepilok->id, 'company_id' => $trip['agent']->id, 'payment_method_id' => $method->id, 'amount' => '800.00', 'receipt_number' => null, 'reference' => 'OR-2026-0345', 'received_on' => '2026-10-14']);
+
+    if ($match) {
+        app(AllocateArPayment::class)($manager, $credit, [$trip['invoice']->id => '800.00']);
+    }
+
+    foreach ([$sepilok, $kinabatangan] as $lodge) {
+        expect(tripReportRows($lodge))->toBe([])
+            ->and(tripAuditPayments($lodge, $credit))->toBe([]);
+    }
+})->with(['not matched' => false, 'matched' => true]);
+
+test('an export of selected rows at the other lodge has only its own share', function () {
+    $trip = shareSetup();
+    $payment = sharePay($trip, '800.00');
+    $not = sharePay($trip, '50.00');
+    $filters = new ReportFilters(from: '2026-10-01', to: '2026-10-31');
+
+    $rows = app(PaymentsReport::class)->rows($trip['setup']['kinabatangan'], $filters, ["ar:{$payment->id}", "ar:{$not->id}"]);
+
+    expect(array_map(fn ($row): array => [$row->key, $row->amount], $rows))->toBe([["ar:{$payment->id}", '500.00']]);
 });
