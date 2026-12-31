@@ -20,13 +20,30 @@ import { Separator } from '@/components/ui/separator';
 import { Spinner } from '@/components/ui/spinner';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
-import { quote as quoteRoute, store } from '@/routes/tours';
+import {
+    quote as quoteRoute,
+    store,
+    walkIn as storeWalkIn,
+} from '@/routes/tours';
+import { startSession } from './timeline-book-facility-step';
 
 type Tour = App.Data.Facilities.TourOptionData;
 type Quote = App.Data.Packages.PackageQuoteData;
 
-/** Who the tour is booked for: an event's folio, or a reservation's folio picked in Charge to. */
+/**
+ * Who the tour is booked for: an event's folio, or a reservation's folio picked in Charge to. A walk-in has no record
+ * yet: saving makes a non-room reservation in the guest's name, paid by the guest or by the company picked.
+ */
 export type TourOwner =
+    | {
+          type: 'walk-in';
+          guestName: string;
+          /** E.164 when valid, else as typed; empty when not given. */
+          guestPhone: string;
+          companyId: number | null;
+          defaultDate: string;
+          chargeTo: string;
+      }
     | { type: 'event'; id: number; defaultDate: string; chargeTo: string }
     | {
           type: 'reservation';
@@ -41,6 +58,11 @@ type Props = {
     owner: TourOwner;
     tours: Tour[];
     currency: App.Data.Property.CurrencyData | null;
+    /** The tour starts on this session when it has it, as Book on the Session Sheet does. */
+    initialSession?: { startsAt: string; endsAt: string };
+    /** Shows "For {ownerLabel}" with **Change**, which goes back to the Book flow's For step. */
+    ownerLabel?: string;
+    onChangeOwner?: () => void;
 };
 
 type FormData = {
@@ -66,13 +88,44 @@ const amountText = (amount: string) =>
         maximumFractionDigits: 2,
     }).format(Number(amount));
 
-function BookTourForm({ open, onOpenChange, owner, tours, currency }: Props) {
+/** What the description says the tour is for. */
+const OWNER_WORDS = {
+    reservation: 'this reservation',
+    event: 'this event',
+    'walk-in': 'a walk-in',
+};
+
+/** The fields that say who the tour is for. */
+const ownerFields = (owner: TourOwner, chargeTo: string) => {
+    if (owner.type === 'walk-in') {
+        return {
+            guest: { full_name: owner.guestName, phone: owner.guestPhone },
+            company_id: owner.companyId,
+        };
+    }
+
+    return owner.type === 'reservation'
+        ? { reservation_id: owner.id, charge_to: chargeTo }
+        : { event_id: owner.id };
+};
+
+function BookTourForm({
+    open,
+    onOpenChange,
+    owner,
+    tours,
+    currency,
+    initialSession,
+    ownerLabel,
+    onChangeOwner,
+}: Props) {
     const isReservation = owner.type === 'reservation';
     const first = tours[0];
+    const firstSession = startSession(first?.sessions ?? [], initialSession);
     const form = useForm<FormData>({
         rate_plan_id: first ? String(first.id) : '',
         tour_date: owner.defaultDate,
-        session: first?.sessions[0] ? sessionValue(first.sessions[0]) : '',
+        session: firstSession ? sessionValue(firstSession) : '',
         adults: '2',
         child_ages: [],
         charge_to: isReservation ? (owner.chargeToOptions[0]?.value ?? '') : '',
@@ -130,19 +183,18 @@ function BookTourForm({ open, onOpenChange, owner, tours, currency }: Props) {
 
     const pickTour = (value: string) => {
         const next = tours.find((one) => String(one.id) === value);
+        const session = startSession(next?.sessions ?? [], initialSession);
         form.setData({
             ...data,
             rate_plan_id: value,
-            session: next?.sessions[0] ? sessionValue(next.sessions[0]) : '',
+            session: session ? sessionValue(session) : '',
         });
     };
 
     const submit = () => {
         const [startsAt, endsAt] = data.session.split('-');
         form.transform((values) => ({
-            ...(isReservation
-                ? { reservation_id: owner.id, charge_to: values.charge_to }
-                : { event_id: owner.id }),
+            ...ownerFields(owner, values.charge_to),
             rate_plan_id: values.rate_plan_id,
             tour_date: values.tour_date,
             starts_at: startsAt ?? '',
@@ -155,13 +207,15 @@ function BookTourForm({ open, onOpenChange, owner, tours, currency }: Props) {
                 : null,
             notes: values.notes,
         }));
-        form.post(store.url(), {
+        form.post(owner.type === 'walk-in' ? storeWalkIn.url() : store.url(), {
             preserveScroll: true,
             onSuccess: () => onOpenChange(false),
         });
     };
 
     const room = quote?.rooms[0];
+    const ownerError =
+        errors['guest.full_name'] ?? errors['guest.phone'] ?? errors.company_id;
 
     return (
         <FormOverlay
@@ -169,7 +223,7 @@ function BookTourForm({ open, onOpenChange, owner, tours, currency }: Props) {
             open={open}
             onOpenChange={onOpenChange}
             title="Book tour"
-            description={`A day tour for this ${isReservation ? 'reservation' : 'event'}, priced from its sheet for the party. It takes a place on the tour's boat or van for every guest.`}
+            description={`A day tour for ${OWNER_WORDS[owner.type]}, priced from its sheet for the party. It takes a place on the tour's boat or van for every guest.`}
             errors={errors}
             dirty={form.isDirty}
             discardTitle="Discard this tour?"
@@ -184,6 +238,25 @@ function BookTourForm({ open, onOpenChange, owner, tours, currency }: Props) {
             }
         >
             <FieldGroup>
+                {ownerLabel !== undefined && (
+                    <Field orientation="horizontal">
+                        <FieldLabel>For</FieldLabel>
+                        <span className="min-w-0 flex-1 truncate text-sm">
+                            {ownerLabel}
+                        </span>
+                        {onChangeOwner && (
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={onChangeOwner}
+                            >
+                                Change
+                            </Button>
+                        )}
+                    </Field>
+                )}
+                {ownerError && <FieldError>{ownerError}</FieldError>}
                 <Field data-invalid={!!errors.rate_plan_id}>
                     <FieldLabel htmlFor="tour-plan">Tour</FieldLabel>
                     <EnumSelect
@@ -461,7 +534,7 @@ function BookTourForm({ open, onOpenChange, owner, tours, currency }: Props) {
 }
 
 /**
- * Book tour on an event or a reservation: a day package for a party on a date and session. The server prices it from
+ * Book tour on an event or a reservation, or for a walk-in: a day package for a party on a date and session. The server prices it from
  * the package's sheet (adults, each child, the single supplement, the pax tier) and books a place for every guest on
  * the package's facility; the browser calculates nothing. See docs/09-packages/05-day-packages.md#book-a-tour.
  */

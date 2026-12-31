@@ -119,6 +119,8 @@ Staff with `facilities.book` see **New booking** in the [cell menu](#cell-menu) 
 
 A choice the user lacks the permission for does not show.
 
+When a day tour runs on the facility, **What to book** shows above For: One activity or Day tour. Day tour opens the Book tour Sheet instead of the Book activity or facility Sheet ([day packages](../09-packages/05-day-packages.md#from-the-activity-calendar-and-the-timeline), since 2026-12-31).
+
 The Activity Calendar's [Session Sheet](07-activities.md#session-sheet) opens the same flow with the session filled in too. Its header **+ Book** opens it with no facility: the Sheet is titled "Book activity" and staff pick the activity in the Book Sheet.
 
 **Next** swaps the Sheet for the [Book activity or facility](04-facility-bookings.md#book-activity-or-facility-sheet) Sheet with the facility, date and owner filled in. A **For** row names the owner, and **Change** goes back to the For step. Book saves through `facility-bookings.store`, which checks again, and the Timeline reloads with the new cell.

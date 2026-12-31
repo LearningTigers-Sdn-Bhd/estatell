@@ -51,7 +51,7 @@ A day package is a package plan, so it keeps everything packages have: pax tiers
 
 ### Book a tour for a walk-in
 
-> **Server side built** 2026-12-31. The Activity Calendar and the Timeline send what the form needs, but do not offer it yet.
+> **Built** 2026-12-31. Asked for by Tanini: staff could not book TK04, TK06 or TK07 from the Activity Calendar.
 
 A guest who is not staying books a tour in one save, as a [walk-in activity](../33-facilities/04-facility-bookings.md#walk-in) does. `POST tours/walk-in` (`tours.walk-in`, `TourController::storeWalkIn`, `WalkInTourRequest`) → `BookWalkInTour`: a **Confirmed** non-room reservation named after the guest on the tour date, its folio, and the tour through `BookTour::forEvent()`. A refusal rolls everything back, the reservation number included.
 
@@ -63,6 +63,16 @@ A guest who is not staying books a tour in one save, as a [walk-in activity](../
 - A reservation has one payer (`events_payer_check`), so an agent's walk-in keeps the guest's name only as the reservation's name.
 - With an agent, agent-only tours and their prices work, as `CompanyRateAccess::deskAllows()` checks the payer.
 - It needs `facilities.book`, `events.manage` and `guests.manage`. `company_id` also needs `company.view` and an Active company of the property.
+
+### From the Activity Calendar and the Timeline
+
+The [Book flow](../33-facilities/05-timeline-and-report.md#book-from-the-timeline) starts with **What to book**: One activity (picked first) or Day tour. **Next** opens the Book tour Sheet with the date, a **For** row and **Change**.
+
+- What to book shows only when a day tour runs on the facility the flow started from, or on any facility when it started from **+ Book**.
+- Started from a session, the Sheet offers only the tours of that facility and picks that session.
+- A walk-in's day tour also asks for **Company or agent** (optional, with `company.view`).
+- A payer with no tour stays on the For step: "No day tour is open to this payer."
+- Calendar cards keep the facility's name, because several tours can share one session.
 
 ### Tours by payer
 
