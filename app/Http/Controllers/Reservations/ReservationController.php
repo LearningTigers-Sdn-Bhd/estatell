@@ -93,6 +93,7 @@ use App\Services\Guests\CountryOptions;
 use App\Services\Keyport\UnitKeyCards;
 use App\Services\Notifications\SentGuestEmails;
 use App\Services\Packages\AddTripStayOptions;
+use App\Services\Packages\PricePartsUpdatePlan;
 use App\Services\Packages\ReservationPackage;
 use App\Services\Packages\ReservationPackageTags;
 use App\Services\Packages\TripInvoicing;
@@ -724,6 +725,9 @@ class ReservationController extends Controller
             'taxWaiverOptions' => Inertia::optional(fn (): ?UnitTaxWaiverFormData => $user->can(PermissionEnum::FolioWaiveTax->value)
                 ? UnitTaxWaiverFormData::forReservation($reservation, Tax::query()->where('property_id', $property->id)->waivable()->orderBy('id')->get())
                 : null),
+            'canUpdatePriceParts' => $user->can(PermissionEnum::ReservationsChangePrice->value)
+                && ($overview['models']->contains(fn (ReservationUnit $unit): bool => $unit->ratePlan?->fixed_nights !== null) || Feature::for($property)->active(Facilities::class))
+                && app(PricePartsUpdatePlan::class)->isOffered($reservation),
             'canOverrideRestrictions' => $user->can(PermissionEnum::RatesOverrideRestrictions->value),
             'billingModes' => BillingMode::options(),
             'collectedTaxesPayers' => CollectedTaxesPayer::options(),

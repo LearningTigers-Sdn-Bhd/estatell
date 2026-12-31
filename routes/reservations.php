@@ -27,6 +27,7 @@ use App\Http\Controllers\Reservations\ReservationNightPriceController;
 use App\Http\Controllers\Reservations\ReservationOldFolioController;
 use App\Http\Controllers\Reservations\ReservationPaymentController;
 use App\Http\Controllers\Reservations\ReservationPaymentProofController;
+use App\Http\Controllers\Reservations\ReservationPricePartsController;
 use App\Http\Controllers\Reservations\ReservationRemarksController;
 use App\Http\Controllers\Reservations\ReservationRoutingController;
 use App\Http\Controllers\Reservations\ReservationTransportController;
@@ -183,6 +184,8 @@ Route::prefix('reservations')->name('reservations.')->scopeBindings()->group(fun
             Route::middleware('can:'.PermissionEnum::ReservationsChangePrice->value)->group(function () {
                 Route::post('night-price/preview', [ReservationNightPriceController::class, 'groupPreview'])->name('night-price.preview');
                 Route::post('night-price', [ReservationNightPriceController::class, 'groupStore'])->name('night-price');
+                Route::post('price-parts/preview', [ReservationPricePartsController::class, 'preview'])->name('price-parts.preview');
+                Route::post('price-parts', [ReservationPricePartsController::class, 'store'])->name('price-parts');
             });
 
             Route::post('tax-waivers', [ReservationUnitTaxWaiverController::class, 'storeGroup'])->middleware('can:'.PermissionEnum::FolioWaiveTax->value)->name('tax-waivers.store');

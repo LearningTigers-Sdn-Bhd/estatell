@@ -2,12 +2,9 @@
 
 namespace App\Actions\Reservations;
 
-use App\Actions\Folio\CloseSettledUnitFolio;
-use App\Actions\Folio\PostNightLines;
-use App\Actions\Folio\ReverseLine;
+use App\Actions\Folio\CorrectNightCharges;
 use App\Actions\FrontDesk\UnitStayResult;
 use App\Actions\Webhooks\TriggerWebhook;
-use App\Enums\UnitStatus;
 use App\Enums\WebhookEvent;
 use App\Models\Folio;
 use App\Models\Reservation;
@@ -24,16 +21,14 @@ class ChangeNightPrice
 {
     public function __construct(
         private NightPriceChangePreview $nightPriceChangePreview,
-        private ReverseLine $reverseLine,
-        private PostNightLines $postNightLines,
-        private CloseSettledUnitFolio $closeSettledUnitFolio,
+        private CorrectNightCharges $correctNightCharges,
     ) {}
 
     /**
      * Set one price on the ticked nights of a unit. A Scheduled night gets `override_amount` and the night audit
      * charges it. A charged night also reverses every live line of the night (`ReverseLine::post()`, children with
      * their parent) and posts the night again on the business date under `night:{id}:fix:{n}` through
-     * `PostNightLines`, so the audit, which finds `night:{id}`, never charges it twice. A night at the same price with
+     * `CorrectNightCharges`, so the audit, which finds `night:{id}`, never charges it twice. A night at the same price with
      * no discount is skipped. The unit row and the folios of the reservation are locked first, in id order, and every
      * check (`NightPriceChangePreview::plan()`) runs before the first write, so a refusal writes and logs nothing. The
      * route checks `reservations.change-price`. See docs/12-reservations/09-change-night-price.md.
@@ -62,42 +57,14 @@ class ChangeNightPrice
 
             $amount = (string) BigDecimal::of($price)->toScale(2);
             $oldAmounts = [];
-            $touched = [];
 
             foreach ($plan->nights as $planned) {
                 $oldAmounts[$planned->night->id] = $planned->night->amount;
                 $planned->night->forceFill(['override_amount' => $amount, 'amount' => $amount])->save();
-
-                if (! $planned->charged) {
-                    continue;
-                }
-
-                foreach ($planned->liveLines as $line) {
-                    $this->reverseLine->post($actor, $line, (string) $plan->businessDate, null);
-                    $touched[$line->folio_id] = true;
-                }
-
-                $lines = ($this->postNightLines)(
-                    $actor,
-                    $locked,
-                    $planned->night,
-                    $planned->quote,
-                    $planned->targets,
-                    (string) $plan->businessDate,
-                    null,
-                    __(':description · night of :date, corrected', ['description' => $planned->quote->charges[0]->description, 'date' => $planned->night->date->translatedFormat('j M')]),
-                );
-
-                foreach ($lines as $line) {
-                    $touched[$line->folio_id] = true;
-                }
             }
 
+            ($this->correctNightCharges)($actor, $locked, $plan);
             $this->log($actor, $locked, $plan, $oldAmounts, $amount, trim($reason));
-
-            if ($locked->status === UnitStatus::CheckedOut) {
-                Folio::query()->whereIn('id', array_keys($touched))->orderBy('id')->get()->each(fn (Folio $folio) => ($this->closeSettledUnitFolio)($actor, $folio));
-            }
 
             $corrected = count(array_filter($plan->nights, fn (PlannedNightPrice $planned): bool => $planned->charged));
 

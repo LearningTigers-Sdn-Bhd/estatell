@@ -3,6 +3,7 @@
 namespace App\Services\Packages;
 
 use App\Models\BookedPricePart;
+use App\Models\UnitNight;
 use App\Services\Rates\Pricing\StayPricePart;
 use Brick\Money\Money;
 
@@ -12,6 +13,16 @@ use Brick\Money\Money;
  */
 class BookedPriceSplit
 {
+    /**
+     * The price of a night the parts are taken from: before a stay or booking discount, which only the own part takes.
+     */
+    public function gross(UnitNight $night, string $currency): Money
+    {
+        return $night->override_amount !== null
+            ? Money::of($night->override_amount, $currency)
+            : Money::of($night->base_amount, $currency)->plus($night->extra_amount)->plus($night->supplement_amount);
+    }
+
     /**
      * @param  iterable<BookedPricePart>  $parts
      * @return array{own: Money, parts: list<array{part: BookedPricePart, amount: Money}>} Parts of 0.00 are left out.

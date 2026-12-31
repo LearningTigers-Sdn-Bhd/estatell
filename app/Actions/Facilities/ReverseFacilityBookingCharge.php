@@ -19,7 +19,7 @@ class ReverseFacilityBookingCharge
     ) {}
 
     /**
-     * Reverse the posted `facility:{id}` line of a booking that is being cancelled and the lines of a tour's price parts (all on the booking's folio),
+     * Reverse the posted `facility:{id}` line of a booking that is being cancelled and the lines of a tour's price parts and corrections (all on the booking's folio),
      * with their tax children, through
      * `ReverseLine` (key `reverse:{line_id}`). Returns null when it is reversed or there is nothing to reverse (never
      * posted, or reversed before), else the refusal: `folio_not_open` when the folio is not Open. Staff go through
@@ -31,7 +31,8 @@ class ReverseFacilityBookingCharge
     {
         $key = 'facility:'.$booking->id;
         $lines = FolioLine::query()
-            ->where(fn ($query) => $query->where('idempotency_key', $key)->orWhere(fn ($parts) => $parts->where('idempotency_key', 'like', $key.':part:%')->whereNull('parent_line_id')))
+            ->where(fn ($query) => $query->where('idempotency_key', $key)->orWhere('idempotency_key', 'like', $key.':part:%')->orWhere('idempotency_key', 'like', $key.':fix:%'))
+            ->whereNull('parent_line_id')
             ->whereDoesntHave('reversal')
             ->orderBy('id')
             ->get();

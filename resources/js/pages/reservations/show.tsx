@@ -116,6 +116,7 @@ type Props = {
     singleUnit: App.Data.Reservations.ReservationUnitData | null;
     canWaiveFees: boolean;
     canWaiveTax: boolean;
+    canUpdatePriceParts: boolean;
     taxWaiverOptions?: App.Data.Reservations.UnitTaxWaiverFormData | null;
     canOverrideRestrictions: boolean;
     billingModes: EnumOption[];
@@ -296,6 +297,7 @@ export default function ReservationShow({
     singleUnit,
     canWaiveFees,
     canWaiveTax,
+    canUpdatePriceParts,
     taxWaiverOptions,
     canOverrideRestrictions,
     billingModes,
@@ -640,6 +642,7 @@ export default function ReservationShow({
                             hasBoats={hasBoats}
                             boatDepartures={boatDepartures}
                             canWaiveTax={canWaiveTax}
+                            canUpdatePriceParts={canUpdatePriceParts}
                             units={units}
                             taxWaiverOptions={taxWaiverOptions}
                             bookingSummaryTitle={bookingSummaryTitle}

@@ -98,6 +98,20 @@ class PackagePartyPrice
     }
 
     /**
+     * The parts the Pricing tab gives the unit now (null when it has none), or the refusal.
+     *
+     * @param  Collection<int, ReservationUnit>  $units  The reservation's units on the same plan, with `childAges`.
+     * @return array{parts: array{of: string, parts: array<int, string>}|null, refusal: string|null, detail: string|null}
+     */
+    public function sheetParts(ReservationUnit $unit, Collection $units): array
+    {
+        $units = $units->values();
+        $quote = $this->priceQuote->lines($unit->ratePlan, $this->packageStart($unit), $this->lines($units, null, 0, []));
+
+        return ['parts' => $quote['parts'][$units->search(fn (ReservationUnit $each): bool => $each->id === $unit->id)] ?? null, 'refusal' => $quote['refusal'], 'detail' => $quote['detail']];
+    }
+
+    /**
      * The price parts of the open nights at their new prices: each part changes by what the new party changes it by, so
      * the split follows the new pax tier. A booking made without parts stays without.
      *

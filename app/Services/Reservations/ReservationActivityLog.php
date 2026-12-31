@@ -153,6 +153,7 @@ class ReservationActivityLog
             'reservation.night_price_changed' => trans_choice('Price of :count night changed to :amount|Price of :count nights changed to :amount', count($properties->get('nights', [])), [
                 'amount' => data_get($properties->get('nights', []), '0.new_amount'),
             ]),
+            'reservation.price_parts_updated' => __('Price parts updated, total changed by :amount', ['amount' => $properties->get('difference')]),
             'reservation.boat_trip_set' => $this->boatTripSetText($properties),
             'reservation.transport_leg_set' => $properties->get('mode') === TransportMode::Boat->value ? $this->boatTripSetText($properties) : (string) $activity->description,
             'reservation.boat_trip_ticked' => $properties->get('ticked')
@@ -172,7 +173,7 @@ class ReservationActivityLog
             $reason = $this->overrideReason($properties);
         }
 
-        if (in_array($activity->event, ['reservation.night_price_changed', 'reservation.room_swapped'], true)) {
+        if (in_array($activity->event, ['reservation.night_price_changed', 'reservation.price_parts_updated', 'reservation.room_swapped'], true)) {
             $reason = (string) $properties->get('reason');
         }
 

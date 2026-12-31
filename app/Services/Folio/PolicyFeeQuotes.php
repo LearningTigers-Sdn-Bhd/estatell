@@ -83,7 +83,8 @@ class PolicyFeeQuotes
         $currency = $fee->getCurrency();
         $prices = array_values($nights->map(fn (UnitNight $night): Money => Money::of($night->amount, $currency))->all());
         $firstNight = $unit->arrival_date->toDateString();
-        $left = $this->packagePriceParts->afterInclusions($prices, $plan->inclusions, $unit->adults + $unit->children, array_values($nights->map(fn (UnitNight $night): bool => $night->date->toDateString() === $firstNight)->all()));
+        $gross = array_values($nights->map(fn (UnitNight $night): Money => $this->bookedPriceSplit->gross($night, $currency->getCurrencyCode()))->all());
+        $left = $this->packagePriceParts->afterInclusions($gross, $plan->inclusions, $unit->adults + $unit->children, array_values($nights->map(fn (UnitNight $night): bool => $night->date->toDateString() === $firstNight)->all()));
         /** @var array<string, array{part: BookedPricePart, amount: Money}> $sums */
         $sums = [];
 

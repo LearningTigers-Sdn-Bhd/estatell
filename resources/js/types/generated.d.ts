@@ -4527,6 +4527,19 @@ idempotencyKey: string,
 notes: string | null,
 receivedOn: string | null,
 };
+export type PricePartsUpdatePreviewData = {
+rows: App.Data.Packages.PricePartsUpdateRowData[],
+difference: string | null,
+};
+export type PricePartsUpdateRowData = {
+label: string,
+note: string | null,
+refused: boolean,
+charged: boolean,
+parts: Record<string, string>,
+oldTotal: string | null,
+newTotal: string | null,
+};
 export type ReservationPackageData = {
 role: App.Data.Shared.BadgeData,
 isSeller: boolean,

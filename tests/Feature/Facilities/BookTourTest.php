@@ -4,6 +4,7 @@ use App\Actions\Facilities\BookTour;
 use App\Actions\Facilities\CancelFacilityBooking;
 use App\Actions\Facilities\FacilityBookingResult;
 use App\Actions\Facilities\PostFacilityBooking;
+use App\Actions\Packages\UpdatePriceParts;
 use App\Enums\CompanyAccess;
 use App\Enums\FolioType;
 use App\Enums\TransactionKind;
@@ -13,6 +14,8 @@ use App\Models\Company;
 use App\Models\FacilityBooking;
 use App\Models\Folio;
 use App\Models\FolioLine;
+use App\Models\Guest;
+use App\Models\PackagePricePartAmount;
 use App\Models\RatePlanPart;
 use App\Models\Reservation;
 use App\Models\ReservationUnit;
@@ -207,6 +210,28 @@ test('a changed tour price keeps the proportion, and cancelling reverses every p
     app(PostFacilityBooking::class)($setup['owner'], $booking);
 
     expect(tourLines())->toBe(['TK07 Kinabatangan River Day Trip' => '298.00', 'tax' => '23.84', 'Park fees' => '100.00']);
+
+    expect(app(CancelFacilityBooking::class)($setup['owner'], $booking)->isRefused())->toBeFalse()
+        ->and((string) BigDecimal::sum('0.00', ...FolioLine::query()->pluck('amount')))->toBe('0.00');
+});
+
+test('a charged tour takes its new price parts once, and cancelling it then reverses the correction', function () {
+    $setup = tourWithParts();
+    $parts = PackagePricePartAmount::query()->get();
+    PackagePricePartAmount::query()->delete();
+    $reservation = Reservation::factory()->create(['property_id' => $setup['property']->id, 'booker_guest_id' => Guest::factory()->create(['property_id' => $setup['property']->id, 'nationality_code' => 'MY'])->id]);
+    ReservationUnit::factory()->for($reservation)->create(['arrival_date' => '2026-10-19', 'departure_date' => '2026-10-21']);
+    $master = Folio::factory()->create(['property_id' => $setup['property']->id, 'reservation_id' => $reservation->id, 'type' => FolioType::Master]);
+    expect(app(BookTour::class)->forReservation($setup['owner'], $reservation, tourInput($setup, ['chargeTo' => 'f'.$master->id]))->refusal)->toBeNull();
+    $booking = FacilityBooking::query()->sole();
+    app(PostFacilityBooking::class)($setup['owner'], $booking);
+    $parts->each(fn (PackagePricePartAmount $part) => PackagePricePartAmount::query()->forceCreate($part->only(['package_price_id', 'rate_plan_part_id', 'property_age_group_id', 'amount'])));
+
+    // The whole 963.00 was taxed: 77.04. Only the boat, 713.00, is: 57.04.
+    expect(app(UpdatePriceParts::class)($setup['owner'], $setup['property'], $reservation, 'Park fees', '-20.00')->refusal)->toBeNull()
+        ->and((string) BigDecimal::sum('0.00', ...FolioLine::query()->pluck('amount')))->toBe('1020.04')
+        ->and(FolioLine::query()->where('idempotency_key', 'like', 'facility:'.$booking->id.':fix:1%')->pluck('amount')->all())->toBe(['713.00', '57.04', '250.00'])
+        ->and(app(PostFacilityBooking::class)($setup['owner'], $booking)->replayed)->toBeTrue();
 
     expect(app(CancelFacilityBooking::class)($setup['owner'], $booking)->isRefused())->toBeFalse()
         ->and((string) BigDecimal::sum('0.00', ...FolioLine::query()->pluck('amount')))->toBe('0.00');
