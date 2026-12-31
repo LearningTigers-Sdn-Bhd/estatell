@@ -10,6 +10,7 @@ use App\Enums\RemarkKind;
 use App\Enums\TransportChargeType;
 use App\Enums\TransportDirection;
 use App\Enums\TransportMode;
+use App\Models\BookingSource;
 use App\Models\ChargeItem;
 use App\Models\Guest;
 use App\Models\MarketSegment;
@@ -25,7 +26,7 @@ use Spatie\Activitylog\Models\Activity;
 
 /**
  * The activity log of one reservation in readable form, newest first. The names the entries refer to (room types,
- * charge items, guests, sales people, market segments) are read for the whole page in five queries at most, so a page costs the same however many entries it has.
+ * charge items, guests, sales people, market segments, booking sources) are read for the whole page in six queries at most, so a page costs the same however many entries it has.
  */
 class ReservationActivityLog
 {
@@ -53,6 +54,7 @@ class ReservationActivityLog
             'guest_id' => $this->names(Guest::class, $reservation, $page->getCollection(), ['guest_id'], 'full_name'),
             'sales_person_id' => $this->names(User::class, $reservation, $page->getCollection(), ['old.sales_person_id', 'new.sales_person_id']),
             'market_segment_id' => $this->names(MarketSegment::class, $reservation, $page->getCollection(), ['old.market_segment_id', 'new.market_segment_id']),
+            'booking_source_id' => $this->names(BookingSource::class, $reservation, $page->getCollection(), ['old.booking_source_id', 'new.booking_source_id']),
         ];
 
         $timeZone = $reservation->property->settings->time_zone ?? config('app.timezone');
@@ -123,6 +125,12 @@ class ReservationActivityLog
             ]),
             'reservation.auto_add_on_declined' => __(':item was not added (removed on the booking form)', [
                 'item' => $name('charge_item_id'),
+            ]),
+            'reservation.booking_source_updated' => $this->changeText(__('Booking source'), 'booking_source_id', $properties->get('old', []), $properties->get('new', []), $names['booking_source_id']),
+            'reservation.external_reference_updated' => __(':field: :old → :new', [
+                'field' => __('External reference'),
+                'old' => data_get($properties, 'old.external_reference') ?? __('None'),
+                'new' => data_get($properties, 'new.external_reference') ?? __('None'),
             ]),
             'reservation.sales_person_updated' => $this->changeText(__('Sales person'), 'sales_person_id', $properties->get('old', []), $properties->get('new', []), $names['sales_person_id']),
             'reservation.market_segment_updated' => $this->changeText(__('Market segment'), 'market_segment_id', $properties->get('old', []), $properties->get('new', []), $names['market_segment_id']),
@@ -262,7 +270,7 @@ class ReservationActivityLog
      * Names of the records the page's entries refer to, read with one query and limited to the reservation's property.
      * A key may be a dot path into the properties (`old.sales_person_id`).
      *
-     * @param  class-string<RoomType|ChargeItem|Guest|User|MarketSegment>  $model
+     * @param  class-string<RoomType|ChargeItem|Guest|User|MarketSegment|BookingSource>  $model
      * @param  Collection<int, Activity>  $activities
      * @param  list<string>  $keys
      * @return array<int, string>

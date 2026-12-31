@@ -24,6 +24,12 @@ class ChannelBookingLink
             ->exists();
     }
 
+    /** Whether the channel manager made this reservation, also after the property left the channel manager. */
+    public function cameFromChannel(Reservation $reservation): bool
+    {
+        return ChannelBookingRevision::query()->where('reservation_id', $reservation->id)->exists();
+    }
+
     /** The number the OTA gave the booking, without the prefix the channel manager adds. Null when none was sent. */
     public function otaBookingNumber(Reservation $reservation): ?string
     {

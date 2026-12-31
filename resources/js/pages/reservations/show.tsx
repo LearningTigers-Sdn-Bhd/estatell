@@ -39,6 +39,7 @@ import { AddTripStayDialog } from '@/components/pms/reservations/add-trip-stay-d
 import { PayTripDialog } from '@/components/pms/reservations/pay-trip-dialog';
 import { ReservationPackageCard } from '@/components/pms/reservations/reservation-package-card';
 import { ReservationRemarksStrip } from '@/components/pms/reservations/reservation-remarks-strip';
+import { BookingDetailsSheet } from '@/components/pms/reservations/booking-details-sheet';
 import { ReservationSummary } from '@/components/pms/reservations/reservation-summary';
 import { StatusByUnitPopover } from '@/components/pms/reservations/status-by-unit-popover';
 import { Workspace } from '@/components/pms/workspace';
@@ -123,6 +124,7 @@ type Props = {
     canViewCompany: boolean;
     canOverrideCredit: boolean;
     companies?: App.Data.CityLedger.CompanyOptionData[];
+    bookingDetailsOptions?: App.Data.Reservations.BookingDetailsOptionsData;
     salesPeople?: App.Data.Reservations.SalesPersonOptionData[];
     marketSegments?: App.Data.Reservations.MarketSegmentData[];
     hasMarketSegments: boolean;
@@ -301,6 +303,7 @@ export default function ReservationShow({
     canViewCompany,
     canOverrideCredit,
     companies,
+    bookingDetailsOptions,
     salesPeople,
     marketSegments,
     hasMarketSegments,
@@ -393,6 +396,7 @@ export default function ReservationShow({
         }
     }, []);
 
+    const [editingDetails, setEditingDetails] = useState(false);
     const [summaryHidden, toggleSummary] = useSummaryHidden();
     const [guestsView, setGuestsView] = useGuestsView();
     const [unitsView, setUnitsView] = useViewChoice('reservations.units-view');
@@ -406,7 +410,11 @@ export default function ReservationShow({
             />
         ) : undefined;
     const summaryToggle = (
-        <SummaryToggle hidden={summaryHidden} onToggle={toggleSummary} />
+        <SummaryToggle
+            hidden={summaryHidden}
+            onToggle={toggleSummary}
+            className="max-lg:hidden"
+        />
     );
     const openUnit = (unitId: number) => {
         setUnitsView('grouped');
@@ -619,7 +627,6 @@ export default function ReservationShow({
                             billingModes={billingModes}
                             collectedTaxesPayers={collectedTaxesPayers}
                             addUnitOptions={addUnitOptions}
-                            canViewCompany={canViewCompany}
                             canCheckIn={canCheckIn}
                             canCheckOutAll={canCheckOutAll}
                             canCancelReservation={canCancelReservation}
@@ -640,11 +647,6 @@ export default function ReservationShow({
                             confirmationLetter={confirmationLetter}
                             boatSetup={boatSetup}
                             receiptPaymentIds={receiptPaymentIds}
-                            canOverrideCredit={canOverrideCredit}
-                            companies={companies}
-                            salesPeople={salesPeople}
-                            marketSegments={marketSegments}
-                            hasMarketSegments={hasMarketSegments}
                             remarkKinds={remarkKinds}
                             currency={currency}
                         />
@@ -666,7 +668,8 @@ export default function ReservationShow({
                             (tab === 'folio' ||
                                 tab === 'guests' ||
                                 tab === 'units') &&
-                            summaryHidden
+                            summaryHidden &&
+                            'lg'
                         }
                         aside={
                             <div className="flex flex-col gap-4">
@@ -698,6 +701,11 @@ export default function ReservationShow({
                                     agentBill={agentBill}
                                     proofsWaiting={proofsWaiting}
                                     canViewCompany={canViewCompany}
+                                    onEditDetails={
+                                        canManage
+                                            ? () => setEditingDetails(true)
+                                            : undefined
+                                    }
                                     currency={currency}
                                 />
                             </div>
@@ -853,6 +861,20 @@ export default function ReservationShow({
                         )}
                     </Workspace>
                 </TabLinks>
+                {canManage && (
+                    <BookingDetailsSheet
+                        open={editingDetails}
+                        onOpenChange={setEditingDetails}
+                        reservation={reservation}
+                        options={bookingDetailsOptions}
+                        companies={companies}
+                        salesPeople={salesPeople}
+                        marketSegments={marketSegments}
+                        hasMarketSegments={hasMarketSegments}
+                        canViewCompany={canViewCompany}
+                        canOverrideCredit={canOverrideCredit}
+                    />
+                )}
                 {correcting !== null && (
                     <ChangeNightPriceDialog
                         open={correctingOpen}

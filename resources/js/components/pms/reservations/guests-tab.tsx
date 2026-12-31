@@ -320,6 +320,7 @@ export function GuestsTab({
                     <SummaryToggle
                         hidden={summaryHidden}
                         onToggle={onToggleSummary}
+                        className="max-lg:hidden"
                     />
                 </div>
             </div>

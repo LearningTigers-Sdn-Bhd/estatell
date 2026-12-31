@@ -855,6 +855,12 @@ export default function PackageBooking({
                                                 )
                                             }
                                         />
+                                        {sourceType === 'ota' && (
+                                            <FieldDescription>
+                                                Add the OTA booking number if
+                                                you have it.
+                                            </FieldDescription>
+                                        )}
                                     </Field>
                                 </div>
                             </FormSection>

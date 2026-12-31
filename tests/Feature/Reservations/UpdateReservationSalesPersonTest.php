@@ -27,7 +27,7 @@ function salesPersonSetup(DefaultRoleEnum $role = DefaultRoleEnum::FrontDesk): a
 
 function salesPersonUrl(Property $property, Reservation $reservation): string
 {
-    return route('reservations.sales-person.update', ['property' => $property->code, 'reservation' => $reservation->id]);
+    return route('reservations.booking-details.update', ['property' => $property->code, 'reservation' => $reservation->id]);
 }
 
 test('it sets the sales person on a closed reservation too and logs the change', function () {
@@ -85,7 +85,7 @@ test('it refuses a user who is not active staff of the property', function (stri
     'a company portal user' => 'company',
 ]);
 
-test('the sales person route needs reservations.manage', function () {
+test('changing the sales person needs reservations.manage', function () {
     $setup = salesPersonSetup(DefaultRoleEnum::Finance);
 
     $this->actingAs($setup['user'])
@@ -114,7 +114,7 @@ test('staff change the sales person and a refusal goes back as a field error', f
     $this->actingAs($setup['user'])->put($url, ['sales_person_id' => $setup['seller']->id])
         ->assertRedirect()
         ->assertSessionHasNoErrors()
-        ->assertInertiaFlash('toast.message', 'Sales person saved.');
+        ->assertInertiaFlash('toast.message', 'Booking details saved.');
 
     expect($setup['reservation']->fresh()->sales_person_id)->toBe($setup['seller']->id);
 
@@ -124,7 +124,7 @@ test('staff change the sales person and a refusal goes back as a field error', f
     expect($setup['reservation']->fresh()->sales_person_id)->toBe($setup['seller']->id);
 });
 
-test('the reservation page shows the sales person and lists active staff when the Dialog asks', function () {
+test('the reservation page shows the sales person and lists active staff when the Sheet asks', function () {
     $setup = salesPersonSetup();
     PropertySetting::factory()->for($setup['property'])->create();
     User::factory()->for($setup['property'])->deactivated()->create(['name' => 'Gone']);

@@ -7125,6 +7125,11 @@ href: string,
 label: string,
 query: Record<string, string>,
 };
+export type BookingDetailsOptionsData = {
+sources: App.Data.Reservations.BookingSourceOptionData[],
+sourceLocked: boolean,
+referenceLocked: boolean,
+};
 export type BookingQuoteData = {
 nights: App.Data.Reservations.BookingQuoteNightData[],
 unitTotal: string | null,
@@ -7765,6 +7770,7 @@ stayTotal: string,
 balance: string | null,
 billingMode: string,
 billingModeLabel: string,
+bookingSourceId: number,
 sourceName: string,
 source: App.Data.Reservations.BookingSourceBadgeData,
 externalReference: string | null,

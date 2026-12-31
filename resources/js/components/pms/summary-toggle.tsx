@@ -14,10 +14,13 @@ export function SummaryToggle({
     hidden,
     onToggle,
     name = 'summary',
+    className,
 }: {
     hidden: boolean;
     onToggle: () => void;
     name?: string;
+    /** For layout, such as `max-lg:hidden` where the panel always shows on a small screen. */
+    className?: string;
 }) {
     const label = hidden ? `Show ${name}` : `Hide ${name}`;
 
@@ -30,6 +33,7 @@ export function SummaryToggle({
                         size="icon"
                         aria-label={label}
                         aria-pressed={hidden}
+                        className={className}
                         onClick={onToggle}
                     />
                 }

@@ -29,7 +29,7 @@ function marketSegmentSetup(DefaultRoleEnum $role = DefaultRoleEnum::FrontDesk):
 
 function reservationMarketSegmentUrl(Property $property, Reservation $reservation): string
 {
-    return route('reservations.market-segment.update', ['property' => $property->code, 'reservation' => $reservation->id]);
+    return route('reservations.booking-details.update', ['property' => $property->code, 'reservation' => $reservation->id]);
 }
 
 test('it sets the segment on a closed reservation too and the activity names it', function () {
@@ -79,7 +79,7 @@ test('staff change the segment, a refusal is a field error, and Finance gets 403
 
     $this->put($url, ['market_segment_id' => $setup['segment']->id])
         ->assertSessionHasNoErrors()
-        ->assertInertiaFlash('toast.message', 'Market segment saved.');
+        ->assertInertiaFlash('toast.message', 'Booking details saved.');
 
     expect($setup['reservation']->fresh()->market_segment_id)->toBe($setup['segment']->id);
 

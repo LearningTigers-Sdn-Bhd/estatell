@@ -123,7 +123,7 @@ The optional-prop request stays in `useFormOptions`. The page calls it and passe
 
 Not for every overlay. These stay as they are: AlertDialogs, read-only previews (print voucher) and a Sheet that is mostly a list (routing rules).
 
-Built (see the [checklist](../checklist.md)) for the five reservation overlays first (Add unit, Attach guest, Add add-on, Edit group, Change company). The folio and city-ledger form overlays use it too. `submitLabel` is a node, so a button can show a live total (record payment).
+Built (see the [checklist](../checklist.md)) for the five reservation overlays first (Add unit, Attach guest, Add add-on, Edit group, and Change company, now part of the Edit booking details Sheet). The folio and city-ledger form overlays use it too. `submitLabel` is a node, so a button can show a live total (record payment).
 
 ## Layout examples
 

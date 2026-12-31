@@ -118,8 +118,7 @@ class StorePackageBookingRequest extends FormRequest
     }
 
     /**
-     * A Company / Travel agent source needs a company and `company.view`, and an OTA source its booking number, as on
-     * the booking form. The booking engine source is never offered.
+     * A Company / Travel agent source needs a company and `company.view`, as on the booking form. The booking engine source is never offered.
      */
     private function checkBookingSource(Validator $validator): void
     {
@@ -133,10 +132,6 @@ class StorePackageBookingRequest extends FormRequest
             $validator->errors()->add('booking_source_id', __('This booking source is not available. Pick another.'));
         } elseif ($source->type->requiresCompany() && ! $this->filled('company_id')) {
             $validator->errors()->add('company_id', __('Select the company.'));
-        }
-
-        if ($source->type->requiresExternalReference() && trim((string) $this->input('external_reference')) === '') {
-            $validator->errors()->add('external_reference', __('Enter the OTA booking number.'));
         }
     }
 
