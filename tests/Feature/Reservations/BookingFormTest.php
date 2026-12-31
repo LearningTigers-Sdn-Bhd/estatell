@@ -274,12 +274,15 @@ test('the walk-in form and its payment preview need a room or bed for every unit
 })->with(['reservations.store-walk-in', 'reservations.walk-in-payment']);
 
 test('the walk-in form needs no pick when auto-assign is on', function () {
+    $this->travelTo(now()->setDate(2026, 10, 20));
     $setup = bookingSetup();
     $setup['property']->settings->update(['auto_assign_rooms' => true]);
 
     $this->actingAs($setup['user'])
         ->post(bookingFormUrl($setup, 'reservations.store-walk-in'), bookingBody($setup, ['booking_source_id' => $setup['walkIn']->id]))
-        ->assertSessionDoesntHaveErrors('lines.0.room_id');
+        ->assertSessionHasNoErrors();
+
+    expect(Reservation::query()->sole()->units()->sole()->nights()->pluck('room_id')->all())->toHaveCount(2)->each->not->toBeNull();
 });
 
 test('a new booking for a later date can have the Walk-in source, with no room and no check-in', function () {
@@ -293,7 +296,7 @@ test('a new booking for a later date can have the Walk-in source, with no room a
     $unit = Reservation::query()->sole()->units()->sole();
 
     expect($unit->reservation->booking_source_id)->toBe($setup['walkIn']->id)
-        ->and($unit->room_id)->toBeNull()
+        ->and($unit->nights()->pluck('room_id')->all())->toBe([null, null])
         ->and($unit->status)->toBe(UnitStatus::Confirmed);
 });
 
