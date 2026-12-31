@@ -13,7 +13,7 @@ class UpdateRatePlan
     public function __construct(private DerivedRatePlans $derivedRatePlans) {}
 
     /**
-     * Save the details of an active rate plan. The pricing basis never changes after creation.
+     * Save the details of an active rate plan. The pricing basis changes only through `ChangeRatePlanBasis`.
      *
      * Returns false for an archived plan, or a package whose nights change while it follows another package or is followed.
      *
