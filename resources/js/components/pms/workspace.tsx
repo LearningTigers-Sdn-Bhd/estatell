@@ -41,7 +41,7 @@ type WorkspaceScroll = 'panels' | 'page';
  * Each panel is a bordered card that scrolls on its own. Without a list there are two panels.
  * Below `lg` the panels stack in one column and the page scrolls as a whole, with the aside first.
  * `hideAside` shrinks the aside column to nothing (animated) so the centre panel takes the width. Below `lg` it
- * removes the aside panel.
+ * removes the aside panel, or keeps it with `hideAside="lg"`, where only a large screen can hide it.
  * `scroll="page"` is for a settings page (Booking website): the panels fill the content height and grow with their
  * content, the page scrolls, the aside content is sticky, and below `lg` the aside comes after the centre panel. Without an aside the centre panel takes the width.
  */
@@ -60,8 +60,8 @@ export function Workspace({
     aside?: ReactNode;
     /** The accessible name of the aside panel. */
     asideLabel?: string;
-    /** Hides the aside panel. */
-    hideAside?: boolean;
+    /** Hides the aside panel. `lg` hides it from `lg` up only, so it always shows where the panels stack. */
+    hideAside?: boolean | 'lg';
     /** Whether each panel scrolls on its own or the page scrolls. */
     scroll?: WorkspaceScroll;
     /**
@@ -118,12 +118,13 @@ export function Workspace({
         >
             <Panel
                 className={cn(
-                    'order-1 transition-[opacity,margin] duration-200 ease-out motion-reduce:transition-none lg:order-3 lg:overflow-x-hidden',
+                    'order-1 transition-[opacity,margin,visibility] duration-200 ease-out motion-reduce:transition-none lg:order-3 lg:overflow-x-hidden',
                     hideAside &&
-                        'pointer-events-none max-lg:hidden lg:-ms-1.5 lg:overflow-hidden lg:border-0 lg:p-0 lg:opacity-0',
+                        'lg:pointer-events-none lg:invisible lg:-ms-1.5 lg:overflow-hidden lg:border-0 lg:p-0 lg:opacity-0',
+                    hideAside === true && 'max-lg:hidden',
                 )}
                 label={asideLabel}
-                inert={hideAside}
+                inert={hideAside === true}
             >
                 <div
                     className={cn(

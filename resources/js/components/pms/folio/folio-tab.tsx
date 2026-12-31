@@ -539,6 +539,10 @@ export function FolioTab({
                                             size="icon"
                                             aria-label={summaryLabel}
                                             aria-pressed={summaryHidden}
+                                            className={cn(
+                                                owner.kind === 'reservation' &&
+                                                    'max-lg:hidden',
+                                            )}
                                             onClick={onToggleSummary}
                                         />
                                     }

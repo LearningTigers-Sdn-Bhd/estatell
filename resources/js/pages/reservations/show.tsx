@@ -410,7 +410,11 @@ export default function ReservationShow({
             />
         ) : undefined;
     const summaryToggle = (
-        <SummaryToggle hidden={summaryHidden} onToggle={toggleSummary} />
+        <SummaryToggle
+            hidden={summaryHidden}
+            onToggle={toggleSummary}
+            className="max-lg:hidden"
+        />
     );
     const openUnit = (unitId: number) => {
         setUnitsView('grouped');
@@ -664,7 +668,8 @@ export default function ReservationShow({
                             (tab === 'folio' ||
                                 tab === 'guests' ||
                                 tab === 'units') &&
-                            summaryHidden
+                            summaryHidden &&
+                            'lg'
                         }
                         aside={
                             <div className="flex flex-col gap-4">
