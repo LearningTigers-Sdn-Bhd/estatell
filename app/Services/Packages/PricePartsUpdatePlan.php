@@ -109,7 +109,7 @@ class PricePartsUpdatePlan
 
         if ($sheet['parts'] !== null) {
             $models = RatePlanPart::query()->whereIn('id', array_keys($sheet['parts']['parts']))->orderBy('position')->orderBy('id')->with('chargeItem.transactionCode')->get();
-            $split = $this->packagePriceParts->split(
+            $split = $this->packagePriceParts->ofPackage(
                 $prices,
                 array_values($models->map(fn (RatePlanPart $part): StayPricePart => new StayPricePart($part, Money::of($sheet['parts']['parts'][$part->id], $currency)))->all()),
                 Money::of($sheet['parts']['of'], $currency),

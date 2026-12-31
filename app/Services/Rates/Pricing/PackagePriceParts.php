@@ -151,7 +151,31 @@ class PackagePriceParts
     }
 
     /**
-     * The stay's parts back from its quoted nights, and what they were taken from.
+     * The nights of a booked stay with the parts of its whole package. The parts follow the price: a stay at the
+     * package's price takes them in full, however many of the package's nights it has, and only its own nights'
+     * inclusions come out first. Parts above what is left take all of it.
+     *
+     * @param  non-empty-list<Money>  $prices  Each night's price.
+     * @param  list<StayPricePart>  $parts
+     * @param  Money  $of  The package price the parts were read for.
+     * @param  iterable<RatePlanInclusion>  $inclusions
+     * @param  list<bool>|null  $firstNights
+     * @return non-empty-list<list<NightPricePart>>
+     */
+    public function ofPackage(array $prices, array $parts, Money $of, iterable $inclusions, int $guests, ?array $firstNights = null): array
+    {
+        $total = Money::sum(...$prices);
+        $scaled = $of->isPositive() && ! $total->isEqualTo($of) ? array_map(fn (StayPricePart $part): StayPricePart => $part->times($total, $of), $parts) : $parts;
+        $left = Money::max(
+            Money::sum(...$this->afterInclusions($prices, $inclusions, $guests, $firstNights)),
+            Money::sum(Money::zero($total->getCurrency()), ...array_map(fn (StayPricePart $part): Money => $part->amount, $scaled)),
+        );
+
+        return $this->split($prices, $scaled, $left, $inclusions, $guests, $firstNights);
+    }
+
+    /**
+     * The stay's parts back from its quoted nights, and the whole price they were read for.
      *
      * @param  list<NightPrice>  $nights
      * @return array{of: string, parts: array<int, string>}|null Amounts by part id. Null when no night has parts.
@@ -159,20 +183,15 @@ class PackagePriceParts
     public function ofNights(array $nights): ?array
     {
         $parts = [];
-        $of = null;
 
         foreach ($nights as $night) {
-            foreach ($night->parts as $index => $part) {
+            foreach ($night->parts as $part) {
                 $id = (int) $part->part->id;
                 $parts[$id] = isset($parts[$id]) ? $parts[$id]->plus($part->amount) : $part->amount;
-
-                if ($index === 0) {
-                    $of = $of === null ? $part->of : $of->plus($part->of);
-                }
             }
         }
 
-        return $of === null ? null : ['of' => (string) $of->getAmount(), 'parts' => array_map(fn (Money $amount): string => (string) $amount->getAmount(), $parts)];
+        return $parts === [] ? null : ['of' => (string) Money::sum(...array_map(fn (NightPrice $night): Money => $night->total(), $nights))->getAmount(), 'parts' => array_map(fn (Money $amount): string => (string) $amount->getAmount(), $parts)];
     }
 
     /**

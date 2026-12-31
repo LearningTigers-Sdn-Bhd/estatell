@@ -17,6 +17,8 @@ use App\Models\RatePlanInclusion;
 use App\Models\RatePlanPart;
 use App\Models\Tax;
 use App\Models\UnitNight;
+use App\Services\Packages\PlannedPartsUpdate;
+use App\Services\Packages\PricePartsUpdatePlan;
 use App\Services\Rates\RateQuote;
 use Brick\Math\BigDecimal;
 use Carbon\CarbonImmutable;
@@ -224,4 +226,17 @@ test('a cross-property package keeps the parts of the whole package on its own s
     expect($result->isRefused())->toBeFalse()
         ->and(bookedParts($result->seller->units()->sole()))->toBe([['250.00', '700.00'], ['250.00', '700.00']])
         ->and(bookedParts($result->partners[0]->units()->sole()))->toBe([]);
+});
+
+test('meals on fewer nights than the package has never change what a part takes', function () {
+    $setup = packageBookingSetup();
+    $part = RatePlanPart::factory()->for($setup['plan'])->create(['charge_item_id' => ChargeItem::factory()->for($setup['kinabatangan'])->create()->id]);
+    $setup['plan']->packagePrices()->sole()->partAmounts()->create(['rate_plan_part_id' => $part->id, 'amount' => '250.00']);
+    RatePlanInclusion::factory()->for($setup['plan'])->create(['charging_unit' => ChargingUnit::PerGuestNight, 'allocated_amount' => '50.00', 'charge_item_id' => ChargeItem::factory()->for($setup['kinabatangan'])->create()->id]);
+
+    // The package is 4 nights, so 400.00 of meals; the seller's 2 nights have 200.00. The part stays 250.00 a guest.
+    $seller = app(CreatePackageBooking::class)($setup['manager'], $setup['kinabatangan'], packageBookingData($setup))->seller;
+
+    expect(bookedParts($seller->units()->sole()))->toBe([['250.00', '600.00'], ['250.00', '600.00']])
+        ->and(collect(app(PricePartsUpdatePlan::class)->for($setup['kinabatangan'], $seller))->every(fn (PlannedPartsUpdate $update): bool => ! $update->changes()))->toBeTrue();
 });

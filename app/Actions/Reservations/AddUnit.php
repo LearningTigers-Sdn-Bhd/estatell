@@ -352,7 +352,7 @@ class AddUnit
             $amounts = $data->packageParts['parts'];
             $parts = $ratePlan->parts()->whereIn('id', array_keys($amounts))->get()
                 ->map(fn (RatePlanPart $part): StayPricePart => new StayPricePart($part, Money::of($amounts[$part->id], $currency)))->all();
-            $split = $this->packagePriceParts->split($overrides, array_values($parts), Money::of($data->packageParts['of'], $currency), $ratePlan->inclusions, $data->adults + count($data->childAges));
+            $split = $this->packagePriceParts->ofPackage($overrides, array_values($parts), Money::of($data->packageParts['of'], $currency), $ratePlan->inclusions, $data->adults + count($data->childAges));
         }
 
         foreach ($nights->values() as $index => $night) {
