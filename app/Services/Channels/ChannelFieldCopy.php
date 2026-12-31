@@ -13,7 +13,7 @@ class ChannelFieldCopy
      */
     public function for(string $adapterCode, string $param): array
     {
-        return $this->copy($adapterCode)[$param] ?? $this->shared()[$param] ?? ['label' => null, 'hint' => null, 'placeholder' => null];
+        return $this->copy($adapterCode)[$param] ?? ['label' => null, 'hint' => null, 'placeholder' => null];
     }
 
     /**
@@ -52,16 +52,5 @@ class ChannelFieldCopy
             ],
             default => [],
         };
-    }
-
-    /**
-     * @return array<string, array{label: string|null, hint: string|null, placeholder: string|null}>
-     */
-    private function shared(): array
-    {
-        return [
-            'send_email_notifications' => ['label' => __('Send booking emails'), 'hint' => __('The OTA emails the property for each booking.'), 'placeholder' => null],
-            'email' => ['label' => __('Property email'), 'hint' => null, 'placeholder' => __('e.g. reservations@seripagi.my')],
-        ];
     }
 }

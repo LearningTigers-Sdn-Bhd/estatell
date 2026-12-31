@@ -7889,6 +7889,8 @@ ratePlan: string,
 amount: string,
 isOverridden: boolean,
 isCharged: boolean,
+excluding: string | null,
+including: string | null,
 };
 export type ReservationRemarkData = {
 kind: App.Enums.RemarkKind,
@@ -7956,6 +7958,7 @@ taxWaiverForm: App.Data.Reservations.UnitTaxWaiverFormData | null,
 notes: string | null,
 remarks: App.Data.Reservations.ReservationRemarkData[],
 canEditRemarks: boolean,
+taxAmounts: App.Data.Reservations.UnitTaxAmountsData | null,
 };
 export type ReservationUnitOptionData = {
 id: number,
@@ -8222,6 +8225,12 @@ sellsBeds: boolean,
 options: App.Data.Reservations.UnitSwapOptionData[],
 error: string | null,
 pickError: string | null,
+};
+export type UnitTaxAmountsData = {
+excludingLabel: string,
+includingLabel: string,
+excluding: string,
+including: string | null,
 };
 export type UnitTaxWaiverData = {
 taxId: number,
