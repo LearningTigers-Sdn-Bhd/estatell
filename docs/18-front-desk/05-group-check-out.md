@@ -150,7 +150,7 @@ Each **Check out early…** is its own save, so the last room can leave without 
 
 - **List only when no room is left.** `GroupCheckOutPreview` builds `openFolios` (`GroupCheckOutFolioData`) only when `rows` is empty, so the 300 ms preview of a busy page pays nothing for it.
 - **Row.** The folio label (type and payer), the amount to pay or in credit, and the actions below.
-- **Record payment.** Opens `RecordPaymentDialog`, the folio tab's Dialog. Shown with `payment.record` and a purpose the folio offers (`PaymentPurposeChoices`). The amount starts at the balance.
+- **Record payment.** Opens `RecordPaymentSheet`, the folio tab's Sheet. Shown with `payment.record` and a purpose the folio offers (`PaymentPurposeChoices`). The amount starts at the balance.
 - **Settle to City ledger.** Opens `SettleCityLedgerDialog`, the folio tab's Dialog. Shown for a company payer with direct bill, a balance above 0 and `city-ledger.invoice`. `settleCreditWarning` shows in the Dialog when the company is over its limit. Settle keeps its own refusals (`units_in_house`, scheduled charges still routed to the folio).
 - **Open folio.** The folio tab in a new tab (`target="_blank"`), so the page and its state stay.
 - **After an action** the Dialog posts and redirects back to this page, which lists the folios again. When the last folio is settled the page redirects with the toast of that action.

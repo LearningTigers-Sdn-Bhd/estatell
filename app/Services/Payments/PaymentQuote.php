@@ -16,7 +16,7 @@ use InvalidArgumentException;
 
 /**
  * Quotes a payment: the method's surcharge, the tax on it and the total to collect. It writes nothing. The Record
- * payment Dialog shows it before the user confirms, and `RecordPayment` quotes again inside its transaction.
+ * payment Sheet shows it before the user confirms, and `RecordPayment` quotes again inside its transaction.
  * See docs/14-payments/01-payments-and-refunds.md.
  */
 class PaymentQuote

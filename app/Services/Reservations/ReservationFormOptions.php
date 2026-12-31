@@ -143,7 +143,7 @@ class ReservationFormOptions
     }
 
     /**
-     * The methods of the Record payment Dialog. City ledger is not offered. An active OTA collected method is, for an
+     * The methods of the Record payment Sheet. City ledger is not offered. An active OTA collected method is, for an
      * OTA booking the OTA was paid for; check-in and check-out collection leave it out (`isOtaCollected`). The Old system method is added, at the end, only for a user with `folio.manual` while the migration window
      * is open, whatever its `active` flag says. `RecordPayment` checks the method again.
      */

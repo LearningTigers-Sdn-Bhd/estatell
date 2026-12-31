@@ -28,7 +28,7 @@ import { store as storeOnUnit } from '@/routes/reservations/units/payments';
 import { folioRoutes } from '@/components/pms/folio/folio-owner';
 import type { FolioOwner } from '@/components/pms/folio/folio-owner';
 
-/** The fields of a folio the Dialog reads, so a page that has only these (the group check-out) can open it. */
+/** The fields of a folio the Sheet reads, so a page that has only these (the group check-out) can open it. */
 type Folio = Pick<
     App.Data.Folio.FolioData,
     | 'key'
@@ -162,7 +162,7 @@ function RecordPaymentForm({
     });
     const { data, errors } = form;
 
-    // The options load after the Dialog opens, so the first render has no method or business date to default to.
+    // The options load after the Sheet opens, so the first render has no method or business date to default to.
     useEffect(() => {
         if (loading) {
             return;
@@ -192,7 +192,7 @@ function RecordPaymentForm({
         | App.Data.Packages.TripPaymentQuoteData
     >(quoteUrl, data.payment_method_id, data.amount);
 
-    /** Moves the amount along only while it is still the one the Dialog filled in. */
+    /** Moves the amount along only while it is still the one the Sheet filled in. */
     const changeScope = (next: Scope) => {
         const offered = methodsFor(options.methods, next === 'whole_trip');
 
@@ -241,8 +241,7 @@ function RecordPaymentForm({
 
     return (
         <FormOverlay
-            // Pay for and the shares make the form too tall for a Dialog, above all on a phone. A Sheet scrolls.
-            variant={folio.tripPaymentStart ? 'sheet' : 'dialog'}
+            variant="sheet"
             dirty={
                 data.reference !== '' ||
                 data.notes !== '' ||
@@ -425,9 +424,9 @@ function RecordPaymentForm({
  * Records a payment on an Open folio, or on a "not started" entry, which creates the unit's folio. The quote shows
  * the method's surcharge, its tax and the total to collect before the user confirms. On a stay of a trip, Pay for
  * chooses the whole trip (one payment shared by every stay, as in Pay the trip) or this stay only. A refusal shows in
- * the Dialog.
+ * the Sheet.
  */
-export function RecordPaymentDialog(props: Props) {
+export function RecordPaymentSheet(props: Props) {
     return (
         <RecordPaymentForm
             key={useFreshOnOpen(props.open)}

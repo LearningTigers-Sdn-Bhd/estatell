@@ -46,7 +46,7 @@ import {
     PrintVoucherDialog,
     type VoucherOptions,
 } from '@/components/pms/folio/print-voucher-dialog';
-import { RecordPaymentDialog } from '@/components/pms/folio/record-payment-dialog';
+import { RecordPaymentSheet } from '@/components/pms/folio/record-payment-sheet';
 import { SettleCityLedgerDialog } from '@/components/pms/folio/settle-city-ledger-dialog';
 import { VoidPaymentDialog } from '@/components/pms/folio/void-payment-dialog';
 import { MoveCreditDialog } from '@/components/pms/folio/move-credit-dialog';
@@ -967,7 +967,7 @@ export function FolioTab({
                     />
                 )}
                 {folio.canRecordPayment && (
-                    <RecordPaymentDialog
+                    <RecordPaymentSheet
                         open={paying}
                         onOpenChange={setPaying}
                         owner={owner}

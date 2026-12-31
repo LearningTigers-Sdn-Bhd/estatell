@@ -127,7 +127,7 @@ Built (see the [checklist](../checklist.md)) for the five reservation overlays f
 
 ## Layout examples
 
-Dialog: record payment (3 fields).
+Dialog: a short payment form (3 fields). Record payment on a folio has more fields, so it is a Sheet.
 
 ```
 ┌ Record payment ───────────────── ✕ ┐

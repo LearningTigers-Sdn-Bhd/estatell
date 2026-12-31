@@ -67,7 +67,7 @@ payments    id, property_id, folio_id, payment_method_id, amount,
 
 ### `PaymentQuote` (service)
 
-`quote(Reservation, PaymentMethod, string $amount): PaymentQuoteResult`: the surcharge, its tax and the total to collect. It takes the reservation because the tax on the fee uses the booker's nationality. It writes nothing. A Percent fee is rounded half up once, and a fee that rounds to 0.00 posts nothing. The Dialog shows it before the user confirms, and `RecordPayment` calculates again.
+`quote(Reservation, PaymentMethod, string $amount): PaymentQuoteResult`: the surcharge, its tax and the total to collect. It takes the reservation because the tax on the fee uses the booker's nationality. It writes nothing. A Percent fee is rounded half up once, and a fee that rounds to 0.00 posts nothing. The Sheet shows it before the user confirms, and `RecordPayment` calculates again.
 
 ### `RefundPayment`
 
@@ -132,9 +132,9 @@ An Online payment refunds only through Curlec: staff refunds go through `RefundH
 - A refund or payment after check-out needs the unit folio reopened first, because check-out closes it ([When to reopen](../13-folio/01-folios-and-lines.md#close-and-reopen)). At 0 it closes itself again.
 - A held deposit is a credit on the unit folio like any payment, so [check-out](../18-front-desk/01-check-in-and-check-out.md#taxes-and-deposit) needs no deposit rule: the balance must reach 0, and the credit is refunded through `RefundPayment`. Check-out refunds the deposit first, then other held payments (see [Refund the credit](../18-front-desk/01-check-in-and-check-out.md#refund-the-credit)).
 - The check-in form can record two payments with one method and one reference: the flagged taxes (Advance) and the security deposit (SecurityDeposit). Each has its own receipt number.
-- An OTA collected payment that a channel booking posts takes no receipt number (`issueReceipt` off), like Old system: the OTA took the money, not the desk (decided 2026-10-28). It has no Download receipt. One recorded in the Record payment Dialog, or replayed from wastays, keeps its receipt number.
+- An OTA collected payment that a channel booking posts takes no receipt number (`issueReceipt` off), like Old system: the OTA took the money, not the desk (decided 2026-10-28). It has no Download receipt. One recorded in the Record payment Sheet, or replayed from wastays, keeps its receipt number.
 - The receipt PDF is rendered on demand from payment + folio with dompdf (see [Receipt](#receipt)). It is not stored.
-- `DirectBill` is never offered here: staff use **Settle to City ledger** ([AR invoices](../15-city-ledger/02-ar-invoices.md)), which posts its own ledger line without a `payments` row. An active OTA collected method is offered in the Record payment Dialog (decided 2026-10-28), for money the OTA took that channel bookings did not post ([OTA collected payments](../21-channels/05-booking-ingestion.md#ota-collected-payments)). The route sets `allowOtaCollected`; check-in, check-out and walk-in collection do not, and their forms leave the method out (`isOtaCollected`).
+- `DirectBill` is never offered here: staff use **Settle to City ledger** ([AR invoices](../15-city-ledger/02-ar-invoices.md)), which posts its own ledger line without a `payments` row. An active OTA collected method is offered in the Record payment Sheet (decided 2026-10-28), for money the OTA took that channel bookings did not post ([OTA collected payments](../21-channels/05-booking-ingestion.md#ota-collected-payments)). The route sets `allowOtaCollected`; check-in, check-out and walk-in collection do not, and their forms leave the method out (`isOtaCollected`).
 - Card, Bank transfer and E-wallet require a reference by default ([Payment methods](../06-catalogues/04-payment-methods.md)).
 
 ## Permissions
@@ -149,7 +149,7 @@ A migration syncs the permissions: it creates `payment.refund-other-method` and 
 
 ## UI (folio tab)
 
-- **Record payment** button in the folio header, on an Open folio, with `payment.record`. A Dialog (method, purpose, amount, reference when required) shows the surcharge, its tax and the **total to collect** from the quote route before the user confirms.
+- **Record payment** button in the folio header, on an Open folio, with `payment.record`. A Sheet (method, purpose, amount, received on, reference when required, notes) shows the surcharge, its tax and the **total to collect** from the quote route before the user confirms.
 - The "not started" rail entry gets Record payment, and only that: it creates the unit's folio on the first payment ([Folio page](../13-folio/05-folio-page.md)).
 - A payment row shows its method and reference. Its row menu has **Refund** (`payment.refund`, a Completed payment with an amount left to refund) and **Void payment** (`payment.refund`, same business day, no refund yet). The Refund Dialog takes the amount (default: what is left), a **Refund to** field, an optional reference and optional **Notes** (≤ 500). An Online payment shows neither reference nor notes. Refund to lists the payment's own method first. A user with `payment.refund-other-method` also sees the other methods, and picking one shows a required Reason. Cash is greyed out with "Only a cash payment is refunded in cash." when the payment is not cash. Void payment is an AlertDialog with optional **Notes**. The notes of a refund or void show under its folio row and in the Payments report.
 - **Refund credit** in the folio header (`payment.refund`, an Open folio with a credit). A Dialog takes the amount (default: the most that can go back), and the same Refund to and Reason fields. The Dialog says the money comes from the newest payment first, security deposits last. The refusal messages are in [Refusal messages](#refusal-messages).
@@ -173,7 +173,7 @@ A separate `ReservationPaymentController` (the folio controller is already long)
 - A payment on a "not started" entry redirects to `?folio={new folio id}`, because the `u{unit id}` entry is gone once the folio exists.
 - The refund routes also take `payment_method_id` and `reason`. The Action checks `payment.refund-other-method`, so a user without it gets the `other_method_not_allowed` error on the field.
 - `PaymentRefusals` maps each refusal code to a field (`payment_method_id`, `amount`, `reference`) or one message for the form, like `FolioRefusals`.
-- The methods are one optional prop, `paymentOptions`, read each time the Dialog opens: active methods that are not City ledger, with `requiresReference` and `isOtaCollected`. The purposes are per folio, on `FolioData` (see [Purposes by stage](#purposes-by-stage)).
+- The methods are one optional prop, `paymentOptions`, read each time the Sheet or Dialog opens: active methods that are not City ledger, with `requiresReference` and `isOtaCollected`. The purposes are per folio, on `FolioData` (see [Purposes by stage](#purposes-by-stage)).
 - `FolioData` gets `paymentPurposes` and `defaultPaymentPurpose`, and `canRecordPayment` (an Open folio, or a "not started" entry, with at least one purpose) and `paymentUnitId` (the unit of a "not started" entry). `FolioRowData` gets `note` (the payment reference), `paymentId`, `methodType` and `refundable` (the amount left to refund), the `refund` action on an Open folio for a user with `payment.refund` when something is left, and the `void` action when the payment was posted on the business date and has no refund. `FolioData` gets `refundCredit` (the most a Refund credit can give back, or null), `refundMethods` (the methods the Refund to field offers beyond the payment's own; empty without `payment.refund-other-method`) and `canRefundOtherMethod`.
 
 ### Refusal messages
@@ -195,8 +195,8 @@ A separate `ReservationPaymentController` (the folio controller is already long)
 | Amount  | The balance when it is above 0. Empty otherwise and on "not started" |
 | Method  | The first method in position order                                   |
 
-- The quote runs again when the method or the amount changes. The Dialog shows Surcharge, Tax on surcharge and **Total to collect**, and the submit button names the total ("Record RM 105.40").
-- The form sends a new UUID as the idempotency key each time the Dialog opens, so a double click records once.
+- The quote runs again when the method or the amount changes. The Sheet shows Surcharge, Tax on surcharge and **Total to collect**, and the submit button names the total ("Record RM 105.40").
+- The form sends a new UUID as the idempotency key each time the form opens, so a double click records once.
 
 ### Credit warning
 
@@ -221,7 +221,7 @@ Others owe:
 
 ### Pay for
 
-On a folio of a [trip](../09-packages/04-cross-property-packages.md#pay-the-trip), Record payment opens as a Sheet and first asks what the money pays for.
+On a folio of a [trip](../09-packages/04-cross-property-packages.md#pay-the-trip), Record payment first asks what the money pays for.
 
 | Pay for        | What happens                                                                                                  |
 | -------------- | ------------------------------------------------------------------------------------------------------------- |
@@ -238,7 +238,7 @@ The amount starts on what the choice owes and follows a change of choice until t
 
 ### Purposes by stage
 
-`PaymentPurposeChoices` (`app/Services/Payments/`) gives each folio its purposes, through `PaymentPurpose::forStage(FolioType, PaymentStage)`. The first one is the default. When there is one, the Dialog hides the Purpose field and sends it. When there is none, the folio has no Record payment button.
+`PaymentPurposeChoices` (`app/Services/Payments/`) gives each folio its purposes, through `PaymentPurpose::forStage(FolioType, PaymentStage)`. The first one is the default. When there is one, the Sheet hides the Purpose field and sends it. When there is none, the folio has no Record payment button.
 
 | Folio                                    | Before arrival | In-house                     | Departed   |
 | ---------------------------------------- | -------------- | ---------------------------- | ---------- |
@@ -303,11 +303,11 @@ Decisions made at build time:
 - A repeated key from another reservation (or, for a refund, of another payment) is refused with `payment_not_found`.
 - The quote's Data class for the Dialog comes with the folio tab item.
 
-Built (folio tab item): `ReservationPaymentController` with `quote`, `storeForFolio`, `storeForUnit` and `refund`, the four routes, `QuotePaymentRequest`, `StorePaymentRequest`, `StoreRefundRequest`, `PaymentRefusals`, `PaymentQuoteData`, `PaymentMethodOptionData`, `PaymentFormOptionsData` and the optional prop `paymentOptions`, `FolioData.canRecordPayment` and `paymentUnitId`, `FolioRowData.note`, `paymentId` and `refundable`, the `refund` row action, `RecordPaymentDialog`, `RefundPaymentDialog`, and the reference and Refund tag in the rows table.
+Built (folio tab item): `ReservationPaymentController` with `quote`, `storeForFolio`, `storeForUnit` and `refund`, the four routes, `QuotePaymentRequest`, `StorePaymentRequest`, `StoreRefundRequest`, `PaymentRefusals`, `PaymentQuoteData`, `PaymentMethodOptionData`, `PaymentFormOptionsData` and the optional prop `paymentOptions`, `FolioData.canRecordPayment` and `paymentUnitId`, `FolioRowData.note`, `paymentId` and `refundable`, the `refund` row action, `RecordPaymentSheet`, `RefundPaymentDialog`, and the reference and Refund tag in the rows table.
 
 Decisions made at build time (folio tab):
 
-- The quote route answers 200 with an `error` message for a refused quote (an invalid amount, a tax that cannot be calculated). A method of another property is a 404. The Dialog asks for a new quote 300 ms after the method or the amount changes, and the Record button stays disabled until a quote without an error is back.
+- The quote route answers 200 with an `error` message for a refused quote (an invalid amount, a tax that cannot be calculated). A method of another property is a 404. The Sheet asks for a new quote 300 ms after the method or the amount changes, and the Record button stays disabled until a quote without an error is back.
 - A recorded payment redirects to the folio page with `?folio={folio id}`, for a folio and for a "not started" entry. The toast names the amount and the receipt number. A refund goes back to the page it came from.
 - The Record payment button is the primary button when the folio has no Post charge button (a "not started" entry, or a user without `folio.post-charge`), and an outline button next to Post charge otherwise.
 - A payment row shows "Ref {reference}" under the method name. A refund row shows its reference the same way.
