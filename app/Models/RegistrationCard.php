@@ -24,6 +24,7 @@ use Spatie\MediaLibrary\InteractsWithMedia;
  * @property int|null $terms_id
  * @property string|null $vehicle_plate
  * @property string|null $remarks
+ * @property bool|null $show_prices
  * @property CarbonImmutable|null $signed_at
  * @property string|null $signer_name
  * @property string|null $void_reason
@@ -47,6 +48,7 @@ class RegistrationCard extends Model implements HasMedia
     {
         return [
             'status' => RegistrationCardStatus::class,
+            'show_prices' => 'boolean',
             'signed_at' => 'datetime',
             'voided_at' => 'datetime',
             'snapshot' => 'array',

@@ -38,10 +38,15 @@ const card = {
     labels: { 'Full name': 'Nama penuh' },
 };
 
-const draft = { documentId: '7', vehiclePlate: 'WXY 1234', remarks: 'Late' };
+const draft = {
+    documentId: '7',
+    vehiclePlate: 'WXY 1234',
+    remarks: 'Late',
+    showPrices: null,
+};
 
 test('a draft shows every visible field with what staff typed', () => {
-    const lines = cardPreviewLines(card, draft);
+    const lines = cardPreviewLines(card, draft, null);
 
     expect(lines.guest).toEqual([
         { field: 'full_name', label: 'Nama penuh', value: 'Aisyah' },
@@ -71,6 +76,7 @@ test('a signed card ignores the draft and the live fields', () => {
             ],
         },
         draft,
+        null,
     );
 
     expect(lines.guest).toEqual([
@@ -79,3 +85,27 @@ test('a signed card ignores the draft and the live fields', () => {
     expect(lines.remarks).toBeNull();
     expect(lines.offers).toBeNull();
 });
+
+test.each([
+    { choice: null, sourceShows: true, shown: true },
+    { choice: null, sourceShows: false, shown: false },
+    { choice: true, sourceShows: false, shown: true },
+    { choice: false, sourceShows: true, shown: false },
+])(
+    'prices on a draft: choice $choice, source $sourceShows',
+    ({ choice, sourceShows, shown }) => {
+        const line = {
+            field: 'total_charges',
+            label: 'Total charges',
+            value: 'MYR 300.00',
+        };
+
+        const lines = cardPreviewLines(
+            card,
+            { ...draft, showPrices: choice },
+            { choice: null, sourceShows, lines: [line] },
+        );
+
+        expect(lines.prices).toEqual(shown ? [line] : []);
+    },
+);

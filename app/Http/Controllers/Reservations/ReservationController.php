@@ -633,11 +633,12 @@ class ReservationController extends Controller
             return RegistrationCardSheetData::withProblem($property, __('This guest cannot have a registration card now.'));
         }
 
-        $page = app(RegistrationCardPageBuilder::class)->build($property, $card, null, $user->can(PermissionEnum::RegistrationCardVoid->value));
+        $builder = app(RegistrationCardPageBuilder::class);
+        $page = $builder->build($property, $card, null, $user->can(PermissionEnum::RegistrationCardVoid->value));
 
         return $page === null
             ? RegistrationCardSheetData::withProblem($property, __('Publish the registration terms first, in Settings.'))
-            : RegistrationCardSheetData::forCard($property, $page, app(CountryOptions::class), app(RegistrationCardGuests::class)->for($reservation));
+            : RegistrationCardSheetData::forCard($property, $page, $builder->prices($property, $card), app(CountryOptions::class), app(RegistrationCardGuests::class)->for($reservation));
     }
 
     /**

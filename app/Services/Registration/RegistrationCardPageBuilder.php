@@ -4,6 +4,7 @@ namespace App\Services\Registration;
 
 use App\Data\Registration\RegistrationCardDoneData;
 use App\Data\Registration\RegistrationCardPageData;
+use App\Data\Registration\RegistrationCardPricesData;
 use App\Enums\Locale;
 use App\Enums\RegistrationCardStatus;
 use App\Models\Property;
@@ -60,6 +61,23 @@ class RegistrationCardPageBuilder
             $card->status === RegistrationCardStatus::Draft ? $this->snapshot->fields($property, $card, $guest, $card->identityDocument, $stay) : null,
             $position === false ? null : $position + 1,
             $required->count(),
+        );
+    }
+
+    /**
+     * The Show prices switch for the staff sheet. Null unless the card is a draft, because a signed card never changes.
+     */
+    public function prices(Property $property, RegistrationCard $card): ?RegistrationCardPricesData
+    {
+        if ($card->status !== RegistrationCardStatus::Draft) {
+            return null;
+        }
+
+        return RegistrationCardPricesData::forCard(
+            $card,
+            $this->visibleFields->sourceShowsPrices($card),
+            $this->visibleFields->pricesInLayout($property),
+            $this->stay->valuesFor($card->unitGuest()->firstOrFail(), $property),
         );
     }
 
