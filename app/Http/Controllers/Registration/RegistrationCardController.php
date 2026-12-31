@@ -72,7 +72,7 @@ class RegistrationCardController extends Controller
     {
         abort_if($property->settings === null, 404);
 
-        if (! $saveRegistrationCardFields($property, $request->user(), $request->visibilities(), $request->order(), $request->cardHeader())) {
+        if (! $saveRegistrationCardFields($property, $request->user(), $request->visibilities(), $request->order(), $request->cardHeader(), $request->priceHiddenSourceIds())) {
             Inertia::flash('toast', ['type' => 'error', 'message' => __('The card fields could not be saved. Reload the page and try again.')]);
 
             return to_route('settings.registration-card.layout', $property);

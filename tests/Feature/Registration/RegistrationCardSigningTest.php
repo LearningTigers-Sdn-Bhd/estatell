@@ -16,6 +16,7 @@ use App\Enums\RegistrationCardScope;
 use App\Enums\RegistrationCardStatus;
 use App\Enums\TermsDocumentKind;
 use App\Enums\UnitStatus;
+use App\Models\BookingSource;
 use App\Models\Guest;
 use App\Models\GuestIdentityDocument;
 use App\Models\Property;
@@ -850,4 +851,40 @@ test('a signed card keeps the property name it was signed with in the header', f
     expect(cardHtml($setup['property'], app(RegistrationCardDocumentBuilder::class)->forSigned($card)))
         ->toContain(e($old))
         ->not->toContain('Renamed Hotel');
+});
+
+test('a source that hides prices leaves them off the card, the blank form and the signed copy', function (bool $hides) {
+    $setup = cardSetup();
+    $setup['property']->registrationCardFields()->whereIn('field', ['rate_per_night', 'total_charges'])->update(['visibility' => 'required']);
+    $setup['unit']->reservation->bookingSource->update(['hides_card_prices' => $hides]);
+    $prices = fn (array $fields): array => array_values(array_intersect(array_column($fields, 'field'), ['rate_per_night', 'total_charges']));
+    $this->actingAs($setup['owner']);
+
+    $sheet = cardSheet($setup)['card'];
+    $blank = app(RegistrationCardDocumentBuilder::class)->forBlank($setup['property'], RegistrationCard::query()->sole(), Locale::English);
+    $signed = signedCard($setup);
+
+    $expected = $hides ? [] : ['rate_per_night', 'total_charges'];
+    expect($prices($sheet['fields']))->toBe($expected)
+        ->and($prices($sheet['draftFields']))->toBe($expected)
+        ->and($prices($blank->fields))->toBe($expected)
+        ->and($prices($signed->snapshot['fields']))->toBe($expected)
+        ->and(array_column($blank->fields, 'field'))->toContain('booking_number', 'room');
+})->with(['hidden' => true, 'shown' => false]);
+
+test('a draft follows the booking to its new source, and a signed card keeps its prices', function () {
+    $setup = cardSetup();
+    $setup['property']->registrationCardFields()->where('field', 'total_charges')->update(['visibility' => 'required']);
+    $hiding = BookingSource::factory()->for($setup['property'])->create(['hides_card_prices' => true]);
+    $draft = app(PrepareRegistrationCard::class)($setup['unitGuest']);
+    $builder = app(RegistrationCardDocumentBuilder::class);
+
+    $setup['unit']->reservation->forceFill(['booking_source_id' => $hiding->id])->save();
+    expect(array_column($builder->forBlank($setup['property'], $draft, Locale::English)->fields, 'field'))->not->toContain('total_charges');
+
+    $hiding->update(['hides_card_prices' => false]);
+    $this->actingAs($setup['owner']);
+    $signed = signedCard($setup);
+    $hiding->update(['hides_card_prices' => true]);
+    expect(array_column($builder->forSigned($signed)->fields, 'field'))->toContain('total_charges');
 });

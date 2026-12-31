@@ -31,6 +31,7 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
  * @property string $ota_commission_percent
  * @property int|null $ota_channel_id
  * @property bool $uses_channel_logo
+ * @property bool $hides_card_prices
  * @property bool $is_system
  * @property bool $is_active
  * @property int $sort_order
@@ -42,7 +43,7 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
  * @property CarbonImmutable|null $deleted_at
  */
 #[Fillable([
-    'name', 'type', 'ota_commission_percent', 'ota_channel_id', 'uses_channel_logo', 'is_active', 'sort_order', 'badge_icon', 'badge_letters', 'badge_color',
+    'name', 'type', 'ota_commission_percent', 'ota_channel_id', 'uses_channel_logo', 'hides_card_prices', 'is_active', 'sort_order', 'badge_icon', 'badge_letters', 'badge_color',
 ])]
 class BookingSource extends Model implements HasMedia
 {
@@ -63,6 +64,7 @@ class BookingSource extends Model implements HasMedia
             'type' => BookingSourceType::class,
             'ota_commission_percent' => 'decimal:2',
             'uses_channel_logo' => 'boolean',
+            'hides_card_prices' => 'boolean',
             'is_system' => 'boolean',
             'is_active' => 'boolean',
             'sort_order' => 'integer',

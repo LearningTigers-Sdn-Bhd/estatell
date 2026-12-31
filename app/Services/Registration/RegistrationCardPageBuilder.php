@@ -22,6 +22,7 @@ class RegistrationCardPageBuilder
         private RegistrationCardLabels $labels,
         private RegistrationCardRequirement $requirement,
         private RegistrationCardSnapshot $snapshot,
+        private RegistrationCardVisibleFields $visibleFields,
     ) {}
 
     /**
@@ -49,7 +50,7 @@ class RegistrationCardPageBuilder
             $guest,
             $unit,
             $unitGuest->id,
-            $property->registrationCardFields()->ordered()->get(),
+            $this->visibleFields->for($property, $card),
             $resolved,
             $this->termsRenderer->render($resolved->terms->body, $this->termsRenderer->valuesFor($property)),
             $stay,

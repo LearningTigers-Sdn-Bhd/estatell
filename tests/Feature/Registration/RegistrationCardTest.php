@@ -8,6 +8,7 @@ use App\Enums\FieldVisibility;
 use App\Enums\PropertyType;
 use App\Enums\RegistrationCardField;
 use App\Enums\RegistrationCardHeader;
+use App\Models\BookingSource;
 use App\Models\Property;
 use App\Models\PropertySetting;
 use App\Models\Tax;
@@ -336,4 +337,47 @@ test('an unknown header is refused', function () {
     $this->actingAs($owner)
         ->put(route('settings.registration-card.fields.update', $property->code), registrationCardPayload($property, header: 'huge'))
         ->assertSessionHasErrors('header');
+});
+
+test('saving picks the booking sources that hide prices and logs the difference', function () {
+    [$owner, $property] = registrationCardProperty();
+    $picked = BookingSource::factory()->for($property)->create();
+    $cleared = BookingSource::factory()->for($property)->create(['hides_card_prices' => true]);
+    $url = route('settings.registration-card.fields.update', $property->code);
+
+    $this->actingAs($owner)
+        ->put($url, [...registrationCardPayload($property), 'price_hidden_source_ids' => [$picked->id]])
+        ->assertSessionHasNoErrors();
+
+    expect($picked->refresh()->hides_card_prices)->toBeTrue()
+        ->and($cleared->refresh()->hides_card_prices)->toBeFalse()
+        ->and(Activity::query()->where('event', 'registration_card_fields.updated')->sole()->properties['price_hidden_source_ids'])
+        ->toEqual(['before' => [$cleared->id], 'after' => [$picked->id]]);
+
+    $this->putJson($url, [...registrationCardPayload($property), 'price_hidden_source_ids' => []])->assertSessionHasNoErrors();
+
+    expect($picked->refresh()->hides_card_prices)->toBeFalse();
+});
+
+test('a save without the booking sources leaves them as they are', function () {
+    [$owner, $property] = registrationCardProperty();
+    $source = BookingSource::factory()->for($property)->create(['hides_card_prices' => true]);
+
+    $this->actingAs($owner)
+        ->put(route('settings.registration-card.fields.update', $property->code), registrationCardPayload($property))
+        ->assertSessionHasNoErrors();
+
+    expect($source->refresh()->hides_card_prices)->toBeTrue()
+        ->and(Activity::query()->where('event', 'registration_card_fields.updated')->count())->toBe(0);
+});
+
+test('a booking source of another property is refused', function () {
+    [$owner, $property] = registrationCardProperty();
+    $other = BookingSource::factory()->create();
+
+    $this->actingAs($owner)
+        ->put(route('settings.registration-card.fields.update', $property->code), [...registrationCardPayload($property), 'price_hidden_source_ids' => [$other->id]])
+        ->assertSessionHasErrors('price_hidden_source_ids.0');
+
+    expect($other->refresh()->hides_card_prices)->toBeFalse();
 });
