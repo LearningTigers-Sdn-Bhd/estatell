@@ -1650,8 +1650,6 @@ export default function ReservationCreate({
                                         >
                                             <FieldLabel htmlFor="booking-external_reference">
                                                 External reference
-                                                {sourceType === 'ota' &&
-                                                    ' (required)'}
                                             </FieldLabel>
                                             <Input
                                                 id="booking-external_reference"
@@ -1669,6 +1667,12 @@ export default function ReservationCreate({
                                                     !!errors.external_reference
                                                 }
                                             />
+                                            {sourceType === 'ota' && (
+                                                <FieldDescription>
+                                                    Add the OTA booking number
+                                                    if you have it.
+                                                </FieldDescription>
+                                            )}
                                             <FieldError>
                                                 {errors.external_reference}
                                             </FieldError>

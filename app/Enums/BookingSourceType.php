@@ -73,11 +73,6 @@ enum BookingSourceType: string
         return $this === self::Ota;
     }
 
-    public function requiresExternalReference(): bool
-    {
-        return $this === self::Ota;
-    }
-
     public function requiresCompany(): bool
     {
         return $this === self::Company;
