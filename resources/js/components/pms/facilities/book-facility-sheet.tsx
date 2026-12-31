@@ -596,10 +596,10 @@ function BookFacilityForm({
 
                 <div
                     className={cn(
-                        'grid gap-4',
+                        'grid gap-x-3 gap-y-4 sm:gap-x-4',
                         // The session label carries its places left, so it gets the wider column on a phone.
                         hasSessions
-                            ? 'grid-cols-[8.5rem_minmax(0,1fr)] sm:grid-cols-2'
+                            ? 'grid-cols-[8rem_minmax(0,1fr)] sm:grid-cols-2'
                             : 'grid-cols-2 sm:grid-cols-3',
                     )}
                 >

@@ -18,10 +18,10 @@ export function BookingForCard({
                 <owner.icon className="size-4" />
             </span>
             <div className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-baseline sm:gap-2">
-                <span className="truncate text-sm font-medium">
+                <span className="text-sm font-medium wrap-break-word sm:truncate">
                     {owner.name}
                 </span>
-                <span className="truncate text-sm text-muted-foreground">
+                <span className="text-sm wrap-break-word text-muted-foreground sm:truncate">
                     {owner.detail}
                 </span>
             </div>
