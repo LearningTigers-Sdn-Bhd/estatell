@@ -51,6 +51,10 @@ Package prices depend on the arrival date. A Friday arrival should cost one pric
 - `PackagePricing` splits the total across nights so each night covers its inclusions (see [Package nights and inclusions](../08-rates/03-pricing-strategies.md#package-nights-and-inclusions)). A Fixed child price is an amount for the stay.
 - A stay price below its inclusions is refused at quote: "The package price is less than its inclusions."
 
+## Price parts
+
+A price can be split into parts with their own tax. See [Price parts](06-price-parts.md).
+
 ## Pax tiers
 
 Price sheets often price a package by the size of the group ("2 pax", "3–5 pax", "6–8 pax") and give each tier its own child prices (Tanini TK sheet, 2027–2028).

@@ -88,6 +88,10 @@ The Book flow of the Activity Calendar and the Timeline asks which tours the pay
 - The walk-in answer also has `companies`, the Active companies that can pay (empty without `company.view`).
 - Both pages send `tourFacilityIds` (`TourOptions::facilityIds()`): the active facilities with a day tour, whoever may book it. It is empty without `facilities.book`.
 
+## Price parts
+
+A tour can have [price parts](06-price-parts.md), such as park fees, each with its own tax.
+
 ## Posting and lists
 
 A tour is a facility booking, so posting, Post now, the night audit, cancelling and the run sheet are those of [facility bookings](../33-facilities/04-facility-bookings.md). It is charged once: `FacilityBookingCharge` uses quantity 1 and the description "{tour} · {from}–{to} · 2 adults, 1 child", on the facility's transaction code, with its taxes. The booking rows show the tour name with "Tour · {facility}", the tour's price, and no Edit (cancel and book again).

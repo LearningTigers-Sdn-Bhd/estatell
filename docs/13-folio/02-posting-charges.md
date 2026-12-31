@@ -170,6 +170,8 @@ Example, RM300 with Breakfast RM50 for 2 guests and a 10% booking discount: Room
 
 The room line has `source_type` and `source_id` set to the unit night. Discount lines are Adjustment lines with a negative amount. The stay discount uses the property's system discount code, and the booking discount uses its own code. Each charge is routed on its own code, so an inclusion can land on another folio than the room.
 
+A package with [price parts](../09-packages/06-price-parts.md#posting) posts one more charge for each part of the night. `CorrectNightCharges` reverses and reposts a charged night for Change price and Update price parts.
+
 ### `PostRoomCharges`
 
 `(?User $actor, ReservationUnit $unit, CarbonImmutable $date): PostingResult`. A null actor is the night audit. `PostFolioCharge` takes a nullable actor for the same reason (`folio_lines.user_id` is nullable).

@@ -103,6 +103,8 @@ The **Charge to** select lists the Open folios of the owner.
 - **Change after posting:** "posted" means a line with the key `facility:{id}` exists (no column on the booking). Date, time, quantity, price and Charge to are locked: `UpdateFacilityBooking` refuses `facility_booking_posted`, and Edit leaves the row menu. Notes and the children count can still change. Cancel reverses the line and its tax children through `ReverseLine` (key `reverse:{line_id}`, as every reversal), then staff book again. A cancel with no actor (a guest cancelling online, the audit's no-show) writes the reversal as the system.
 - **Cancel on a closed folio:** cancelling one booking is refused (`folio_not_open`); reopen the folio first. Cancelling an event or a reservation's last unit still cancels its bookings, and a charge on a closed folio stays for staff to correct, so those changes are never blocked.
 
+A tour with [price parts](../09-packages/06-price-parts.md#posting) posts one more charge for each part, and **Update price parts** posts it again under `facility:{id}:fix:{n}`.
+
 ## In package
 
 A booking with `tour_rate_plan_id` is a [tour](../09-packages/05-day-packages.md): a day package booked with **Book tour**, its places for every guest, `unit_amount` its price for the party, charged once (`FacilityBookingCharge` quantity 1), never edited (cancel and book again).
