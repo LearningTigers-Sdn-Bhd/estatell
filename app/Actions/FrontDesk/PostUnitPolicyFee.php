@@ -11,10 +11,10 @@ use App\Models\FolioLine;
 use App\Models\ReservationUnit;
 use App\Models\RoomRevenuePolicy;
 use App\Models\User;
-use App\Services\Catalogues\TaxCalculator;
 use App\Services\Folio\FolioRouter;
-use App\Services\Reservations\UnitNationality;
+use App\Services\Folio\PolicyFeeQuotes;
 use Brick\Money\Money;
+use Illuminate\Support\Facades\DB;
 
 class PostUnitPolicyFee
 {
@@ -22,8 +22,7 @@ class PostUnitPolicyFee
         private FolioRouter $folioRouter,
         private CreateFolio $createFolio,
         private PostFolioCharge $postFolioCharge,
-        private TaxCalculator $taxCalculator,
-        private UnitNationality $unitNationality,
+        private PolicyFeeQuotes $policyFeeQuotes,
     ) {}
 
     /**
@@ -34,6 +33,7 @@ class PostUnitPolicyFee
      * own (`CreateFolio`). The key is `{$keyPrefix}:{unit id}:{n}`, where n counts the fees of that kind the unit
      * already has, so a unit cancelled again after a reinstate is charged again. A fee for one night passes its own
      * `$idempotencyKey` and `$serviceDate` (`ChargeNoShowNights`). A zero fee posts nothing.
+     * A package that splits its fees posts one more charge for each price part, keyed `{key}:part:{booked part id}`.
      * See docs/18-front-desk/01-check-in-and-check-out.md and docs/13-folio/02-posting-charges.md.
      */
     public function __invoke(?User $actor, ReservationUnit $unit, RoomRevenuePolicy $policy, Money $fee, string $description, string $keyPrefix, string $postingDate, ?string $idempotencyKey = null, ?string $serviceDate = null): PostingResult
@@ -51,15 +51,21 @@ class PostUnitPolicyFee
             return PostingResult::refused(PostingResult::REFUSAL_FOLIO_NOT_OPEN);
         }
 
-        $tax = $this->taxCalculator->calculate($property, $code, $fee, '1', $this->unitNationality->for($unit));
+        $quote = $this->policyFeeQuotes->for($unit, $code, $fee);
 
-        if (! $tax->isCalculated()) {
-            return PostingResult::refused((string) $tax->refusalReason);
+        if (! $quote->isCalculated()) {
+            return PostingResult::refused((string) $quote->refusalReason);
         }
 
         $folio ??= ($this->createFolio)($unit->reservation, $unit);
-        $key = $idempotencyKey ?? $keyPrefix.':'.$unit->id.':'.(FolioLine::query()->where('idempotency_key', 'like', $keyPrefix.':'.$unit->id.':%')->whereNull('parent_line_id')->count() + 1);
+        $key = $idempotencyKey ?? $keyPrefix.':'.$unit->id.':'.(FolioLine::query()->where('idempotency_key', 'like', $keyPrefix.':'.$unit->id.':%')->whereNull('parent_line_id')->distinct()->count(DB::raw("split_part(idempotency_key, ':part:', 1)")) + 1);
 
-        return PostingResult::posted(($this->postFolioCharge)($actor, $folio, $code, $description, 1, $fee, $tax, $key, $postingDate, $unit, serviceDate: $serviceDate));
+        $lines = $quote->own === null || $quote->ownTax === null ? [] : ($this->postFolioCharge)($actor, $folio, $code, $description, 1, $quote->own, $quote->ownTax, $key, $postingDate, $unit, serviceDate: $serviceDate);
+
+        foreach ($quote->parts as ['part' => $part, 'amount' => $amount, 'tax' => $tax]) {
+            $lines = [...$lines, ...($this->postFolioCharge)($actor, $folio, $part->chargeItem->transactionCode, $description.' · '.$part->name, 1, $amount, $tax, $key.':part:'.$part->id, $postingDate, $unit, serviceDate: $serviceDate)];
+        }
+
+        return PostingResult::posted($lines);
     }
 }

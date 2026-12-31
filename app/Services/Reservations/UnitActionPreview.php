@@ -51,6 +51,7 @@ use App\Services\Catalogues\TaxCalculator;
 use App\Services\CityLedger\CreditCheck;
 use App\Services\ExtraBeds\ExtraBedParty;
 use App\Services\Facilities\ReservationFacilityBookings;
+use App\Services\Folio\PolicyFeeQuotes;
 use App\Services\FrontDesk\ArrivedEarlier;
 use App\Services\FrontDesk\AuditPendingNotice;
 use App\Services\FrontDesk\CheckInCollection;
@@ -103,7 +104,7 @@ class UnitActionPreview
         private CountryOptions $countryOptions,
         private FreeUnits $freeUnits,
         private DayUseAvailability $dayUseAvailability,
-        private TaxCalculator $taxCalculator,
+        private PolicyFeeQuotes $policyFeeQuotes,
         private EarlyCheckOutRule $earlyCheckOutRule,
         private UndoCheckInRule $undoCheckInRule,
         private UndoCheckOutRule $undoCheckOutRule,
@@ -561,7 +562,7 @@ class UnitActionPreview
 
         $newDeparture = $this->earlyCheckOutRule->newDeparture($property, $businessDate, $leftYesterday);
         $charge = $this->policyChargeCalculator->calculate($policy, $unit, $newDeparture);
-        $tax = $this->taxCalculator->calculate($property, $code, $charge->amount, '1', $this->unitNationality->for($unit));
+        $tax = $this->policyFeeQuotes->for($unit, $code, $charge->amount);
 
         if (! $tax->isCalculated()) {
             return UnitCheckOutPreviewData::refused($this->refusals->message((string) $tax->refusalReason));
@@ -718,7 +719,7 @@ class UnitActionPreview
             }
 
             $charge = $this->policyChargeCalculator->calculate($policy, $unit);
-            $tax = $charge->isFree() ? null : $this->taxCalculator->calculate($property, $code, $charge->amount, '1', $this->unitNationality->for($unit));
+            $tax = $charge->isFree() ? null : $this->policyFeeQuotes->for($unit, $code, $charge->amount);
 
             if ($tax !== null && ! $tax->isCalculated()) {
                 $row['note'] = $tax->refusalReason === TaxCalculator::REFUSAL_NATIONALITY_REQUIRED
@@ -839,7 +840,7 @@ class UnitActionPreview
     {
         $property = $unit->property()->firstOrFail();
         $code = $property->transactionCodes()->where('system_key', SystemTransactionCode::CancellationRevenue->value)->where('active', true)->first();
-        $tax = $code === null || $charge->isFree() ? null : $this->taxCalculator->calculate($property, $code, $charge->amount, '1', $this->unitNationality->for($unit));
+        $tax = $code === null || $charge->isFree() ? null : $this->policyFeeQuotes->for($unit, $code, $charge->amount);
         $fee = $tax !== null && $tax->isCalculated() ? BigDecimal::of((string) $tax->grossAmount->getAmount()) : BigDecimal::of((string) $charge->amount->getAmount());
 
         return [

@@ -8,10 +8,9 @@ use App\Models\Reservation;
 use App\Models\ReservationUnit;
 use App\Services\Catalogues\CancellationPolicy;
 use App\Services\Catalogues\PolicyChargeCalculator;
-use App\Services\Catalogues\TaxCalculator;
+use App\Services\Folio\PolicyFeeQuotes;
 use App\Services\NightAudit\CurrentBusinessDate;
 use App\Services\Payments\CancelledUnitRefund;
-use App\Services\Reservations\UnitNationality;
 use Brick\Math\BigDecimal;
 
 /**
@@ -26,8 +25,7 @@ class OnlineCancellationQuotes
         private CurrentBusinessDate $currentBusinessDate,
         private CancellationPolicy $cancellationPolicy,
         private PolicyChargeCalculator $policyChargeCalculator,
-        private TaxCalculator $taxCalculator,
-        private UnitNationality $unitNationality,
+        private PolicyFeeQuotes $policyFeeQuotes,
         private CancelledUnitRefund $cancelledUnitRefund,
     ) {}
 
@@ -66,7 +64,7 @@ class OnlineCancellationQuotes
             }
 
             $charge = $this->policyChargeCalculator->calculate($policy, $unit);
-            $tax = $this->taxCalculator->calculate($property, $code, $charge->amount, '1', $this->unitNationality->for($unit));
+            $tax = $this->policyFeeQuotes->for($unit, $code, $charge->amount);
 
             if (! $tax->isCalculated()) {
                 return OnlineCancellationQuote::closed(OnlineCancellationQuote::REFUSAL_CONTACT_PROPERTY);
