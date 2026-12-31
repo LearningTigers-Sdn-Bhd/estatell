@@ -3,6 +3,7 @@
 namespace App\Services\Folio;
 
 use App\Enums\TransactionKind;
+use Brick\Math\BigDecimal;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
 
@@ -63,6 +64,22 @@ final readonly class DocumentRow
     public function withoutQuantitySuffix(): self
     {
         return $this->quantity > 1 ? $this->withDescription(Str::chopEnd($this->description, ' ×'.$this->quantity)) : $this;
+    }
+
+    /** This row with another part of the same price in it. The hotel's own part keeps its description. */
+    public function withPart(self $part): self
+    {
+        return new self(...[
+            ...get_object_vars($this),
+            'description' => $this->source?->isPricePart() ? $this->description.', '.$part->description : $this->description,
+            'unitAmount' => (string) BigDecimal::of($this->unitAmount)->plus($part->unitAmount)->toScale(2),
+            'amount' => (string) BigDecimal::of($this->amount)->plus($part->amount)->toScale(2),
+        ]);
+    }
+
+    public function withParent(string $parentKey): self
+    {
+        return new self(...[...get_object_vars($this), 'source' => $this->source === null ? null : new DocumentRowSource(...[...get_object_vars($this->source), 'parentKey' => $parentKey])]);
     }
 
     public function withTax(DocumentRowTax $tax): self

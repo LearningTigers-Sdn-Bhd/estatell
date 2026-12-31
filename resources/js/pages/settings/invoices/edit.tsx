@@ -20,7 +20,8 @@ type SwitchKey =
     | 'nightlyBreakdown'
     | 'taxBreakdown'
     | 'showAmountInWords'
-    | 'showSignatureLines';
+    | 'showSignatureLines'
+    | 'combinePriceParts';
 
 const lineSwitches: DocumentSwitchOption<SwitchKey>[] = [
     {
@@ -45,6 +46,12 @@ const lineSwitches: DocumentSwitchOption<SwitchKey>[] = [
         label: 'Amount in words',
         description: 'Prints the total in English words.',
     },
+    {
+        key: 'combinePriceParts',
+        label: 'Combine package parts',
+        description:
+            'Prints the parts of a package price that have the same taxes on one line, on the booking summary too. Off: one line for each part.',
+    },
 ];
 
 const sectionSwitches: DocumentSwitchOption<SwitchKey>[] = [
@@ -63,6 +70,7 @@ const request = (value: Settings) => ({
         tax_breakdown: value.taxBreakdown,
         show_amount_in_words: value.showAmountInWords,
         show_signature_lines: value.showSignatureLines,
+        combine_price_parts: value.combinePriceParts,
     },
 });
 

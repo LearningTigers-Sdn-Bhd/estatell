@@ -15,7 +15,7 @@ function invoiceSwitches(array $overrides = []): array
 {
     return [
         'show_unit_on_lines' => true, 'nightly_breakdown' => false, 'tax_breakdown' => true,
-        'show_amount_in_words' => false, 'show_signature_lines' => false,
+        'show_amount_in_words' => false, 'show_signature_lines' => false, 'combine_price_parts' => false,
         ...$overrides,
     ];
 }

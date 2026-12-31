@@ -5725,6 +5725,7 @@ nightlyBreakdown: boolean,
 taxBreakdown: boolean,
 showAmountInWords: boolean,
 showSignatureLines: boolean,
+combinePriceParts: boolean,
 bankDetails: string | null,
 taxIds: number[],
 };

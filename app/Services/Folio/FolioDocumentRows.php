@@ -18,6 +18,7 @@ use App\Services\Reservations\ReservationRoomBox;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 
 /**
  * Turns posted folio lines into the grouper's `DocumentRow`s, one way for every customer document: the unit through
@@ -108,6 +109,7 @@ class FolioDocumentRows
             };
         };
 
+        $chargeKeys = $this->chargeKeys($lines);
         $entries = [];
 
         foreach ($lines as $line) {
@@ -138,6 +140,7 @@ class FolioDocumentRows
                         $line->parent_line_id === null ? null : 'line:'.$line->parent_line_id,
                         $line->transaction_code_id,
                         nightId: $line->source_type === $nightMorph ? $line->source_id : null,
+                        chargeKey: $chargeKeys[$line->id] ?? null,
                     ),
                     rounding: FolioRounding::isRounding($line),
                 ),
@@ -147,6 +150,26 @@ class FolioDocumentRows
         usort($entries, fn (array $a, array $b): int => $a['sort'] <=> $b['sort']);
 
         return array_map(fn (array $entry): DocumentRow => $entry['row'], $entries);
+    }
+
+    /**
+     * The key each charge was first posted with: a transferred line has a key of its own, `transfer:{group}:{line id}`,
+     * which names the line it copies.
+     *
+     * @param  Collection<int, FolioLine>  $lines
+     * @return array<int, string> By line id
+     */
+    private function chargeKeys(Collection $lines): array
+    {
+        $keys = $lines->where('kind', TransactionKind::Charge)->whereNull('parent_line_id')->pluck('idempotency_key', 'id')->filter()->map(strval(...));
+        $copied = fn (string $key): ?int => str_starts_with($key, 'transfer:') ? (int) Str::afterLast($key, ':') : null;
+
+        while (($originals = $keys->map($copied)->filter())->isNotEmpty()) {
+            $found = FolioLine::query()->whereIn('id', $originals->unique())->pluck('idempotency_key', 'id');
+            $keys = $keys->map(fn (string $key, int $id): string => $originals->has($id) ? (string) ($found[$originals[$id]] ?? '') : $key);
+        }
+
+        return $keys->filter(filled(...))->all();
     }
 
     /**

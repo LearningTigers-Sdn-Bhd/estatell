@@ -62,6 +62,7 @@ use Brick\Math\BigDecimal;
 use Closure;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 use Laravel\Pennant\Feature;
 
 /**
@@ -647,7 +648,7 @@ class FolioStatement
                 default => [],
             };
             $correctsNight = $level === 0 && $live && $line->kind === TransactionKind::Charge && $line->source_type === $nightMorph
-                && ! str_contains((string) $line->idempotency_key, ':incl:') && in_array($unitId, $priceUnitIds, true);
+                && ! Str::contains((string) $line->idempotency_key, [':incl:', ':part:']) && in_array($unitId, $priceUnitIds, true);
 
             if ($correctsNight) {
                 $actions = [...$actions, 'correct_price'];
