@@ -5,6 +5,7 @@ namespace App\Services\Payments;
 use App\Models\FolioLine;
 use App\Models\Payment;
 use App\Models\Reservation;
+use App\Services\Packages\TripReceipt;
 use Brick\Math\BigDecimal;
 use InvalidArgumentException;
 
@@ -15,6 +16,8 @@ use InvalidArgumentException;
  */
 class PaymentReceipt
 {
+    public function __construct(private TripReceipt $tripReceipt) {}
+
     /**
      * The payments of a reservation that have a receipt (every payment that is not a refund or an Old system payment), in id order, for the
      * reservation page's Print receipts. See docs/12-reservations/06-reservation-page.md#header.
@@ -35,6 +38,9 @@ class PaymentReceipt
     }
 
     /**
+     * The receipt of a payment. A share of a whole trip payment gives the one receipt of that payment, from the trip lodge,
+     * whichever share is asked for: who paid, when and how come from the trip lodge's own share, or the first one when it has none.
+     *
      * @throws InvalidArgumentException for a refund, which has no receipt
      */
     public function forPayment(Payment $payment): ReceiptDocument
@@ -43,31 +49,56 @@ class PaymentReceipt
             throw new InvalidArgumentException('A refund has no receipt.');
         }
 
-        $payment->loadMissing(['folio.property.settings', 'folio.reservation.booker', 'folio.event:id,number', 'folio.payerGuest', 'folio.payerCompany', 'paymentMethod', 'receiver', 'folioLine', 'surchargeLine.children']);
-        $folio = $payment->folio;
-        $property = $folio->property;
+        $trip = $payment->trip;
+        $payments = $trip === null ? $payment->newCollection([$payment]) : $this->tripReceipt->shares($payment);
+        $payments->loadMissing(['folio.property.settings', 'folio.reservation.booker', 'folio.event:id,number', 'folio.payerGuest', 'folio.payerCompany', 'paymentMethod', 'receiver', 'folioLine', 'surchargeLine.children']);
+        $main = $payments->first(fn (Payment $share): bool => $share->folio->reservation_id === $trip?->lead_reservation_id) ?? $payments->firstOrFail();
+        $folio = $main->folio;
+        $property = $trip->property ?? $folio->property;
         $timeZone = $property->settings->time_zone ?? config('app.timezone');
-        [$surcharge, $surchargeTax] = $this->surcharge($payment->surchargeLine);
-        $paid = BigDecimal::of($payment->amount)->minus($surcharge ?? '0')->minus($surchargeTax ?? '0');
+        $paid = $total = BigDecimal::zero();
+        $surcharge = $surchargeTax = null;
+        $shares = [];
+
+        foreach ($payments as $share) {
+            [$fee, $feeTax] = $this->surcharge($share->surchargeLine);
+            $amount = BigDecimal::of($share->amount)->minus($fee ?? '0')->minus($feeTax ?? '0');
+            $paid = $paid->plus($amount);
+            $total = $total->plus($share->amount);
+            $surcharge = $fee === null ? $surcharge : BigDecimal::of($surcharge ?? '0')->plus($fee);
+            $surchargeTax = $feeTax === null ? $surchargeTax : BigDecimal::of($surchargeTax ?? '0')->plus($feeTax);
+
+            if ($trip !== null && $share->folio->reservation !== null) {
+                $shares[] = new ReceiptShare(
+                    propertyName: $share->folio->property->name,
+                    reservationReference: $share->folio->reservation->reference,
+                    stay: $this->tripReceipt->stayText($share->folio->reservation),
+                    amount: (string) $amount->toScale(2),
+                );
+            }
+        }
 
         return new ReceiptDocument(
-            receiptNumber: $payment->receipt_number,
-            postingDate: $payment->folioLine->posting_date->format('j M Y'),
-            receivedAt: $payment->received_at->setTimezone($timeZone)->format('j M Y, H:i'),
+            issuer: $property,
+            receiptNumber: (string) $main->receipt_number,
+            postingDate: $main->folioLine->posting_date->format('j M Y'),
+            receivedAt: $main->received_at->setTimezone($timeZone)->format('j M Y, H:i'),
             payerName: $folio->payerGuest->full_name ?? $folio->payerCompany->name ?? $folio->reservation->booker->full_name ?? '',
             reservationReference: $folio->reservation->reference ?? $folio->event->number ?? '',
             folioNumber: $folio->number,
-            method: $payment->paymentMethod->name,
-            reference: $payment->reference,
-            purpose: $payment->purpose->label(),
+            method: $main->paymentMethod->name,
+            reference: $main->reference,
+            purpose: $main->purpose->label(),
             currency: $property->settings?->currency->getCurrencyCode() ?? '',
             amountPaid: (string) $paid->toScale(2),
-            surcharge: $surcharge,
-            surchargeTax: $surchargeTax,
-            total: (string) $payment->amount,
-            receivedBy: $payment->receiver->name ?? __('Booking Engine'),
-            receivedOn: $payment->received_on->isSameDay($payment->folioLine->posting_date) ? null : $payment->received_on->format('j M Y'),
-            notes: $payment->notes,
+            surcharge: $surcharge === null ? null : (string) $surcharge->toScale(2),
+            surchargeTax: $surchargeTax === null ? null : (string) $surchargeTax->toScale(2),
+            total: (string) $total->toScale(2),
+            receivedBy: $main->receiver->name ?? __('Booking Engine'),
+            receivedOn: $main->received_on->isSameDay($main->folioLine->posting_date) ? null : $main->received_on->format('j M Y'),
+            notes: $main->notes,
+            trip: $trip === null ? null : $this->tripReceipt->tripText($trip),
+            shares: $shares,
         );
     }
 

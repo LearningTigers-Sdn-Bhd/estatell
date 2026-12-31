@@ -79,7 +79,7 @@ class FolioPaymentRows
             }
 
             $paid = $paid->minus($line->amount);
-            $rows[] = new DocumentPayment($date, $payment?->receipt_number, $payment?->refund_of_id === null ? $method : __('Refund').' · '.$method, $line->amount);
+            $rows[] = new DocumentPayment($date, $payment?->receipt_number, $payment?->refund_of_id === null ? $method : __('Refund').' · '.$method, $line->amount, isTripShare: $payment?->trip_id !== null);
         }
 
         return [$rows, (string) $paid->toScale(2), (string) $billed->toScale(2)];

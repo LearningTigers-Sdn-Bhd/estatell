@@ -1,6 +1,7 @@
-import { useForm, useHttp } from '@inertiajs/react';
-import { TriangleAlert } from 'lucide-react';
+import { useForm } from '@inertiajs/react';
+import { BedDouble, Route, TriangleAlert } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { ChoiceCards } from '@/components/pms/choice-cards';
 import { DatePicker } from '@/components/pms/date-picker';
 import { EnumSelect } from '@/components/pms/enum-select';
 import { FormOverlay } from '@/components/pms/form-overlay';
@@ -12,21 +13,22 @@ import {
     useFormOptions,
 } from '@/components/pms/use-form-options';
 import { useFreshOnOpen } from '@/components/pms/use-fresh-on-open';
-import { DateText } from '@/components/pms/date-text';
-import {
-    Field,
-    FieldDescription,
-    FieldError,
-    FieldLabel,
-} from '@/components/ui/field';
+import { isQuoted, usePaymentQuote } from '@/components/pms/use-payment-quote';
+import { PaymentQuoteSummary } from '@/components/pms/payment-quote-summary';
+import { ReceivedOnField } from '@/components/pms/received-on-field';
+import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import {
+    quote as tripQuote,
+    store as storeOnTrip,
+} from '@/routes/reservations/trip/payments';
 import { store as storeOnUnit } from '@/routes/reservations/units/payments';
 import { folioRoutes } from '@/components/pms/folio/folio-owner';
 import type { FolioOwner } from '@/components/pms/folio/folio-owner';
 
-/** The fields of a folio the Dialog reads, so a page that has only these (the group check-out) can open it. */
+/** The fields of a folio the Sheet reads, so a page that has only these (the group check-out) can open it. */
 type Folio = Pick<
     App.Data.Folio.FolioData,
     | 'key'
@@ -36,32 +38,14 @@ type Folio = Pick<
     | 'paymentPurposes'
     | 'defaultPaymentPurpose'
 > &
-    Partial<Pick<App.Data.Folio.FolioData, 'paymentCreditWarning'>>;
+    Partial<
+        Pick<
+            App.Data.Folio.FolioData,
+            'paymentCreditWarning' | 'tripPaymentStart'
+        >
+    >;
 type Options = App.Data.Payments.PaymentFormOptionsData;
-type Quote = App.Data.Payments.PaymentQuoteData;
-
-function QuoteLine({
-    label,
-    amount,
-    currency,
-    strong = false,
-}: {
-    label: string;
-    amount: string;
-    currency: App.Data.Property.CurrencyData | null;
-    strong?: boolean;
-}) {
-    return (
-        <div className="flex justify-between gap-4">
-            <dt className={strong ? 'font-medium' : 'text-muted-foreground'}>
-                {label}
-            </dt>
-            <dd className={strong ? 'font-medium' : undefined}>
-                <MoneyText amount={amount} currency={currency} />
-            </dd>
-        </div>
-    );
-}
+type Scope = App.Enums.TripPaymentScope;
 
 /** Cents of a typed amount, for the display comparison only. The server checks the amount. */
 function cents(amount: string): number {
@@ -129,8 +113,20 @@ type Props = {
     owner: FolioOwner;
     folio: Folio;
     options?: Options;
+    /** What pays every stay of the trip in full, for a folio that asks what the payment pays for. */
+    tripAmountToPay?: string | null;
     currency: App.Data.Property.CurrencyData | null;
 };
+
+/** The other lodges cannot take Old system or OTA collected money, so a trip payment leaves those methods out. */
+function methodsFor(
+    methods: Options['methods'],
+    wholeTrip: boolean,
+): Options['methods'] {
+    return wholeTrip
+        ? methods.filter((one) => !one.isOldSystem && !one.isOtaCollected)
+        : methods;
+}
 
 function RecordPaymentForm({
     open,
@@ -138,19 +134,27 @@ function RecordPaymentForm({
     owner,
     folio,
     options = { methods: [], businessDate: null },
+    tripAmountToPay = null,
     currency,
     loading,
 }: Props & { loading: boolean }) {
     useFormOptions(open, !loading, 'paymentOptions');
 
     const [key] = useState(() => crypto.randomUUID());
+    const [scope, setScope] = useState<Scope>(
+        folio.tripPaymentStart ?? 'this_stay',
+    );
+    const wholeTrip = scope === 'whole_trip';
+    const methods = methodsFor(options.methods, wholeTrip);
+    const startAmount = (of: Scope): string => {
+        const owed = of === 'whole_trip' ? tripAmountToPay : folio.balance;
+
+        return owed !== null && Number(owed) > 0 ? owed : '';
+    };
     const form = useForm({
-        payment_method_id: String(options.methods[0]?.id ?? ''),
+        payment_method_id: String(methods[0]?.id ?? ''),
         purpose: folio.defaultPaymentPurpose ?? '',
-        amount:
-            folio.balance !== null && Number(folio.balance) > 0
-                ? folio.balance
-                : '',
+        amount: startAmount(scope),
         reference: '',
         service_date: options.businessDate ?? '',
         received_on: options.businessDate ?? '',
@@ -158,7 +162,7 @@ function RecordPaymentForm({
     });
     const { data, errors } = form;
 
-    // The options load after the Dialog opens, so the first render has no method or business date to default to.
+    // The options load after the Sheet opens, so the first render has no method or business date to default to.
     useEffect(() => {
         if (loading) {
             return;
@@ -167,8 +171,7 @@ function RecordPaymentForm({
         form.setData((previous) => ({
             ...previous,
             payment_method_id:
-                previous.payment_method_id ||
-                String(options.methods[0]?.id ?? ''),
+                previous.payment_method_id || String(methods[0]?.id ?? ''),
             service_date: previous.service_date || options.businessDate || '',
             received_on: previous.received_on || options.businessDate || '',
         }));
@@ -176,60 +179,56 @@ function RecordPaymentForm({
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [loading]);
 
-    const method = options.methods.find(
+    const method = methods.find(
         (one) => String(one.id) === data.payment_method_id,
     );
     const oldSystem = method?.isOldSystem === true;
     const needsReference = method?.requiresReference === true || oldSystem;
-    const http = useHttp<{ payment_method_id: string; amount: string }, Quote>(
-        'post',
-        folioRoutes(owner).paymentQuote().url,
-        { payment_method_id: '', amount: '' },
-    );
-    const [quote, setQuote] = useState<Quote | null>(null);
+    const quoteUrl = wholeTrip
+        ? tripQuote.url({ reservation: owner.id })
+        : folioRoutes(owner).paymentQuote().url;
+    const { quote, isCurrent } = usePaymentQuote<
+        | App.Data.Payments.PaymentQuoteData
+        | App.Data.Packages.TripPaymentQuoteData
+    >(quoteUrl, data.payment_method_id, data.amount);
 
-    useEffect(() => {
-        if (data.payment_method_id === '' || data.amount === '') {
-            setQuote(null);
+    /** Moves the amount along only while it is still the one the Sheet filled in. */
+    const changeScope = (next: Scope) => {
+        const offered = methodsFor(options.methods, next === 'whole_trip');
 
-            return;
-        }
-
-        let current = true;
-        const timer = window.setTimeout(() => {
-            http.transform(() => ({
-                payment_method_id: data.payment_method_id,
-                amount: data.amount,
-            }));
-            http.submit()
-                .then((answer) => current && setQuote(answer))
-                .catch(() => current && setQuote(null));
-        }, 300);
-
-        return () => {
-            current = false;
-            window.clearTimeout(timer);
-        };
-        // The quote depends only on the method and the amount.
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [data.payment_method_id, data.amount]);
+        setScope(next);
+        form.setData((previous) => ({
+            ...previous,
+            amount:
+                previous.amount === startAmount(scope)
+                    ? startAmount(next)
+                    : previous.amount,
+            payment_method_id: offered.some(
+                (one) => String(one.id) === previous.payment_method_id,
+            )
+                ? previous.payment_method_id
+                : String(offered[0]?.id ?? ''),
+        }));
+    };
 
     const submit = () => {
         form.transform((values) => ({
             ...values,
-            reference: needsReference ? values.reference : '',
+            reference: needsReference || wholeTrip ? values.reference : '',
             service_date: oldSystem ? values.service_date : '',
             // An Old system payment is received on its old system date.
             received_on: oldSystem ? '' : values.received_on,
             idempotency_key: key,
         }));
         form.post(
-            folio.paymentUnitId !== null && owner.kind === 'reservation'
-                ? storeOnUnit.url({
-                      reservation: owner.id,
-                      unit: folio.paymentUnitId,
-                  })
-                : folioRoutes(owner).payment(Number(folio.key)).url,
+            wholeTrip
+                ? storeOnTrip.url({ reservation: owner.id })
+                : folio.paymentUnitId !== null && owner.kind === 'reservation'
+                  ? storeOnUnit.url({
+                        reservation: owner.id,
+                        unit: folio.paymentUnitId,
+                    })
+                  : folioRoutes(owner).payment(Number(folio.key)).url,
             {
                 preserveScroll: true,
                 except: KEEP_OPTIONS,
@@ -238,37 +237,62 @@ function RecordPaymentForm({
         );
     };
 
-    const ready = quote !== null && quote.error === null && quote.total;
+    const ready = isQuoted(quote);
 
     return (
         <FormOverlay
-            variant="dialog"
+            variant="sheet"
+            dirty={
+                data.reference !== '' ||
+                data.notes !== '' ||
+                data.amount !== startAmount(scope)
+            }
+            discardTitle="Discard this payment?"
             open={open}
             onOpenChange={onOpenChange}
             title="Record payment"
-            description={`Money received for ${folio.name}. A method surcharge is added to the total and posted as a charge.`}
+            description={`Money received for ${wholeTrip ? 'the whole trip' : folio.name}. A method surcharge is added to the total and posted as a charge.`}
             errors={errors}
             onSubmit={submit}
             submitLabel={
                 <>
                     Record
                     {ready && (
-                        <MoneyText
-                            amount={quote.total ?? '0.00'}
-                            currency={currency}
-                        />
+                        <MoneyText amount={quote.total} currency={currency} />
                     )}
                 </>
             }
             processing={form.processing}
-            submitDisabled={!ready}
+            submitDisabled={!ready || !isCurrent}
             loading={loading}
         >
+            {folio.tripPaymentStart && (
+                <ChoiceCards
+                    id="payment-pay-for"
+                    legend="Pay for"
+                    value={scope}
+                    onValueChange={(value) => changeScope(value as Scope)}
+                    choices={[
+                        {
+                            value: 'whole_trip',
+                            label: 'Whole trip',
+                            description: 'Shared by what each stay owes.',
+                            icon: Route,
+                        },
+                        {
+                            value: 'this_stay',
+                            label: 'This stay only',
+                            description: `All of it goes to ${folio.name}.`,
+                            icon: BedDouble,
+                        },
+                    ]}
+                />
+            )}
             <Field data-invalid={!!errors.payment_method_id}>
                 <FieldLabel htmlFor="payment-method">Method</FieldLabel>
                 <EnumSelect
                     id="payment-method"
-                    options={options.methods.map((one) => ({
+                    options={methods.map((one) => ({
                         value: String(one.id),
                         label: one.name,
                     }))}
@@ -280,7 +304,7 @@ function RecordPaymentForm({
                 />
                 <FieldError>{errors.payment_method_id}</FieldError>
             </Field>
-            {folio.paymentPurposes.length > 1 && (
+            {!wholeTrip && folio.paymentPurposes.length > 1 && (
                 <Field data-invalid={!!errors.purpose}>
                     <FieldLabel htmlFor="payment-purpose">Purpose</FieldLabel>
                     <EnumSelect
@@ -306,7 +330,8 @@ function RecordPaymentForm({
                 />
                 <FieldError>{errors.amount}</FieldError>
             </Field>
-            {folio.paymentCreditWarning &&
+            {!wholeTrip &&
+                folio.paymentCreditWarning &&
                 data.purpose !== 'security_deposit' && (
                     <CreditWarning
                         warning={folio.paymentCreditWarning}
@@ -316,32 +341,13 @@ function RecordPaymentForm({
                     />
                 )}
             {!oldSystem && (
-                <Field data-invalid={!!errors.received_on}>
-                    <FieldLabel htmlFor="payment-received-on">
-                        Received on
-                    </FieldLabel>
-                    <DatePicker
-                        id="payment-received-on"
-                        variant="dropdown"
-                        value={data.received_on}
-                        onChange={(value) => form.setData('received_on', value)}
-                        max={options.businessDate ?? undefined}
-                        aria-invalid={!!errors.received_on}
-                    />
-                    <FieldDescription>
-                        The day the money came in.
-                        {options.businessDate !== null &&
-                            data.received_on !== '' &&
-                            data.received_on < options.businessDate && (
-                                <>
-                                    {' '}
-                                    Posts on{' '}
-                                    <DateText date={options.businessDate} />.
-                                </>
-                            )}
-                    </FieldDescription>
-                    <FieldError>{errors.received_on}</FieldError>
-                </Field>
+                <ReceivedOnField
+                    id="payment-received-on"
+                    value={data.received_on}
+                    onChange={(value) => form.setData('received_on', value)}
+                    businessDate={options.businessDate}
+                    error={errors.received_on}
+                />
             )}
             {oldSystem && (
                 <Field data-invalid={!!errors.service_date}>
@@ -361,10 +367,11 @@ function RecordPaymentForm({
                     <FieldError>{errors.service_date}</FieldError>
                 </Field>
             )}
-            {needsReference && (
+            {(needsReference || wholeTrip) && (
                 <Field data-invalid={!!errors.reference}>
                     <FieldLabel htmlFor="payment-reference">
                         {oldSystem ? 'Old receipt number' : 'Reference'}
+                        {!needsReference && ' (optional)'}
                     </FieldLabel>
                     <Input
                         id="payment-reference"
@@ -403,28 +410,11 @@ function RecordPaymentForm({
             )}
             {quote?.error && <FormError errors={{ form: quote.error }} />}
             {ready && (
-                <dl className="flex flex-col gap-1 rounded-lg bg-muted px-3 py-2 text-sm">
-                    {Number(quote.surcharge) > 0 && (
-                        <>
-                            <QuoteLine
-                                label="Surcharge"
-                                amount={quote.surcharge ?? '0.00'}
-                                currency={currency}
-                            />
-                            <QuoteLine
-                                label="Tax on surcharge"
-                                amount={quote.surchargeTax ?? '0.00'}
-                                currency={currency}
-                            />
-                        </>
-                    )}
-                    <QuoteLine
-                        label="Total to collect"
-                        amount={quote.total ?? '0.00'}
-                        currency={currency}
-                        strong
-                    />
-                </dl>
+                <PaymentQuoteSummary
+                    quote={quote}
+                    trip={'shares' in quote ? quote : undefined}
+                    currency={currency}
+                />
             )}
         </FormOverlay>
     );
@@ -432,9 +422,11 @@ function RecordPaymentForm({
 
 /**
  * Records a payment on an Open folio, or on a "not started" entry, which creates the unit's folio. The quote shows
- * the method's surcharge, its tax and the total to collect before the user confirms. A refusal shows in the Dialog.
+ * the method's surcharge, its tax and the total to collect before the user confirms. On a stay of a trip, Pay for
+ * chooses the whole trip (one payment shared by every stay, as in Pay the trip) or this stay only. A refusal shows in
+ * the Sheet.
  */
-export function RecordPaymentDialog(props: Props) {
+export function RecordPaymentSheet(props: Props) {
     return (
         <RecordPaymentForm
             key={useFreshOnOpen(props.open)}

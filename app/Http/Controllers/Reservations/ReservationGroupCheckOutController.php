@@ -17,7 +17,9 @@ use App\Models\Reservation;
 use App\Services\FrontDesk\GroupCheckOutPreview;
 use App\Services\FrontDesk\GroupCheckOutRefusals;
 use App\Services\Payments\PaymentReceipt;
+use App\Services\Payments\ReceiptDocument;
 use App\Services\Property\PrintedPdf;
+use App\Services\Property\PrintProfile;
 use App\Services\Reservations\ReservationFormOptions;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -112,10 +114,10 @@ class ReservationGroupCheckOutController extends Controller
     }
 
     /**
-     * One PDF with the receipt of every payment the save recorded, in id order, one per page. Every id must be a
+     * One PDF with the receipt of every payment the save recorded, in id order, one per page, each on its issuer's letterhead. Every id must be a
      * payment of this reservation and property and not a refund (a refund has no receipt), else 404.
      */
-    public function receipts(CheckOutGroupReceiptsRequest $request, Property $property, Reservation $reservation, PaymentReceipt $paymentReceipt, PrintedPdf $printedPdf): HttpResponse
+    public function receipts(CheckOutGroupReceiptsRequest $request, Property $property, Reservation $reservation, PaymentReceipt $paymentReceipt, PrintedPdf $printedPdf, PrintProfile $printProfile): HttpResponse
     {
         $ids = $request->paymentIds();
         $payments = Payment::query()
@@ -129,7 +131,10 @@ class ReservationGroupCheckOutController extends Controller
 
         $receipts = $payments->map(fn (Payment $payment) => $paymentReceipt->forPayment($payment))->all();
 
-        return $printedPdf->make($property, 'pdf.receipts', ['receipts' => $receipts])
+        return $printedPdf->make($property, 'pdf.receipts', [
+            'receipts' => $receipts,
+            'letterheads' => array_map(fn (ReceiptDocument $receipt) => $printProfile->for($receipt->issuer), $receipts),
+        ])
             ->stream('receipts-'.$reservation->reference.'.pdf');
     }
 

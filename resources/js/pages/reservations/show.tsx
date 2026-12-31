@@ -36,7 +36,7 @@ import { GuestsTab } from '@/components/pms/reservations/guests-tab';
 import { guestGroups } from '@/components/pms/reservations/guest-rows';
 import { useGuestsView } from '@/components/pms/reservations/use-guests-view';
 import { AddTripStayDialog } from '@/components/pms/reservations/add-trip-stay-dialog';
-import { PayTripDialog } from '@/components/pms/reservations/pay-trip-dialog';
+import { PayTripSheet } from '@/components/pms/reservations/pay-trip-sheet';
 import { ReservationPackageCard } from '@/components/pms/reservations/reservation-package-card';
 import { ReservationRemarksStrip } from '@/components/pms/reservations/reservation-remarks-strip';
 import { BookingDetailsSheet } from '@/components/pms/reservations/booking-details-sheet';
@@ -486,7 +486,7 @@ export default function ReservationShow({
                 sheet={registrationCard}
             />
             {canPayTrip && tripMoney && (
-                <PayTripDialog
+                <PayTripSheet
                     open={payingTrip}
                     onOpenChange={setPayingTrip}
                     reservationId={reservation.id}
@@ -777,6 +777,7 @@ export default function ReservationShow({
                                     folioDiscounts={folioDiscounts}
                                     manualReasons={manualReasons}
                                     paymentOptions={paymentOptions}
+                                    tripAmountToPay={tripMoney?.amountToPay}
                                     canViewCompany={canViewCompany}
                                     companies={companies}
                                     canManageRouting={canManageRouting}

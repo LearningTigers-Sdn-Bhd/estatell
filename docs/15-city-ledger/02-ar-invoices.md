@@ -35,7 +35,7 @@ A migrated invoice (`migrated`, no folio) is a company's unpaid invoice from the
 
 A trip billed to an agent settles all its lodges on one AR invoice from the trip lodge, numbered by the trip: see [Agent trips](../09-packages/04-cross-property-packages.md#agent-trips). `SettleToCityLedger` and `CreateArInvoiceFromFolio` take that number for a folio that closed without its own.
 
-The settle action does not go through `RecordPayment`: a City ledger line has no `payments` row, so it takes no receipt number, cannot be refunded, and the payment methods list keeps `DirectBill` out of the Record payment Dialog. The seeded `DirectBill` payment method stays inactive and supplies only the transaction code.
+The settle action does not go through `RecordPayment`: a City ledger line has no `payments` row, so it takes no receipt number, cannot be refunded, and the payment methods list keeps `DirectBill` out of the Record payment Sheet. The seeded `DirectBill` payment method stays inactive and supplies only the transaction code.
 
 ## Rules
 

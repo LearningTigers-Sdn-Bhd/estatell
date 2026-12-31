@@ -16,7 +16,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * Money received on a folio, or given back (a refund, with `refund_of_id`). `amount` is always positive: for a
  * payment it is the total collected (the amount paid on the bill plus any surcharge and its tax), for a refund the
  * amount given back. `folio_line_id` is its ledger line. `received_on` is the day the money came in (the business
- * date unless staff pick an earlier day), and `received_at` the moment staff recorded it. A database trigger rejects every UPDATE and DELETE.
+ * date unless staff pick an earlier day), and `received_at` the moment staff recorded it. `trip_id` is set on the shares of
+ * one payment for a whole trip, which carry the same receipt number from the trip lodge. A database trigger rejects every UPDATE and DELETE.
  * See docs/14-payments/01-payments-and-refunds.md.
  *
  * @property int $id
@@ -33,6 +34,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $refund_reason
  * @property bool $voided
  * @property string|null $receipt_number
+ * @property string|null $trip_id
  * @property int $folio_line_id
  * @property int|null $surcharge_line_id
  * @property int|null $received_by
@@ -41,7 +43,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property CarbonImmutable|null $updated_at
  */
 #[Fillable([
-    'folio_id', 'payment_method_id', 'amount', 'purpose', 'status', 'reference', 'received_on', 'notes', 'refund_of_id', 'refund_reason', 'voided', 'receipt_number',
+    'folio_id', 'payment_method_id', 'amount', 'purpose', 'status', 'reference', 'received_on', 'notes', 'refund_of_id', 'refund_reason', 'voided', 'receipt_number', 'trip_id',
     'folio_line_id', 'surcharge_line_id', 'received_by', 'received_at',
 ])]
 class Payment extends Model
@@ -86,6 +88,16 @@ class Payment extends Model
     public function paymentMethod(): BelongsTo
     {
         return $this->belongsTo(PaymentMethod::class);
+    }
+
+    /**
+     * The trip a share of a whole trip payment belongs to.
+     *
+     * @return BelongsTo<Trip, $this>
+     */
+    public function trip(): BelongsTo
+    {
+        return $this->belongsTo(Trip::class);
     }
 
     /**

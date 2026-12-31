@@ -2,45 +2,52 @@
 
 namespace App\Actions\Packages;
 
+use App\Actions\Payments\PaymentResult;
 use App\Actions\Payments\RecordPayment;
 use App\Data\Packages\PayTripData;
 use App\Data\Payments\NewPaymentData;
+use App\Enums\DocumentType;
 use App\Enums\FolioStatus;
 use App\Enums\FolioType;
 use App\Enums\PaymentPurpose;
-use App\Enums\PermissionEnum;
-use App\Enums\ReservationStatus;
 use App\Models\Folio;
-use App\Models\PackageStay;
+use App\Models\FolioLine;
 use App\Models\Payment;
 use App\Models\PaymentMethod;
 use App\Models\Property;
 use App\Models\Reservation;
+use App\Models\ReservationUnit;
 use App\Models\Trip;
 use App\Models\User;
-use App\Services\Packages\TripLodges;
-use App\Services\Reservations\BookingSummary;
+use App\Services\NightAudit\CurrentBusinessDate;
+use App\Services\NightAudit\NextDocumentNumber;
+use App\Services\Packages\TripPaymentPlanner;
+use App\Services\Packages\TripPostingKeys;
 use Brick\Math\BigDecimal;
-use Brick\Math\RoundingMode;
 use Illuminate\Support\Facades\DB;
-use Ramsey\Uuid\Uuid;
 
 class PayTrip
 {
     public function __construct(
         private RecordPayment $recordPayment,
-        private BookingSummary $bookingSummary,
-        private TripLodges $tripLodges,
+        private TripPaymentPlanner $tripPaymentPlanner,
+        private TripPostingKeys $tripPostingKeys,
+        private CurrentBusinessDate $currentBusinessDate,
+        private NextDocumentNumber $nextDocumentNumber,
     ) {}
 
     /**
-     * Take one payment for a whole trip and record it at each lodge, in one transaction. Each live stay's balance due
-     * comes from its own `BookingSummary`. An amount of the whole trip balance or more pays every balance in full, and
-     * anything above it goes to the lead stay. A part payment is shared in proportion to the balances, in cents, and
-     * the cents left by rounding go to the lead (or, when the lead owes nothing, to the largest balance). Each share is
-     * an Advance (`RecordPayment`) on the stay's Master folio, or on its first live unit when it has none, with the same
-     * method at that lodge: the active method of the same type and name, else the only active one of that type. The
-     * payment key of each share is derived from the form's key, so a repeat records nothing twice.
+     * Take one payment for a whole trip and record it at each lodge, in one transaction. `TripPaymentPlanner` shares the
+     * amount by each live stay's balance due, with the lead stay as the main part. Each share is an Advance (`RecordPayment`) on the stay's Master folio, or on its first live unit when
+     * it has none, with the same method at that lodge: the active method of the same type and name, else the only active
+     * one of that type. Every share carries the trip and one receipt number from the trip lodge. A Fixed surcharge is
+     * charged once: on the lead's share, or on the largest one when the lead takes none; a Percent one follows each share.
+     *
+     * The payment key of each share is derived from the form's key, so a repeat records nothing twice and returns the
+     * first payments, even when the balances changed in between. The folios are locked before the receipt number is
+     * taken, in the order `RecordPayment` uses, so the two never wait on each other.
+     *
+     * `received_on` is the day given, at every lodge that has reached it. A day after this lodge's business date is refused.
      *
      * Refuses, writing nothing: a reservation in no trip (`not_in_trip`); a lodge where the actor has no
      * `payment.record` (`trip_payment_access_denied`); a lodge with no matching method (`trip_method_missing`); and any
@@ -61,62 +68,74 @@ class PayTrip
             return PayTripResult::refused(PayTripResult::REFUSAL_METHOD_MISSING, $property->name);
         }
 
-        $trip = Trip::query()->find($own->package_group_id);
-        $stays = [];
+        $trip = Trip::query()->with('property')->find($own->package_group_id);
 
-        foreach (PackageStay::query()->where('package_group_id', $own->package_group_id)->with(['property', 'reservation'])->orderBy('leg_order')->get() as $link) {
-            $stay = $link->reservation_id === $reservation->id ? $reservation : $link->reservation;
-
-            if ($stay->status === ReservationStatus::Cancelled) {
-                continue;
-            }
-
-            $lodge = $link->property_id === $property->id ? $property : $link->property;
-
-            if (! $this->tripLodges->allows($actor, $property, $lodge, PermissionEnum::PaymentRecord)) {
-                return PayTripResult::refused(PayTripResult::REFUSAL_ACCESS_DENIED, $lodge->name);
-            }
-
-            $lodgeMethod = $this->methodAt($lodge, $method);
-
-            if ($lodgeMethod === null) {
-                return PayTripResult::refused(PayTripResult::REFUSAL_METHOD_MISSING, $lodge->name);
-            }
-
-            $stays[] = [
-                'reservation' => $stay,
-                'lodge' => $lodge,
-                'method' => $lodgeMethod,
-                'balance' => BigDecimal::max(BigDecimal::zero(), BigDecimal::of($this->bookingSummary->for($lodge, $stay)->balanceDue ?? '0')),
-                'isLead' => $stay->id === ($trip->lead_reservation_id ?? $own->selling_reservation_id),
-            ];
+        if ($trip === null) {
+            return PayTripResult::refused(PayTripResult::REFUSAL_NOT_IN_TRIP);
         }
 
-        $shares = $this->shares(BigDecimal::of($data->amount)->toScale(2, RoundingMode::Down), $stays);
+        $keys = $this->tripPostingKeys->payments($data->idempotencyKey, $reservation);
+        $recorded = $this->recorded($keys);
+
+        if ($recorded !== []) {
+            return PayTripResult::paid($recorded);
+        }
+
+        $receivedOn = $data->receivedOn;
+
+        if ($receivedOn !== null && $receivedOn > ($this->currentBusinessDate->date($property)?->toDateString() ?? $receivedOn)) {
+            return PayTripResult::refused(PaymentResult::REFUSAL_RECEIVED_ON_IN_FUTURE, $property->name);
+        }
+
+        $plan = $this->tripPaymentPlanner->plan($actor, $property, $reservation, $trip, $method, $data->amount);
+
+        if ($plan->refusal !== null) {
+            return PayTripResult::refused($plan->refusal, $plan->lodgeName);
+        }
 
         try {
-            $payments = DB::transaction(function () use ($actor, $stays, $shares, $data, $trip, $own): array {
+            $payments = DB::transaction(function () use ($actor, $plan, $data, $trip, $keys): array {
+                $targets = [];
+
+                foreach (array_keys($plan->taking()) as $index) {
+                    $targets[$index] = $this->lockTarget($plan->stays[$index]['reservation']);
+                }
+
+                $recorded = $this->recorded($keys);
+
+                if ($recorded !== []) {
+                    return $recorded;
+                }
+
+                $receiptNumber = ($this->nextDocumentNumber)($trip->property, DocumentType::Receipt)->reference;
                 $payments = [];
                 $logged = [];
 
-                foreach ($stays as $index => $stay) {
-                    if ($shares[$index]->isZero()) {
-                        continue;
-                    }
-
-                    $payment = $this->record($actor, $stay['reservation'], $stay['method'], (string) $shares[$index], $data);
+                foreach ($plan->taking() as $index => $share) {
+                    $stay = $plan->stays[$index];
+                    $payment = $this->record($actor, $stay['reservation'], $targets[$index], new NewPaymentData(
+                        paymentMethodId: $stay['method']->id,
+                        purpose: PaymentPurpose::Advance,
+                        amount: (string) $share,
+                        reference: $data->reference,
+                        idempotencyKey: $this->tripPostingKeys->share($data->idempotencyKey, $stay['reservation']->id),
+                        receivedOn: $this->receivedOnAt($stay['lodge'], $data->receivedOn),
+                        notes: $data->notes,
+                        tripId: $trip->id,
+                        receiptNumber: $receiptNumber,
+                        chargeFixedFee: $index === $plan->feeIndex,
+                    ));
                     $payments[] = $payment;
-                    $logged[] = ['reservation_id' => $stay['reservation']->id, 'payment_id' => $payment->id, 'amount' => (string) $shares[$index]];
+                    $logged[] = ['reservation_id' => $stay['reservation']->id, 'payment_id' => $payment->id, 'amount' => (string) $share];
                 }
 
-                $lead = Reservation::query()->find($trip->lead_reservation_id ?? $own->selling_reservation_id);
-
                 activity()
-                    ->performedOn($lead)
+                    ->performedOn($trip->leadReservation)
                     ->causedBy($actor)
                     ->event('trip.paid')
                     ->withProperties([
                         'amount' => (string) BigDecimal::of($data->amount)->toScale(2),
+                        'receipt_number' => $receiptNumber,
                         'shares' => $logged,
                     ])
                     ->log('Trip paid');
@@ -131,89 +150,72 @@ class PayTrip
     }
 
     /**
-     * Each stay's share of the amount, in the order of `$stays`.
+     * The day the money came in, for one lodge. A lodge whose night audit is behind has not reached that day yet, so its
+     * share takes its own business date (null) in place of a refusal.
+     */
+    private function receivedOnAt(Property $lodge, ?string $receivedOn): ?string
+    {
+        $businessDate = $this->currentBusinessDate->date($lodge)?->toDateString();
+
+        return $receivedOn !== null && $businessDate !== null && $receivedOn > $businessDate ? null : $receivedOn;
+    }
+
+    /**
+     * The payments an earlier request with the same form key recorded, in order: every share, or the one payment of a form
+     * first sent for one stay.
      *
-     * @param  list<array{reservation: Reservation, lodge: Property, method: PaymentMethod, balance: BigDecimal, isLead: bool}>  $stays
-     * @return list<BigDecimal>
+     * @param  list<string>  $keys  From `TripPostingKeys::payments()`
+     * @return list<Payment>
      */
-    private function shares(BigDecimal $amount, array $stays): array
+    private function recorded(array $keys): array
     {
-        $owed = BigDecimal::sum(BigDecimal::zero(), ...array_column($stays, 'balance'));
-        $leadIndex = $this->leadIndex($stays);
-
-        if ($owed->isZero() || $amount->isGreaterThanOrEqualTo($owed)) {
-            $shares = array_column($stays, 'balance');
-            $shares[$leadIndex] = $shares[$leadIndex]->plus($amount->minus($owed));
-
-            return array_values(array_map(fn (BigDecimal $share): BigDecimal => $share->toScale(2), $shares));
-        }
-
-        $shares = array_map(fn (array $stay): BigDecimal => $amount->multipliedBy($stay['balance'])->dividedBy($owed, 2, RoundingMode::Down), $stays);
-        $takesCents = $leadIndex;
-
-        if (! $stays[$leadIndex]['balance']->isPositive()) {
-            foreach ($stays as $index => $stay) {
-                if ($stay['balance']->isGreaterThan($stays[$takesCents]['balance'])) {
-                    $takesCents = $index;
-                }
-            }
-        }
-
-        $shares[$takesCents] = $shares[$takesCents]->plus($amount->minus(BigDecimal::sum(BigDecimal::zero(), ...$shares)));
-
-        return array_values($shares);
+        return array_values(Payment::query()
+            ->whereIn('folio_line_id', FolioLine::query()->whereIn('idempotency_key', $keys)->select('id'))
+            ->orderBy('id')
+            ->get()
+            ->all());
     }
 
     /**
-     * @param  list<array{reservation: Reservation, lodge: Property, method: PaymentMethod, balance: BigDecimal, isLead: bool}>  $stays
-     */
-    private function leadIndex(array $stays): int
-    {
-        foreach ($stays as $index => $stay) {
-            if ($stay['isLead']) {
-                return $index;
-            }
-        }
-
-        return 0;
-    }
-
-    /**
-     * The lodge's own method for the one picked here: itself at this lodge; elsewhere the active method of the same type
-     * and name, else the only active one of that type.
-     */
-    private function methodAt(Property $lodge, PaymentMethod $picked): ?PaymentMethod
-    {
-        if ($lodge->id === $picked->property_id) {
-            return $picked;
-        }
-
-        $sameType = PaymentMethod::query()->where('property_id', $lodge->id)->where('type', $picked->type)->where('active', true)->get();
-
-        return $sameType->first(fn (PaymentMethod $method): bool => mb_strtolower(trim($method->name)) === mb_strtolower(trim($picked->name)))
-            ?? ($sameType->count() === 1 ? $sameType->first() : null);
-    }
-
-    /**
+     * Lock where the stay's share goes: its open Master folio, else its first live unit and the folio that unit has. A stay
+     * with no live unit (checked out, or cancelled with a fee) takes it on its open unit folio that owes the most.
+     *
+     * @return array{0: Folio|null, 1: ReservationUnit|null}
+     *
      * @throws TripPaymentRefused
      */
-    private function record(User $actor, Reservation $stay, PaymentMethod $method, string $amount, PayTripData $data): Payment
+    private function lockTarget(Reservation $stay): array
     {
-        $master = Folio::query()->where('reservation_id', $stay->id)->where('type', FolioType::Master)->where('status', FolioStatus::Open)->orderBy('id')->first();
-        $unit = $master === null ? $stay->units()->whereIn('status', ['confirmed', 'checked_in'])->orderBy('id')->first() : null;
+        $master = Folio::query()->where('reservation_id', $stay->id)->where('type', FolioType::Master)->where('status', FolioStatus::Open)->orderBy('id')->lockForUpdate()->first();
 
-        if ($master === null && $unit === null) {
-            throw new TripPaymentRefused('folio_not_open', $stay->property->name);
+        if ($master !== null) {
+            return [$master, null];
         }
 
-        $result = ($this->recordPayment)($actor, $stay, $master, $unit, new NewPaymentData(
-            paymentMethodId: $method->id,
-            purpose: PaymentPurpose::Advance,
-            amount: $amount,
-            reference: $data->reference,
-            idempotencyKey: Uuid::uuid5($data->idempotencyKey, 'trip-stay:'.$stay->id)->toString(),
-            notes: $data->notes,
-        ));
+        $unit = ReservationUnit::query()->where('reservation_id', $stay->id)->whereIn('status', ['confirmed', 'checked_in'])->orderBy('id')->lockForUpdate()->first();
+
+        if ($unit !== null) {
+            Folio::query()->where('reservation_unit_id', $unit->id)->where('type', FolioType::Unit)->orderBy('id')->lockForUpdate()->first();
+
+            return [null, $unit];
+        }
+
+        $owing = Folio::query()->where('reservation_id', $stay->id)->where('type', FolioType::Unit)->where('status', FolioStatus::Open)->orderBy('id')->lockForUpdate()->get()
+            ->loadSum('lines', 'amount')
+            ->sortByDesc(fn (Folio $folio): float => (float) $folio->getAttribute('lines_sum_amount'))
+            ->first();
+
+        return [$owing ?? throw new TripPaymentRefused('folio_not_open', $stay->property->name), null];
+    }
+
+    /**
+     * @param  array{0: Folio|null, 1: ReservationUnit|null}  $target
+     *
+     * @throws TripPaymentRefused
+     */
+    private function record(User $actor, Reservation $stay, array $target, NewPaymentData $payment): Payment
+    {
+        $result = ($this->recordPayment)($actor, $stay, $target[0], $target[1], $payment);
 
         if ($result->isRefused() || $result->payment === null) {
             throw new TripPaymentRefused((string) ($result->refusal ?? 'payment_failed'), $stay->property->name);

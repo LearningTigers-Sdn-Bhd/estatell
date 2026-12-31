@@ -40,7 +40,7 @@ class ConciergeDocumentController extends Controller
 
         $receipt = $paymentReceipt->forPayment($found);
 
-        return $printedPdf->make($stay->property()->firstOrFail(), 'pdf.receipt', ['receipt' => $receipt])
+        return $printedPdf->make($receipt->issuer, 'pdf.receipt', ['receipt' => $receipt])
             ->stream('receipt-'.$receipt->receiptNumber.'.pdf');
     }
 

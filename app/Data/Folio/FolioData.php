@@ -3,6 +3,7 @@
 namespace App\Data\Folio;
 
 use App\Data\Shared\BadgeData;
+use App\Enums\TripPaymentScope;
 use Spatie\LaravelData\Data;
 
 /**
@@ -18,7 +19,7 @@ use Spatie\LaravelData\Data;
  * `folio.print-voucher` and the folio has a line that can go on a voucher. `canSettleToCityLedger` is true for an Open
  * folio paid by a company with a balance above 0, when the user holds `city-ledger.invoice`, and `payerCompanyName` names
  * the company for the confirmation. `settleCreditWarning` is set only then, when the company is over its credit limit; it
- * warns and never stops the Settle. `paymentPurposes` are the purposes the Record payment Dialog offers for this folio's
+ * warns and never stops the Settle. `paymentPurposes` are the purposes the Record payment Sheet offers for this folio's
  * stage, the default first, and `defaultPaymentPurpose` is that first one. With none, `canRecordPayment` is false.
  * `arInvoiceId` is the AR invoice that bills a Closed folio. `canOpenArInvoice` needs `company.view` and `canCreditArInvoice` needs the credit note permission, and the invoice must not be Void (it never is here). `canVoidAndReopen` needs `city-ledger.invoice` and `folio.reopen`; `voidInvoiceBlockedBy` is then the reason the invoice cannot be voided yet, or null. `invoiceVoided` is true when the folio's invoice number belongs only to Void AR invoices. `canPrintInvoice` is true for a Closed folio when the user holds `folio.print-voucher`.
  * `refundCredit` is the most the **Refund credit** button can give back (the credit, never more than the payments hold), or null when the folio is not Open, has no credit, holds money no payment can return, or the user lacks `payment.refund`. `canRefundOtherMethod` is true when the user holds `payment.refund-other-method`.
@@ -102,5 +103,7 @@ class FolioData extends Data
         public bool $canPostRounding = false,
         /** The rounding that brings the projected total to 0.00, when 0.05 or less is left. */
         public ?string $suggestedRounding = null,
+        /** Set when Record payment asks what the money pays for (a trip with another live stay), with the answer it starts on. */
+        public ?TripPaymentScope $tripPaymentStart = null,
     ) {}
 }

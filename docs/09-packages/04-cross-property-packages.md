@@ -106,20 +106,59 @@ The [booking summary](../12-reservations/08-booking-summary.md#rules) (the trip 
 
 ## Pay the trip
 
-A reservation in a trip with another stay shows the **trip total, paid and trip balance** on the Trip card (`tripMoney`, the sums of each stay's booking summary), and **Pay the trip** for a user with `payment.record` while the balance is above 0. The dialog takes one method of this lodge, the amount (the trip balance to start), a reference and notes.
+A reservation in a trip with another stay shows the **trip total, paid and trip balance** on the Trip card (`tripMoney`, the sums of each stay's booking summary), and **Pay the trip** for a user with `payment.record` while a stay owes money. The Sheet takes one method of this lodge, the amount (**what pays every stay in full** to start, `TripMoneyData::$amountToPay`: a stay in credit does not lower it, so it can be above the trip balance), **Received on** (the business date to start), a reference and notes. **Record payment** on a folio of the trip offers the same payment as **Whole trip** ([Pay for](../14-payments/01-payments-and-refunds.md#pay-for)).
 
-`PayTrip` records one Advance per stay at its own lodge (`RecordPayment`), in one transaction, on the stay's Master folio (or its first live unit when it has none). The split (Tanini finance, 15 Dec 2026):
+`PayTrip` records one Advance per stay at its own lodge (`RecordPayment`), in one transaction, on the stay's Master folio, else its first live unit. A stay with no live unit (checked out, or cancelled with a fee) takes it on its open unit folio that owes the most. The split (Tanini finance, 15 Dec 2026):
 
-- The whole trip balance or more pays each stay's balance in full; anything above goes to the lead stay.
+- Everything owed or more pays each stay's balance in full; anything above goes to the lead stay (the first live stay when the lead is cancelled).
+- A **cancelled stay that still owes**, such as a cancellation fee, takes its share like any other. One that owes nothing is left out.
 - A part payment is shared in proportion to each stay's balance, in cents rounded down; the cents left go to the lead, or to the largest balance when the lead owes nothing.
 - Each lodge uses its own method of the same type and name, else its only active method of that type.
-- Each share's key is derived from the form's key (UUID v5), so a repeat records nothing twice.
+- Each share's key is derived from the form's key (UUID v5). A repeat records nothing twice and returns the first payments, even when the balances changed in between. A form first sent for the whole trip and then for this stay (or the other way round) also records once (`TripPostingKeys`), and the toast says what was recorded first.
+- A **Fixed** surcharge is charged once for the whole payment: on the lead's share, or on the largest share when the lead takes none. A **Percent** surcharge follows each share.
 
-Refusals, nothing written: not in a trip, no `payment.record` at a lodge (`trip_payment_access_denied`), no matching method at a lodge (`trip_method_missing`), and any `RecordPayment` refusal, named with its lodge. Logs `trip.paid` on the lead with each share. Each lodge's payment has its own receipt number from its own series; the toast lists them.
+**Preview:** before the user confirms, the form lists each stay with what it owes and its share, then the surcharge, its tax and the total to collect. Money above everything owed is named with the lodge that keeps it as credit. `TripPaymentPlanner` works out the shares, the methods and who charges a Fixed surcharge for both the preview (`TripPaymentQuote`) and `PayTrip`, so the two agree. A refusal shows as the preview's message, and the form cannot be sent. It also cannot be sent while a new amount or method waits for its preview.
 
-| Route                                                         | Name                               | Permission       |
-| ------------------------------------------------------------- | ---------------------------------- | ---------------- |
-| `POST /p/{property}/reservations/{reservation}/trip/payments` | `reservations.trip.payments.store` | `payment.record` |
+**Received on** is kept on every share. A day after this lodge's business date is refused. A lodge whose night audit is behind has not reached that day yet, so its share takes its own business date.
+
+`TripShareSplit` does the split. It sees only what each stay owes, never a tax, a package or a lodge name.
+
+**One receipt number (2026-12-31):** every share carries the same number, the next receipt number of the trip lodge, and `payments.trip_id`. The other lodges use no number of their own. Trip payments made before keep a number per lodge and no `trip_id`.
+
+**One printed receipt:** opening the receipt of any share, at any lodge or on the guest page, gives the same PDF on the trip lodge's letterhead. In place of Reservation and Folio it shows **Trip** (the dates and the number of properties), then **This payment covers**: property, reservation, stay and amount for each share, then the surcharge and the total collected (`TripReceipt`, `ReceiptShare`). The booking summary, the trip invoice and the agent's AR invoice print the payment as one row (`DocumentPayment::mergeTripShares`). A document of one lodge alone prints that lodge's share.
+
+Refusals, nothing written: not in a trip, no `payment.record` at a lodge (`trip_payment_access_denied`), no matching method at a lodge (`trip_method_missing`), and any `RecordPayment` refusal, named with its lodge. Logs `trip.paid` on the lead with each share. The toast names the receipt.
+
+| Route                                                               | Name                               | Permission       |
+| ------------------------------------------------------------------- | ---------------------------------- | ---------------- |
+| `POST /p/{property}/reservations/{reservation}/trip/payments`       | `reservations.trip.payments.store` | `payment.record` |
+| `POST /p/{property}/reservations/{reservation}/trip/payments/quote` | `reservations.trip.payments.quote` | `payment.record` |
+
+## Refund or void a trip payment
+
+A payment row whose payment has a `trip_id` is one share of a whole trip payment. **Refund** and **Void payment** on it cover the whole payment (`RefundTripPayment`). Payments made before 2026-12-31 have no `trip_id`, so each one is refunded or voided on its own.
+
+| Action | Covers                                                                                                                                                                                                                                                                    |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Refund | **Whole trip payment** (the start) or **This stay only**, which is the normal [`RefundPayment`](../14-payments/01-payments-and-refunds.md#refundpayment) of this share. It starts on This stay only for a user who may not refund at every lodge that still holds a part. |
+| Void   | Always the whole payment, because it has one receipt. Not offered once any share has a refund.                                                                                                                                                                            |
+
+- **Split:** in proportion to what is left of each share, in cents rounded down. The cents left go to the lead, but no share gives back more than it has left (`TripShareSplit::capped`).
+- **All or nothing:** one transaction. If one lodge refuses, nothing is saved at any lodge and the message names it.
+- Each part posts on the share's own folio, at its own lodge and business date, to the share's own method. Another method follows the same rule as [Pay the trip](#pay-the-trip): each lodge's own method like it (`TripLodgeMethod`).
+- A void needs every share posted on its own lodge's current business date. After one lodge's night audit, refund instead.
+- The surcharge stays, as in any refund.
+- Each part's key is derived from the form's key (UUID v5). A repeat refunds nothing twice and returns the first refunds, also when it is sent again with the other choice.
+- **Preview:** the refund form lists each stay with what is left and its part, then the total. `TripRefundPlanner` works it out for both the preview and `RefundTripPayment`, so the two agree.
+- **Refund credit** and the refunds at check-out stay at one stay.
+
+Refusals, nothing written: no `payment.refund` at a lodge, or no `payment.refund-other-method` there for another method (`trip_refund_access_denied`), no matching method at a lodge (`trip_method_missing`), more than what is left of the whole payment (`refund_exceeds_payment`), and any `RefundPayment` refusal, named with its lodge. Logs `trip.refunded` or `trip.payment_voided` on the lead with each part, besides each lodge's own `payment.refunded` or `payment.voided`.
+
+| Route                                                                                           | Name                                         | Permission       |
+| ----------------------------------------------------------------------------------------------- | -------------------------------------------- | ---------------- |
+| `POST /p/{property}/reservations/{reservation}/folios/{folio}/payments/{payment}/refunds/quote` | `reservations.folios.payments.refunds.quote` | `payment.refund` |
+
+The refund and void themselves use the normal payment routes. The refund route takes `scope` (`whole_trip` or `this_stay`).
 
 ## Trip invoice
 
@@ -205,7 +244,6 @@ On the booking page a room type sold by the bed books one bed for each adult (`P
 
 Trip work still to come (plan: `Jesselton-Pixel/docs/estatell/tanini/2026-12-14-package-extra-stays-build-plan.md`):
 
-- One receipt for a trip payment; today each lodge prints its own receipt for its share.
 - Sending the trip invoice to MyInvois for a buyer with a tax number; today each lodge's folio goes into its monthly consolidated e-invoice.
 - One e-invoice for a whole agent trip; today the AR invoice's e-invoice covers the trip lodge's lines.
 - The inter-lodge account names for Trip settlement: confirm with Tanini's accountant before go-live.
