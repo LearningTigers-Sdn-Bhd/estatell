@@ -1,4 +1,5 @@
 import { useForm } from '@inertiajs/react';
+import { useState } from 'react';
 import { CreditOverrideField } from '@/components/pms/city-ledger/credit-override-field';
 import { CompanySelect } from '@/components/pms/company-select';
 import { FormOverlay } from '@/components/pms/form-overlay';
@@ -87,14 +88,15 @@ function BookingDetailsForm({
         'marketSegments',
     ]);
 
-    const form = useForm({
+    // What the page showed when the Sheet opened.
+    const [initial] = useState({
         booking_source_id: String(reservation.bookingSourceId),
         external_reference: reservation.externalReference ?? '',
         company_id: idText(reservation.companyId),
-        credit_override_reason: '',
         sales_person_id: idText(reservation.salesPersonId),
         market_segment_id: idText(reservation.marketSegmentId),
     });
+    const form = useForm({ ...initial, credit_override_reason: '' });
     const { data, errors } = form;
     const companyChoices = companiesWithCurrent(companies ?? [], reservation);
     const sourceType = options?.sources.find(
@@ -102,10 +104,16 @@ function BookingDetailsForm({
     )?.type;
 
     const submit = () => {
-        // Staff who may not see companies never send one, so a change made meanwhile is not undone.
-        form.transform(({ company_id, ...values }) =>
-            canViewCompany ? { ...values, company_id } : values,
-        );
+        // Only the changed fields, so a change someone else made meanwhile to another field is not undone.
+        form.transform(({ credit_override_reason, ...values }) => ({
+            ...Object.fromEntries(
+                Object.entries(values).filter(
+                    ([field, value]) =>
+                        value !== initial[field as keyof typeof initial],
+                ),
+            ),
+            credit_override_reason,
+        }));
         form.put(update.url({ reservation: reservation.id }), {
             preserveScroll: true,
             except: KEEP_OPTIONS,
