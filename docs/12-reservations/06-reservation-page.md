@@ -301,6 +301,8 @@ The page shows no dash for an empty value: a missing room is `Not assigned` (an 
 
 - Both columns are after discounts, the booking discount included, so **Excl.** can be lower than the price typed in Change price. With a tax included in the price, it is lower by that tax.
 - A flat tax (Tourism tax) is in neither column. A waived tax is left out. While the nationality is missing, the foreign-guest taxes are left out.
+- A foreign-guest tax gives a local guest no column. A day use with an entered price ignores the inclusions of the per-night plan it is stored on.
+- Known limit: a folio line does not store whether its tax was flat or a percentage. When a hotel changes a tax from one to the other, nights already charged follow the new type here. The folio does not change.
 - Where the table is narrow (a phone, under 42rem), Charged, Room and Rate move under the date in small text, one row each, so the amounts show without scrolling sideways.
 - **Room total** in the All view does not change: it stays the sum of `unit_nights.amount`.
 

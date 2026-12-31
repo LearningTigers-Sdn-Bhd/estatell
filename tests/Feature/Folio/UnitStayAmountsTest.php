@@ -5,18 +5,26 @@ require_once __DIR__.'/../Support/TaxWaiverSetup.php';
 
 use App\Actions\Catalogues\UpdateDayUseTaxes;
 use App\Actions\Folio\ApplyDiscount;
+use App\Actions\Folio\RemoveDiscount;
 use App\Actions\Folio\RemoveLineTax;
+use App\Actions\Folio\ReverseLine;
+use App\Actions\Folio\SplitLine;
 use App\Actions\Folio\TransferLines;
 use App\Actions\Folio\WaiveUnitTax;
 use App\Actions\Reservations\ChangeNightPrice;
+use App\Data\Folio\SplitPartData;
 use App\Enums\ChargingUnit;
 use App\Enums\InclusionStart;
+use App\Enums\TaxRateType;
 use App\Enums\TaxWaiverReason;
+use App\Enums\TransactionKind;
+use App\Models\ChargeItem;
 use App\Models\Discount;
 use App\Models\Folio;
 use App\Models\FolioLine;
 use App\Models\RatePlanInclusion;
 use App\Models\ReservationUnit;
+use App\Models\Tax;
 use App\Models\UnitNight;
 use App\Services\Folio\DiscountQuote;
 use App\Services\Folio\StayAmount;
@@ -107,7 +115,25 @@ test('a charge moved to another folio still counts once', function () {
         ->and(unitStayAmountRows(unitStayAmounts($setup))[0])->toBe(['100.00', '108.00']);
 });
 
-test('a discount given on the folio later lowers both amounts', function () {
+test('a charge split in two parts still counts once', function () {
+    $setup = wtSetup();
+    wtPostNight($setup, '2026-10-12');
+    $line = unitStayRoomLine($setup);
+    $parts = [new SplitPartData($line->folio_id, '40.00'), new SplitPartData($line->folio_id, '60.00')];
+
+    expect(app(SplitLine::class)($setup['user'], $line, $parts, 'Two payers', 'split-night')->isRefused())->toBeFalse()
+        ->and(unitStayAmountRows(unitStayAmounts($setup))[0])->toBe(['100.00', '108.00']);
+});
+
+test('a night reversed by hand shows nothing left', function () {
+    $setup = wtSetup();
+    wtPostNight($setup, '2026-10-12');
+
+    expect(app(ReverseLine::class)($setup['user'], unitStayRoomLine($setup))->isRefused())->toBeFalse()
+        ->and(unitStayAmountRows(unitStayAmounts($setup))[0])->toBe(['0.00', '0.00']);
+});
+
+test('a discount given on the folio later lowers both amounts until it is removed', function () {
     $setup = wtSetup();
     wtPostNight($setup, '2026-10-12');
     $discount = Discount::factory()->create(['property_id' => $setup['property']->id, 'value' => '10.00']);
@@ -116,6 +142,11 @@ test('a discount given on the folio later lowers both amounts', function () {
 
     expect(app(ApplyDiscount::class)($setup['user'], $folio, $discount, null, $quote->fingerprint)->isRefused())->toBeFalse()
         ->and(unitStayAmountRows(unitStayAmounts($setup))[0])->toBe(['90.00', '97.20']);
+
+    $discountLine = FolioLine::query()->where('kind', TransactionKind::Adjustment)->sole();
+
+    expect(app(RemoveDiscount::class)($setup['user'], $discountLine)->isRefused())->toBeFalse()
+        ->and(unitStayAmountRows(unitStayAmounts($setup))[0])->toBe(['100.00', '108.00']);
 });
 
 test('a tax line removed on its own leaves the amount with tax', function () {
@@ -143,6 +174,25 @@ test('without a nationality only the foreign-guest taxes are left out', function
 
     expect(unitStayAmountRows(unitStayAmounts($setup))[0])->toBe(['100.00', '108.00']);
 });
+
+test('a percentage tax for foreign guests names the columns only for a foreign guest', function (string $nationality, bool $sstEnabled, bool $hasTax, ?string $code, string $including) {
+    $setup = wtSetup();
+    $setup['sst']->update(['enabled' => $sstEnabled]);
+    $levy = Tax::factory()->for($setup['property'])->create(['rate' => '5.00', 'rate_type' => TaxRateType::Percent, 'code' => 'LEVY', 'foreign_guests_only' => true]);
+    $levy->applicableTransactionCodes()->attach($setup['sst']->applicableTransactionCodes()->sole());
+    $setup['reservation']->booker->forceFill(['nationality_code' => $nationality])->save();
+
+    $amounts = unitStayAmounts($setup);
+
+    expect($amounts->columns->hasTax)->toBe($hasTax)
+        ->and($amounts->columns->code)->toBe($code)
+        ->and(unitStayAmountRows($amounts)[0])->toBe(['100.00', $including]);
+})->with([
+    'local guest, with SST' => ['MY', true, true, 'SST', '108.00'],
+    'local guest, no other tax' => ['MY', false, false, null, '100.00'],
+    'foreign guest, with SST' => ['DE', true, true, null, '113.00'],
+    'foreign guest, no other tax' => ['DE', false, true, 'LEVY', '105.00'],
+]);
 
 test('a property with only a flat tax has no tax columns', function () {
     $setup = wtSetup();
@@ -173,6 +223,22 @@ test('a day use unit has a total with the taxes of its own code', function () {
     expect($amounts->nights)->toBe([])
         ->and(unitStayAmountRows($amounts))->toBe([['100.00', '108.00']])
         ->and($amounts->columns->code)->toBe('SST');
+});
+
+test('a day use unit with an entered price ignores the inclusions of its per-night plan', function () {
+    $setup = dayUseHttpSetup();
+    seedDayUseCodes($setup['property']);
+    $setup['property']->taxes()->update(['enabled' => true]);
+    app(UpdateDayUseTaxes::class)($setup['property'], $setup['user'], []);
+    $breakfast = ChargeItem::factory()->create(['property_id' => $setup['property']->id]);
+    $setup['property']->taxes()->where('code', 'SST')->sole()->applicableTransactionCodes()->attach($breakfast->transaction_code_id);
+    RatePlanInclusion::factory()->create(['rate_plan_id' => $setup['basic']->id, 'charge_item_id' => $breakfast->id]);
+    $unit = createDayUseReservation($setup, [dayUseLine($setup, ['ratePlanId' => $setup['basic']->id, 'overrideTotal' => '80.00'])])->reservation->units()->sole();
+
+    $amounts = unitStayAmounts([...$setup, 'unit' => $unit]);
+
+    expect($amounts->columns->hasTax)->toBeFalse()
+        ->and(unitStayAmountRows($amounts))->toBe([['80.00', '80.00']]);
 });
 
 test('more nights run no more queries', function () {

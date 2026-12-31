@@ -2,6 +2,7 @@
 
 namespace App\Services\Folio;
 
+use App\Enums\PricingBasis;
 use App\Enums\StayType;
 use App\Enums\SystemTransactionCode;
 use App\Enums\TaxRateType;
@@ -44,13 +45,17 @@ class UnitStayAmountsQuote
         $propertyTaxes = $this->nightChargeQuote->propertyTaxes($property);
         $nationality = $this->unitNationality->forUnits($unit->newCollection([$unit]))[$unit->id];
         $taxes = $this->unknownNationalityTaxes->known($propertyTaxes, $nationality);
-        $percentTaxes = $taxes->filter(fn (Tax $tax): bool => $tax->enabled && $tax->rate_type === TaxRateType::Percent);
+        $isForeign = UnitNationality::isForeign($nationality, $property->country_code);
+        $percentTaxes = $taxes->filter(fn (Tax $tax): bool => $tax->enabled && $tax->rate_type === TaxRateType::Percent && ($isForeign || ! $tax->foreign_guests_only));
 
         if ($isDayUse) {
             $stored = $unit->dayUse->amount ?? '0.00';
             $quote = $code === null || $unit->dayUse === null ? null : $this->dayUseChargeQuote->quote($property, $taxes, $unit, $unit->dayUse, $code, $nationality);
 
-            return new UnitStayAmounts([], $this->amount($quote, $stored, $percentTaxes), $this->columns($percentTaxes, $code, $unit->ratePlan->inclusions));
+            // An entered price is stored on a per-night plan, whose inclusions are not part of the block.
+            $inclusions = $unit->ratePlan->pricing_basis === PricingBasis::DayUse ? $unit->ratePlan->inclusions : collect();
+
+            return new UnitStayAmounts([], $this->amount($quote, $stored, $percentTaxes), $this->columns($percentTaxes, $code, $inclusions));
         }
 
         $nights = $unit->nights->sortBy('date');
