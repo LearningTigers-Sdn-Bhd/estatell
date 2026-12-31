@@ -42,6 +42,7 @@ use App\Services\Packages\TripPaymentQuote;
 use App\Services\Packages\TripPaymentRefusals;
 use App\Services\Packages\TripPostingKeys;
 use App\Services\Property\PropertyToday;
+use App\Services\Reservations\BookingFormBack;
 use App\Services\Reservations\BookingSourceOptions;
 use App\Services\Reservations\MarketSegments;
 use App\Services\Reservations\SalesPeople;
@@ -67,6 +68,7 @@ class PackageBookingController extends Controller
         $packageLodges = Property::query()->whereIn('id', array_unique([$property->id, ...array_map(fn (PackageBookingOptionData $option): int => $option->lodgeId, $packageOptions)]))->get();
 
         return Inertia::render('reservations/package', [
+            'back' => app(BookingFormBack::class)->fromQuery($property, $request->query()),
             'packages' => $packageOptions,
             'lodges' => app(TripLodges::class)->options($request->user(), $property),
             'activities' => array_merge(...$packageLodges->map(fn (Property $lodge): array => app(PackageActivityOptions::class)->forProperty($lodge))->all()),
