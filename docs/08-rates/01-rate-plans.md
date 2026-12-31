@@ -115,7 +115,7 @@ A plan that is All companies or Only these companies can also be limited to loca
 - **Day use plans** are Everyone, so the market never applies.
 - **Check:** `CompanyRateAccess` applies the market in `deskAllows` and `usableBy`. `CompanyRatePlans` and `PortalRatePlans` apply the same rule in their queries, so the lists and the checks agree.
 - **Bookings already made** keep their plan and price when a plan's or a company's market changes. Changing the company on a booking re-checks each unit with `usableBy`, as for access.
-- **Pickers:** the company combobox on the booking form and the Change company Dialog shows the market after the name, for example "Acme (Local)". The booking form gets `companyMarket` and `marketCompanyIds` on each plan option, so the browser filters the plan list without another request.
+- **Pickers:** the company combobox on the booking form and the Edit booking details Sheet shows the market after the name, for example "Acme (Local)". The booking form gets `companyMarket` and `marketCompanyIds` on each plan option, so the browser filters the plan list without another request.
 - **Existing plans** become `all` in the migration, so nothing changes on production until staff set a market on a company and a plan.
 
 ### Exclusivity tab

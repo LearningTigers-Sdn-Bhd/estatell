@@ -34,6 +34,8 @@ const kindIcons: Record<string, LucideIcon> = {
     'reservation.add_on_added': Receipt,
     'reservation.add_on_removed': Receipt,
     'reservation.group_updated': Pencil,
+    'reservation.booking_source_updated': Pencil,
+    'reservation.external_reference_updated': Pencil,
     'reservation.sales_person_updated': UserCheck,
     'reservation.market_segment_updated': ChartPie,
     'reservation.remarks_updated': MessageSquareText,

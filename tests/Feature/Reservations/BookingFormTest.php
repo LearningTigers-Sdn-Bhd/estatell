@@ -307,7 +307,6 @@ test('the booking form checks its shape', function (string $case) {
         'no booking source' => [['booking_source_id' => null], 'booking_source_id'],
         'a booking source of another property' => [['booking_source_id' => BookingSource::factory()->create()->id], 'booking_source_id'],
         'an inactive booking source' => [['booking_source_id' => BookingSource::factory()->inactive()->create(['property_id' => $setup['property']->id])->id], 'booking_source_id'],
-        'an OTA source without a booking number' => [['booking_source_id' => $setup['ota']->id], 'external_reference'],
         'a company source without a company' => [['booking_source_id' => $setup['companySource']->id], 'company_id'],
         'a bad date' => [['arrival_date' => 'soon'], 'arrival_date'],
         'a child age left empty' => [['lines' => [bookingFormLine($setup, ['child_ages' => [null]])]], 'lines.0.child_ages.0'],
@@ -320,7 +319,7 @@ test('the booking form checks its shape', function (string $case) {
         ->assertSessionHasErrors($field);
 
     expect(Reservation::query()->count())->toBe(0);
-})->with(['no booker', 'no lines', 'no booking source', 'a booking source of another property', 'an inactive booking source', 'an OTA source without a booking number', 'a company source without a company', 'a bad date', 'a child age left empty', 'notes that are too long', 'a bad override amount']);
+})->with(['no booker', 'no lines', 'no booking source', 'a booking source of another property', 'an inactive booking source', 'a company source without a company', 'a bad date', 'a child age left empty', 'notes that are too long', 'a bad override amount']);
 
 test('the booking routes need reservations.manage and stay in their property', function () {
     $setup = bookingSetup();
@@ -694,14 +693,24 @@ test('an OTA booking with its booking number saves on the OTA source', function 
         ->and($reservation->external_reference)->toBe('BK-12345');
 });
 
+test('an OTA booking saves without its booking number', function () {
+    $setup = bookingSetup();
+
+    $this->actingAs($setup['user'])
+        ->post(bookingFormUrl($setup, 'reservations.store'), bookingBody($setup, ['booking_source_id' => $setup['ota']->id, 'external_reference' => '']))
+        ->assertSessionHasNoErrors();
+
+    $reservation = Reservation::query()->sole();
+
+    expect($reservation->booking_source_id)->toBe($setup['ota']->id)
+        ->and($reservation->external_reference)->toBeNull();
+});
+
 test('the booking source errors say what is missing', function () {
     $setup = bookingSetup();
 
     $this->actingAs($setup['user'])
-        ->post(bookingFormUrl($setup, 'reservations.store'), bookingBody($setup, ['booking_source_id' => $setup['ota']->id]))
-        ->assertSessionHasErrors(['external_reference' => 'Enter the OTA booking number.']);
-
-    $this->post(bookingFormUrl($setup, 'reservations.store'), bookingBody($setup, ['booking_source_id' => $setup['companySource']->id]))
+        ->post(bookingFormUrl($setup, 'reservations.store'), bookingBody($setup, ['booking_source_id' => $setup['companySource']->id]))
         ->assertSessionHasErrors(['company_id' => 'Select the company.']);
 
     $this->post(bookingFormUrl($setup, 'reservations.store'), bookingBody($setup, ['booking_source_id' => null]))

@@ -188,12 +188,12 @@ test('it refuses a closed reservation', function (ReservationStatus $status) {
         ->and($setup['reservation']->fresh()->company_id)->toBeNull();
 })->with([ReservationStatus::Cancelled, ReservationStatus::Completed]);
 
-test('the company route needs reservations.manage and company.view', function (DefaultRoleEnum $role) {
+test('changing the company needs reservations.manage', function (DefaultRoleEnum $role) {
     $setup = companySetup($role);
     $company = Company::factory()->for($setup['property'])->create();
 
     $this->actingAs($setup['user'])
-        ->put(route('reservations.company.update', ['property' => $setup['property']->code, 'reservation' => $setup['reservation']->id]), ['company_id' => $company->id])
+        ->put(route('reservations.booking-details.update', ['property' => $setup['property']->code, 'reservation' => $setup['reservation']->id]), ['company_id' => $company->id])
         ->assertForbidden();
 
     expect($setup['reservation']->fresh()->company_id)->toBeNull();
@@ -203,7 +203,7 @@ test('staff change the company and a refusal goes back as a field error', functi
     $setup = companySetup();
     $company = Company::factory()->for($setup['property'])->create();
     $suspended = Company::factory()->for($setup['property'])->suspended()->create();
-    $url = route('reservations.company.update', ['property' => $setup['property']->code, 'reservation' => $setup['reservation']->id]);
+    $url = route('reservations.booking-details.update', ['property' => $setup['property']->code, 'reservation' => $setup['reservation']->id]);
 
     $this->actingAs($setup['user'])->put($url, ['company_id' => $company->id])->assertRedirect()->assertSessionHasNoErrors();
 

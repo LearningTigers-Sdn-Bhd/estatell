@@ -26,6 +26,7 @@ use App\Services\Facilities\FacilityDayBookings;
 use App\Services\Facilities\FacilityTimeline;
 use App\Services\Housekeeping\HousekeepingDate;
 use App\Services\NightAudit\CurrentBusinessDate;
+use App\Services\Packages\TourOptions;
 use App\Services\Property\PropertyToday;
 use App\Services\StayView\StayFolioPeek;
 use App\Services\StayView\StayViewQuery;
@@ -42,7 +43,7 @@ class StayViewController extends Controller
      * options are bounded lists the page filters in the browser. Only a change of window asks the server again. With
      * the Facilities feature on, the facility rows and their day cells come too; otherwise `facilities` is null.
      */
-    public function timeline(StayViewTimelineRequest $request, Property $property, PropertyToday $propertyToday, StayViewQuery $query, FacilityTimeline $facilities, ChannelAriWindow $channelAriWindow): Response
+    public function timeline(StayViewTimelineRequest $request, Property $property, PropertyToday $propertyToday, StayViewQuery $query, FacilityTimeline $facilities, ChannelAriWindow $channelAriWindow, TourOptions $tours): Response
     {
         [$from, $to] = $request->window($propertyToday->date($property));
         $window = $query->window($property, $from, $to);
@@ -69,6 +70,8 @@ class StayViewController extends Controller
             'canManageEvents' => $hasFacilities && $request->user()->can(PermissionEnum::EventsManage->value),
             // A walk-in booking makes a non-room reservation and a guest.
             'canBookWalkIn' => $hasFacilities && $request->user()->can(PermissionEnum::EventsManage->value) && $request->user()->can(PermissionEnum::GuestsManage->value),
+            // The facilities with a day tour: the Book flow offers Day tour when it can book one of them.
+            'tourFacilityIds' => $hasFacilities && $request->user()->can(PermissionEnum::FacilitiesBook->value) ? $tours->facilityIds($property) : [],
             'canManageReservations' => $request->user()->can(PermissionEnum::ReservationsManage->value),
             'canOverrideRestrictions' => $request->user()->can(PermissionEnum::RatesOverrideRestrictions->value),
             'canWaiveFees' => $request->user()->can(PermissionEnum::FrontDeskWaiveFees->value),

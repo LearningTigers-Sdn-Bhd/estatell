@@ -1,13 +1,11 @@
 import { useForm, useHttp } from '@inertiajs/react';
-import { Plus, Trash2 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { DatePicker } from '@/components/pms/date-picker';
 import { EnumSelect } from '@/components/pms/enum-select';
 import { FormOverlay } from '@/components/pms/form-overlay';
 import { MoneyInput } from '@/components/pms/money-input';
 import { MoneyText } from '@/components/pms/money-text';
 import { useFreshOnOpen } from '@/components/pms/use-fresh-on-open';
-import { Button } from '@/components/ui/button';
 import {
     Field,
     FieldDescription,
@@ -16,18 +14,47 @@ import {
     FieldLabel,
 } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import { Separator } from '@/components/ui/separator';
 import { Spinner } from '@/components/ui/spinner';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
-import { quote as quoteRoute, store } from '@/routes/tours';
+import {
+    quote as quoteRoute,
+    store,
+    walkIn as storeWalkIn,
+} from '@/routes/tours';
+import { BookingForCard } from './booking-for-card';
+import type { BookingFor } from './booking-for-card';
+import { startSession } from './timeline-book-facility-step';
+
+/** The most children one booking takes, as TourRequest allows. */
+const MAX_CHILDREN = 30;
 
 type Tour = App.Data.Facilities.TourOptionData;
 type Quote = App.Data.Packages.PackageQuoteData;
 
-/** Who the tour is booked for: an event's folio, or a reservation's folio picked in Charge to. */
+/**
+ * Who the tour is booked for: an event's folio, or a reservation's folio picked in Charge to. A walk-in has no record
+ * yet: saving makes a non-room reservation in the guest's name, paid by the guest or by the company picked.
+ */
 export type TourOwner =
-    | { type: 'event'; id: number; defaultDate: string; chargeTo: string }
+    | {
+          type: 'walk-in';
+          guestName: string;
+          /** E.164 when valid, else as typed; empty when not given. */
+          guestPhone: string;
+          companyId: number | null;
+          defaultDate: string;
+          chargeTo: string;
+      }
+    | {
+          type: 'event';
+          id: number;
+          defaultDate: string;
+          /** The tour takes a date of the event only. */
+          startsOn: string;
+          endsOn: string;
+          chargeTo: string;
+      }
     | {
           type: 'reservation';
           id: number;
@@ -41,6 +68,18 @@ type Props = {
     owner: TourOwner;
     tours: Tour[];
     currency: App.Data.Property.CurrencyData | null;
+    /** The tour starts on this session when it has it, as Book on the Session Sheet does. */
+    initialSession?: { startsAt: string; endsAt: string };
+    /** The card that names the owner, with **Change**, which goes back to the Book flow's For step. */
+    bookingFor?: BookingFor;
+    onChangeOwner?: () => void;
+};
+
+/** The answer for one tour, date and party (`key`): its price, or the errors of the fields the server refused. */
+type Quoted = {
+    key: string;
+    quote: Quote | null;
+    errors: Record<string, string | undefined>;
 };
 
 type FormData = {
@@ -48,6 +87,7 @@ type FormData = {
     tour_date: string;
     session: string;
     adults: string;
+    children: string;
     child_ages: string[];
     charge_to: string;
     change_price: boolean;
@@ -66,14 +106,46 @@ const amountText = (amount: string) =>
         maximumFractionDigits: 2,
     }).format(Number(amount));
 
-function BookTourForm({ open, onOpenChange, owner, tours, currency }: Props) {
+/** What the description says the tour is for. */
+const OWNER_WORDS = {
+    reservation: 'this reservation',
+    event: 'this event',
+    'walk-in': 'a walk-in',
+};
+
+/** The fields that say who the tour is for. */
+const ownerFields = (owner: TourOwner, chargeTo: string) => {
+    if (owner.type === 'walk-in') {
+        return {
+            guest: { full_name: owner.guestName, phone: owner.guestPhone },
+            company_id: owner.companyId,
+        };
+    }
+
+    return owner.type === 'reservation'
+        ? { reservation_id: owner.id, charge_to: chargeTo }
+        : { event_id: owner.id };
+};
+
+function BookTourForm({
+    open,
+    onOpenChange,
+    owner,
+    tours,
+    currency,
+    initialSession,
+    bookingFor,
+    onChangeOwner,
+}: Props) {
     const isReservation = owner.type === 'reservation';
     const first = tours[0];
+    const firstSession = startSession(first?.sessions ?? [], initialSession);
     const form = useForm<FormData>({
         rate_plan_id: first ? String(first.id) : '',
         tour_date: owner.defaultDate,
-        session: first?.sessions[0] ? sessionValue(first.sessions[0]) : '',
+        session: firstSession ? sessionValue(firstSession) : '',
         adults: '2',
+        children: '0',
         child_ages: [],
         charge_to: isReservation ? (owner.chargeToOptions[0]?.value ?? '') : '',
         change_price: false,
@@ -82,9 +154,9 @@ function BookTourForm({ open, onOpenChange, owner, tours, currency }: Props) {
         notes: '',
     });
     const { data } = form;
-    const errors = form.errors as Record<string, string | undefined>;
     const tour = tours.find((one) => String(one.id) === data.rate_plan_id);
-    const ages = data.child_ages.filter((age) => /^\d+$/.test(age)).map(Number);
+    const agesMissing = data.child_ages.some((age) => !/^\d+$/.test(age));
+    const ages = agesMissing ? [] : data.child_ages.map(Number);
     const http = useHttp<
         {
             rate_plan_id: string;
@@ -94,16 +166,37 @@ function BookTourForm({ open, onOpenChange, owner, tours, currency }: Props) {
         },
         Quote
     >({ rate_plan_id: '', tour_date: '', adults: '', child_ages: [] });
-    const [quote, setQuote] = useState<Quote | null>(null);
+    const [quoted, setQuoted] = useState<Quoted | null>(null);
     const quoteKey = JSON.stringify([
         data.rate_plan_id,
         data.tour_date,
         data.adults,
-        ages,
+        data.child_ages,
     ]);
+    const quotable =
+        data.rate_plan_id !== '' &&
+        data.tour_date !== '' &&
+        data.adults !== '' &&
+        !agesMissing;
+    // An answer for an earlier tour, date or party is never shown.
+    const answer = quotable && quoted?.key === quoteKey ? quoted : null;
+    const quote = answer?.quote ?? null;
+    const quoting = quotable && answer === null;
+    const quoteRefused =
+        answer !== null && Object.keys(answer.errors).length > 0;
+    const errors: Record<string, string | undefined> = {
+        ...form.errors,
+        ...answer?.errors,
+    };
+    const dateError = errors.tour_date ?? errors.booking_date;
+    const childError =
+        errors.child_ages ??
+        Object.entries(errors).find(([field]) =>
+            field.startsWith('child_ages.'),
+        )?.[1];
 
     useEffect(() => {
-        if (!open || data.rate_plan_id === '' || data.adults === '') {
+        if (!open || !quotable) {
             return;
         }
 
@@ -115,9 +208,20 @@ function BookTourForm({ open, onOpenChange, owner, tours, currency }: Props) {
                 adults: data.adults,
                 child_ages: ages,
             }));
-            http.post(quoteRoute.url())
-                .then((answer) => current && setQuote(answer))
-                .catch(() => current && setQuote(null));
+            const settle = (
+                quote: Quote | null,
+                errors: Quoted['errors'] = {},
+            ) => current && setQuoted({ key: quoteKey, quote, errors });
+            let refusal: Quoted['errors'] = {};
+
+            // A refused field resolves with no answer, so its errors come from onError.
+            http.post(quoteRoute.url(), {
+                onError: (refused) => {
+                    refusal = refused;
+                },
+            })
+                .then((next) => settle(next ?? null, refusal))
+                .catch(() => settle(null));
         }, 300);
 
         return () => {
@@ -128,21 +232,35 @@ function BookTourForm({ open, onOpenChange, owner, tours, currency }: Props) {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [quoteKey, open]);
 
+    const setChildren = (value: string) => {
+        const count = Math.min(
+            MAX_CHILDREN,
+            Math.max(0, Number.parseInt(value, 10) || 0),
+        );
+        form.setData({
+            ...data,
+            children: value === '' ? '' : String(count),
+            child_ages: Array.from(
+                { length: count },
+                (_, index) => data.child_ages[index] ?? '',
+            ),
+        });
+    };
+
     const pickTour = (value: string) => {
         const next = tours.find((one) => String(one.id) === value);
+        const session = startSession(next?.sessions ?? [], initialSession);
         form.setData({
             ...data,
             rate_plan_id: value,
-            session: next?.sessions[0] ? sessionValue(next.sessions[0]) : '',
+            session: session ? sessionValue(session) : '',
         });
     };
 
     const submit = () => {
         const [startsAt, endsAt] = data.session.split('-');
         form.transform((values) => ({
-            ...(isReservation
-                ? { reservation_id: owner.id, charge_to: values.charge_to }
-                : { event_id: owner.id }),
+            ...ownerFields(owner, values.charge_to),
             rate_plan_id: values.rate_plan_id,
             tour_date: values.tour_date,
             starts_at: startsAt ?? '',
@@ -155,21 +273,30 @@ function BookTourForm({ open, onOpenChange, owner, tours, currency }: Props) {
                 : null,
             notes: values.notes,
         }));
-        form.post(store.url(), {
+        form.post(owner.type === 'walk-in' ? storeWalkIn.url() : store.url(), {
             preserveScroll: true,
             onSuccess: () => onOpenChange(false),
         });
     };
 
     const room = quote?.rooms[0];
+    const ownerError =
+        errors['guest.full_name'] ?? errors['guest.phone'] ?? errors.company_id;
+    const ownerErrorRef = useRef<HTMLDivElement>(null);
+
+    // Book tour is at the bottom of the Sheet and this error at the top.
+    useEffect(() => {
+        ownerErrorRef.current?.scrollIntoView({ block: 'center' });
+    }, [form.errors]);
 
     return (
         <FormOverlay
             variant="sheet"
+            size="lg"
             open={open}
             onOpenChange={onOpenChange}
             title="Book tour"
-            description={`A day tour for this ${isReservation ? 'reservation' : 'event'}, priced from its sheet for the party. It takes a place on the tour's boat or van for every guest.`}
+            description={`A day tour for ${OWNER_WORDS[owner.type]}, priced for the party.`}
             errors={errors}
             dirty={form.isDirty}
             discardTitle="Discard this tour?"
@@ -179,13 +306,32 @@ function BookTourForm({ open, onOpenChange, owner, tours, currency }: Props) {
             submitDisabled={
                 data.rate_plan_id === '' ||
                 data.session === '' ||
+                !quotable ||
+                quoting ||
+                quoteRefused ||
                 (isReservation && data.charge_to === '') ||
                 (quote !== null && quote.total === null)
             }
         >
-            <FieldGroup>
+            <FieldGroup className="gap-3 sm:gap-4">
+                {bookingFor && (
+                    <BookingForCard
+                        owner={bookingFor}
+                        onChange={onChangeOwner}
+                    />
+                )}
+                {ownerError && (
+                    <FieldError ref={ownerErrorRef}>{ownerError}</FieldError>
+                )}
                 <Field data-invalid={!!errors.rate_plan_id}>
-                    <FieldLabel htmlFor="tour-plan">Tour</FieldLabel>
+                    <div className="flex items-baseline justify-between gap-3">
+                        <FieldLabel htmlFor="tour-plan">Tour</FieldLabel>
+                        {tour && (
+                            <span className="truncate text-sm leading-snug text-muted-foreground">
+                                {tour.facilityName}, {tour.capacity} places
+                            </span>
+                        )}
+                    </div>
                     <EnumSelect
                         id="tour-plan"
                         name="rate_plan_id"
@@ -196,17 +342,15 @@ function BookTourForm({ open, onOpenChange, owner, tours, currency }: Props) {
                         value={data.rate_plan_id}
                         onValueChange={pickTour}
                     />
-                    {tour && (
+                    {tour && tour.stays.length > 0 && (
                         <FieldDescription>
-                            On {tour.facilityName}, {tour.capacity} places.
-                            {tour.stays.length > 0 &&
-                                ` Includes ${tour.stays.join(', ')}: note the hotel's confirmation number below.`}
+                            {`Includes ${tour.stays.join(', ')}: note the hotel's confirmation number below.`}
                         </FieldDescription>
                     )}
                     <FieldError>{errors.rate_plan_id}</FieldError>
                 </Field>
-                <div className="grid gap-4 sm:grid-cols-2">
-                    <Field data-invalid={!!errors.tour_date}>
+                <div className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4">
+                    <Field data-invalid={!!dateError}>
                         <FieldLabel htmlFor="tour-date">Date</FieldLabel>
                         <DatePicker
                             id="tour-date"
@@ -214,8 +358,19 @@ function BookTourForm({ open, onOpenChange, owner, tours, currency }: Props) {
                             onChange={(value) =>
                                 form.setData('tour_date', value)
                             }
+                            min={
+                                owner.type === 'event'
+                                    ? owner.startsOn
+                                    : undefined
+                            }
+                            max={
+                                owner.type === 'event'
+                                    ? owner.endsOn
+                                    : undefined
+                            }
+                            aria-invalid={!!dateError}
                         />
-                        <FieldError>{errors.tour_date}</FieldError>
+                        <FieldError>{dateError}</FieldError>
                     </Field>
                     <Field data-invalid={!!errors.starts_at}>
                         <FieldLabel htmlFor="tour-session">Session</FieldLabel>
@@ -233,8 +388,6 @@ function BookTourForm({ open, onOpenChange, owner, tours, currency }: Props) {
                         />
                         <FieldError>{errors.starts_at}</FieldError>
                     </Field>
-                </div>
-                <div className="grid gap-4 sm:grid-cols-2">
                     <Field data-invalid={!!errors.adults}>
                         <FieldLabel htmlFor="tour-adults">Adults</FieldLabel>
                         <Input
@@ -251,70 +404,63 @@ function BookTourForm({ open, onOpenChange, owner, tours, currency }: Props) {
                         />
                         <FieldError>{errors.adults}</FieldError>
                     </Field>
-                    <Field>
-                        <FieldLabel>Children's ages</FieldLabel>
-                        <div className="flex flex-wrap items-center gap-2">
-                            {data.child_ages.map((age, index) => (
-                                <span
-                                    key={index}
-                                    className="flex items-center gap-1"
-                                >
-                                    <Input
-                                        type="number"
-                                        min="0"
-                                        max="17"
-                                        inputMode="numeric"
-                                        className="w-16"
-                                        aria-label={`Age of child ${index + 1}`}
-                                        value={age}
-                                        onChange={(event) =>
-                                            form.setData(
-                                                'child_ages',
-                                                data.child_ages.map(
-                                                    (current, position) =>
-                                                        position === index
-                                                            ? event.target.value
-                                                            : current,
-                                                ),
-                                            )
-                                        }
-                                    />
-                                    <Button
-                                        type="button"
-                                        variant="ghost"
-                                        size="icon"
-                                        aria-label={`Remove child ${index + 1}`}
-                                        onClick={() =>
-                                            form.setData(
-                                                'child_ages',
-                                                data.child_ages.filter(
-                                                    (_, position) =>
-                                                        position !== index,
-                                                ),
-                                            )
-                                        }
-                                    >
-                                        <Trash2 />
-                                    </Button>
-                                </span>
-                            ))}
-                            <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                onClick={() =>
-                                    form.setData('child_ages', [
-                                        ...data.child_ages,
-                                        '',
-                                    ])
-                                }
-                            >
-                                <Plus data-icon="inline-start" />
-                                Child
-                            </Button>
-                        </div>
+                    <Field data-invalid={!!errors.child_ages}>
+                        <FieldLabel htmlFor="tour-children">
+                            Children
+                        </FieldLabel>
+                        <Input
+                            id="tour-children"
+                            type="number"
+                            min="0"
+                            max={MAX_CHILDREN}
+                            inputMode="numeric"
+                            placeholder="e.g. 1"
+                            value={data.children}
+                            onChange={(event) =>
+                                setChildren(event.target.value)
+                            }
+                            aria-invalid={!!errors.child_ages}
+                        />
                     </Field>
                 </div>
+                {data.child_ages.length > 0 && (
+                    <div className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3">
+                        {data.child_ages.map((age, index) => (
+                            <Field
+                                key={index}
+                                data-invalid={!!errors[`child_ages.${index}`]}
+                            >
+                                <FieldLabel htmlFor={`tour-child-${index}`}>
+                                    Child {index + 1} age
+                                </FieldLabel>
+                                <Input
+                                    id={`tour-child-${index}`}
+                                    type="number"
+                                    min="0"
+                                    max="17"
+                                    inputMode="numeric"
+                                    placeholder="e.g. 7"
+                                    value={age}
+                                    onChange={(event) =>
+                                        form.setData(
+                                            'child_ages',
+                                            data.child_ages.map(
+                                                (current, position) =>
+                                                    position === index
+                                                        ? event.target.value
+                                                        : current,
+                                            ),
+                                        )
+                                    }
+                                    aria-invalid={
+                                        !!errors[`child_ages.${index}`]
+                                    }
+                                />
+                            </Field>
+                        ))}
+                    </div>
+                )}
+                {childError && <FieldError>{childError}</FieldError>}
                 {isReservation && (
                     <Field data-invalid={!!errors.charge_to}>
                         <FieldLabel htmlFor="tour-charge-to">
@@ -333,137 +479,160 @@ function BookTourForm({ open, onOpenChange, owner, tours, currency }: Props) {
                     </Field>
                 )}
                 {!isReservation && (
-                    <Field>
-                        <FieldLabel>Charge to</FieldLabel>
-                        <span className="text-sm">{owner.chargeTo}</span>
-                    </Field>
-                )}
-
-                <div className="flex flex-col gap-2 rounded-lg border p-3">
-                    <span className="text-sm font-medium">Price</span>
-                    {http.processing ? (
-                        <Spinner />
-                    ) : room ? (
-                        <dl className="flex flex-col gap-1 text-sm">
-                            {room.parts.map((part, index) => (
-                                <div
-                                    key={index}
-                                    className="flex justify-between gap-3"
-                                >
-                                    <dt className="text-muted-foreground">
-                                        {part.quantity > 1
-                                            ? `${part.label} · ${part.quantity} × ${amountText(part.unitAmount)}`
-                                            : part.label}
-                                    </dt>
-                                    <dd className="tabular-nums">
-                                        {Number(part.amount) === 0 ? (
-                                            'free'
-                                        ) : (
-                                            <MoneyText
-                                                amount={part.amount}
-                                                currency={currency}
-                                                plain
-                                            />
-                                        )}
-                                    </dd>
-                                </div>
-                            ))}
-                            {quote?.payingPax !== null &&
-                                quote?.payingPax !== undefined && (
-                                    <p className="text-xs text-muted-foreground">
-                                        {quote.payingPax} paying{' '}
-                                        {quote.payingPax === 1
-                                            ? 'guest'
-                                            : 'guests'}
-                                    </p>
-                                )}
-                            <Separator />
-                            <div className="flex justify-between gap-3 font-medium">
-                                <dt>Total</dt>
-                                <dd>
-                                    <MoneyText
-                                        amount={quote?.total ?? '0'}
-                                        currency={currency}
-                                    />
-                                </dd>
-                            </div>
-                        </dl>
-                    ) : (
-                        <p className="text-sm text-muted-foreground">
-                            {quote?.error ?? 'Pick the tour and the party.'}
-                        </p>
-                    )}
-                </div>
-
-                <Field orientation="horizontal">
-                    <Switch
-                        id="tour-change-price"
-                        checked={data.change_price}
-                        onCheckedChange={(checked) =>
-                            form.setData('change_price', checked)
-                        }
-                    />
-                    <FieldLabel htmlFor="tour-change-price">
-                        Change the price
-                    </FieldLabel>
-                </Field>
-                {data.change_price && (
-                    <div className="grid gap-4 sm:grid-cols-2">
-                        <Field data-invalid={!!errors.override_total}>
-                            <FieldLabel htmlFor="tour-total">
-                                New total
-                            </FieldLabel>
-                            <MoneyInput
-                                id="tour-total"
-                                value={data.override_total}
-                                onChange={(value) =>
-                                    form.setData('override_total', value)
-                                }
-                                currency={currency}
-                                invalid={!!errors.override_total}
-                            />
-                            <FieldError>{errors.override_total}</FieldError>
-                        </Field>
-                        <Field data-invalid={!!errors.override_reason}>
-                            <FieldLabel htmlFor="tour-reason">
-                                Reason
-                            </FieldLabel>
-                            <Input
-                                id="tour-reason"
-                                maxLength={500}
-                                value={data.override_reason}
-                                onChange={(event) =>
-                                    form.setData(
-                                        'override_reason',
-                                        event.target.value,
-                                    )
-                                }
-                                aria-invalid={!!errors.override_reason}
-                            />
-                            <FieldError>{errors.override_reason}</FieldError>
-                        </Field>
+                    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm">
+                        <span className="font-medium">Charge to</span>
+                        <span className="text-muted-foreground">
+                            {owner.chargeTo}
+                        </span>
                     </div>
                 )}
+
                 <Field>
                     <FieldLabel htmlFor="tour-notes">Notes</FieldLabel>
                     <Textarea
                         id="tour-notes"
+                        rows={1}
+                        className="min-h-9"
                         maxLength={2000}
+                        placeholder="e.g. Vegetarian lunch for two"
                         value={data.notes}
                         onChange={(event) =>
                             form.setData('notes', event.target.value)
                         }
                     />
                 </Field>
+                <div className="divide-y rounded-lg border">
+                    <div className="flex flex-col gap-2 px-4 py-2.5 sm:py-3">
+                        <div className="flex items-baseline justify-between gap-3 text-sm">
+                            <span className="font-medium">Price</span>
+                            {room && quote?.payingPax != null && (
+                                <span className="text-muted-foreground">
+                                    {quote.payingPax} paying{' '}
+                                    {quote.payingPax === 1 ? 'guest' : 'guests'}
+                                </span>
+                            )}
+                        </div>
+                        {agesMissing ? (
+                            <p className="text-sm text-muted-foreground">
+                                Enter each child's age to see the price.
+                            </p>
+                        ) : quoting ? (
+                            <Spinner />
+                        ) : room ? (
+                            <dl className="flex flex-col gap-1.5 text-sm">
+                                {room.parts.map((part, index) => (
+                                    <div
+                                        key={index}
+                                        className="flex justify-between gap-3"
+                                    >
+                                        <dt className="text-muted-foreground">
+                                            {part.quantity > 1
+                                                ? `${part.label}, ${part.quantity} × ${amountText(part.unitAmount)}`
+                                                : part.label}
+                                        </dt>
+                                        <dd className="tabular-nums">
+                                            {Number(part.amount) === 0 ? (
+                                                'free'
+                                            ) : (
+                                                <MoneyText
+                                                    amount={part.amount}
+                                                    currency={currency}
+                                                    plain
+                                                />
+                                            )}
+                                        </dd>
+                                    </div>
+                                ))}
+                            </dl>
+                        ) : (
+                            <p className="text-sm text-muted-foreground">
+                                {quoteRefused
+                                    ? 'Correct the fields above to see the price.'
+                                    : (quote?.error ??
+                                      (quotable
+                                          ? 'The price could not be loaded.'
+                                          : 'Pick the tour, date and party.'))}
+                            </p>
+                        )}
+                    </div>
+                    {room && (
+                        <div className="flex justify-between gap-3 px-4 py-2.5 text-sm font-medium sm:py-3">
+                            <span>Total</span>
+                            <MoneyText
+                                amount={quote?.total ?? '0'}
+                                currency={currency}
+                            />
+                        </div>
+                    )}
+                    <div className="flex flex-col gap-4 px-4 py-2.5 sm:py-3">
+                        <Field orientation="horizontal">
+                            <Switch
+                                id="tour-change-price"
+                                checked={data.change_price}
+                                onCheckedChange={(checked) =>
+                                    form.setData('change_price', checked)
+                                }
+                            />
+                            <FieldLabel htmlFor="tour-change-price">
+                                Change the price
+                            </FieldLabel>
+                        </Field>
+                        {data.change_price && (
+                            <div className="grid gap-4 sm:grid-cols-2">
+                                <Field data-invalid={!!errors.override_total}>
+                                    <FieldLabel htmlFor="tour-total">
+                                        New total
+                                    </FieldLabel>
+                                    <MoneyInput
+                                        id="tour-total"
+                                        value={data.override_total}
+                                        onChange={(value) =>
+                                            form.setData(
+                                                'override_total',
+                                                value,
+                                            )
+                                        }
+                                        currency={currency}
+                                        invalid={!!errors.override_total}
+                                    />
+                                    <FieldError>
+                                        {errors.override_total}
+                                    </FieldError>
+                                </Field>
+                                <Field data-invalid={!!errors.override_reason}>
+                                    <FieldLabel htmlFor="tour-reason">
+                                        Reason
+                                    </FieldLabel>
+                                    <Input
+                                        id="tour-reason"
+                                        placeholder="e.g. Agreed group price"
+                                        maxLength={500}
+                                        value={data.override_reason}
+                                        onChange={(event) =>
+                                            form.setData(
+                                                'override_reason',
+                                                event.target.value,
+                                            )
+                                        }
+                                        aria-invalid={!!errors.override_reason}
+                                    />
+                                    <FieldError>
+                                        {errors.override_reason}
+                                    </FieldError>
+                                </Field>
+                            </div>
+                        )}
+                    </div>
+                </div>
             </FieldGroup>
         </FormOverlay>
     );
 }
 
 /**
- * Book tour on an event or a reservation: a day package for a party on a date and session. The server prices it from
- * the package's sheet (adults, each child, the single supplement, the pax tier) and books a place for every guest on
- * the package's facility; the browser calculates nothing. See docs/09-packages/05-day-packages.md#book-a-tour.
+ * Book tour on an event or a reservation, or for a walk-in: a day package for a party on a date and session. The
+ * server prices it from the package's sheet (adults, each child, the single supplement, the pax tier) and books a place
+ * for every guest on the package's facility; the browser calculates nothing. See docs/09-packages/05-day-packages.md#book-a-tour.
  */
 export function BookTourSheet(props: Props) {
     return <BookTourForm key={useFreshOnOpen(props.open)} {...props} />;

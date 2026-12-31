@@ -18,6 +18,7 @@ export function CompanySelect({
     value,
     onValueChange,
     companies,
+    disabled,
     invalid,
 }: {
     id: string;
@@ -25,6 +26,7 @@ export function CompanySelect({
     value: string;
     onValueChange: (value: string) => void;
     companies: Company[];
+    disabled?: boolean;
     invalid?: boolean;
 }) {
     const selected =
@@ -34,6 +36,7 @@ export function CompanySelect({
         <Combobox
             items={companies}
             value={selected}
+            disabled={disabled}
             onValueChange={(next) =>
                 onValueChange(next ? String((next as Company).id) : '')
             }
@@ -44,6 +47,7 @@ export function CompanySelect({
                 id={id}
                 placeholder="No company"
                 showClear
+                disabled={disabled}
                 aria-invalid={invalid}
                 className="w-full"
             />

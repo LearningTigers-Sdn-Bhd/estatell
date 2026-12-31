@@ -42,46 +42,44 @@ beforeEach(function () {
         'direct_bill_enabled' => true,
     ]);
 
-    $this->openDialog = function (string $code): AwaitableWebpage {
+    $this->openSheet = function (string $code): AwaitableWebpage {
         return $this->open(route('reservations.show', [$this->property, $this->scenario($code)]))
-            ->waitForText('More')
-            ->click('More')
-            ->click('[role="menuitem"]:has-text("Change company")')
-            ->waitForText('Save company');
+            ->waitForText('Booking details')
+            ->click('button[aria-label="Edit booking details"]')
+            ->waitForText('Save booking details')
+            ->wait(1);
     };
 
     $this->pick = function (AwaitableWebpage $page, string $name): AwaitableWebpage {
-        return $page->click('#change-company_id')
-            ->type('#change-company_id', $name)
+        return $page->click('#details-company_id')
+            ->type('#details-company_id', $name)
             ->click('[role="option"]:has-text("'.$name.'")')
             ->wait(1);
     };
 });
 
-test('the more menu', function () {
+test('the edit button', function () {
     $page = $this->open(route('reservations.show', [$this->property, $this->scenario('S11')]))
-        ->waitForText('More')
-        ->click('More')
-        ->waitForText('Change company')
+        ->waitForText('Booking details')
         ->wait(1);
 
-    $this->shoot($page, 'change-company-menu', badges: ['Change company']);
+    $this->shoot($page, 'change-company-menu', badges: ['Edit']);
 });
 
-test('the change company dialog', function () {
-    $page = ($this->openDialog)('S11');
+test('the edit booking details sheet', function () {
+    $page = ($this->openSheet)('S11');
 
-    $this->shoot($page, 'change-company-dialog', badges: ['Company', 'Save company'], frame: '[role="dialog"]');
+    $this->shoot($page, 'change-company-dialog', badges: ['Company', 'Save booking details'], frame: '[role="dialog"]');
 
     ($this->pick)($page, 'Petronas Carigali Miri');
 
-    $this->shoot($page, 'change-company-picked', badges: ['Save company'], frame: '[role="dialog"]');
+    $this->shoot($page, 'change-company-picked', badges: ['Save booking details'], frame: '[role="dialog"]');
 });
 
 test('a plan only the old company can book', function () {
-    $page = ($this->openDialog)('S7');
+    $page = ($this->openSheet)('S7');
     ($this->pick)($page, 'Sabah Marine Tours')
-        ->click('button:text-is("Save company")')
+        ->click('button:text-is("Save booking details")')
         ->waitForText('Units use plans only the old company can book.')
         ->wait(1);
 
@@ -97,9 +95,9 @@ test('the master folio holds money', function () {
     $cash = PaymentMethod::query()->where('property_id', $this->property->id)->where('type', PaymentMethodType::Cash)->where('active', true)->firstOrFail();
     app(RecordPayment::class)(auth()->user(), $reservation, $master, null, new NewPaymentData($cash->id, PaymentPurpose::Advance, '200.00', null, (string) Str::uuid()));
 
-    $page = ($this->openDialog)('S7');
+    $page = ($this->openSheet)('S7');
     ($this->pick)($page, 'Petronas Carigali Miri')
-        ->click('button:text-is("Save company")')
+        ->click('button:text-is("Save booking details")')
         ->waitForText('on the Master folio first')
         ->wait(1);
 
@@ -107,9 +105,9 @@ test('the master folio holds money', function () {
 });
 
 test('the credit limit', function () {
-    $page = ($this->openDialog)('S11');
+    $page = ($this->openSheet)('S11');
     ($this->pick)($page, 'Tiny Credit Trading')
-        ->click('button:text-is("Save company")')
+        ->click('button:text-is("Save booking details")')
         ->waitForText('Reason for going over the limit')
         ->wait(1);
 

@@ -13,6 +13,7 @@ use App\Data\Packages\TripMoneyData;
 use App\Data\Payments\PaymentProofData;
 use App\Data\Property\CurrencyData;
 use App\Data\Registration\RegistrationCardSheetData;
+use App\Data\Reservations\BookingDetailsOptionsData;
 use App\Data\Reservations\ConfirmationLetterSheetData;
 use App\Data\Reservations\PaymentScheduleData;
 use App\Data\Reservations\ReservationActivityData;
@@ -727,6 +728,9 @@ class ReservationController extends Controller
             'canViewCompany' => $user->can(PermissionEnum::CompanyView->value),
             'canOverrideCredit' => $user->can(PermissionEnum::CompanyCreditOverride->value),
             'companies' => Inertia::optional(fn () => $user->can(PermissionEnum::CompanyView->value) ? app(CompanyOptions::class)->active($property) : []),
+            'bookingDetailsOptions' => Inertia::optional(fn (): ?BookingDetailsOptionsData => $canManage
+                ? BookingDetailsOptionsData::forReservation($reservation, $user->can(PermissionEnum::CompanyView->value))
+                : null),
             'salesPeople' => Inertia::optional(fn () => $canManage ? app(SalesPeople::class)->options($property) : []),
             'marketSegments' => Inertia::optional(fn () => $canManage ? app(MarketSegments::class)->options($property) : []),
             'hasMarketSegments' => $property->marketSegments()->exists(),

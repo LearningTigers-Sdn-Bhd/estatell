@@ -11,7 +11,7 @@ use Carbon\CarbonInterface;
  * caused it. The `RateQuote` refusal codes are passed through as they are. `unitsWithPostedRoomLines` lists the units
  * whose posted room lines stay on their own folio because a billing mode routing rule now sends room charges to the
  * Master folio (see `SyncRoutingRules`), and `unitAdvances` the Advance money left on those units' own folios (amount
- * by unit id). Only `AddUnit` and `UpdateReservationCompany` fill them. `unit` is the unit `AddUnit` added.
+ * by unit id). Only `AddUnit`, `UpdateReservationCompany` and `UpdateBookingDetails` fill them. `unit` is the unit `AddUnit` added.
  */
 class ReservationResult
 {
@@ -50,6 +50,18 @@ class ReservationResult
     public const REFUSAL_COMPANY_NOT_AVAILABLE = 'company_not_available';
 
     public const REFUSAL_BOOKING_SOURCE_NOT_AVAILABLE = 'booking_source_not_available';
+
+    /** The booking came from the Booking Engine or the channel manager, so its source stays. */
+    public const REFUSAL_BOOKING_SOURCE_LOCKED = 'booking_source_locked';
+
+    /** The channel manager gave the reference. */
+    public const REFUSAL_EXTERNAL_REFERENCE_LOCKED = 'external_reference_locked';
+
+    /** The reservation is closed, so its company stays. */
+    public const REFUSAL_COMPANY_LOCKED = 'company_locked';
+
+    /** A Company / Travel agent source needs a company. */
+    public const REFUSAL_COMPANY_REQUIRED = 'company_required';
 
     public const REFUSAL_RATE_PLAN_NOT_LINKED_TO_COMPANY = 'rate_plan_not_linked_to_company';
 

@@ -8,6 +8,7 @@ use App\Enums\PermissionEnum;
 use App\Enums\ReservationStatus;
 use App\Enums\SellUnit;
 use App\Models\Bed;
+use App\Models\BookingSource;
 use App\Models\Company;
 use App\Models\Guest;
 use App\Models\PackagePrice;
@@ -209,6 +210,20 @@ test('a company source needs the company', function () {
     $this->actingAs($setup['manager'])
         ->post(route('reservations.package.store', $setup['kinabatangan']->code), packagePageBody($setup, ['booking_source_id' => $source->id]))
         ->assertSessionHasErrors(['company_id' => 'Select the company.']);
+});
+
+test('an OTA trip saves without its booking number', function () {
+    $setup = packageBookingSetup();
+    $source = BookingSource::factory()->ota()->create(['property_id' => $setup['kinabatangan']->id]);
+
+    $this->actingAs($setup['manager'])
+        ->post(route('reservations.package.store', $setup['kinabatangan']->code), packagePageBody($setup, ['booking_source_id' => $source->id, 'external_reference' => '']))
+        ->assertSessionHasNoErrors();
+
+    $reservation = Reservation::query()->where('property_id', $setup['kinabatangan']->id)->sole();
+
+    expect($reservation->booking_source_id)->toBe($source->id)
+        ->and($reservation->external_reference)->toBeNull();
 });
 
 test('a changed price needs a reason', function () {

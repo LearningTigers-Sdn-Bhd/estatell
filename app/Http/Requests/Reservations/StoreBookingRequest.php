@@ -69,7 +69,7 @@ class StoreBookingRequest extends FormRequest
     }
 
     /**
-     * Only the shape is checked here, plus the booking source rules (an OTA source needs the OTA booking number, a Company / Travel agent source needs a company) and the walk-in rule that every unit needs a room or bed. `CreateBooking` and the
+     * Only the shape is checked here, plus the booking source rules (a Company / Travel agent source needs a company) and the walk-in rule that every unit needs a room or bed. `CreateBooking` and the
      * Actions under it check the stay, restrictions, availability and prices, and refuse with a code.
      *
      * @return array<string, ValidationRule|array<mixed>|string>
@@ -342,10 +342,6 @@ class StoreBookingRequest extends FormRequest
             $validator->errors()->add('booking_source_id', __('This booking source is not available. Pick another.'));
         } elseif ($type->requiresCompany() && ! $this->filled('company_id')) {
             $validator->errors()->add('company_id', __('Select the company.'));
-        }
-
-        if ($type->requiresExternalReference() && trim((string) $this->input('external_reference')) === '') {
-            $validator->errors()->add('external_reference', __('Enter the OTA booking number.'));
         }
     }
 

@@ -19,6 +19,7 @@ use App\Models\Property;
 use App\Services\Facilities\ActivityRunSheet;
 use App\Services\Facilities\ActivitySessionBookings;
 use App\Services\NightAudit\CurrentBusinessDate;
+use App\Services\Packages\TourOptions;
 use App\Services\Property\PrintedPdf;
 use App\Services\Property\PropertyToday;
 use Carbon\CarbonImmutable;
@@ -44,7 +45,7 @@ class ActivityRunSheetController extends Controller
      * loads without guest data, and a booking that redirects back keeps the Sheet up to date. Without
      * `viewSessionGuests` it stays null and the page offers no Sheet.
      */
-    public function index(Request $request, Property $property, ActivityRunSheet $runSheet, ActivitySessionBookings $sessionBookings, CurrentBusinessDate $businessDate, PropertyToday $today): Response
+    public function index(Request $request, Property $property, ActivityRunSheet $runSheet, ActivitySessionBookings $sessionBookings, CurrentBusinessDate $businessDate, PropertyToday $today, TourOptions $tours): Response
     {
         $validated = $request->validate([
             'date' => ['nullable', 'date_format:Y-m-d'],
@@ -83,6 +84,8 @@ class ActivityRunSheetController extends Controller
             'canManageEvents' => $request->user()->can(PermissionEnum::EventsManage->value),
             // A walk-in booking makes a non-room reservation and a guest.
             'canBookWalkIn' => $request->user()->can(PermissionEnum::EventsManage->value) && $request->user()->can(PermissionEnum::GuestsManage->value),
+            // The facilities with a day tour: the Book flow offers Day tour when it can book one of them.
+            'tourFacilityIds' => $request->user()->can(PermissionEnum::FacilitiesBook->value) ? $tours->facilityIds($property) : [],
             'canViewSessionGuests' => $canViewSessionGuests,
             'currency' => CurrencyData::forProperty($property),
             'sessionKey' => $validated['session'] ?? null,

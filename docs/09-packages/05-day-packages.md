@@ -43,11 +43,50 @@ A day package is a package plan, so it keeps everything packages have: pax tiers
 
 **Book tour** on the event's Bookings tab and the reservation's Activities & facilities tab (`BookTourSheet`), shown with `facilities.book` when a day package with an active facility is open to the payer (`TourOptions`: the event's payer company, or the reservation's company, as `CompanyRateAccess::deskAllows()`).
 
-- Fields: Tour, Date, Session (the facility's sessions), Adults, Children's ages, Charge to (reservation), Change the price (total and reason), Notes. A tour with a third-party stay says so and asks for the hotel's confirmation number in Notes.
-- Price: `POST tours/quote` (`tours.quote`) answers `PackageQuoteData`: each part, the paying guests, the total. The browser calculates nothing.
+- Fields: Tour, Date, Session (the facility's sessions), Adults, Children (a number, then one required age field for each child), Charge to (reservation), Change the price (total and reason), Notes. A tour with a third-party stay says so and asks for the hotel's confirmation number in Notes.
+- Price: `POST tours/quote` (`tours.quote`) answers `PackageQuoteData`: each part, the paying guests, the total. The browser calculates nothing. A refused age, date or number of adults shows under its field. **Book tour** stays off until the price of the current tour, date and party is in.
+- On an event, Date takes the days of the event only.
 - Save: `POST tours` (`tours.store`, `TourController`, `TourRequest`) → `BookTour`.
 
 `BookTour` (`forEvent`, `forReservation`) refuses, writing nothing: not an active day package (`tour_not_found`), no facility (`tour_facility_missing`), an agent package the payer may not use (`tour_not_for_company`), no price for the date or party (`tour_price_missing`), a changed price with no reason (`tour_reason_required`), and every refusal of `BookFacility` (`facility_full`, a closed folio, a reservation not live). It books a facility booking on the package's facility: `quantity` = every guest (places), `unit_amount` = the tour's price, the day package, the adults and each child's age. A changed price is logged (`facility_bookings.tour_price_changed`, with the sheet price and the reason).
+
+### Book a tour for a walk-in
+
+> **Built** 2026-12-31. Asked for by Tanini: staff could not book TK04, TK06 or TK07 from the Activity Calendar.
+
+A guest who is not staying books a tour in one save, as a [walk-in activity](../33-facilities/04-facility-bookings.md#walk-in) does. `POST tours/walk-in` (`tours.walk-in`, `TourController::storeWalkIn`, `WalkInTourRequest`) → `BookWalkInTour`: a **Confirmed** non-room reservation named after the guest on the tour date, its folio, and the tour through `BookTour::forEvent()`. A refusal rolls everything back, the reservation number included.
+
+| Who pays                          | Payer of the reservation and folio | Guest profile | Phone                                      |
+| --------------------------------- | ---------------------------------- | ------------- | ------------------------------------------ |
+| The guest (no `company_id`)       | The new guest                      | Made          | On the guest                               |
+| A company or agent (`company_id`) | The company                        | Not made      | In the reservation's Notes: "Guest phone:" |
+
+- A reservation has one payer (`events_payer_check`), so an agent's walk-in keeps the guest's name only as the reservation's name.
+- With an agent, agent-only tours and their prices work, as `CompanyRateAccess::deskAllows()` checks the payer.
+- It needs `facilities.book`, `events.manage` and `guests.manage`. `company_id` also needs `company.view` and an Active company of the property.
+
+### From the Activity Calendar and the Timeline
+
+The [Book flow](../33-facilities/05-timeline-and-report.md#book-from-the-timeline) starts with **What to book**: One activity (picked first) or Day tour. **Next** opens the Book tour Sheet with the date and a card that names who it is for, with **Change**. The price is the last block, with **Change the price** inside it.
+
+- What to book shows only when a day tour runs on the facility the flow started from, or on any facility when it started from **+ Book**.
+- Started from a session, the Sheet offers only the tours of that facility and picks that session.
+- A walk-in's day tour also asks for **Company or agent** (optional, with `company.view`).
+- A payer with no tour stays on the For step: "No day tour is open to this payer."
+- Calendar cards keep the facility's name, because several tours can share one session.
+
+### Tours by payer
+
+The Book flow of the Activity Calendar and the Timeline asks which tours the payer may book (`TourOptions::for()`), so an agent-only tour shows only for its agent.
+
+| For         | Route                                              | Payer                                            |
+| ----------- | -------------------------------------------------- | ------------------------------------------------ |
+| Reservation | `GET facility-bookings/owners/reservations/{id}`   | The reservation's company                        |
+| Event       | `GET facility-bookings/owners/events/{id}`         | The event's payer company                        |
+| Walk-in     | `GET facility-bookings/owners/walk-in?company_id=` | The company picked, or the guest with no company |
+
+- The walk-in answer also has `companies`, the Active companies that can pay (empty without `company.view`).
+- Both pages send `tourFacilityIds` (`TourOptions::facilityIds()`): the active facilities with a day tour, whoever may book it. It is empty without `facilities.book`.
 
 ## Posting and lists
 
