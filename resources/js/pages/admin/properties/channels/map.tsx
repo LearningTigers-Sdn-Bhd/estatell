@@ -3,20 +3,13 @@ import { ArrowLeft, RefreshCw, Save, TriangleAlert } from 'lucide-react';
 import { Fragment, useState } from 'react';
 import { FormActions } from '@/components/pms/form-actions';
 import { PageHeader } from '@/components/pms/page-header';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import { Stepper } from '@/components/pms/stepper';
 import { Workspace } from '@/components/pms/workspace';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
-import {
-    Select,
-    SelectContent,
-    SelectGroup,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
 import {
     Table,
@@ -352,9 +345,9 @@ export default function ChannelMap({
                                         {map.otaName} price. No prices or
                                         availability are sent for it.
                                     </p>
-                                    <Select
+                                    <SearchableSelect
                                         name="unmapped_rate_plan_id"
-                                        items={unmappedItems}
+                                        options={unmappedItems}
                                         value={
                                             map.unmappedRatePlanId === null
                                                 ? NONE
@@ -387,26 +380,10 @@ export default function ChannelMap({
                                                 },
                                             )
                                         }
-                                    >
-                                        <SelectTrigger
-                                            aria-label={`Rate plan for unmapped ${map.otaName} rates`}
-                                            className="w-full bg-background"
-                                        >
-                                            <SelectValue />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            <SelectGroup>
-                                                {unmappedItems.map((item) => (
-                                                    <SelectItem
-                                                        key={item.value}
-                                                        value={item.value}
-                                                    >
-                                                        {item.label}
-                                                    </SelectItem>
-                                                ))}
-                                            </SelectGroup>
-                                        </SelectContent>
-                                    </Select>
+                                        clearable={false}
+                                        aria-label={`Rate plan for unmapped ${map.otaName} rates`}
+                                        className="w-full bg-background"
+                                    />
                                 </section>
                             </div>
                         }
@@ -476,85 +453,39 @@ export default function ChannelMap({
                                             })),
                                         ];
                                         const roomSelect = (
-                                            <Select
-                                                items={roomItems}
+                                            <SearchableSelect
+                                                options={roomItems}
                                                 value={
                                                     rooms[row.roomCode] ?? NONE
                                                 }
                                                 onValueChange={(value) =>
                                                     chooseRoom(
                                                         row.roomCode,
-                                                        value as string,
+                                                        value,
                                                     )
                                                 }
-                                            >
-                                                <SelectTrigger
-                                                    aria-label={`Estatell room for ${row.roomTitle}`}
-                                                    className="w-full bg-background"
-                                                >
-                                                    <SelectValue />
-                                                </SelectTrigger>
-                                                <SelectContent>
-                                                    <SelectGroup>
-                                                        {roomItems.map(
-                                                            (item) => (
-                                                                <SelectItem
-                                                                    key={
-                                                                        item.value
-                                                                    }
-                                                                    value={
-                                                                        item.value
-                                                                    }
-                                                                >
-                                                                    {item.label}
-                                                                </SelectItem>
-                                                            ),
-                                                        )}
-                                                    </SelectGroup>
-                                                </SelectContent>
-                                            </Select>
+                                                clearable={false}
+                                                aria-label={`Estatell room for ${row.roomTitle}`}
+                                                className="w-full bg-background"
+                                            />
                                         );
                                         const planSelect = (
-                                            <Select
+                                            <SearchableSelect
                                                 disabled={!rooms[row.roomCode]}
-                                                items={choices}
+                                                options={choices}
                                                 value={row.estatell ?? NONE}
                                                 onValueChange={(value) =>
                                                     change(row.key, {
                                                         estatell:
                                                             value === NONE
                                                                 ? null
-                                                                : (value as string),
+                                                                : value,
                                                     })
                                                 }
-                                            >
-                                                <SelectTrigger
-                                                    aria-label={`Estatell room and rate for ${label(row)}`}
-                                                    className="w-full"
-                                                >
-                                                    <SelectValue />
-                                                </SelectTrigger>
-                                                <SelectContent>
-                                                    <SelectGroup>
-                                                        {choices.map(
-                                                            (choice) => (
-                                                                <SelectItem
-                                                                    key={
-                                                                        choice.value
-                                                                    }
-                                                                    value={
-                                                                        choice.value
-                                                                    }
-                                                                >
-                                                                    {
-                                                                        choice.label
-                                                                    }
-                                                                </SelectItem>
-                                                            ),
-                                                        )}
-                                                    </SelectGroup>
-                                                </SelectContent>
-                                            </Select>
+                                                clearable={false}
+                                                aria-label={`Estatell room and rate for ${label(row)}`}
+                                                className="w-full"
+                                            />
                                         );
 
                                         if (!map.usesRates) {

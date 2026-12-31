@@ -41,7 +41,7 @@ test('the record payment dialog', function () {
         ->click('button:has-text("Record payment")')
         ->waitForText('Total to collect')
         ->wait(1)
-        ->assertSeeIn('#payment-method', 'Cash');
+        ->assertValue('#payment-method', 'Cash');
 
     $this->shoot($page, 'record-payment', frame: '[role="dialog"]');
 });

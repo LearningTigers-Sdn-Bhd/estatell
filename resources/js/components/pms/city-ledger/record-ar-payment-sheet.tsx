@@ -2,9 +2,9 @@ import { useForm, useHttp } from '@inertiajs/react';
 import { AlertCircleIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { DatePicker } from '@/components/pms/date-picker';
-import { EnumSelect } from '@/components/pms/enum-select';
 import { FormOverlay } from '@/components/pms/form-overlay';
 import { MoneyInput } from '@/components/pms/money-input';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import { useFreshOnOpen } from '@/components/pms/use-fresh-on-open';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -116,7 +116,7 @@ function RecordForm({
         >
             <Field data-invalid={!!errors.payment_method_id}>
                 <FieldLabel htmlFor="ar-method">Method</FieldLabel>
-                <EnumSelect
+                <SearchableSelect
                     id="ar-method"
                     options={methods.map((one) => ({
                         value: String(one.id),
@@ -126,7 +126,8 @@ function RecordForm({
                     onValueChange={(value) =>
                         form.setData('payment_method_id', value)
                     }
-                    aria-invalid={!!errors.payment_method_id}
+                    invalid={!!errors.payment_method_id}
+                    clearable={false}
                 />
                 <FieldError>{errors.payment_method_id}</FieldError>
             </Field>

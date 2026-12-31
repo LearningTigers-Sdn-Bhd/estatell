@@ -1,7 +1,6 @@
 import { router } from '@inertiajs/react';
 import { ChevronRight, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { EnumSelect } from '@/components/pms/enum-select';
 import type { EnumOption } from '@/components/pms/enum-select';
 import {
     EMPTY_GUEST_DETAILS,
@@ -11,6 +10,7 @@ import type { GuestDetails } from '@/components/pms/guests/guest-details-fields'
 import { PhoneInput } from '@/components/pms/phone-input';
 import { PortalIdField } from '@/components/pms/portal/portal-id-field';
 import type { GuestRow } from '@/components/pms/portal/booking-guest-rows';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import { Button } from '@/components/ui/button';
 import {
     Collapsible,
@@ -571,7 +571,7 @@ export function BookingDraftGuestRow({
                         >
                             Stays in
                         </FieldLabel>
-                        <EnumSelect
+                        <SearchableSelect
                             id={`${idPrefix}-unit`}
                             name="unit"
                             options={units}
@@ -581,7 +581,8 @@ export function BookingDraftGuestRow({
                                 onUnitChange(value);
                                 setErrors(({ unit: _gone, ...rest }) => rest);
                             }}
-                            aria-invalid={!!errors.unit}
+                            invalid={!!errors.unit}
+                            clearable={false}
                         />
                         <FieldError>{errors.unit}</FieldError>
                     </Field>

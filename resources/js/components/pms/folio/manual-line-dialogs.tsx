@@ -2,7 +2,6 @@ import { useForm } from '@inertiajs/react';
 import { Plus, Trash2 } from 'lucide-react';
 import { taxLabel } from '@/components/pms/charge-item-taxes-field';
 import { EditLineForm } from '@/components/pms/folio/edit-line-form';
-import { EnumSelect } from '@/components/pms/enum-select';
 import { FormOverlay } from '@/components/pms/form-overlay';
 import { MoneyInput } from '@/components/pms/money-input';
 import { MoneyText } from '@/components/pms/money-text';
@@ -12,6 +11,7 @@ import {
     ReasonField,
     useBatchKey,
 } from '@/components/pms/folio/manual-line-shared';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import { useFreshOnOpen } from '@/components/pms/use-fresh-on-open';
 import { useRetainedValue } from '@/components/pms/use-retained-value';
 import { Button } from '@/components/ui/button';
@@ -130,7 +130,7 @@ function SplitForm({ open, onClose, context, reason, row, line }: FormProps) {
                     {parts.map((part, index) => (
                         <div key={index} className="flex items-start gap-2">
                             <div className="min-w-0 flex-1">
-                                <EnumSelect
+                                <SearchableSelect
                                     className="w-full"
                                     aria-label={`Folio of part ${index + 1}`}
                                     options={options}
@@ -138,6 +138,7 @@ function SplitForm({ open, onClose, context, reason, row, line }: FormProps) {
                                     onValueChange={(value) =>
                                         setPart(index, { folio_id: value })
                                     }
+                                    clearable={false}
                                 />
                             </div>
                             <div className="w-36">

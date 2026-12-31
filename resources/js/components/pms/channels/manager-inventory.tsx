@@ -17,6 +17,7 @@ import { EnumSelect } from '@/components/pms/enum-select';
 import { DateGrid } from '@/components/pms/grid/date-grid';
 import type { GridRow } from '@/components/pms/grid/date-grid';
 import { buildDateColumns } from '@/components/pms/grid/date-columns';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import { Button } from '@/components/ui/button';
 import {
     InputGroup,
@@ -369,14 +370,14 @@ export function ManagerInventory({
                         aria-label="Show"
                         className="w-48"
                     />
-                    <EnumSelect
+                    <SearchableSelect
                         options={grid.rooms.map((room) => ({
                             value: String(room.id),
                             label: room.name,
                         }))}
                         value={roomId}
                         onValueChange={setRoomId}
-                        allLabel="Rooms filter"
+                        placeholder="Rooms filter"
                         aria-label="Rooms"
                         className="w-48"
                     />
@@ -446,14 +447,14 @@ export function ManagerInventory({
                     >
                         <ChevronRight />
                     </Button>
-                    <EnumSelect
+                    <SearchableSelect
                         options={grid.rooms.map((room) => ({
                             value: String(room.id),
                             label: room.name,
                         }))}
                         value={roomId}
                         onValueChange={setRoomId}
-                        allLabel="All room types"
+                        placeholder="All room types"
                         aria-label="Room type"
                         className="w-52"
                     />

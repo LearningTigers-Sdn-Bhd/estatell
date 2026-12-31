@@ -1,8 +1,8 @@
 import { useForm } from '@inertiajs/react';
 import { DatePicker } from '@/components/pms/date-picker';
-import { EnumSelect } from '@/components/pms/enum-select';
 import { FormOverlay } from '@/components/pms/form-overlay';
 import { MoneyInput } from '@/components/pms/money-input';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import { useFreshOnOpen } from '@/components/pms/use-fresh-on-open';
 import {
     Field,
@@ -141,7 +141,7 @@ function ExtraBedForm({
             {bed === null && units.length > 1 && (
                 <Field>
                     <FieldLabel htmlFor="extra-bed-unit">Room</FieldLabel>
-                    <EnumSelect
+                    <SearchableSelect
                         id="extra-bed-unit"
                         name="unit_id"
                         options={units.map((one) => ({
@@ -164,13 +164,14 @@ function ExtraBedForm({
                                 sleeper: 'none',
                             }));
                         }}
+                        clearable={false}
                     />
                 </Field>
             )}
             {bed === null && (
                 <Field data-invalid={!!errors.extra_bed_id}>
                     <FieldLabel htmlFor="extra-bed-type">Type</FieldLabel>
-                    <EnumSelect
+                    <SearchableSelect
                         id="extra-bed-type"
                         name="extra_bed_id"
                         options={options.map((one) => ({
@@ -179,7 +180,7 @@ function ExtraBedForm({
                         }))}
                         value={data.extra_bed_id}
                         placeholder="Choose a type"
-                        aria-invalid={!!errors.extra_bed_id}
+                        invalid={!!errors.extra_bed_id}
                         onValueChange={(value) =>
                             form.setData((current) => ({
                                 ...current,
@@ -190,6 +191,7 @@ function ExtraBedForm({
                                     )?.amount ?? '',
                             }))
                         }
+                        clearable={false}
                     />
                     {free !== null && (
                         <FieldDescription>
@@ -267,7 +269,7 @@ function ExtraBedForm({
                 <FieldLabel htmlFor="extra-bed-sleeper">
                     Who sleeps on it
                 </FieldLabel>
-                <EnumSelect
+                <SearchableSelect
                     id="extra-bed-sleeper"
                     name="sleeper"
                     options={[
@@ -290,8 +292,9 @@ function ExtraBedForm({
                             : []),
                     ]}
                     value={data.sleeper}
-                    aria-invalid={!!errors.sleeper}
+                    invalid={!!errors.sleeper}
                     onValueChange={(value) => form.setData('sleeper', value)}
+                    clearable={false}
                 />
                 {(data.sleeper === 'adult' || data.sleeper === 'child') && (
                     <FieldDescription>

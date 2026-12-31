@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import type { EnumOption } from '@/components/pms/enum-select';
 import {
     Combobox,
@@ -113,6 +113,8 @@ export function SearchableSelect({
         [value, label],
     );
 
+    const inputRef = useRef<HTMLInputElement>(null);
+
     return (
         <Combobox
             items={groups ?? listed}
@@ -121,9 +123,17 @@ export function SearchableSelect({
             onValueChange={(next) => {
                 const picked = (next as EnumOption | null)?.value ?? '';
 
-                if (picked !== '' || clearable) {
-                    onValueChange(picked);
+                if (picked === '' && !clearable) {
+                    return;
                 }
+
+                onValueChange(picked);
+
+                // As in `EnumSelect`: the hidden input changes without a DOM event, so tell a surrounding Inertia <Form>.
+                const form = inputRef.current?.closest('form');
+                requestAnimationFrame(() =>
+                    form?.dispatchEvent(new Event('change', { bubbles: true })),
+                );
             }}
             onOpenChange={(open) => onOpenChange?.(open)}
             isItemEqualToValue={(item, picked) => item.value === picked.value}
@@ -133,6 +143,7 @@ export function SearchableSelect({
             autoHighlight
         >
             <ComboboxInput
+                ref={inputRef}
                 id={id}
                 placeholder={
                     placeholder ??

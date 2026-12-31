@@ -1,7 +1,7 @@
 import { Form, Head, Link, router, usePage } from '@inertiajs/react';
 import { TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
-import { EnumSelect } from '@/components/pms/enum-select';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import { Button, buttonVariants } from '@/components/ui/button';
 import {
     Card,
@@ -145,14 +145,15 @@ export default function ViewAsShow({
                                             <FieldLabel htmlFor="user">
                                                 User
                                             </FieldLabel>
-                                            <EnumSelect
+                                            <SearchableSelect
                                                 id="user"
                                                 name="user"
                                                 options={userOptions}
                                                 value={userId}
                                                 onValueChange={setUserId}
                                                 disabled={!!blocked}
-                                                aria-invalid={!!errors.user}
+                                                invalid={!!errors.user}
+                                                clearable={false}
                                             />
                                             <FieldError>
                                                 {errors.user}

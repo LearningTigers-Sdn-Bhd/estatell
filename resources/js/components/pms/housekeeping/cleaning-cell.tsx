@@ -3,8 +3,8 @@ import { Pencil, Trash2 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import type { EnumOption } from '@/components/pms/enum-select';
-import { EnumSelect } from '@/components/pms/enum-select';
 import { FormOverlay } from '@/components/pms/form-overlay';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import { Button } from '@/components/ui/button';
 import {
     DropdownMenu,
@@ -239,14 +239,15 @@ export function CleaningTimesDialog({
                 <FieldLabel htmlFor="cleaning-housekeeper">
                     Housekeeper
                 </FieldLabel>
-                <EnumSelect
+                <SearchableSelect
                     id="cleaning-housekeeper"
                     options={staffOptions}
                     value={form.data.housekeeper_id}
                     onValueChange={(value) =>
                         form.setData('housekeeper_id', value)
                     }
-                    aria-invalid={!!errors.housekeeper_id}
+                    invalid={!!errors.housekeeper_id}
+                    clearable={false}
                 />
                 <FieldError>{errors.housekeeper_id}</FieldError>
             </Field>

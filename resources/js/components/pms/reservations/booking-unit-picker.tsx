@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from 'react';
-import { EnumSelect } from '@/components/pms/enum-select';
 import { SearchableSelect } from '@/components/pms/searchable-select';
 import { freeUnits } from '@/routes/reservations';
 
@@ -22,7 +21,6 @@ export function BookingUnitPicker({
     label,
     dayUse = null,
     walkIn = false,
-    searchable = false,
 }: {
     id: string;
     roomTypeId: string;
@@ -40,8 +38,6 @@ export function BookingUnitPicker({
     dayUse?: { start: string; hours: string } | null;
     /** A walk-in: the guest takes the room now, and the list also shows rooms or beds that are not ready, disabled. */
     walkIn?: boolean;
-    /** Type to search the list: the booking form, where a property can have many rooms. */
-    searchable?: boolean;
 }) {
     const ready =
         roomTypeId !== '' &&
@@ -157,39 +153,24 @@ export function BookingUnitPicker({
         }
     };
 
-    if (searchable) {
-        return (
-            <SearchableSelect
-                id={id}
-                aria-label={label}
-                options={options}
-                value={value}
-                onValueChange={onChange}
-                onOpenChange={loadOnOpen}
-                emptyText={
-                    failed
-                        ? 'The list did not load. Open it again.'
-                        : units.length === 0
-                          ? 'None free.'
-                          : 'No matches.'
-                }
-                loading={!failed && loaded?.key !== key}
-                disabled={!ready}
-                invalid={invalid}
-            />
-        );
-    }
-
     return (
-        <EnumSelect
+        <SearchableSelect
             id={id}
             aria-label={label}
             options={options}
             value={value}
             onValueChange={onChange}
             onOpenChange={loadOnOpen}
+            emptyText={
+                failed
+                    ? 'The list did not load. Open it again.'
+                    : units.length === 0
+                      ? 'None free.'
+                      : 'No matches.'
+            }
+            loading={!failed && loaded?.key !== key}
             disabled={!ready}
-            aria-invalid={invalid}
+            invalid={invalid}
         />
     );
 }

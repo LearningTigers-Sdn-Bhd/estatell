@@ -9,6 +9,7 @@ import {
 import { EnumSelect } from '@/components/pms/enum-select';
 import type { EnumOption } from '@/components/pms/enum-select';
 import { FormOverlay } from '@/components/pms/form-overlay';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import { useFreshOnOpen } from '@/components/pms/use-fresh-on-open';
 import {
     Field,
@@ -355,7 +356,7 @@ function IssueFolioEInvoiceForm({
                         <FieldLabel htmlFor="einvoice-state-code">
                             State *
                         </FieldLabel>
-                        <EnumSelect
+                        <SearchableSelect
                             id="einvoice-state-code"
                             options={MALAYSIA_STATES}
                             value={data.buyer_snapshot.state_code}
@@ -363,6 +364,7 @@ function IssueFolioEInvoiceForm({
                                 updateSnapshot('state_code', val)
                             }
                             className="w-full"
+                            clearable={false}
                         />
                         <FieldError>
                             {errors['buyer_snapshot.state_code']}

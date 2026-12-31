@@ -5,6 +5,7 @@ import { taxLabel } from '@/components/pms/charge-item-taxes-field';
 import { MoneyInput } from '@/components/pms/money-input';
 import { MoneyText } from '@/components/pms/money-text';
 import { MultiCombobox } from '@/components/pms/multi-combobox';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import { Button } from '@/components/ui/button';
 import { FieldError } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
@@ -371,7 +372,7 @@ export function ManualFolioRows({
                                         }
                                     >
                                         {row.type === 'charge' && (
-                                            <EnumSelect
+                                            <SearchableSelect
                                                 aria-label={`${label} item`}
                                                 options={itemOptions}
                                                 placeholder="Choose a charge"
@@ -393,11 +394,12 @@ export function ManualFolioRows({
                                                         tax_ids: null,
                                                     });
                                                 }}
-                                                aria-invalid={invalid('item')}
+                                                invalid={invalid('item')}
+                                                clearable={false}
                                             />
                                         )}
                                         {row.type === 'payment' && (
-                                            <EnumSelect
+                                            <SearchableSelect
                                                 aria-label={`${label} method`}
                                                 options={methodOptions}
                                                 placeholder="Choose a method"
@@ -408,11 +410,12 @@ export function ManualFolioRows({
                                                             value,
                                                     })
                                                 }
-                                                aria-invalid={invalid('item')}
+                                                invalid={invalid('item')}
+                                                clearable={false}
                                             />
                                         )}
                                         {row.type === 'refund' && (
-                                            <EnumSelect
+                                            <SearchableSelect
                                                 aria-label={`${label} payment to refund`}
                                                 options={paymentOptions}
                                                 placeholder="Choose a payment"
@@ -432,7 +435,8 @@ export function ManualFolioRows({
                                                             next?.left ?? '',
                                                     });
                                                 }}
-                                                aria-invalid={invalid('item')}
+                                                invalid={invalid('item')}
+                                                clearable={false}
                                             />
                                         )}
                                     </Cell>
@@ -664,7 +668,7 @@ export function ManualFolioRows({
                                     {showRoom && (
                                         <Cell label="Room">
                                             {row.type === 'charge' ? (
-                                                <EnumSelect
+                                                <SearchableSelect
                                                     aria-label={`${label} room`}
                                                     options={unitOptions}
                                                     placeholder="Choose a room"
@@ -674,9 +678,8 @@ export function ManualFolioRows({
                                                             unit_id: value,
                                                         })
                                                     }
-                                                    aria-invalid={invalid(
-                                                        'unit_id',
-                                                    )}
+                                                    invalid={invalid('unit_id')}
+                                                    clearable={false}
                                                 />
                                             ) : (
                                                 <Dot />

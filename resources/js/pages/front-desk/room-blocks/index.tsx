@@ -9,6 +9,7 @@ import { EnumSelect } from '@/components/pms/enum-select';
 import { FilterBar } from '@/components/pms/filter-bar';
 import { PageHeader } from '@/components/pms/page-header';
 import { RoomBlockForm } from '@/components/pms/room-block-form';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import { TabLinks, withTabCrumb } from '@/components/pms/tab-links';
 import type { TabLink } from '@/components/pms/tab-links';
 import {
@@ -625,15 +626,16 @@ export default function RoomBlocksIndex({
                         searchPlaceholder="Search by room, bed, room type or notes"
                     >
                         {roomGroups.length > 0 && (
-                            <EnumSelect
+                            <SearchableSelect
                                 options={roomGroups.map((group) => ({
                                     value: String(group.id),
                                     label: group.name,
                                 }))}
-                                allLabel="All room groups"
+                                placeholder="All room groups"
                                 value={groupId}
                                 onValueChange={setGroupId}
                                 aria-label="Room group"
+                                className="w-48"
                             />
                         )}
                         <EnumSelect

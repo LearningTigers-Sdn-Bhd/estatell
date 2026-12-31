@@ -35,6 +35,7 @@ import type { MultiComboboxOption } from '@/components/pms/multi-combobox';
 import { PageHeader } from '@/components/pms/page-header';
 import { ReportExportMenu } from '@/components/pms/reports/report-export-menu';
 import { ReportLayoutSheet } from '@/components/pms/reports/report-layout-sheet';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
@@ -678,23 +679,23 @@ export function ReportScreen<TRow extends { key: number | string }>({
                         </ToggleGroup>
                     )}
                     {codeOptions.length > 0 && (
-                        <EnumSelect
+                        <SearchableSelect
                             options={codeOptions}
-                            allLabel="All codes"
+                            placeholder="All codes"
                             value={code ?? ''}
                             onValueChange={(next) => visit({ code: next })}
                             aria-label="Transaction code"
-                            className="w-auto"
+                            className="w-56"
                         />
                     )}
                     {(staffOptions.length > 0 || staff) && (
-                        <EnumSelect
+                        <SearchableSelect
                             options={staffOptions}
-                            allLabel="All staff"
+                            placeholder="All staff"
                             value={staff ?? ''}
                             onValueChange={(next) => visit({ staff: next })}
                             aria-label="Staff"
-                            className="w-auto"
+                            className="w-56"
                         />
                     )}
                     {bucketOptions.length > 0 && (

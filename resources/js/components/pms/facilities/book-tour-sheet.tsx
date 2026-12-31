@@ -5,6 +5,7 @@ import { EnumSelect } from '@/components/pms/enum-select';
 import { FormOverlay } from '@/components/pms/form-overlay';
 import { MoneyInput } from '@/components/pms/money-input';
 import { MoneyText } from '@/components/pms/money-text';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import { useFreshOnOpen } from '@/components/pms/use-fresh-on-open';
 import {
     Field,
@@ -332,7 +333,7 @@ function BookTourForm({
                             </span>
                         )}
                     </div>
-                    <EnumSelect
+                    <SearchableSelect
                         id="tour-plan"
                         name="rate_plan_id"
                         options={tours.map((one) => ({
@@ -341,6 +342,7 @@ function BookTourForm({
                         }))}
                         value={data.rate_plan_id}
                         onValueChange={pickTour}
+                        clearable={false}
                     />
                     {tour && tour.stays.length > 0 && (
                         <FieldDescription>
@@ -466,7 +468,7 @@ function BookTourForm({
                         <FieldLabel htmlFor="tour-charge-to">
                             Charge to
                         </FieldLabel>
-                        <EnumSelect
+                        <SearchableSelect
                             id="tour-charge-to"
                             name="charge_to"
                             options={owner.chargeToOptions}
@@ -474,6 +476,7 @@ function BookTourForm({
                             onValueChange={(value) =>
                                 form.setData('charge_to', value)
                             }
+                            clearable={false}
                         />
                         <FieldError>{errors.charge_to}</FieldError>
                     </Field>

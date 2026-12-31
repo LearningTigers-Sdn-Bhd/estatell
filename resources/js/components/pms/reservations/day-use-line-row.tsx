@@ -283,7 +283,6 @@ export function DayUseLineRow({
                     Room
                 </FieldLabel>
                 <BookingUnitPicker
-                    searchable
                     id={`line-${index}-room_id`}
                     label="Room"
                     roomTypeId={line.room_type_id}

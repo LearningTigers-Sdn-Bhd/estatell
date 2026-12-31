@@ -1,6 +1,5 @@
 import { Info, Pencil, TriangleAlert, X } from 'lucide-react';
 import { DateText } from '@/components/pms/date-text';
-import { EnumSelect } from '@/components/pms/enum-select';
 import { FormOverlay } from '@/components/pms/form-overlay';
 import { MoneyInput } from '@/components/pms/money-input';
 import { MoneyText } from '@/components/pms/money-text';
@@ -10,6 +9,7 @@ import {
 } from '@/components/pms/reservations/day-use-check-out-plan';
 import { DayUseTimeGroup } from '@/components/pms/reservations/day-use-time-group';
 import { useDayUseCheckOut } from '@/components/pms/reservations/use-day-use-check-out';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import { useFreshOnOpen } from '@/components/pms/use-fresh-on-open';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -82,13 +82,14 @@ function DayUseCheckOutForm(props: Props) {
             {preview !== null && preview.planOptions.length > 0 ? (
                 <Field data-invalid={!!errors.rate_plan_id}>
                     <FieldLabel htmlFor="day-use-plan">Plan</FieldLabel>
-                    <EnumSelect
+                    <SearchableSelect
                         id="day-use-plan"
                         name="rate_plan_id"
                         options={checkOutPlanOptions(preview)}
                         value={planSelectValue(state.planChoice, preview)}
                         onValueChange={state.pickPlan}
-                        aria-invalid={!!errors.rate_plan_id}
+                        invalid={!!errors.rate_plan_id}
+                        clearable={false}
                     />
                     {preview.planNote && state.planChoice === '' && (
                         <FieldDescription className="flex items-center gap-1">
@@ -349,7 +350,7 @@ function DayUseCheckOutForm(props: Props) {
                                 <FieldLabel htmlFor="day-use-method">
                                     Method
                                 </FieldLabel>
-                                <EnumSelect
+                                <SearchableSelect
                                     id="day-use-method"
                                     name="payment_method_id"
                                     options={state.methods.map((method) => ({
@@ -360,7 +361,8 @@ function DayUseCheckOutForm(props: Props) {
                                     onValueChange={(value) =>
                                         form.setData('payment_method_id', value)
                                     }
-                                    aria-invalid={!!errors.payment_method_id}
+                                    invalid={!!errors.payment_method_id}
+                                    clearable={false}
                                 />
                                 <FieldError>
                                     {errors.payment_method_id}

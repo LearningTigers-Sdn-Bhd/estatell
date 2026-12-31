@@ -12,6 +12,7 @@ import { FormOverlay } from '@/components/pms/form-overlay';
 import { GuestPicker } from '@/components/pms/guest-picker';
 import { MoneyInput } from '@/components/pms/money-input';
 import { MoneyText } from '@/components/pms/money-text';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import {
     KEEP_OPTIONS,
     useFormOptions,
@@ -841,14 +842,15 @@ function BookFacilityForm({
                             <FieldLabel htmlFor="booking-charge-to">
                                 Charge to
                             </FieldLabel>
-                            <EnumSelect
+                            <SearchableSelect
                                 id="booking-charge-to"
                                 name="charge_to"
                                 options={chargeToOptions}
                                 value={data.charge_to}
                                 onValueChange={pickChargeTo}
                                 placeholder="Choose a folio"
-                                aria-invalid={!!errors.charge_to}
+                                invalid={!!errors.charge_to}
+                                clearable={false}
                             />
                             <FieldError>{errors.charge_to}</FieldError>
                         </>

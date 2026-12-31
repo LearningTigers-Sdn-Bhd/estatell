@@ -1,5 +1,5 @@
-import { EnumSelect } from '@/components/pms/enum-select';
 import type { EnumOption } from '@/components/pms/enum-select';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 
 /** A guide or boat as the pickers show it. */
 export type CrewItem = { id: number; label: string; active: boolean };
@@ -12,7 +12,7 @@ export type CrewChange = Partial<{
 }>;
 
 /** The Select value for "Not set". */
-const NOT_SET = '';
+const NOT_SET = 'none';
 
 /** The available items, plus the one already picked when it has since been turned off. */
 function pickOptions(items: CrewItem[], pickedId: number | null): EnumOption[] {
@@ -54,7 +54,7 @@ export function ActivityCrewCell({
     }
 
     return (
-        <EnumSelect
+        <SearchableSelect
             aria-label={label}
             className={className}
             options={pickOptions(items, pickedId)}
@@ -62,6 +62,7 @@ export function ActivityCrewCell({
             onValueChange={(value) =>
                 onPick(value === NOT_SET ? null : Number(value))
             }
+            clearable={false}
         />
     );
 }

@@ -1,9 +1,9 @@
 import { Link } from '@inertiajs/react';
 import { PartyPopper, Plus, Trash2 } from 'lucide-react';
 import { EmptyState } from '@/components/pms/empty-state';
-import { EnumSelect } from '@/components/pms/enum-select';
 import type { HolidayRow } from '@/components/pms/rate-calendar/dynamic-holidays';
 import { PercentInput } from '@/components/pms/rate-calendar/percent-input';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import { Button } from '@/components/ui/button';
 import { FieldError } from '@/components/ui/field';
 import { formatBusinessDay } from '@/lib/business-date';
@@ -166,7 +166,7 @@ function HolidayFields({
         <li className="flex items-start gap-3 px-5 py-3">
             <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                 <div className="flex flex-wrap items-center gap-2 text-sm">
-                    <EnumSelect
+                    <SearchableSelect
                         aria-label={`Calendar, holiday row ${number}`}
                         className="w-full sm:w-56"
                         options={calendars.map((calendar) => ({
@@ -177,12 +177,13 @@ function HolidayFields({
                         onValueChange={(calendar_id) =>
                             onChange({ calendar_id, date_id: '' })
                         }
-                        aria-invalid={!!calendarError}
+                        invalid={!!calendarError}
+                        clearable={false}
                     />
-                    <EnumSelect
+                    <SearchableSelect
                         aria-label={`Date, holiday row ${number}`}
                         className="w-full sm:w-56"
-                        allLabel="All dates"
+                        placeholder="All dates"
                         options={dates.map((date) => ({
                             value: String(date.id),
                             label: date.name,
@@ -190,7 +191,7 @@ function HolidayFields({
                         }))}
                         value={row.date_id}
                         onValueChange={(date_id) => onChange({ date_id })}
-                        aria-invalid={!!dateError}
+                        invalid={!!dateError}
                     />
                     <PercentInput
                         name={`holiday row ${number}`}

@@ -7,6 +7,7 @@ import {
 } from '@/components/pms/e-invoice-fields';
 import { EnumSelect } from '@/components/pms/enum-select';
 import { FormOverlay } from '@/components/pms/form-overlay';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import { Field, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { einvoice } from '@/routes/finance/pos-orders';
@@ -112,7 +113,7 @@ export function PosEInvoiceDialog({
                 {text('postal_code', 'Postcode')}
                 <Field>
                     <FieldLabel htmlFor="einv-state">State</FieldLabel>
-                    <EnumSelect
+                    <SearchableSelect
                         id="einv-state"
                         name="state_code"
                         options={MALAYSIA_STATES}
@@ -120,6 +121,7 @@ export function PosEInvoiceDialog({
                         onValueChange={(value) =>
                             form.setData('state_code', value)
                         }
+                        clearable={false}
                     />
                 </Field>
             </div>

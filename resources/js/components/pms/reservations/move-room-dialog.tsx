@@ -1,9 +1,9 @@
 import { useForm, usePage } from '@inertiajs/react';
 import { DatePicker } from '@/components/pms/date-picker';
 import { DateText } from '@/components/pms/date-text';
-import { EnumSelect } from '@/components/pms/enum-select';
 import { FormOverlay } from '@/components/pms/form-overlay';
 import { useUnitPreview } from '@/components/pms/reservations/use-unit-preview';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import { KEEP_OPTIONS } from '@/components/pms/use-form-options';
 import { useFreshOnOpen } from '@/components/pms/use-fresh-on-open';
 import {
@@ -157,7 +157,7 @@ function MoveRoomForm({ open, onOpenChange, reservationId, unit }: Props) {
                         <FieldLabel htmlFor="move-room_type_id">
                             Room type
                         </FieldLabel>
-                        <EnumSelect
+                        <SearchableSelect
                             id="move-room_type_id"
                             options={preview.roomTypes.map((type) => ({
                                 value: String(type.id),
@@ -171,6 +171,7 @@ function MoveRoomForm({ open, onOpenChange, reservationId, unit }: Props) {
                                     target_id: '',
                                 }))
                             }
+                            clearable={false}
                         />
                         <FieldDescription>
                             Another room type keeps the booked prices and needs
@@ -181,7 +182,7 @@ function MoveRoomForm({ open, onOpenChange, reservationId, unit }: Props) {
             {preview !== null && preview.error === null && (
                 <Field data-invalid={!!targetError}>
                     <FieldLabel htmlFor="move-target_id">{noun}</FieldLabel>
-                    <EnumSelect
+                    <SearchableSelect
                         id="move-target_id"
                         options={preview.units.map((one) => ({
                             value: String(one.id),
@@ -197,7 +198,8 @@ function MoveRoomForm({ open, onOpenChange, reservationId, unit }: Props) {
                                 : `Choose a ${noun.toLowerCase()}`
                         }
                         disabled={preview.units.length === 0}
-                        aria-invalid={!!targetError}
+                        invalid={!!targetError}
+                        clearable={false}
                     />
                     <FieldError>{targetError}</FieldError>
                 </Field>

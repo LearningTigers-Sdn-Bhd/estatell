@@ -2,10 +2,10 @@ import { router } from '@inertiajs/react';
 import { Save, Undo2 } from 'lucide-react';
 import { useState } from 'react';
 import { BulkActionBar } from '@/components/pms/bulk-action-bar';
-import { EnumSelect } from '@/components/pms/enum-select';
 import { RoomGrid } from '@/components/pms/rooms/room-grid';
 import type { RoomGridSection } from '@/components/pms/rooms/room-grid';
 import { RoomTypePicker } from '@/components/pms/rooms/room-type-picker';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import { UnsavedChangesDialog } from '@/components/pms/unsaved-changes-dialog';
 import { Button } from '@/components/ui/button';
 import { FieldError } from '@/components/ui/field';
@@ -216,11 +216,11 @@ export function RoomMap({
         <div className="flex flex-col gap-4">
             {roomGroups.length > 0 && (
                 <div className="flex flex-wrap justify-end gap-2">
-                    <EnumSelect
+                    <SearchableSelect
                         aria-label="Filter by room group"
                         className="w-48"
                         options={groupFilterOptions}
-                        allLabel="All groups"
+                        placeholder="All groups"
                         value={groupFilter}
                         onValueChange={setGroupFilter}
                     />

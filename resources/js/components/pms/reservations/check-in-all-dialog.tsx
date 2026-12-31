@@ -1,6 +1,5 @@
 import { useForm } from '@inertiajs/react';
 import { useState } from 'react';
-import { EnumSelect } from '@/components/pms/enum-select';
 import { FormOverlay } from '@/components/pms/form-overlay';
 import { formatMoney } from '@/components/pms/money-text';
 import {
@@ -22,6 +21,7 @@ import {
     EndedStayQuestion,
 } from '@/components/pms/reservations/ended-stay-question';
 import { useUnitPreview } from '@/components/pms/reservations/use-unit-preview';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import {
     KEEP_OPTIONS,
     useFormOptions,
@@ -607,7 +607,7 @@ function CheckInAllForm({
                                     {paymentOptions === undefined ? (
                                         <Skeleton className="h-9 w-full" />
                                     ) : (
-                                        <EnumSelect
+                                        <SearchableSelect
                                             id="check-in-all-payment_method_id"
                                             options={methods.map((one) => ({
                                                 value: String(one.id),
@@ -620,9 +620,8 @@ function CheckInAllForm({
                                                     value,
                                                 )
                                             }
-                                            aria-invalid={
-                                                !!errors.payment_method_id
-                                            }
+                                            invalid={!!errors.payment_method_id}
+                                            clearable={false}
                                         />
                                     )}
                                     <FieldError>

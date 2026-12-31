@@ -16,6 +16,7 @@ import { LinkedPropertiesCard } from '@/components/pms/guests/linked-properties-
 import { MoneyText } from '@/components/pms/money-text';
 import { PageHeader } from '@/components/pms/page-header';
 import { ReportLayoutSheet } from '@/components/pms/reports/report-layout-sheet';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { toast } from '@/components/ui/toast';
@@ -358,11 +359,11 @@ export default function GuestsIndex({
                         className="w-44"
                     />
                     {tagOptions.length > 0 && (
-                        <EnumSelect
+                        <SearchableSelect
                             options={tagOptions}
                             value={filters.tag}
                             onValueChange={(tag) => visit({ tag })}
-                            allLabel="All tags"
+                            placeholder="All tags"
                             aria-label="Tag"
                             className="w-44"
                         />

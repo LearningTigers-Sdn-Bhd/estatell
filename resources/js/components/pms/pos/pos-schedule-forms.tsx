@@ -8,6 +8,7 @@ import { FormOverlay } from '@/components/pms/form-overlay';
 import { MoneyInput } from '@/components/pms/money-input';
 import { MultiCombobox } from '@/components/pms/multi-combobox';
 import type { MultiComboboxOption } from '@/components/pms/multi-combobox';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -708,7 +709,7 @@ export function PosComboForm({
                                                     >
                                                         Option item
                                                     </FieldLabel>
-                                                    <EnumSelect
+                                                    <SearchableSelect
                                                         id={`combo-opt-${index}-${optionIndex}`}
                                                         name={`slots_${index}_options_${optionIndex}`}
                                                         options={
@@ -739,9 +740,8 @@ export function PosComboForm({
                                                             })
                                                         }
                                                         placeholder="Pick a menu item"
-                                                        aria-invalid={
-                                                            !!variantError
-                                                        }
+                                                        invalid={!!variantError}
+                                                        clearable={false}
                                                     />
                                                     <FieldError>
                                                         {variantError}

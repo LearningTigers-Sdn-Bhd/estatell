@@ -1,7 +1,7 @@
 import { useForm } from '@inertiajs/react';
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
 import { EmptyState } from '@/components/pms/empty-state';
-import { EnumSelect } from '@/components/pms/enum-select';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import { UnsavedChangesDialog } from '@/components/pms/unsaved-changes-dialog';
 import { Button } from '@/components/ui/button';
 import { FieldError } from '@/components/ui/field';
@@ -164,7 +164,7 @@ export function ItineraryForm({
                                 return (
                                     <TableRow key={index}>
                                         <TableCell className="align-top">
-                                            <EnumSelect
+                                            <SearchableSelect
                                                 aria-label="Stay at"
                                                 className="w-60"
                                                 options={stayOptions}
@@ -176,6 +176,7 @@ export function ItineraryForm({
                                                             '',
                                                     })
                                                 }
+                                                clearable={false}
                                             />
                                         </TableCell>
                                         <TableCell className="align-top">
@@ -200,7 +201,7 @@ export function ItineraryForm({
                                                     }
                                                 />
                                             ) : lodge && !lodge.isSeller ? (
-                                                <EnumSelect
+                                                <SearchableSelect
                                                     aria-label="Partner plan"
                                                     className="w-60"
                                                     options={lodge.plans}
@@ -218,6 +219,7 @@ export function ItineraryForm({
                                                                 value,
                                                         })
                                                     }
+                                                    clearable={false}
                                                 />
                                             ) : (
                                                 <p className="pt-1.5 text-sm text-muted-foreground">

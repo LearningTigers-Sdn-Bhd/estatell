@@ -1,4 +1,3 @@
-import { EnumSelect } from '@/components/pms/enum-select';
 import { formatAmount } from '@/components/pms/rate-calendar/calendar-model';
 import {
     addPercents,
@@ -11,6 +10,7 @@ import {
     percentLabel,
 } from '@/components/pms/rate-calendar/dynamic-tiers';
 import type { TierRow } from '@/components/pms/rate-calendar/dynamic-tiers';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import { formatBusinessDay } from '@/lib/business-date';
 import { cn } from '@/lib/utils';
 
@@ -60,7 +60,7 @@ export function NightPreview({
                     </p>
                 </div>
                 {shown && (
-                    <EnumSelect
+                    <SearchableSelect
                         aria-label="Room type and rate plan to preview"
                         className="w-full sm:w-72"
                         options={prices.map((option) => ({
@@ -69,6 +69,7 @@ export function NightPreview({
                         }))}
                         value={keyOf(shown)}
                         onValueChange={onShow}
+                        clearable={false}
                     />
                 )}
             </div>

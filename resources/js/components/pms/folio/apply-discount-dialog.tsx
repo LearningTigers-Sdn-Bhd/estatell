@@ -1,10 +1,10 @@
 import { useForm, useHttp } from '@inertiajs/react';
 import { useState } from 'react';
-import { EnumSelect } from '@/components/pms/enum-select';
 import { FormError } from '@/components/pms/form-error';
 import { FormOverlay } from '@/components/pms/form-overlay';
 import { MoneyInput } from '@/components/pms/money-input';
 import { MoneyText } from '@/components/pms/money-text';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import {
     KEEP_OPTIONS,
     useFormOptions,
@@ -224,7 +224,7 @@ function ApplyDiscountForm({
                         <FieldLabel htmlFor="discount-discount_id">
                             Discount
                         </FieldLabel>
-                        <EnumSelect
+                        <SearchableSelect
                             id="discount-discount_id"
                             options={discounts.map((one) => ({
                                 value: String(one.id),
@@ -246,7 +246,8 @@ function ApplyDiscountForm({
                                             : '',
                                 }));
                             }}
-                            aria-invalid={!!errors.discount_id}
+                            invalid={!!errors.discount_id}
+                            clearable={false}
                         />
                         <FieldError>{errors.discount_id}</FieldError>
                     </Field>

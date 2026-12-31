@@ -1,12 +1,12 @@
 import { useForm } from '@inertiajs/react';
 import { useState } from 'react';
-import { EnumSelect } from '@/components/pms/enum-select';
 import { FormError } from '@/components/pms/form-error';
 import { FormOverlay } from '@/components/pms/form-overlay';
 import { MoneyInput } from '@/components/pms/money-input';
 import { MoneyText } from '@/components/pms/money-text';
 import { PaymentQuoteSummary } from '@/components/pms/payment-quote-summary';
 import { ReceivedOnField } from '@/components/pms/received-on-field';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import {
     KEEP_OPTIONS,
     useFormOptions,
@@ -129,7 +129,7 @@ function PayTripForm({
             </dl>
             <Field data-invalid={!!errors.payment_method_id}>
                 <FieldLabel htmlFor="pay-trip-method">Method</FieldLabel>
-                <EnumSelect
+                <SearchableSelect
                     id="pay-trip-method"
                     options={methods.map((one) => ({
                         value: String(one.id),
@@ -139,6 +139,7 @@ function PayTripForm({
                     onValueChange={(value) =>
                         form.setData('payment_method_id', value)
                     }
+                    clearable={false}
                 />
                 <FieldDescription>
                     Each other lodge uses its own method of the same type and
