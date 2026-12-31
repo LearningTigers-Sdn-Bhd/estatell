@@ -26,6 +26,7 @@
         "laravel/tinker": "^3.0",
         "laravel/wayfinder": "^0.1.14",
         "league/flysystem-aws-s3-v3": "^3.35",
+        "openspout/openspout": "5.x-dev#5a505a89c3291e5ef229eda87fd2c4fe37a2d138",
         "propaganistas/laravel-phone": "^6.0",
         "spatie/laravel-activitylog": "^5.1",
         "spatie/laravel-ciphersweet": "^1.9",
