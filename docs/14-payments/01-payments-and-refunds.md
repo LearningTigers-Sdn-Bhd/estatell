@@ -259,6 +259,8 @@ A table-based Blade PDF on A4 portrait (dompdf has no flex or grid, see [design 
 
 Money shows as `MYR 105.40` with the property currency.
 
+A share of a whole trip payment prints the one receipt of that payment, on the trip lodge's letterhead, with a line for each stay. See [Pay the trip](../09-packages/04-cross-property-packages.md#pay-the-trip). In Print receipts, each page has the letterhead of its own issuer.
+
 Built (receipt item): the route, `ReservationPaymentController::receipt`, `PaymentReceipt` with `ReceiptDocument`, `resources/views/pdf/layout.blade.php`, `resources/views/pdf/receipt.blade.php`, `FolioRowData.hasReceipt` and the Download receipt link in the row menu.
 
 Decisions made at build time (receipt):

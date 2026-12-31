@@ -120,6 +120,8 @@ A reservation in a trip with another stay shows the **trip total, paid and trip 
 
 **One receipt number (2026-12-31):** every share carries the same number, the next receipt number of the trip lodge, and `payments.trip_id`. The other lodges use no number of their own. Trip payments made before keep a number per lodge and no `trip_id`.
 
+**One printed receipt:** opening the receipt of any share, at any lodge or on the guest page, gives the same PDF on the trip lodge's letterhead. In place of Reservation and Folio it shows **Trip** (the dates and the number of properties), then **This payment covers**: property, reservation, stay and amount for each share, then the surcharge and the total collected (`TripReceipt`, `ReceiptShare`). The booking summary, the trip invoice and the agent's AR invoice print the payment as one row (`DocumentPayment::mergeTripShares`). A document of one lodge alone prints that lodge's share.
+
 Refusals, nothing written: not in a trip, no `payment.record` at a lodge (`trip_payment_access_denied`), no matching method at a lodge (`trip_method_missing`), and any `RecordPayment` refusal, named with its lodge. Logs `trip.paid` on the lead with each share. The toast names the receipt.
 
 | Route                                                         | Name                               | Permission       |
@@ -210,7 +212,6 @@ On the booking page a room type sold by the bed books one bed for each adult (`P
 
 Trip work still to come (plan: `Jesselton-Pixel/docs/estatell/tanini/2026-12-14-package-extra-stays-build-plan.md`):
 
-- One printed receipt for a trip payment; the shares have one number, but each lodge still prints its own share.
 - Sending the trip invoice to MyInvois for a buyer with a tax number; today each lodge's folio goes into its monthly consolidated e-invoice.
 - One e-invoice for a whole agent trip; today the AR invoice's e-invoice covers the trip lodge's lines.
 - The inter-lodge account names for Trip settlement: confirm with Tanini's accountant before go-live.

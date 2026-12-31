@@ -20,6 +20,13 @@ use App\Models\PaymentMethod;
 use App\Models\Reservation;
 use App\Models\Tax;
 use App\Models\TransactionCode;
+use App\Models\Trip;
+use App\Services\Concierge\ConciergeDocuments;
+use App\Services\Packages\TripInvoice;
+use App\Services\Packages\TripSummary;
+use App\Services\Payments\PaymentReceipt;
+use App\Services\Payments\ReceiptShare;
+use App\Services\Property\PrintProfile;
 use App\Services\Reservations\BookingSummary;
 use Brick\Math\BigDecimal;
 use Carbon\CarbonImmutable;
@@ -250,4 +257,88 @@ test('a refused share gives the receipt number back', function () {
         ->and($refused->lodgeName)->toBe('Tanini Kinabatangan')
         ->and(Payment::query()->count())->toBe(0)
         ->and(DocumentSequence::query()->where('property_id', $setup['sepilok']->id)->where('type', DocumentType::Receipt)->exists())->toBeFalse();
+});
+
+test('the receipt of any share is the one receipt of the whole payment, on the trip lodge letterhead', function () {
+    [$setup, $sepilokStay, $kinabatanganStay] = ptSetup();
+    ptFixedFee($setup, '5.00');
+    ptPay($setup, $sepilokStay, '800.00');
+    [$sepilokShare, $kinabatanganShare] = Payment::query()->orderBy('id')->get()->all();
+
+    $receipt = app(PaymentReceipt::class)->forPayment($kinabatanganShare);
+    $html = view('pdf.receipt', ['receipt' => $receipt, 'print' => app(PrintProfile::class)->for($receipt->issuer)])->render();
+
+    $fromLead = app(PaymentReceipt::class)->forPayment($sepilokShare);
+
+    expect([$fromLead->receiptNumber, $fromLead->total, $fromLead->issuer->id])->toBe([$receipt->receiptNumber, $receipt->total, $receipt->issuer->id])
+        ->and($fromLead->shares)->toEqual($receipt->shares)
+        ->and($receipt->issuer->id)->toBe($setup['sepilok']->id)
+        ->and($receipt->trip)->toBe('21–24 Oct 2026 · 2 properties')
+        ->and(array_map(fn (ReceiptShare $share): array => [$share->propertyName, $share->reservationReference, $share->amount], $receipt->shares))->toBe([
+            [$setup['sepilok']->name, $sepilokStay->reference, '100.00'],
+            [$setup['kinabatangan']->name, $kinabatanganStay->reference, '700.00'],
+        ])
+        ->and([$receipt->amountPaid, $receipt->surcharge, $receipt->total])->toBe(['800.00', '5.00', '805.00'])
+        ->and($html)->toContain('This payment covers')->toContain($kinabatanganStay->reference)->toContain('805.00')
+        ->not->toContain(__('Folio'));
+});
+
+test('a receipt opens from the other lodge and shows the trip lodge number', function () {
+    [$setup, $sepilokStay, $kinabatanganStay] = ptSetup();
+    ptPay($setup, $sepilokStay, '800.00');
+    $share = Payment::query()->where('property_id', $setup['kinabatangan']->id)->sole();
+
+    $response = $this->actingAs($setup['manager'])
+        ->get(route('reservations.folios.payments.receipt', ['property' => $setup['kinabatangan']->code, 'reservation' => $kinabatanganStay->id, 'folio' => $share->folio_id, 'payment' => $share->id]))
+        ->assertOk();
+
+    expect($response->headers->get('Content-Disposition'))->toContain('receipt-'.$share->receipt_number.'.pdf')
+        ->and($share->receipt_number)->toStartWith($setup['sepilok']->fresh()->document_prefix.'-');
+});
+
+test('the guest page names a trip receipt with the whole amount', function () {
+    [$setup, $sepilokStay, $kinabatanganStay] = ptSetup();
+    ptPay($setup, $sepilokStay, '800.00');
+    $share = Payment::query()->where('property_id', $setup['sepilok']->id)->sole();
+
+    $labels = array_map(fn ($link): string => $link->label, app(ConciergeDocuments::class)->links($sepilokStay->units()->sole(), 'token'));
+
+    expect($labels)->toContain('Receipt '.$share->receipt_number.' (800.00)');
+});
+
+test('the trip proforma prints one row for each whole trip payment, and a lodge alone prints its own share', function () {
+    [$setup, $sepilokStay] = ptSetup();
+    ptPay($setup, $sepilokStay, '800.00');
+    ptPay($setup, $sepilokStay, '80.00');
+
+    $trip = app(TripSummary::class)->for($setup['sepilok'], $sepilokStay->fresh());
+    $alone = app(BookingSummary::class)->for($setup['sepilok'], $sepilokStay->fresh());
+
+    expect(array_column($trip->payments, 'amount'))->toBe(['-800.00', '-80.00'])
+        ->and(array_column($trip->payments, 'receiptNumber'))->toBe(Payment::query()->orderBy('id')->pluck('receipt_number')->unique()->values()->all())
+        ->and($trip->paid)->toBe('880.00')
+        ->and(array_column($alone->payments, 'amount'))->toBe(['-100.00', '-10.00']);
+});
+
+test('payments outside a whole trip payment keep their own rows', function () {
+    [$setup, $sepilokStay] = ptSetup();
+
+    foreach (['20.00', '30.00'] as $amount) {
+        app(RecordPayment::class)($setup['manager'], $sepilokStay, null, $sepilokStay->units()->sole(), new NewPaymentData($setup['sepilokCash']->id, PaymentPurpose::Advance, $amount, null, (string) Str::uuid()));
+    }
+
+    expect(array_column(app(TripSummary::class)->for($setup['sepilok'], $sepilokStay->fresh())->payments, 'amount'))->toBe(['-20.00', '-30.00'])
+        ->and(app(PaymentReceipt::class)->forPayment(Payment::query()->orderBy('id')->firstOrFail())->shares)->toBe([]);
+});
+
+test('the trip invoice prints one row for a whole trip payment', function () {
+    [$setup, $sepilokStay] = ptSetup();
+    ptPay($setup, $sepilokStay, '800.00');
+    $trip = Trip::query()->sole();
+    $trip->forceFill(['invoice_number' => 'INV-1', 'invoiced_at' => now()])->save();
+
+    $invoice = app(TripInvoice::class)->for($trip);
+
+    expect(array_column($invoice->payments, 'amount'))->toBe(['-800.00'])
+        ->and($invoice->payments[0]->receiptNumber)->toBe(Payment::query()->orderBy('id')->value('receipt_number'));
 });

@@ -14,7 +14,7 @@ use Carbon\CarbonImmutable;
 /**
  * Works out the one invoice of an invoiced trip: every folio of the trip (`TripInvoicing::folios`) through
  * `FolioInvoice`, so each lodge's lines and taxes print as on its own folio invoice, under a heading per stay; every
- * payment (Trip settlement pairs left out, they cancel out); one total and balance. Bill to and the switches come from the lead's folio and the trip lodge. It stores
+ * payment (a whole trip payment as one row; Trip settlement pairs left out, they cancel out); one total and balance. Bill to and the switches come from the lead's folio and the trip lodge. It stores
  * nothing. See docs/09-packages/04-cross-property-packages.md#trip-invoice.
  */
 class TripInvoice
@@ -56,6 +56,7 @@ class TripInvoice
         }
 
         usort($payments, fn ($a, $b): int => $a->date <=> $b->date);
+        $payments = DocumentPayment::mergeTripShares($payments);
         $lead = $parts[0]->invoice ?? null;
         $stay = null;
 
