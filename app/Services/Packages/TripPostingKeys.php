@@ -2,6 +2,7 @@
 
 namespace App\Services\Packages;
 
+use App\Models\Event;
 use App\Models\PackageStay;
 use App\Models\Payment;
 use App\Models\Reservation;
@@ -15,11 +16,16 @@ use Ramsey\Uuid\Uuid;
 class TripPostingKeys
 {
     /**
-     * The form key of one stay's share of a whole trip payment.
+     * The form key of the share of one stay or day trip in a whole trip payment.
      */
-    public function share(string $formKey, int $reservationId): string
+    public function share(string $formKey, Reservation|Event $booking): string
     {
-        return Uuid::uuid5($formKey, 'trip-stay:'.$reservationId)->toString();
+        return $this->shareKey($formKey, $booking->id, $booking instanceof Event);
+    }
+
+    private function shareKey(string $formKey, int $id, bool $isDayTrip): string
+    {
+        return Uuid::uuid5($formKey, ($isDayTrip ? 'trip-event:' : 'trip-stay:').$id)->toString();
     }
 
     /**
@@ -31,7 +37,7 @@ class TripPostingKeys
     }
 
     /**
-     * Every line key a payment form may have posted: for one stay, and for each stay of the reservation's trip.
+     * Every line key a payment form may have posted: for one stay, and for each stay and day trip of the reservation's trip.
      *
      * @return non-empty-list<string>
      */
@@ -40,7 +46,13 @@ class TripPostingKeys
         $tripId = PackageStay::query()->where('reservation_id', $reservation->id)->value('package_group_id');
         $stays = $tripId === null ? [] : PackageStay::query()->where('package_group_id', $tripId)->pluck('reservation_id')->all();
 
-        return ['payment:'.$formKey, ...array_values(array_map(fn (int $id): string => 'payment:'.$this->share($formKey, $id), $stays))];
+        $dayTrips = $tripId === null ? [] : Event::query()->where('trip_id', $tripId)->pluck('id')->all();
+
+        return [
+            'payment:'.$formKey,
+            ...array_values(array_map(fn (int $id): string => 'payment:'.$this->shareKey($formKey, $id, false), $stays)),
+            ...array_values(array_map(fn (int $id): string => 'payment:'.$this->shareKey($formKey, $id, true), $dayTrips)),
+        ];
     }
 
     /**

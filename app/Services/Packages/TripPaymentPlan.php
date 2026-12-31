@@ -2,20 +2,21 @@
 
 namespace App\Services\Packages;
 
+use App\Models\Event;
 use App\Models\PaymentMethod;
 use App\Models\Property;
 use App\Models\Reservation;
 use Brick\Math\BigDecimal;
 
 /**
- * How one payment is shared over the stays of a trip, from `TripPaymentPlanner`. `stays` and `shares` have the same
+ * How one payment is shared over the stays and day trips of a trip, from `TripPaymentPlanner`. `stays` and `shares` have the same
  * order; `lead` is the index of the stay that takes the rounding cents and any extra, and `feeIndex` the one that charges
  * a Fixed surcharge. A refusal leaves them empty, and `lodgeName` names the lodge it is about.
  */
 final readonly class TripPaymentPlan
 {
     /**
-     * @param  list<array{reservation: Reservation, lodge: Property, method: PaymentMethod, balance: BigDecimal}>  $stays
+     * @param  list<array{booking: Reservation|Event, lodge: Property, method: PaymentMethod, balance: BigDecimal}>  $stays
      * @param  list<BigDecimal>  $shares
      */
     private function __construct(
@@ -28,7 +29,7 @@ final readonly class TripPaymentPlan
     ) {}
 
     /**
-     * @param  non-empty-list<array{reservation: Reservation, lodge: Property, method: PaymentMethod, balance: BigDecimal}>  $stays
+     * @param  non-empty-list<array{booking: Reservation|Event, lodge: Property, method: PaymentMethod, balance: BigDecimal}>  $stays
      * @param  list<BigDecimal>  $shares
      */
     public static function planned(array $stays, array $shares, int $lead, ?int $feeIndex): self

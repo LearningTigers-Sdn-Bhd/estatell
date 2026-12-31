@@ -2,10 +2,13 @@
 
 use App\Actions\Packages\CreatePackageBooking;
 use App\Actions\Packages\PackageBookingResult;
+use App\Actions\Reservations\CreateBooking;
 use App\Data\Packages\PackageBookingData;
 use App\Data\Packages\PackageLegInputData;
 use App\Data\Packages\PackageLineInputData;
+use App\Data\Reservations\NewBookingData;
 use App\Data\Reservations\NewBookingGuestData;
+use App\Data\Reservations\NewUnitData;
 use App\Models\PackagePrice;
 use App\Models\Rate;
 use App\Models\RatePlan;
@@ -76,4 +79,18 @@ function bookTrip(array $setup, PackageBookingData $data): PackageBookingResult
 function stayTotal(Reservation $reservation): string
 {
     return (string) BigDecimal::sum('0', ...UnitNight::query()->whereIn('reservation_unit_id', $reservation->units()->pluck('id'))->pluck('amount')->all());
+}
+
+/**
+ * A plain Sepilok booking in no trip: 21 to 22 Oct on the room rate, 2 adults.
+ *
+ * @param  array<string, mixed>  $setup
+ */
+function plainSepilokBooking(array $setup): Reservation
+{
+    return app(CreateBooking::class)($setup['manager'], $setup['sepilok'], new NewBookingData(
+        bookingSource: BookingSourceFactory::directFor($setup['sepilok']->id),
+        units: [new NewUnitData(roomTypeId: $setup['roomTypes']['sepilok']->id, ratePlanId: $setup['roomRate']->id, arrivalDate: CarbonImmutable::parse('2026-10-21'), departureDate: CarbonImmutable::parse('2026-10-22'), adults: 2)],
+        guests: [new NewBookingGuestData(profile: ['full_name' => 'Anna Weber', 'nationality_code' => 'DE'], unitIndex: 0)],
+    ))->reservation;
 }

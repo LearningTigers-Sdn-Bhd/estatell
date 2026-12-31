@@ -12,6 +12,7 @@ A bill for people who are not staying: a wedding dinner, a meeting, a walk-in lu
 events   id, property_id, number, name,
          payer_guest_id null → guests, payer_company_id null → companies,
          starts_on date, ends_on date, status (EventStatus), notes text null,
+         trip_id uuid null → trips (restrict),
          cancelled_at null, cancelled_by null → users, timestamps
          UNIQUE (property_id, number)
          CHECK exactly one of payer_guest_id, payer_company_id
@@ -30,6 +31,7 @@ folios   reservation_id becomes nullable, adds event_id null → events (restric
 - Staff see the event folio as **Activity & event folio**, in the folio panel, the event page's first tab and breadcrumb, the tax report and Charge to (decided 2026-12-17 for Tanini, who book tours as non-room reservations). It was "Event folio" before. The code keeps the name `event`, and issued documents keep the name they were issued with.
 - The event folio has no units, no routing rules and no night lines. Every charge on it is posted by staff or, later, by a [facility booking](04-facility-bookings.md#posting).
 - The folio's payer is the event's payer. Changing the payer of an event also changes the payer of its Open folio.
+- `trip_id` marks a [day trip](../09-packages/04-cross-property-packages.md#day-trips): the event is billed with that trip, so its folio closes without an invoice number and cannot reopen while the trip invoice is issued. The event page links to the trip's lead reservation.
 - A folio's activity is logged on its owner, the reservation or the event (`FolioOwner`).
 
 ## Enums

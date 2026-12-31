@@ -9,6 +9,7 @@ import {
     Printer,
     ReceiptText,
     Route,
+    Sailboat,
     Ship,
     Split,
     MessageSquareText,
@@ -66,6 +67,7 @@ export function ReservationActions({
     currency,
     linkedStays = [],
     onAddTripStay,
+    onAddDayTrip,
     hasBoats,
     boatSetup,
     boatDepartures,
@@ -97,6 +99,8 @@ export function ReservationActions({
     linkedStays?: App.Data.Packages.ReservationPackageStayData[];
     /** Opens Add stay to trip; set when the reservation page offers it. */
     onAddTripStay?: () => void;
+    /** Opens Add day trip; set when the reservation page offers it. */
+    onAddDayTrip?: () => void;
     hasBoats: boolean;
     boatSetup?: App.Data.Boats.BoatSetupUnitData[];
     boatDepartures?: App.Data.Boats.BoatDepartureOptionData[];
@@ -191,6 +195,12 @@ export function ReservationActions({
                         <DropdownMenuItem onClick={onAddTripStay}>
                             <Route />
                             Add stay to trip
+                        </DropdownMenuItem>
+                    )}
+                    {onAddDayTrip && (
+                        <DropdownMenuItem onClick={onAddDayTrip}>
+                            <Sailboat />
+                            Add day trip
                         </DropdownMenuItem>
                     )}
                     {canCheckInAll && (

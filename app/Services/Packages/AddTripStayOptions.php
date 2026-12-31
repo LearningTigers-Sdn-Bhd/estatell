@@ -46,7 +46,7 @@ class AddTripStayOptions
             ? ($rooms->isEmpty() ? [] : [['name' => $property->name, 'arrival' => $rooms->min('arrival_date')->toDateString(), 'departure' => $rooms->max('departure_date')->toDateString()]])
             : array_values(array_map(
                 fn (ReservationPackageStayData $stay): array => ['name' => $stay->name, 'arrival' => (string) $stay->arrival, 'departure' => (string) $stay->departure],
-                array_filter($package->stays, fn (ReservationPackageStayData $stay): bool => ! $stay->isCancelled && $stay->arrival !== null && $stay->departure !== null),
+                array_filter($package->stays, fn (ReservationPackageStayData $stay): bool => ! $stay->isCancelled && $stay->eventId === null && $stay->arrival !== null && $stay->departure !== null),
             ));
 
         return new AddTripStayOptionsData(

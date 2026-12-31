@@ -7,7 +7,7 @@ use App\Models\ArInvoice;
 /**
  * What `SettleTripToCityLedger` returns: the one AR invoice of the trip, or a refusal code. A refusal from a folio
  * step (`CloseFolio`, `SettleToCityLedger`) keeps its own code and rooms and names the lodge and folio in `folioName`.
- * `trip_folios_open` and `trip_folio_in_credit` name their folios in `folios`.
+ * `trip_folios_open` and `trip_folio_in_credit` name their folios in `folios`, and `day_trip_uncharged` its day trips.
  */
 class SettleTripResult
 {
@@ -28,6 +28,8 @@ class SettleTripResult
     public const REFUSAL_NO_BUSINESS_DATE = 'trip_no_business_date';
 
     public const REFUSAL_CODE_MISSING = 'trip_settlement_code_missing';
+
+    public const REFUSAL_DAY_TRIP_UNCHARGED = 'day_trip_uncharged';
 
     /**
      * @param  list<string>  $folios

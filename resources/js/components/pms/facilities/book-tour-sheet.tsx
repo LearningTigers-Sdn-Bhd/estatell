@@ -6,6 +6,7 @@ import { FormOverlay } from '@/components/pms/form-overlay';
 import { MoneyInput } from '@/components/pms/money-input';
 import { MoneyText } from '@/components/pms/money-text';
 import { SearchableSelect } from '@/components/pms/searchable-select';
+import { KEEP_OPTIONS } from '@/components/pms/use-form-options';
 import { useFreshOnOpen } from '@/components/pms/use-fresh-on-open';
 import {
     Field,
@@ -18,6 +19,7 @@ import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
+import { store as storeDayTrip } from '@/routes/reservations/trip/day-trips';
 import {
     quote as quoteRoute,
     store,
@@ -33,9 +35,30 @@ const MAX_CHILDREN = 30;
 type Tour = App.Data.Facilities.TourOptionData;
 type Quote = App.Data.Packages.PackageQuoteData;
 
+/** A day trip picked on the New trip page: what the page sends, with the names and price its row shows. */
+export type DayTripPick = {
+    fields: {
+        property_id: number;
+        rate_plan_id: string;
+        tour_date: string;
+        starts_at: string;
+        ends_at: string;
+        adults: string;
+        child_ages: number[];
+        override_total: string | null;
+        override_reason: string | null;
+        notes: string;
+    };
+    lodgeName: string;
+    tourName: string;
+    total: string;
+};
+
 /**
  * Who the tour is booked for: an event's folio, or a reservation's folio picked in Charge to. A walk-in has no record
- * yet: saving makes a non-room reservation in the guest's name, paid by the guest or by the company picked.
+ * yet: saving makes a non-room reservation in the guest's name, paid by the guest or by the company picked. A trip takes
+ * a day trip at one of its lodges, with a folio of its own; a trip not saved yet has no `reservationId` and takes the
+ * pick in `onPick`.
  */
 export type TourOwner =
     | {
@@ -61,13 +84,24 @@ export type TourOwner =
           id: number;
           defaultDate: string;
           chargeToOptions: App.Data.Facilities.ChargeToOptionData[];
+      }
+    | {
+          type: 'trip';
+          reservationId?: number;
+          onPick?: (pick: DayTripPick) => void;
+          /** The lodges with their tours; null while they load. */
+          lodges: App.Data.Packages.DayTripLodgeData[] | null;
+          defaultDate: string;
+          adults: number;
+          childAges: number[];
       };
 
 type Props = {
     open: boolean;
     onOpenChange: (open: boolean) => void;
     owner: TourOwner;
-    tours: Tour[];
+    /** The tours of this property. A trip takes them from its lodges. */
+    tours?: Tour[];
     currency: App.Data.Property.CurrencyData | null;
     /** The tour starts on this session when it has it, as Book on the Session Sheet does. */
     initialSession?: { startsAt: string; endsAt: string };
@@ -84,6 +118,7 @@ type Quoted = {
 };
 
 type FormData = {
+    property_id: string;
     rate_plan_id: string;
     tour_date: string;
     session: string;
@@ -112,6 +147,7 @@ const OWNER_WORDS = {
     reservation: 'this reservation',
     event: 'this event',
     'walk-in': 'a walk-in',
+    trip: 'this trip',
 };
 
 /** The fields that say who the tour is for. */
@@ -123,6 +159,10 @@ const ownerFields = (owner: TourOwner, chargeTo: string) => {
         };
     }
 
+    if (owner.type === 'trip') {
+        return {};
+    }
+
     return owner.type === 'reservation'
         ? { reservation_id: owner.id, charge_to: chargeTo }
         : { event_id: owner.id };
@@ -132,22 +172,25 @@ function BookTourForm({
     open,
     onOpenChange,
     owner,
-    tours,
+    tours: ownTours = [],
     currency,
     initialSession,
     bookingFor,
     onChangeOwner,
 }: Props) {
     const isReservation = owner.type === 'reservation';
-    const first = tours[0];
+    const trip = owner.type === 'trip' ? owner : null;
+    const lodges = trip?.lodges ?? [];
+    const first = trip ? lodges[0]?.tours[0] : ownTours[0];
     const firstSession = startSession(first?.sessions ?? [], initialSession);
     const form = useForm<FormData>({
+        property_id: lodges[0] ? String(lodges[0].id) : '',
         rate_plan_id: first ? String(first.id) : '',
         tour_date: owner.defaultDate,
         session: firstSession ? sessionValue(firstSession) : '',
-        adults: '2',
-        children: '0',
-        child_ages: [],
+        adults: String(trip?.adults ?? 2),
+        children: String(trip?.childAges.length ?? 0),
+        child_ages: trip?.childAges.map(String) ?? [],
         charge_to: isReservation ? (owner.chargeToOptions[0]?.value ?? '') : '',
         change_price: false,
         override_total: '',
@@ -155,6 +198,8 @@ function BookTourForm({
         notes: '',
     });
     const { data } = form;
+    const lodge = lodges.find((one) => String(one.id) === data.property_id);
+    const tours = trip ? (lodge?.tours ?? []) : ownTours;
     const tour = tours.find((one) => String(one.id) === data.rate_plan_id);
     const agesMissing = data.child_ages.some((age) => !/^\d+$/.test(age));
     const ages = agesMissing ? [] : data.child_ages.map(Number);
@@ -169,6 +214,7 @@ function BookTourForm({
     >({ rate_plan_id: '', tour_date: '', adults: '', child_ages: [] });
     const [quoted, setQuoted] = useState<Quoted | null>(null);
     const quoteKey = JSON.stringify([
+        data.property_id,
         data.rate_plan_id,
         data.tour_date,
         data.adults,
@@ -216,7 +262,8 @@ function BookTourForm({
             let refusal: Quoted['errors'] = {};
 
             // A refused field resolves with no answer, so its errors come from onError.
-            http.post(quoteRoute.url(), {
+            // A day trip is priced by the lodge that sells it.
+            http.post(lodge ? quoteRoute.url(lodge.code) : quoteRoute.url(), {
                 onError: (refused) => {
                     refusal = refused;
                 },
@@ -258,10 +305,52 @@ function BookTourForm({
         });
     };
 
+    const pickLodge = (value: string) => {
+        const next = lodges.find((one) => String(one.id) === value)?.tours[0];
+        const session = startSession(next?.sessions ?? [], initialSession);
+        form.setData({
+            ...data,
+            property_id: value,
+            rate_plan_id: next ? String(next.id) : '',
+            session: session ? sessionValue(session) : '',
+        });
+    };
+
     const submit = () => {
         const [startsAt, endsAt] = data.session.split('-');
+
+        if (trip?.onPick && lodge && tour) {
+            trip.onPick({
+                fields: {
+                    property_id: lodge.id,
+                    rate_plan_id: data.rate_plan_id,
+                    tour_date: data.tour_date,
+                    starts_at: startsAt ?? '',
+                    ends_at: endsAt ?? '',
+                    adults: data.adults,
+                    child_ages: ages,
+                    override_total: data.change_price
+                        ? data.override_total
+                        : null,
+                    override_reason: data.change_price
+                        ? data.override_reason
+                        : null,
+                    notes: data.notes,
+                },
+                lodgeName: lodge.name,
+                tourName: tour.name,
+                total: data.change_price
+                    ? data.override_total
+                    : (quote?.total ?? '0'),
+            });
+            onOpenChange(false);
+
+            return;
+        }
+
         form.transform((values) => ({
             ...ownerFields(owner, values.charge_to),
+            ...(trip ? { property_id: values.property_id } : {}),
             rate_plan_id: values.rate_plan_id,
             tour_date: values.tour_date,
             starts_at: startsAt ?? '',
@@ -274,8 +363,14 @@ function BookTourForm({
                 : null,
             notes: values.notes,
         }));
-        form.post(owner.type === 'walk-in' ? storeWalkIn.url() : store.url(), {
+        const url = trip?.reservationId
+            ? storeDayTrip.url({ reservation: trip.reservationId })
+            : owner.type === 'walk-in'
+              ? storeWalkIn.url()
+              : store.url();
+        form.post(url, {
             preserveScroll: true,
+            ...(trip ? { except: KEEP_OPTIONS } : {}),
             onSuccess: () => onOpenChange(false),
         });
     };
@@ -296,13 +391,17 @@ function BookTourForm({
             size="lg"
             open={open}
             onOpenChange={onOpenChange}
-            title="Book tour"
-            description={`A day tour for ${OWNER_WORDS[owner.type]}, priced for the party.`}
+            title={trip ? 'Add day trip' : 'Book tour'}
+            description={
+                trip
+                    ? 'A day tour for guests who do not stay at the lodge that sells it. It gets its own booking and folio at that lodge, on this trip.'
+                    : `A day tour for ${OWNER_WORDS[owner.type]}, priced for the party.`
+            }
             errors={errors}
             dirty={form.isDirty}
             discardTitle="Discard this tour?"
             onSubmit={submit}
-            submitLabel="Book tour"
+            submitLabel={trip ? 'Add day trip' : 'Book tour'}
             processing={form.processing}
             submitDisabled={
                 data.rate_plan_id === '' ||
@@ -311,10 +410,25 @@ function BookTourForm({
                 quoting ||
                 quoteRefused ||
                 (isReservation && data.charge_to === '') ||
-                (quote !== null && quote.total === null)
+                (quote !== null && quote.total === null) ||
+                (trip?.onPick !== undefined &&
+                    (quote === null ||
+                        (data.change_price &&
+                            (data.override_total === '' ||
+                                data.override_reason.trim() === ''))))
             }
         >
-            <FieldGroup className="gap-3 sm:gap-4">
+            {trip && trip.lodges === null && <Spinner />}
+            {trip?.lodges?.length === 0 && (
+                <p className="text-sm text-muted-foreground">
+                    No lodge has a tour you can book. You need access to
+                    non-room reservations and facility bookings at the lodge
+                    that sells it.
+                </p>
+            )}
+            <FieldGroup
+                className={trip && !lodge ? 'hidden' : 'gap-3 sm:gap-4'}
+            >
                 {bookingFor && (
                     <BookingForCard
                         owner={bookingFor}
@@ -323,6 +437,23 @@ function BookTourForm({
                 )}
                 {ownerError && (
                     <FieldError ref={ownerErrorRef}>{ownerError}</FieldError>
+                )}
+                {trip && (
+                    <Field data-invalid={!!errors.property_id}>
+                        <FieldLabel htmlFor="tour-lodge">Lodge</FieldLabel>
+                        <SearchableSelect
+                            id="tour-lodge"
+                            name="property_id"
+                            options={lodges.map((one) => ({
+                                value: String(one.id),
+                                label: one.name,
+                            }))}
+                            value={data.property_id}
+                            onValueChange={pickLodge}
+                            clearable={false}
+                        />
+                        <FieldError>{errors.property_id}</FieldError>
+                    </Field>
                 )}
                 <Field data-invalid={!!errors.rate_plan_id}>
                     <div className="flex items-baseline justify-between gap-3">
@@ -481,7 +612,7 @@ function BookTourForm({
                         <FieldError>{errors.charge_to}</FieldError>
                     </Field>
                 )}
-                {!isReservation && (
+                {(owner.type === 'event' || owner.type === 'walk-in') && (
                     <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm">
                         <span className="font-medium">Charge to</span>
                         <span className="text-muted-foreground">
@@ -633,10 +764,14 @@ function BookTourForm({
 }
 
 /**
- * Book tour on an event or a reservation, or for a walk-in: a day package for a party on a date and session. The
+ * Book tour on an event or a reservation, or for a walk-in, or Add day trip on a trip: a day package for a party on a date and session. The
  * server prices it from the package's sheet (adults, each child, the single supplement, the pax tier) and books a place
  * for every guest on the package's facility; the browser calculates nothing. See docs/09-packages/05-day-packages.md#book-a-tour.
  */
 export function BookTourSheet(props: Props) {
-    return <BookTourForm key={useFreshOnOpen(props.open)} {...props} />;
+    const opened = useFreshOnOpen(props.open);
+    const loaded = props.owner.type !== 'trip' || props.owner.lodges !== null;
+
+    // The form starts again once a trip's lodges are loaded, so it opens on the first tour.
+    return <BookTourForm key={`${opened}-${loaded}`} {...props} />;
 }

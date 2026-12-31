@@ -83,14 +83,14 @@ class TripRefundPlanner
     }
 
     /**
-     * Every share of the payment with its lodge, stay and refunds, in the order `PayTrip` recorded them.
+     * Every share of the payment with its lodge, stay or day trip and refunds, in the order `PayTrip` recorded them.
      *
      * @return Collection<int, Payment>
      */
     public function shares(Payment $payment): Collection
     {
         return $this->tripReceipt->shares($payment)
-            ->load(['folio.property', 'folio.reservation'])
+            ->load(['folio.property', 'folio.reservation', 'folio.event'])
             ->loadSum('refunds', 'amount');
     }
 

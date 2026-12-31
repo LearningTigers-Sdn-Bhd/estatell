@@ -2311,6 +2311,8 @@ status: App.Data.Shared.BadgeData,
 canEdit: boolean,
 canConfirm: boolean,
 canCancel: boolean,
+tripReference: string | null,
+tripHref: string | null,
 };
 export type EventRowData = {
 id: number,
@@ -4420,6 +4422,12 @@ example: App.Data.OwnerStatements.StatementExampleData,
 };
 }
 namespace Packages {
+export type AddDayTripOptionsData = {
+lodges: App.Data.Packages.DayTripLodgeData[],
+adults: number,
+childAges: number[],
+defaultDate: string,
+};
 export type AddTripStayData = {
 propertyId: number,
 ratePlanId: number,
@@ -4440,6 +4448,16 @@ departure: string,
 }[],
 today: string,
 };
+export type DayTripInputData = {
+propertyId: number,
+tour: App.Data.Facilities.TourInputData,
+};
+export type DayTripLodgeData = {
+id: number,
+code: string,
+name: string,
+tours: App.Data.Facilities.TourOptionData[],
+};
 export type PackageBookingData = {
 ratePlanId: number | null,
 bookingSource: { id: number, name: string },
@@ -4456,6 +4474,7 @@ billingMode: App.Enums.BillingMode,
 collectedTaxesPayer: App.Enums.CollectedTaxesPayer | null,
 salesPersonId: number | null,
 marketSegmentId: number | null,
+dayTrips: App.Data.Packages.DayTripInputData[],
 };
 export type PackageBookingLegOptionData = {
 propertyId: number | null,
@@ -4562,10 +4581,18 @@ isCancelled: boolean,
 reservationId: number | null,
 canCancel: boolean,
 overlaps: boolean,
+tourName: string | null,
+eventId: number | null,
 };
 export type ReservationPackageTagData = {
 name: string,
 detail: string | null,
+};
+export type TripCreditData = {
+name: string,
+reference: string,
+amount: string,
+isRefund: boolean,
 };
 export type TripLodgeOptionData = {
 id: number,
@@ -4586,6 +4613,7 @@ openFolios: number,
 billsAgent: boolean,
 arInvoiceId: number | null,
 arInvoiceNumber: string | null,
+credits: App.Data.Packages.TripCreditData[],
 };
 export type TripPaymentQuoteData = {
 shares: App.Data.Packages.TripPaymentShareData[],
@@ -6218,6 +6246,12 @@ export type RatePlanParentOptionData = {
 id: number,
 name: string,
 };
+export type RatePlanPartData = {
+id: number,
+name: string,
+chargeItemId: number,
+singleSupplementAmount: string,
+};
 export type RatePlanPricingTypeData = {
 label: string,
 lockedReason: string | null,
@@ -6230,12 +6264,6 @@ packageUnits: {
 value: string,
 label: string,
 }[],
-};
-export type RatePlanPartData = {
-id: number,
-name: string,
-chargeItemId: number,
-singleSupplementAmount: string,
 };
 export type RatePlanRoomTypeChoiceData = {
 id: number,

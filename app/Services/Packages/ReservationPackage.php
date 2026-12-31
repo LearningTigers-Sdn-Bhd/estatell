@@ -5,8 +5,10 @@ namespace App\Services\Packages;
 use App\Data\Packages\ReservationPackageData;
 use App\Data\Packages\ReservationPackageStayData;
 use App\Data\Shared\BadgeData;
+use App\Enums\EventStatus;
 use App\Enums\PackageStayRole;
 use App\Enums\ReservationStatus;
+use App\Models\Event;
 use App\Models\PackageExternalLeg;
 use App\Models\PackageStay;
 use App\Models\Reservation;
@@ -18,7 +20,7 @@ use Spatie\Activitylog\Models\Activity;
  * The package a reservation belongs to, or null: its role and every stay of the package by date, the linked lodges'
  * reservations and the third-party hotels. A stay at a lodge the user cannot open is listed with no link. A live stay
  * whose dates overlap another live stay is flagged, so staff see when one lodge's stay was moved and the others were not.
- * Four queries.
+ * A day trip is listed on its date, with its tour. Six queries.
  * See docs/09-packages/04-cross-property-packages.md#reservation-page.
  */
 class ReservationPackage
@@ -78,24 +80,49 @@ class ReservationPackage
                 confirmationNumber: $leg->confirmation_number,
             ));
 
+        $dayTrips = Event::query()->where('trip_id', $own->package_group_id)->with('property:id,code,name')->orderBy('id')->get()
+            ->map(function (Event $event) use ($activeIds): ReservationPackageStayData {
+                $canOpen = in_array($event->property_id, $activeIds, true);
+
+                return new ReservationPackageStayData(
+                    legOrder: 0,
+                    name: $event->property->name,
+                    arrival: $event->starts_on->toDateString(),
+                    departure: $event->ends_on->toDateString(),
+                    reference: $event->number,
+                    href: $canOpen ? route('events.show', ['property' => $event->property->code, 'event' => $event->id]) : null,
+                    isThis: false,
+                    isSeller: false,
+                    isThirdParty: false,
+                    confirmationNumber: null,
+                    isCancelled: $event->status === EventStatus::Cancelled,
+                    canCancel: $canOpen && $event->status->canTransitionTo(EventStatus::Cancelled),
+                    tourName: $event->name,
+                    eventId: $event->id,
+                );
+            });
+
         return new ReservationPackageData(
             role: new BadgeData($own->role->value, $own->role->label(), $own->role->tone()),
             isSeller: $own->role === PackageStayRole::Seller,
             sellerReference: $seller?->reservation->reference ?? '',
             sellerPropertyName: $seller?->property->name ?? '',
-            stays: $this->flagOverlaps(array_values($stays->concat($hotels)->sortBy([['arrival', 'asc'], ['legOrder', 'asc']])->values()->all())),
+            stays: $this->flagOverlaps(array_values($stays->concat($hotels)->concat($dayTrips)->sortBy([
+                ['arrival', 'asc'],
+                fn (ReservationPackageStayData $a, ReservationPackageStayData $b): int => [$a->eventId !== null, $a->legOrder] <=> [$b->eventId !== null, $b->legOrder],
+            ])->values()->all())),
         );
     }
 
     /**
-     * Flags each live stay whose nights overlap another live stay's. A stay without dates or a cancelled one is skipped.
+     * Flags each live stay whose nights overlap another live stay's. A stay without dates, a cancelled one and a day trip (it is taken during a stay) are skipped.
      *
      * @param  list<ReservationPackageStayData>  $stays
      * @return list<ReservationPackageStayData>
      */
     private function flagOverlaps(array $stays): array
     {
-        $live = array_filter($stays, fn (ReservationPackageStayData $stay): bool => ! $stay->isCancelled
+        $live = array_filter($stays, fn (ReservationPackageStayData $stay): bool => ! $stay->isCancelled && $stay->eventId === null
             && $stay->arrival !== null && $stay->departure !== null);
 
         foreach ($live as $i => $stay) {

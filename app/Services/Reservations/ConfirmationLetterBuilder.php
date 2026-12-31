@@ -348,7 +348,7 @@ class ConfirmationLetterBuilder
     }
 
     /**
-     * One stay of Your trip: the lodge, its dates and nights, the reference or the hotel's confirmation number, and,
+     * One stay or day trip of Your trip: the lodge, its dates and nights (or the tour), the reference or the hotel's confirmation number, and,
      * with prices, its price ("in the package" for a partner stay of a package).
      */
     private function tripLine(Property $property, TripSummaryPart $part, bool $showPrices): string
@@ -363,7 +363,7 @@ class ConfirmationLetterBuilder
         return implode(', ', array_filter([
             $part->name,
             $part->dates,
-            trans_choice(':count night|:count nights', $part->nights()),
+            $part->tourName ?? trans_choice(':count night|:count nights', $part->nights()),
             $part->reference ?? ($part->confirmationNumber !== null ? __('conf. :number', ['number' => $part->confirmationNumber]) : null),
             $part->stamp,
             $price,

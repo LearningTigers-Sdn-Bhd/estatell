@@ -31,7 +31,6 @@ use App\Services\Packages\TripLodges;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 
 class AddTripStay
 {
@@ -39,6 +38,7 @@ class AddTripStay
         private CreateBooking $createBooking,
         private TripLodges $tripLodges,
         private TripGuests $tripGuests,
+        private StartTrip $startTrip,
     ) {}
 
     /**
@@ -126,7 +126,7 @@ class AddTripStay
         $units = $this->units($lodge, $plan, $rooms, $data);
 
         try {
-            return DB::transaction(function () use ($actor, $reservation, $own, $trip, $lead, $tripLodge, $isTripLodge, $lodge, $plan, $source, $units, $links): PackageBookingResult {
+            return DB::transaction(function () use ($actor, $reservation, $own, $lead, $tripLodge, $isTripLodge, $lodge, $plan, $source, $units, $links): PackageBookingResult {
                 $result = ($this->createBooking)($actor, $lodge, new NewBookingData(
                     bookingSource: $source,
                     units: $units,
@@ -146,15 +146,7 @@ class AddTripStay
                 }
 
                 $stay = $result->reservation;
-                $groupId = $own->package_group_id ?? (string) Str::uuid();
-
-                if ($own === null) {
-                    Trip::query()->create(['id' => $groupId, 'property_id' => $reservation->property_id, 'lead_reservation_id' => $reservation->id]);
-                    $this->link($groupId, $reservation, $reservation, 1);
-                } elseif ($trip === null) {
-                    Trip::query()->create(['id' => $groupId, 'property_id' => $own->selling_property_id, 'lead_reservation_id' => $own->selling_reservation_id]);
-                }
-
+                $groupId = ($this->startTrip)($reservation)->id;
                 $anchor = $own === null ? $reservation : Reservation::query()->findOrFail($own->selling_reservation_id);
                 $lastOrder = max((int) $links->max('leg_order'), (int) PackageExternalLeg::query()->where('selling_reservation_id', $anchor->id)->max('leg_order'), 1);
                 $this->link($groupId, $stay, $anchor, $lastOrder + 1);

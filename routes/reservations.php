@@ -254,6 +254,8 @@ Route::prefix('reservations')->name('reservations.')->scopeBindings()->group(fun
         Route::post('package/cancel-linked', [PackageBookingController::class, 'cancelLinked'])->name('package.cancel-linked');
         Route::post('trip/stays', [PackageBookingController::class, 'addStay'])->name('trip.stays.store');
         Route::post('trip/payments/quote', [PackageBookingController::class, 'quoteTripPayment'])->middleware('can:'.PermissionEnum::PaymentRecord->value)->name('trip.payments.quote');
+        Route::post('trip/day-trips', [PackageBookingController::class, 'addDayTrip'])->name('trip.day-trips.store');
+        Route::post('trip/day-trips/{event}/cancel', [PackageBookingController::class, 'cancelDayTrip'])->whereNumber('event')->name('trip.day-trips.cancel');
         Route::post('trip/payments', [PackageBookingController::class, 'payTrip'])->middleware('can:'.PermissionEnum::PaymentRecord->value)->name('trip.payments.store');
         Route::post('trip/invoice', [TripInvoiceController::class, 'store'])->middleware('can:'.PermissionEnum::FolioClose->value)->name('trip.invoice.store');
         Route::post('trip/invoice/reopen', [TripInvoiceController::class, 'reopen'])->middleware('can:'.PermissionEnum::FolioReopen->value)->name('trip.invoice.reopen');

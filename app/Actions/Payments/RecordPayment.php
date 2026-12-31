@@ -174,8 +174,8 @@ class RecordPayment
      * folio of the actor's property, Advance or Settlement only (`purpose_not_offered`), an active method of the
      * property that is not City ledger, OTA collected, Online or Old system (`method_not_available`), a reference
      * when the method needs one, and no service date (an event folio has no manual entry). The surcharge tax follows
-     * the payer guest's nationality. The key `payment:{uuid}` makes a repeat return the existing payment. Logs
-     * `payment.recorded` on the event. See docs/33-facilities/03-events-and-event-folios.md.
+     * the payer guest's nationality. The key `payment:{uuid}` makes a repeat return the existing payment. A day trip's share of a trip
+     * payment carries the trip and its receipt number, as a stay's share does. Logs `payment.recorded` on the event. See docs/33-facilities/03-events-and-event-folios.md.
      */
     public function forEvent(User $actor, Folio $folio, NewPaymentData $data): PaymentResult
     {
@@ -218,7 +218,7 @@ class RecordPayment
             }
 
             $event = $target->event()->with('payerGuest')->firstOrFail();
-            $quote = $this->paymentQuote->quoteFor($property, $event->payerGuest?->nationality_code, $method, $data->amount);
+            $quote = $this->paymentQuote->quoteFor($property, $event->payerGuest?->nationality_code, $method, $data->amount, $data->chargeFixedFee);
 
             if ($quote->refusal === PaymentResult::REFUSAL_AMOUNT_INVALID) {
                 return PaymentResult::refused(PaymentResult::REFUSAL_AMOUNT_INVALID);

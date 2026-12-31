@@ -408,7 +408,7 @@ class FolioStatement
             ->map(fn (ReservationUnitOptionData $unit): int => $unit->id)
             ->all()) : [];
         [$posted, $discountable] = $folio === null ? [collect(), false] : $this->postedRows($folio, $allowed, $isOpen && ($can['discount'] ?? false), $isOpen && ($can['refund'] ?? false), $can['recordPayment'] ?? false, $can['printVoucher'] ?? false, $labels, $priceUnitIds, $can['viewManual'] ?? false, fn (): ?string => $this->currentBusinessDate->date($property)?->toDateString(), $isOpen && ($can['recordPayment'] ?? false));
-        if ($owner instanceof Reservation && $user !== null && $owner->packageStay !== null) {
+        if ($user !== null && ($owner instanceof Event ? $owner->trip_id : $owner->packageStay) !== null) {
             $this->addTripPayments($user, $property, $posted);
         }
 

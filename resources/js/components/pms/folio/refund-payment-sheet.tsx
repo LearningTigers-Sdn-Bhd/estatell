@@ -23,7 +23,6 @@ import {
 } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { quote as tripRefundQuote } from '@/routes/reservations/folios/payments/refunds';
 import { folioRoutes } from '@/components/pms/folio/folio-owner';
 import type { FolioOwner } from '@/components/pms/folio/folio-owner';
 
@@ -75,11 +74,10 @@ function RefundForm({
     const { quote, isCurrent } =
         usePaymentQuote<App.Data.Packages.TripRefundQuoteData>(
             wholeTrip
-                ? tripRefundQuote.url({
-                      reservation: owner.id,
-                      folio: folioId,
-                      payment: row.paymentId ?? 0,
-                  })
+                ? folioRoutes(owner).tripRefundQuote(
+                      folioId,
+                      row.paymentId ?? 0,
+                  ).url
                 : null,
             data.payment_method_id === '' ? null : data.payment_method_id,
             data.amount,
@@ -150,13 +148,17 @@ function RefundForm({
                         {
                             value: 'whole_trip',
                             label: 'Whole trip payment',
-                            description: 'Shared by what is left at each stay.',
+                            description:
+                                'Shared by what is left on each booking.',
                             icon: Route,
                         },
                         {
                             value: 'this_stay',
-                            label: 'This stay only',
-                            description: "Only this stay's share.",
+                            label:
+                                owner.kind === 'event'
+                                    ? 'This day trip only'
+                                    : 'This stay only',
+                            description: 'Only the share on this folio.',
                             icon: BedDouble,
                         },
                     ]}

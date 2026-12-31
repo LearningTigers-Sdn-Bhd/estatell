@@ -10,6 +10,8 @@ use App\Models\Payment;
  */
 final readonly class PayTripResult
 {
+    public const string REFUSAL_NOTHING_DUE = 'trip_nothing_due';
+
     public const string REFUSAL_NOT_IN_TRIP = 'not_in_trip';
 
     public const string REFUSAL_METHOD_MISSING = 'trip_method_missing';

@@ -2,6 +2,11 @@ import { EmailSuggestionHint } from '@/components/pms/email-suggestion-hint';
 import { Head, Link, useForm, useHttp } from '@inertiajs/react';
 import { PackagePlus, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { BookTourSheet } from '@/components/pms/facilities/book-tour-sheet';
+import type { DayTripPick } from '@/components/pms/facilities/book-tour-sheet';
+import { DateText } from '@/components/pms/date-text';
+import { MoneyText } from '@/components/pms/money-text';
+import { addDays } from '@/components/pms/reservations/booking-lines';
 import { CreditOverrideField } from '@/components/pms/city-ledger/credit-override-field';
 import { CompanySelect } from '@/components/pms/company-select';
 import { CountrySelect } from '@/components/pms/country-select';
@@ -91,6 +96,8 @@ type Props = {
     packages: PackageOption[];
     /** This lodge first, then the group lodges the user can book. */
     lodges: Lodge[];
+    /** The lodges with a day tour the user can book; empty hides Day trips. */
+    dayTripLodges: App.Data.Packages.DayTripLodgeData[];
     activities: App.Data.Reservations.PackageActivityOptionData[];
     sources: App.Data.Reservations.BookingSourceOptionData[];
     today: string;
@@ -321,6 +328,55 @@ function RoomPartyField({
     );
 }
 
+/** One day trip picked for the trip: the tour, its lodge, date and session, the party and the price. */
+function DayTripRow({
+    value,
+    currency,
+    error,
+    onRemove,
+}: {
+    value: DayTripPick;
+    currency: App.Data.Property.CurrencyData | null;
+    error?: string;
+    onRemove: () => void;
+}) {
+    const children = value.fields.child_ages.length;
+
+    return (
+        <li className="flex items-center justify-between gap-3 p-3 text-sm">
+            <div className="flex min-w-0 flex-col gap-0.5">
+                <span className="font-medium">{value.tourName}</span>
+                <span className="flex flex-wrap gap-x-1.5 text-muted-foreground">
+                    <span>{value.lodgeName} ·</span>
+                    <DateText date={value.fields.tour_date} />
+                    <span className="tabular-nums">
+                        {value.fields.starts_at}–{value.fields.ends_at}
+                    </span>
+                    <span>
+                        · {value.fields.adults}{' '}
+                        {value.fields.adults === '1' ? 'adult' : 'adults'}
+                        {children > 0 &&
+                            `, ${children} ${children === 1 ? 'child' : 'children'}`}
+                    </span>
+                </span>
+                <FieldError>{error}</FieldError>
+            </div>
+            <div className="flex items-center gap-2">
+                <MoneyText amount={value.total} currency={currency} />
+                <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label={`Remove ${value.tourName}`}
+                    onClick={onRemove}
+                >
+                    <Trash2 />
+                </Button>
+            </div>
+        </li>
+    );
+}
+
 /**
  * New trip: stays at this lodge, other lodges of the group and third-party hotels, booked in one save. Each paid stay
  * picks its lodge, rate plan (a room rate or a package) and room type, and is priced at its own lodge. A trip can start
@@ -331,6 +387,7 @@ function RoomPartyField({
 export default function PackageBooking({
     packages,
     lodges,
+    dayTripLodges,
     activities: activityOptions,
     sources,
     today,
@@ -358,6 +415,7 @@ export default function PackageBooking({
     const [changePrice, setChangePrice] = useState(false);
     const [choices, setChoices] = useState<Record<string, ActivityChoice>>({});
     const [customDates, setCustomDates] = useState(false);
+    const [addingDayTrip, setAddingDayTrip] = useState(false);
     const form = useForm({
         rate_plan_id: first ? String(first.id) : '',
         booking_source_id: sources[0] ? String(sources[0].id) : '',
@@ -369,6 +427,7 @@ export default function PackageBooking({
               ? [stayRow(thisLodge, today)]
               : ([] as PackageLegRow[]),
         rooms: [newRoom()] as RoomParty[],
+        day_trips: [] as DayTripPick[],
         booker: {
             full_name: '',
             phone: '',
@@ -702,6 +761,7 @@ export default function PackageBooking({
                     ? leg.override_reason
                     : null,
             })),
+            day_trips: values.day_trips.map((dayTrip) => dayTrip.fields),
             activities: activitiesPayload(activities),
             override_total: changePrice ? values.override_total : null,
             override_reason: changePrice ? values.override_reason : null,
@@ -734,6 +794,14 @@ export default function PackageBooking({
         });
     };
 
+    // The day after the trip starts, or its first day when the first stay is one night.
+    const firstStay = dates[0];
+    const dayAfter = firstStay?.arrival ? addDays(firstStay.arrival, 1) : '';
+    const firstTourDate =
+        dayAfter !== '' && dayAfter < firstStay.departure
+            ? dayAfter
+            : firstStay?.arrival || data.start_date;
+
     const submitButton = (className?: string) => (
         <Button
             type="submit"
@@ -753,6 +821,27 @@ export default function PackageBooking({
     return (
         <>
             <Head title="New trip" />
+            <BookTourSheet
+                open={addingDayTrip}
+                onOpenChange={setAddingDayTrip}
+                owner={{
+                    type: 'trip',
+                    lodges: dayTripLodges,
+                    defaultDate: firstTourDate,
+                    adults: Math.max(1, adults),
+                    childAges: data.rooms.flatMap((room) =>
+                        room.child_ages
+                            .filter((age) => /^\d+$/.test(age))
+                            .map(Number),
+                    ),
+                    onPick: (dayTrip) =>
+                        form.setData((current) => ({
+                            ...current,
+                            day_trips: [...current.day_trips, dayTrip],
+                        })),
+                }}
+                currency={currency}
+            />
             <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
                 <div
                     scroll-region=""
@@ -1213,6 +1302,65 @@ export default function PackageBooking({
                                 </div>
                             </FormSection>
 
+                            {dayTripLodges.length > 0 && (
+                                <FormSection
+                                    title="Day trips"
+                                    description="Day tours at a lodge where the guests do not stay. Each gets its own booking and folio at that lodge, on the trip's total."
+                                >
+                                    <div className="flex justify-end">
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            size="sm"
+                                            onClick={() =>
+                                                setAddingDayTrip(true)
+                                            }
+                                        >
+                                            <Plus data-icon="inline-start" />
+                                            Add day trip
+                                        </Button>
+                                    </div>
+                                    {data.day_trips.length > 0 && (
+                                        <ul className="flex flex-col divide-y rounded-lg border">
+                                            {data.day_trips.map(
+                                                (dayTrip, position) => (
+                                                    <DayTripRow
+                                                        key={position}
+                                                        value={dayTrip}
+                                                        currency={currency}
+                                                        error={
+                                                            Object.entries(
+                                                                allErrors,
+                                                            ).find(
+                                                                ([key]) =>
+                                                                    key ===
+                                                                        `day_trips.${position}` ||
+                                                                    key.startsWith(
+                                                                        `day_trips.${position}.`,
+                                                                    ),
+                                                            )?.[1]
+                                                        }
+                                                        onRemove={() =>
+                                                            form.setData(
+                                                                'day_trips',
+                                                                data.day_trips.filter(
+                                                                    (
+                                                                        _,
+                                                                        index,
+                                                                    ) =>
+                                                                        index !==
+                                                                        position,
+                                                                ),
+                                                            )
+                                                        }
+                                                    />
+                                                ),
+                                            )}
+                                        </ul>
+                                    )}
+                                </FormSection>
+                            )}
+
                             <FormSection title="Rooms">
                                 <p className="text-sm text-muted-foreground">
                                     The same rooms at every lodge, each with its
@@ -1576,26 +1724,36 @@ export default function PackageBooking({
                             <PackageSummaryRail
                                 packageName={packageOption?.name ?? null}
                                 fixedNights={packageOption?.fixedNights ?? null}
-                                stays={data.legs.map((leg, position) => ({
-                                    name: leg.property_id
-                                        ? leg.name
-                                        : leg.hotel_name || leg.name,
-                                    arrival: dates[position].arrival,
-                                    departure: dates[position].departure,
-                                    nights: nightsBetween(
-                                        dates[position].arrival,
-                                        dates[position].departure,
-                                    ),
-                                    kind: leg.kind,
-                                    amount: hasChangedPrice(leg)
-                                        ? (leg.override_total as string)
-                                        : (stayQuotes[String(position)]
-                                              ?.total ?? null),
-                                    quotedAmount: hasChangedPrice(leg)
-                                        ? (stayQuotes[String(position)]
-                                              ?.total ?? null)
-                                        : null,
-                                }))}
+                                stays={[
+                                    ...data.legs.map((leg, position) => ({
+                                        name: leg.property_id
+                                            ? leg.name
+                                            : leg.hotel_name || leg.name,
+                                        arrival: dates[position].arrival,
+                                        departure: dates[position].departure,
+                                        nights: nightsBetween(
+                                            dates[position].arrival,
+                                            dates[position].departure,
+                                        ),
+                                        kind: leg.kind,
+                                        amount: hasChangedPrice(leg)
+                                            ? (leg.override_total as string)
+                                            : (stayQuotes[String(position)]
+                                                  ?.total ?? null),
+                                        quotedAmount: hasChangedPrice(leg)
+                                            ? (stayQuotes[String(position)]
+                                                  ?.total ?? null)
+                                            : null,
+                                    })),
+                                    ...data.day_trips.map((dayTrip) => ({
+                                        name: dayTrip.tourName,
+                                        arrival: dayTrip.fields.tour_date,
+                                        departure: dayTrip.fields.tour_date,
+                                        nights: 0,
+                                        kind: 'tour' as const,
+                                        amount: dayTrip.total,
+                                    })),
+                                ]}
                                 quote={answer}
                                 loading={http.processing}
                                 currency={currency}

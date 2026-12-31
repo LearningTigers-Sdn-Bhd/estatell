@@ -1,4 +1,4 @@
-import { Form, router } from '@inertiajs/react';
+import { Form, Link, router } from '@inertiajs/react';
 import {
     Ban,
     CalendarCheck,
@@ -13,6 +13,7 @@ import {
     Pencil,
     Phone,
     Printer,
+    Route,
     User,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
@@ -153,6 +154,20 @@ function EventSummary({ event }: { event: Event }) {
                 <SummaryRow icon={Hash} label="Event no.">
                     <span className="tabular-nums">{event.number}</span>
                 </SummaryRow>
+                {event.tripReference !== null && (
+                    <SummaryRow icon={Route} label="Day trip of">
+                        {event.tripHref !== null ? (
+                            <Link
+                                href={event.tripHref}
+                                className="underline underline-offset-4"
+                            >
+                                {event.tripReference}
+                            </Link>
+                        ) : (
+                            event.tripReference
+                        )}
+                    </SummaryRow>
+                )}
             </dl>
             {event.notes && (
                 <>

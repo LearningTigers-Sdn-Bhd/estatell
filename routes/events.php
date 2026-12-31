@@ -39,6 +39,7 @@ Route::prefix('events')->name('events.')->middleware('facilities')->scopeBinding
                 Route::post('void-invoice-and-reopen', [EventFolioController::class, 'voidInvoiceAndReopen'])->middleware(['can:'.PermissionEnum::CityLedgerInvoice->value, 'can:'.PermissionEnum::FolioReopen->value])->name('void-invoice-and-reopen');
                 Route::post('payments', [EventPaymentController::class, 'store'])->middleware('can:'.PermissionEnum::PaymentRecord->value)->name('payments.store');
                 Route::post('payments/{payment}/refunds', [EventPaymentController::class, 'refund'])->middleware('can:'.PermissionEnum::PaymentRefund->value)->name('payments.refunds.store');
+                Route::post('payments/{payment}/refunds/quote', [EventPaymentController::class, 'quoteTripRefund'])->middleware('can:'.PermissionEnum::PaymentRefund->value)->name('payments.refunds.quote');
                 Route::post('payments/{payment}/void', [EventPaymentController::class, 'void'])->middleware('can:'.PermissionEnum::PaymentRefund->value)->name('payments.void');
                 Route::post('refund-credit', [EventPaymentController::class, 'refundCredit'])->middleware('can:'.PermissionEnum::PaymentRefund->value)->name('refund-credit.store');
                 Route::get('payments/{payment}/receipt', [EventPaymentController::class, 'receipt'])->middleware('can:'.PermissionEnum::PaymentRecord->value)->name('payments.receipt');

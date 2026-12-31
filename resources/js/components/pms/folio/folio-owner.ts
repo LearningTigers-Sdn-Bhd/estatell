@@ -20,7 +20,10 @@ import {
     store as eventPayment,
     voidMethod as eventVoidPayment,
 } from '@/routes/events/folios/payments';
-import { store as eventRefund } from '@/routes/events/folios/payments/refunds';
+import {
+    quote as eventTripRefundQuote,
+    store as eventRefund,
+} from '@/routes/events/folios/payments/refunds';
 import { store as eventRefundCredit } from '@/routes/events/folios/refund-credit';
 import { quote as eventPaymentQuote } from '@/routes/events/payments';
 import { folio as reservationPage } from '@/routes/reservations';
@@ -44,7 +47,10 @@ import {
     store as reservationPayment,
     voidMethod as reservationVoidPayment,
 } from '@/routes/reservations/folios/payments';
-import { store as reservationRefund } from '@/routes/reservations/folios/payments/refunds';
+import {
+    quote as reservationTripRefundQuote,
+    store as reservationRefund,
+} from '@/routes/reservations/folios/payments/refunds';
 import { store as reservationRefundCredit } from '@/routes/reservations/folios/refund-credit';
 import { quote as reservationPaymentQuote } from '@/routes/reservations/payments';
 
@@ -111,6 +117,8 @@ export function folioRoutes(owner: FolioOwner) {
                 endpoint(eventPaymentQuote, { event: owner.id }),
             refund: (folio: number, payment: number) =>
                 endpoint(eventRefund, { ...at(folio), payment }),
+            tripRefundQuote: (folio: number, payment: number) =>
+                endpoint(eventTripRefundQuote, { ...at(folio), payment }),
             voidPayment: (folio: number, payment: number) =>
                 endpoint(eventVoidPayment, { ...at(folio), payment }),
             refundCredit: (folio: number) =>
@@ -151,6 +159,8 @@ export function folioRoutes(owner: FolioOwner) {
             endpoint(reservationPaymentQuote, { reservation: owner.id }),
         refund: (folio: number, payment: number) =>
             endpoint(reservationRefund, { ...at(folio), payment }),
+        tripRefundQuote: (folio: number, payment: number) =>
+            endpoint(reservationTripRefundQuote, { ...at(folio), payment }),
         voidPayment: (folio: number, payment: number) =>
             endpoint(reservationVoidPayment, { ...at(folio), payment }),
         refundCredit: (folio: number) =>

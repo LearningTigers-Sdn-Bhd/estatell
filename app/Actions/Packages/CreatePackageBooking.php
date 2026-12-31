@@ -44,6 +44,7 @@ class CreatePackageBooking
         private TripLodges $tripLodges,
         private TripGuests $tripGuests,
         private PricingBasisLock $pricingBasisLock,
+        private AddDayTrip $addDayTrip,
     ) {}
 
     /**
@@ -57,6 +58,7 @@ class CreatePackageBooking
      * price (`PackagePriceQuote`, from the first package stay), and each partner lodge books on the complimentary plan its
      * package leg names, at 0.00. `overrideTotal` replaces the package price and needs a reason. A free infant in a dorm
      * shares an adult's bed (`PackageBedSharing`). Guests and remarks are copied to every lodge.
+     * Then each day trip is added to the trip (`AddDayTrip`); a refused one rolls everything back.
      *
      * Refuses, writing nothing: a plan that is not an active package this user can book (`package_not_found`); a package
      * without exactly one seller stay (`seller_leg_required`); no stay at this lodge (`trip_lodge_missing`); a stay with no
@@ -237,6 +239,14 @@ class CreatePackageBooking
                         'changed_stays' => $changedStays,
                     ])
                     ->log($plan === null ? 'Trip booked' : 'Package booked');
+
+                foreach ($data->dayTrips as $index => $dayTrip) {
+                    $added = ($this->addDayTrip)($actor, $property, $lead, $dayTrip);
+
+                    if ($added->isRefused()) {
+                        throw new PackageRefused(PackageBookingResult::fromDayTrip($added, $index));
+                    }
+                }
 
                 return PackageBookingResult::created($seller, $partners, $lead, $stays);
             });

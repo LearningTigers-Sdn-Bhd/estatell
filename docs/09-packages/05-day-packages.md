@@ -87,6 +87,7 @@ The Book flow of the Activity Calendar and the Timeline asks which tours the pay
 
 - The walk-in answer also has `companies`, the Active companies that can pay (empty without `company.view`).
 - Both pages send `tourFacilityIds` (`TourOptions::facilityIds()`): the active facilities with a day tour, whoever may book it. It is empty without `facilities.book`.
+  A guest who stays only at another lodge of the group takes the tour as a [day trip](04-cross-property-packages.md#day-trips) of their trip.
 
 ## Price parts
 

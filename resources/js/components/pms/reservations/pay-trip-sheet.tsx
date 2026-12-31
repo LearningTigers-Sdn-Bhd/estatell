@@ -6,6 +6,7 @@ import { MoneyInput } from '@/components/pms/money-input';
 import { MoneyText } from '@/components/pms/money-text';
 import { PaymentQuoteSummary } from '@/components/pms/payment-quote-summary';
 import { ReceivedOnField } from '@/components/pms/received-on-field';
+import { TripMoneyRows } from '@/components/pms/reservations/trip-money-rows';
 import { SearchableSelect } from '@/components/pms/searchable-select';
 import {
     KEEP_OPTIONS,
@@ -87,7 +88,7 @@ function PayTripForm({
             open={open}
             onOpenChange={onOpenChange}
             title="Pay the trip"
-            description="One payment for every stay. Each lodge records its share as an advance on its own folio, split by what each stay still owes."
+            description="One payment for every booking of the trip. Each lodge records its share on its own folio, split by what each booking still owes."
             errors={errors}
             onSubmit={submit}
             submitLabel={
@@ -102,31 +103,7 @@ function PayTripForm({
             submitDisabled={!ready || !isCurrent}
             loading={paymentOptions === undefined}
         >
-            <dl className="grid grid-cols-2 gap-1 text-sm">
-                <dt className="text-muted-foreground">Trip total</dt>
-                <dd className="text-end tabular-nums">
-                    <MoneyText amount={money.total} currency={currency} />
-                </dd>
-                <dt className="text-muted-foreground">Paid</dt>
-                <dd className="text-end tabular-nums">
-                    <MoneyText amount={money.paid} currency={currency} />
-                </dd>
-                <dt className="font-medium">Balance due</dt>
-                <dd className="text-end font-medium tabular-nums">
-                    <MoneyText amount={money.balanceDue} currency={currency} />
-                </dd>
-                {money.amountToPay !== money.balanceDue && (
-                    <>
-                        <dt className="font-medium">To pay every stay</dt>
-                        <dd className="text-end font-medium tabular-nums">
-                            <MoneyText
-                                amount={money.amountToPay}
-                                currency={currency}
-                            />
-                        </dd>
-                    </>
-                )}
-            </dl>
+            <TripMoneyRows money={money} currency={currency} />
             <Field data-invalid={!!errors.payment_method_id}>
                 <FieldLabel htmlFor="pay-trip-method">Method</FieldLabel>
                 <SearchableSelect
@@ -157,10 +134,8 @@ function PayTripForm({
                     invalid={!!errors.amount}
                 />
                 <FieldDescription>
-                    {money.amountToPay !== money.balanceDue &&
-                        'More than the balance, because one stay is in credit. '}
-                    Paying everything owed pays every stay in full. A part
-                    payment is shared in proportion to what each stay owes.
+                    The whole balance pays every booking in full. A part payment
+                    is shared in proportion to what each one owes.
                 </FieldDescription>
                 <FieldError>{errors.amount}</FieldError>
             </Field>
