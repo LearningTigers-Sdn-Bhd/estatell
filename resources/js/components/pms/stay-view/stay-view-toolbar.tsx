@@ -67,6 +67,7 @@ export function StayViewToolbar({
     filtersButton,
     viewMenus,
     settingsButton,
+    newMenu,
     fullScreenButton,
 }: {
     window: DateWindow;
@@ -87,6 +88,8 @@ export function StayViewToolbar({
     viewMenus?: ReactNode;
     /** Timeline only: the button that opens its Settings sheet. With it, Group by leaves the left of the toolbar. */
     settingsButton?: ReactNode;
+    /** Timeline only: the New menu, left of Full screen and at the right edge with it. */
+    newMenu?: ReactNode;
     /** Timeline only: stays at the right edge while the toolbar scrolls sideways, so full screen can always be left. */
     fullScreenButton?: ReactNode;
 }) {
@@ -211,7 +214,8 @@ export function StayViewToolbar({
                 <StatusLegend />
             </div>
             {fullScreenButton && (
-                <div className="sticky right-0 -ml-2 bg-background pl-2">
+                <div className="sticky right-0 -ml-2 flex items-center gap-2 bg-background pl-2">
+                    {newMenu}
                     {fullScreenButton}
                 </div>
             )}

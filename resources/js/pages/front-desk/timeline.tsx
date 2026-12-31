@@ -7,6 +7,7 @@ import type { FacilityDayCell } from '@/components/pms/facilities/facility-day-s
 import { TimelineBookFacility } from '@/components/pms/facilities/timeline-book-facility';
 import type { TimelineBookingCell } from '@/components/pms/facilities/timeline-book-facility';
 import type { DateGridHandle } from '@/components/pms/grid/date-grid';
+import { NewBookingMenu } from '@/components/pms/reservations/new-booking-menu';
 import { rangePlans } from '@/components/pms/rate-plans/rate-range';
 import { RateRangeSheet } from '@/components/pms/rate-plans/rate-range-sheet';
 import type { RateRange } from '@/components/pms/rate-plans/rate-range-sheet';
@@ -74,6 +75,7 @@ export default function Timeline({
     canBookWalkIn,
     tourFacilityIds,
     canManageReservations,
+    offersTrips,
     canOverrideRestrictions,
     canWaiveFees,
     canBlockRooms,
@@ -111,6 +113,8 @@ export default function Timeline({
     /** The facilities a day tour runs on. */
     tourFacilityIds: number[];
     canManageReservations: boolean;
+    /** The lodge is in a group or a package has an itinerary: the New menu lists Trip. */
+    offersTrips: boolean;
     canOverrideRestrictions: boolean;
     canWaiveFees: boolean;
     canBlockRooms: boolean;
@@ -281,6 +285,15 @@ export default function Timeline({
                                                 }
                                             />
                                         </>
+                                    }
+                                    newMenu={
+                                        canManageReservations && (
+                                            <NewBookingMenu
+                                                offersTrips={offersTrips}
+                                                back="timeline"
+                                                iconOnlyOnPhones
+                                            />
+                                        )
                                     }
                                     fullScreenButton={
                                         <FullScreenButton

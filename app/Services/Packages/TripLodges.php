@@ -8,6 +8,7 @@ use App\Enums\PermissionEnum;
 use App\Enums\PricingBasis;
 use App\Models\Property;
 use App\Models\RatePlan;
+use App\Models\RatePlanPackageLeg;
 use App\Models\User;
 use App\Services\Platform\Impersonation;
 use App\Services\Reservations\ReservationFormOptions;
@@ -22,6 +23,14 @@ use App\Services\Staff\StaffProperties;
 class TripLodges
 {
     public function __construct(private StaffProperties $staffProperties, private ReservationFormOptions $formOptions, private Impersonation $impersonation) {}
+
+    /**
+     * Whether the New menu lists Trip here: the lodge is in a group, or one of its packages has an itinerary.
+     */
+    public function offersTrips(Property $property): bool
+    {
+        return $property->property_group_id !== null || RatePlanPackageLeg::query()->where('property_id', $property->id)->exists();
+    }
 
     public function canBookAt(User $actor, Property $property, Property $lodge): bool
     {

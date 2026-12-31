@@ -93,6 +93,8 @@ type Props = {
     activities: App.Data.Reservations.PackageActivityOptionData[];
     sources: App.Data.Reservations.BookingSourceOptionData[];
     today: string;
+    /** Where the back arrow and Cancel go: the page that opened the form, from `back` in the query. */
+    back: App.Data.Reservations.BookingBackData;
     countries: EnumOption[];
     defaultNationalityCode: string;
     remarkKinds: EnumOption[];
@@ -331,6 +333,7 @@ export default function PackageBooking({
     activities: activityOptions,
     sources,
     today,
+    back,
     countries,
     defaultNationalityCode,
     remarkKinds,
@@ -743,7 +746,7 @@ export default function PackageBooking({
                     <PageHeader
                         title="New trip"
                         description="Stays at one or more lodges in one booking. Each stay is priced on its own lodge's rate plan, or start from a package."
-                        back={{ href: index(), label: 'Reservations' }}
+                        back={{ href: back.href, label: back.label }}
                     />
                     <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
                         <div className="flex flex-col gap-8">
@@ -1580,7 +1583,7 @@ export default function PackageBooking({
 
                 <FormActions fixed stacked>
                     <Link
-                        href={index()}
+                        href={back.href}
                         className={buttonVariants({ variant: 'outline' })}
                     >
                         Cancel
