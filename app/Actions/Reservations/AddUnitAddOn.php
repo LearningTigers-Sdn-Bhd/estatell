@@ -41,7 +41,7 @@ class AddUnitAddOn
     {
         return DB::transaction(function () use ($actor, $unit, $data): AddOnResult {
             $locked = ReservationUnit::query()->lockForUpdate()->findOrFail($unit->id);
-            $item = ChargeItem::query()->where('property_id', $locked->property_id)->active()->find($data->chargeItemId);
+            $item = ChargeItem::query()->where('property_id', $locked->property_id)->active()->exceptExtraBeds()->find($data->chargeItemId);
 
             if ($item === null) {
                 return AddOnResult::refused(AddOnResult::REFUSAL_CHARGE_ITEM_NOT_FOUND);

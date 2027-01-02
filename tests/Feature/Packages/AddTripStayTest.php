@@ -40,20 +40,6 @@ function addStay(array $setup, Reservation $reservation, string $lodge, int $pla
     ));
 }
 
-/**
- * A plain Sepilok booking in no trip: 21 to 22 Oct on the room rate, 2 adults.
- *
- * @param  array<string, mixed>  $setup
- */
-function plainSepilokBooking(array $setup): Reservation
-{
-    return app(CreateBooking::class)($setup['manager'], $setup['sepilok'], new NewBookingData(
-        bookingSource: BookingSourceFactory::directFor($setup['sepilok']->id),
-        units: [new NewUnitData(roomTypeId: $setup['roomTypes']['sepilok']->id, ratePlanId: $setup['roomRate']->id, arrivalDate: CarbonImmutable::parse('2026-10-21'), departureDate: CarbonImmutable::parse('2026-10-22'), adults: 2)],
-        guests: [new NewBookingGuestData(profile: ['full_name' => 'Anna Weber', 'nationality_code' => 'DE'], unitIndex: 0)],
-    ))->reservation;
-}
-
 test('a stay added after the last stay books at the other lodge on its own plan, with the same guests', function () {
     $setup = tripSetup();
     $lead = bookTrip($setup, tripData($setup))->lead;

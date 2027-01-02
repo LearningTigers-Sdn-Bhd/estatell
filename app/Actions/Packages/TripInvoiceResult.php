@@ -6,7 +6,7 @@ use App\Models\Trip;
 
 /**
  * What `IssueTripInvoice` and `ReopenTripInvoice` return: the trip, or a refusal code. `trip_folios_open` also names
- * the open folios as "Lodge · folio number".
+ * the open folios as "Lodge · folio number", and `day_trip_uncharged` the day trips.
  */
 class TripInvoiceResult
 {
@@ -23,6 +23,8 @@ class TripInvoiceResult
     public const REFUSAL_ACCESS_DENIED = 'trip_invoice_access_denied';
 
     public const REFUSAL_HAS_AR_INVOICE = 'trip_has_ar_invoice';
+
+    public const REFUSAL_DAY_TRIP_UNCHARGED = 'day_trip_uncharged';
 
     /**
      * @param  list<string>  $folios

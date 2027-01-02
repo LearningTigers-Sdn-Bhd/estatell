@@ -102,7 +102,7 @@ class BookingSummary
                 $rows = array_map(fn (DocumentRow $row): DocumentRow => $row->withoutQuantitySuffix(), $this->taxRows->for($property, $units, $rows, $this->unknownNationalityTaxes->names($blocks)));
             }
 
-            $lines = $this->documentLines->group($rows, DocumentLineOptions::forBookingSummary($settings, $forPrint, $taxColumns));
+            $lines = $this->documentLines->group($rows, DocumentLineOptions::forBookingSummary($settings, $forPrint, $taxColumns, $property->printSetting->combine_price_parts ?? false));
             [$payments, $paid, $billed] = $this->paymentRows->for($property, $folios, $reservation->company?->name);
             $payments = array_map(fn (DocumentPayment $payment): DocumentPayment => $payment->withText(DocumentText::plain($payment->text)), $payments);
 
@@ -213,6 +213,7 @@ class BookingSummary
             $isTax ? null : $block['code']->id,
             $isTax ? (int) Str::afterLast($row->key, ':') : null,
             str_starts_with($row->key, 'night:') ? (int) Str::between($row->key, 'night:', ':') : null,
+            $row->level === 0 ? $row->key : null,
         );
     }
 

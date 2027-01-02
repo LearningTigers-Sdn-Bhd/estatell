@@ -16,6 +16,7 @@ import {
     PaginationFooter,
     toPaginationData,
 } from '@/components/pms/pagination-footer';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import { DoorCardsSection } from '@/components/pms/settings/door-cards-section';
 import { KeyportSection } from '@/components/pms/settings/keyport-section';
 import DoorLockSettingsController from '@/actions/App/Http/Controllers/DoorLocks/DoorLockSettingsController';
@@ -62,6 +63,8 @@ import {
     test as testConnection,
 } from '@/routes/settings/door-locks';
 import { cn } from '@/lib/utils';
+
+const NOT_LINKED = 'none';
 
 const GATEWAY_NOTE =
     'This needs a gateway installed at the lock. Without one, only generated PINs work.';
@@ -563,20 +566,27 @@ export default function DoorLocksIndex({
                                                                 </div>
                                                             </TableCell>
                                                             <TableCell className="w-40">
-                                                                <EnumSelect
+                                                                <SearchableSelect
                                                                     aria-label={`Room for ${lock.name}`}
-                                                                    options={
-                                                                        rooms
+                                                                    options={[
+                                                                        {
+                                                                            value: NOT_LINKED,
+                                                                            label: 'Not linked',
+                                                                        },
+                                                                        ...rooms,
+                                                                    ]}
+                                                                    clearable={
+                                                                        false
                                                                     }
                                                                     value={
                                                                         lock.roomId ===
                                                                         null
-                                                                            ? ''
+                                                                            ? NOT_LINKED
                                                                             : String(
                                                                                   lock.roomId,
                                                                               )
                                                                     }
-                                                                    allLabel="Not linked"
+
                                                                     onValueChange={(
                                                                         value,
                                                                     ) =>
@@ -590,7 +600,7 @@ export default function DoorLocksIndex({
                                                                             {
                                                                                 room_id:
                                                                                     value ===
-                                                                                    ''
+                                                                                    NOT_LINKED
                                                                                         ? null
                                                                                         : Number(
                                                                                               value,
@@ -938,7 +948,7 @@ export default function DoorLocksIndex({
                 <FieldGroup>
                     <Field data-invalid={!!pinErrors.door_lock_id}>
                         <FieldLabel htmlFor="door_lock_id">Lock</FieldLabel>
-                        <EnumSelect
+                        <SearchableSelect
                             id="door_lock_id"
                             name="door_lock_id"
                             options={lockOptions}
@@ -946,6 +956,7 @@ export default function DoorLocksIndex({
                             onValueChange={(value) =>
                                 pin.setData('door_lock_id', value)
                             }
+                            clearable={false}
                         />
                         <FieldError>{pinErrors.door_lock_id}</FieldError>
                     </Field>

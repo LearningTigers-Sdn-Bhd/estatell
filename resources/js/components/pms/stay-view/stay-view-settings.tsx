@@ -10,8 +10,8 @@ import {
     Sigma,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import { EnumSelect } from '@/components/pms/enum-select';
 import { MultiCombobox } from '@/components/pms/multi-combobox';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import { Button } from '@/components/ui/button';
 import {
     Field,
@@ -226,7 +226,7 @@ export function StayViewSettings({
                             <FieldLabel htmlFor="stay-view-default-rate-plan">
                                 Default prices from
                             </FieldLabel>
-                            <EnumSelect
+                            <SearchableSelect
                                 id="stay-view-default-rate-plan"
                                 className="w-full"
                                 options={planOptions}
@@ -241,6 +241,7 @@ export function StayViewSettings({
                                     )
                                 }
                                 disabled={!onDefaultRatePlanChange}
+                                clearable={false}
                             />
                             <FieldDescription>
                                 The rate plan the prices show when the timeline

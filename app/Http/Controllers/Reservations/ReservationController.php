@@ -8,6 +8,7 @@ use App\Data\DoorLocks\UnitDoorPinsData;
 use App\Data\Folio\RoutingRulesData;
 use App\Data\Keyport\UnitKeyCardsData;
 use App\Data\Notifications\GuestEmailCopyData;
+use App\Data\Packages\AddDayTripOptionsData;
 use App\Data\Packages\AddTripStayOptionsData;
 use App\Data\Packages\TripMoneyData;
 use App\Data\Payments\PaymentProofData;
@@ -78,6 +79,7 @@ use App\Services\CityLedger\ArInvoiceDetail;
 use App\Services\CityLedger\CompanyOptions;
 use App\Services\DoorLocks\StayLocks;
 use App\Services\DoorLocks\UnitDoorPins;
+use App\Services\ExtraBeds\ReservationExtraBeds;
 use App\Services\Facilities\ReservationFacilityBookings;
 use App\Services\Folio\AddOnBilling;
 use App\Services\Folio\FolioStatement;
@@ -92,6 +94,8 @@ use App\Services\Guests\CountryOptions;
 use App\Services\Keyport\UnitKeyCards;
 use App\Services\Notifications\SentGuestEmails;
 use App\Services\Packages\AddTripStayOptions;
+use App\Services\Packages\DayTripOptions;
+use App\Services\Packages\PricePartsUpdatePlan;
 use App\Services\Packages\ReservationPackage;
 use App\Services\Packages\ReservationPackageTags;
 use App\Services\Packages\TripInvoicing;
@@ -353,9 +357,9 @@ class ReservationController extends Controller
     /**
      * Reservation page, Add-ons tab. Rows are ordered by unit, then service date.
      */
-    public function addOns(Request $request, Property $property, Reservation $reservation, AddOnBilling $billing): Response
+    public function addOns(Request $request, Property $property, Reservation $reservation, AddOnBilling $billing, ReservationExtraBeds $extraBeds): Response
     {
-        return $this->renderTab($request->user(), $property, $reservation, 'add-ons', function (array $units, Collection $models) use ($reservation, $billing): array {
+        return $this->renderTab($request->user(), $property, $reservation, 'add-ons', function (array $units, EloquentCollection $models) use ($request, $property, $reservation, $billing, $extraBeds): array {
             $labels = collect($units)->mapWithKeys(fn (ReservationUnitOptionData $unit): array => [$unit->id => $unit->label]);
             $addOns = UnitAddOn::query()
                 ->whereIn('reservation_unit_id', $labels->keys()->all())
@@ -367,6 +371,7 @@ class ReservationController extends Controller
             $where = $billing->for($reservation, $addOns, $models, $labels->all());
 
             return [
+                'extraBeds' => $extraBeds->for($property, $models, $labels->all(), $request->user()->can(PermissionEnum::GuestsView->value)),
                 'addOns' => $addOns
                     ->map(fn (UnitAddOn $addOn): ReservationAddOnData => ReservationAddOnData::fromModel($addOn, $labels[$addOn->reservation_unit_id], $where[$addOn->id]['folio'], $where[$addOn->id]['routedTo']))
                     ->all(),
@@ -662,7 +667,7 @@ class ReservationController extends Controller
         $money = ReservationMoneyData::fromSummary(app(BookingSummary::class)->for($property, $reservation));
 
         $tripSummary = app(TripSummary::class);
-        $tripMoney = $tripSummary->hasOtherStays($reservation) ? $tripSummary->for($property, $reservation) : null;
+        $tripMoney = $tripSummary->hasOtherStays($reservation) || $tripSummary->hasMoneyElsewhere($reservation) ? $tripSummary->for($property, $reservation) : null;
         $tripInvoicing = app(TripInvoicing::class);
         $invoicedTrip = $tripMoney === null ? null : $tripInvoicing->tripOf($reservation);
         $tripFolios = $invoicedTrip === null ? new EloquentCollection : $tripInvoicing->folios($invoicedTrip);
@@ -691,13 +696,17 @@ class ReservationController extends Controller
                 $tripFolios->contains(fn (Folio $folio): bool => $folio->reservation_id === $invoicedTrip?->lead_reservation_id && $folio->status === FolioStatus::Open && $folio->payer_company_id !== null),
                 $invoicedTrip?->ar_invoice_id === null ? null : ArInvoice::query()->whereKey($invoicedTrip->ar_invoice_id)->where('status', '<>', ArInvoiceStatus::Void)->first(),
             ),
-            'canSettleTrip' => $tripMoney !== null && $user->can(PermissionEnum::CityLedgerInvoice->value),
-            'canInvoiceTrip' => $tripMoney !== null && $user->can(PermissionEnum::FolioClose->value),
-            'canReopenTripInvoice' => $tripMoney !== null && $user->can(PermissionEnum::FolioReopen->value),
+            'canSettleTrip' => $invoicedTrip !== null && $user->can(PermissionEnum::CityLedgerInvoice->value),
+            'canInvoiceTrip' => $invoicedTrip !== null && $user->can(PermissionEnum::FolioClose->value),
+            'canReopenTripInvoice' => $invoicedTrip !== null && $user->can(PermissionEnum::FolioReopen->value),
             'canPayTrip' => $tripMoney !== null && $user->can(PermissionEnum::PaymentRecord->value),
             'canAddTripStay' => $canManage && app(AddTripStayOptions::class)->isOffered($property, $reservation),
             'addTripStayOptions' => Inertia::optional(fn (): ?AddTripStayOptionsData => $canManage && app(AddTripStayOptions::class)->isOffered($property, $reservation)
                 ? app(AddTripStayOptions::class)->for($user, $property, $reservation)
+                : null),
+            'canAddDayTrip' => $canManage && app(DayTripOptions::class)->isOffered($property, $reservation),
+            'addDayTripOptions' => Inertia::optional(fn (): ?AddDayTripOptionsData => $canManage && app(DayTripOptions::class)->isOffered($property, $reservation)
+                ? app(DayTripOptions::class)->for($user, $property, $reservation)
                 : null),
             ...$this->paymentProofProps($user, $property, $reservation, $tab),
             'units' => $overview['units'],
@@ -722,6 +731,9 @@ class ReservationController extends Controller
             'taxWaiverOptions' => Inertia::optional(fn (): ?UnitTaxWaiverFormData => $user->can(PermissionEnum::FolioWaiveTax->value)
                 ? UnitTaxWaiverFormData::forReservation($reservation, Tax::query()->where('property_id', $property->id)->waivable()->orderBy('id')->get())
                 : null),
+            'canUpdatePriceParts' => $user->can(PermissionEnum::ReservationsChangePrice->value)
+                && ($overview['models']->loadMissing('ratePlan')->contains(fn (ReservationUnit $unit): bool => $unit->ratePlan?->fixed_nights !== null) || Feature::for($property)->active(Facilities::class))
+                && app(PricePartsUpdatePlan::class)->isOffered($reservation),
             'canOverrideRestrictions' => $user->can(PermissionEnum::RatesOverrideRestrictions->value),
             'billingModes' => BillingMode::options(),
             'collectedTaxesPayers' => CollectedTaxesPayer::options(),

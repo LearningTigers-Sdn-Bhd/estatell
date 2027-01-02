@@ -2,7 +2,7 @@ import { Link, router } from '@inertiajs/react';
 import { ChevronLeft, ChevronRight, PencilLine } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { DateRangePicker } from '@/components/pms/date-range-picker';
-import { EnumSelect } from '@/components/pms/enum-select';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { edit as editPricing } from '@/routes/settings/rate-plans/pricing';
@@ -131,9 +131,9 @@ export function SavedPricesToolbar({
                     </ToggleGroupItem>
                 ))}
             </ToggleGroup>
-            <EnumSelect
+            <SearchableSelect
                 aria-label="Room type"
-                allLabel="All room types"
+                placeholder="All room types"
                 className="w-56"
                 options={roomTypeOptions}
                 value={roomTypeId}

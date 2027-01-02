@@ -187,6 +187,14 @@ class ReservationUnit extends Model
     }
 
     /**
+     * @return HasMany<UnitExtraBed, $this>
+     */
+    public function extraBeds(): HasMany
+    {
+        return $this->hasMany(UnitExtraBed::class);
+    }
+
+    /**
      * @return HasMany<UnitAddOn, $this>
      */
     public function addOns(): HasMany

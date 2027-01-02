@@ -2,13 +2,13 @@ import { Bed, BedDouble, ChevronDown, Plus } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { EmptyState } from '@/components/pms/empty-state';
-import { EnumSelect } from '@/components/pms/enum-select';
 import {
     BedsSheet,
     GenerateAllBedsSheet,
 } from '@/components/pms/rooms/beds-sheet';
 import { GenerateRoomsSheet } from '@/components/pms/rooms/generate-rooms-sheet';
 import { roomTypeHeadingClassName } from '@/components/pms/rooms/room-type-shell';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import { SettingsSection } from '@/components/pms/settings-section';
 import { Button } from '@/components/ui/button';
 import {
@@ -350,9 +350,9 @@ export function RoomTypeRoomsForm({
                                                     {row.number}
                                                 </TableCell>
                                                 <TableCell>
-                                                    <EnumSelect
+                                                    <SearchableSelect
                                                         options={groupOptions}
-                                                        allLabel="Ungrouped"
+                                                        placeholder="Ungrouped"
                                                         value={
                                                             groups[row.id] ?? ''
                                                         }

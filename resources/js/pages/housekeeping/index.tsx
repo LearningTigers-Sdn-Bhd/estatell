@@ -45,6 +45,7 @@ import type {
 import { PageHeader } from '@/components/pms/page-header';
 import { ReportExportMenu } from '@/components/pms/reports/report-export-menu';
 import { ReportLayoutSheet } from '@/components/pms/reports/report-layout-sheet';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import { StatusBadge } from '@/components/pms/status-badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -690,12 +691,13 @@ export default function HousekeepingIndex({
                                 aria-label="Status"
                             />
                             {can.update && (
-                                <EnumSelect
+                                <SearchableSelect
                                     options={staffOptions}
-                                    allLabel="Anyone"
+                                    placeholder="Anyone"
                                     value={assignedFilter}
                                     onValueChange={setAssignedFilter}
                                     aria-label="Assigned to"
+                                    className="w-48"
                                 />
                             )}
                             <ToggleGroup
@@ -1355,12 +1357,12 @@ function GroupRows({
                                     }
                                     assignSlot={
                                         can.update ? (
-                                            <EnumSelect
+                                            <SearchableSelect
                                                 options={staffOptions}
-                                                allLabel="Unassigned"
+                                                clearable={false}
                                                 value={
                                                     room.assignedTo === null
-                                                        ? ''
+                                                        ? 'none'
                                                         : String(
                                                               room.assignedTo,
                                                           )

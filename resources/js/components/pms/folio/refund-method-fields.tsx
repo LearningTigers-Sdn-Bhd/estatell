@@ -1,4 +1,4 @@
-import { EnumSelect } from '@/components/pms/enum-select';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 
@@ -54,12 +54,12 @@ export function RefundMethodFields({
                 <FieldLabel htmlFor={`${idPrefix}-method`}>
                     Refund to
                 </FieldLabel>
-                <EnumSelect
+                <SearchableSelect
                     id={`${idPrefix}-method`}
                     options={options}
                     value={methodId}
                     onValueChange={onMethodId}
-                    aria-invalid={!!errors.payment_method_id}
+                    invalid={!!errors.payment_method_id}
                 />
                 <FieldError>{errors.payment_method_id}</FieldError>
             </Field>

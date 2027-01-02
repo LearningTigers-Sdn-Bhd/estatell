@@ -8,6 +8,7 @@ import {
     ID_TYPES,
     MALAYSIA_STATES,
 } from '@/components/pms/folio/issue-folio-e-invoice-dialog';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
@@ -240,7 +241,7 @@ function RequestForm({
                             <FieldLabel htmlFor="einvoice-state_code">
                                 State *
                             </FieldLabel>
-                            <EnumSelect
+                            <SearchableSelect
                                 id="einvoice-state_code"
                                 options={MALAYSIA_STATES.filter(
                                     (state) => state.value !== '17',
@@ -250,6 +251,7 @@ function RequestForm({
                                     setData('state_code', value)
                                 }
                                 className="w-full"
+                                clearable={false}
                             />
                             <FieldError>{errors.state_code}</FieldError>
                         </Field>

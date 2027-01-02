@@ -3,9 +3,11 @@
 namespace App\Services\Packages;
 
 use App\Data\Packages\ReservationPackageTagData;
+use App\Enums\EventStatus;
 use App\Enums\PackageStayRole;
 use App\Enums\PricingBasis;
 use App\Enums\ReservationStatus;
+use App\Models\Event;
 use App\Models\PackageExternalLeg;
 use App\Models\PackageStay;
 use App\Models\Reservation;
@@ -16,8 +18,8 @@ use Illuminate\Support\Collection;
  * The package line of each reservation in the reservations list. The name is the package plan of the selling
  * reservation (a partner stay is booked on its lodge's complimentary plan, so its own plan is not the package). A
  * partner stay says where its room is billed: the selling lodge and its reference. The seller and a paid stay of a trip
- * list the trip's other stays that are not cancelled (the seller left out), in order, third-party hotels included. A
- * trip without a package is named "Trip". Four queries for a page. Reads only.
+ * list the trip's other stays that are not cancelled (the seller left out), in order, third-party hotels and then day trips included. A
+ * trip without a package is named "Trip". Six queries for a page. Reads only.
  */
 class ReservationPackageTags
 {
@@ -43,6 +45,7 @@ class ReservationPackageTags
         $names = $this->packageNames($sellerIds);
         $hotels = PackageExternalLeg::query()->whereIn('selling_reservation_id', $sellerIds)->get()->groupBy('selling_reservation_id');
 
+        $dayTrips = Event::query()->whereIn('trip_id', $own->pluck('package_group_id')->unique()->all())->where('status', '<>', EventStatus::Cancelled)->with('property:id,name')->orderBy('starts_on')->get()->groupBy('trip_id');
         $tags = [];
 
         foreach ($own as $link) {
@@ -68,7 +71,8 @@ class ReservationPackageTags
                 ->map(fn (PackageStay $stay): array => [$stay->leg_order, $stay->property->name])
                 ->concat($hotels->get($link->selling_reservation_id, collect())->map(fn (PackageExternalLeg $leg): array => [$leg->leg_order, $leg->hotel_name]))
                 ->sortBy(0)
-                ->pluck(1);
+                ->pluck(1)
+                ->concat($dayTrips->get($link->package_group_id, collect())->map(fn (Event $dayTrip): string => __(':lodge (day trip)', ['lodge' => $dayTrip->property->name])));
 
             $tags[$link->reservation_id] = new ReservationPackageTagData($name, $places->isEmpty() ? null : __('Also at :places', ['places' => $places->implode(', ')]));
         }

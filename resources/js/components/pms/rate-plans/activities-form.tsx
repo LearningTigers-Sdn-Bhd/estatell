@@ -3,6 +3,7 @@ import { ArrowDown, ArrowUp, MoreHorizontal, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { EmptyState } from '@/components/pms/empty-state';
 import { EnumSelect } from '@/components/pms/enum-select';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import { UnsavedChangesDialog } from '@/components/pms/unsaved-changes-dialog';
 import { Button } from '@/components/ui/button';
 import {
@@ -199,7 +200,7 @@ export function ActivitiesForm({
                                     className="flex flex-col gap-1 px-3 py-2"
                                 >
                                     <div className="flex flex-wrap items-center gap-3">
-                                        <EnumSelect
+                                        <SearchableSelect
                                             aria-label="Activity"
                                             className="w-60 max-w-full"
                                             options={facilityOptions}
@@ -217,13 +218,14 @@ export function ActivitiesForm({
                                                     ),
                                                 })
                                             }
-                                            aria-invalid={
+                                            invalid={
                                                 !!error(
                                                     card.key,
                                                     null,
                                                     'facility_id',
                                                 )
                                             }
+                                            clearable={false}
                                         />
                                         <div
                                             role="group"

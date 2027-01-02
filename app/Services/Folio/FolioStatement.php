@@ -62,6 +62,7 @@ use Brick\Math\BigDecimal;
 use Closure;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 use Laravel\Pennant\Feature;
 
 /**
@@ -407,7 +408,7 @@ class FolioStatement
             ->map(fn (ReservationUnitOptionData $unit): int => $unit->id)
             ->all()) : [];
         [$posted, $discountable] = $folio === null ? [collect(), false] : $this->postedRows($folio, $allowed, $isOpen && ($can['discount'] ?? false), $isOpen && ($can['refund'] ?? false), $can['recordPayment'] ?? false, $can['printVoucher'] ?? false, $labels, $priceUnitIds, $can['viewManual'] ?? false, fn (): ?string => $this->currentBusinessDate->date($property)?->toDateString(), $isOpen && ($can['recordPayment'] ?? false));
-        if ($owner instanceof Reservation && $user !== null && $owner->packageStay !== null) {
+        if ($user !== null && ($owner instanceof Event ? $owner->trip_id : $owner->packageStay) !== null) {
             $this->addTripPayments($user, $property, $posted);
         }
 
@@ -647,7 +648,7 @@ class FolioStatement
                 default => [],
             };
             $correctsNight = $level === 0 && $live && $line->kind === TransactionKind::Charge && $line->source_type === $nightMorph
-                && ! str_contains((string) $line->idempotency_key, ':incl:') && in_array($unitId, $priceUnitIds, true);
+                && ! Str::contains((string) $line->idempotency_key, [':incl:', ':part:']) && in_array($unitId, $priceUnitIds, true);
 
             if ($correctsNight) {
                 $actions = [...$actions, 'correct_price'];

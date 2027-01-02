@@ -13,6 +13,7 @@ import { FormOverlay } from '@/components/pms/form-overlay';
 import { FilterBar } from '@/components/pms/filter-bar';
 import { MoneyText } from '@/components/pms/money-text';
 import { PageHeader } from '@/components/pms/page-header';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import { DeleteConfirmDialog } from '@/components/pms/settings/delete-confirm-dialog';
 import { RowActionsMenu } from '@/components/pms/settings/row-actions-menu';
 import {
@@ -239,7 +240,7 @@ function AddRouteSheet({
                 <FieldLabel htmlFor="route-per-person">
                     {mode?.perPersonLabel ?? 'Per person'} price
                 </FieldLabel>
-                <EnumSelect
+                <SearchableSelect
                     id="route-per-person"
                     name="per_person_charge_item_id"
                     options={[noCharge, ...perPersonFares]}
@@ -247,7 +248,7 @@ function AddRouteSheet({
                     onValueChange={(value) =>
                         form.setData('per_person_charge_item_id', value)
                     }
-                    aria-invalid={!!form.errors.per_person_charge_item_id}
+                    invalid={!!form.errors.per_person_charge_item_id}
                 />
                 <FieldDescription>
                     {isBoat
@@ -260,7 +261,7 @@ function AddRouteSheet({
                 <FieldLabel htmlFor="route-private">
                     {mode?.privateLabel ?? 'Private'} price
                 </FieldLabel>
-                <EnumSelect
+                <SearchableSelect
                     id="route-private"
                     name="private_charge_item_id"
                     options={[noCharge, ...privateFares]}
@@ -268,7 +269,7 @@ function AddRouteSheet({
                     onValueChange={(value) =>
                         form.setData('private_charge_item_id', value)
                     }
-                    aria-invalid={!!form.errors.private_charge_item_id}
+                    invalid={!!form.errors.private_charge_item_id}
                 />
                 <FieldDescription>
                     {isBoat
@@ -280,7 +281,7 @@ function AddRouteSheet({
             </Field>
             <Field data-invalid={!!form.errors.default_vehicle_id}>
                 <FieldLabel htmlFor="route-vehicle">Default vehicle</FieldLabel>
-                <EnumSelect
+                <SearchableSelect
                     id="route-vehicle"
                     name="default_vehicle_id"
                     options={vehicleOptions}
@@ -288,7 +289,8 @@ function AddRouteSheet({
                     onValueChange={(value) =>
                         form.setData('default_vehicle_id', value)
                     }
-                    aria-invalid={!!form.errors.default_vehicle_id}
+                    invalid={!!form.errors.default_vehicle_id}
+                    clearable={false}
                 />
                 <FieldDescription>
                     {isBoat

@@ -1,6 +1,7 @@
 import { Form, Link, router } from '@inertiajs/react';
 import {
     AppWindow,
+    BedDouble,
     BedSingle,
     Bot,
     Cable,
@@ -80,6 +81,7 @@ const featureIcons: Record<App.Enums.PlatformFeature, LucideIcon> = {
     'mykad-reader': IdCard,
     'market-calendar': PartyPopper,
     'dynamic-rates': TrendingUp,
+    'extra-beds': BedDouble,
 };
 
 /** On and Off for the partner's read-only rows. */

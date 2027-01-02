@@ -39,6 +39,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $single_supplement_percent A per-guest package's single supplement as a percent of the adult price; replaces `single_supplement` when set.
  * @property string|null $bed_single_supplement_percent A per-guest package's supplement for one guest alone in a dorm bed, as a percent of the bed price.
  * @property bool $child_with_one_adult_pays_adult A per-guest package: one adult with a child, the child pays the adult price.
+ * @property bool $split_policy_fees A package with price parts: its cancellation, no-show and early departure fees split as its price does. Off taxes the whole fee on the policy's code.
  * @property int|null $parent_rate_plan_id
  * @property RateDerivation|null $derivation
  * @property string|null $derivation_value
@@ -64,7 +65,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property-read RatePlan|null $parent
  */
 #[Fillable([
-    'name', 'description', 'is_complimentary', 'pricing_basis', 'fixed_nights', 'package_unit', 'extra_night_rate_plan_id', 'extra_bed_night_rate_plan_id', 'drop_out_pricing', 'tour_facility_id', 'day_use_min_hours', 'day_use_max_hours', 'day_use_from', 'day_use_until', 'extra_adult_amount', 'extra_child_amount', 'single_supplement', 'single_supplement_percent', 'bed_single_supplement_percent', 'child_with_one_adult_pays_adult', 'min_rooms', 'max_rooms', 'group_rate_plan_id',
+    'name', 'description', 'is_complimentary', 'pricing_basis', 'fixed_nights', 'package_unit', 'extra_night_rate_plan_id', 'extra_bed_night_rate_plan_id', 'drop_out_pricing', 'tour_facility_id', 'day_use_min_hours', 'day_use_max_hours', 'day_use_from', 'day_use_until', 'extra_adult_amount', 'extra_child_amount', 'single_supplement', 'single_supplement_percent', 'bed_single_supplement_percent', 'child_with_one_adult_pays_adult', 'split_policy_fees', 'min_rooms', 'max_rooms', 'group_rate_plan_id',
     'parent_rate_plan_id', 'derivation', 'derivation_value', 'early_departure_policy', 'needs_child_price_review', 'position', 'archived_at',
 ])]
 class RatePlan extends Model
@@ -102,6 +103,7 @@ class RatePlan extends Model
             'single_supplement_percent' => 'decimal:2',
             'bed_single_supplement_percent' => 'decimal:2',
             'child_with_one_adult_pays_adult' => 'boolean',
+            'split_policy_fees' => 'boolean',
             'needs_child_price_review' => 'boolean',
             'archived_at' => 'datetime',
         ];
@@ -212,6 +214,16 @@ class RatePlan extends Model
     public function inclusions(): HasMany
     {
         return $this->hasMany(RatePlanInclusion::class)->orderBy('position')->orderBy('id');
+    }
+
+    /**
+     * The parts of a package's price that are charged on their own item.
+     *
+     * @return HasMany<RatePlanPart, $this>
+     */
+    public function parts(): HasMany
+    {
+        return $this->hasMany(RatePlanPart::class)->orderBy('position')->orderBy('id');
     }
 
     /**

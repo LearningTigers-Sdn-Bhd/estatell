@@ -24,6 +24,7 @@ import {
 } from '@/components/pms/rooms/beds-sheet';
 import { GenerateRoomsSheet } from '@/components/pms/rooms/generate-rooms-sheet';
 import { RoomMap } from '@/components/pms/rooms/room-map';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import { TabLinks, withTabCrumb } from '@/components/pms/tab-links';
 import type { TabLink } from '@/components/pms/tab-links';
 import {
@@ -187,28 +188,29 @@ function RoomFormDialog({
                 </Field>
                 <Field>
                     <FieldLabel htmlFor="room-type">Room type</FieldLabel>
-                    <EnumSelect
+                    <SearchableSelect
                         id="room-type"
                         options={typeOptions}
                         value={form.data.room_type_id}
                         onValueChange={(value) =>
                             form.setData('room_type_id', value)
                         }
-                        aria-invalid={!!form.errors.room_type_id}
+                        invalid={!!form.errors.room_type_id}
+                        clearable={false}
                     />
                     <FieldError>{form.errors.room_type_id}</FieldError>
                 </Field>
                 <Field>
                     <FieldLabel htmlFor="room-group">Room group</FieldLabel>
-                    <EnumSelect
+                    <SearchableSelect
                         id="room-group"
                         options={groupOptions}
-                        allLabel="No group"
+                        placeholder="No group"
                         value={form.data.room_group_id}
                         onValueChange={(value) =>
                             form.setData('room_group_id', value)
                         }
-                        aria-invalid={!!form.errors.room_group_id}
+                        invalid={!!form.errors.room_group_id}
                     />
                     <FieldError>{form.errors.room_group_id}</FieldError>
                 </Field>
@@ -1140,19 +1142,19 @@ export default function RoomsIndex({
                                 value={statusFilter}
                                 onValueChange={changeStatusFilter}
                             />
-                            <EnumSelect
+                            <SearchableSelect
                                 aria-label="Filter by room group"
                                 className="w-48"
                                 options={groupFilterOptions}
-                                allLabel="All groups"
+                                placeholder="All groups"
                                 value={groupFilter}
                                 onValueChange={setGroupFilter}
                             />
-                            <EnumSelect
+                            <SearchableSelect
                                 aria-label="Filter by room type"
                                 className="w-48"
                                 options={typeOptions}
-                                allLabel="All room types"
+                                placeholder="All room types"
                                 value={typeFilter}
                                 onValueChange={setTypeFilter}
                             />

@@ -1,8 +1,8 @@
 import { useForm } from '@inertiajs/react';
 import { useState } from 'react';
-import { EnumSelect } from '@/components/pms/enum-select';
 import { FormOverlay } from '@/components/pms/form-overlay';
 import { MoneyInput } from '@/components/pms/money-input';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import {
     KEEP_OPTIONS,
     useFormOptions,
@@ -119,7 +119,7 @@ function PostChargeForm({
                 <>
                     <Field data-invalid={!!errors.folio_id}>
                         <FieldLabel htmlFor="charge-folio_id">Folio</FieldLabel>
-                        <EnumSelect
+                        <SearchableSelect
                             id="charge-folio_id"
                             options={folio.postFolios.map((one) => ({
                                 value: optionValue(one),
@@ -140,13 +140,14 @@ function PostChargeForm({
                                             : String(next.defaultUnitId),
                                 }));
                             }}
-                            aria-invalid={!!errors.folio_id}
+                            invalid={!!errors.folio_id}
+                            clearable={false}
                         />
                         <FieldError>{errors.folio_id}</FieldError>
                     </Field>
                     <Field data-invalid={!!errors.unit_id}>
                         <FieldLabel htmlFor="charge-unit_id">Room</FieldLabel>
-                        <EnumSelect
+                        <SearchableSelect
                             id="charge-unit_id"
                             options={folio.postRooms.map((one) => ({
                                 value: String(one.id),
@@ -157,7 +158,8 @@ function PostChargeForm({
                                 form.setData('unit_id', value)
                             }
                             disabled={fixedUnit !== null}
-                            aria-invalid={!!errors.unit_id}
+                            invalid={!!errors.unit_id}
+                            clearable={false}
                         />
                         <FieldError>{errors.unit_id}</FieldError>
                     </Field>
@@ -165,7 +167,7 @@ function PostChargeForm({
             )}
             <Field data-invalid={!!errors.charge_item_id}>
                 <FieldLabel htmlFor="charge-choice">Charge</FieldLabel>
-                <EnumSelect
+                <SearchableSelect
                     id="charge-choice"
                     options={chargeItems.map((one) => ({
                         value: String(one.id),
@@ -184,7 +186,8 @@ function PostChargeForm({
                             unit_amount: next?.defaultAmount ?? '',
                         }));
                     }}
-                    aria-invalid={!!errors.charge_item_id}
+                    invalid={!!errors.charge_item_id}
+                    clearable={false}
                 />
                 <FieldError>{errors.charge_item_id}</FieldError>
             </Field>

@@ -2311,6 +2311,8 @@ status: App.Data.Shared.BadgeData,
 canEdit: boolean,
 canConfirm: boolean,
 canCancel: boolean,
+tripReference: string | null,
+tripHref: string | null,
 };
 export type EventRowData = {
 id: number,
@@ -2321,6 +2323,76 @@ startsOn: string,
 endsOn: string,
 status: App.Data.Shared.BadgeData,
 balance: string,
+};
+}
+namespace ExtraBeds {
+export type ExtraBedAssignmentData = {
+id: number,
+name: string,
+room: string,
+guest: string | null,
+reservationId: number,
+reference: string,
+startsOn: string,
+endsOn: string,
+status: App.Data.Shared.BadgeData,
+};
+export type ExtraBedData = {
+id: number,
+name: string,
+quantity: number,
+amount: string | null,
+taxIds: number[],
+taxNames: string[],
+active: boolean,
+assignedTonight: number,
+};
+export type ExtraBedGuestData = {
+id: number,
+name: string,
+};
+export type ExtraBedOptionData = {
+id: number,
+name: string,
+amount: string | null,
+free: Record<string, number>,
+};
+export type ExtraBedStockRowData = {
+id: number,
+name: string,
+quantity: number,
+active: boolean,
+free: number[],
+};
+export type ExtraBedUnitData = {
+id: number,
+label: string,
+arrival: string,
+departure: string,
+takesAdult: boolean,
+takesChild: boolean,
+guests: App.Data.ExtraBeds.ExtraBedGuestData[],
+};
+export type ReservationExtraBedsData = {
+beds: App.Data.ExtraBeds.UnitExtraBedData[],
+options: App.Data.ExtraBeds.ExtraBedOptionData[],
+units: App.Data.ExtraBeds.ExtraBedUnitData[],
+today: string,
+};
+export type UnitExtraBedData = {
+id: number,
+unitId: number,
+unitLabel: string,
+extraBedId: number,
+name: string,
+startsOn: string,
+endsOn: string,
+nights: number,
+unitAmount: string,
+unitGuestId: number | null,
+guest: string | null,
+started: boolean,
+canChange: boolean,
 };
 }
 namespace Facilities {
@@ -2587,6 +2659,7 @@ facilityName: string,
 capacity: number,
 sessions: App.Data.Facilities.FacilitySessionData[],
 stays: string[],
+companyIds: number[] | null,
 };
 }
 namespace Folio {
@@ -4350,6 +4423,12 @@ example: App.Data.OwnerStatements.StatementExampleData,
 };
 }
 namespace Packages {
+export type AddDayTripOptionsData = {
+lodges: App.Data.Packages.DayTripLodgeData[],
+adults: number,
+childAges: number[],
+defaultDate: string,
+};
 export type AddTripStayData = {
 propertyId: number,
 ratePlanId: number,
@@ -4370,6 +4449,16 @@ departure: string,
 }[],
 today: string,
 };
+export type DayTripInputData = {
+propertyId: number,
+tour: App.Data.Facilities.TourInputData,
+};
+export type DayTripLodgeData = {
+id: number,
+code: string,
+name: string,
+tours: App.Data.Facilities.TourOptionData[],
+};
 export type PackageBookingData = {
 ratePlanId: number | null,
 bookingSource: { id: number, name: string },
@@ -4386,6 +4475,7 @@ billingMode: App.Enums.BillingMode,
 collectedTaxesPayer: App.Enums.CollectedTaxesPayer | null,
 salesPersonId: number | null,
 marketSegmentId: number | null,
+dayTrips: App.Data.Packages.DayTripInputData[],
 };
 export type PackageBookingLegOptionData = {
 propertyId: number | null,
@@ -4457,6 +4547,19 @@ idempotencyKey: string,
 notes: string | null,
 receivedOn: string | null,
 };
+export type PricePartsUpdatePreviewData = {
+rows: App.Data.Packages.PricePartsUpdateRowData[],
+difference: string | null,
+};
+export type PricePartsUpdateRowData = {
+label: string,
+note: string | null,
+refused: boolean,
+charged: boolean,
+parts: Record<string, string>,
+oldTotal: string | null,
+newTotal: string | null,
+};
 export type ReservationPackageData = {
 role: App.Data.Shared.BadgeData,
 isSeller: boolean,
@@ -4479,10 +4582,18 @@ isCancelled: boolean,
 reservationId: number | null,
 canCancel: boolean,
 overlaps: boolean,
+tourName: string | null,
+eventId: number | null,
 };
 export type ReservationPackageTagData = {
 name: string,
 detail: string | null,
+};
+export type TripCreditData = {
+name: string,
+reference: string,
+amount: string,
+isRefund: boolean,
 };
 export type TripLodgeOptionData = {
 id: number,
@@ -4503,6 +4614,7 @@ openFolios: number,
 billsAgent: boolean,
 arInvoiceId: number | null,
 arInvoiceNumber: string | null,
+credits: App.Data.Packages.TripCreditData[],
 };
 export type TripPaymentQuoteData = {
 shares: App.Data.Packages.TripPaymentShareData[],
@@ -5655,6 +5767,7 @@ nightlyBreakdown: boolean,
 taxBreakdown: boolean,
 showAmountInWords: boolean,
 showSignatureLines: boolean,
+combinePriceParts: boolean,
 bankDetails: string | null,
 taxIds: number[],
 };
@@ -5888,12 +6001,29 @@ maxPax: number | null,
 minGuests: number | null,
 amount: string,
 childAmounts: Record<number, string>,
+partAmounts: App.Data.Rates.PackagePricePartAmountData[],
+};
+export type PackagePricePartAmountData = {
+partId: number,
+ageGroupId: number | null,
+amount: string,
 };
 export type PackagePriceRoomTypeData = {
 id: number,
 name: string,
 sellUnit: App.Enums.SellUnit,
 sellUnitLabel: string,
+};
+export type PricePartChargeItemData = {
+id: number,
+name: string,
+active: boolean,
+taxes: string,
+};
+export type PricePartsPreviewData = {
+own: string,
+tax: string,
+total: string,
 };
 export type RateBulkPlanData = {
 id: number,
@@ -6116,6 +6246,12 @@ parentName: string,
 export type RatePlanParentOptionData = {
 id: number,
 name: string,
+};
+export type RatePlanPartData = {
+id: number,
+name: string,
+chargeItemId: number,
+singleSupplementAmount: string,
 };
 export type RatePlanPricingTypeData = {
 label: string,
@@ -7726,6 +7862,11 @@ declinedAutoAddOns: number[],
 legs: App.Data.Transportation.TransportLegData[],
 wholeRoomId: number | null,
 packageLeg: boolean,
+packageParts: {
+of: string,
+parts: string[],
+} | null,
+rateCompanyId: number | null,
 };
 export type NightPriceChangePreviewData = {
 nights: App.Data.Reservations.NightPriceNightData[],
@@ -7819,6 +7960,7 @@ folioId: number | null,
 folioLabel: string | null,
 postedOn: string | null,
 routedTo: string | null,
+isExtraBed: boolean,
 };
 export type ReservationBookerData = {
 id: number | null,
@@ -9209,6 +9351,7 @@ export type OwnerSetupMethod = 'email_link' | 'initial_password';
 export type OwnerStatementRowStatus = 'not_issued' | 'issued' | 'out_of_date' | 'in_progress';
 export type OwnerStatementStatus = 'issued' | 'superseded';
 export type PackageDropOutPricing = 'keep_price' | 'reprice';
+export type PackagePriceSource = 'row_price' | 'child' | 'single_supplement' | 'bed_supplement' | 'extra_guest';
 export type PackageStayRole = 'seller' | 'partner' | 'stay';
 export type PackageUnit = 'per_guest' | 'per_room';
 export type PageOrientation = 'portrait' | 'landscape';
@@ -9234,7 +9377,7 @@ export type PdfTableStyle = 'minimal' | 'lined' | 'shaded';
 export type PerformancePreset = '7d' | '30d' | 'month' | 'last-month' | '12m';
 export type PermissionEnum = 'front-desk.view' | 'front-desk.check-in' | 'front-desk.check-out' | 'front-desk.check-in-without-card' | 'front-desk.waive-fees' | 'front-desk.undo-check-in' | 'front-desk.undo-check-out' | 'registration-card.sign' | 'registration-card.send-link' | 'registration-card.void' | 'reservations.view' | 'reservations.manage' | 'reservations.change-price' | 'events.view' | 'events.manage' | 'facilities.book' | 'rates.view' | 'rates.manage' | 'rates.override-restrictions' | 'channel.view' | 'channel.reply' | 'guests.view' | 'guests.manage' | 'guests.blacklist' | 'guests.view-documents' | 'guests.merge' | 'guests.anonymize' | 'guest-requests.view' | 'guest-requests.manage' | 'guest-requests.resolve' | 'ai-chats.close' | 'folio.post-charge' | 'folio.reverse' | 'folio.transfer' | 'folio.discount' | 'folio.discount-open' | 'folio.close' | 'folio.reopen' | 'folio.print-voucher' | 'folio.manual' | 'folio.view-manual-entries' | 'folio.waive-tax' | 'payment.record' | 'payment.refund' | 'payment.refund-other-method' | 'rooms.view' | 'rooms.manage' | 'rooms.block' | 'housekeeping.view' | 'housekeeping.update' | 'housekeeping.inspect' | 'housekeeping.edit-times' | 'night-audit.run' | 'night-audit.force' | 'night-audit.receive-report' | 'reports.view' | 'company.view' | 'company.manage' | 'company.credit-override' | 'city-ledger.invoice' | 'city-ledger.credit-note' | 'city-ledger.payment' | 'city-ledger.allocate' | 'einvoice.view' | 'einvoice.manage' | 'payouts.view' | 'owner_statements.view' | 'owner_statements.manage' | 'pos.view' | 'pos.manage' | 'pos.resolve' | 'meals.redeem' | 'pos.sell' | 'pos.shift' | 'pos.void' | 'pos.discount' | 'pos.refund' | 'pos.kds' | 'pos.menu' | 'pos.inventory' | 'pos.hardware' | 'pos.reports' | 'settings.manage' | 'notification.manage' | 'registration-card.manage-terms' | 'booking-website.manage' | 'booking-website.publish' | 'booking-website.api' | 'booking-website.payment-mode' | 'staff.view' | 'staff.manage' | 'roles.manage';
 export type PlaceDistanceKind = 'walk' | 'road' | 'straight_line';
-export type PlatformFeature = 'channel-manager' | 'transportation' | 'accounting-integration' | 'door-locks' | 'e-invoicing' | 'kiosks' | 'booking-engine' | 'concierge' | 'bed-room-types' | 'pos' | 'facilities' | 'ai-assistant' | 'unit-owners' | 'mykad-reader' | 'market-calendar' | 'dynamic-rates';
+export type PlatformFeature = 'channel-manager' | 'transportation' | 'accounting-integration' | 'door-locks' | 'e-invoicing' | 'kiosks' | 'booking-engine' | 'concierge' | 'bed-room-types' | 'pos' | 'facilities' | 'ai-assistant' | 'unit-owners' | 'mykad-reader' | 'market-calendar' | 'dynamic-rates' | 'extra-beds';
 export type PolicyChargeMode = 'free' | 'fixed_amount' | 'percentage';
 export type PolicyRateBasis = 'booked_rate' | 'current_rate';
 export type PolicyScope = 'first_night' | 'whole_stay' | 'unused_nights' | 'one_charge' | 'nightly';

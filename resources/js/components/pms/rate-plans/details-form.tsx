@@ -2,6 +2,7 @@ import { useForm } from '@inertiajs/react';
 import { ArrowLeftRight } from 'lucide-react';
 import { EnumSelect } from '@/components/pms/enum-select';
 import type { EnumOption } from '@/components/pms/enum-select';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import { UnsavedChangesDialog } from '@/components/pms/unsaved-changes-dialog';
 import { Button } from '@/components/ui/button';
 import {
@@ -340,17 +341,17 @@ export function DetailsForm({
                         <FieldLabel htmlFor="group_rate_plan_id">
                             Larger bookings use
                         </FieldLabel>
-                        <EnumSelect
+                        <SearchableSelect
                             id="group_rate_plan_id"
                             className="sm:max-w-sm"
                             options={groupRateOptions}
-                            allLabel="No switch"
+                            placeholder="No switch"
                             disabled={form.data.max_rooms === ''}
                             value={form.data.group_rate_plan_id}
                             onValueChange={(value) =>
                                 form.setData('group_rate_plan_id', value)
                             }
-                            aria-invalid={!!form.errors.group_rate_plan_id}
+                            invalid={!!form.errors.group_rate_plan_id}
                         />
                         <FieldDescription>
                             {form.data.max_rooms === ''
@@ -393,16 +394,16 @@ export function DetailsForm({
                         <FieldLabel htmlFor="tour_facility_id">
                             Tour facility
                         </FieldLabel>
-                        <EnumSelect
+                        <SearchableSelect
                             id="tour_facility_id"
                             className="sm:max-w-sm"
                             options={tourFacilityOptions}
-                            allLabel="None (price only)"
+                            placeholder="None (price only)"
                             value={form.data.tour_facility_id ?? ''}
                             onValueChange={(value) =>
                                 form.setData('tour_facility_id', value)
                             }
-                            aria-invalid={!!form.errors.tour_facility_id}
+                            invalid={!!form.errors.tour_facility_id}
                         />
                         <FieldDescription>
                             The boat or van a tour takes places on, so it shows
@@ -418,18 +419,16 @@ export function DetailsForm({
                         <FieldLabel htmlFor="extra_night_rate_plan_id">
                             Extra nights
                         </FieldLabel>
-                        <EnumSelect
+                        <SearchableSelect
                             id="extra_night_rate_plan_id"
                             className="sm:max-w-sm"
                             options={extraNightOptions}
-                            allLabel="Not allowed"
+                            placeholder="Not allowed"
                             value={form.data.extra_night_rate_plan_id ?? ''}
                             onValueChange={(value) =>
                                 form.setData('extra_night_rate_plan_id', value)
                             }
-                            aria-invalid={
-                                !!form.errors.extra_night_rate_plan_id
-                            }
+                            invalid={!!form.errors.extra_night_rate_plan_id}
                         />
                         <FieldDescription>
                             Nights added to a package booking (Extend, Change
@@ -450,11 +449,11 @@ export function DetailsForm({
                         <FieldLabel htmlFor="extra_bed_night_rate_plan_id">
                             Extra nights for dorm beds
                         </FieldLabel>
-                        <EnumSelect
+                        <SearchableSelect
                             id="extra_bed_night_rate_plan_id"
                             className="sm:max-w-sm"
                             options={extraNightOptions}
-                            allLabel="Not allowed"
+                            placeholder="Not allowed"
                             value={form.data.extra_bed_night_rate_plan_id ?? ''}
                             onValueChange={(value) =>
                                 form.setData(
@@ -462,9 +461,7 @@ export function DetailsForm({
                                     value,
                                 )
                             }
-                            aria-invalid={
-                                !!form.errors.extra_bed_night_rate_plan_id
-                            }
+                            invalid={!!form.errors.extra_bed_night_rate_plan_id}
                         />
                         <FieldDescription>
                             The same for a guest on a bed of a room type sold by

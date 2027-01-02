@@ -9,7 +9,9 @@ import {
     Printer,
     ReceiptText,
     Route,
+    Sailboat,
     Ship,
+    Split,
     MessageSquareText,
     XCircle,
 } from 'lucide-react';
@@ -27,6 +29,7 @@ import {
     hasWaivableRoom,
     WaiveGroupTaxDialog,
 } from '@/components/pms/reservations/waive-tax-dialog';
+import { UpdatePricePartsDialog } from '@/components/pms/reservations/update-price-parts-dialog';
 import { EditGroupDialog } from '@/components/pms/reservations/edit-group-dialog';
 import { Button } from '@/components/ui/button';
 import {
@@ -43,7 +46,7 @@ import { excel as bookingSummaryExcel } from '@/routes/reservations/booking-summ
 import { receipts } from '@/routes/reservations/check-out';
 
 /**
- * The page header buttons: Add unit (hidden once the reservation is closed) and More, which holds Edit group and Edit remarks (closed reservations too), for a group Check in all and Check out all (the group check-out page), the booking summary prints (the second one without prices, for a reservation with a company) and Check in and Check out of the one unit of a single-unit reservation (the unit menu's own Dialogs), Taxes paid elsewhere (`folio.waive-tax`, for the rooms chosen), Cancel reservation (one Dialog for several units, with `reservations.manage` while a unit is Confirmed) and Print receipts (one PDF with every receipt of the reservation; the server sends the payment ids only with payment.record). The prints show on closed reservations too.
+ * The page header buttons: Add unit (hidden once the reservation is closed) and More, which holds Edit group and Edit remarks (closed reservations too), for a group Check in all and Check out all (the group check-out page), the booking summary prints (the second one without prices, for a reservation with a company) and Check in and Check out of the one unit of a single-unit reservation (the unit menu's own Dialogs), Taxes paid elsewhere (`folio.waive-tax`, for the rooms chosen), Update price parts (for a package with price parts), Cancel reservation (one Dialog for several units, with `reservations.manage` while a unit is Confirmed) and Print receipts (one PDF with every receipt of the reservation; the server sends the payment ids only with payment.record). The prints show on closed reservations too.
  */
 export function ReservationActions({
     canManage,
@@ -64,10 +67,12 @@ export function ReservationActions({
     currency,
     linkedStays = [],
     onAddTripStay,
+    onAddDayTrip,
     hasBoats,
     boatSetup,
     boatDepartures,
     canWaiveTax,
+    canUpdatePriceParts,
     units,
     taxWaiverOptions,
     bookingSummaryTitle,
@@ -94,10 +99,14 @@ export function ReservationActions({
     linkedStays?: App.Data.Packages.ReservationPackageStayData[];
     /** Opens Add stay to trip; set when the reservation page offers it. */
     onAddTripStay?: () => void;
+    /** Opens Add day trip; set when the reservation page offers it. */
+    onAddDayTrip?: () => void;
     hasBoats: boolean;
     boatSetup?: App.Data.Boats.BoatSetupUnitData[];
     boatDepartures?: App.Data.Boats.BoatDepartureOptionData[];
     canWaiveTax: boolean;
+    /** A package of the reservation has price parts. */
+    canUpdatePriceParts: boolean;
     units: App.Data.Reservations.ReservationUnitOptionData[];
     taxWaiverOptions?: App.Data.Reservations.UnitTaxWaiverFormData | null;
     /** The property's name for the booking summary, for example "Proforma invoice". */
@@ -113,6 +122,7 @@ export function ReservationActions({
     const [cancelling, setCancelling] = useState(false);
     const [settingBoats, setSettingBoats] = useState(false);
     const [printingLetter, setPrintingLetter] = useState(false);
+    const [updatingParts, setUpdatingParts] = useState(false);
     const [waivingTax, setWaivingTax] = useState(false);
     // The rooms ticked in Check in all when its Paid elsewhere… opened the waiver, so saving goes back to it.
     const [waiveFromCheckIn, setWaiveFromCheckIn] = useState<number[] | null>(
@@ -187,6 +197,12 @@ export function ReservationActions({
                             Add stay to trip
                         </DropdownMenuItem>
                     )}
+                    {onAddDayTrip && (
+                        <DropdownMenuItem onClick={onAddDayTrip}>
+                            <Sailboat />
+                            Add day trip
+                        </DropdownMenuItem>
+                    )}
                     {canCheckInAll && (
                         <DropdownMenuItem
                             onClick={() => setCheckingInAll(true)}
@@ -227,6 +243,14 @@ export function ReservationActions({
                         <DropdownMenuItem onClick={() => setWaivingTax(true)}>
                             <ReceiptText />
                             Taxes paid elsewhere…
+                        </DropdownMenuItem>
+                    )}
+                    {canUpdatePriceParts && (
+                        <DropdownMenuItem
+                            onClick={() => setUpdatingParts(true)}
+                        >
+                            <Split />
+                            Update price parts
                         </DropdownMenuItem>
                     )}
                     <DropdownMenuSub>
@@ -322,6 +346,14 @@ export function ReservationActions({
                 </DropdownMenuContent>
             </DropdownMenu>
 
+            {canUpdatePriceParts && (
+                <UpdatePricePartsDialog
+                    open={updatingParts}
+                    onOpenChange={setUpdatingParts}
+                    reservationId={reservation.id}
+                    currency={currency}
+                />
+            )}
             {canPrintConfirmationLetter && (
                 <ConfirmationLetterSheet
                     open={printingLetter}

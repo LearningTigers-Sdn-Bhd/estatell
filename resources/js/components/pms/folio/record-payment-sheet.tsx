@@ -8,6 +8,7 @@ import { FormOverlay } from '@/components/pms/form-overlay';
 import { MoneyInput } from '@/components/pms/money-input';
 import { MoneyText } from '@/components/pms/money-text';
 import { FormError } from '@/components/pms/form-error';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import {
     KEEP_OPTIONS,
     useFormOptions,
@@ -290,7 +291,7 @@ function RecordPaymentForm({
             )}
             <Field data-invalid={!!errors.payment_method_id}>
                 <FieldLabel htmlFor="payment-method">Method</FieldLabel>
-                <EnumSelect
+                <SearchableSelect
                     id="payment-method"
                     options={methods.map((one) => ({
                         value: String(one.id),
@@ -300,7 +301,8 @@ function RecordPaymentForm({
                     onValueChange={(value) =>
                         form.setData('payment_method_id', value)
                     }
-                    aria-invalid={!!errors.payment_method_id}
+                    invalid={!!errors.payment_method_id}
+                    clearable={false}
                 />
                 <FieldError>{errors.payment_method_id}</FieldError>
             </Field>

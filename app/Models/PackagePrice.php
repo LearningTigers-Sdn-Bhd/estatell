@@ -85,4 +85,12 @@ class PackagePrice extends Model
     {
         return $this->hasMany(PackagePriceChildAmount::class);
     }
+
+    /**
+     * @return HasMany<PackagePricePartAmount, $this>
+     */
+    public function partAmounts(): HasMany
+    {
+        return $this->hasMany(PackagePricePartAmount::class);
+    }
 }

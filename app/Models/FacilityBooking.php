@@ -120,4 +120,14 @@ class FacilityBooking extends Model
     {
         $query->orderBy('booking_date')->orderBy('starts_at')->orderBy('id');
     }
+
+    /**
+     * The parts of the price that are charged on their own item. Empty when the price has none.
+     *
+     * @return HasMany<BookedPricePart, $this>
+     */
+    public function priceParts(): HasMany
+    {
+        return $this->hasMany(BookedPricePart::class)->orderBy('position')->orderBy('id');
+    }
 }

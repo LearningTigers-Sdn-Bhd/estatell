@@ -68,7 +68,7 @@ class PostRoomCharges
                 return PostingResult::refused(PostingResult::REFUSAL_UNIT_NOT_POSTABLE);
             }
 
-            $night = $locked->nights()->whereDate('date', $date->toDateString())->with('ratePlan.inclusions.chargeItem.transactionCode')->first();
+            $night = $locked->nights()->whereDate('date', $date->toDateString())->with(['ratePlan.inclusions.chargeItem.transactionCode', 'priceParts.chargeItem.transactionCode'])->first();
 
             if ($night === null) {
                 return PostingResult::refused(PostingResult::REFUSAL_NIGHT_NOT_FOUND);

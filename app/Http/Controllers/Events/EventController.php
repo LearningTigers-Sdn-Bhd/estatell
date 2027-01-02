@@ -48,6 +48,7 @@ use App\Services\Property\PrintedPdf;
 use App\Services\Property\PropertyToday;
 use App\Services\Reservations\BookingSummarySpreadsheet;
 use App\Services\Reservations\ReservationFormOptions;
+use App\Services\Staff\StaffProperties;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -317,10 +318,11 @@ class EventController extends Controller
      */
     private function renderTab(User $user, Property $property, Event $event, string $tab, array $tabProps): Response
     {
-        $event->load(['payerGuest', 'payerCompany:id,name,contact_phone']);
+        $event->load(['payerGuest', 'payerCompany:id,name,contact_phone', 'trip.leadReservation:id,reference', 'trip.property:id,code']);
+        $canOpenTrip = $event->trip !== null && in_array($event->trip->property_id, app(StaffProperties::class)->activePropertyIds($user), true);
 
         return Inertia::render($tab === 'folio' ? 'events/show' : 'events/bookings', [
-            'event' => EventData::fromModel($event, $user->can(PermissionEnum::EventsManage->value)),
+            'event' => EventData::fromModel($event, $user->can(PermissionEnum::EventsManage->value), $canOpenTrip),
             'tab' => $tab,
             'bookingSummaryTitle' => $property->bookingSummarySetting->title->label(),
             ...$this->editProps($user, $property),

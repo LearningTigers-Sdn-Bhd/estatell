@@ -10,12 +10,12 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { EmptyState } from '@/components/pms/empty-state';
-import { EnumSelect } from '@/components/pms/enum-select';
 import { FormOverlay } from '@/components/pms/form-overlay';
 import {
     PaginationFooter,
     toPaginationData,
 } from '@/components/pms/pagination-footer';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import { StatusBadge } from '@/components/pms/status-badge';
 import {
     AlertDialog,
@@ -677,11 +677,11 @@ export function KeyportSection({
                 </Field>
                 <Field data-invalid={!!lockForm.errors.room_id}>
                     <FieldLabel>Room</FieldLabel>
-                    <EnumSelect
+                    <SearchableSelect
                         aria-label="Room"
                         options={rooms}
                         value={lockForm.data.room_id}
-                        allLabel="Not linked yet"
+                        placeholder="Not linked yet"
                         onValueChange={(value) =>
                             lockForm.setData('room_id', value)
                         }

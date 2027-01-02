@@ -10,17 +10,21 @@ use App\Services\Reservations\ReservationRefusals;
 
 /**
  * Turns a refusal of `CreatePackageBooking` (a trip booking) into one form error: keyed by the stay (`legs.{n}`), the package
- * (`rate_plan_id`), the price (`override_reason`, or `legs.{n}.override_reason` for a paid stay), an activity (`activities.{n}`) or `form`.
+ * (`rate_plan_id`), the price (`override_reason`, or `legs.{n}.override_reason` for a paid stay), an activity (`activities.{n}`), a day trip (`day_trips.{n}`) or `form`.
  */
 class PackageBookingRefusals
 {
-    public function __construct(private ReservationRefusals $reservationRefusals, private FacilityBookingRefusals $facilityRefusals) {}
+    public function __construct(private ReservationRefusals $reservationRefusals, private FacilityBookingRefusals $facilityRefusals, private DayTripRefusals $dayTripRefusals) {}
 
     /**
      * @return array<string, string>
      */
     public function errors(PackageBookingResult $result): array
     {
+        if ($result->dayTrip !== null) {
+            return ['day_trips.'.$result->dayTripIndex => (string) current($this->dayTripRefusals->errors($result->dayTrip))];
+        }
+
         $booking = $result->booking;
 
         if ($booking?->activityIndex !== null) {

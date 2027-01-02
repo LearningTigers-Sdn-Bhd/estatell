@@ -99,7 +99,7 @@ class ReservationFormOptions
      */
     public function chargeItems(Property $property): array
     {
-        return array_values(ChargeItem::query()->where('property_id', $property->id)->active()->ordered()->get()
+        return array_values(ChargeItem::query()->where('property_id', $property->id)->active()->exceptExtraBeds()->ordered()->get()
             ->map(ChargeItemOptionData::fromModel(...))->all());
     }
 

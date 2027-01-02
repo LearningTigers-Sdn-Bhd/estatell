@@ -6,6 +6,7 @@ import { DatePicker } from '@/components/pms/date-picker';
 import { EnumSelect } from '@/components/pms/enum-select';
 import { FormOverlay } from '@/components/pms/form-overlay';
 import { MoneyInput } from '@/components/pms/money-input';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import {
     KEEP_OPTIONS,
     useFormOptions,
@@ -219,7 +220,7 @@ function AddUnitForm({
         >
             <Field data-invalid={!!errors.room_type_id}>
                 <FieldLabel htmlFor="unit-room_type_id">Room type</FieldLabel>
-                <EnumSelect
+                <SearchableSelect
                     id="unit-room_type_id"
                     options={roomTypes.map((type) => ({
                         value: String(type.id),
@@ -235,13 +236,14 @@ function AddUnitForm({
                             room_id: '',
                         }));
                     }}
-                    aria-invalid={!!errors.room_type_id}
+                    invalid={!!errors.room_type_id}
+                    clearable={false}
                 />
                 <FieldError>{errors.room_type_id}</FieldError>
             </Field>
             <Field data-invalid={!!errors.rate_plan_id}>
                 <FieldLabel htmlFor="unit-rate_plan_id">Rate plan</FieldLabel>
-                <EnumSelect
+                <SearchableSelect
                     id="unit-rate_plan_id"
                     options={
                         isDayUse
@@ -268,7 +270,8 @@ function AddUnitForm({
                         }));
                     }}
                     disabled={data.room_type_id === ''}
-                    aria-invalid={!!errors.rate_plan_id}
+                    invalid={!!errors.rate_plan_id}
+                    clearable={false}
                 />
                 {note && entered && <FieldDescription>{note}</FieldDescription>}
                 <FieldError>{errors.rate_plan_id}</FieldError>

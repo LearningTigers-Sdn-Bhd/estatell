@@ -61,7 +61,7 @@ class TripPaymentRefunds
     {
         return new TripRefundShareData(
             propertyName: $share->folio->property->name,
-            reference: (string) $share->folio->reservation?->reference,
+            reference: (string) ($share->folio->reservation->reference ?? $share->folio->event?->number),
             left: (string) $this->tripRefundPlanner->left($share),
             amount: (string) $amount->toScale(2),
         );

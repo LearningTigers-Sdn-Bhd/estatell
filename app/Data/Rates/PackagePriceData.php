@@ -23,6 +23,8 @@ class PackagePriceData extends Data
         /** @var array<int, string> Stay amount by age group id; a group left out uses the plan's child price. */
         #[LiteralTypeScriptType('Record<number, string>')]
         public array $childAmounts,
+        /** @var list<PackagePricePartAmountData> */
+        public array $partAmounts = [],
     ) {}
 
     public static function fromModel(PackagePrice $price): self
@@ -37,6 +39,7 @@ class PackagePriceData extends Data
             minGuests: $price->min_guests,
             amount: $price->amount,
             childAmounts: $price->childAmounts->mapWithKeys(fn (PackagePriceChildAmount $child): array => [$child->property_age_group_id => $child->amount])->all(),
+            partAmounts: array_values($price->partAmounts->map(PackagePricePartAmountData::fromModel(...))->all()),
         );
     }
 }

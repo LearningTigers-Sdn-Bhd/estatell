@@ -3,9 +3,12 @@ import {
     dateNotes,
     legDates,
     legRows,
+    PACKAGE_PLAN,
+    packageStart,
     packageTripRows,
     stayRow,
     tripDates,
+    withStayPlan,
 } from './package-booking';
 import { quoteParties } from './use-trip-stays';
 
@@ -218,4 +221,98 @@ test("another lodge's package starts the trip with a paid stay at this lodge", (
             '2026-10-20',
         ).map((row) => row.kind),
     ).toEqual(['seller']);
+});
+
+/** Night 1 at a partner lodge, then the package's own stay. */
+function sepilokThenKinabatangan() {
+    const sepilok = {
+        ...lodge,
+        id: 7,
+        name: 'Tanini Sepilok',
+        roomTypes: [{ ...lodge.roomTypes[1], id: 70, name: 'Glamping' }],
+        ratePlans: [
+            {
+                ...lodge.ratePlans[0],
+                id: 71,
+                name: 'Base Rate',
+                roomTypeIds: [70],
+                fixedNights: null,
+            },
+        ],
+    };
+    const option = {
+        legs: [
+            {
+                propertyId: 7,
+                name: 'Tanini Sepilok',
+                isSeller: false,
+                defaultNights: 1,
+                ratePlanId: 5,
+                roomTypes: [{ value: '70', label: 'Glamping' }],
+            },
+            {
+                propertyId: 9,
+                name: 'Tanini Kinabatangan',
+                isSeller: true,
+                defaultNights: 1,
+                ratePlanId: 50,
+                roomTypes: [{ value: '12', label: 'Chalet' }],
+            },
+        ],
+    };
+    const rows = legRows(option, '2026-10-20');
+    const pick = (from: typeof rows, position: number, planId: string) =>
+        withStayPlan(
+            from,
+            position,
+            planId,
+            option,
+            [sepilok, lodge],
+            '',
+            legDates(from, '2026-10-20'),
+        );
+
+    return { rows, pick };
+}
+
+test('a partner lodge takes its own rate plan next to the package, and can go back to 0.00', () => {
+    const { rows, pick } = sepilokThenKinabatangan();
+    const paid = pick(rows, 0, '71');
+
+    expect(paid.endsPackage).toBe(false);
+    expect(
+        paid.rows.map((row) => [row.kind, row.rate_plan_id, row.room_type_id]),
+    ).toEqual([
+        ['stay', '71', '70'],
+        ['seller', '', '12'],
+    ]);
+    // The package is priced from its own first night, not from the paid night before it.
+    expect(packageStart(rows, legDates(rows, '2026-10-20'))).toBe('2026-10-20');
+    expect(packageStart(paid.rows, legDates(paid.rows, '2026-10-20'))).toBe(
+        '2026-10-21',
+    );
+    expect(pick(paid.rows, 0, PACKAGE_PLAN).rows[0]).toMatchObject({
+        kind: 'partner',
+        rate_plan_id: '',
+        room_type_id: '70',
+    });
+});
+
+test("another plan on the package's own stay ends the package and prices every stay on its own plan", () => {
+    const { rows, pick } = sepilokThenKinabatangan();
+    const next = pick(rows, 1, '31');
+
+    expect(next.endsPackage).toBe(true);
+    expect(
+        next.rows.map((row) => [
+            row.kind,
+            row.is_seller,
+            row.rate_plan_id,
+            row.nights,
+            row.package_leg,
+        ]),
+    ).toEqual([
+        ['stay', false, '71', '1', undefined],
+        ['stay', false, '31', '2', undefined],
+    ]);
 });

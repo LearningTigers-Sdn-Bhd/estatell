@@ -73,6 +73,7 @@ class TripInvoiceController extends Controller
             SettleTripResult::REFUSAL_FOLIOS_OPEN => __('These folios still have a balance. Settle them first: :folios.', ['folios' => implode(', ', $result->folios)]),
             SettleTripResult::REFUSAL_FOLIO_IN_CREDIT => __('This folio is in credit. Refund or move the credit first: :folios.', ['folios' => implode(', ', $result->folios)]),
             SettleTripResult::REFUSAL_NO_BUSINESS_DATE => __(':lodge has no open business date.', ['lodge' => $result->lodgeName]),
+            SettleTripResult::REFUSAL_DAY_TRIP_UNCHARGED => $this->unchargedMessage($result->folios),
             SettleTripResult::REFUSAL_CODE_MISSING => __(':lodge has no Trip settlement transaction code.', ['lodge' => $result->lodgeName]),
             default => $result->folioName.': '.(in_array($refusal, [ArInvoiceResult::REFUSAL_DIRECT_BILL_NOT_ALLOWED, ArInvoiceResult::REFUSAL_NO_COMPANY_PAYER, ArInvoiceResult::REFUSAL_NOTHING_TO_SETTLE], true)
                 ? $arRefusals->message($refusal, $result->rooms)
@@ -107,8 +108,17 @@ class TripInvoiceController extends Controller
             TripInvoiceResult::REFUSAL_FOLIOS_OPEN => __('Close every folio of the trip first. Still open: :folios.', ['folios' => implode(', ', $result->folios)]),
             TripInvoiceResult::REFUSAL_NOTHING_TO_INVOICE => __('The trip has no folio to invoice.'),
             TripInvoiceResult::REFUSAL_HAS_AR_INVOICE => __('The trip is billed to the agent on a city ledger invoice. Issue a credit note instead of reopening it.'),
+            TripInvoiceResult::REFUSAL_DAY_TRIP_UNCHARGED => $this->unchargedMessage($result->folios),
             TripInvoiceResult::REFUSAL_ACCESS_DENIED => __('The trip invoice belongs to :lodge. Ask its owner for access to its folios.', ['lodge' => $result->lodgeName]),
             default => __('The trip invoice could not be changed.'),
         };
+    }
+
+    /**
+     * @param  list<string>  $dayTrips
+     */
+    private function unchargedMessage(array $dayTrips): string
+    {
+        return __('A day trip is not charged yet: :trips. Open it and use Post now, or wait for the night audit.', ['trips' => implode(', ', $dayTrips)]);
     }
 }

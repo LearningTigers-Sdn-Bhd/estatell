@@ -1,9 +1,9 @@
 import { router, useForm } from '@inertiajs/react';
 import { Info } from 'lucide-react';
 import { useEffect } from 'react';
-import { EnumSelect } from '@/components/pms/enum-select';
 import { RemoveRoutingRuleDialog } from '@/components/pms/folio/remove-routing-rule-dialog';
 import { FormError } from '@/components/pms/form-error';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import {
     KEEP_OPTIONS,
     useFormOptions,
@@ -104,7 +104,7 @@ function AddRuleForm({
                 <FormError errors={errors} />
                 <Field data-invalid={!!errors.reservation_unit_id}>
                     <FieldLabel htmlFor="routing-unit">Unit</FieldLabel>
-                    <EnumSelect
+                    <SearchableSelect
                         id="routing-unit"
                         options={[
                             { value: ALL_UNITS, label: 'All units' },
@@ -117,7 +117,8 @@ function AddRuleForm({
                         onValueChange={(value) =>
                             form.setData('reservation_unit_id', value)
                         }
-                        aria-invalid={!!errors.reservation_unit_id}
+                        invalid={!!errors.reservation_unit_id}
+                        clearable={false}
                     />
                     <FieldError>{errors.reservation_unit_id}</FieldError>
                 </Field>
@@ -156,7 +157,7 @@ function AddRuleForm({
                         <FieldLabel htmlFor="routing-category">
                             Category
                         </FieldLabel>
-                        <EnumSelect
+                        <SearchableSelect
                             id="routing-category"
                             options={routing.categories}
                             value={data.category}
@@ -164,7 +165,8 @@ function AddRuleForm({
                                 form.setData('category', value)
                             }
                             placeholder="Choose a category"
-                            aria-invalid={!!errors.category}
+                            invalid={!!errors.category}
+                            clearable={false}
                         />
                         <FieldError>{errors.category}</FieldError>
                     </Field>
@@ -174,7 +176,7 @@ function AddRuleForm({
                         <FieldLabel htmlFor="routing-code">
                             Charge code
                         </FieldLabel>
-                        <EnumSelect
+                        <SearchableSelect
                             id="routing-code"
                             options={(chargeCodes ?? []).map((code) => ({
                                 value: String(code.id),
@@ -186,14 +188,15 @@ function AddRuleForm({
                             }
                             placeholder="Choose a charge code"
                             disabled={chargeCodes === undefined}
-                            aria-invalid={!!errors.transaction_code_id}
+                            invalid={!!errors.transaction_code_id}
+                            clearable={false}
                         />
                         <FieldError>{errors.transaction_code_id}</FieldError>
                     </Field>
                 )}
                 <Field data-invalid={!!errors.target_folio_id}>
                     <FieldLabel htmlFor="routing-target">Goes to</FieldLabel>
-                    <EnumSelect
+                    <SearchableSelect
                         id="routing-target"
                         options={routing.targets.map((target) => ({
                             value: String(target.id),
@@ -204,7 +207,8 @@ function AddRuleForm({
                             form.setData('target_folio_id', value)
                         }
                         placeholder="Choose an open folio"
-                        aria-invalid={!!errors.target_folio_id}
+                        invalid={!!errors.target_folio_id}
+                        clearable={false}
                     />
                     <FieldError>{errors.target_folio_id}</FieldError>
                 </Field>

@@ -1,8 +1,8 @@
 import { useForm } from '@inertiajs/react';
 import { ListChecks, ListX } from 'lucide-react';
-import { EnumSelect } from '@/components/pms/enum-select';
 import type { EnumOption } from '@/components/pms/enum-select';
 import { FormOverlay } from '@/components/pms/form-overlay';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import { useFreshOnOpen } from '@/components/pms/use-fresh-on-open';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -134,7 +134,7 @@ function WebhookEndpointForm({
 
                 <Field data-invalid={!!errors.property_id}>
                     <FieldLabel htmlFor="webhook-property">Property</FieldLabel>
-                    <EnumSelect
+                    <SearchableSelect
                         id="webhook-property"
                         name="property_id"
                         options={properties}
@@ -142,7 +142,7 @@ function WebhookEndpointForm({
                         onValueChange={(value) =>
                             form.setData('property_id', value)
                         }
-                        allLabel="All properties"
+                        placeholder="All properties"
                         aria-label="Property"
                     />
                     <FieldError>{errors.property_id}</FieldError>

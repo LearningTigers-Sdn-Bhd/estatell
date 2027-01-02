@@ -2,11 +2,13 @@
 
 namespace App\Services\Packages;
 
+use App\Enums\EventStatus;
 use App\Enums\FolioType;
 use App\Enums\PermissionEnum;
 use App\Enums\ReservationStatus;
 use App\Enums\TripPaymentScope;
 use App\Enums\UnitStatus;
+use App\Models\Event;
 use App\Models\Folio;
 use App\Models\PackageStay;
 use App\Models\Property;
@@ -24,8 +26,8 @@ class TripPaymentOffer
     public function __construct(private TripLodges $tripLodges) {}
 
     /**
-     * Null when there is nothing to choose: a Third party folio, a cancelled stay, a trip with no other live stay at a
-     * lodge, or an invoiced trip. Whole trip is the start on the folio that holds the stay's bill, where `PayTrip` would
+     * Null when there is nothing to choose: a Third party folio, a cancelled stay, a trip with no other live stay or
+     * day trip at a lodge, or an invoiced trip. Whole trip is the start on the folio that holds the stay's bill, where `PayTrip` would
      * put this stay's share: the Master folio, or the only folio of a stay still to come or in-house. This stay only is
      * the start on a guest's own folio beside others, and for a user who cannot record payments at every lodge.
      *
@@ -45,7 +47,14 @@ class TripPaymentOffer
             ->with('property')
             ->get();
 
-        if ($stays->count() < 2 || ! $stays->contains('id', $own->id) || Trip::query()->whereKey($own->package_group_id)->whereNull('invoiced_at')->doesntExist()) {
+        $dayTrips = Event::query()
+            ->where('trip_id', $own->package_group_id)
+            ->where('status', '<>', EventStatus::Cancelled)
+            ->with('property')
+            ->get();
+        $parts = [...$stays->all(), ...$dayTrips->all()];
+
+        if (count($parts) < 2 || ! $stays->contains('id', $own->id) || Trip::query()->whereKey($own->package_group_id)->whereNull('invoiced_at')->doesntExist()) {
             return null;
         }
 
@@ -55,7 +64,7 @@ class TripPaymentOffer
             ->whereIn('status', [UnitStatus::Confirmed, UnitStatus::CheckedIn])
             ->exists());
 
-        return $holdsBill && $stays->every(fn (PackageStay $stay): bool => $this->tripLodges->allows($actor, $property, $stay->property, PermissionEnum::PaymentRecord))
+        return $holdsBill && array_all($parts, fn (PackageStay|Event $part): bool => $this->tripLodges->allows($actor, $property, $part->property, PermissionEnum::PaymentRecord))
             ? TripPaymentScope::WholeTrip
             : TripPaymentScope::ThisStay;
     }

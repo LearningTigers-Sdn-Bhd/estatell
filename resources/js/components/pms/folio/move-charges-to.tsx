@@ -1,8 +1,8 @@
 import { Info, X } from 'lucide-react';
-import { EnumSelect } from '@/components/pms/enum-select';
 import { BalanceFigure } from '@/components/pms/folio/move-charges-from';
 import { shortDate } from '@/components/pms/folio/move-charges-format';
 import { MoneyText } from '@/components/pms/money-text';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -59,7 +59,7 @@ export function MoveChargesTo({
                     To
                 </CardTitle>
                 <div className="min-w-0 flex-1 basis-56 sm:max-w-sm">
-                    <EnumSelect
+                    <SearchableSelect
                         aria-label="Move charges to"
                         options={folios.map((folio) => ({
                             value: String(folio.id),
@@ -67,7 +67,8 @@ export function MoveChargesTo({
                         }))}
                         value={String(target.id)}
                         onValueChange={(value) => onTargetChange(Number(value))}
-                        aria-invalid={!!error}
+                        invalid={!!error}
+                        clearable={false}
                     />
                     <FieldError>{error}</FieldError>
                 </div>

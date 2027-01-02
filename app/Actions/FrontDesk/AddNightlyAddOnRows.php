@@ -13,7 +13,8 @@ class AddNightlyAddOnRows
      * Give each nightly add-on of a unit (PerNight and PerGuestNight) a row for the given new nights, copying its
      * charge item, age group, quantity and amount from its latest row for that price (an item split by child prices has
      * an adult row and one row per age group on each night, and each keeps its own). Nights before the business date get no row, because they
-     * would never post, and a night that already has a row for the item and price is skipped. `ChangeUnitDates` calls this
+     * would never post, and a night that already has a row for the item and price is skipped. The charges of extra beds
+     * are left out: `ShiftExtraBedsWithStay` writes them. `ChangeUnitDates` calls this
      * inside its transaction, after the new nights exist. See docs/12-reservations/04-add-ons.md.
      *
      * @param  list<CarbonImmutable>  $newNights
@@ -28,7 +29,7 @@ class AddNightlyAddOnRows
         }
 
         $templates = $unit->addOns()
-            ->whereHas('chargeItem', fn ($item) => $item->whereIn('charging_unit', [ChargingUnit::PerNight->value, ChargingUnit::PerGuestNight->value]))
+            ->whereHas('chargeItem', fn ($item) => $item->whereIn('charging_unit', [ChargingUnit::PerNight->value, ChargingUnit::PerGuestNight->value])->whereDoesntHave('extraBed'))
             ->orderBy('id')
             ->get()
             ->keyBy(fn (UnitAddOn $addOn): string => $addOn->charge_item_id.':'.($addOn->property_age_group_id ?? 'adult'));

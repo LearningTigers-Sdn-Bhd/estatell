@@ -10,13 +10,13 @@ import {
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { DatePicker } from '@/components/pms/date-picker';
-import { EnumSelect } from '@/components/pms/enum-select';
 import { ThirdPartyFolioDialog } from '@/components/pms/folio/third-party-folio-dialog';
 import { FormActions } from '@/components/pms/form-actions';
 import { FormError } from '@/components/pms/form-error';
 import { MoneyInput } from '@/components/pms/money-input';
 import { MoneyText } from '@/components/pms/money-text';
 import { PageHeader } from '@/components/pms/page-header';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import { Workspace } from '@/components/pms/workspace';
 import { UnsavedChangesDialog } from '@/components/pms/unsaved-changes-dialog';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -664,7 +664,7 @@ function DraftRow({
                     {row.kind === 'room' ? (
                         <span className="text-sm">Room night</span>
                     ) : (
-                        <EnumSelect
+                        <SearchableSelect
                             aria-label={`${label} item`}
                             options={items}
                             placeholder="Choose an item"
@@ -676,6 +676,7 @@ function DraftRow({
                                     quantity: '1',
                                 })
                             }
+                            clearable={false}
                         />
                     )}
                 </Cell>
@@ -728,13 +729,14 @@ function DraftRow({
                     />
                 </Cell>
                 <Cell label="Folio">
-                    <EnumSelect
+                    <SearchableSelect
                         aria-label={`${label} folio`}
                         options={folioOptions}
                         value={String(row.folio_id)}
                         onValueChange={(value) =>
                             onChange(row.key, { folio_id: Number(value) })
                         }
+                        clearable={false}
                     />
                 </Cell>
                 <Cell label="" className="col-span-2 xl:col-span-1">

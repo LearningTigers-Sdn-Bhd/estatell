@@ -70,4 +70,14 @@ class Trip extends Model
     {
         return $this->hasMany(PackageStay::class, 'package_group_id');
     }
+
+    /**
+     * The day trips of the trip: tours at a lodge where the guest does not stay, each an event with its own folio.
+     *
+     * @return HasMany<Event, $this>
+     */
+    public function dayTrips(): HasMany
+    {
+        return $this->hasMany(Event::class);
+    }
 }

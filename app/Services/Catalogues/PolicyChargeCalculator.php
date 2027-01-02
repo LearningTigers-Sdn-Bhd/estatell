@@ -10,6 +10,7 @@ use App\Enums\SystemTransactionCode;
 use App\Models\ReservationUnit;
 use App\Models\RoomRevenuePolicy;
 use App\Models\UnitNight;
+use App\Services\ExtraBeds\ExtraBedParty;
 use App\Services\NightAudit\CurrentBusinessDate;
 use App\Services\Rates\RateQuoteRequest;
 use App\Services\Rates\RateQuoteService;
@@ -32,6 +33,7 @@ use InvalidArgumentException;
 class PolicyChargeCalculator
 {
     public function __construct(
+        private ExtraBedParty $extraBedParty,
         private RateQuoteService $rateQuoteService,
         private CurrentBusinessDate $currentBusinessDate,
         private CancellationSteps $cancellationSteps,
@@ -209,13 +211,14 @@ class PolicyChargeCalculator
             return $booked;
         }
 
+        $party = $this->extraBedParty->priced($unit);
         $quote = $this->rateQuoteService->quote(new RateQuoteRequest(
             $unit->ratePlan()->firstOrFail(),
             $unit->roomType()->firstOrFail(),
             $nights->first()->date,
             $nights->last()->date->addDay(),
-            $unit->adults,
-            array_values($unit->childAges()->pluck('age')->map(fn (mixed $age): int => (int) $age)->all()),
+            $party['adults'],
+            $party['childAges'],
             1,
             reservationId: $unit->reservation_id,
         ));

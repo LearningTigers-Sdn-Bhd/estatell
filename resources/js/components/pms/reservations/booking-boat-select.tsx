@@ -1,4 +1,3 @@
-import { EnumSelect } from '@/components/pms/enum-select';
 import type { EnumOption } from '@/components/pms/enum-select';
 import {
     boatOptions,
@@ -8,6 +7,7 @@ import {
     type BoatChoice,
     type TransportDeparture,
 } from '@/components/pms/reservations/boat-trips';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import {
     Field,
     FieldDescription,
@@ -69,7 +69,7 @@ export function BookingBoatSelect({
         <>
             <Field data-invalid={!!error}>
                 <FieldLabel htmlFor={id}>{label}</FieldLabel>
-                <EnumSelect
+                <SearchableSelect
                     id={id}
                     aria-label={label}
                     options={
@@ -79,7 +79,7 @@ export function BookingBoatSelect({
                     onValueChange={(next) =>
                         onChange(choiceOf(next, value.note))
                     }
-                    aria-invalid={!!error}
+                    invalid={!!error}
                 />
                 {warning !== null && (
                     <FieldDescription className="text-warning">

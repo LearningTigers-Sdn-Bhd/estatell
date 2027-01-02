@@ -5,6 +5,7 @@ import { EmptyState } from '@/components/pms/empty-state';
 import { EnumSelect } from '@/components/pms/enum-select';
 import type { EnumOption } from '@/components/pms/enum-select';
 import { PageHeader } from '@/components/pms/page-header';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import { StatusBadge } from '@/components/pms/status-badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -82,6 +83,8 @@ function age(openedAt: string, closedAt: string | null): string {
     return `${Math.round(minutes / 1440)} days`;
 }
 
+const UNASSIGNED = 'none';
+
 const moveLabels: Record<string, string> = {
     start: 'Start',
     resolve: 'Resolve',
@@ -101,6 +104,7 @@ export default function GuestRequestsIndex({
     canManage,
 }: Props) {
     const [creating, setCreating] = useState(false);
+    const [stayId, setStayId] = useState('');
     const [noting, setNoting] = useState<{
         row: Row;
         move: 'resolve' | 'cancel';
@@ -217,22 +221,34 @@ export default function GuestRequestsIndex({
                                     </TableCell>
                                     <TableCell className="w-40">
                                         {canManage ? (
-                                            <EnumSelect
+                                            <SearchableSelect
                                                 aria-label={`Assign request ${row.id}`}
-                                                options={assignees}
+                                                options={[
+                                                    {
+                                                        value: UNASSIGNED,
+                                                        label: 'Unassigned',
+                                                    },
+                                                    ...assignees,
+                                                ]}
+                                                clearable={false}
                                                 value={
                                                     row.assignedTo
                                                         ? String(row.assignedTo)
-                                                        : ''
+                                                        : UNASSIGNED
                                                 }
-                                                allLabel="Unassigned"
                                                 onValueChange={(userId) =>
                                                     router.put(
                                                         assign.url({
                                                             guestRequest:
                                                                 row.id,
                                                         }),
-                                                        { user_id: userId },
+                                                        {
+                                                            user_id:
+                                                                userId ===
+                                                                UNASSIGNED
+                                                                    ? ''
+                                                                    : userId,
+                                                        },
                                                         {
                                                             preserveScroll: true,
                                                         },
@@ -301,7 +317,10 @@ export default function GuestRequestsIndex({
                     <Form
                         action={store.url()}
                         method="post"
-                        onSuccess={() => setCreating(false)}
+                        onSuccess={() => {
+                            setCreating(false);
+                            setStayId('');
+                        }}
                         resetOnSuccess
                     >
                         {({ processing, errors }) => (
@@ -323,11 +342,14 @@ export default function GuestRequestsIndex({
                                         <FieldLabel htmlFor="stay_id">
                                             Stay
                                         </FieldLabel>
-                                        <EnumSelect
+                                        <SearchableSelect
                                             id="stay_id"
                                             name="stay_id"
                                             options={stays}
                                             placeholder="Choose a room and guest"
+                                            value={stayId}
+                                            onValueChange={setStayId}
+                                            clearable={false}
                                         />
                                         <FieldError>
                                             {errors.stay_id ?? errors.room_id}

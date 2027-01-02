@@ -5,6 +5,7 @@ import {
     CommissionTabs,
     commissionTabs,
 } from '@/components/pms/commissions/commission-tabs';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import { withTabCrumb } from '@/components/pms/tab-links';
 import { DataTable, dataTableColumns } from '@/components/pms/data-table';
 import { DateText } from '@/components/pms/date-text';
@@ -152,13 +153,13 @@ export default function PayoutVouchersIndex({
                                 aria-label="Status"
                                 className="w-44"
                             />
-                            <EnumSelect
+                            <SearchableSelect
                                 options={properties}
                                 value={filters.property}
                                 onValueChange={(property) =>
                                     visit({ property })
                                 }
-                                allLabel="All properties"
+                                placeholder="All properties"
                                 aria-label="Property"
                                 className="w-52"
                             />

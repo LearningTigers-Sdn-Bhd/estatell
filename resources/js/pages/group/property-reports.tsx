@@ -17,6 +17,7 @@ import {
 } from '@/components/pms/group/reservation-peek-sheet';
 import { RevenueChart } from '@/components/pms/reports/revenue-chart';
 import { RoomStatsChart } from '@/components/pms/reports/room-stats-chart';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import { TabLinks } from '@/components/pms/tab-links';
 import { Button } from '@/components/ui/button';
 import {
@@ -168,7 +169,7 @@ export default function GroupPropertyReports({
                             />
                         )}
                         {properties.length > 1 && (
-                            <EnumSelect
+                            <SearchableSelect
                                 aria-label="Property"
                                 className="w-52"
                                 options={[
@@ -182,6 +183,7 @@ export default function GroupPropertyReports({
                                 onValueChange={(value) =>
                                     visit({ property: value || null })
                                 }
+                                clearable={false}
                             />
                         )}
                         {groups.length > 0 && (

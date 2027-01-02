@@ -1,4 +1,5 @@
 import { StayList } from '@/components/pms/owner/stay-list';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { Head, router } from '@inertiajs/react';
 import { addDays, format, parseISO } from 'date-fns';
@@ -18,13 +19,6 @@ import { StatusBadge } from '@/components/pms/status-badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from '@/components/ui/select';
 import { bookings as bookingsRoute } from '@/routes/owner';
 
 type Stay = App.Data.UnitOwners.OwnerStayRowData;
@@ -199,23 +193,14 @@ export default function OwnerBookings({
                 </div>
                 <div className="flex min-w-0 flex-col gap-1.5">
                     <Label htmlFor="booking-room">Unit</Label>
-                    <Select
-                        items={units}
+                    <SearchableSelect
+                        id="booking-room"
                         name="room"
+                        options={units}
                         value={room}
-                        onValueChange={(value) => setRoom(value ?? 'all')}
-                    >
-                        <SelectTrigger id="booking-room">
-                            <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                            {units.map(({ value, label }) => (
-                                <SelectItem key={value} value={value}>
-                                    {label}
-                                </SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
+                        onValueChange={setRoom}
+                        clearable={false}
+                    />
                 </div>
                 <Button type="submit" variant="outline">
                     Apply filters

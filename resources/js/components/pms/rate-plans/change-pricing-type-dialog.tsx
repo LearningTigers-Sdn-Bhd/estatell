@@ -26,7 +26,7 @@ function changeEffect(
     toPerRoom: boolean,
 ): string {
     if (wasPackage && isPackage) {
-        return 'Extra guest charges go back to 0. The activities and itinerary stay.';
+        return 'Extra guest charges go back to 0. The amounts of the price parts are cleared. The activities and itinerary stay.';
     }
 
     if (isPackage) {
@@ -34,7 +34,7 @@ function changeEffect(
     }
 
     if (wasPackage) {
-        return 'The activities, itinerary and package rules are removed too, and extra guest charges go back to 0.';
+        return 'The activities, itinerary, price parts and package rules are removed too, and extra guest charges go back to 0.';
     }
 
     return toPerRoom

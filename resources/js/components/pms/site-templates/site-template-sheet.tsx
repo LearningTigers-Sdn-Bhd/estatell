@@ -3,6 +3,7 @@ import { Plus, Trash2 } from 'lucide-react';
 import { EnumSelect } from '@/components/pms/enum-select';
 import type { EnumOption } from '@/components/pms/enum-select';
 import { FormOverlay } from '@/components/pms/form-overlay';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import { useFreshOnOpen } from '@/components/pms/use-fresh-on-open';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -189,7 +190,7 @@ function SiteTemplateForm({
                             <FieldLabel htmlFor="template-property">
                                 Property
                             </FieldLabel>
-                            <EnumSelect
+                            <SearchableSelect
                                 id="template-property"
                                 options={properties}
                                 value={form.data.property_id}
@@ -198,7 +199,8 @@ function SiteTemplateForm({
                                 onValueChange={(value) =>
                                     form.setData('property_id', value)
                                 }
-                                aria-invalid={!!errors.property_id}
+                                invalid={!!errors.property_id}
+                                clearable={false}
                             />
                             <FieldError>{errors.property_id}</FieldError>
                         </Field>

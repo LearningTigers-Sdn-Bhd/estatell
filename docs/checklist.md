@@ -206,6 +206,13 @@ Planned on 2026-12-09 for NLT Tanini (Bookinglayer-style templates, cut-off remi
 
 On hold, not in this PR: custom emails, Send email and rules (`CustomGuestEmails`), white label (`CustomMailDomain`). See [On hold](38-guest-emails/09-build-plan.md#on-hold).
 
+### 39 Extra beds
+
+Planned and built on 2026-12-31. Branch `feat/extra-beds`. Docs: [Extra beds](39-extra-beds/01-overview.md).
+
+- [x] `feat(extra-beds): track and charge extra beds in rooms` — the feature flag, types with a count and a nightly price, assigning to rooms by night, stay changes, the tracking page and housekeeping.
+- [x] `feat(ui): type to search the record pickers` — people, rooms, plans, charge items and other growing lists use `SearchableSelect`; short fixed lists and the restaurant till stay plain. Docs: [Pickers](design-system/06-pms-components-and-pickers.md#pickers).
+
 ### Blog
 
 Planned on 2026-12-14. Branch `feat/blog`, one branch for all items, not pushed yet. Docs: [Blog](01-platform/11-blog.md), [Build plan](01-platform/11-blog.md#build-plan).

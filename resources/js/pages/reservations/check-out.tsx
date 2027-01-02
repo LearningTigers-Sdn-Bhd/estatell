@@ -2,7 +2,6 @@ import { Head, Link, useForm } from '@inertiajs/react';
 import { CheckCircle2, LogOut, X } from 'lucide-react';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { EnumSelect } from '@/components/pms/enum-select';
 import { FormActions } from '@/components/pms/form-actions';
 import { FormError } from '@/components/pms/form-error';
 import { MoneyText } from '@/components/pms/money-text';
@@ -25,6 +24,7 @@ import {
     useGroupCheckOutPreview,
     type GroupCheckOutPayload,
 } from '@/components/pms/reservations/use-group-check-out-preview';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -551,7 +551,7 @@ export default function CheckOut({
                             {onePaymentOn && (
                                 <div className="flex flex-wrap gap-2">
                                     <div className="w-64">
-                                        <EnumSelect
+                                        <SearchableSelect
                                             options={payers.map((row) => ({
                                                 value: String(row.unitId),
                                                 label: `${row.label} · ${row.guest ?? 'No primary guest'}`,
@@ -559,10 +559,11 @@ export default function CheckOut({
                                             value={String(payer?.unitId ?? '')}
                                             onValueChange={setPayerId}
                                             aria-label="Room that pays"
+                                            clearable={false}
                                         />
                                     </div>
                                     <div className="w-40">
-                                        <EnumSelect
+                                        <SearchableSelect
                                             options={methods.map((one) => ({
                                                 value: String(one.id),
                                                 label: one.name,
@@ -570,6 +571,7 @@ export default function CheckOut({
                                             value={payingMethodId}
                                             onValueChange={setPayerMethod}
                                             aria-label="Method of the one payment"
+                                            clearable={false}
                                         />
                                     </div>
                                     {methodOf(payingMethodId)

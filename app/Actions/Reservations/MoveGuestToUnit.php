@@ -2,6 +2,7 @@
 
 namespace App\Actions\Reservations;
 
+use App\Actions\ExtraBeds\ClearExtraBedGuest;
 use App\Enums\RegistrationCardStatus;
 use App\Enums\SellUnit;
 use App\Enums\UnitStatus;
@@ -14,7 +15,7 @@ use Illuminate\Support\Facades\DB;
 
 class MoveGuestToUnit
 {
-    public function __construct(private AttachGuest $attachGuest, private UnitCapacity $capacity) {}
+    public function __construct(private AttachGuest $attachGuest, private UnitCapacity $capacity, private ClearExtraBedGuest $clearExtraBedGuest) {}
 
     /**
      * Move a guest to another unit of the same reservation. The `unit_guests` row keeps its guest and changes unit.
@@ -73,6 +74,7 @@ class MoveGuestToUnit
             $wasPrimary = $row->is_primary;
 
             $row->forceFill(['reservation_unit_id' => $destination->id, 'is_primary' => ! $destinationHasGuest])->save();
+            ($this->clearExtraBedGuest)($row->id);
 
             $promoted = $wasPrimary
                 ? $source->guests()->orderBy('id')->first()

@@ -3,6 +3,7 @@
 namespace App\Services\BookingEngine;
 
 use App\Enums\SystemTransactionCode;
+use App\Models\BookedPricePart;
 use App\Models\ChargeItem;
 use App\Models\Property;
 use App\Models\RatePlan;
@@ -20,6 +21,7 @@ use App\Services\Folio\NightChargeQuote;
 use App\Services\NightAudit\CurrentBusinessDate;
 use App\Services\Property\PropertyToday;
 use App\Services\Rates\Pricing\NightPrice;
+use App\Services\Rates\Pricing\NightPricePart;
 use App\Services\Rates\RateQuote;
 use App\Services\Reservations\AutoAddOns;
 use Brick\Math\RoundingMode;
@@ -107,7 +109,7 @@ class OnlineStayPrice
             'override_amount' => null,
         ]);
 
-        return $night->setRelation('ratePlan', $plan);
+        return $night->setRelation('ratePlan', $plan)->setRelation('priceParts', collect($price->parts)->map(fn (NightPricePart $part): BookedPricePart => $part->toBooked()));
     }
 
     /**

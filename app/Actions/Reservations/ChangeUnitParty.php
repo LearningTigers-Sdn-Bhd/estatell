@@ -4,6 +4,7 @@ namespace App\Actions\Reservations;
 
 use App\Actions\Folio\PostCharge;
 use App\Actions\Folio\ReverseLine;
+use App\Actions\Packages\SaveNightPriceParts;
 use App\Actions\Transportation\ResyncLegCharges;
 use App\Actions\Webhooks\TriggerWebhook;
 use App\Data\Folio\NewChargeData;
@@ -30,6 +31,7 @@ class ChangeUnitParty
         private ResyncLegCharges $resyncLegCharges,
         private ReverseLine $reverseLine,
         private PostCharge $postCharge,
+        private SaveNightPriceParts $saveNightPriceParts,
     ) {}
 
     /**
@@ -90,6 +92,10 @@ class ChangeUnitParty
                         'discount_amount' => (string) $row['price']->discountAmount->getAmount(),
                         'amount' => (string) $row['price']->net()->getAmount(),
                     ])->save();
+
+                    if ($row['price']->parts !== []) {
+                        ($this->saveNightPriceParts)($row['night'], $row['price']->parts);
+                    }
                 }
 
                 $reason = __('Guests changed: :from to :to', ['from' => $this->partyLabel($previous['adults'], array_values($previous['child_ages'])), 'to' => $this->partyLabel($plan->adults, $plan->childAges)]);

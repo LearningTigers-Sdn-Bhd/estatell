@@ -16,7 +16,7 @@ use Spatie\TypeScriptTransformer\Attributes\LiteralTypeScriptType;
  * `guests` are guest tabs of the selling lodge (the first is the booker; `unitIndex` counts the selling lodge's units).
  * `overrideTotal` replaces the package price, with a required `overrideReason`. The company (an agent), its credit
  * override, the billing mode, who pays the taxes collected at check-in, the sales person and the market segment go to
- * the selling reservation only: partner stays are 0.00. See
+ * the selling reservation only: partner stays are 0.00. `dayTrips` are tours at a lodge where the guest does not stay. See
  * docs/09-packages/04-cross-property-packages.md#booking.
  */
 class PackageBookingData extends Data
@@ -24,6 +24,7 @@ class PackageBookingData extends Data
     /**
      * @param  list<PackageLegInputData>  $legs
      * @param  list<NewBookingGuestData>  $guests
+     * @param  list<DayTripInputData>  $dayTrips
      * @param  array<string, string>  $remarks  The remark of each `RemarkKind` value that has one.
      */
     public function __construct(
@@ -43,5 +44,6 @@ class PackageBookingData extends Data
         public ?CollectedTaxesPayer $collectedTaxesPayer = null,
         public ?int $salesPersonId = null,
         public ?int $marketSegmentId = null,
+        public array $dayTrips = [],
     ) {}
 }

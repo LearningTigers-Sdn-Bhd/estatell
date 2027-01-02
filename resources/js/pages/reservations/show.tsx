@@ -35,6 +35,7 @@ import { GuestsRail } from '@/components/pms/reservations/guests-rail';
 import { GuestsTab } from '@/components/pms/reservations/guests-tab';
 import { guestGroups } from '@/components/pms/reservations/guest-rows';
 import { useGuestsView } from '@/components/pms/reservations/use-guests-view';
+import { AddDayTripSheet } from '@/components/pms/facilities/add-day-trip-sheet';
 import { AddTripStayDialog } from '@/components/pms/reservations/add-trip-stay-dialog';
 import { PayTripSheet } from '@/components/pms/reservations/pay-trip-sheet';
 import { ReservationPackageCard } from '@/components/pms/reservations/reservation-package-card';
@@ -100,6 +101,10 @@ type Props = {
     canSettleTrip: boolean;
     /** Loaded when the Add stay to trip dialog opens. */
     addTripStayOptions?: App.Data.Packages.AddTripStayOptionsData | null;
+    /** True when the page offers Add day trip: as Add stay to trip, when a lodge of the group has a tour. */
+    canAddDayTrip: boolean;
+    /** Loaded when the Add day trip Sheet opens. */
+    addDayTripOptions?: App.Data.Packages.AddDayTripOptionsData | null;
     proofsWaiting: number;
     paymentProofs: App.Data.Payments.PaymentProofData[];
     proofPaymentMethods: { value: string; label: string }[];
@@ -116,6 +121,7 @@ type Props = {
     singleUnit: App.Data.Reservations.ReservationUnitData | null;
     canWaiveFees: boolean;
     canWaiveTax: boolean;
+    canUpdatePriceParts: boolean;
     taxWaiverOptions?: App.Data.Reservations.UnitTaxWaiverFormData | null;
     canOverrideRestrictions: boolean;
     billingModes: EnumOption[];
@@ -167,6 +173,7 @@ type Props = {
     genders?: EnumOption[];
     locales?: EnumOption[];
     addOns?: App.Data.Reservations.ReservationAddOnData[];
+    extraBeds?: App.Data.ExtraBeds.ReservationExtraBedsData | null;
     folios?: App.Data.Folio.FolioRailItemData[];
     folio?: App.Data.Folio.FolioData | null;
     canManageRouting?: boolean;
@@ -274,6 +281,8 @@ export default function ReservationShow({
     package: packageStay,
     canAddTripStay,
     addTripStayOptions,
+    canAddDayTrip,
+    addDayTripOptions,
     tripMoney,
     canPayTrip,
     canInvoiceTrip,
@@ -295,6 +304,7 @@ export default function ReservationShow({
     singleUnit,
     canWaiveFees,
     canWaiveTax,
+    canUpdatePriceParts,
     taxWaiverOptions,
     canOverrideRestrictions,
     billingModes,
@@ -345,6 +355,7 @@ export default function ReservationShow({
     genders = [],
     locales = [],
     addOns = [],
+    extraBeds = null,
     folios = [],
     folio = null,
     canManageRouting = false,
@@ -374,6 +385,7 @@ export default function ReservationShow({
     const [cardGuestId, setCardGuestId] = useState<number | null>(null);
     const [cardOpen, setCardOpen] = useState(false);
     const [addingTripStay, setAddingTripStay] = useState(false);
+    const [addingDayTrip, setAddingDayTrip] = useState(false);
     const [payingTrip, setPayingTrip] = useState(false);
     const openCard = (unitGuestId: number) => {
         setCardGuestId(unitGuestId);
@@ -505,6 +517,15 @@ export default function ReservationShow({
                     currency={currency}
                 />
             )}
+            {canAddDayTrip && (
+                <AddDayTripSheet
+                    open={addingDayTrip}
+                    onOpenChange={setAddingDayTrip}
+                    reservationId={reservation.id}
+                    options={addDayTripOptions}
+                    currency={currency}
+                />
+            )}
 
             <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4 lg:overflow-hidden">
                 <PageHeader
@@ -614,6 +635,11 @@ export default function ReservationShow({
                                     ? () => setAddingTripStay(true)
                                     : undefined
                             }
+                            onAddDayTrip={
+                                canAddDayTrip && !packageStay
+                                    ? () => setAddingDayTrip(true)
+                                    : undefined
+                            }
                             linkedStays={
                                 packageStay?.stays.filter(
                                     (stay) =>
@@ -638,6 +664,7 @@ export default function ReservationShow({
                             hasBoats={hasBoats}
                             boatDepartures={boatDepartures}
                             canWaiveTax={canWaiveTax}
+                            canUpdatePriceParts={canUpdatePriceParts}
                             units={units}
                             taxWaiverOptions={taxWaiverOptions}
                             bookingSummaryTitle={bookingSummaryTitle}
@@ -680,6 +707,11 @@ export default function ReservationShow({
                                         onAddStay={
                                             canAddTripStay
                                                 ? () => setAddingTripStay(true)
+                                                : undefined
+                                        }
+                                        onAddDayTrip={
+                                            canAddDayTrip
+                                                ? () => setAddingDayTrip(true)
                                                 : undefined
                                         }
                                         money={tripMoney}
@@ -735,6 +767,7 @@ export default function ReservationShow({
                             <AddOnsTab
                                 reservationId={reservation.id}
                                 addOns={addOns}
+                                extraBeds={extraBeds}
                                 units={units}
                                 chargeItems={chargeItems}
                                 canManage={canManage}

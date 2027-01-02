@@ -2,6 +2,11 @@ import { EmailSuggestionHint } from '@/components/pms/email-suggestion-hint';
 import { Head, Link, useForm, useHttp } from '@inertiajs/react';
 import { PackagePlus, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { BookTourSheet } from '@/components/pms/facilities/book-tour-sheet';
+import type { DayTripPick } from '@/components/pms/facilities/book-tour-sheet';
+import { DateText } from '@/components/pms/date-text';
+import { MoneyText } from '@/components/pms/money-text';
+import { addDays } from '@/components/pms/reservations/booking-lines';
 import { CreditOverrideField } from '@/components/pms/city-ledger/credit-override-field';
 import { CompanySelect } from '@/components/pms/company-select';
 import { CountrySelect } from '@/components/pms/country-select';
@@ -33,12 +38,14 @@ import {
     hasChangedPrice,
     packageTripRows,
     nightsBetween,
+    packageStart,
+    paidStay,
     sortByArrival,
-    stayPlans,
     stayRoomTypes,
     stayRow,
     tripDates,
     withChainedDates,
+    withStayPlan,
 } from '@/components/pms/reservations/package-booking';
 import type { PackageLegRow } from '@/components/pms/reservations/package-booking';
 import { StayRow } from '@/components/pms/reservations/trip-stay-row';
@@ -47,7 +54,6 @@ import {
     useStayQuotes,
 } from '@/components/pms/reservations/use-trip-stays';
 import {
-    addDays,
     planOpenToCompany,
     resizeAges,
 } from '@/components/pms/reservations/booking-lines';
@@ -90,6 +96,8 @@ type Props = {
     packages: PackageOption[];
     /** This lodge first, then the group lodges the user can book. */
     lodges: Lodge[];
+    /** The lodges with a day tour the user can book; empty hides Day trips. */
+    dayTripLodges: App.Data.Packages.DayTripLodgeData[];
     activities: App.Data.Reservations.PackageActivityOptionData[];
     sources: App.Data.Reservations.BookingSourceOptionData[];
     today: string;
@@ -320,6 +328,55 @@ function RoomPartyField({
     );
 }
 
+/** One day trip picked for the trip: the tour, its lodge, date and session, the party and the price. */
+function DayTripRow({
+    value,
+    currency,
+    error,
+    onRemove,
+}: {
+    value: DayTripPick;
+    currency: App.Data.Property.CurrencyData | null;
+    error?: string;
+    onRemove: () => void;
+}) {
+    const children = value.fields.child_ages.length;
+
+    return (
+        <li className="flex items-center justify-between gap-3 p-3 text-sm">
+            <div className="flex min-w-0 flex-col gap-0.5">
+                <span className="font-medium">{value.tourName}</span>
+                <span className="flex flex-wrap gap-x-1.5 text-muted-foreground">
+                    <span>{value.lodgeName} ·</span>
+                    <DateText date={value.fields.tour_date} />
+                    <span className="tabular-nums">
+                        {value.fields.starts_at}–{value.fields.ends_at}
+                    </span>
+                    <span>
+                        · {value.fields.adults}{' '}
+                        {value.fields.adults === '1' ? 'adult' : 'adults'}
+                        {children > 0 &&
+                            `, ${children} ${children === 1 ? 'child' : 'children'}`}
+                    </span>
+                </span>
+                <FieldError>{error}</FieldError>
+            </div>
+            <div className="flex items-center gap-2">
+                <MoneyText amount={value.total} currency={currency} />
+                <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label={`Remove ${value.tourName}`}
+                    onClick={onRemove}
+                >
+                    <Trash2 />
+                </Button>
+            </div>
+        </li>
+    );
+}
+
 /**
  * New trip: stays at this lodge, other lodges of the group and third-party hotels, booked in one save. Each paid stay
  * picks its lodge, rate plan (a room rate or a package) and room type, and is priced at its own lodge. A trip can start
@@ -330,6 +387,7 @@ function RoomPartyField({
 export default function PackageBooking({
     packages,
     lodges,
+    dayTripLodges,
     activities: activityOptions,
     sources,
     today,
@@ -357,6 +415,7 @@ export default function PackageBooking({
     const [changePrice, setChangePrice] = useState(false);
     const [choices, setChoices] = useState<Record<string, ActivityChoice>>({});
     const [customDates, setCustomDates] = useState(false);
+    const [addingDayTrip, setAddingDayTrip] = useState(false);
     const form = useForm({
         rate_plan_id: first ? String(first.id) : '',
         booking_source_id: sources[0] ? String(sources[0].id) : '',
@@ -368,6 +427,7 @@ export default function PackageBooking({
               ? [stayRow(thisLodge, today)]
               : ([] as PackageLegRow[]),
         rooms: [newRoom()] as RoomParty[],
+        day_trips: [] as DayTripPick[],
         booker: {
             full_name: '',
             phone: '',
@@ -458,12 +518,8 @@ export default function PackageBooking({
     const packageOption = packages.find(
         (option) => String(option.id) === data.rate_plan_id,
     );
-    // A package's stays keep their order among the rows; paid stays sit between them.
-    const packageRoomTypes = (position: number) =>
-        packageOption?.legs[
-            data.legs.slice(0, position).filter((leg) => leg.kind !== 'stay')
-                .length
-        ]?.roomTypes ?? [];
+    const packageLeg = (leg: PackageLegRow) =>
+        packageOption?.legs[leg.package_leg ?? -1];
     const roomLodges: RoomLodge[] = data.legs.flatMap((leg, position) =>
         leg.property_id
             ? [
@@ -473,12 +529,23 @@ export default function PackageBooking({
                       options:
                           leg.kind === 'stay'
                               ? stayRoomTypes(lodgeOf(leg), leg.rate_plan_id)
-                              : packageRoomTypes(position),
+                              : (packageLeg(leg)?.roomTypes ?? []),
                   },
               ]
             : [],
     );
     // A package limited to some companies is offered once one of them is picked, as on the booking form.
+    // The tours open to the picked company, or to a guest with none.
+    const openDayTripLodges = dayTripLodges
+        .map((lodge) => ({
+            ...lodge,
+            tours: lodge.tours.filter(
+                (tour) =>
+                    tour.companyIds === null ||
+                    tour.companyIds.includes(Number(data.company_id)),
+            ),
+        }))
+        .filter((lodge) => lodge.tours.length > 0);
     const openPackages = packages.filter((option) =>
         planOpenToCompany(option.access, data.company_id),
     );
@@ -501,22 +568,27 @@ export default function PackageBooking({
         rooms: [],
     });
     const [answer, setAnswer] = useState<QuoteAnswer | null>(null);
+    const packageFirstDay = packageStart(data.legs, dates);
     const quoteKey = JSON.stringify([
         data.rate_plan_id,
         packageOption?.lodgeCode,
-        data.start_date,
+        packageFirstDay,
         seller?.room_type_id,
         roomsBody(data.rooms, sellerIndex),
     ]);
 
     useEffect(() => {
-        if (!seller?.room_type_id || data.rate_plan_id === '') {
+        if (
+            !seller?.room_type_id ||
+            data.rate_plan_id === '' ||
+            packageFirstDay === ''
+        ) {
             return;
         }
 
         http.transform(() => ({
             rate_plan_id: data.rate_plan_id,
-            start_date: data.start_date,
+            start_date: packageFirstDay,
             room_type_id: seller.room_type_id,
             rooms: roomsBody(data.rooms, sellerIndex),
         }));
@@ -553,34 +625,47 @@ export default function PackageBooking({
             ),
         );
 
-    /** A paid stay's lodge or plan changed: keep its room type and nights valid for the new plan. */
+    /** A paid stay's lodge changed: keep its plan, room type and nights valid for the new lodge. */
     const setStay = (position: number, values: Partial<PackageLegRow>) => {
-        const leg = { ...data.legs[position], ...values };
-        const lodge = lodgeOf(leg);
-        const plans = stayPlans(lodge);
-        const plan =
-            plans.find((item) => String(item.id) === leg.rate_plan_id) ??
-            plans[0];
-        const roomTypes = stayRoomTypes(lodge, plan ? String(plan.id) : '');
-        const nights = plan?.fixedNights ?? null;
-        const arrival = dates[position].arrival;
+        const row = data.legs[position];
 
-        setLeg(position, {
-            ...values,
-            name: lodge?.name ?? leg.name,
-            rate_plan_id: plan ? String(plan.id) : '',
-            room_type_id: roomTypes.some(
-                (roomType) => roomType.value === leg.room_type_id,
-            )
-                ? leg.room_type_id
-                : (roomTypes[0]?.value ?? ''),
-            ...(nights !== null
-                ? {
-                      nights: String(nights),
-                      departure: arrival ? addDays(arrival, nights) : '',
-                  }
-                : {}),
-        });
+        setLeg(
+            position,
+            paidStay(
+                row,
+                values,
+                lodges.find(
+                    (lodge) =>
+                        String(lodge.id) ===
+                        (values.property_id ?? row.property_id),
+                ),
+                data.company_id,
+                dates[position].arrival,
+            ),
+        );
+    };
+
+    const setPlan = (position: number, planId: string) => {
+        const next = withStayPlan(
+            data.legs,
+            position,
+            planId,
+            packageOption,
+            lodges,
+            data.company_id,
+            dates,
+        );
+
+        form.setData((current) => ({
+            ...current,
+            legs: next.rows,
+            ...(next.endsPackage ? { rate_plan_id: '' } : {}),
+        }));
+
+        if (next.endsPackage) {
+            setChoices({});
+            setChangePrice(false);
+        }
     };
 
     const addStay = () => {
@@ -687,6 +772,7 @@ export default function PackageBooking({
                     ? leg.override_reason
                     : null,
             })),
+            day_trips: values.day_trips.map((dayTrip) => dayTrip.fields),
             activities: activitiesPayload(activities),
             override_total: changePrice ? values.override_total : null,
             override_reason: changePrice ? values.override_reason : null,
@@ -719,6 +805,14 @@ export default function PackageBooking({
         });
     };
 
+    // The day after the trip starts, or its first day when the first stay is one night.
+    const firstStay = dates[0];
+    const dayAfter = firstStay?.arrival ? addDays(firstStay.arrival, 1) : '';
+    const firstTourDate =
+        dayAfter !== '' && dayAfter < firstStay.departure
+            ? dayAfter
+            : firstStay?.arrival || data.start_date;
+
     const submitButton = (className?: string) => (
         <Button
             type="submit"
@@ -738,6 +832,27 @@ export default function PackageBooking({
     return (
         <>
             <Head title="New trip" />
+            <BookTourSheet
+                open={addingDayTrip}
+                onOpenChange={setAddingDayTrip}
+                owner={{
+                    type: 'trip',
+                    lodges: openDayTripLodges,
+                    defaultDate: firstTourDate,
+                    adults: Math.max(1, adults),
+                    childAges: data.rooms.flatMap((room) =>
+                        room.child_ages
+                            .filter((age) => /^\d+$/.test(age))
+                            .map(Number),
+                    ),
+                    onPick: (dayTrip) =>
+                        form.setData((current) => ({
+                            ...current,
+                            day_trips: [...current.day_trips, dayTrip],
+                        })),
+                }}
+                currency={currency}
+            />
             <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
                 <div
                     scroll-region=""
@@ -891,7 +1006,10 @@ export default function PackageBooking({
                                                     id="package-company"
                                                     value={data.company_id}
                                                     onValueChange={(value) => {
+                                                        // A trip with no package keeps its stays.
                                                         const stillOpen =
+                                                            data.rate_plan_id ===
+                                                                '' ||
                                                             packages.some(
                                                                 (option) =>
                                                                     String(
@@ -1064,7 +1182,7 @@ export default function PackageBooking({
                                 description={
                                     customDates
                                         ? 'Each stay has its own dates. Sold-out nights are struck through. A gap between stays is allowed; overlapping stays are not.'
-                                        : 'Each stay starts the day the one before it ends. Partner lodges of a package book at 0.00; a third-party hotel is an itinerary row only.'
+                                        : 'Each stay starts the day the one before it ends. Each stay can take its own rate plan: a partner lodge of a package is 0.00 while it is included in the package. A third-party hotel is an itinerary row only.'
                                 }
                             >
                                 <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1124,9 +1242,19 @@ export default function PackageBooking({
                                                     today={today}
                                                     lodges={lodges}
                                                     companyId={data.company_id}
-                                                    packageRoomTypes={packageRoomTypes(
-                                                        position,
-                                                    )}
+                                                    packageRoomTypes={
+                                                        packageLeg(leg)
+                                                            ?.roomTypes ?? []
+                                                    }
+                                                    packageName={
+                                                        packageOption &&
+                                                        String(
+                                                            packageLeg(leg)
+                                                                ?.propertyId,
+                                                        ) === leg.property_id
+                                                            ? packageOption.name
+                                                            : null
+                                                    }
                                                     error={
                                                         allErrors[
                                                             `legs.${position}`
@@ -1149,7 +1277,8 @@ export default function PackageBooking({
                                                     roomsNeeded={roomsNeeded}
                                                     availability={availability}
                                                     canRemove={
-                                                        leg.kind === 'stay' &&
+                                                        (leg.kind === 'stay' ||
+                                                            !packageOption) &&
                                                         data.legs.length > 1
                                                     }
                                                     onChange={(values) =>
@@ -1159,6 +1288,12 @@ export default function PackageBooking({
                                                         setStay(
                                                             position,
                                                             values,
+                                                        )
+                                                    }
+                                                    onPlan={(planId) =>
+                                                        setPlan(
+                                                            position,
+                                                            planId,
                                                         )
                                                     }
                                                     onDates={(
@@ -1180,6 +1315,66 @@ export default function PackageBooking({
                                     </Table>
                                 </div>
                             </FormSection>
+
+                            {(openDayTripLodges.length > 0 ||
+                                data.day_trips.length > 0) && (
+                                <FormSection
+                                    title="Day trips"
+                                    description="Day tours at a lodge where the guests do not stay. Each gets its own booking and folio at that lodge, on the trip's total."
+                                >
+                                    <div className="flex justify-end">
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            size="sm"
+                                            onClick={() =>
+                                                setAddingDayTrip(true)
+                                            }
+                                        >
+                                            <Plus data-icon="inline-start" />
+                                            Add day trip
+                                        </Button>
+                                    </div>
+                                    {data.day_trips.length > 0 && (
+                                        <ul className="flex flex-col divide-y rounded-lg border">
+                                            {data.day_trips.map(
+                                                (dayTrip, position) => (
+                                                    <DayTripRow
+                                                        key={position}
+                                                        value={dayTrip}
+                                                        currency={currency}
+                                                        error={
+                                                            Object.entries(
+                                                                allErrors,
+                                                            ).find(
+                                                                ([key]) =>
+                                                                    key ===
+                                                                        `day_trips.${position}` ||
+                                                                    key.startsWith(
+                                                                        `day_trips.${position}.`,
+                                                                    ),
+                                                            )?.[1]
+                                                        }
+                                                        onRemove={() =>
+                                                            form.setData(
+                                                                'day_trips',
+                                                                data.day_trips.filter(
+                                                                    (
+                                                                        _,
+                                                                        index,
+                                                                    ) =>
+                                                                        index !==
+                                                                        position,
+                                                                ),
+                                                            )
+                                                        }
+                                                    />
+                                                ),
+                                            )}
+                                        </ul>
+                                    )}
+                                </FormSection>
+                            )}
 
                             <FormSection title="Rooms">
                                 <p className="text-sm text-muted-foreground">
@@ -1544,26 +1739,36 @@ export default function PackageBooking({
                             <PackageSummaryRail
                                 packageName={packageOption?.name ?? null}
                                 fixedNights={packageOption?.fixedNights ?? null}
-                                stays={data.legs.map((leg, position) => ({
-                                    name: leg.property_id
-                                        ? leg.name
-                                        : leg.hotel_name || leg.name,
-                                    arrival: dates[position].arrival,
-                                    departure: dates[position].departure,
-                                    nights: nightsBetween(
-                                        dates[position].arrival,
-                                        dates[position].departure,
-                                    ),
-                                    kind: leg.kind,
-                                    amount: hasChangedPrice(leg)
-                                        ? (leg.override_total as string)
-                                        : (stayQuotes[String(position)]
-                                              ?.total ?? null),
-                                    quotedAmount: hasChangedPrice(leg)
-                                        ? (stayQuotes[String(position)]
-                                              ?.total ?? null)
-                                        : null,
-                                }))}
+                                stays={[
+                                    ...data.legs.map((leg, position) => ({
+                                        name: leg.property_id
+                                            ? leg.name
+                                            : leg.hotel_name || leg.name,
+                                        arrival: dates[position].arrival,
+                                        departure: dates[position].departure,
+                                        nights: nightsBetween(
+                                            dates[position].arrival,
+                                            dates[position].departure,
+                                        ),
+                                        kind: leg.kind,
+                                        amount: hasChangedPrice(leg)
+                                            ? (leg.override_total as string)
+                                            : (stayQuotes[String(position)]
+                                                  ?.total ?? null),
+                                        quotedAmount: hasChangedPrice(leg)
+                                            ? (stayQuotes[String(position)]
+                                                  ?.total ?? null)
+                                            : null,
+                                    })),
+                                    ...data.day_trips.map((dayTrip) => ({
+                                        name: dayTrip.tourName,
+                                        arrival: dayTrip.fields.tour_date,
+                                        departure: dayTrip.fields.tour_date,
+                                        nights: 0,
+                                        kind: 'tour' as const,
+                                        amount: dayTrip.total,
+                                    })),
+                                ]}
                                 quote={answer}
                                 loading={http.processing}
                                 currency={currency}

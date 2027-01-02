@@ -28,6 +28,7 @@ class PrintSettingsData extends Data
         public bool $taxBreakdown,
         public bool $showAmountInWords,
         public bool $showSignatureLines,
+        public bool $combinePriceParts,
         public ?string $bankDetails,
         public array $taxIds,
     ) {}
@@ -49,6 +50,7 @@ class PrintSettingsData extends Data
             taxBreakdown: $settings->tax_breakdown,
             showAmountInWords: $settings->show_amount_in_words,
             showSignatureLines: $settings->show_signature_lines,
+            combinePriceParts: $settings->combine_price_parts,
             bankDetails: $settings->bank_details,
             taxIds: array_values(array_map(intval(...), $settings->taxes->modelKeys())),
         );

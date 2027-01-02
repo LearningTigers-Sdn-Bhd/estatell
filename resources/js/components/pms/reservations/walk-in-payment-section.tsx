@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
-import { EnumSelect } from '@/components/pms/enum-select';
 import { MoneyText } from '@/components/pms/money-text';
 import { paymentTotal } from '@/components/pms/reservations/walk-in-payment';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
     Field,
@@ -246,7 +246,7 @@ export function WalkInPaymentSection({
                                 {options == null ? (
                                     <Skeleton className="h-9 w-full" />
                                 ) : (
-                                    <EnumSelect
+                                    <SearchableSelect
                                         id="walk-in-payment_method_id"
                                         options={methods.map((one) => ({
                                             value: String(one.id),
@@ -258,9 +258,8 @@ export function WalkInPaymentSection({
                                                 payment_method_id: value,
                                             })
                                         }
-                                        aria-invalid={
-                                            !!errors.payment_method_id
-                                        }
+                                        invalid={!!errors.payment_method_id}
+                                        clearable={false}
                                     />
                                 )}
                                 <FieldError>

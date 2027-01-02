@@ -2,6 +2,7 @@ import { useForm } from '@inertiajs/react';
 import { DateRangePicker } from '@/components/pms/date-range-picker';
 import { EnumSelect } from '@/components/pms/enum-select';
 import { MultiSelectWithAll } from '@/components/pms/multi-select-with-all';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import { Button } from '@/components/ui/button';
 import { DialogClose, DialogFooter } from '@/components/ui/dialog';
 import {
@@ -118,14 +119,14 @@ export function RoomBlockForm({
     const bedField = room?.sellsBeds && (
         <Field data-invalid={!!form.errors.bed_id}>
             <FieldLabel htmlFor="block-bed">Bed</FieldLabel>
-            <EnumSelect
+            <SearchableSelect
                 id="block-bed"
                 name="bed_id"
                 options={bedOptions}
-                allLabel="Whole room"
+                placeholder="Whole room"
                 value={form.data.bed_id}
                 onValueChange={(value) => form.setData('bed_id', value)}
-                aria-invalid={!!form.errors.bed_id}
+                invalid={!!form.errors.bed_id}
                 className="w-full"
             />
             <FieldError>{form.errors.bed_id}</FieldError>

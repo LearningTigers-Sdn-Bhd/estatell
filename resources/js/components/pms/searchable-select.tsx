@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import type { EnumOption } from '@/components/pms/enum-select';
 import {
     Combobox,
@@ -108,22 +108,49 @@ export function SearchableSelect({
     const label = listed.find((option) => option.value === value)?.label;
     // Base UI writes the picked label back into the input when the value object changes. Forms rebuild their options on
     // every render, so a new object for the same pick would wipe what the user is typing.
+    // `restores` asks for that write: a new object for the same pick.
+    const [restores, setRestores] = useState(0);
     const selected = useMemo<EnumOption | null>(
         () => (label === undefined ? null : { value, label }),
-        [value, label],
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+        [value, label, restores],
     );
+
+    const inputRef = useRef<HTMLInputElement>(null);
 
     return (
         <Combobox
             items={groups ?? listed}
             name={name}
             value={selected}
-            onValueChange={(next) => {
+            onInputValueChange={(_, details) => {
+                // Escape on a closed list would empty the field. Keep the pick and let Escape close the dialog around it.
+                if (details.reason === 'escape-key') {
+                    details.cancel();
+                }
+            }}
+            onValueChange={(next, details) => {
+                if (details.reason === 'escape-key') {
+                    details.cancel();
+                    details.allowPropagation();
+
+                    return;
+                }
+
                 const picked = (next as EnumOption | null)?.value ?? '';
 
-                if (picked !== '' || clearable) {
-                    onValueChange(picked);
+                // Picking the current value again is no change: it must not reset the fields that depend on it or save again.
+                if (picked === value || (picked === '' && !clearable)) {
+                    return;
                 }
+
+                onValueChange(picked);
+
+                // As in `EnumSelect`: the hidden input changes without a DOM event, so tell a surrounding Inertia <Form>.
+                const form = inputRef.current?.closest('form');
+                requestAnimationFrame(() =>
+                    form?.dispatchEvent(new Event('change', { bubbles: true })),
+                );
             }}
             onOpenChange={(open) => onOpenChange?.(open)}
             isItemEqualToValue={(item, picked) => item.value === picked.value}
@@ -133,6 +160,7 @@ export function SearchableSelect({
             autoHighlight
         >
             <ComboboxInput
+                ref={inputRef}
                 id={id}
                 placeholder={
                     placeholder ??
@@ -147,6 +175,12 @@ export function SearchableSelect({
                 onClick={(event) => {
                     if (event.currentTarget.value === label) {
                         event.currentTarget.select();
+                    }
+                }}
+                onBlur={(event) => {
+                    // The text was emptied without opening the list and the field keeps its pick: show the pick again.
+                    if (event.currentTarget.value !== (label ?? '')) {
+                        setRestores((count) => count + 1);
                     }
                 }}
                 onKeyDown={(event) => {

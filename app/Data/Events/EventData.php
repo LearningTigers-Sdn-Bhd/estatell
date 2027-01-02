@@ -10,7 +10,7 @@ use Spatie\LaravelData\Data;
 
 /**
  * The event page header, its summary and the Edit event form. The `can*` flags already combine the status and the
- * user's `events.manage`.
+ * user's `events.manage`. `tripReference` is the lead booking of the trip this event is a day trip of, linked when the user can open it.
  */
 class EventData extends Data
 {
@@ -29,12 +29,14 @@ class EventData extends Data
         public bool $canEdit,
         public bool $canConfirm,
         public bool $canCancel,
+        public ?string $tripReference = null,
+        public ?string $tripHref = null,
     ) {}
 
     /**
-     * Expects `payerGuest` and `payerCompany` to be loaded.
+     * Expects `payerGuest`, `payerCompany` and `trip` with its lead reservation and property to be loaded. `$canOpenTrip`: the user may open the trip lodge.
      */
-    public static function fromModel(Event $event, bool $canManage): self
+    public static function fromModel(Event $event, bool $canManage, bool $canOpenTrip = false): self
     {
         $live = in_array($event->status, [EventStatus::Tentative, EventStatus::Confirmed], true);
 
@@ -53,6 +55,8 @@ class EventData extends Data
             canEdit: $canManage && $live,
             canConfirm: $canManage && $event->status->canTransitionTo(EventStatus::Confirmed) && $event->status === EventStatus::Tentative,
             canCancel: $canManage && $event->status->canTransitionTo(EventStatus::Cancelled),
+            tripReference: $event->trip?->leadReservation->reference,
+            tripHref: $event->trip !== null && $canOpenTrip ? route('reservations.show', ['property' => $event->trip->property->code, 'reservation' => $event->trip->lead_reservation_id]) : null,
         );
     }
 }

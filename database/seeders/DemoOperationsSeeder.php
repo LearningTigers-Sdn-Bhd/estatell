@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use App\Actions\Boats\CreateBoatDeparture;
 use App\Actions\Catalogues\CreateChargeItem;
 use App\Actions\CityLedger\CreateCompany;
+use App\Actions\ExtraBeds\CreateExtraBed;
 use App\Actions\Facilities\BookFacility;
 use App\Actions\Facilities\CreateFacility;
 use App\Actions\Facilities\SaveFacilitySession;
@@ -36,6 +37,7 @@ use App\Enums\TransportChargeType;
 use App\Enums\TransportDirection;
 use App\Enums\TransportMode;
 use App\Enums\UnitStatus;
+use App\Features\ExtraBeds;
 use App\Features\Facilities;
 use App\Features\Transportation;
 use App\Models\BookingSource;
@@ -184,6 +186,8 @@ class DemoOperationsSeeder extends Seeder
 
             Feature::for($property)->activate(Transportation::class, $setup['boats'] ? [TransportMode::Boat->value, TransportMode::Road->value] : [TransportMode::Road->value]);
             Feature::for($property)->activate(Facilities::class);
+            Feature::for($property)->activate(ExtraBeds::class);
+            $this->extraBeds($property, $owner);
 
             $segments = $this->segments($property, $owner);
             $companies = $this->companies($property, $owner);
@@ -202,6 +206,18 @@ class DemoOperationsSeeder extends Seeder
             $made = collect($this->counts)->map(fn (int $count, string $what): string => "{$what} {$count}")->implode(', ');
             $refused = $this->refused === [] ? 'none' : collect($this->refused)->map(fn (int $count, string $reason): string => "{$reason} {$count}")->implode(', ');
             $this->command?->info("{$name}: {$made}. Refused: {$refused}.");
+        }
+    }
+
+    /**
+     * Two types of extra beds, three of each, without taxes. A name a charge item already uses is skipped.
+     */
+    private function extraBeds(Property $property, User $owner): void
+    {
+        foreach (['Extra bed' => '60.00', 'Extra mattress' => '35.00'] as $name => $amount) {
+            if (ChargeItem::query()->where('property_id', $property->id)->whereRaw('lower(name) = ?', [mb_strtolower($name)])->doesntExist()) {
+                app(CreateExtraBed::class)($property, $owner, ['name' => $name, 'quantity' => 3, 'default_amount' => $amount, 'active' => true, 'tax_ids' => []]);
+            }
         }
     }
 

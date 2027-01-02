@@ -1,12 +1,12 @@
 import { useForm } from '@inertiajs/react';
 import { DatePicker } from '@/components/pms/date-picker';
-import { EnumSelect } from '@/components/pms/enum-select';
 import { FormOverlay } from '@/components/pms/form-overlay';
 import { MoneyInput } from '@/components/pms/money-input';
 import { MoneyText } from '@/components/pms/money-text';
 import { GroupPreviewPanel } from '@/components/pms/reservations/group-preview-panel';
 import { MultiSelectWithAll } from '@/components/pms/multi-select-with-all';
 import { useUnitPreview } from '@/components/pms/reservations/use-unit-preview';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import {
     KEEP_OPTIONS,
     useFormOptions,
@@ -186,7 +186,7 @@ function AddAddOnForm({
                 <FieldLabel htmlFor="add-on-charge_item_id">
                     Charge item
                 </FieldLabel>
-                <EnumSelect
+                <SearchableSelect
                     id="add-on-charge_item_id"
                     options={chargeItems.map((one) => ({
                         value: String(one.id),
@@ -194,7 +194,7 @@ function AddAddOnForm({
                     }))}
                     value={data.charge_item_id}
                     placeholder="Choose a charge item"
-                    aria-invalid={!!errors.charge_item_id}
+                    invalid={!!errors.charge_item_id}
                     onValueChange={(value) => {
                         const next = chargeItems.find(
                             (one) => String(one.id) === value,
@@ -206,6 +206,7 @@ function AddAddOnForm({
                             unit_amount: next?.defaultAmount ?? '',
                         }));
                     }}
+                    clearable={false}
                 />
                 <FieldError>{errors.charge_item_id}</FieldError>
             </Field>

@@ -11,6 +11,7 @@ use App\Enums\FolioStatus;
 use App\Enums\SystemTransactionCode;
 use App\Enums\TransactionKind;
 use App\Enums\UnitStatus;
+use App\Models\BookedPricePart;
 use App\Models\Folio;
 use App\Models\FolioLine;
 use App\Models\Property;
@@ -24,8 +25,10 @@ use App\Services\Folio\NightChargeQuote;
 use App\Services\Folio\NightQuote;
 use App\Services\Folio\QuotedCharge;
 use App\Services\NightAudit\CurrentBusinessDate;
+use App\Services\Rates\Pricing\NightPricePart;
 use Brick\Math\BigDecimal;
 use Brick\Money\Money;
+use Closure;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
 
@@ -62,7 +65,7 @@ class NightPriceChangePreview
         }
 
         $ids = array_values(array_unique($nightIds));
-        $nights = $ids === [] ? new EloquentCollection : $unit->nights()->whereIn('id', $ids)->with('ratePlan.inclusions.chargeItem.transactionCode')->orderBy('date')->get();
+        $nights = $ids === [] ? new EloquentCollection : $unit->nights()->whereIn('id', $ids)->with(['ratePlan.inclusions.chargeItem.transactionCode', 'priceParts.chargeItem.transactionCode'])->orderBy('date')->get();
 
         if ($nights->isEmpty() || $nights->count() !== count($ids)) {
             return NightPricePlan::refused(NightPriceResult::REFUSAL_NIGHTS_INVALID);
@@ -77,6 +80,36 @@ class NightPriceChangePreview
         $newPrice = Money::of($price, $currency);
         $unit->loadMissing('discount', 'reservation');
         $changing = $nights->reject(fn (UnitNight $night): bool => $newPrice->isEqualTo($night->amount) && ! $this->hasDiscount($unit, $night))->values();
+
+        return $this->planNights($unit, $changing, function (UnitNight $night) use ($newPrice): UnitNight {
+            $repriced = clone $night;
+            $repriced->override_amount = (string) $newPrice->getAmount();
+
+            return $repriced;
+        });
+    }
+
+    /**
+     * The plan of the given nights at the same price with other price parts, for `UpdatePriceParts`.
+     *
+     * @param  array<int, list<NightPricePart>>  $parts  By unit night id.
+     */
+    public function planParts(ReservationUnit $unit, array $parts): NightPricePlan
+    {
+        $unit->loadMissing('discount', 'reservation');
+        $nights = $unit->nights()->whereIn('id', array_keys($parts))->with(['ratePlan.inclusions.chargeItem.transactionCode', 'priceParts.chargeItem.transactionCode'])->orderBy('date')->get();
+
+        return $this->planNights($unit, $nights, fn (UnitNight $night): UnitNight => (clone $night)->setRelation('priceParts', new EloquentCollection(array_map(fn (NightPricePart $part): BookedPricePart => $part->toBooked(), $parts[$night->id]))));
+    }
+
+    /**
+     * @param  EloquentCollection<int, UnitNight>  $changing
+     * @param  Closure(UnitNight): UnitNight  $change  The night as it will be, unsaved.
+     */
+    private function planNights(ReservationUnit $unit, Collection $changing, Closure $change): NightPricePlan
+    {
+        $property = $unit->property;
+        $currency = $property->settings->currency->getCurrencyCode();
 
         if ($changing->isEmpty()) {
             return NightPricePlan::planned([], null, Money::zero($currency));
@@ -118,8 +151,7 @@ class NightPriceChangePreview
         foreach ($changing as $night) {
             $isCharged = $charged->has('night:'.$night->id);
             $first = $night->date->toDateString() === substr((string) $firstDate, 0, 10);
-            $repriced = clone $night;
-            $repriced->override_amount = (string) $newPrice->getAmount();
+            $repriced = $change($night);
             $key = $isCharged ? 'night:'.$night->id.':fix:'.$this->nextFix($night) : null;
             $quote = $this->nightChargeQuote->quote($property, $taxes, $unit, $repriced, $first, $roomCode, $nationality, $key);
 

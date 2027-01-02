@@ -1,8 +1,8 @@
 import { useForm } from '@inertiajs/react';
-import { EnumSelect } from '@/components/pms/enum-select';
 import type { EnumOption } from '@/components/pms/enum-select';
 import { FormOverlay } from '@/components/pms/form-overlay';
 import { MultiCombobox } from '@/components/pms/multi-combobox';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import { useFreshOnOpen } from '@/components/pms/use-fresh-on-open';
 import { fareLabel } from '@/components/pms/settings/boat-departure-table';
 import { Badge } from '@/components/ui/badge';
@@ -363,7 +363,7 @@ function BoatDepartureForm({
                 </Field>
                 <Field data-invalid={!!errors.charge_item_id}>
                     <FieldLabel htmlFor="boat-departure-fare">Fare</FieldLabel>
-                    <EnumSelect
+                    <SearchableSelect
                         id="boat-departure-fare"
                         name="charge_item_id"
                         options={fareOptions}
@@ -375,7 +375,8 @@ function BoatDepartureForm({
                                 value === NO_FARE ? '' : value,
                             )
                         }
-                        aria-invalid={!!errors.charge_item_id}
+                        invalid={!!errors.charge_item_id}
+                        clearable={false}
                     />
                     <FieldDescription>
                         Applies to new boat trips only.
@@ -389,7 +390,7 @@ function BoatDepartureForm({
                         <FieldLabel htmlFor="boat-departure-default-boat">
                             Default boat
                         </FieldLabel>
-                        <EnumSelect
+                        <SearchableSelect
                             id="boat-departure-default-boat"
                             name="default_boat_id"
                             options={boatOptions}
@@ -401,7 +402,8 @@ function BoatDepartureForm({
                                     value === NO_DEFAULT_BOAT ? '' : value,
                                 )
                             }
-                            aria-invalid={!!errors.default_boat_id}
+                            invalid={!!errors.default_boat_id}
+                            clearable={false}
                         />
                         <FieldDescription>
                             Prefills each date on the Boats board.
@@ -418,7 +420,7 @@ function BoatDepartureForm({
                             No crew yet. Add one on the Crew tab.
                         </p>
                     ) : (
-                        <EnumSelect
+                        <SearchableSelect
                             id="boat-departure-in-charge"
                             name="in_charge_id"
                             options={inChargeOptions}
@@ -435,7 +437,8 @@ function BoatDepartureForm({
                                     ),
                                 }));
                             }}
-                            aria-invalid={!!errors.in_charge_id}
+                            invalid={!!errors.in_charge_id}
+                            clearable={false}
                         />
                     )}
                     <FieldError>{errors.in_charge_id}</FieldError>

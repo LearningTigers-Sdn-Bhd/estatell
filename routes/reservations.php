@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\PermissionEnum;
+use App\Http\Controllers\ExtraBeds\UnitExtraBedController;
 use App\Http\Controllers\Reservations\ArrivalImportController;
 use App\Http\Controllers\Reservations\BookingSummaryController;
 use App\Http\Controllers\Reservations\ConfirmationLetterController;
@@ -26,6 +27,7 @@ use App\Http\Controllers\Reservations\ReservationNightPriceController;
 use App\Http\Controllers\Reservations\ReservationOldFolioController;
 use App\Http\Controllers\Reservations\ReservationPaymentController;
 use App\Http\Controllers\Reservations\ReservationPaymentProofController;
+use App\Http\Controllers\Reservations\ReservationPricePartsController;
 use App\Http\Controllers\Reservations\ReservationRemarksController;
 use App\Http\Controllers\Reservations\ReservationRoutingController;
 use App\Http\Controllers\Reservations\ReservationTransportController;
@@ -182,6 +184,8 @@ Route::prefix('reservations')->name('reservations.')->scopeBindings()->group(fun
             Route::middleware('can:'.PermissionEnum::ReservationsChangePrice->value)->group(function () {
                 Route::post('night-price/preview', [ReservationNightPriceController::class, 'groupPreview'])->name('night-price.preview');
                 Route::post('night-price', [ReservationNightPriceController::class, 'groupStore'])->name('night-price');
+                Route::post('price-parts/preview', [ReservationPricePartsController::class, 'preview'])->name('price-parts.preview');
+                Route::post('price-parts', [ReservationPricePartsController::class, 'store'])->name('price-parts');
             });
 
             Route::post('tax-waivers', [ReservationUnitTaxWaiverController::class, 'storeGroup'])->middleware('can:'.PermissionEnum::FolioWaiveTax->value)->name('tax-waivers.store');
@@ -250,6 +254,8 @@ Route::prefix('reservations')->name('reservations.')->scopeBindings()->group(fun
         Route::post('package/cancel-linked', [PackageBookingController::class, 'cancelLinked'])->name('package.cancel-linked');
         Route::post('trip/stays', [PackageBookingController::class, 'addStay'])->name('trip.stays.store');
         Route::post('trip/payments/quote', [PackageBookingController::class, 'quoteTripPayment'])->middleware('can:'.PermissionEnum::PaymentRecord->value)->name('trip.payments.quote');
+        Route::post('trip/day-trips', [PackageBookingController::class, 'addDayTrip'])->name('trip.day-trips.store');
+        Route::post('trip/day-trips/{event}/cancel', [PackageBookingController::class, 'cancelDayTrip'])->whereNumber('event')->name('trip.day-trips.cancel');
         Route::post('trip/payments', [PackageBookingController::class, 'payTrip'])->middleware('can:'.PermissionEnum::PaymentRecord->value)->name('trip.payments.store');
         Route::post('trip/invoice', [TripInvoiceController::class, 'store'])->middleware('can:'.PermissionEnum::FolioClose->value)->name('trip.invoice.store');
         Route::post('trip/invoice/reopen', [TripInvoiceController::class, 'reopen'])->middleware('can:'.PermissionEnum::FolioReopen->value)->name('trip.invoice.reopen');
@@ -270,6 +276,11 @@ Route::prefix('reservations')->name('reservations.')->scopeBindings()->group(fun
                 Route::middleware('transportation')->group(function () {
                     Route::put('transport/{mode}/{direction}', [ReservationTransportController::class, 'set'])->name('transport.set');
                     Route::delete('transport/{mode}/{direction}', [ReservationTransportController::class, 'clear'])->name('transport.clear');
+                });
+                Route::middleware('extra-beds')->prefix('extra-beds')->name('extra-beds.')->group(function () {
+                    Route::post('/', [UnitExtraBedController::class, 'store'])->name('store');
+                    Route::put('{extraBed}', [UnitExtraBedController::class, 'update'])->name('update');
+                    Route::delete('{extraBed}', [UnitExtraBedController::class, 'destroy'])->name('destroy');
                 });
                 Route::post('add-ons', [ReservationUnitAddOnController::class, 'store'])->name('add-ons.store');
                 Route::delete('add-ons/{addOn}', [ReservationUnitAddOnController::class, 'destroy'])->name('add-ons.destroy');

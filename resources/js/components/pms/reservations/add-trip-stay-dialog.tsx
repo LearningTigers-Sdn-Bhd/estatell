@@ -1,9 +1,9 @@
 import { useForm } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 import { DateText } from '@/components/pms/date-text';
-import { EnumSelect } from '@/components/pms/enum-select';
 import { FormOverlay } from '@/components/pms/form-overlay';
 import { MoneyText } from '@/components/pms/money-text';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import {
     KEEP_OPTIONS,
     useFormOptions,
@@ -217,7 +217,7 @@ function AddTripStayForm({
         >
             <Field data-invalid={!!errors.property_id}>
                 <FieldLabel htmlFor="trip-stay-lodge">Lodge</FieldLabel>
-                <EnumSelect
+                <SearchableSelect
                     id="trip-stay-lodge"
                     options={lodges.map((item) => ({
                         value: String(item.id),
@@ -225,12 +225,13 @@ function AddTripStayForm({
                     }))}
                     value={data.property_id}
                     onValueChange={pickLodge}
+                    clearable={false}
                 />
                 <FieldError>{errors.property_id}</FieldError>
             </Field>
             <Field data-invalid={!!errors.rate_plan_id}>
                 <FieldLabel htmlFor="trip-stay-plan">Rate plan</FieldLabel>
-                <EnumSelect
+                <SearchableSelect
                     id="trip-stay-plan"
                     options={stayPlans(lodge).map((item) => ({
                         value: String(item.id),
@@ -238,6 +239,7 @@ function AddTripStayForm({
                     }))}
                     value={data.rate_plan_id}
                     onValueChange={pickPlan}
+                    clearable={false}
                 />
                 <FieldError>{errors.rate_plan_id}</FieldError>
             </Field>
@@ -281,7 +283,7 @@ function AddTripStayForm({
             </Field>
             <Field data-invalid={!!errors.room_type_id}>
                 <FieldLabel htmlFor="trip-stay-room-type">Room type</FieldLabel>
-                <EnumSelect
+                <SearchableSelect
                     id="trip-stay-room-type"
                     options={roomTypes.map((type) => ({
                         value: type.value,
@@ -292,6 +294,7 @@ function AddTripStayForm({
                         setPicked(true);
                         form.setData('room_type_id', value);
                     }}
+                    clearable={false}
                 />
                 <FieldDescription>
                     {rooms.length === 1

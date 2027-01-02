@@ -17,7 +17,8 @@ type OptionProp =
     | 'manualFolios'
     | 'manualTaxes'
     | 'taxWaiverOptions'
-    | 'addTripStayOptions';
+    | 'addTripStayOptions'
+    | 'addDayTripOptions';
 
 /**
  * Asks the server for an optional page prop each time an overlay opens, so a list changed elsewhere (a payment method
@@ -61,4 +62,5 @@ export const KEEP_OPTIONS = [
     'manualTaxes',
     'taxWaiverOptions',
     'addTripStayOptions',
+    'addDayTripOptions',
 ];

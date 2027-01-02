@@ -13,7 +13,7 @@ export type SummaryStay = {
     arrival: string;
     departure: string;
     nights: number;
-    kind: 'seller' | 'partner' | 'stay' | 'hotel';
+    kind: 'seller' | 'partner' | 'stay' | 'hotel' | 'tour';
     /** A paid stay's price from its own lodge's quote, or null until it is priced. */
     amount?: string | null;
     /** The lodge's price when staff changed a paid stay's price, shown struck through. */
@@ -104,7 +104,9 @@ export function PackageSummaryRail({
     const priced = quote !== null && quote.total !== null;
     const tier = quote ? tierLabel(quote) : null;
     const hasPackage = stays.some((stay) => stay.kind === 'seller');
-    const paidStays = stays.filter((stay) => stay.kind === 'stay');
+    const paidStays = stays.filter(
+        (stay) => stay.kind === 'stay' || stay.kind === 'tour',
+    );
     const packageTotal = hasPackage
         ? (overrideTotal ?? quote?.total ?? null)
         : '0';
@@ -149,7 +151,8 @@ export function PackageSummaryRail({
                                     <Badge variant="secondary">
                                         Package price
                                     </Badge>
-                                ) : stay.kind === 'stay' ? (
+                                ) : stay.kind === 'stay' ||
+                                  stay.kind === 'tour' ? (
                                     <span className="flex gap-2 tabular-nums">
                                         {stay.quotedAmount && (
                                             <span className="text-muted-foreground line-through">
@@ -182,10 +185,19 @@ export function PackageSummaryRail({
                                 )}
                             </span>
                             <span className="flex gap-1 text-muted-foreground tabular-nums">
-                                <DateText date={stay.arrival} /> →{' '}
-                                <DateText date={stay.departure} /> ·{' '}
-                                {stay.nights}{' '}
-                                {stay.nights === 1 ? 'night' : 'nights'}
+                                <DateText date={stay.arrival} />
+                                {stay.kind === 'tour' ? (
+                                    ' · day trip'
+                                ) : (
+                                    <>
+                                        {' '}
+                                        → <DateText
+                                            date={stay.departure}
+                                        /> ·{' '}
+                                        {stay.nights}{' '}
+                                        {stay.nights === 1 ? 'night' : 'nights'}
+                                    </>
+                                )}
                             </span>
                         </li>
                     ))}

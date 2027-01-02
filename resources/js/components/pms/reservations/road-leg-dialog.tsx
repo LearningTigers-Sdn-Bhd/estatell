@@ -3,6 +3,7 @@ import { formatDate } from '@/components/pms/date-text';
 import { EnumSelect } from '@/components/pms/enum-select';
 import type { EnumOption } from '@/components/pms/enum-select';
 import { FormOverlay } from '@/components/pms/form-overlay';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import { transferPrice } from '@/components/pms/transfer-price';
 import { useFreshOnOpen } from '@/components/pms/use-fresh-on-open';
 import {
@@ -148,7 +149,7 @@ function RoadLegForm({
                 <>
                     <Field data-invalid={!!form.errors.transport_route_id}>
                         <FieldLabel htmlFor="road-leg-route">Route</FieldLabel>
-                        <EnumSelect
+                        <SearchableSelect
                             id="road-leg-route"
                             name="transport_route_id"
                             placeholder="Pick a route"
@@ -161,7 +162,8 @@ function RoadLegForm({
                             onValueChange={(value) =>
                                 form.setData('transport_route_id', value)
                             }
-                            aria-invalid={!!form.errors.transport_route_id}
+                            invalid={!!form.errors.transport_route_id}
+                            clearable={false}
                         />
                         {routes.length === 0 && (
                             <FieldDescription>

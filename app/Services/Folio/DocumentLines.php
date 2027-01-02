@@ -23,6 +23,7 @@ class DocumentLines
         $rows = $this->withoutPaymentsAndReversals($rows);
         $rounding = $this->sum(array_values(array_filter($rows, fn (DocumentRow $row): bool => $row->rounding)));
         $rows = array_values(array_filter($rows, fn (DocumentRow $row): bool => ! $row->rounding));
+        $rows = $options->combineParts ? $this->withCombinedParts($rows) : $rows;
         $rows = $options->taxColumns ? $this->lineTaxes->apply($rows) : $rows;
         $taxRows = array_values(array_filter($rows, fn (DocumentRow $row): bool => $row->kind === TransactionKind::Tax));
         $chargeRows = array_values(array_filter($rows, fn (DocumentRow $row): bool => $row->kind !== TransactionKind::Tax));
@@ -54,6 +55,55 @@ class DocumentLines
             amountColumns: $options->amountColumns ? $this->amountColumns($chargeRows, $options->taxColumns ? $taxRows : []) : null,
             rounding: $rounding->isZero() ? null : (string) $rounding->toScale(2),
         );
+    }
+
+    /**
+     * The parts of one price that have the same taxes as one row, so a customer sees one line for each way the price is
+     * taxed. The hotel's own part keeps its description, and other parts list their names. Their taxes and discounts
+     * follow the row that stays.
+     *
+     * @param  list<DocumentRow>  $rows
+     * @return list<DocumentRow>
+     */
+    private function withCombinedParts(array $rows): array
+    {
+        $taxes = [];
+
+        foreach ($rows as $row) {
+            if ($row->kind === TransactionKind::Tax && $row->source?->parentKey !== null) {
+                $taxes[$row->source->parentKey][] = $row->source->codeId.':'.$row->source->taxId;
+            }
+        }
+
+        $priceKeys = array_flip(array_filter(array_map(fn (DocumentRow $row): ?string => $row->source?->isPricePart() ? $row->source->priceKey() : null, $rows)));
+        $kept = $movedTo = $result = [];
+
+        foreach ($rows as $row) {
+            $source = $row->source;
+
+            if ($source === null || $source->parentKey !== null || $row->kind !== TransactionKind::Charge || ! isset($priceKeys[$source->priceKey()])) {
+                $result[] = $row;
+
+                continue;
+            }
+
+            $own = $taxes[$source->key] ?? [];
+            sort($own);
+            $group = implode('|', [$source->priceKey(), $row->quantity, ...$own]);
+
+            if (! isset($kept[$group])) {
+                $kept[$group] = count($result);
+                $result[] = $row;
+
+                continue;
+            }
+
+            $first = $result[$kept[$group]];
+            $result[$kept[$group]] = $first->withPart($row);
+            $movedTo[$source->key] = (string) $first->source?->key;
+        }
+
+        return array_map(fn (DocumentRow $row): DocumentRow => isset($movedTo[$row->source?->parentKey]) ? $row->withParent($movedTo[$row->source->parentKey]) : $row, array_values($result));
     }
 
     /**

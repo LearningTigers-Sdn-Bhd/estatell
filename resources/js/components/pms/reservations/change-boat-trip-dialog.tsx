@@ -1,7 +1,7 @@
 import { router, useForm } from '@inertiajs/react';
 import { useState } from 'react';
-import { EnumSelect } from '@/components/pms/enum-select';
 import { FormOverlay } from '@/components/pms/form-overlay';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import {
     useFormOptions,
     KEEP_OPTIONS,
@@ -219,7 +219,7 @@ function ChangeBoatTripForm({
                     <FieldLabel htmlFor={`change-boat-${direction}-route`}>
                         Route
                     </FieldLabel>
-                    <EnumSelect
+                    <SearchableSelect
                         id={`change-boat-${direction}-route`}
                         name="transport_route_id"
                         placeholder="Pick a route"
@@ -230,7 +230,8 @@ function ChangeBoatTripForm({
                         }))}
                         value={routeId}
                         onValueChange={setRouteId}
-                        aria-invalid={!!form.errors.transport_route_id}
+                        invalid={!!form.errors.transport_route_id}
+                        clearable={false}
                     />
                     <FieldError>{form.errors.transport_route_id}</FieldError>
                 </Field>

@@ -49,7 +49,9 @@ use App\Services\Catalogues\PolicyCharge;
 use App\Services\Catalogues\PolicyChargeCalculator;
 use App\Services\Catalogues\TaxCalculator;
 use App\Services\CityLedger\CreditCheck;
+use App\Services\ExtraBeds\ExtraBedParty;
 use App\Services\Facilities\ReservationFacilityBookings;
+use App\Services\Folio\PolicyFeeQuotes;
 use App\Services\FrontDesk\ArrivedEarlier;
 use App\Services\FrontDesk\AuditPendingNotice;
 use App\Services\FrontDesk\CheckInCollection;
@@ -85,6 +87,7 @@ use Illuminate\Support\Facades\DB;
 class UnitActionPreview
 {
     public function __construct(
+        private ExtraBedParty $extraBedParty,
         private CurrentBusinessDate $currentBusinessDate,
         private PolicyChargeCalculator $policyChargeCalculator,
         private RateQuoteService $rateQuoteService,
@@ -101,7 +104,7 @@ class UnitActionPreview
         private CountryOptions $countryOptions,
         private FreeUnits $freeUnits,
         private DayUseAvailability $dayUseAvailability,
-        private TaxCalculator $taxCalculator,
+        private PolicyFeeQuotes $policyFeeQuotes,
         private EarlyCheckOutRule $earlyCheckOutRule,
         private UndoCheckInRule $undoCheckInRule,
         private UndoCheckOutRule $undoCheckOutRule,
@@ -559,7 +562,7 @@ class UnitActionPreview
 
         $newDeparture = $this->earlyCheckOutRule->newDeparture($property, $businessDate, $leftYesterday);
         $charge = $this->policyChargeCalculator->calculate($policy, $unit, $newDeparture);
-        $tax = $this->taxCalculator->calculate($property, $code, $charge->amount, '1', $this->unitNationality->for($unit));
+        $tax = $this->policyFeeQuotes->for($unit, $code, $charge->amount);
 
         if (! $tax->isCalculated()) {
             return UnitCheckOutPreviewData::refused($this->refusals->message((string) $tax->refusalReason));
@@ -684,7 +687,8 @@ class UnitActionPreview
             return CancelAllPreviewData::refused($this->refusals->message(UnitStayResult::REFUSAL_POLICY_NOT_FOUND));
         }
 
-        $units = $reservation->units()->with(['roomType', 'guests.guest', 'dayUse', 'reservation.booker'])->withCount(['addOns as unposted_add_ons_count' => fn ($query) => $query->whereNull('folio_line_id')])->orderBy('id')->get();
+        $units = $reservation->units()->with(['roomType', 'guests.guest', 'dayUse', 'reservation.booker', 'ratePlan.parent', 'ratePlan.inclusions'])->withCount(['addOns as unposted_add_ons_count' => fn ($query) => $query->whereNull('folio_line_id')])->orderBy('id')->get()
+            ->each(fn (ReservationUnit $unit) => $unit->setRelation('property', $property));
         $stayLabel = app(StayLabel::class);
         $rows = [];
 
@@ -716,7 +720,7 @@ class UnitActionPreview
             }
 
             $charge = $this->policyChargeCalculator->calculate($policy, $unit);
-            $tax = $charge->isFree() ? null : $this->taxCalculator->calculate($property, $code, $charge->amount, '1', $this->unitNationality->for($unit));
+            $tax = $charge->isFree() ? null : $this->policyFeeQuotes->for($unit, $code, $charge->amount);
 
             if ($tax !== null && ! $tax->isCalculated()) {
                 $row['note'] = $tax->refusalReason === TaxCalculator::REFUSAL_NATIONALITY_REQUIRED
@@ -837,7 +841,7 @@ class UnitActionPreview
     {
         $property = $unit->property()->firstOrFail();
         $code = $property->transactionCodes()->where('system_key', SystemTransactionCode::CancellationRevenue->value)->where('active', true)->first();
-        $tax = $code === null || $charge->isFree() ? null : $this->taxCalculator->calculate($property, $code, $charge->amount, '1', $this->unitNationality->for($unit));
+        $tax = $code === null || $charge->isFree() ? null : $this->policyFeeQuotes->for($unit, $code, $charge->amount);
         $fee = $tax !== null && $tax->isCalculated() ? BigDecimal::of((string) $tax->grossAmount->getAmount()) : BigDecimal::of((string) $charge->amount->getAmount());
 
         return [
@@ -858,13 +862,14 @@ class UnitActionPreview
         }
 
         $nights = $unit->nights()->orderBy('date')->get();
+        $party = $this->extraBedParty->priced($unit);
         $quote = $this->rateQuoteService->quote(new RateQuoteRequest(
             $unit->ratePlan()->firstOrFail(),
             $unit->roomType()->firstOrFail(),
             $unit->arrival_date->toImmutable()->startOfDay(),
             $unit->departure_date->toImmutable()->startOfDay(),
-            $unit->adults,
-            $this->childAges($unit),
+            $party['adults'],
+            $party['childAges'],
             1,
             reservationId: $unit->reservation_id,
         ));
@@ -993,14 +998,16 @@ class UnitActionPreview
             $total = $total->plus(Money::of($firstNight->amount, $currency)->multipliedBy($earlier));
         }
 
+        $party = $added === [] ? null : $this->extraBedParty->priced($unit);
+
         foreach ($added as $run) {
             $quote = $this->rateQuoteService->quote(new RateQuoteRequest(
                 $ratePlan,
                 $roomType,
                 $run[0],
                 $run[array_key_last($run)]->addDay(),
-                $unit->adults,
-                $this->childAges($unit),
+                $party['adults'],
+                $party['childAges'],
                 1,
                 reservationId: $unit->reservation_id,
             ));
@@ -1047,14 +1054,6 @@ class UnitActionPreview
     private function currency(ReservationUnit $unit): string
     {
         return $unit->property()->firstOrFail()->settings->currency->getCurrencyCode();
-    }
-
-    /**
-     * @return list<int>
-     */
-    private function childAges(ReservationUnit $unit): array
-    {
-        return array_values($unit->childAges()->pluck('age')->map(fn (mixed $age): int => (int) $age)->all());
     }
 
     /**

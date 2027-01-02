@@ -9,6 +9,7 @@ import { EnumSelect } from '@/components/pms/enum-select';
 import { FormOverlay } from '@/components/pms/form-overlay';
 import { ImageCropArea } from '@/components/pms/image-crop-area';
 import { LogoTile } from '@/components/pms/logo-tile';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import { useFreshOnOpen } from '@/components/pms/use-fresh-on-open';
 import { useLogoCropStep } from '@/components/pms/use-logo-crop-step';
 import { useRetainedValue } from '@/components/pms/use-retained-value';
@@ -353,7 +354,7 @@ function BookingSourceForm({
                                             />
                                         </p>
                                     ) : (
-                                        <EnumSelect
+                                        <SearchableSelect
                                             id="booking-source-channel"
                                             name="ota_channel_id"
                                             placeholder="e.g. Booking.com"
@@ -372,9 +373,10 @@ function BookingSourceForm({
                                                         form.data.name,
                                                 )
                                             }
-                                            aria-invalid={
+                                            invalid={
                                                 !!form.errors.ota_channel_id
                                             }
+                                            clearable={false}
                                         />
                                     )}
                                     <FieldError>

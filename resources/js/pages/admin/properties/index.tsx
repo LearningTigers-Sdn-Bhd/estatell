@@ -17,6 +17,7 @@ import { FilterBar } from '@/components/pms/filter-bar';
 import { PageHeader } from '@/components/pms/page-header';
 import { CreatePropertySheet } from '@/components/pms/properties/create-property-sheet';
 import type { SetupMethod } from '@/components/pms/properties/create-property-sheet';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import { StatusBadge } from '@/components/pms/status-badge';
 import { TabLinks, withTabCrumb } from '@/components/pms/tab-links';
 import type { TabLink } from '@/components/pms/tab-links';
@@ -404,11 +405,11 @@ export default function PropertiesIndex({
                             aria-label="Type"
                             className="w-48"
                         />
-                        <EnumSelect
+                        <SearchableSelect
                             options={partners}
                             value={filters.partner}
                             onValueChange={(partner) => visit({ partner })}
-                            allLabel="All partners"
+                            placeholder="All partners"
                             aria-label="Partner"
                             className="w-48"
                         />

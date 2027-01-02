@@ -1,7 +1,7 @@
 import { router, useHttp } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
-import { EnumSelect } from '@/components/pms/enum-select';
 import type { EnumOption } from '@/components/pms/enum-select';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -193,14 +193,15 @@ export function GenerateRoomsSheet({
                                 <FieldLabel htmlFor="generate-room_type_id">
                                     Room type
                                 </FieldLabel>
-                                <EnumSelect
+                                <SearchableSelect
                                     id="generate-room_type_id"
                                     options={roomTypes}
                                     value={data.room_type_id}
                                     onValueChange={(value) =>
                                         set('room_type_id', value)
                                     }
-                                    aria-invalid={!!errors.room_type_id}
+                                    invalid={!!errors.room_type_id}
+                                    clearable={false}
                                 />
                                 <FieldError>{errors.room_type_id}</FieldError>
                             </Field>
@@ -266,10 +267,10 @@ export function GenerateRoomsSheet({
                                     <FieldLabel htmlFor="generate-room_group_id">
                                         Room group
                                     </FieldLabel>
-                                    <EnumSelect
+                                    <SearchableSelect
                                         id="generate-room_group_id"
                                         options={roomGroups}
-                                        allLabel="No group"
+                                        placeholder="No group"
                                         value={data.room_group_id}
                                         onValueChange={(value) =>
                                             set('room_group_id', value)

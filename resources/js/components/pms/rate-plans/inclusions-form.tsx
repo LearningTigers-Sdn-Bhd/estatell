@@ -2,6 +2,7 @@ import { useForm } from '@inertiajs/react';
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
 import { EmptyState } from '@/components/pms/empty-state';
 import { EnumSelect } from '@/components/pms/enum-select';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import { UnsavedChangesDialog } from '@/components/pms/unsaved-changes-dialog';
 import { Button } from '@/components/ui/button';
 import { FieldError } from '@/components/ui/field';
@@ -223,7 +224,7 @@ export function InclusionsForm({
                             {rows.map((row, index) => (
                                 <TableRow key={row.id ?? `new-${index}`}>
                                     <TableCell className="align-top">
-                                        <EnumSelect
+                                        <SearchableSelect
                                             aria-label="Charge item"
                                             className="w-48"
                                             options={chargeItemOptions}
@@ -231,9 +232,10 @@ export function InclusionsForm({
                                             onValueChange={(value) =>
                                                 pickChargeItem(index, value)
                                             }
-                                            aria-invalid={
+                                            invalid={
                                                 !!error(index, 'charge_item_id')
                                             }
+                                            clearable={false}
                                         />
                                         <FieldError>
                                             {error(index, 'charge_item_id')}

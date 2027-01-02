@@ -40,6 +40,9 @@ class RateQuote
 
     public const REFUSAL_PACKAGE_BELOW_INCLUSIONS = 'package_below_inclusions';
 
+    /** A package's price parts and its inclusions add up to more than its price. */
+    public const REFUSAL_PACKAGE_BELOW_PARTS = 'package_below_parts';
+
     public const REFUSAL_RATE_BELOW_INCLUSIONS = 'rate_below_inclusions';
 
     public const REFUSAL_RATE_MISSING = 'rate_missing';
