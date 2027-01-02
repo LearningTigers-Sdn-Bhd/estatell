@@ -2,7 +2,6 @@ import { useForm } from '@inertiajs/react';
 import { BedDouble, Route } from 'lucide-react';
 import { useState } from 'react';
 import { ChoiceCards } from '@/components/pms/choice-cards';
-import { FormError } from '@/components/pms/form-error';
 import { FormOverlay } from '@/components/pms/form-overlay';
 import { MoneyInput } from '@/components/pms/money-input';
 import { MoneyText } from '@/components/pms/money-text';
@@ -13,6 +12,7 @@ import {
     useFormOptions,
 } from '@/components/pms/use-form-options';
 import { useFreshOnOpen } from '@/components/pms/use-fresh-on-open';
+import { PaymentQuoteError } from '@/components/pms/payment-quote-error';
 import { isQuoted, usePaymentQuote } from '@/components/pms/use-payment-quote';
 import { useRetainedValue } from '@/components/pms/use-retained-value';
 import {
@@ -71,7 +71,7 @@ function RefundForm({
     });
     const { data, errors } = form;
     const isOnline = row.methodType === 'online';
-    const { quote, isCurrent } =
+    const { quote, isCurrent, failed, retry } =
         usePaymentQuote<App.Data.Packages.TripRefundQuoteData>(
             wholeTrip
                 ? folioRoutes(owner).tripRefundQuote(
@@ -231,8 +231,12 @@ function RefundForm({
                     <FieldError>{errors.notes}</FieldError>
                 </Field>
             )}
-            {wholeTrip && quote?.error && (
-                <FormError errors={{ form: quote.error }} />
+            {wholeTrip && (
+                <PaymentQuoteError
+                    error={quote?.error}
+                    failed={failed}
+                    onRetry={retry}
+                />
             )}
             {wholeTrip && isQuoted(quote) && (
                 <dl className="flex flex-col gap-1 rounded-lg bg-muted px-3 py-2 text-sm">

@@ -7,13 +7,13 @@ import { EnumSelect } from '@/components/pms/enum-select';
 import { FormOverlay } from '@/components/pms/form-overlay';
 import { MoneyInput } from '@/components/pms/money-input';
 import { MoneyText } from '@/components/pms/money-text';
-import { FormError } from '@/components/pms/form-error';
 import { SearchableSelect } from '@/components/pms/searchable-select';
 import {
     KEEP_OPTIONS,
     useFormOptions,
 } from '@/components/pms/use-form-options';
 import { useFreshOnOpen } from '@/components/pms/use-fresh-on-open';
+import { PaymentQuoteError } from '@/components/pms/payment-quote-error';
 import { isQuoted, usePaymentQuote } from '@/components/pms/use-payment-quote';
 import { PaymentQuoteSummary } from '@/components/pms/payment-quote-summary';
 import { ReceivedOnField } from '@/components/pms/received-on-field';
@@ -188,7 +188,7 @@ function RecordPaymentForm({
     const quoteUrl = wholeTrip
         ? tripQuote.url({ reservation: owner.id })
         : folioRoutes(owner).paymentQuote().url;
-    const { quote, isCurrent } = usePaymentQuote<
+    const { quote, isCurrent, failed, retry } = usePaymentQuote<
         | App.Data.Payments.PaymentQuoteData
         | App.Data.Packages.TripPaymentQuoteData
     >(quoteUrl, data.payment_method_id, data.amount);
@@ -410,7 +410,11 @@ function RecordPaymentForm({
                     tied to a booking goes on the company.
                 </p>
             )}
-            {quote?.error && <FormError errors={{ form: quote.error }} />}
+            <PaymentQuoteError
+                error={quote?.error}
+                failed={failed}
+                onRetry={retry}
+            />
             {ready && (
                 <PaymentQuoteSummary
                     quote={quote}
