@@ -1,6 +1,5 @@
 import { useForm } from '@inertiajs/react';
 import { useState } from 'react';
-import { FormError } from '@/components/pms/form-error';
 import { FormOverlay } from '@/components/pms/form-overlay';
 import { MoneyInput } from '@/components/pms/money-input';
 import { MoneyText } from '@/components/pms/money-text';
@@ -13,6 +12,7 @@ import {
     useFormOptions,
 } from '@/components/pms/use-form-options';
 import { useFreshOnOpen } from '@/components/pms/use-fresh-on-open';
+import { PaymentQuoteError } from '@/components/pms/payment-quote-error';
 import { isQuoted, usePaymentQuote } from '@/components/pms/use-payment-quote';
 import {
     Field,
@@ -58,7 +58,7 @@ function PayTripForm({
     const method = methods.find((one) => String(one.id) === methodId);
     const businessDate = paymentOptions?.businessDate ?? null;
     const receivedOn = data.received_on || (businessDate ?? '');
-    const { quote, isCurrent } =
+    const { quote, isCurrent, failed, retry } =
         usePaymentQuote<App.Data.Packages.TripPaymentQuoteData>(
             tripQuote.url({ reservation: reservationId }),
             methodId,
@@ -174,7 +174,11 @@ function PayTripForm({
                 />
                 <FieldError>{errors.notes}</FieldError>
             </Field>
-            {quote?.error && <FormError errors={{ form: quote.error }} />}
+            <PaymentQuoteError
+                error={quote?.error}
+                failed={failed}
+                onRetry={retry}
+            />
             {ready && (
                 <PaymentQuoteSummary
                     quote={quote}

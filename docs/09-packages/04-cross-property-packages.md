@@ -161,7 +161,7 @@ The guest's documents print the net of the whole trip (total less paid). It equa
 - Each share's key is derived from the form's key (UUID v5). A repeat records nothing twice and returns the first payments, even when the balances changed in between. A form first sent for the whole trip and then for this stay (or the other way round) also records once (`TripPostingKeys`), and the toast says what was recorded first.
 - A **Fixed** surcharge is charged once for the whole payment: on the lead's share, or on the largest share when the lead takes none. A **Percent** surcharge follows each share.
 
-**Preview:** before the user confirms, the form lists each booking with what it owes and its share, then the surcharge, its tax and the total to collect. Money above everything owed is named with the lodge that keeps it as credit. `TripPaymentPlanner` works out the shares, the methods and who charges a Fixed surcharge for both the preview (`TripPaymentQuote`) and `PayTrip`, so the two agree. A refusal shows as the preview's message, and the form cannot be sent. It also cannot be sent while a new amount or method waits for its preview.
+**Preview:** before the user confirms, the form lists each booking with what it owes and its share, then the surcharge, its tax and the total to collect. Money above everything owed is named with the lodge that keeps it as credit. `TripPaymentPlanner` works out the shares, the methods and who charges a Fixed surcharge for both the preview (`TripPaymentQuote`) and `PayTrip`, so the two agree. A refusal shows as the preview's message, and the form cannot be sent. It also cannot be sent while a new amount or method waits for its preview. When the server gives no answer, the form says so and offers **Try again** (`PaymentQuoteError`, on the refund form too).
 
 **Received on** is kept on every share. A day after this lodge's business date is refused. A lodge whose night audit is behind has not reached that day yet, so its share takes its own business date.
 
@@ -177,6 +177,8 @@ Refusals, nothing written: not in a trip, no live booking and nothing owed (`tri
 | ------------------------------------------------------------------- | ---------------------------------- | ---------------- |
 | `POST /p/{property}/reservations/{reservation}/trip/payments`       | `reservations.trip.payments.store` | `payment.record` |
 | `POST /p/{property}/reservations/{reservation}/trip/payments/quote` | `reservations.trip.payments.quote` | `payment.record` |
+
+The money routes of a trip (payments, [invoice](#trip-invoice) and [settle](#agent-trips)) need `reservations.view` and the permission listed, not `reservations.manage`, so the Finance role can use them.
 
 ## Refund or void a trip payment
 
