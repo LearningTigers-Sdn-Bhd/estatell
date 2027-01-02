@@ -8,13 +8,19 @@ type Refusable = { total: string | null; error: string | null };
  * trip payment in place of a folio payment) never shows for this one. While a new answer is on its way the last one
  * stays, so the form does not jump, but `isCurrent` is false and the form must not be sent. The quote is null without a
  * url, a method, an amount or an answer. A null method means there is none to choose, such as a refund to the original
- * method.
+ * method. `failed` is true when the server gave no answer (no connection, an expired login, an error), and `retry` asks
+ * again.
  */
 export function usePaymentQuote<Quote extends Refusable>(
     url: string | null,
     methodId: string | null,
     amount: string,
-): { quote: Quote | null; isCurrent: boolean } {
+): {
+    quote: Quote | null;
+    isCurrent: boolean;
+    failed: boolean;
+    retry: () => void;
+} {
     const http = useHttp<{ payment_method_id: string; amount: string }, Quote>({
         payment_method_id: '',
         amount: '',
@@ -25,8 +31,12 @@ export function usePaymentQuote<Quote extends Refusable>(
         amount: string;
         quote: Quote;
     } | null>(null);
+    const [failed, setFailed] = useState(false);
+    const [attempt, setAttempt] = useState(0);
 
     useEffect(() => {
+        setFailed(false);
+
         if (url === null || methodId === '' || amount === '') {
             setAnswer(null);
 
@@ -44,16 +54,21 @@ export function usePaymentQuote<Quote extends Refusable>(
                     (quote) =>
                         current && setAnswer({ url, methodId, amount, quote }),
                 )
-                .catch(() => current && setAnswer(null));
+                .catch(() => {
+                    if (current) {
+                        setAnswer(null);
+                        setFailed(true);
+                    }
+                });
         }, 300);
 
         return () => {
             current = false;
             window.clearTimeout(timer);
         };
-        // The quote depends only on where it goes, the method and the amount.
+        // The quote depends only on where it goes, the method, the amount and a retry.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [url, methodId, amount]);
+    }, [url, methodId, amount, attempt]);
 
     return {
         quote: answer?.url === url ? answer.quote : null,
@@ -61,6 +76,8 @@ export function usePaymentQuote<Quote extends Refusable>(
             answer?.url === url &&
             answer.methodId === methodId &&
             answer.amount === amount,
+        failed,
+        retry: () => setAttempt((count) => count + 1),
     };
 }
 
