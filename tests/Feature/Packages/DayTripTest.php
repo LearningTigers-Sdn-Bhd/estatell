@@ -44,6 +44,7 @@ use App\Models\UnitNight;
 use App\Services\Events\EventBookingSummary;
 use App\Services\Packages\ReservationPackageTags;
 use App\Services\Packages\TripInvoice;
+use App\Services\Packages\TripInvoiceShares;
 use App\Services\Packages\TripInvoicing;
 use App\Services\Packages\TripSummary;
 use App\Services\Payments\PaymentReceipt;
@@ -321,6 +322,16 @@ test('an agent gets the day trip on the one AR invoice, and its revenue and tax 
         ->and(TripMoneyData::fromSummary(app(TripSummary::class)->for($setup['sepilok'], $setup['reservation']->fresh())))->toMatchObject(['amountToPay' => '0.00', 'credits' => []])
         ->and($folio->fresh()->status)->toBe(FolioStatus::Closed)
         ->and(Event::query()->sole()->status)->toBe(EventStatus::Completed);
+});
+
+test('an agent payment of a trip with a day trip gives each lodge what it billed', function () {
+    [$setup] = chargedDayTrip(agent: true);
+    app(SettleTripToCityLedger::class)($setup['manager'], $setup['sepilok'], $setup['reservation']->fresh());
+
+    expect(app(TripInvoiceShares::class)->forAllocation(ArInvoice::query()->sole(), '848.00'))->toBe([
+        $setup['sepilok']->id => '200.00',
+        $setup['kinabatangan']->id => '648.00',
+    ]);
 });
 
 test('the trip is not billed while its tour is not charged yet', function () {
