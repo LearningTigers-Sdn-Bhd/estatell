@@ -2,6 +2,7 @@ import { useForm, useHttp } from '@inertiajs/react';
 import { ArrowDown, ArrowRight, ArrowUp, TriangleAlert } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { EnumSelect } from '@/components/pms/enum-select';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import { UnsavedChangesDialog } from '@/components/pms/unsaved-changes-dialog';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -122,7 +123,7 @@ export function DerivationForm({
             <FieldGroup>
                 <Field data-invalid={!!errors.parent_rate_plan_id}>
                     <FieldLabel htmlFor="derivation-parent">Follows</FieldLabel>
-                    <EnumSelect
+                    <SearchableSelect
                         id="derivation-parent"
                         className="sm:max-w-72"
                         options={derivation.parents.map((parent) => ({
@@ -133,6 +134,7 @@ export function DerivationForm({
                         onValueChange={(value) =>
                             form.setData('parent_rate_plan_id', value)
                         }
+                        clearable={false}
                     />
                     <FieldError>{errors.parent_rate_plan_id}</FieldError>
                 </Field>

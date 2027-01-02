@@ -7,11 +7,16 @@ use App\Enums\PackageDropOutPricing;
 use App\Enums\UnitStatus;
 use App\Models\PackageExternalLeg;
 use App\Models\PackageStay;
+use App\Models\RatePlanPart;
 use App\Models\ReservationUnit;
 use App\Models\UnitNight;
+use App\Services\Rates\Pricing\NightPricePart;
+use App\Services\Rates\Pricing\PackagePriceParts;
+use App\Services\Rates\Pricing\StayPricePart;
 use Brick\Money\AllocationMode;
 use Brick\Money\Money;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
 
 /**
@@ -27,7 +32,7 @@ class PackagePartyPrice
 {
     public const string REFUSAL_NIGHTS_CHARGED = 'package_nights_charged';
 
-    public function __construct(private PackagePriceQuote $priceQuote) {}
+    public function __construct(private PackagePriceQuote $priceQuote, private PackagePriceParts $packagePriceParts, private BookedPriceSplit $bookedPriceSplit) {}
 
     /**
      * The new amount of each package night by night id (empty when the price stays), a refusal, or null when the unit
@@ -36,7 +41,7 @@ class PackagePartyPrice
      * @param  Collection<int, UnitNight>  $nights  The unit's nights.
      * @param  Collection<string, mixed>  $charged  The keys `night:{id}` of the charged nights.
      * @param  list<int>  $childAges
-     * @return array{amounts: array<int, string>, refusal: string|null, detail?: string|null}|null
+     * @return array{amounts: array<int, string>, parts?: array<int, list<NightPricePart>>, refusal: string|null, detail?: string|null}|null `parts` by night id, only for a booking that has price parts.
      */
     public function plan(ReservationUnit $unit, Collection $nights, Collection $charged, int $adults, array $childAges): ?array
     {
@@ -87,8 +92,71 @@ class PackagePartyPrice
 
         return [
             'amounts' => $open->values()->mapWithKeys(fn (UnitNight $night, int $index): array => [$night->id => (string) $shares[$index]->getAmount()])->all(),
+            'parts' => $this->parts($unit, $nights, $open, $shares, $before['parts'], $after['parts'], $adults + count($childAges)),
             'refusal' => null,
         ];
+    }
+
+    /**
+     * The parts the Pricing tab gives the unit now (null when it has none), or the refusal.
+     *
+     * @param  Collection<int, ReservationUnit>  $units  The reservation's units on the same plan, with `childAges`.
+     * @return array{parts: array{of: string, parts: array<int, string>}|null, refusal: string|null, detail: string|null}
+     */
+    public function sheetParts(ReservationUnit $unit, Collection $units): array
+    {
+        $units = $units->values();
+        $quote = $this->priceQuote->lines($unit->ratePlan, $this->packageStart($unit), $this->lines($units, null, 0, []));
+
+        return ['parts' => $quote['parts'][$units->search(fn (ReservationUnit $each): bool => $each->id === $unit->id)] ?? null, 'refusal' => $quote['refusal'], 'detail' => $quote['detail']];
+    }
+
+    /**
+     * The price parts of the open nights at their new prices: each part changes by what the new party changes it by, so
+     * the split follows the new pax tier. A booking made without parts stays without.
+     *
+     * @param  Collection<int, UnitNight>  $nights
+     * @param  Collection<int, UnitNight>  $open
+     * @param  list<Money>  $prices
+     * @param  list<array{of: string, parts: array<int, string>}|null>  $before
+     * @param  list<array{of: string, parts: array<int, string>}|null>  $after
+     * @return array<int, list<NightPricePart>>
+     */
+    private function parts(ReservationUnit $unit, Collection $nights, Collection $open, array $prices, array $before, array $after, int $guests): array
+    {
+        EloquentCollection::make($open->all())->load('priceParts');
+
+        if ($prices === [] || $open->every(fn (UnitNight $night): bool => $night->priceParts->isEmpty())) {
+            return [];
+        }
+
+        $currency = $prices[0]->getCurrency();
+        $inclusions = $unit->ratePlan->loadMissing('inclusions')->inclusions;
+        $firstNightId = $nights->sortBy('date')->first()?->id;
+        $firstNights = array_values($open->map(fn (UnitNight $night): bool => $night->id === $firstNightId)->all());
+        $left = $this->packagePriceParts->afterInclusions(array_values($open->map(fn (UnitNight $night): Money => Money::of($night->amount, $currency))->all()), $inclusions, $unit->adults + $unit->children, $firstNights);
+        $sum = fn (array $lines, ?int $partId): Money => array_reduce($lines, fn (Money $total, ?array $line): Money => $total->plus($line['parts'][$partId] ?? 0), Money::zero($currency));
+        $parts = [];
+
+        foreach ($open->values() as $index => $night) {
+            foreach ($this->bookedPriceSplit->of($left[$index], $night->priceParts)['parts'] as ['part' => $booked, 'amount' => $amount]) {
+                $key = $booked->rate_plan_part_id ?? 'removed-'.$booked->position;
+                $parts[$key] ??= ['booked' => $booked, 'amount' => $sum($after, $booked->rate_plan_part_id)->minus($sum($before, $booked->rate_plan_part_id))];
+                $parts[$key]['amount'] = $parts[$key]['amount']->plus($amount);
+            }
+        }
+
+        $stayParts = array_values(array_map(fn (array $part): StayPricePart => new StayPricePart(
+            (new RatePlanPart)->forceFill(['id' => $part['booked']->rate_plan_part_id, ...$part['booked']->only(['name', 'charge_item_id', 'position'])]),
+            Money::max($part['amount'], Money::zero($currency)),
+        ), $parts));
+        $of = Money::max(
+            Money::sum(...$this->packagePriceParts->afterInclusions($prices, $inclusions, $guests, $firstNights)),
+            Money::sum(Money::zero($currency), ...array_map(fn (StayPricePart $part): Money => $part->amount, $stayParts)),
+        );
+        $split = $this->packagePriceParts->split($prices, $stayParts, $of, $inclusions, $guests, $firstNights);
+
+        return $open->values()->mapWithKeys(fn (UnitNight $night, int $index): array => [$night->id => $split[$index]])->all();
     }
 
     /**

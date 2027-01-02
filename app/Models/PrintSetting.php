@@ -33,12 +33,13 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
  * @property bool $tax_breakdown
  * @property bool $show_amount_in_words
  * @property bool $show_signature_lines
+ * @property bool $combine_price_parts The parts of a package price with the same taxes print on one line, on the booking summary too.
  * @property string|null $bank_details
  */
 #[Fillable([
     'font', 'font_size', 'table_style', 'show_logo', 'show_address', 'show_contact', 'show_registration_number', 'show_tin', 'footer_text',
     'show_unit_on_lines', 'nightly_breakdown', 'tax_breakdown', 'show_amount_in_words',
-    'show_signature_lines', 'bank_details',
+    'show_signature_lines', 'combine_price_parts', 'bank_details',
 ])]
 class PrintSetting extends Model
 {
@@ -64,6 +65,7 @@ class PrintSetting extends Model
             'tax_breakdown' => 'boolean',
             'show_amount_in_words' => 'boolean',
             'show_signature_lines' => 'boolean',
+            'combine_price_parts' => 'boolean',
         ];
     }
 

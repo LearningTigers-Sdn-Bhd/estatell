@@ -10,12 +10,15 @@ use Spatie\LaravelData\Data;
 
 /**
  * The trip's money on the Trip card: the sums of every stay's booking summary at its lodge. Decimal strings; `balanceDue`
- * is signed. `amountToPay` pays every stay in full: it is above the balance when a stay is in credit. `invoiceNumber` is set while the trip invoice is issued; `openFolios` counts the trip's
+ * is the signed net (total less paid). `amountToPay` is what the bookings still owe, never below 0, which pays every one in full, and `credits` is the money on a booking that owes nothing: total less paid plus the credits is `amountToPay`. `invoiceNumber` is set while the trip invoice is issued; `openFolios` counts the trip's
  * folios still open, which must be 0 to issue it. `billsAgent` is true while the lead has an open folio paid by a company,
  * so the trip is settled to the City ledger instead; `arInvoiceId` is the agent's AR invoice once it is (not Void). See docs/09-packages/04-cross-property-packages.md#pay-the-trip.
  */
 class TripMoneyData extends Data
 {
+    /**
+     * @param  list<TripCreditData>  $credits
+     */
     public function __construct(
         public string $total,
         public string $paid,
@@ -27,6 +30,7 @@ class TripMoneyData extends Data
         public bool $billsAgent = false,
         public ?int $arInvoiceId = null,
         public ?string $arInvoiceNumber = null,
+        public array $credits = [],
     ) {}
 
     public static function fromSummary(TripSummaryDocument $trip, ?Trip $invoicing = null, int $openFolios = 0, bool $billsAgent = false, ?ArInvoice $arInvoice = null): self
@@ -42,6 +46,7 @@ class TripMoneyData extends Data
             billsAgent: $billsAgent,
             arInvoiceId: $arInvoice?->id,
             arInvoiceNumber: $arInvoice?->number,
+            credits: array_map(TripCreditData::fromPart(...), $trip->credits()),
         );
     }
 }

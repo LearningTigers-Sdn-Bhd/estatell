@@ -26,12 +26,12 @@ use App\Models\RoomType;
 use App\Models\Trip;
 use App\Models\User;
 use App\Services\Packages\AddTripStayOptions;
+use App\Services\Packages\TripCompanyRates;
 use App\Services\Packages\TripGuests;
 use App\Services\Packages\TripLodges;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 
 class AddTripStay
 {
@@ -39,6 +39,8 @@ class AddTripStay
         private CreateBooking $createBooking,
         private TripLodges $tripLodges,
         private TripGuests $tripGuests,
+        private StartTrip $startTrip,
+        private TripCompanyRates $tripCompanyRates,
     ) {}
 
     /**
@@ -47,7 +49,7 @@ class AddTripStay
      * children) on one room type, its guests (`BringGuestToProperty`) and its remarks. It is linked as a paid stay (`stay`). A
      * reservation in no trip becomes the lead of a new trip, with this lodge as the trip lodge. A stay at the trip lodge
      * gets the lead's company, billing, sales person and segment; a stay at another lodge books Master folio pays on its
-     * first active Direct source. Refused once the trip invoice is issued (`trip_invoice_issued`).
+     * first active Direct source, and the lead's company only opens its agent plans there (`TripCompanyRates`). Refused once the trip invoice is issued (`trip_invoice_issued`).
      *
      * Refuses, writing nothing: a reservation with no live room (`reservation_not_live`); a lodge outside the group or
      * one where the actor has no `reservations.manage` (`partner_access_denied`); a plan that is archived, complimentary,
@@ -123,10 +125,10 @@ class AddTripStay
             return PackageBookingResult::refused(PackageBookingResult::REFUSAL_ROOM_TOO_SMALL);
         }
 
-        $units = $this->units($lodge, $plan, $rooms, $data);
+        $units = $this->units($lodge, $plan, $rooms, $data, $this->tripCompanyRates->companyIdAt($tripLodge, $lodge, $lead->company_id));
 
         try {
-            return DB::transaction(function () use ($actor, $reservation, $own, $trip, $lead, $tripLodge, $isTripLodge, $lodge, $plan, $source, $units, $links): PackageBookingResult {
+            return DB::transaction(function () use ($actor, $reservation, $own, $lead, $tripLodge, $isTripLodge, $lodge, $plan, $source, $units, $links): PackageBookingResult {
                 $result = ($this->createBooking)($actor, $lodge, new NewBookingData(
                     bookingSource: $source,
                     units: $units,
@@ -146,15 +148,7 @@ class AddTripStay
                 }
 
                 $stay = $result->reservation;
-                $groupId = $own->package_group_id ?? (string) Str::uuid();
-
-                if ($own === null) {
-                    Trip::query()->create(['id' => $groupId, 'property_id' => $reservation->property_id, 'lead_reservation_id' => $reservation->id]);
-                    $this->link($groupId, $reservation, $reservation, 1);
-                } elseif ($trip === null) {
-                    Trip::query()->create(['id' => $groupId, 'property_id' => $own->selling_property_id, 'lead_reservation_id' => $own->selling_reservation_id]);
-                }
-
+                $groupId = ($this->startTrip)($reservation)->id;
                 $anchor = $own === null ? $reservation : Reservation::query()->findOrFail($own->selling_reservation_id);
                 $lastOrder = max((int) $links->max('leg_order'), (int) PackageExternalLeg::query()->where('selling_reservation_id', $anchor->id)->max('leg_order'), 1);
                 $this->link($groupId, $stay, $anchor, $lastOrder + 1);
@@ -202,7 +196,7 @@ class AddTripStay
      * @param  Collection<int, ReservationUnit>  $rooms
      * @return list<NewUnitData>
      */
-    private function units(Property $lodge, RatePlan $plan, Collection $rooms, AddTripStayData $data): array
+    private function units(Property $lodge, RatePlan $plan, Collection $rooms, AddTripStayData $data, ?int $rateCompanyId): array
     {
         $roomType = RoomType::query()->where('property_id', $lodge->id)->find($data->roomTypeId);
         $units = [];
@@ -217,6 +211,7 @@ class AddTripStay
                         departureDate: $data->departureDate,
                         adults: $line->adults,
                         childAges: $line->childAges,
+                        rateCompanyId: $rateCompanyId,
                     );
                 }
             }

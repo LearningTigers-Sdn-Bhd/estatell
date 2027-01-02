@@ -32,6 +32,7 @@ import {
 } from '@/components/pms/pos/pos-settings-tabs';
 import { categorySwatchClass } from '@/components/pms/pos/pos-types';
 import { unlessRefused } from '@/components/pms/pos/pos-unless-refused';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import { StatusBadge } from '@/components/pms/status-badge';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -1283,7 +1284,7 @@ function PosMenuImportDialog({
                     <FieldLabel htmlFor="menu-import-code">
                         Default revenue account for new categories
                     </FieldLabel>
-                    <EnumSelect
+                    <SearchableSelect
                         id="menu-import-code"
                         name="transaction_code_id"
                         options={codes}
@@ -1291,6 +1292,7 @@ function PosMenuImportDialog({
                         onValueChange={(value) =>
                             form.setData('transaction_code_id', value)
                         }
+                        clearable={false}
                     />
                     <FieldError>{form.errors.transaction_code_id}</FieldError>
                 </Field>

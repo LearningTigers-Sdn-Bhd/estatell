@@ -37,7 +37,7 @@ class UnitStayAmountsQuote
     public function for(Property $property, ReservationUnit $unit): UnitStayAmounts
     {
         $isDayUse = $unit->stay_type === StayType::DayUse;
-        $unit->loadMissing(['discount', 'taxWaivers', ...($isDayUse ? ['dayUse', 'ratePlan.inclusions.chargeItem.transactionCode'] : ['nights.ratePlan.inclusions.chargeItem.transactionCode'])]);
+        $unit->loadMissing(['discount', 'taxWaivers', ...($isDayUse ? ['dayUse', 'ratePlan.inclusions.chargeItem.transactionCode'] : ['nights.ratePlan.inclusions.chargeItem.transactionCode', 'nights.priceParts.chargeItem.transactionCode'])]);
         $code = TransactionCode::query()
             ->where('property_id', $property->id)
             ->where('system_key', $isDayUse ? SystemTransactionCode::DayUseRevenue->value : SystemTransactionCode::RoomRevenue->value)

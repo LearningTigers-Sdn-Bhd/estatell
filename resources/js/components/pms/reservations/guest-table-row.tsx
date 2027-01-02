@@ -12,7 +12,6 @@ import {
     X,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { EnumSelect } from '@/components/pms/enum-select';
 import type { EnumOption } from '@/components/pms/enum-select';
 import {
     GuestIdentityFields,
@@ -24,6 +23,7 @@ import { GuestDetailsFields } from '@/components/pms/guests/guest-details-fields
 import type { GuestDetails } from '@/components/pms/guests/guest-details-fields';
 import { guestRenamed } from '@/components/pms/guests/guest-edit-note';
 import { GuestSaveNote } from '@/components/pms/guests/guest-save-note';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import { StatusBadge } from '@/components/pms/status-badge';
 import {
     emptyGuest,
@@ -883,7 +883,7 @@ export function DraftGuestRow({
                                 >
                                     Stays in
                                 </FieldLabel>
-                                <EnumSelect
+                                <SearchableSelect
                                     id={`draft-${draft.key}-stays_in`}
                                     placeholder="Select a unit"
                                     options={units.map((unit) => ({
@@ -900,9 +900,8 @@ export function DraftGuestRow({
                                     onValueChange={(value) =>
                                         onChange({ stays_in: value })
                                     }
-                                    aria-invalid={
-                                        !!(errors.stays_in || errors.form)
-                                    }
+                                    invalid={!!(errors.stays_in || errors.form)}
+                                    clearable={false}
                                 />
                                 <FieldError>
                                     {errors.stays_in ?? errors.form}

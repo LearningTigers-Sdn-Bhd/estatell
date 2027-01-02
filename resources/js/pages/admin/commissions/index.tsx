@@ -9,6 +9,7 @@ import {
     CommissionTabs,
     commissionTabs,
 } from '@/components/pms/commissions/commission-tabs';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import { withTabCrumb } from '@/components/pms/tab-links';
 import { TotalCard } from '@/components/pms/commissions/total-card';
 import { DataTable } from '@/components/pms/data-table';
@@ -165,13 +166,13 @@ export default function CommissionsIndex({
                                 <DateText date={filters.from} /> –{' '}
                                 <DateText date={filters.to} />
                             </span>
-                            <EnumSelect
+                            <SearchableSelect
                                 options={properties}
                                 value={query.property}
                                 onValueChange={(property) =>
                                     visit({ property })
                                 }
-                                allLabel="All properties"
+                                placeholder="All properties"
                                 aria-label="Property"
                                 className="w-52"
                             />

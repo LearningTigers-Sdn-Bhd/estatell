@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { EnumSelect } from '@/components/pms/enum-select';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import { freeUnits } from '@/routes/reservations';
 
 type WholeRoom = App.Data.Reservations.WholeRoomData;
@@ -108,7 +108,7 @@ export function WholeDormPicker({
     }
 
     return (
-        <EnumSelect
+        <SearchableSelect
             id={id}
             aria-label="Whole dorm"
             options={options}
@@ -121,7 +121,7 @@ export function WholeDormPicker({
                 )
             }
             disabled={!ready}
-            aria-invalid={invalid}
+            invalid={invalid}
         />
     );
 }

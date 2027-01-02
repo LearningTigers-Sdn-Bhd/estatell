@@ -13,6 +13,7 @@ import type { EnumOption } from '@/components/pms/enum-select';
 import { FormOverlay } from '@/components/pms/form-overlay';
 import { MoneyInput } from '@/components/pms/money-input';
 import { MoneyText } from '@/components/pms/money-text';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -195,7 +196,7 @@ export function PosCategoryForm({
                         </AlertDescription>
                     </Alert>
                 ) : (
-                    <EnumSelect
+                    <SearchableSelect
                         id="cat-code"
                         name="transaction_code_id"
                         options={codes}
@@ -204,7 +205,8 @@ export function PosCategoryForm({
                             form.setData('transaction_code_id', value)
                         }
                         placeholder="Pick a revenue account"
-                        aria-invalid={!!form.errors.transaction_code_id}
+                        invalid={!!form.errors.transaction_code_id}
+                        clearable={false}
                     />
                 )}
                 <FieldError>{form.errors.transaction_code_id}</FieldError>
@@ -571,7 +573,7 @@ export function PosItemForm({
                             <FieldLabel htmlFor="item-category">
                                 Category
                             </FieldLabel>
-                            <EnumSelect
+                            <SearchableSelect
                                 id="item-category"
                                 name="pos_category_id"
                                 options={categories}
@@ -579,7 +581,8 @@ export function PosItemForm({
                                 onValueChange={(value) =>
                                     form.setData('pos_category_id', value)
                                 }
-                                aria-invalid={!!form.errors.pos_category_id}
+                                invalid={!!form.errors.pos_category_id}
+                                clearable={false}
                             />
                             <FieldError>
                                 {form.errors.pos_category_id}
@@ -1149,11 +1152,10 @@ export function PosItemForm({
                                         account code from the item&apos;s
                                         category.
                                     </FieldDescription>
-                                    <EnumSelect
+                                    <SearchableSelect
                                         id="item-code"
                                         name="transaction_code_id"
                                         options={codes}
-                                        allLabel="Use the category's account code"
                                         value={form.data.transaction_code_id}
                                         onValueChange={(value) =>
                                             form.setData(
@@ -1637,12 +1639,13 @@ function OutletOverrideForm({
                 {variantOptions.length > 1 && (
                     <Field>
                         <FieldLabel htmlFor="override-variant">Size</FieldLabel>
-                        <EnumSelect
+                        <SearchableSelect
                             id="override-variant"
                             name="variant_id"
                             options={variantOptions}
                             value={variantId}
                             onValueChange={onVariantChange}
+                            clearable={false}
                         />
                     </Field>
                 )}

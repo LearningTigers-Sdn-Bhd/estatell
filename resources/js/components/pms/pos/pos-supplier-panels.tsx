@@ -10,9 +10,9 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { EmptyState } from '@/components/pms/empty-state';
-import { EnumSelect } from '@/components/pms/enum-select';
 import type { EnumOption } from '@/components/pms/enum-select';
 import { FormOverlay } from '@/components/pms/form-overlay';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import { StatusBadge } from '@/components/pms/status-badge';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -297,7 +297,7 @@ function CreatePurchaseOrderDialog({
                 <div className="grid gap-3 sm:grid-cols-2">
                     <Field data-invalid={!!form.errors.pos_supplier_id}>
                         <FieldLabel htmlFor="po-supplier">Supplier</FieldLabel>
-                        <EnumSelect
+                        <SearchableSelect
                             id="po-supplier"
                             name="pos_supplier_id"
                             options={activeSuppliers}
@@ -306,6 +306,7 @@ function CreatePurchaseOrderDialog({
                             onValueChange={(value) =>
                                 form.setData('pos_supplier_id', value)
                             }
+                            clearable={false}
                         />
                         <FieldError>{form.errors.pos_supplier_id}</FieldError>
                     </Field>
@@ -361,7 +362,7 @@ function CreatePurchaseOrderDialog({
                                 <FieldLabel htmlFor={`po-ing-${index}`}>
                                     Ingredient
                                 </FieldLabel>
-                                <EnumSelect
+                                <SearchableSelect
                                     id={`po-ing-${index}`}
                                     name={`lines[${index}][ingredient_id]`}
                                     options={ingredientOptions}
@@ -372,6 +373,7 @@ function CreatePurchaseOrderDialog({
                                             ingredient_id: value,
                                         })
                                     }
+                                    clearable={false}
                                 />
                             </Field>
                             <Field>

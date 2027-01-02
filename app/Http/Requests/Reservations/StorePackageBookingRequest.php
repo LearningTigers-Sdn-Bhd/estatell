@@ -87,6 +87,8 @@ class StorePackageBookingRequest extends FormRequest
             'collected_taxes_payer' => ['nullable', Rule::enum(CollectedTaxesPayer::class)],
             'sales_person_id' => ['nullable', 'integer'],
             'market_segment_id' => ['nullable', 'integer'],
+            'day_trips' => ['nullable', 'array', 'max:10'],
+            ...AddDayTripRequest::fieldRules('day_trips.*.'),
             ...$this->remarkRules(),
         ];
     }
@@ -103,6 +105,7 @@ class StorePackageBookingRequest extends FormRequest
             'legs.*.departure_date.after' => __('The departure must be after the arrival.'),
             'override_reason.required_with' => __('Say why the package price changed.'),
             'legs.*.override_reason.required_with' => __('Say why the price changed.'),
+            ...AddDayTripRequest::fieldMessages('day_trips.*.'),
         ];
     }
 
@@ -229,6 +232,7 @@ class StorePackageBookingRequest extends FormRequest
             collectedTaxesPayer: CollectedTaxesPayer::tryFrom((string) $this->validated('collected_taxes_payer')),
             salesPersonId: $this->filled('sales_person_id') ? $this->integer('sales_person_id') : null,
             marketSegmentId: $this->filled('market_segment_id') ? $this->integer('market_segment_id') : null,
+            dayTrips: array_map(AddDayTripRequest::dayTrip(...), array_values($this->validated('day_trips') ?? [])),
         );
     }
 

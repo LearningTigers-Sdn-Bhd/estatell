@@ -3,7 +3,9 @@
 namespace App\Http\Controllers\Reservations;
 
 use App\Actions\FrontDesk\UnitStayResult;
+use App\Actions\Packages\AddDayTrip;
 use App\Actions\Packages\AddTripStay;
+use App\Actions\Packages\CancelDayTrip;
 use App\Actions\Packages\CancelLinkedPackageStay;
 use App\Actions\Packages\CreatePackageBooking;
 use App\Actions\Packages\PayTrip;
@@ -18,6 +20,7 @@ use App\Enums\PricingBasis;
 use App\Enums\RemarkKind;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Payments\QuotePaymentRequest;
+use App\Http\Requests\Reservations\AddDayTripRequest;
 use App\Http\Requests\Reservations\AddTripStayRequest;
 use App\Http\Requests\Reservations\CancelLinkedPackageStayRequest;
 use App\Http\Requests\Reservations\PayTripRequest;
@@ -32,6 +35,8 @@ use App\Services\CityLedger\CompanyOptions;
 use App\Services\Folio\CollectedTaxPayer;
 use App\Services\Guests\CountryOptions;
 use App\Services\NightAudit\CurrentBusinessDate;
+use App\Services\Packages\DayTripOptions;
+use App\Services\Packages\DayTripRefusals;
 use App\Services\Packages\PackageActivityOptions;
 use App\Services\Packages\PackageBedSharing;
 use App\Services\Packages\PackageBookingOptions;
@@ -71,6 +76,7 @@ class PackageBookingController extends Controller
             'back' => app(BookingFormBack::class)->fromQuery($property, $request->query()),
             'packages' => $packageOptions,
             'lodges' => app(TripLodges::class)->options($request->user(), $property),
+            'dayTripLodges' => app(DayTripOptions::class)->lodgesForNewTrip($request->user(), $property),
             'activities' => array_merge(...$packageLodges->map(fn (Property $lodge): array => app(PackageActivityOptions::class)->forProperty($lodge))->all()),
             'sources' => $sources->forBooking($property, false, canUseCompany: $companies !== []),
             'companies' => $companies,
@@ -149,6 +155,40 @@ class PackageBookingController extends Controller
     }
 
     /**
+     * Add day trip, from the Trip card. A refusal comes back on the Sheet's field.
+     */
+    public function addDayTrip(AddDayTripRequest $request, Property $property, Reservation $reservation, AddDayTrip $addDayTrip, DayTripRefusals $refusals): RedirectResponse
+    {
+        $result = $addDayTrip($request->user(), $property, $reservation, $request->toData());
+
+        if ($result->isRefused()) {
+            return back()->withErrors($refusals->errors($result));
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Day trip added to the trip: :reference.', ['reference' => $result->event?->number])]);
+
+        return back();
+    }
+
+    /**
+     * The Trip card's Cancel on a day trip.
+     */
+    public function cancelDayTrip(Request $request, Property $property, Reservation $reservation, int $event, CancelDayTrip $cancelDayTrip): RedirectResponse
+    {
+        $refusal = $cancelDayTrip($request->user(), $property, $reservation, $event);
+
+        Inertia::flash('toast', $refusal === null
+            ? ['type' => 'success', 'message' => __('Day trip cancelled.')]
+            : ['type' => 'error', 'message' => match ($refusal) {
+                CancelDayTrip::REFUSAL_ACCESS_DENIED => __('You cannot cancel at that lodge. Ask its owner for access to its non-room reservations.'),
+                CancelDayTrip::REFUSAL_NOTHING_TO_CANCEL => __('That day trip is already completed or cancelled.'),
+                default => __('That day trip is not part of this trip.'),
+            }]);
+
+        return back();
+    }
+
+    /**
      * Quote one payment for the whole trip: the share of each stay, the surcharge, its tax and the total to collect. It
      * writes nothing. A refused quote still answers 200 with its message. A method of another property is a 404.
      */
@@ -178,7 +218,7 @@ class PackageBookingController extends Controller
             return back();
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => trans_choice('Trip paid at :count lodge stay.|Trip paid across :count stays.', count($result->payments), ['count' => count($result->payments)]).($receipt === null ? '' : ' '.__('Receipt :receipt.', ['receipt' => $receipt]))]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => trans_choice('Trip paid on :count booking.|Trip paid across :count bookings.', count($result->payments), ['count' => count($result->payments)]).($receipt === null ? '' : ' '.__('Receipt :receipt.', ['receipt' => $receipt]))]);
 
         return back();
     }
@@ -191,8 +231,8 @@ class PackageBookingController extends Controller
             return back()->withErrors($refusals->errors($result))->withInput();
         }
 
-        $others = count($result->partners) + count($result->stays) + ($result->seller !== null && $result->seller->isNot($result->lead) ? 1 : 0);
-        Inertia::flash('toast', ['type' => 'success', 'message' => trans_choice('Trip booked: :reference and :count linked stay.|Trip booked: :reference and :count linked stays.', $others, ['reference' => $result->lead->reference, 'count' => $others])]);
+        $others = count($result->partners) + count($result->stays) + count($request->validated('day_trips') ?? []) + ($result->seller !== null && $result->seller->isNot($result->lead) ? 1 : 0);
+        Inertia::flash('toast', ['type' => 'success', 'message' => trans_choice('Trip booked: :reference and :count linked booking.|Trip booked: :reference and :count linked bookings.', $others, ['reference' => $result->lead->reference, 'count' => $others])]);
 
         return to_route('reservations.show', ['property' => $property, 'reservation' => $result->lead]);
     }

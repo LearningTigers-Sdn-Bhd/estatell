@@ -1,7 +1,7 @@
 import { Link, router } from '@inertiajs/react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { DateRangePicker } from '@/components/pms/date-range-picker';
-import { EnumSelect } from '@/components/pms/enum-select';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { calendar } from '@/routes/rates';
@@ -147,9 +147,9 @@ export function RateCalendarToolbar({
                     </ToggleGroupItem>
                 ))}
             </ToggleGroup>
-            <EnumSelect
+            <SearchableSelect
                 aria-label="Room type"
-                allLabel="All room types"
+                placeholder="All room types"
                 className="w-56"
                 options={roomTypeOptions}
                 value={filters.roomTypeId}
@@ -157,9 +157,9 @@ export function RateCalendarToolbar({
                     onFiltersChange({ ...filters, roomTypeId })
                 }
             />
-            <EnumSelect
+            <SearchableSelect
                 aria-label="Rate plan"
-                allLabel="All rate plans"
+                placeholder="All rate plans"
                 className="w-72"
                 options={planOptions}
                 value={filters.ratePlanId}

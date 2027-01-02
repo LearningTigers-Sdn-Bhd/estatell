@@ -19,6 +19,7 @@ import { useMemo, useState } from 'react';
 import { EnumSelect } from '@/components/pms/enum-select';
 import type { EnumOption } from '@/components/pms/enum-select';
 import { FormOverlay } from '@/components/pms/form-overlay';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import {
@@ -353,12 +354,13 @@ export function PosRecipeRow({
                             {availableOptions.length > 0 && (
                                 <>
                                     <div className="min-w-48 flex-1 sm:max-w-xs">
-                                        <EnumSelect
+                                        <SearchableSelect
                                             name={`recipe_add_${variant.id}`}
                                             options={availableOptions}
                                             value={pickedId}
                                             placeholder="Add ingredient to recipe"
                                             onValueChange={setPickedId}
+                                            clearable={false}
                                         />
                                     </div>
                                     <Button
@@ -583,7 +585,7 @@ export function PosReceiveForm({
                     <FieldLabel htmlFor="receive-ingredient">
                         Ingredient
                     </FieldLabel>
-                    <EnumSelect
+                    <SearchableSelect
                         id="receive-ingredient"
                         name="ingredient_id"
                         options={ingredients}
@@ -592,6 +594,7 @@ export function PosReceiveForm({
                         onValueChange={(value) =>
                             form.setData('ingredient_id', value)
                         }
+                        clearable={false}
                     />
                     <FieldError>{form.errors.ingredient_id}</FieldError>
                 </Field>
@@ -734,7 +737,7 @@ export function PosWasteForm({
                     <FieldLabel htmlFor="waste-ingredient">
                         Ingredient
                     </FieldLabel>
-                    <EnumSelect
+                    <SearchableSelect
                         id="waste-ingredient"
                         name="ingredient_id"
                         options={ingredients}
@@ -743,6 +746,7 @@ export function PosWasteForm({
                         onValueChange={(value) =>
                             form.setData('ingredient_id', value)
                         }
+                        clearable={false}
                     />
                     <FieldError>{form.errors.ingredient_id}</FieldError>
                 </Field>
@@ -890,7 +894,7 @@ export function PosTransferForm({
                             <FieldLabel htmlFor="transfer-ingredient">
                                 Ingredient
                             </FieldLabel>
-                            <EnumSelect
+                            <SearchableSelect
                                 id="transfer-ingredient"
                                 name="ingredient_id"
                                 options={ingredients}
@@ -899,6 +903,7 @@ export function PosTransferForm({
                                 onValueChange={(value) =>
                                     form.setData('ingredient_id', value)
                                 }
+                                clearable={false}
                             />
                             <FieldError>{form.errors.ingredient_id}</FieldError>
                         </Field>

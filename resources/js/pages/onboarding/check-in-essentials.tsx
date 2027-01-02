@@ -2,7 +2,6 @@ import { Head, router, setLayoutProps, useHttp } from '@inertiajs/react';
 import { useState } from 'react';
 import CheckInEssentialsController from '@/actions/App/Http/Controllers/Onboarding/CheckInEssentialsController';
 import Heading from '@/components/heading';
-import { EnumSelect } from '@/components/pms/enum-select';
 import type { EnumOption } from '@/components/pms/enum-select';
 import type { OnboardingLayoutProps } from '@/components/pms/onboarding/onboarding-steps';
 import { StepForm } from '@/components/pms/onboarding/step-form';
@@ -11,6 +10,7 @@ import {
     registrationCardGeneralValues,
 } from '@/components/pms/registration-card/registration-card-general-fields';
 import type { RegistrationCardGeneralValues } from '@/components/pms/registration-card/registration-card-general-fields';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import { UnsavedChangesDialog } from '@/components/pms/unsaved-changes-dialog';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
@@ -106,7 +106,7 @@ export default function CheckInEssentials({
                             <FieldLabel htmlFor="check_in_time">
                                 Check-in from
                             </FieldLabel>
-                            <EnumSelect
+                            <SearchableSelect
                                 id="check_in_time"
                                 name="check_in_time"
                                 className="w-full"
@@ -115,7 +115,8 @@ export default function CheckInEssentials({
                                 onValueChange={(value) =>
                                     http.setData('checkInTime', value)
                                 }
-                                aria-invalid={!!errors.check_in_time}
+                                invalid={!!errors.check_in_time}
+                                clearable={false}
                             />
                             <FieldError>{errors.check_in_time}</FieldError>
                         </Field>
@@ -123,7 +124,7 @@ export default function CheckInEssentials({
                             <FieldLabel htmlFor="check_out_time">
                                 Check-out by
                             </FieldLabel>
-                            <EnumSelect
+                            <SearchableSelect
                                 id="check_out_time"
                                 name="check_out_time"
                                 className="w-full"
@@ -132,7 +133,8 @@ export default function CheckInEssentials({
                                 onValueChange={(value) =>
                                     http.setData('checkOutTime', value)
                                 }
-                                aria-invalid={!!errors.check_out_time}
+                                invalid={!!errors.check_out_time}
+                                clearable={false}
                             />
                             <FieldError>{errors.check_out_time}</FieldError>
                         </Field>

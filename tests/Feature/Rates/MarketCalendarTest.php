@@ -350,7 +350,8 @@ test('an admin syncs the holidays by hand and hears how it went', function (arra
 })->with(function () {
     $school = fn (int $year): array => [['name' => 'Cuti', 'start_date' => "{$year}-03-05", 'end_date' => "{$year}-03-13", 'state_codes' => ['KDH']]];
     $public = fn (int $year): array => [publicHoliday('Hari Krismas', "{$year}-12-25")];
-    $thisYear = today('Asia/Kuala_Lumpur')->year;
+    // A dataset is built before TestCase freezes the clock, so the year of that clock is written here.
+    $thisYear = 2026;
     $all = [];
 
     foreach ([$thisYear, $thisYear + 1] as $year) {

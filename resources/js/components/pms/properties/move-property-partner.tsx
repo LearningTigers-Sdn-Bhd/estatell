@@ -1,6 +1,7 @@
 import { Form } from '@inertiajs/react';
 import { useState } from 'react';
 import type { EnumOption } from '@/components/pms/enum-select';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import {
     AlertDialog,
     AlertDialogCancel,
@@ -23,14 +24,6 @@ import {
     DialogTrigger,
 } from '@/components/ui/dialog';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
-import {
-    Select,
-    SelectContent,
-    SelectGroup,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
 import { update } from '@/routes/admin/properties/partner';
 
@@ -48,6 +41,7 @@ export function MovePropertyPartner({
     partnerOptions: EnumOption[];
 }) {
     const [open, setOpen] = useState(false);
+    const [partnerId, setPartnerId] = useState('');
 
     if (property.partnerId !== null) {
         return (
@@ -121,30 +115,16 @@ export function MovePropertyPartner({
                                 <FieldLabel htmlFor="partner_id">
                                     Partner
                                 </FieldLabel>
-                                <Select
+                                <SearchableSelect
+                                    id="partner_id"
                                     name="partner_id"
-                                    items={partnerOptions}
-                                >
-                                    <SelectTrigger
-                                        id="partner_id"
-                                        className="w-full"
-                                        aria-invalid={!!errors.partner_id}
-                                    >
-                                        <SelectValue placeholder="Select a partner" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectGroup>
-                                            {partnerOptions.map((option) => (
-                                                <SelectItem
-                                                    key={option.value}
-                                                    value={option.value}
-                                                >
-                                                    {option.label}
-                                                </SelectItem>
-                                            ))}
-                                        </SelectGroup>
-                                    </SelectContent>
-                                </Select>
+                                    options={partnerOptions}
+                                    value={partnerId}
+                                    onValueChange={setPartnerId}
+                                    clearable={false}
+                                    placeholder="Select a partner"
+                                    invalid={!!errors.partner_id}
+                                />
                                 <FieldError>{errors.partner_id}</FieldError>
                             </Field>
                             <DialogFooter>

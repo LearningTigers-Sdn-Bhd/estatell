@@ -70,6 +70,8 @@ class ReservationResult
 
     public const REFUSAL_COMPANY_PLAN_CONFLICT = 'company_plan_conflict';
 
+    public const REFUSAL_COMPANY_TRIP_CONFLICT = 'company_trip_conflict';
+
     public const REFUSAL_ROOMS_BELOW_MIN = 'rooms_below_min';
 
     public const REFUSAL_ROOMS_ABOVE_MAX = 'rooms_above_max';

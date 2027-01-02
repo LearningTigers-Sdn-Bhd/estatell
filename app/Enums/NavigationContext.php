@@ -103,6 +103,7 @@ enum NavigationContext: string
                 'settings.room-revenue.*',
                 'settings.discounts.*',
                 'settings.charge-items.*',
+                'settings.extra-beds.*',
                 'settings.facilities.*',
                 'settings.activities.*',
                 'settings.transportation',

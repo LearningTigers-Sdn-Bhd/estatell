@@ -11,6 +11,7 @@ use App\Models\RatePlan;
 use App\Models\RatePlanPackageLeg;
 use App\Models\User;
 use App\Services\Platform\Impersonation;
+use App\Services\Rates\CompanyRateAccess;
 use App\Services\Reservations\ReservationFormOptions;
 use App\Services\Staff\StaffProperties;
 
@@ -22,7 +23,7 @@ use App\Services\Staff\StaffProperties;
  */
 class TripLodges
 {
-    public function __construct(private StaffProperties $staffProperties, private ReservationFormOptions $formOptions, private Impersonation $impersonation) {}
+    public function __construct(private StaffProperties $staffProperties, private ReservationFormOptions $formOptions, private Impersonation $impersonation, private TripCompanyRates $tripCompanyRates, private CompanyRateAccess $companyRateAccess) {}
 
     /**
      * Whether the New menu lists Trip here: the lodge is in a group, or one of its packages has an itinerary.
@@ -47,11 +48,40 @@ class TripLodges
 
     /**
      * This lodge first, then the other lodges the user can book, by name, each with its room types and the plans a paid
-     * stay may use.
+     * stay may use. This lodge is the trip lodge: an agent plan of another lodge lists the companies of this one that may
+     * use it there (`TripCompanyRates`).
      *
      * @return list<TripLodgeOptionData>
      */
     public function options(User $actor, Property $property): array
+    {
+        return array_map(function (Property $lodge) use ($property): TripLodgeOptionData {
+            $companiesAt = $lodge->id === $property->id ? [] : $this->tripCompanyRates->companiesAt($property, $lodge);
+
+            return $this->option($property, $lodge, function (RatePlan $plan, RatePlanOptionData $option) use ($property, $lodge, $companiesAt): ?RatePlanOptionData {
+                $openTo = $lodge->id === $property->id ? null : $this->tripCompanyRates->openTo($plan, $companiesAt);
+
+                return $openTo === [] ? null : $option->openToCompanies($openTo);
+            });
+        }, $this->bookable($actor, $property));
+    }
+
+    /**
+     * The same lodges for a trip that exists: only the plans open to the trip's company, or to a guest with none.
+     *
+     * @return list<TripLodgeOptionData>
+     */
+    public function optionsForCompany(User $actor, Property $property, Property $tripLodge, ?int $companyId): array
+    {
+        return array_map(function (Property $lodge) use ($property, $tripLodge, $companyId): TripLodgeOptionData {
+            $rateCompanyId = $this->tripCompanyRates->companyIdAt($tripLodge, $lodge, $companyId);
+
+            return $this->option($property, $lodge, fn (RatePlan $plan, RatePlanOptionData $option): ?RatePlanOptionData => $this->companyRateAccess->deskAllows($plan, $rateCompanyId) ? $option : null);
+        }, $this->bookable($actor, $property));
+    }
+
+    /** @return list<Property> */
+    private function bookable(User $actor, Property $property): array
     {
         $others = $property->property_group_id === null || $this->impersonation->isActive() ? collect() : Property::query()
             ->where('property_group_id', $property->property_group_id)
@@ -61,21 +91,31 @@ class TripLodges
             ->get()
             ->filter(fn (Property $lodge): bool => $this->canManageAt($actor, $lodge));
 
-        return array_values(collect([$property])->concat($others)->map(function (Property $lodge) use ($property): TripLodgeOptionData {
-            $options = $this->formOptions->addUnit($lodge);
-            $paidPlanIds = RatePlan::query()->where('property_id', $lodge->id)->active()->forStays()
-                ->where('pricing_basis', '<>', PricingBasis::DayUse)->where('is_complimentary', false)
-                ->pluck('id')->all();
+        return array_values(collect([$property])->concat($others)->all());
+    }
 
-            return new TripLodgeOptionData(
-                id: $lodge->id,
-                code: $lodge->code,
-                name: $lodge->name,
-                isThis: $lodge->id === $property->id,
-                roomTypes: $options->roomTypes,
-                ratePlans: array_values(array_filter($options->ratePlans, fn (RatePlanOptionData $plan): bool => in_array($plan->id, $paidPlanIds, true))),
-            );
-        })->all());
+    /**
+     * @param  callable(RatePlan, RatePlanOptionData): ?RatePlanOptionData  $planOption  Null leaves the plan out.
+     */
+    private function option(Property $property, Property $lodge, callable $planOption): TripLodgeOptionData
+    {
+        $options = $this->formOptions->addUnit($lodge);
+        $paidPlans = RatePlan::query()->where('property_id', $lodge->id)->active()->forStays()
+            ->where('pricing_basis', '<>', PricingBasis::DayUse)->where('is_complimentary', false)
+            ->with('companies:id')->get()->keyBy('id');
+
+        return new TripLodgeOptionData(
+            id: $lodge->id,
+            code: $lodge->code,
+            name: $lodge->name,
+            isThis: $lodge->id === $property->id,
+            roomTypes: $options->roomTypes,
+            ratePlans: array_values(array_filter(array_map(function (RatePlanOptionData $option) use ($paidPlans, $planOption): ?RatePlanOptionData {
+                $plan = $paidPlans->get($option->id);
+
+                return $plan === null ? null : $planOption($plan, $option);
+            }, $options->ratePlans))),
+        );
     }
 
     /**

@@ -19,7 +19,7 @@ class ReorderChargeItems
     public function __invoke(Property $property, User $actor, array $orderedIds): bool
     {
         return DB::transaction(function () use ($property, $actor, $orderedIds): bool {
-            $active = $property->chargeItems()->active()->exceptFacilities()->lockForUpdate()->pluck('id')->all();
+            $active = $property->chargeItems()->active()->exceptFacilities()->exceptExtraBeds()->lockForUpdate()->pluck('id')->all();
 
             if (count($orderedIds) !== count($active) || array_diff($orderedIds, $active) !== [] || array_diff($active, $orderedIds) !== []) {
                 return false;

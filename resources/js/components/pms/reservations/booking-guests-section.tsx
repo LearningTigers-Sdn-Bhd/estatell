@@ -1,7 +1,6 @@
 import { ChevronRight, Plus, TriangleAlert, X } from 'lucide-react';
 import { useState } from 'react';
 import type { EnumOption } from '@/components/pms/enum-select';
-import { EnumSelect } from '@/components/pms/enum-select';
 import {
     GuestIdentityFields,
     emptyGuestIdentity,
@@ -36,6 +35,7 @@ import {
 } from '@/components/pms/reservations/booking-guests';
 import type { BookingGuest } from '@/components/pms/reservations/booking-guests';
 import type { UnitOption } from '@/components/pms/reservations/booking-lines';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -264,7 +264,7 @@ function GuestRow({
                                     >
                                         Stays in
                                     </FieldLabel>
-                                    <EnumSelect
+                                    <SearchableSelect
                                         id={`guest-${index}-stays_in`}
                                         placeholder={
                                             units.length === 0
@@ -293,7 +293,8 @@ function GuestRow({
                                         onValueChange={(value) =>
                                             onChange({ stays_in: value })
                                         }
-                                        aria-invalid={!!error('stays_in')}
+                                        invalid={!!error('stays_in')}
+                                        clearable={false}
                                     />
                                     <FieldError>{error('stays_in')}</FieldError>
                                 </Field>

@@ -1,7 +1,6 @@
 import { BedDouble, Package, Percent, Plus, Trash2 } from 'lucide-react';
 import { DatePicker } from '@/components/pms/date-picker';
 import { EmptyState } from '@/components/pms/empty-state';
-import { EnumSelect } from '@/components/pms/enum-select';
 import { MoneyInput } from '@/components/pms/money-input';
 import {
     moveAddOn,
@@ -17,6 +16,7 @@ import type {
     BookingAddOn,
     BookingLine,
 } from '@/components/pms/reservations/booking-lines';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
@@ -143,7 +143,7 @@ function AddOnRow({
                         {lineTitle(lines[0], 0, options)}
                     </p>
                 ) : (
-                    <EnumSelect
+                    <SearchableSelect
                         id={`${id}-line`}
                         options={[
                             { value: ALL_LINES, label: 'All lines' },
@@ -154,6 +154,7 @@ function AddOnRow({
                         ]}
                         value={lineValue}
                         onValueChange={onMove}
+                        clearable={false}
                     />
                 )}
             </Field>
@@ -161,7 +162,7 @@ function AddOnRow({
                 <FieldLabel htmlFor={`${id}-item`} className="lg:sr-only">
                     Charge item
                 </FieldLabel>
-                <EnumSelect
+                <SearchableSelect
                     id={`${id}-item`}
                     placeholder="Select charge item"
                     options={chargeItems.map((one) => ({
@@ -181,7 +182,8 @@ function AddOnRow({
                             service_date: '',
                         });
                     }}
-                    aria-invalid={error !== undefined}
+                    invalid={error !== undefined}
+                    clearable={false}
                 />
                 {addOn.auto === true && (
                     <Badge variant="secondary" className="w-fit">
@@ -550,9 +552,9 @@ export function BookingDiscountsSection({
                             >
                                 Discount
                             </FieldLabel>
-                            <EnumSelect
+                            <SearchableSelect
                                 id={`extras-${index}-discount`}
-                                allLabel="No discount"
+                                placeholder="No discount"
                                 options={discounts.map((discount) => ({
                                     value: String(discount.id),
                                     label: discount.name,
@@ -561,9 +563,7 @@ export function BookingDiscountsSection({
                                 onValueChange={(value) =>
                                     onChange(index, { discount_id: value })
                                 }
-                                aria-invalid={
-                                    !!errors[`lines.${index}.discount_id`]
-                                }
+                                invalid={!!errors[`lines.${index}.discount_id`]}
                             />
                             <FieldError>
                                 {errors[`lines.${index}.discount_id`]}

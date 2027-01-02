@@ -2256,7 +2256,6 @@ export default function ReservationCreate({
                                                 }}
                                                 bookingSeats={party}
                                                 rooms={units}
-                                                searchable
                                                 errors={errors}
                                             />
                                         </Section>

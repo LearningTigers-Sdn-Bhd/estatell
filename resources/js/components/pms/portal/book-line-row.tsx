@@ -1,9 +1,9 @@
 import { BedDouble, Trash2, TriangleAlert } from 'lucide-react';
 import { BookingQuoteCell } from '@/components/pms/booking-quote-cell';
-import { EnumSelect } from '@/components/pms/enum-select';
 import { MoneyText } from '@/components/pms/money-text';
 import { resizeAges, unitCount } from '@/components/pms/portal/book-lines';
 import type { BookLine } from '@/components/pms/portal/book-lines';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import { Button } from '@/components/ui/button';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
@@ -146,7 +146,7 @@ export function BookLineRow({
                 >
                     Rate plan
                 </FieldLabel>
-                <EnumSelect
+                <SearchableSelect
                     id={`line-${index}-rate_plan_id`}
                     placeholder="Choose a rate"
                     options={ratePlans.map((item) => ({
@@ -169,7 +169,8 @@ export function BookLineRow({
                                 : '',
                         });
                     }}
-                    aria-invalid={!!error('rate_plan_id')}
+                    invalid={!!error('rate_plan_id')}
+                    clearable={false}
                 />
                 {plan && (
                     <span className="text-xs text-muted-foreground">
@@ -187,7 +188,7 @@ export function BookLineRow({
                     Room type
                 </FieldLabel>
                 <div className="flex items-center gap-1">
-                    <EnumSelect
+                    <SearchableSelect
                         id={`line-${index}-room_type_id`}
                         placeholder={
                             plan ? 'Choose a room type' : 'Pick a rate first'
@@ -198,7 +199,8 @@ export function BookLineRow({
                             onChange({ room_type_id: value })
                         }
                         disabled={!plan}
-                        aria-invalid={!!error('room_type_id')}
+                        invalid={!!error('room_type_id')}
+                        clearable={false}
                     />
                     <Popover>
                         <PopoverTrigger

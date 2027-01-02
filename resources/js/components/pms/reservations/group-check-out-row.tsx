@@ -1,7 +1,7 @@
 import { Link } from '@inertiajs/react';
 import { MoneyInput } from '@/components/pms/money-input';
 import { MoneyText } from '@/components/pms/money-text';
-import { EnumSelect } from '@/components/pms/enum-select';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
     Field,
@@ -295,7 +295,7 @@ function GroupCheckOutRow({
                                                     !onePaymentOn && (
                                                         <div className="flex flex-wrap gap-2">
                                                             <div className="w-40">
-                                                                <EnumSelect
+                                                                <SearchableSelect
                                                                     options={methods.map(
                                                                         (
                                                                             one,
@@ -320,6 +320,9 @@ function GroupCheckOutRow({
                                                                         )
                                                                     }
                                                                     aria-label={`Method for ${row.label}`}
+                                                                    clearable={
+                                                                        false
+                                                                    }
                                                                 />
                                                             </div>
                                                             <div className="w-40">

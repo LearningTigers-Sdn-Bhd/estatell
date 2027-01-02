@@ -264,6 +264,12 @@ class Property extends Model implements FeatureScopeSerializeable, HasMedia
         return $this->hasMany(TransportDeparture::class);
     }
 
+    /** @return HasMany<ExtraBed, $this> */
+    public function extraBeds(): HasMany
+    {
+        return $this->hasMany(ExtraBed::class);
+    }
+
     /** @return HasMany<Facility, $this> */
     public function facilities(): HasMany
     {

@@ -3,7 +3,6 @@ import { Info, TriangleAlert } from 'lucide-react';
 import { useRef, useState } from 'react';
 import PropertyBasicsController from '@/actions/App/Http/Controllers/Onboarding/PropertyBasicsController';
 import { CountrySelect } from '@/components/pms/country-select';
-import { EnumSelect } from '@/components/pms/enum-select';
 import {
     BusinessDetailsFields,
     toLicenceRows,
@@ -12,6 +11,7 @@ import type { BusinessValues } from '@/components/pms/onboarding/business-detail
 import { ChangeCountryDialog } from '@/components/pms/onboarding/change-country-dialog';
 import { StepForm } from '@/components/pms/onboarding/step-form';
 import type { OnboardingLayoutProps } from '@/components/pms/onboarding/onboarding-steps';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import { UnsavedChangesDialog } from '@/components/pms/unsaved-changes-dialog';
 import Heading from '@/components/heading';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -290,17 +290,16 @@ export default function Basics({
                                     State (optional)
                                 </FieldLabel>
                                 {form.data.country_code === 'MY' ? (
-                                    <EnumSelect
+                                    <SearchableSelect
                                         id="state_code"
                                         options={malaysianStates}
-                                        allLabel="No state"
                                         value={form.data.state_code}
                                         onValueChange={(value) =>
                                             form.setData('state_code', value)
                                         }
                                         placeholder="Choose a state"
                                         className="w-full"
-                                        aria-invalid={!!errors.state_code}
+                                        invalid={!!errors.state_code}
                                     />
                                 ) : (
                                     <Input
@@ -344,7 +343,7 @@ export default function Basics({
                                         <FieldLabel htmlFor="time_zone">
                                             Time zone
                                         </FieldLabel>
-                                        <EnumSelect
+                                        <SearchableSelect
                                             id="time_zone"
                                             options={zones}
                                             value={form.data.time_zone}
@@ -353,7 +352,8 @@ export default function Basics({
                                             }
                                             placeholder="Choose a time zone"
                                             className="w-full"
-                                            aria-invalid={!!errors.time_zone}
+                                            invalid={!!errors.time_zone}
+                                            clearable={false}
                                         />
                                         <FieldError>
                                             {errors.time_zone}

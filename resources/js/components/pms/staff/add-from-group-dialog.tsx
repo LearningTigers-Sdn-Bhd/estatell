@@ -1,5 +1,7 @@
 import { Form } from '@inertiajs/react';
+import { useState } from 'react';
 import { EnumSelect } from '@/components/pms/enum-select';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -38,6 +40,7 @@ export function AddFromGroupDialog({
     open: boolean;
     onOpenChange: (open: boolean) => void;
 }) {
+    const [userId, setUserId] = useState('');
     const options = colleagues.map((colleague) => ({
         value: String(colleague.id),
         label: `${colleague.name} · ${colleague.homeProperty}`,
@@ -67,12 +70,15 @@ export function AddFromGroupDialog({
                                     <FieldLabel htmlFor="group-staff">
                                         Staff member
                                     </FieldLabel>
-                                    <EnumSelect
+                                    <SearchableSelect
                                         id="group-staff"
                                         name="user_id"
                                         options={options}
                                         placeholder="Choose a staff member"
-                                        aria-invalid={!!errors.user_id}
+                                        value={userId}
+                                        onValueChange={setUserId}
+                                        clearable={false}
+                                        invalid={!!errors.user_id}
                                     />
                                     <FieldError>{errors.user_id}</FieldError>
                                 </Field>

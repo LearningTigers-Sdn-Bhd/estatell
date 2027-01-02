@@ -8,6 +8,7 @@ use App\Actions\Payments\RecordPayment;
 use App\Data\Packages\PackageLegInputData;
 use App\Data\Packages\PackageLineInputData;
 use App\Data\Packages\PayTripData;
+use App\Data\Packages\TripMoneyData;
 use App\Data\Payments\NewPaymentData;
 use App\Enums\DocumentType;
 use App\Enums\FolioType;
@@ -24,6 +25,7 @@ use App\Models\FolioLine;
 use App\Models\PackageStay;
 use App\Models\Payment;
 use App\Models\Reservation;
+use App\Models\ReservationUnit;
 use App\Models\Tax;
 use App\Models\TransactionCode;
 use App\Models\Trip;
@@ -105,7 +107,7 @@ test('the Trip card offers Pay the trip and the route records it', function () {
 
     $this->actingAs($setup['manager'])
         ->get(route('reservations.show', ['property' => $setup['sepilok']->code, 'reservation' => $sepilokStay->id]))
-        ->assertInertia(fn ($page) => $page->where('canPayTrip', true)->where('tripMoney.balanceDue', fn ($balance) => (float) $balance > 0));
+        ->assertInertia(fn ($page) => $page->where('canPayTrip', true)->where('tripMoney.amountToPay', fn ($balance) => (float) $balance > 0));
 
     $this->actingAs($setup['manager'])
         ->post(route('reservations.trip.payments.store', ['property' => $setup['sepilok']->code, 'reservation' => $sepilokStay->id]), [
@@ -548,4 +550,30 @@ test('a whole trip form sent again for a stay that took no share records nothing
     app(RecordPayment::class)($setup['manager'], $lead, null, $unit, new NewPaymentData(paymentMethodId: $setup['sepilokCash']->id, purpose: PaymentPurpose::Advance, amount: '100.00', reference: null, idempotencyKey: $key));
 
     expect(Payment::query()->orderBy('id')->pluck('amount')->all())->toBe(['200.00', '100.00']);
+});
+
+test('an overpaid live stay shows in credit, and the other stay still owes its own balance', function () {
+    [$setup, $sepilokStay, $kinabatanganStay] = ptSetup();
+    $method = $setup['sepilokCash'];
+    app(RecordPayment::class)($setup['manager'], $sepilokStay, null, $sepilokStay->units()->sole(), new NewPaymentData(paymentMethodId: $method->id, purpose: PaymentPurpose::Advance, amount: '500.00', reference: null, idempotencyKey: (string) Str::uuid()));
+
+    $trip = app(TripSummary::class)->for($setup['sepilok']->fresh(), $sepilokStay->fresh());
+    $money = TripMoneyData::fromSummary($trip);
+    ptPay($setup, $sepilokStay->fresh(), $money->amountToPay);
+
+    expect($money->amountToPay)->toBe(ptBalance($setup, 'kinabatangan', $kinabatanganStay) === '0.00' ? '1400.00' : 'the Kinabatangan stay is not paid')
+        ->and($money->credits)->toHaveCount(1)
+        ->and($money->credits[0]->isRefund)->toBeFalse()
+        ->and($money->credits[0]->amount)->toBe('300.00')
+        ->and((string) BigDecimal::of($money->total)->minus($money->paid)->plus('300.00'))->toBe($money->amountToPay)
+        ->and($trip->balanceDue)->toBe('1100.00');
+});
+
+test('a trip with every booking cancelled and nothing owed takes no payment', function () {
+    [$setup, $sepilokStay] = ptSetup();
+    ReservationUnit::query()->update(['status' => UnitStatus::Cancelled]);
+    Reservation::query()->update(['status' => ReservationStatus::Cancelled]);
+
+    expect(ptPay($setup, $sepilokStay->fresh(), '50.00')->refusal)->toBe(PayTripResult::REFUSAL_NOTHING_DUE)
+        ->and(Payment::query()->count())->toBe(0);
 });

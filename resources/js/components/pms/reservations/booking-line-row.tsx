@@ -292,7 +292,6 @@ export function BookingLineRow({
                             Room
                         </FieldLabel>
                         <BookingUnitPicker
-                            searchable
                             id={`line-${index}-room_id`}
                             label="Room"
                             roomTypeId={line.room_type_id}
@@ -381,7 +380,6 @@ export function BookingLineRow({
                                 Bed {bed + 1}
                             </FieldLabel>
                             <BookingUnitPicker
-                                searchable
                                 id={`line-${index}-bed-${bed}`}
                                 label={`Bed ${bed + 1}`}
                                 roomTypeId={line.room_type_id}

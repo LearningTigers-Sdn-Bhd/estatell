@@ -22,6 +22,7 @@ print_settings              one row per property
   footer_text               varchar(500), null
   show_unit_on_lines        bool, default true    (Invoices page)
   nightly_breakdown         bool, default false   (Invoices page)
+  combine_price_parts       bool, default false   (Invoices page)
   tax_breakdown             bool, default true    (Invoices page)
   show_amount_in_words      bool, default false   (Invoices page)
   show_signature_lines      bool, default false   (Invoices page)
@@ -143,10 +144,12 @@ What the customer documents show. One set of switches: each applies to every doc
 | Amount in words (`show_amount_in_words`)         | ✓               | ✓             | ✓          | Off     |
 | Cancellation policy (`show_cancellation_policy`) | ✓               | –             | –          | On      |
 | Signature lines (`show_signature_lines`)         | –               | ✓             | –          | Off     |
+| Combine package parts (`combine_price_parts`)    | ✓               | ✓             | ✓          | Off     |
 | Payment notes (`bank_details`, text)             | ✓               | –             | ✓          | Empty   |
 
 - **Room and guest on lines**: charge rows are grouped under "Room 103 · Tan Wei Ming", from the line source (a child takes its parent's). Off: one list by date with a **Room** column. See [Room column](#room-column).
 - **Nightly breakdown**: off collapses a unit's room lines with the same description and amount into "Room, 3 nights × 250.00" with the date range (inclusions and discounts the same way). On: one row per night.
+- **Combine package parts**: the [price parts](../09-packages/06-price-parts.md#documents) of a package with the same taxes print on one line. The booking summary follows this switch too.
 - **Tax breakdown**: on sums the tax lines per tax ("Service tax 8%", "Tourism tax"). Off: one "Tax" total. The tax registration number still prints next to the tax total (see [Legal fields](#legal-fields)).
 - **Amount in words**: English words under the total, for example "Ringgit Malaysia one thousand five hundred and four only", or "… and fifty sen only" when there are cents. See [Amount in words](#amount-in-words).
 - **Payment notes** (moves to the General tab, under Footer text, because the booking summary, the AR invoice and the confirmation letter all print it): the booking summary and the AR invoice print the available [bank accounts](../06-catalogues/07-bank-accounts.md) (bank, account name, number, SWIFT), then this text. Accounts are set in Settings › Bank accounts, not here. The tab lists them read only above the Payment notes field ("Not set" when there are none), with a **Manage bank accounts** link, and the preview prints them. The controller sends them as `bankAccounts` (`BankAccountLines`) on the Documents tab only.

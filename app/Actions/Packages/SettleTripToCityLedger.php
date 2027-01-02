@@ -45,7 +45,7 @@ class SettleTripToCityLedger
     /**
      * Bill a whole trip to the agent on one AR invoice from the trip lodge, in one transaction:
      *
-     * 1. Each other stay's open Master folio moves its balance to the lead's open company folio with a pair of Trip
+     * 1. Each other stay's open Master folio, and each day trip's folio, moves its balance to the lead's open company folio with a pair of Trip
      *    settlement payment lines on each lodge's business date (`-balance` "To {lodge} · {lead}" on it, `+balance`
      *    "{lodge} · {stay} · {dates}" on the lead's folio, one `transfer_group_id`, keys `trip-settlement:{folio id}:{n}:out`
      *    and `:in`), and closes. Revenue and taxes stay at each lodge; each lodge maps the code to an inter-lodge account.
@@ -55,7 +55,7 @@ class SettleTripToCityLedger
      *    trip's number. `trips.ar_invoice_id` points to it.
      *
      * The actor needs `city-ledger.invoice` at the trip lodge and `folio.close` at every other lodge. A refusal writes and
-     * logs nothing: a refusal of a folio step rolls back the writes before it. Logs `trip.settled` on the lead.
+     * logs nothing: a day trip whose tour is not charged yet (`day_trip_uncharged`), and a refusal of a folio step, which rolls back the writes before it. Logs `trip.settled` on the lead.
      * See docs/09-packages/04-cross-property-packages.md#agent-trips.
      */
     public function __invoke(User $actor, Property $property, Reservation $reservation): SettleTripResult
@@ -98,6 +98,12 @@ class SettleTripToCityLedger
         }
 
         $folios = $this->tripInvoicing->folios($trip);
+        $uncharged = $this->tripInvoicing->uncharged($folios);
+
+        if ($uncharged !== []) {
+            return SettleTripResult::refused(SettleTripResult::REFUSAL_DAY_TRIP_UNCHARGED, $uncharged);
+        }
+
         $lead = $folios->first(fn (Folio $folio): bool => $folio->reservation_id === $trip->lead_reservation_id
             && $folio->status === FolioStatus::Open && $folio->payer_company_id !== null);
 
@@ -112,13 +118,13 @@ class SettleTripToCityLedger
 
         foreach ($open as $folio) {
             $balance = BigDecimal::of($this->folioBalance->forFolio($folio));
-            $isMaster = $folio->type === FolioType::Master && $folio->reservation_id !== $trip->lead_reservation_id;
+            $movesToLead = $folio->type === FolioType::Event || ($folio->type === FolioType::Master && $folio->reservation_id !== $trip->lead_reservation_id);
 
-            if ($isMaster && $balance->isNegative()) {
+            if ($movesToLead && $balance->isNegative()) {
                 return SettleTripResult::refused(SettleTripResult::REFUSAL_FOLIO_IN_CREDIT, [$this->name($folio)]);
             }
 
-            if ($isMaster && $balance->isPositive()) {
+            if ($movesToLead && $balance->isPositive()) {
                 $moves[] = [$folio, $balance];
             } elseif (! $balance->isZero()) {
                 $notZero[] = $this->name($folio);
@@ -146,14 +152,18 @@ class SettleTripToCityLedger
             }
 
             $code = $this->code($folio->property_id);
-            $units = $folio->reservation->units()->get(['arrival_date', 'departure_date']);
-            $dates = $units->isEmpty() ? '' : ' · '.DateRange::long(CarbonImmutable::parse($units->min('arrival_date')), CarbonImmutable::parse($units->max('departure_date')));
+            $units = $folio->event !== null ? collect() : $folio->reservation->units()->get(['arrival_date', 'departure_date']);
+            $dates = match (true) {
+                $folio->event !== null => ' · '.DateRange::long($folio->event->starts_on, $folio->event->ends_on),
+                $units->isEmpty() => '',
+                default => ' · '.DateRange::long(CarbonImmutable::parse($units->min('arrival_date')), CarbonImmutable::parse($units->max('departure_date'))),
+            };
             $attempt = 1 + FolioLine::query()->where('folio_id', $folio->id)->where('transaction_code_id', $code->id)->whereNull('reversal_of_id')->count();
             $key = 'trip-settlement:'.$folio->id.':'.$attempt;
             $group = (string) Str::uuid();
 
             $this->line($actor, $folio, $code, __('To :lodge · :reference', ['lodge' => $tripLodge->name, 'reference' => $leadReference]), (string) $balance->negated(), $date->toDateString(), $group, $key.':out');
-            $this->line($actor, $lead, $leadCode, $folio->property->name.' · '.$folio->reservation->reference.$dates, (string) $balance, $leadDate->toDateString(), $group, $key.':in');
+            $this->line($actor, $lead, $leadCode, $folio->property->name.' · '.($folio->event->number ?? $folio->reservation->reference).$dates, (string) $balance, $leadDate->toDateString(), $group, $key.':in');
         }
 
         foreach ($open as $folio) {

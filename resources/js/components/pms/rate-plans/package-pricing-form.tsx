@@ -1,9 +1,13 @@
+import { MoneyText } from '@/components/pms/money-text';
 import { useForm } from '@inertiajs/react';
 import { Plus, Trash2, TriangleAlert } from 'lucide-react';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { DateRangePicker } from '@/components/pms/date-range-picker';
 import { EmptyState } from '@/components/pms/empty-state';
 import { packageGuestGaps } from '@/components/pms/rate-plans/package-guest-gaps';
+import { PricePartsFields } from '@/components/pms/rate-plans/price-parts-fields';
+import type { PricePart } from '@/components/pms/rate-plans/price-parts-fields';
+import { usePricePartsPreview } from '@/components/pms/rate-plans/use-price-parts-preview';
 import { UnsavedChangesDialog } from '@/components/pms/unsaved-changes-dialog';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -32,6 +36,7 @@ import {
 } from '@/components/ui/table';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { update } from '@/routes/settings/rate-plans/pricing/package';
+import { preview } from '@/routes/settings/rate-plans/pricing/parts';
 
 type RatePlan = App.Data.Rates.RatePlanData;
 type RoomType = App.Data.Rates.PackagePriceRoomTypeData;
@@ -51,7 +56,14 @@ type Row = {
     amount: string;
     /** Stay amount by age group id; empty uses the plan's child price. */
     child_amounts: Record<string, string>;
+    /** What each part takes, by `partAmountKey`. */
+    part_amounts: Record<string, string>;
 };
+
+/** A part's amount of the row's own price (no age group) or of a child's price. */
+function partAmountKey(partKey: string, groupId: number | null): string {
+    return `${partKey}|${groupId ?? ''}`;
+}
 
 /** A small money or count input of one price row, with its error under it. */
 function RowInput({
@@ -105,6 +117,9 @@ export function PackagePricingForm({
     roomTypes: currentRoomTypes,
     prices,
     ageGroups = [],
+    parts = [],
+    chargeItems = [],
+    splitPolicyFees = false,
     weekdays,
     weekdayOptions,
     currency,
@@ -115,6 +130,10 @@ export function PackagePricingForm({
     prices: Price[];
     /** The property's age groups, for a package charged per guest: each row can price a child of each group. */
     ageGroups?: AgeGroup[];
+    /** The parts of the price charged on their own item. */
+    parts?: App.Data.Rates.RatePlanPartData[];
+    chargeItems?: App.Data.Rates.PricePartChargeItemData[];
+    splitPolicyFees?: boolean;
     weekdays: string[];
     weekdayOptions: WeekdayOption[];
     currency: App.Data.Property.CurrencyData;
@@ -124,7 +143,12 @@ export function PackagePricingForm({
     // The rows are read once, so the room types are too: one added back in another tab has prices this form does not
     // have, and must not show as empty here.
     const [roomTypes] = useState(currentRoomTypes);
-    const form = useForm<{ prices: Row[]; weekdays: string[] }>({
+    const form = useForm<{
+        prices: Row[];
+        parts: PricePart[];
+        split_policy_fees: boolean;
+        weekdays: string[];
+    }>({
         prices: prices.map((price) => ({
             id: price.id,
             room_type_id: price.roomTypeId,
@@ -135,7 +159,21 @@ export function PackagePricingForm({
             min_guests: price.minGuests === null ? '' : String(price.minGuests),
             amount: price.amount,
             child_amounts: { ...price.childAmounts },
+            part_amounts: Object.fromEntries(
+                price.partAmounts.map((amount) => [
+                    partAmountKey(String(amount.partId), amount.ageGroupId),
+                    amount.amount,
+                ]),
+            ),
         })),
+        parts: parts.map((part) => ({
+            key: String(part.id),
+            id: part.id,
+            name: part.name,
+            charge_item_id: String(part.chargeItemId),
+            single_supplement_amount: part.singleSupplementAmount,
+        })),
+        split_policy_fees: splitPolicyFees,
         weekdays,
     });
     const guard = useUnsavedChanges(form.isDirty);
@@ -155,6 +193,22 @@ export function PackagePricingForm({
     }[] = isDayTour
         ? [{ id: null, name: 'Tour', sellUnit: 'room' }]
         : roomTypes;
+
+    const priceParts = form.data.parts;
+    const previews = usePricePartsPreview(
+        preview.url({ ratePlan: ratePlan.id }),
+        rows.map((row) => ({
+            amount: row.amount,
+            parts: priceParts.map((part) => ({
+                charge_item_id:
+                    part.charge_item_id === ''
+                        ? null
+                        : Number(part.charge_item_id),
+                amount: row.part_amounts[partAmountKey(part.key, null)] ?? '',
+            })),
+        })),
+        priceParts.length > 0,
+    );
 
     const setRows = (next: Row[]) => form.setData('prices', next);
 
@@ -179,6 +233,7 @@ export function PackagePricingForm({
                 min_guests: '',
                 amount: '',
                 child_amounts: {},
+                part_amounts: {},
             },
         ]);
     };
@@ -200,6 +255,17 @@ export function PackagePricingForm({
         form.transform((data) => ({
             ...data,
             package_unit: ratePlan.packageUnit,
+            // A package that follows another reads its parts too.
+            parts: following
+                ? undefined
+                : data.parts.map(({ key: _key, ...part }) => ({
+                      ...part,
+                      single_supplement_amount:
+                          part.single_supplement_amount === ''
+                              ? null
+                              : part.single_supplement_amount,
+                  })),
+            split_policy_fees: following ? undefined : data.split_policy_fees,
             room_type_ids: roomTypes.map((roomType) => roomType.id),
             prices: data.prices.map((row) => ({
                 ...row,
@@ -212,6 +278,26 @@ export function PackagePricingForm({
                         property_age_group_id: Number(groupId),
                         amount,
                     })),
+                part_amounts: data.parts.flatMap((part, index) =>
+                    [null, ...childGroups.map((group) => group.id)].flatMap(
+                        (groupId) => {
+                            const amount =
+                                row.part_amounts[
+                                    partAmountKey(part.key, groupId)
+                                ] ?? '';
+
+                            return amount === ''
+                                ? []
+                                : [
+                                      {
+                                          part: index,
+                                          property_age_group_id: groupId,
+                                          amount,
+                                      },
+                                  ];
+                        },
+                    ),
+                ),
             })),
         }));
         form.put(update.url({ ratePlan: ratePlan.id }), {
@@ -274,6 +360,24 @@ export function PackagePricingForm({
                 </div>
                 <FieldError>{errors.weekdays}</FieldError>
             </FieldSet>
+            {!following && (
+                <PricePartsFields
+                    parts={priceParts}
+                    chargeItems={chargeItems}
+                    showSupplement={
+                        perGuest &&
+                        ratePlan.singleSupplementPercent === null &&
+                        Number(ratePlan.singleSupplement) > 0
+                    }
+                    splitPolicyFees={form.data.split_policy_fees}
+                    currency={currency}
+                    errors={errors}
+                    onChange={(next) => form.setData('parts', next)}
+                    onSplitPolicyFees={(split) =>
+                        form.setData('split_policy_fees', split)
+                    }
+                />
+            )}
             <FieldError>{errors.prices}</FieldError>
             {(following ? [] : groups).map((roomType) => {
                 const group = rows
@@ -351,169 +455,359 @@ export function PackagePricingForm({
                                 )}
                                 <TableBody>
                                     {group.map(({ row, index }) => (
-                                        <TableRow
+                                        <Fragment
                                             key={row.id ?? `new-${index}`}
                                         >
-                                            <TableCell className="align-top">
-                                                <DateRangePicker
-                                                    className="w-80"
-                                                    months={2}
-                                                    unit="day"
-                                                    placeholder="Pick arrival dates"
-                                                    from={row.arrival_from}
-                                                    to={row.arrival_to}
-                                                    onChange={(from, to) =>
-                                                        setRow(index, {
-                                                            arrival_from: from,
-                                                            arrival_to: to,
-                                                        })
-                                                    }
-                                                    aria-invalid={
-                                                        !!errors[
+                                            <TableRow
+                                                className={
+                                                    priceParts.length > 0
+                                                        ? 'border-b-0'
+                                                        : undefined
+                                                }
+                                            >
+                                                <TableCell className="align-top">
+                                                    <DateRangePicker
+                                                        className="w-80"
+                                                        months={2}
+                                                        unit="day"
+                                                        placeholder="Pick arrival dates"
+                                                        from={row.arrival_from}
+                                                        to={row.arrival_to}
+                                                        onChange={(from, to) =>
+                                                            setRow(index, {
+                                                                arrival_from:
+                                                                    from,
+                                                                arrival_to: to,
+                                                            })
+                                                        }
+                                                        aria-invalid={
+                                                            !!errors[
+                                                                `prices.${index}.arrival_from`
+                                                            ] ||
+                                                            !!errors[
+                                                                `prices.${index}.arrival_to`
+                                                            ]
+                                                        }
+                                                    />
+                                                    <FieldError>
+                                                        {errors[
                                                             `prices.${index}.arrival_from`
-                                                        ] ||
-                                                        !!errors[
-                                                            `prices.${index}.arrival_to`
-                                                        ]
-                                                    }
-                                                />
-                                                <FieldError>
-                                                    {errors[
-                                                        `prices.${index}.arrival_from`
-                                                    ] ??
-                                                        errors[
-                                                            `prices.${index}.arrival_to`
-                                                        ]}
-                                                </FieldError>
-                                            </TableCell>
-                                            <TableCell className="align-top">
-                                                <div className="flex items-start gap-1">
-                                                    <div>
+                                                        ] ??
+                                                            errors[
+                                                                `prices.${index}.arrival_to`
+                                                            ]}
+                                                    </FieldError>
+                                                </TableCell>
+                                                <TableCell className="align-top">
+                                                    <div className="flex items-start gap-1">
+                                                        <div>
+                                                            <RowInput
+                                                                label="Fewest guests"
+                                                                width="w-20"
+                                                                placeholder="Any"
+                                                                integer
+                                                                value={
+                                                                    row.min_pax
+                                                                }
+                                                                error={
+                                                                    errors[
+                                                                        `prices.${index}.min_pax`
+                                                                    ]
+                                                                }
+                                                                onChange={(
+                                                                    value,
+                                                                ) =>
+                                                                    setRow(
+                                                                        index,
+                                                                        {
+                                                                            min_pax:
+                                                                                value,
+                                                                        },
+                                                                    )
+                                                                }
+                                                            />
+                                                        </div>
+                                                        <span className="py-2 text-muted-foreground">
+                                                            –
+                                                        </span>
+                                                        <div>
+                                                            <RowInput
+                                                                label="Most guests"
+                                                                width="w-20"
+                                                                placeholder="Any"
+                                                                integer
+                                                                value={
+                                                                    row.max_pax
+                                                                }
+                                                                error={
+                                                                    errors[
+                                                                        `prices.${index}.max_pax`
+                                                                    ]
+                                                                }
+                                                                onChange={(
+                                                                    value,
+                                                                ) =>
+                                                                    setRow(
+                                                                        index,
+                                                                        {
+                                                                            max_pax:
+                                                                                value,
+                                                                        },
+                                                                    )
+                                                                }
+                                                            />
+                                                        </div>
+                                                    </div>
+                                                </TableCell>
+                                                {roomMinimum && (
+                                                    <TableCell className="align-top">
                                                         <RowInput
-                                                            label="Fewest guests"
+                                                            label="Fewest guests in the room"
                                                             width="w-20"
                                                             placeholder="Any"
                                                             integer
-                                                            value={row.min_pax}
+                                                            value={
+                                                                row.min_guests
+                                                            }
                                                             error={
                                                                 errors[
-                                                                    `prices.${index}.min_pax`
+                                                                    `prices.${index}.min_guests`
                                                                 ]
                                                             }
                                                             onChange={(value) =>
                                                                 setRow(index, {
-                                                                    min_pax:
+                                                                    min_guests:
                                                                         value,
                                                                 })
                                                             }
                                                         />
-                                                    </div>
-                                                    <span className="py-2 text-muted-foreground">
-                                                        –
-                                                    </span>
-                                                    <div>
-                                                        <RowInput
-                                                            label="Most guests"
-                                                            width="w-20"
-                                                            placeholder="Any"
-                                                            integer
-                                                            value={row.max_pax}
-                                                            error={
-                                                                errors[
-                                                                    `prices.${index}.max_pax`
-                                                                ]
-                                                            }
-                                                            onChange={(value) =>
-                                                                setRow(index, {
-                                                                    max_pax:
-                                                                        value,
-                                                                })
-                                                            }
-                                                        />
-                                                    </div>
-                                                </div>
-                                            </TableCell>
-                                            {roomMinimum && (
+                                                    </TableCell>
+                                                )}
                                                 <TableCell className="align-top">
                                                     <RowInput
-                                                        label="Fewest guests in the room"
-                                                        width="w-20"
-                                                        placeholder="Any"
-                                                        integer
-                                                        value={row.min_guests}
+                                                        label="Package price"
+                                                        prefix={currency.code}
+                                                        value={row.amount}
                                                         error={
                                                             errors[
-                                                                `prices.${index}.min_guests`
+                                                                `prices.${index}.amount`
                                                             ]
                                                         }
                                                         onChange={(value) =>
                                                             setRow(index, {
-                                                                min_guests:
-                                                                    value,
+                                                                amount: value,
                                                             })
                                                         }
                                                     />
                                                 </TableCell>
-                                            )}
-                                            <TableCell className="align-top">
-                                                <RowInput
-                                                    label="Package price"
-                                                    prefix={currency.code}
-                                                    value={row.amount}
-                                                    error={
-                                                        errors[
-                                                            `prices.${index}.amount`
-                                                        ]
-                                                    }
-                                                    onChange={(value) =>
-                                                        setRow(index, {
-                                                            amount: value,
-                                                        })
-                                                    }
-                                                />
-                                            </TableCell>
-                                            {childGroups.map((group) => (
-                                                <TableCell
-                                                    key={group.id}
-                                                    className="align-top"
-                                                >
-                                                    <RowInput
-                                                        label={`${group.label} price`}
-                                                        prefix={currency.code}
-                                                        width="w-36"
-                                                        placeholder="Plan price"
-                                                        value={
-                                                            row.child_amounts[
-                                                                String(group.id)
-                                                            ] ?? ''
-                                                        }
-                                                        onChange={(value) =>
-                                                            setRow(index, {
-                                                                child_amounts: {
-                                                                    ...row.child_amounts,
-                                                                    [String(
+                                                {childGroups.map((group) => (
+                                                    <TableCell
+                                                        key={group.id}
+                                                        className="align-top"
+                                                    >
+                                                        <RowInput
+                                                            label={`${group.label} price`}
+                                                            prefix={
+                                                                currency.code
+                                                            }
+                                                            width="w-36"
+                                                            placeholder="Plan price"
+                                                            value={
+                                                                row
+                                                                    .child_amounts[
+                                                                    String(
                                                                         group.id,
-                                                                    )]: value,
-                                                                },
-                                                            })
+                                                                    )
+                                                                ] ?? ''
+                                                            }
+                                                            onChange={(value) =>
+                                                                setRow(index, {
+                                                                    child_amounts:
+                                                                        {
+                                                                            ...row.child_amounts,
+                                                                            [String(
+                                                                                group.id,
+                                                                            )]:
+                                                                                value,
+                                                                        },
+                                                                })
+                                                            }
+                                                        />
+                                                    </TableCell>
+                                                ))}
+                                                <TableCell className="align-top">
+                                                    <Button
+                                                        type="button"
+                                                        variant="ghost"
+                                                        size="icon"
+                                                        aria-label="Remove period"
+                                                        onClick={() =>
+                                                            removeRow(index)
                                                         }
-                                                    />
+                                                    >
+                                                        <Trash2 />
+                                                    </Button>
                                                 </TableCell>
-                                            ))}
-                                            <TableCell className="align-top">
-                                                <Button
-                                                    type="button"
-                                                    variant="ghost"
-                                                    size="icon"
-                                                    aria-label="Remove period"
-                                                    onClick={() =>
-                                                        removeRow(index)
-                                                    }
+                                            </TableRow>
+                                            {priceParts.map((part) => (
+                                                <TableRow
+                                                    key={part.key}
+                                                    className="border-b-0"
                                                 >
-                                                    <Trash2 />
-                                                </Button>
-                                            </TableCell>
-                                        </TableRow>
+                                                    <TableCell
+                                                        colSpan={
+                                                            roomMinimum ? 3 : 2
+                                                        }
+                                                        className="text-right text-muted-foreground"
+                                                    >
+                                                        of which{' '}
+                                                        {part.name ||
+                                                            'new part'}
+                                                    </TableCell>
+                                                    {[null, ...childGroups].map(
+                                                        (group) => (
+                                                            <TableCell
+                                                                key={
+                                                                    group?.id ??
+                                                                    'price'
+                                                                }
+                                                                className="align-top"
+                                                            >
+                                                                <RowInput
+                                                                    label={`${part.name || 'New part'} in the ${group === null ? 'package' : group.label} price`}
+                                                                    prefix={
+                                                                        currency.code
+                                                                    }
+                                                                    width={
+                                                                        group ===
+                                                                        null
+                                                                            ? undefined
+                                                                            : 'w-36'
+                                                                    }
+                                                                    value={
+                                                                        row
+                                                                            .part_amounts[
+                                                                            partAmountKey(
+                                                                                part.key,
+                                                                                group?.id ??
+                                                                                    null,
+                                                                            )
+                                                                        ] ?? ''
+                                                                    }
+                                                                    onChange={(
+                                                                        value,
+                                                                    ) =>
+                                                                        setRow(
+                                                                            index,
+                                                                            {
+                                                                                part_amounts:
+                                                                                    {
+                                                                                        ...row.part_amounts,
+                                                                                        [partAmountKey(
+                                                                                            part.key,
+                                                                                            group?.id ??
+                                                                                                null,
+                                                                                        )]:
+                                                                                            value,
+                                                                                    },
+                                                                            },
+                                                                        )
+                                                                    }
+                                                                />
+                                                            </TableCell>
+                                                        ),
+                                                    )}
+                                                    <TableCell />
+                                                </TableRow>
+                                            ))}
+                                            {priceParts.length > 0 && (
+                                                <TableRow>
+                                                    <TableCell
+                                                        colSpan={
+                                                            roomMinimum ? 3 : 2
+                                                        }
+                                                        className="text-right text-muted-foreground"
+                                                    >
+                                                        Your own part
+                                                    </TableCell>
+                                                    <TableCell
+                                                        colSpan={
+                                                            2 +
+                                                            childGroups.length
+                                                        }
+                                                    >
+                                                        {previews[index] ? (
+                                                            <span className="tabular-nums">
+                                                                {currency.code}{' '}
+                                                                <MoneyText
+                                                                    amount={
+                                                                        previews[
+                                                                            index
+                                                                        ].own
+                                                                    }
+                                                                    currency={
+                                                                        currency
+                                                                    }
+                                                                    plain
+                                                                />
+                                                                <span className="text-muted-foreground">
+                                                                    {' '}
+                                                                    · tax{' '}
+                                                                    <MoneyText
+                                                                        amount={
+                                                                            previews[
+                                                                                index
+                                                                            ]
+                                                                                .tax
+                                                                        }
+                                                                        currency={
+                                                                            currency
+                                                                        }
+                                                                        plain
+                                                                    />{' '}
+                                                                    · total with
+                                                                    tax{' '}
+                                                                    <MoneyText
+                                                                        amount={
+                                                                            previews[
+                                                                                index
+                                                                            ]
+                                                                                .total
+                                                                        }
+                                                                        currency={
+                                                                            currency
+                                                                        }
+                                                                        plain
+                                                                    />
+                                                                </span>
+                                                            </span>
+                                                        ) : (
+                                                            <span className="text-muted-foreground">
+                                                                –
+                                                            </span>
+                                                        )}
+                                                        <FieldError>
+                                                            {errors[
+                                                                `prices.${index}.parts`
+                                                            ] ??
+                                                                childGroups
+                                                                    .map(
+                                                                        (
+                                                                            group,
+                                                                        ) =>
+                                                                            errors[
+                                                                                `prices.${index}.child_parts.${group.id}`
+                                                                            ] &&
+                                                                            `${group.label}: ${errors[`prices.${index}.child_parts.${group.id}`]}`,
+                                                                    )
+                                                                    .find(
+                                                                        Boolean,
+                                                                    )}
+                                                        </FieldError>
+                                                    </TableCell>
+                                                </TableRow>
+                                            )}
+                                        </Fragment>
                                     ))}
                                     <TableRow>
                                         <TableCell

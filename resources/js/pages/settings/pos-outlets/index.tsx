@@ -2,12 +2,12 @@ import { useForm } from '@inertiajs/react';
 import { Plus, Search, Store, Utensils, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { EmptyState } from '@/components/pms/empty-state';
-import { EnumSelect } from '@/components/pms/enum-select';
 import { FormOverlay } from '@/components/pms/form-overlay';
 import {
     PosSettingsShell,
     posSettingsBreadcrumbs,
 } from '@/components/pms/pos/pos-settings-tabs';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import { StatusBadge } from '@/components/pms/status-badge';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -504,13 +504,13 @@ export default function PosOutletsIndex({
                                         : 'Required for API'}
                                 </Badge>
                             </div>
-                            <EnumSelect
+                            <SearchableSelect
                                 id="outlet-item"
                                 name="default_charge_item_id"
-                                allLabel={
+                                placeholder={
                                     form.data.pos_enabled
                                         ? 'None (built-in POS only)'
-                                        : undefined
+                                        : 'Pick an inclusive-tax charge item'
                                 }
                                 options={chargeItems}
                                 value={form.data.default_charge_item_id}
@@ -520,10 +520,7 @@ export default function PosOutletsIndex({
                                         value,
                                     )
                                 }
-                                placeholder="Pick an inclusive-tax charge item"
-                                aria-invalid={
-                                    !!form.errors.default_charge_item_id
-                                }
+                                invalid={!!form.errors.default_charge_item_id}
                             />
                             <FieldDescription>
                                 Used only when an external POS posts room

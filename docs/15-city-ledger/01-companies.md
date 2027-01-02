@@ -55,6 +55,7 @@ company_users        see Company portal (built: one open link per company)
 - Only an active derived plan of the same property can be Only these companies. `company_rate_plans` has a unique `(company_id, rate_plan_id)`; the company link cascades on delete and the plan link restricts. An archived plan is hidden everywhere but keeps its rows, and restoring it brings them back. A Suspended company keeps its rows.
 - `AddUnit` refuses a plan the reservation's company cannot use at the front desk: `rate_plan_not_linked_to_company`. The form filter is only a convenience. Channel ingestion skips this check.
 - `UpdateReservationCompany` refuses a change while a live unit uses a plan the new company cannot use (a plan open to no one else): `company_plan_conflict`, "Units use plans only the old company can book."
+- A trip checks an agent plan of another lodge with that lodge's own record of the company. See [Agent rates at another lodge](../09-packages/04-cross-property-packages.md#agent-rates-at-another-lodge).
 - `portal_cancel_cutoff_days` and the company's portal login (`company_users`) belong to the [Company portal](../23-company-portal/01-company-portal.md#portal-login). They are set in a Portal section on the Add company Sheet, the Portal tab and Bulk add. `portal_enabled` is dropped: the portal is on while the company has an Active link. Built: the Portal section on the Add company Sheet and the Portal tab (status, **Copy message**, **Reset password**, **Resend**), and the `portal_email` and `cancel_days` columns in Bulk add.
 
 ## Actions

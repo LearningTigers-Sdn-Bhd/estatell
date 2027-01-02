@@ -1,4 +1,5 @@
 import {
+    BedSingle,
     Banknote,
     BedDouble,
     Bus,
@@ -33,6 +34,9 @@ const kindIcons: Record<string, LucideIcon> = {
     'reservation.guest_attached': UserPlus,
     'reservation.add_on_added': Receipt,
     'reservation.add_on_removed': Receipt,
+    'reservation.extra_bed_assigned': BedSingle,
+    'reservation.extra_bed_changed': BedSingle,
+    'reservation.extra_bed_removed': BedSingle,
     'reservation.group_updated': Pencil,
     'reservation.booking_source_updated': Pencil,
     'reservation.external_reference_updated': Pencil,

@@ -38,6 +38,12 @@ class ReservationUnitAddOnController extends Controller
      */
     public function destroy(Request $request, Property $property, Reservation $reservation, ReservationUnit $unit, UnitAddOn $addOn, RemoveUnitAddOn $removeUnitAddOn): RedirectResponse
     {
+        if ($addOn->unit_extra_bed_id !== null) {
+            Inertia::flash('toast', ['type' => 'error', 'message' => __('This is the charge of an extra bed. Change or remove the extra bed instead.')]);
+
+            return back(fallback: $this->page($property, $reservation));
+        }
+
         Inertia::flash('toast', $removeUnitAddOn($request->user(), $addOn)
             ? ['type' => 'success', 'message' => __('Add-on removed.')]
             : ['type' => 'error', 'message' => __('This add-on cannot be removed. It is already gone, or its unit is closed.')]);

@@ -15,6 +15,7 @@ unit_add_ons    id, reservation_unit_id, charge_item_id, quantity, unit_amount,
 - No `property_id`: the table is scoped through the unit, like `unit_nights`.
 - `quantity` is at least 1 and `unit_amount` is 0 or more (database CHECKs).
 - The total is `quantity × unit_amount`. It is calculated, never stored.
+- A row with `unit_extra_bed_id` is a night of an [extra bed](../39-extra-beds/01-overview.md#charges). It is written and removed with its bed, never as an add-on.
 
 ## Rows by charging unit
 

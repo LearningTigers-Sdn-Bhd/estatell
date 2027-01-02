@@ -1,15 +1,8 @@
 import { useForm } from '@inertiajs/react';
 import { FormOverlay } from '@/components/pms/form-overlay';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import {
-    Select,
-    SelectContent,
-    SelectGroup,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from '@/components/ui/select';
 import { end, share, store } from '@/routes/settings/unit-owners/units';
 import { OwnerShareField } from './owner-share-field';
 
@@ -65,36 +58,18 @@ export function AddUnitForm({
         >
             <Field data-invalid={!!form.errors.room_id}>
                 <FieldLabel htmlFor="unit-owner-room">Unit</FieldLabel>
-                <Select
+                <SearchableSelect
+                    id="unit-owner-room"
                     name="room_id"
-                    value={form.data.room_id || null}
-                    items={items}
-                    onValueChange={(value) =>
-                        form.setData('room_id', value ?? '')
+                    options={items}
+                    value={form.data.room_id}
+                    onValueChange={(value) => form.setData('room_id', value)}
+                    placeholder={
+                        rooms.length ? 'Choose a unit' : 'No units available'
                     }
-                >
-                    <SelectTrigger
-                        id="unit-owner-room"
-                        aria-invalid={!!form.errors.room_id}
-                    >
-                        <SelectValue
-                            placeholder={
-                                rooms.length
-                                    ? 'Choose a unit'
-                                    : 'No units available'
-                            }
-                        />
-                    </SelectTrigger>
-                    <SelectContent alignItemWithTrigger={false}>
-                        <SelectGroup>
-                            {items.map((item) => (
-                                <SelectItem key={item.value} value={item.value}>
-                                    {item.label}
-                                </SelectItem>
-                            ))}
-                        </SelectGroup>
-                    </SelectContent>
-                </Select>
+                    clearable={false}
+                    invalid={!!form.errors.room_id}
+                />
                 <FieldError>{form.errors.room_id}</FieldError>
             </Field>
             <Field data-invalid={!!form.errors.starts_on}>

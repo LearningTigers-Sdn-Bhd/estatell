@@ -1,6 +1,7 @@
 import { useForm } from '@inertiajs/react';
 import { ID_TYPES, MALAYSIA_STATES } from '@/components/pms/e-invoice-fields';
 import { EnumSelect } from '@/components/pms/enum-select';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import { Button } from '@/components/ui/button';
 import {
     Field,
@@ -165,12 +166,13 @@ export function PosReceiptClaimDetailsForm({ token }: { token: string }) {
             {text('postal_code', 'Postcode')}
             <Field data-invalid={!!form.errors.state_code}>
                 <FieldLabel htmlFor="claim-state">State</FieldLabel>
-                <EnumSelect
+                <SearchableSelect
                     id="claim-state"
                     name="state_code"
                     options={MALAYSIA_STATES}
                     value={form.data.state_code}
                     onValueChange={(value) => form.setData('state_code', value)}
+                    clearable={false}
                 />
                 <FieldError>{form.errors.state_code}</FieldError>
             </Field>

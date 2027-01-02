@@ -44,8 +44,8 @@ Rules:
 | Need                            | Component                                                                            |
 | ------------------------------- | ------------------------------------------------------------------------------------ |
 | One value, 2–7 options          | `ToggleGroup`                                                                        |
-| One value, fixed list           | `EnumSelect` / `Select`                                                              |
-| One value, searchable           | `SearchableSelect`, or a domain picker (`GuestPicker`, `RatePlanPicker`, …)          |
+| One value, short fixed list     | `EnumSelect` / `Select`                                                              |
+| One value, the hotel's records  | `SearchableSelect`, or a domain picker (`GuestPicker`, `RatePlanPicker`, …)          |
 | Many values, 2–7 options        | `ToggleGroup multiple` (for example `WeekdayToggle`)                                 |
 | Many values, short list         | `EnumSelect multiple`                                                                |
 | Many values, long or searchable | `MultiCombobox`                                                                      |
@@ -54,6 +54,8 @@ Rules:
 | Country or nationality          | `CountrySelect` (flags from `CountryFlag`; `showFlags={false}` for other code lists) |
 
 - No native `<select>`.
+- A list of records that grows with the property is type-to-search (`SearchableSelect`): people, rooms, room types, rate plans, charge items, payment methods, folios, account codes, routes, boats, properties. So is a long code list (states, time zones, check-in times). A short list fixed by the app (status, type, mode, language) stays an `EnumSelect`. The restaurant till (checkout, tables, bills, manager approval) also stays an `EnumSelect`: it is used by touch, and typing opens the on-screen keyboard.
+- A `SearchableSelect` that saves on pick (Assign, Room for a lock) lists its empty choice ("Unassigned") as an option with its own value and sets `clearable={false}`, so emptying the text saves nothing.
 - `SearchableSelect` takes the same options as `EnumSelect` (groups, disabled, a second line). An option with an empty value is not listed: its label is the placeholder ("None") and the clear button picks it. A field that must keep a value sets `clearable={false}`. Clicking a picked value selects its text, so typing replaces it.
 - `EnumSelect multiple` trigger summary: 0 selected shows the placeholder, 1–2 show the labels, 3 or more show "first label +N".
 - `MultiCombobox`: chips, ⌫ removes the last chip, collapse to "+N more", optional "Create …" item.

@@ -51,7 +51,7 @@ class PaymentReceipt
 
         $trip = $payment->trip;
         $payments = $trip === null ? $payment->newCollection([$payment]) : $this->tripReceipt->shares($payment);
-        $payments->loadMissing(['folio.property.settings', 'folio.reservation.booker', 'folio.event:id,number', 'folio.payerGuest', 'folio.payerCompany', 'paymentMethod', 'receiver', 'folioLine', 'surchargeLine.children']);
+        $payments->loadMissing(['folio.property.settings', 'folio.reservation.booker', 'folio.event:id,number,starts_on,ends_on', 'folio.payerGuest', 'folio.payerCompany', 'paymentMethod', 'receiver', 'folioLine', 'surchargeLine.children']);
         $main = $payments->first(fn (Payment $share): bool => $share->folio->reservation_id === $trip?->lead_reservation_id) ?? $payments->firstOrFail();
         $folio = $main->folio;
         $property = $trip->property ?? $folio->property;
@@ -68,11 +68,14 @@ class PaymentReceipt
             $surcharge = $fee === null ? $surcharge : BigDecimal::of($surcharge ?? '0')->plus($fee);
             $surchargeTax = $feeTax === null ? $surchargeTax : BigDecimal::of($surchargeTax ?? '0')->plus($feeTax);
 
-            if ($trip !== null && $share->folio->reservation !== null) {
+            $stay = $share->folio->reservation;
+            $dayTrip = $share->folio->event;
+
+            if ($trip !== null && ($stay !== null || $dayTrip !== null)) {
                 $shares[] = new ReceiptShare(
                     propertyName: $share->folio->property->name,
-                    reservationReference: $share->folio->reservation->reference,
-                    stay: $this->tripReceipt->stayText($share->folio->reservation),
+                    reservationReference: $stay->reference ?? (string) $dayTrip?->number,
+                    stay: $stay === null ? $this->tripReceipt->dayTripText($dayTrip) : $this->tripReceipt->stayText($stay),
                     amount: (string) $amount->toScale(2),
                 );
             }

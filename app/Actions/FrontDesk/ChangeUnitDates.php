@@ -3,7 +3,9 @@
 namespace App\Actions\FrontDesk;
 
 use App\Actions\Boats\SyncBoatTripsToStay;
+use App\Actions\ExtraBeds\ShiftExtraBedsWithStay;
 use App\Actions\Facilities\MoveFacilityBookingsWithStay;
+use App\Actions\Packages\SaveNightPriceParts;
 use App\Actions\Reservations\SyncReservationStatus;
 use App\Actions\Transfers\SyncTransfersToStay;
 use App\Actions\Webhooks\TriggerWebhook;
@@ -20,6 +22,7 @@ use App\Models\UnitNight;
 use App\Models\User;
 use App\Services\Availability\AvailabilityService;
 use App\Services\Availability\NightAvailability;
+use App\Services\ExtraBeds\ExtraBedParty;
 use App\Services\FrontDesk\ArrivedEarlier;
 use App\Services\FrontDesk\CarriedRooms;
 use App\Services\NightAudit\CurrentBusinessDate;
@@ -51,7 +54,10 @@ class ChangeUnitDates
         private PackageStayDates $packageStayDates,
         private MoveFacilityBookingsWithStay $moveFacilityBookings,
         private ShiftAddOnsWithStay $shiftAddOnsWithStay,
+        private ShiftExtraBedsWithStay $shiftExtraBedsWithStay,
+        private ExtraBedParty $extraBedParty,
         private StayChoiceCheck $stayChoiceCheck,
+        private SaveNightPriceParts $saveNightPriceParts,
     ) {}
 
     /**
@@ -71,6 +77,7 @@ class ChangeUnitDates
      * gets rows for the new nights (`AddNightlyAddOnRows`). When the arrival moves, the reservation's facility bookings and the
      * unit's dated add-ons move with it, and those after a shorter stay are cancelled or removed
      * (`MoveFacilityBookingsWithStay`, `ShiftAddOnsWithStay`). A guest who came earlier keeps them on their dates.
+     * Its extra beds follow the new dates while they are free (`ShiftExtraBedsWithStay`).
      * `$choices` are what staff picked in the form in place of that (`StayChoices`). They are checked
      * (`StayChoiceCheck`) with the reservation's bookings and facilities locked, before the first write, and a refusal
      * (`stay_choice_refused`) comes with `choiceRefusal`, which names the booking or add-on. `ChangeGroupDates` checks
@@ -222,14 +229,16 @@ class ChangeUnitDates
                 $prices = [...$package->packageNights, ...$extra['nights']];
             }
 
+            $party = $this->extraBedParty->priced($locked);
+
             foreach ($this->runs($quotedNights) as $run) {
                 $quote = $this->rateQuoteService->quote(new RateQuoteRequest(
                     $ratePlan,
                     $roomType,
                     $run[0],
                     $run[array_key_last($run)]->addDay(),
-                    $locked->adults,
-                    array_values($locked->childAges()->pluck('age')->map(fn (mixed $age): int => (int) $age)->all()),
+                    $party['adults'],
+                    $party['childAges'],
                     1,
                     reservationId: $locked->reservation_id,
                 ));
@@ -251,7 +260,7 @@ class ChangeUnitDates
 
             $currency = $locked->property->settings?->currency->getCurrencyCode() ?? 'MYR';
             $previousTotal = $this->total($locked, $currency);
-            $previousNights = $locked->nights()->orderBy('date')->get();
+            $previousNights = $locked->nights()->with($package === null ? [] : ['priceParts'])->orderBy('date')->get();
             $fee = '0.00';
             $feeCharged = false;
             // A guest who came earlier keeps what they booked: only a stay moved to other dates takes it along.
@@ -292,6 +301,7 @@ class ChangeUnitDates
             $stayEffects = new StayChangeEffects(
                 ($this->moveFacilityBookings)($actor, $locked, $oldArrival->toDateString(), $oldDeparture->toDateString(), $businessDate, $followArrival, $choices),
                 $addOns,
+                ($this->shiftExtraBedsWithStay)($locked, $oldArrival, $oldDeparture, $businessDate->toImmutable(), $followArrival),
             );
 
             $unassigned = $this->addNights($locked, $roomType, $addedNights, $prices, $previousNights, $template);
@@ -299,6 +309,10 @@ class ChangeUnitDates
             // A package's kept nights take their new price too: the package moves with the stay.
             foreach ($package === null ? [] : $prices as $date => $columns) {
                 $locked->nights()->whereDate('date', $date)->update($columns);
+            }
+
+            if ($package !== null && $package->packageNights !== []) {
+                $this->saveNightPriceParts->carry($locked, $previousNights->where('rate_plan_id', $locked->rate_plan_id)->values(), array_keys($package->packageNights));
             }
 
             ($this->addNightlyAddOnRows)($locked, $addedNights, $businessDate->toImmutable());

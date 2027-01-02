@@ -14,6 +14,9 @@ export default function RatePlanPackagePricing({
     prices,
     hasOwnPrices,
     ageGroups,
+    parts,
+    chargeItems,
+    splitPolicyFees,
     weekdays,
     weekdayOptions,
     derivation,
@@ -26,6 +29,9 @@ export default function RatePlanPackagePricing({
     /** Also counts prices kept for a room type the package does not sell now: following another plan deletes them. */
     hasOwnPrices: boolean;
     ageGroups: App.Data.Property.PropertyAgeGroupData[];
+    parts: App.Data.Rates.RatePlanPartData[];
+    chargeItems: App.Data.Rates.PricePartChargeItemData[];
+    splitPolicyFees: boolean;
     weekdays: string[];
     weekdayOptions: { value: string; label: string; shortLabel: string }[];
     derivation: App.Data.Rates.RatePlanDerivationData;
@@ -39,6 +45,9 @@ export default function RatePlanPackagePricing({
             roomTypes={roomTypes}
             prices={prices}
             ageGroups={ageGroups}
+            parts={parts}
+            chargeItems={chargeItems}
+            splitPolicyFees={splitPolicyFees}
             weekdays={weekdays}
             weekdayOptions={weekdayOptions}
             currency={currency}

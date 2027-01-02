@@ -27,7 +27,7 @@ class ChangeRatePlanBasis
      * The plan's prices are cleared, because an amount means something else on the other basis. Selling restrictions stay.
      * A plan charged per guest gets the starter child prices (youngest group free, every other group 50%), any other plan
      * has none. Entering or leaving Package also clears the long-stay discounts, the activities, the itinerary, the arrival
-     * weekdays and the package rules. Between Per room and Per guest the discounts stay, and an amount is taken once per room,
+     * weekdays, the price parts and the package rules. Price parts stay when only the package's unit changes, without their amounts. Between Per room and Per guest the discounts stay, and an amount is taken once per room,
      * as it was on the Per room plan. A new package cannot be the Timeline's default plan, so it is removed there.
      *
      * Returns false, writing nothing, when `PricingBasisLock` refuses the plan or a room type it sells, when the new basis is
@@ -65,6 +65,7 @@ class ChangeRatePlanBasis
                 $this->clearPackageSetup($ratePlan);
             }
 
+            $ratePlan->parts()->update(['single_supplement_amount' => '0.00']);
             $ratePlan->stayDiscounts()->where('discount_type', StayDiscountType::Amount)->update(['per_room' => $basis === PricingBasis::PerGuest]);
 
             if ($isPackage) {
@@ -132,7 +133,8 @@ class ChangeRatePlanBasis
         $ratePlan->activities()->delete();
         $ratePlan->packageLegs()->delete();
         $ratePlan->arrivalWeekdays()->delete();
-        $ratePlan->forceFill(['extra_night_rate_plan_id' => null, 'extra_bed_night_rate_plan_id' => null, 'drop_out_pricing' => null]);
+        $ratePlan->parts()->delete();
+        $ratePlan->forceFill(['split_policy_fees' => false, 'extra_night_rate_plan_id' => null, 'extra_bed_night_rate_plan_id' => null, 'drop_out_pricing' => null]);
     }
 
     /**

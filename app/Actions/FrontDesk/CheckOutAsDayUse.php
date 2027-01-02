@@ -3,6 +3,7 @@
 namespace App\Actions\FrontDesk;
 
 use App\Actions\Boats\SyncBoatTripsToStay;
+use App\Actions\ExtraBeds\RemoveUnitExtraBeds;
 use App\Actions\Facilities\MoveFacilityBookingsWithStay;
 use App\Actions\Folio\PostDayUseBlock;
 use App\Actions\Transfers\SyncTransfersToStay;
@@ -26,6 +27,7 @@ class CheckOutAsDayUse
         private PostDayUseBlock $postDayUseBlock,
         private CheckOutAndRefund $checkOutAndRefund,
         private UnpostedAddOnsAfter $unpostedAddOnsAfter,
+        private RemoveUnitExtraBeds $removeUnitExtraBeds,
         private SyncBoatTripsToStay $syncBoatTripsToStay,
         private SyncTransfersToStay $syncTransfersToStay,
         private MoveFacilityBookingsWithStay $moveFacilityBookings,
@@ -66,6 +68,7 @@ class CheckOutAsDayUse
         $oldDates = ['arrival_date' => $locked->arrival_date->toDateString(), 'departure_date' => $locked->departure_date->toDateString()];
         $locked->nights()->delete();
         $this->unpostedAddOnsAfter->query($locked, $locked->arrival_date)->delete();
+        ($this->removeUnitExtraBeds)($locked);
         $locked->forceFill([
             'stay_type' => StayType::DayUse,
             'departure_date' => $locked->arrival_date,

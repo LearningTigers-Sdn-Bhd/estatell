@@ -1,5 +1,5 @@
-import { EnumSelect } from '@/components/pms/enum-select';
 import { MoneyText } from '@/components/pms/money-text';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Separator } from '@/components/ui/separator';
@@ -63,7 +63,7 @@ export function CollectSection({
                             {paymentOptions === undefined ? (
                                 <Skeleton className="h-9 w-full" />
                             ) : (
-                                <EnumSelect
+                                <SearchableSelect
                                     id="check-out-payment_method_id"
                                     options={methods.map((one) => ({
                                         value: String(one.id),
@@ -73,7 +73,8 @@ export function CollectSection({
                                     onValueChange={(value) =>
                                         form.setData('payment_method_id', value)
                                     }
-                                    aria-invalid={!!errors.payment_method_id}
+                                    invalid={!!errors.payment_method_id}
+                                    clearable={false}
                                 />
                             )}
                             <FieldError>{errors.payment_method_id}</FieldError>

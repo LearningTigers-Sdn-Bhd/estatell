@@ -324,7 +324,7 @@ class ReservationUnitStayController extends Controller
     {
         $result = $reinstateUnit($request->user(), $unit, $request->string('reason')->toString());
 
-        return $this->respond($property, $reservation, $result->refusal, $refusals, __('Unit reinstated. Assign its rooms again.'));
+        return $this->respond($property, $reservation, $result->refusal, $refusals, __('Unit reinstated. Assign its rooms again.'), $result->stayEffects?->note(), warn: $result->stayEffects?->needsCheck() ?? false);
     }
 
     /**

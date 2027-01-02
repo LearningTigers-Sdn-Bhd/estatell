@@ -3,6 +3,7 @@
 namespace App\Services\Rates\Pricing;
 
 use App\Enums\AgeBandPricing;
+use App\Enums\PackagePriceSource;
 use App\Enums\PackageUnit;
 use App\Enums\SellUnit;
 use App\Models\PackagePrice;
@@ -157,19 +158,19 @@ class PackagePricing implements StayPricing
     {
         $plan = $stay->ratePlan;
         $amount = Money::of($price->amount, $stay->currency);
-        $part = fn (string $label, int $quantity, Money $unit, bool $extra = false): PackagePricePart => new PackagePricePart($label, $quantity, $unit, $unit->multipliedBy($quantity), $extra);
+        $part = fn (string $label, int $quantity, Money $unit, bool $extra = false, PackagePriceSource $source = PackagePriceSource::RowPrice, ?int $ageGroupId = null): PackagePricePart => new PackagePricePart($label, $quantity, $unit, $unit->multipliedBy($quantity), $extra, $source, $ageGroupId);
         $groups = $stay->childAgeGroupIds === [] ? collect() : PropertyAgeGroup::query()->whereIn('id', $stay->childAgeGroupIds)->pluck('label', 'id');
 
         if ($stay->roomType->sell_unit === SellUnit::Bed) {
             if ($stay->adults === 0 && count($stay->childAgeGroupIds) === 1) {
-                return [$part(__(':group bed', ['group' => $groups[$stay->childAgeGroupIds[0]] ?? __('Child')]), 1, $this->childPrice($stay, $price, $stay->childAgeGroupIds[0], $amount, $arrival), true)];
+                return [$part(__(':group bed', ['group' => $groups[$stay->childAgeGroupIds[0]] ?? __('Child')]), 1, $this->childPrice($stay, $price, $stay->childAgeGroupIds[0], $amount, $arrival), true, PackagePriceSource::Child, $stay->childAgeGroupIds[0])];
             }
 
-            $parts = [$part(trans_choice('Bed|Beds', $stay->beds), $stay->beds, $amount), ...array_map(fn (int $groupId): PackagePricePart => $part(__(':group (shares a bed)', ['group' => $groups[$groupId] ?? __('Child')]), 1, Money::zero($stay->currency), true), $stay->childAgeGroupIds)];
+            $parts = [$part(trans_choice('Bed|Beds', $stay->beds), $stay->beds, $amount), ...array_map(fn (int $groupId): PackagePricePart => $part(__(':group (shares a bed)', ['group' => $groups[$groupId] ?? __('Child')]), 1, Money::zero($stay->currency), true, PackagePriceSource::Child, $groupId), $stay->childAgeGroupIds)];
             $bedSupplement = $this->supplements->bed($plan, $amount);
 
             if ($stay->adults === 1 && $stay->beds === 1 && $stay->childAgeGroupIds === [] && $stay->partyPax === 1 && $bedSupplement->isPositive()) {
-                $parts[] = $part(__('Single supplement'), 1, $bedSupplement);
+                $parts[] = $part(__('Single supplement'), 1, $bedSupplement, source: PackagePriceSource::BedSupplement);
             }
 
             return $parts;
@@ -180,8 +181,8 @@ class PackagePricing implements StayPricing
 
             return array_values(array_filter([
                 $part(__('Room'), 1, $amount),
-                $extraAdults > 0 ? $part(__('Extra adult'), $extraAdults, Money::of($plan->extra_adult_amount, $stay->currency), true) : null,
-                $stay->childAgeGroupIds !== [] ? $part(__('Extra child'), count($stay->childAgeGroupIds), Money::of($plan->extra_child_amount, $stay->currency), true) : null,
+                $extraAdults > 0 ? $part(__('Extra adult'), $extraAdults, Money::of($plan->extra_adult_amount, $stay->currency), true, PackagePriceSource::ExtraGuest) : null,
+                $stay->childAgeGroupIds !== [] ? $part(__('Extra child'), count($stay->childAgeGroupIds), Money::of($plan->extra_child_amount, $stay->currency), true, PackagePriceSource::ExtraGuest) : null,
             ]));
         }
 
@@ -193,7 +194,7 @@ class PackagePricing implements StayPricing
             $childAmount = $this->childPrice($stay, $price, $groupId, $amount, $arrival);
 
             if ($childAmount->isZero()) {
-                $parts[] = $part($groups[$groupId] ?? __('Child'), 1, $childAmount, true);
+                $parts[] = $part($groups[$groupId] ?? __('Child'), 1, $childAmount, true, PackagePriceSource::Child, $groupId);
 
                 continue;
             }
@@ -207,7 +208,7 @@ class PackagePricing implements StayPricing
                 continue;
             }
 
-            $parts[] = $part($groups[$groupId] ?? __('Child'), 1, $childAmount, true);
+            $parts[] = $part($groups[$groupId] ?? __('Child'), 1, $childAmount, true, PackagePriceSource::Child, $groupId);
         }
 
         if ($price->min_guests !== null && $paying < $price->min_guests) {
@@ -217,7 +218,7 @@ class PackagePricing implements StayPricing
         $supplement = $this->supplements->single($plan, $amount);
 
         if ($stay->adults === 1 && ! $stay->sharesWithChild && $supplement->isPositive()) {
-            $parts[] = $part(__('Single supplement'), 1, $supplement);
+            $parts[] = $part(__('Single supplement'), 1, $supplement, source: PackagePriceSource::SingleSupplement);
         }
 
         return $parts;

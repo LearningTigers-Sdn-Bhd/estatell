@@ -8,6 +8,7 @@ import { EnumSelect } from '@/components/pms/enum-select';
 import type { EnumOption } from '@/components/pms/enum-select';
 import { FilterBar } from '@/components/pms/filter-bar';
 import { PageHeader } from '@/components/pms/page-header';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import { StatusBadge } from '@/components/pms/status-badge';
 import { Button } from '@/components/ui/button';
 import { dashboard } from '@/routes/admin';
@@ -209,11 +210,11 @@ export default function SignInEventsIndex({
                         aria-label="Result"
                         className="w-52"
                     />
-                    <EnumSelect
+                    <SearchableSelect
                         options={properties}
                         value={filters.property}
                         onValueChange={(property) => visit({ property })}
-                        allLabel="All properties"
+                        placeholder="All properties"
                         aria-label="Property"
                         className="w-52"
                     />

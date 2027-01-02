@@ -9,6 +9,7 @@ use App\Models\TransactionCode;
 use App\Services\Catalogues\TaxCalculationResult;
 use App\Services\Catalogues\TaxCalculator;
 use App\Services\Catalogues\UnknownNationalityTaxes;
+use App\Services\Packages\BookedPriceSplit;
 use Brick\Money\Money;
 
 /**
@@ -17,17 +18,18 @@ use Brick\Money\Money;
  * `ScheduledFolioRows` shows it, so the two agree, but while the
  * nationality is missing the post is refused and the Scheduled row only leaves out the foreign-guest taxes. Taxes use the nationality of the folio's payer guest, else
  * the event's payer, else the reservation's booker, as the Book facility quote does. Null for a booking charged by
- * hand (no price). See docs/33-facilities/04-facility-bookings.md#posting.
+ * hand (no price). A tour with price parts charges the hotel's own part on the facility's code and each part on its own
+ * item, with that item's taxes (`parts`, keys `facility:{id}:part:{part id}`). See docs/33-facilities/04-facility-bookings.md#posting.
  */
 class FacilityBookingCharge
 {
-    public function __construct(private TaxCalculator $taxCalculator, private UnknownNationalityTaxes $unknownNationalityTaxes) {}
+    public function __construct(private TaxCalculator $taxCalculator, private UnknownNationalityTaxes $unknownNationalityTaxes, private BookedPriceSplit $bookedPriceSplit) {}
 
     /**
      * The charge to post. Expects `facility.chargeItem.transactionCode`, `folio.payerGuest`, `event.payerGuest` and `reservation.booker`
      * to be loaded, and the property's `settings`.
      *
-     * @return array{code: TransactionCode, description: string, quantity: int, unitAmount: Money, tax: TaxCalculationResult}|null
+     * @return array{code: TransactionCode, description: string, quantity: int, unitAmount: Money, tax: TaxCalculationResult, parts: list<array{key: string, code: TransactionCode, description: string, amount: Money, tax: TaxCalculationResult}>}|null
      */
     public function for(Property $property, FacilityBooking $booking): ?array
     {
@@ -43,6 +45,7 @@ class FacilityBookingCharge
         return [
             ...$charge,
             'tax' => $this->taxCalculator->calculate($property, $charge['code'], $charge['unitAmount']->multipliedBy($charge['quantity']), (string) $charge['quantity'], $nationality),
+            'parts' => array_map(fn (array $part): array => [...$part, 'tax' => $this->taxCalculator->calculate($property, $part['code'], $part['amount'], '1', $nationality)], $charge['parts']),
         ];
     }
 
@@ -50,7 +53,7 @@ class FacilityBookingCharge
      * The charge to show before it is posted: a missing nationality leaves out only the foreign-guest taxes, named in
      * `taxesLeftOut`. Expects the same relations as `for()`.
      *
-     * @return array{code: TransactionCode, description: string, quantity: int, unitAmount: Money, tax: TaxCalculationResult, taxesLeftOut: list<string>}|null
+     * @return array{code: TransactionCode, description: string, quantity: int, unitAmount: Money, tax: TaxCalculationResult, taxesLeftOut: list<string>, parts: list<array{key: string, code: TransactionCode, description: string, amount: Money, tax: TaxCalculationResult, taxesLeftOut: list<string>}>}|null
      */
     public function forDisplay(Property $property, FacilityBooking $booking): ?array
     {
@@ -62,20 +65,27 @@ class FacilityBookingCharge
 
         ['nationality' => $nationality, 'code' => $code] = $charge;
         unset($charge['nationality']);
-        $taxes = $property->taxes()
-            ->whereHas('applicableTransactionCodes', fn ($query) => $query->whereKey($code->id))
-            ->with('applicableTransactionCodes:id')
-            ->get();
+        $shown = function (TransactionCode $code, Money $amount, int $quantity) use ($property, $nationality): array {
+            $taxes = $property->taxes()
+                ->whereHas('applicableTransactionCodes', fn ($query) => $query->whereKey($code->id))
+                ->with('applicableTransactionCodes:id')
+                ->get();
+
+            return [
+                'tax' => $this->taxCalculator->calculateWithTaxes($property, $this->unknownNationalityTaxes->known($taxes, $nationality), $amount, (string) $quantity, $nationality),
+                'taxesLeftOut' => $this->unknownNationalityTaxes->leftOut($taxes, $code, $nationality),
+            ];
+        };
 
         return [
             ...$charge,
-            'tax' => $this->taxCalculator->calculateWithTaxes($property, $this->unknownNationalityTaxes->known($taxes, $nationality), $charge['unitAmount']->multipliedBy($charge['quantity']), (string) $charge['quantity'], $nationality),
-            'taxesLeftOut' => $this->unknownNationalityTaxes->leftOut($taxes, $code, $nationality),
+            ...$shown($code, $charge['unitAmount']->multipliedBy($charge['quantity']), $charge['quantity']),
+            'parts' => array_map(fn (array $part): array => [...$part, ...$shown($part['code'], $part['amount'], 1)], $charge['parts']),
         ];
     }
 
     /**
-     * @return array{code: TransactionCode, description: string, quantity: int, unitAmount: Money, nationality: string|null}|null
+     * @return array{code: TransactionCode, description: string, quantity: int, unitAmount: Money, nationality: string|null, parts: list<array{key: string, code: TransactionCode, description: string, amount: Money}>}|null
      */
     private function charge(Property $property, FacilityBooking $booking): ?array
     {
@@ -88,6 +98,7 @@ class FacilityBookingCharge
         // A tour's price is for its whole party, charged once.
         $quantity = $booking->tour_rate_plan_id !== null ? 1 : $facility->rate_basis->quantity($booking->starts_at, $booking->ends_at, $booking->quantity, $facility->booked_by, $booking->private);
         $unitAmount = Money::of($booking->unit_amount, $property->settings->currency->getCurrencyCode());
+        ['own' => $unitAmount, 'parts' => $parts] = $this->bookedPriceSplit->of($unitAmount, $booking->priceParts);
         $nationality = $booking->folio->payerGuest->nationality_code
             ?? $booking->event->payerGuest->nationality_code
             ?? $booking->reservation?->booker?->nationality_code;
@@ -98,6 +109,12 @@ class FacilityBookingCharge
             'quantity' => $quantity,
             'unitAmount' => $unitAmount,
             'nationality' => $nationality,
+            'parts' => array_map(fn (array $line): array => [
+                'key' => 'facility:'.$booking->id.':part:'.$line['part']->id,
+                'code' => $line['part']->chargeItem->transactionCode,
+                'description' => $line['part']->name.' · '.$booking->tourRatePlan?->name,
+                'amount' => $line['amount'],
+            ], $parts),
         ];
     }
 
@@ -108,7 +125,7 @@ class FacilityBookingCharge
      */
     public static function relations(): array
     {
-        return ['facility.chargeItem.transactionCode', 'folio.payerGuest', 'event.payerGuest', 'reservation.booker', 'tourRatePlan'];
+        return ['facility.chargeItem.transactionCode', 'folio.payerGuest', 'event.payerGuest', 'reservation.booker', 'tourRatePlan', 'priceParts.chargeItem.transactionCode'];
     }
 
     /**

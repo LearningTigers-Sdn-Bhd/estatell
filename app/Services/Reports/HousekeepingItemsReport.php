@@ -16,8 +16,8 @@ use Carbon\CarbonImmutable;
 
 /**
  * The items housekeeping sets up in each room on one date: the add-ons of charge items marked "Show to housekeeping"
- * (an extra bed). An item is in the room on the nights it covers: every night of the stay for an undated or one-off
- * item, the nights of its rows for a nightly one. On the date it is Set up (its first night), In room, or Remove (the
+ * (a baby cot), and the extra beds assigned to rooms, free ones too. An item is in the room on the nights it covers:
+ * every night of the stay for an undated or one-off item, the nights of its rows for a nightly one. On the date it is Set up (its first night), In room, or Remove (the
  * day after its last night). Units of every status that holds a room count, cancelled and no-show units do not.
  */
 class HousekeepingItemsReport implements HasTotals, Report
@@ -40,8 +40,10 @@ class HousekeepingItemsReport implements HasTotals, Report
             ->where('stay_type', StayType::Overnight->value)
             ->whereDate('arrival_date', '<=', $today)
             ->whereDate('departure_date', '>=', $today)
-            ->whereHas('addOns.chargeItem', fn ($items) => $items->where('housekeeping_item', true))
-            ->with(['reservation.booker', 'roomType', 'guests.guest', 'addOns' => fn ($addOns) => $addOns->whereHas('chargeItem', fn ($items) => $items->where('housekeeping_item', true)), 'addOns.chargeItem'])
+            ->where(fn ($query) => $query
+                ->whereHas('addOns.chargeItem', fn ($items) => $items->where('housekeeping_item', true))
+                ->orWhereHas('extraBeds', fn ($beds) => $beds->whereDate('starts_on', '<=', $today)->whereDate('ends_on', '>=', $today)))
+            ->with(['reservation.booker', 'roomType', 'guests.guest', 'addOns' => fn ($addOns) => $addOns->whereHas('chargeItem', fn ($items) => $items->where('housekeeping_item', true)), 'addOns.chargeItem', 'extraBeds.extraBed'])
             ->orderBy('id')
             ->get();
 
@@ -51,6 +53,8 @@ class HousekeepingItemsReport implements HasTotals, Report
         $rows = [];
 
         foreach ($units as $unit) {
+            $items = [];
+
             foreach ($unit->addOns->groupBy('charge_item_id') as $itemId => $addOns) {
                 $nights = [];
 
@@ -60,6 +64,23 @@ class HousekeepingItemsReport implements HasTotals, Report
                     }
                 }
 
+                $items[$itemId] = ['name' => $addOns->first()->chargeItem->name, 'nights' => $nights];
+            }
+
+            foreach ($unit->extraBeds->groupBy('extra_bed_id') as $beds) {
+                $nights = [];
+
+                foreach ($beds as $bed) {
+                    for ($night = $bed->starts_on; $night->lt($bed->ends_on); $night = $night->addDay()) {
+                        $nights[$night->toDateString()] = ($nights[$night->toDateString()] ?? 0) + 1;
+                    }
+                }
+
+                $extraBed = $beds->first()->extraBed;
+                $items[$extraBed->charge_item_id] = ['name' => $extraBed->name, 'nights' => $nights];
+            }
+
+            foreach ($items as $itemId => ['name' => $itemName, 'nights' => $nights]) {
                 $action = match (true) {
                     isset($nights[$today]) && ! isset($nights[$yesterday]) => __('Set up'),
                     isset($nights[$today]) => __('In room'),
@@ -84,7 +105,7 @@ class HousekeepingItemsReport implements HasTotals, Report
                     room: $roomsToday[$unit->id] ?? $lastNight[$unit->id] ?? $unit->roomType->name,
                     guest: $occupant->full_name,
                     pax: $unit->adults + $unit->children,
-                    item: $addOns->first()->chargeItem->name,
+                    item: $itemName,
                     quantity: $nights[$today] ?? $nights[$yesterday],
                     action: $action,
                     arrival: $unit->arrival_date->toDateString(),

@@ -22,7 +22,7 @@ function room(string $date, string $amount = '250.00', int $unit = 1, ?int $line
 
 function printSettings(array $attributes = []): PrintSetting
 {
-    return new PrintSetting(['show_unit_on_lines' => true, 'nightly_breakdown' => false, 'tax_breakdown' => true, 'show_amount_in_words' => false, ...$attributes]);
+    return new PrintSetting(['show_unit_on_lines' => true, 'nightly_breakdown' => false, 'tax_breakdown' => true, 'show_amount_in_words' => false, 'combine_price_parts' => false, ...$attributes]);
 }
 
 function group(array $rows, array $settings = []): DocumentLineGroups

@@ -176,7 +176,7 @@ function CancelReservationForm({
                         This booking is part of a package. Cancelling it does
                         not cancel{' '}
                         {linkedStays.map((stay, position) => (
-                            <span key={stay.legOrder}>
+                            <span key={stay.reference}>
                                 {position > 0 && ', '}
                                 {stay.href !== null ? (
                                     <Link

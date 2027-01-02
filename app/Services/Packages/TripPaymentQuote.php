@@ -6,6 +6,7 @@ use App\Actions\Packages\PayTripResult;
 use App\Actions\Payments\PaymentResult;
 use App\Data\Packages\TripPaymentQuoteData;
 use App\Data\Packages\TripPaymentShareData;
+use App\Models\Event;
 use App\Models\PaymentMethod;
 use App\Models\Property;
 use App\Models\Reservation;
@@ -15,7 +16,7 @@ use App\Services\Payments\PaymentQuote;
 use Brick\Math\BigDecimal;
 
 /**
- * Quotes one payment for a whole trip before it is recorded: the share of each live stay, the surcharges with their tax
+ * Quotes one payment for a whole trip before it is recorded: the share of each booking, the surcharges with their tax
  * and the total to collect. The shares come from `TripPaymentPlanner`, like the ones `PayTrip` records. It writes
  * nothing. See docs/09-packages/04-cross-property-packages.md#pay-the-trip.
  */
@@ -49,7 +50,9 @@ class TripPaymentQuote
 
         foreach ($plan->taking() as $index => $share) {
             $stay = $plan->stays[$index];
-            $quote = $this->paymentQuote->quote($stay['reservation'], $stay['method'], (string) $share, $index === $plan->feeIndex);
+            $quote = $stay['booking'] instanceof Event
+                ? $this->paymentQuote->quoteFor($stay['lodge'], $stay['booking']->payerGuest?->nationality_code, $stay['method'], (string) $share, $index === $plan->feeIndex)
+                : $this->paymentQuote->quote($stay['booking'], $stay['method'], (string) $share, $index === $plan->feeIndex);
 
             if ($quote->isRefused()) {
                 return $this->refused((string) $quote->refusal, $stay['lodge']->name);
@@ -65,7 +68,7 @@ class TripPaymentQuote
         return new TripPaymentQuoteData(
             shares: array_map(fn (array $stay, BigDecimal $share): TripPaymentShareData => new TripPaymentShareData(
                 propertyName: $stay['lodge']->name,
-                reference: $stay['reservation']->reference,
+                reference: $stay['booking'] instanceof Event ? $stay['booking']->number : $stay['booking']->reference,
                 owes: (string) $stay['balance']->toScale(2),
                 amount: (string) $share->toScale(2),
             ), $plan->stays, $plan->shares),

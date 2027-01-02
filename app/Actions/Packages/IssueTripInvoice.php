@@ -27,7 +27,7 @@ class IssueTripInvoice
      * Issue the one invoice of the reservation's trip, once every folio of the trip is closed. The number comes from the
      * trip lodge's Invoice series; a trip invoice that was reopened keeps its number. The actor needs `folio.close` at
      * the trip lodge (`TripLodges::allows`). The trip row is locked first and a refusal writes and logs nothing:
-     * not in a trip, already issued, a folio still open (naming each), no folio at all, or no access. Logs
+     * not in a trip, already issued, a folio still open (naming each), a day trip whose tour is not charged yet (`day_trip_uncharged`), no folio at all, or no access. Logs
      * `trip.invoiced` on the lead reservation. See docs/09-packages/04-cross-property-packages.md#trip-invoice.
      */
     public function __invoke(User $actor, Property $property, Reservation $reservation): TripInvoiceResult
@@ -58,6 +58,12 @@ class IssueTripInvoice
 
             if ($open !== []) {
                 return TripInvoiceResult::refused(TripInvoiceResult::REFUSAL_FOLIOS_OPEN, $open);
+            }
+
+            $uncharged = $this->tripInvoicing->uncharged($folios);
+
+            if ($uncharged !== []) {
+                return TripInvoiceResult::refused(TripInvoiceResult::REFUSAL_DAY_TRIP_UNCHARGED, $uncharged);
             }
 
             if ($folios->isEmpty()) {

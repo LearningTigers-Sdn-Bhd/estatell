@@ -25,6 +25,7 @@ use App\Models\Trip;
 use App\Models\User;
 use App\Services\Packages\PackageBedSharing;
 use App\Services\Packages\PackagePriceQuote;
+use App\Services\Packages\TripCompanyRates;
 use App\Services\Packages\TripGuests;
 use App\Services\Packages\TripLodges;
 use App\Services\Rates\PricingBasisLock;
@@ -44,6 +45,8 @@ class CreatePackageBooking
         private TripLodges $tripLodges,
         private TripGuests $tripGuests,
         private PricingBasisLock $pricingBasisLock,
+        private AddDayTrip $addDayTrip,
+        private TripCompanyRates $tripCompanyRates,
     ) {}
 
     /**
@@ -57,6 +60,7 @@ class CreatePackageBooking
      * price (`PackagePriceQuote`, from the first package stay), and each partner lodge books on the complimentary plan its
      * package leg names, at 0.00. `overrideTotal` replaces the package price and needs a reason. A free infant in a dorm
      * shares an adult's bed (`PackageBedSharing`). Guests and remarks are copied to every lodge.
+     * Then each day trip is added to the trip (`AddDayTrip`); a refused one rolls everything back.
      *
      * Refuses, writing nothing: a plan that is not an active package this user can book (`package_not_found`); a package
      * without exactly one seller stay (`seller_leg_required`); no stay at this lodge (`trip_lodge_missing`); a stay with no
@@ -114,6 +118,7 @@ class CreatePackageBooking
         }
 
         $totals = [];
+        $packageParts = [];
         $quoted = null;
 
         if ($plan !== null) {
@@ -125,11 +130,12 @@ class CreatePackageBooking
             }
 
             $quoted = Money::sum(...$quote['totals']);
+            $packageParts = $quote['parts'];
             $totals = $data->overrideTotal === null ? $quote['totals'] : $this->shareOverride($data->overrideTotal, $quote['totals']);
         }
 
         try {
-            return DB::transaction(function () use ($actor, $property, $plan, $data, $sellerIndex, $leadIndex, $totals, $quoted): PackageBookingResult {
+            return DB::transaction(function () use ($actor, $property, $plan, $data, $sellerIndex, $leadIndex, $totals, $packageParts, $quoted): PackageBookingResult {
                 $groupId = (string) Str::uuid();
                 $order = array_values(array_unique(array_merge([$leadIndex], $sellerIndex === null ? [] : [$sellerIndex], array_keys($data->legs))));
                 $booked = [];
@@ -156,7 +162,7 @@ class CreatePackageBooking
                     if ($index === $sellerIndex) {
                         $reason = $data->overrideTotal === null ? __('Package price') : trim((string) $data->overrideReason);
                         $reservation = $this->book($actor, $property, $legProperty, $source, $leg, $guests, $index, $data,
-                            fn (int $line): array => [$plan->id, $totals[$line], $reason], $this->tripNote($lead, $property, $data->notes), true);
+                            fn (int $line): array => [$plan->id, $totals[$line], $reason], $this->tripNote($lead, $property, $data->notes), true, $packageParts);
                         $seller = $reservation;
                         $sellerLodge = $legProperty;
                     } elseif ($leg->isPaidStay()) {
@@ -236,6 +242,14 @@ class CreatePackageBooking
                     ])
                     ->log($plan === null ? 'Trip booked' : 'Package booked');
 
+                foreach ($data->dayTrips as $index => $dayTrip) {
+                    $added = ($this->addDayTrip)($actor, $property, $lead, $dayTrip);
+
+                    if ($added->isRefused()) {
+                        throw new PackageRefused(PackageBookingResult::fromDayTrip($added, $index));
+                    }
+                }
+
                 return PackageBookingResult::created($seller, $partners, $lead, $stays);
             });
         } catch (PackageRefused $refused) {
@@ -285,16 +299,19 @@ class CreatePackageBooking
     /**
      * Book one estatell stay through `CreateBooking` at `$legProperty`. `$price` gives each line its plan id, and for a
      * package stay its unit total and reason; a paid stay has none, so `CreateBooking` prices it. A stay at the trip lodge
-     * gets the company, billing, sales person and market segment.
+     * gets the company, billing, sales person and market segment; at another lodge the company only opens its agent plans
+     * (`TripCompanyRates`).
      *
      * @param  list<NewBookingGuestData>  $guests
      * @param  callable(int): array{0: int, 1: Money|null, 2: string|null}  $price
+     * @param  list<array{of: string, parts: array<int, string>}|null>  $packageParts  The price parts of each line of the package's own stay.
      *
      * @throws PackageRefused
      */
-    private function book(User $actor, Property $tripLodge, Property $legProperty, BookingSource $source, PackageLegInputData $leg, array $guests, int $legIndex, PackageBookingData $data, callable $price, ?string $notes, bool $packageLeg): Reservation
+    private function book(User $actor, Property $tripLodge, Property $legProperty, BookingSource $source, PackageLegInputData $leg, array $guests, int $legIndex, PackageBookingData $data, callable $price, ?string $notes, bool $packageLeg, array $packageParts = []): Reservation
     {
         $units = [];
+        $rateCompanyId = $this->tripCompanyRates->companyIdAt($tripLodge, $legProperty, $data->companyId);
 
         foreach ($leg->lines as $index => $line) {
             [$planId, $total, $reason] = $price($index);
@@ -314,6 +331,8 @@ class CreatePackageBooking
                     overrideTotal: $share === null ? null : (string) $share->getAmount(),
                     overrideReason: $reason,
                     packageLeg: $packageLeg,
+                    packageParts: $packageParts[$index] ?? null,
+                    rateCompanyId: $rateCompanyId,
                 );
             }
         }

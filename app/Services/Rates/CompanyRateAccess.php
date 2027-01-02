@@ -5,6 +5,7 @@ namespace App\Services\Rates;
 use App\Enums\CompanyAccess;
 use App\Enums\CompanyMarket;
 use App\Enums\CompanyRateMarket;
+use App\Models\Company;
 use App\Models\RatePlan;
 use Illuminate\Support\Facades\DB;
 
@@ -25,6 +26,21 @@ class CompanyRateAccess
             CompanyAccess::Everyone => true,
             CompanyAccess::All => $companyId !== null && $ratePlan->company_at_desk && $this->marketAllows($ratePlan, $companyId),
             CompanyAccess::Selected => $companyId !== null && $this->listed($ratePlan, $companyId, 'at_desk') && $this->marketAllows($ratePlan, $companyId),
+        };
+    }
+
+    /**
+     * `deskAllows()` for a loaded company, without a query: for lists of plans and companies. Expects `companies` to be
+     * loaded on the plan.
+     */
+    public function deskAllowsCompany(RatePlan $ratePlan, Company $company): bool
+    {
+        $marketAllows = $ratePlan->company_market === CompanyRateMarket::All || $ratePlan->company_market->offersTo($company->market);
+
+        return match ($ratePlan->company_access) {
+            CompanyAccess::Everyone => true,
+            CompanyAccess::All => $ratePlan->company_at_desk && $marketAllows,
+            CompanyAccess::Selected => $marketAllows && $ratePlan->companies->contains(fn (Company $listed): bool => $listed->id === $company->id && $listed->pivot->at_desk),
         };
     }
 

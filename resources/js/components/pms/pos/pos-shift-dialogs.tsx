@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { EnumSelect } from '@/components/pms/enum-select';
 import type { EnumOption } from '@/components/pms/enum-select';
 import { FormOverlay } from '@/components/pms/form-overlay';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import { Button, buttonVariants } from '@/components/ui/button';
 import {
     Field,
@@ -133,7 +134,7 @@ export function PosCashMovementDialog({
                                 ? 'Paid out for'
                                 : 'Counter account'}
                         </FieldLabel>
-                        <EnumSelect
+                        <SearchableSelect
                             id="movement-code"
                             name="counter_transaction_code_id"
                             options={codes}
@@ -145,9 +146,8 @@ export function PosCashMovementDialog({
                                 )
                             }
                             placeholder="Pick an account"
-                            aria-invalid={
-                                !!form.errors.counter_transaction_code_id
-                            }
+                            invalid={!!form.errors.counter_transaction_code_id}
+                            clearable={false}
                         />
                         <FieldError>
                             {form.errors.counter_transaction_code_id}

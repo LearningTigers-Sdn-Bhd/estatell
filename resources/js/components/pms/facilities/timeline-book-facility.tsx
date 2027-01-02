@@ -9,10 +9,10 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import { ChoiceCards } from '@/components/pms/choice-cards';
 import { CompanySelect } from '@/components/pms/company-select';
-import { EnumSelect } from '@/components/pms/enum-select';
 import { FormOverlay } from '@/components/pms/form-overlay';
 import { OptionalBadge } from '@/components/pms/optional-badge';
 import { PhoneInput } from '@/components/pms/phone-input';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import { buttonVariants } from '@/components/ui/button';
 import {
     Combobox,
@@ -765,7 +765,7 @@ export function TimelineBookFacility({
                             No events on this date.
                         </p>
                     ) : (
-                        <EnumSelect
+                        <SearchableSelect
                             id="book-for-event"
                             name="event_id"
                             className="w-full"
@@ -782,6 +782,7 @@ export function TimelineBookFacility({
                                     : 'Choose an event'
                             }
                             disabled={events === null}
+                            clearable={false}
                         />
                     )}
                     {failed && (

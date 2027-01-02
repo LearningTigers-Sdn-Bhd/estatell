@@ -28,6 +28,7 @@ import { EmptyState } from '@/components/pms/empty-state';
 import { EnumSelect } from '@/components/pms/enum-select';
 import type { EnumOption } from '@/components/pms/enum-select';
 import { FormOverlay } from '@/components/pms/form-overlay';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import { StatusBadge } from '@/components/pms/status-badge';
 import {
     AlertDialog,
@@ -624,7 +625,7 @@ export function OutletSettingsForm({
                                             </Badge>
                                         )}
                                     </div>
-                                    <EnumSelect
+                                    <SearchableSelect
                                         id={name}
                                         name={name}
                                         options={
@@ -635,7 +636,8 @@ export function OutletSettingsForm({
                                             form.setData(name, value)
                                         }
                                         placeholder="Pick an account"
-                                        aria-invalid={!!form.errors[name]}
+                                        invalid={!!form.errors[name]}
+                                        clearable={false}
                                     />
                                     <FieldDescription>
                                         {helper}

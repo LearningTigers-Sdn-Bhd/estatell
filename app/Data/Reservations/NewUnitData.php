@@ -28,6 +28,7 @@ class NewUnitData extends Data
      * @param  list<NewAddOnData>  $addOns
      * @param  list<int>  $declinedAutoAddOns  Auto-add charge item ids staff removed from this room on the booking form.
      * @param  list<TransportLegData>  $legs  The boat and road legs of this unit, set by `SetTransportLeg` in travel order inside the unit's transaction.
+     * @param  array{of: string, parts: array<int, string>}|null  $packageParts  A package leg's price parts for the whole package, by part id: `PackagePriceQuote` priced it, not this stay's nights.
      */
     public function __construct(
         public int $roomTypeId,
@@ -55,5 +56,8 @@ class NewUnitData extends Data
         public array $legs = [],
         public ?int $wholeRoomId = null,
         public bool $packageLeg = false,
+        public ?array $packageParts = null,
+        /** The company to check an agent plan with, when the reservation does not hold it: the agent of a trip at another lodge (`TripCompanyRates`). Never from a request. */
+        public ?int $rateCompanyId = null,
     ) {}
 }

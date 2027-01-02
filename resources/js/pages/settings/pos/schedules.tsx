@@ -21,6 +21,7 @@ import {
     PosSettingsShell,
     posSettingsBreadcrumbs,
 } from '@/components/pms/pos/pos-settings-tabs';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import { StatusBadge } from '@/components/pms/status-badge';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -485,7 +486,7 @@ export default function PosSchedules({
                                         ? 'Create the combo item on the Menu page first (for example "Set Lunch").'
                                         : 'Choose the menu item that represents this bundle.'}
                                 </FieldDescription>
-                                <EnumSelect
+                                <SearchableSelect
                                     id="combo-item-picker"
                                     name="combo_item"
                                     options={groupedComboItemOptions}
@@ -493,6 +494,7 @@ export default function PosSchedules({
                                     onValueChange={selectComboItem}
                                     placeholder="Pick a menu item"
                                     disabled={items.length === 0}
+                                    clearable={false}
                                 />
                             </Field>
                         </div>

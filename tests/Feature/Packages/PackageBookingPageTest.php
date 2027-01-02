@@ -516,6 +516,31 @@ test('another lodge\'s package open to every company is offered, priced and sold
         ->and((string) UnitNight::query()->whereIn('reservation_unit_id', $lead->units()->pluck('id'))->sum('amount'))->toBe('0.00');
 });
 
+test('an agent package of another lodge is offered to its agent and sold at its own lodge', function () {
+    $setup = packageBookingSetup();
+    $agent = Company::factory()->for($setup['sepilok'])->create(['name' => 'Borneo Eco Tours']);
+    $record = Company::factory()->for($setup['kinabatangan'])->create(['name' => 'Borneo Eco Tours']);
+    $setup['plan']->forceFill(['company_access' => CompanyAccess::Selected])->save();
+    $setup['plan']->companies()->attach($record, ['at_desk' => true, 'in_portal' => false]);
+    $page = fn () => $this->actingAs($setup['manager'])->get(route('reservations.package.create', $setup['sepilok']->code));
+    $book = fn (?int $companyId) => $this->actingAs($setup['manager'])->post(route('reservations.package.store', $setup['sepilok']->code), packagePageBody($setup, [
+        'booking_source_id' => BookingSourceFactory::directFor($setup['sepilok']->id)->id,
+        'company_id' => $companyId,
+    ]));
+
+    $page()->assertInertia(fn ($inertia) => $inertia->has('packages', 1)->where('packages.0.access.companyIds', [$agent->id]));
+
+    $before = Reservation::query()->count();
+    $book(null)->assertSessionHasErrors();
+    expect(Reservation::query()->count())->toBe($before);
+
+    $book($agent->id)->assertSessionHasNoErrors();
+    expect(Reservation::query()->count())->toBe($before + 2);
+
+    $setup['plan']->companies()->detach();
+    $page()->assertInertia(fn ($inertia) => $inertia->has('packages', 0));
+});
+
 test('a user who cannot book at the package\'s lodge is not offered its packages', function () {
     $setup = packageBookingSetup();
 

@@ -23,6 +23,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $name
  * @property int|null $payer_guest_id
  * @property int|null $payer_company_id
+ * @property string|null $trip_id The trip this event is a day trip of.
  * @property CarbonImmutable $starts_on
  * @property CarbonImmutable $ends_on
  * @property EventStatus $status
@@ -65,6 +66,16 @@ class Event extends Model
     public function payerCompany(): BelongsTo
     {
         return $this->belongsTo(Company::class, 'payer_company_id');
+    }
+
+    /**
+     * The trip this event is a day trip of. See docs/09-packages/04-cross-property-packages.md#day-trips.
+     *
+     * @return BelongsTo<Trip, $this>
+     */
+    public function trip(): BelongsTo
+    {
+        return $this->belongsTo(Trip::class);
     }
 
     /** @return HasMany<Folio, $this> */

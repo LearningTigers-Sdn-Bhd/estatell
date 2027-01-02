@@ -52,8 +52,8 @@ function VoidForm({
                             currency={currency}
                         />{' '}
                         goes back to the same method
-                        {row.tripPayment && ', at every stay of the trip'}. Use
-                        this only for a payment recorded by mistake today. A
+                        {row.tripPayment && ', on every booking of the trip'}.
+                        Use this only for a payment recorded by mistake today. A
                         surcharge stays: reverse it on its own if needed.
                     </AlertDialogDescription>
                 </AlertDialogHeader>

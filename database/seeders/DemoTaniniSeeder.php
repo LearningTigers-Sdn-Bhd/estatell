@@ -382,6 +382,16 @@ class DemoTaniniSeeder extends DemoGroupLodgesSeeder
         }
     }
 
+    /** The charge item of tours run by other companies, with no tax. */
+    private function toursByOthers(Property $property, User $owner): ChargeItem
+    {
+        return ChargeItem::query()->where('property_id', $property->id)->where('name', 'Tours by others')->first()
+            ?? app(CreateChargeItem::class)($property, $owner, [
+                'name' => 'Tours by others', 'code' => 'TOUR_OTHERS', 'category' => TransactionCategory::Other->value, 'description' => null, 'default_amount' => null,
+                'charging_unit' => ChargingUnit::PerItem->value, 'allow_override' => true, 'active' => true, 'tax_ids' => [],
+            ]);
+    }
+
     private function partnerPlan(Property $sepilok): RatePlan
     {
         $owner = User::query()->where('email', DemoSeeder::loginEmail('taninisepilok', DefaultRoleEnum::Owner))->firstOrFail();
@@ -430,7 +440,19 @@ class DemoTaniniSeeder extends DemoGroupLodgesSeeder
             }
         }
 
-        $this->check(app(SavePackagePricing::class)($owner, $plan, $rows, []), "the prices of {$name}");
+        $parts = null;
+
+        // Sample amounts, to show price parts: the real breakdown comes from Tanini's own sheets.
+        if (str_starts_with($code, 'TK03')) {
+            $parts = [['id' => null, 'name' => 'Selingan tour', 'charge_item_id' => $this->toursByOthers($property, $owner)->id, 'single_supplement_amount' => '900.00']];
+            $rows = array_map(fn (array $row): array => [...$row, 'part_amounts' => [
+                ['part' => 0, 'age_group_id' => null, 'amount' => '1200.00'],
+                ['part' => 0, 'age_group_id' => $groups['Child']->id, 'amount' => '960.00'],
+                ['part' => 0, 'age_group_id' => $groups['Infant']->id, 'amount' => '600.00'],
+            ]], $rows);
+        }
+
+        $this->check(app(SavePackagePricing::class)($owner, $plan, $rows, [], parts: $parts), "the prices of {$name}");
 
         return $plan;
     }

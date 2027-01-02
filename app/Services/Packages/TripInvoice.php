@@ -29,7 +29,7 @@ class TripInvoice
     {
         $trip->loadMissing('property.settings', 'property.printSetting');
         $folios = $this->tripInvoicing->folios($trip)
-            ->sortBy(fn (Folio $folio): array => [$folio->reservation_id === $trip->lead_reservation_id ? 0 : 1, $folio->reservation->units()->min('arrival_date'), $folio->id])
+            ->sortBy(fn (Folio $folio): array => [$folio->reservation_id === $trip->lead_reservation_id ? 0 : 1, $folio->event?->starts_on->toDateString() ?? $folio->reservation->units()->min('arrival_date'), $folio->id])
             ->values();
         $parts = [];
         $payments = [];
@@ -38,16 +38,12 @@ class TripInvoice
 
         foreach ($folios as $folio) {
             $invoice = $this->folioInvoice->for($folio);
-            $units = $folio->reservation->units()->get(['arrival_date', 'departure_date', 'status']);
-            $live = $units->filter(fn ($unit): bool => $unit->status->holdsInventory());
-            $dated = $live->isEmpty() ? $units : $live;
-            $from = CarbonImmutable::parse($dated->min('arrival_date'));
-            $to = CarbonImmutable::parse($dated->max('departure_date'));
+            [$from, $to] = $this->dates($folio);
             $arrivals[] = $from;
             $departures[] = $to;
 
             $parts[] = new TripInvoicePart(
-                heading: $folio->property->name.' · '.$folio->reservation->reference.' · '.DateRange::long($from, $to),
+                heading: $folio->property->name.' · '.($folio->event->number ?? $folio->reservation->reference).' · '.DateRange::long($from, $to),
                 invoice: $invoice,
             );
             $payments = [...$payments, ...array_filter($invoice->payments, fn (DocumentPayment $payment): bool => $payment->billing !== DocumentPayment::BILLING_TRIP_SETTLEMENT)];
@@ -86,5 +82,23 @@ class TripInvoice
             showSignatureLines: $settings->show_signature_lines,
             taxNotes: array_values(array_unique(array_merge(...array_map(fn (TripInvoicePart $part): array => $part->invoice->taxNotes, $parts)))),
         );
+    }
+
+    /**
+     * The first and last day of the folio's stay (its live units, or every unit when none is live), or of its day trip.
+     *
+     * @return array{0: CarbonImmutable, 1: CarbonImmutable}
+     */
+    private function dates(Folio $folio): array
+    {
+        if ($folio->event !== null) {
+            return [CarbonImmutable::parse($folio->event->starts_on->toDateString()), CarbonImmutable::parse($folio->event->ends_on->toDateString())];
+        }
+
+        $units = $folio->reservation->units()->get(['arrival_date', 'departure_date', 'status']);
+        $live = $units->filter(fn ($unit): bool => $unit->status->holdsInventory());
+        $dated = $live->isEmpty() ? $units : $live;
+
+        return [CarbonImmutable::parse($dated->min('arrival_date')), CarbonImmutable::parse($dated->max('departure_date'))];
     }
 }

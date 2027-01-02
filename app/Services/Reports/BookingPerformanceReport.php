@@ -11,6 +11,7 @@ use App\Enums\StayType;
 use App\Enums\UnitStatus;
 use App\Models\Property;
 use App\Models\UnitNight;
+use App\Services\Packages\BookedPriceSplit;
 use App\Services\Packages\InclusionAllocator;
 use App\Services\Reports\BookingPerformance\GroupLabel;
 use Brick\Math\BigDecimal;
@@ -22,7 +23,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Bookings made in the dates (by `reservations.created_at` in the property time zone), with their room nights, room
- * revenue (`unit_nights.amount` less the night's inclusions, as `InclusionAllocator` splits them when the night posts),
+ * revenue (`unit_nights.amount` less the night's inclusions and price parts, as `InclusionAllocator` splits them when the night posts),
  * ADR (room revenue ÷ the nights not on a complimentary plan) and lead time, grouped by room type, source, rate plan, sales person, market segment, status or booking date.
  * Only overnight units count. A booking with units in two groups counts in both, and once in the total. Cancelled and
  * no-show units count only when grouped by status. Walk-ins arriving the day they are booked have no lead time. See
@@ -31,7 +32,7 @@ use Illuminate\Support\Facades\DB;
  */
 class BookingPerformanceReport implements HasTotals, Report
 {
-    public function __construct(private InclusionAllocator $inclusionAllocator) {}
+    public function __construct(private InclusionAllocator $inclusionAllocator, private BookedPriceSplit $bookedPriceSplit) {}
 
     /**
      * @param  list<int|string>|null  $rowKeys
@@ -161,9 +162,9 @@ class BookingPerformanceReport implements HasTotals, Report
     }
 
     /**
-     * The inclusions (meals, activities) inside each unit's night amounts, which post to their own codes and are not
+     * The inclusions (meals, activities) and price parts (tours by others) inside each unit's night amounts, which post to their own codes and are not
      * room revenue. Worked out as the night posts them: on the night's gross, with the first night of the unit taking
-     * the once-a-stay inclusions. Only nights on a plan with inclusions are read. By unit id.
+     * the once-a-stay inclusions. Only nights with inclusions or parts are read. By unit id.
      *
      * @param  list<int>  $unitIds
      * @return array<int, BigDecimal>
@@ -180,13 +181,14 @@ class BookingPerformanceReport implements HasTotals, Report
 
         UnitNight::query()
             ->whereIn('reservation_unit_id', $unitIds)
-            ->whereHas('ratePlan.inclusions')
-            ->with(['ratePlan.inclusions', 'reservationUnit:id,adults,children'])
+            ->where(fn ($nights) => $nights->whereHas('ratePlan.inclusions')->orWhereHas('priceParts'))
+            ->with(['ratePlan.inclusions', 'priceParts', 'reservationUnit:id,adults,children'])
             ->each(function (UnitNight $night) use ($currency, $firstNights, &$amounts): void {
                 $gross = Money::of($night->override_amount ?? BigDecimal::of($night->base_amount)->plus($night->extra_amount)->plus($night->supplement_amount), $currency);
                 $first = $night->date->toDateString() === substr((string) $firstNights[$night->reservation_unit_id], 0, 10);
                 $inclusions = $this->inclusionAllocator->total($currency, $night->ratePlan->inclusions, $night->reservationUnit->adults + $night->reservationUnit->children, $first);
                 $taken = $inclusions->isGreaterThan($gross) ? $gross : $inclusions;
+                $taken = $gross->minus($this->bookedPriceSplit->of($gross->minus($taken), $night->priceParts)['own']);
                 $amounts[$night->reservation_unit_id] = ($amounts[$night->reservation_unit_id] ?? BigDecimal::zero())->plus($taken->getAmount());
             });
 

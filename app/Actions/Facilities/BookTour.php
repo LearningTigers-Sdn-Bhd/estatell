@@ -10,6 +10,9 @@ use App\Models\Reservation;
 use App\Models\User;
 use App\Services\Packages\PackagePriceQuote;
 use App\Services\Rates\CompanyRateAccess;
+use App\Services\Rates\Pricing\NightPricePart;
+use App\Services\Rates\Pricing\StayPricePart;
+use Brick\Money\Money;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
@@ -24,11 +27,12 @@ class BookTour
     /**
      * Book a tour (a day package) on a non-room reservation: priced from the day package for the party on its date,
      * and booked as a facility booking on the package's facility that takes a place for every guest and is charged once
-     * at that price on the event folio. See `bookOn()`.
+     * at that price on the event folio. `$rateCompanyId` is the company to check an agent package with when it does not pay
+     * the event itself: the agent of a trip (`TripCompanyRates`). See `bookOn()`.
      */
-    public function forEvent(User $actor, Event $event, TourInputData $data): FacilityBookingResult
+    public function forEvent(User $actor, Event $event, TourInputData $data, ?int $rateCompanyId = null): FacilityBookingResult
     {
-        return $this->bookOn($actor, $event, $data, $event->payer_company_id);
+        return $this->bookOn($actor, $event, $data, $rateCompanyId ?? $event->payer_company_id);
     }
 
     /**
@@ -62,9 +66,10 @@ class BookTour
             return FacilityBookingResult::refused(FacilityBookingResult::REFUSAL_TOUR_NOT_FOR_COMPANY, $plan->name);
         }
 
-        $quote = $this->priceQuote->dayTour($plan, CarbonImmutable::parse($data->tourDate), $data->adults, $data->childAges);
+        $price = $this->priceQuote->dayTourPrice($plan, CarbonImmutable::parse($data->tourDate), $data->adults, $data->childAges);
+        $quote = $price['quote'] ?? null;
 
-        if ($quote === null || $quote->total === null) {
+        if ($price === null || $quote->total === null) {
             return FacilityBookingResult::refused(FacilityBookingResult::REFUSAL_TOUR_PRICE_MISSING, $plan->name);
         }
 
@@ -89,10 +94,16 @@ class BookTour
             tourChildAges: $data->childAges,
         );
 
-        return DB::transaction(function () use ($actor, $owner, $input, $data, $quote, $reason): FacilityBookingResult {
+        return DB::transaction(function () use ($actor, $owner, $input, $data, $quote, $price, $reason): FacilityBookingResult {
             $result = $owner instanceof Event
                 ? $this->bookFacility->forEvent($actor, $owner, $input)
                 : $this->bookFacility->forReservation($actor, $owner, $input);
+
+            // The parts keep the sheet's proportions, so a changed price splits the same way.
+            $result->booking?->priceParts()->createMany(array_map(
+                fn (StayPricePart $part): array => (new NightPricePart($part->part, $part->amount, Money::of($quote->total, $part->amount->getCurrency())))->toColumns(),
+                $price['parts'],
+            ));
 
             if (! $result->isRefused() && $data->overrideTotal !== null) {
                 activity()

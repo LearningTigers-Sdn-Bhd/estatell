@@ -86,6 +86,20 @@ test('a package with an itinerary at the other lodge keeps its 0.00 partner stay
         ->and(PackageStay::query()->where('reservation_id', $result->lead->id)->sole()->role)->toBe(PackageStayRole::Partner);
 });
 
+test('a partner lodge booked on its own room rate is charged next to the package price', function () {
+    $setup = tripSetup();
+    $data = packageBookingData($setup);
+    $data->legs[1]->ratePlanId = $setup['roomRate']->id;
+
+    $result = app(CreatePackageBooking::class)($setup['manager'], $setup['kinabatangan'], $data);
+
+    expect($result->refusal)->toBeNull()
+        ->and(stayTotal($result->seller))->toBe('1400.00')
+        ->and($result->partners)->toBe([])
+        ->and(stayTotal($result->stays[0]))->toBe('400.00')
+        ->and($result->stays[0]->units()->sole()->rate_plan_id)->toBe($setup['roomRate']->id);
+});
+
 test('a trip is refused, writing nothing, when it cannot be booked as one', function (Closure $change, string $refusal) {
     $setup = tripSetup();
     $data = tripData($setup);

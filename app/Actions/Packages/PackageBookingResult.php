@@ -8,7 +8,7 @@ use App\Models\Reservation;
 /**
  * What `CreatePackageBooking` returns: the lead reservation (the trip lodge's first stay), the package seller (null for a
  * trip without a package), and the other reservations of the trip (partner stays and paid stays, the lead left out), or a refusal. `legIndex`
- * names the stay that was refused and `lineIndex` its line. A refusal of `CreateBooking` keeps that result in `booking`. `detail` is
+ * names the stay that was refused and `lineIndex` its line. A refusal of `CreateBooking` keeps that result in `booking`, and one of `AddDayTrip` in `dayTrip` with its position. `detail` is
  * the staff message naming the priced guest ranges (`package_price_missing`).
  */
 class PackageBookingResult
@@ -57,6 +57,8 @@ class PackageBookingResult
         public readonly ?Reservation $lead = null,
         public readonly array $stays = [],
         public readonly ?string $detail = null,
+        public readonly ?DayTripResult $dayTrip = null,
+        public readonly ?int $dayTripIndex = null,
     ) {}
 
     /**
@@ -76,6 +78,11 @@ class PackageBookingResult
     public static function fromBooking(BookingResult $booking, int $legIndex): self
     {
         return new self(null, [], $booking->refusal, $legIndex, $booking->lineIndex, $booking, detail: $booking->detail);
+    }
+
+    public static function fromDayTrip(DayTripResult $dayTrip, int $index): self
+    {
+        return new self(null, [], (string) $dayTrip->refusal, null, null, dayTrip: $dayTrip, dayTripIndex: $index);
     }
 
     public function isRefused(): bool

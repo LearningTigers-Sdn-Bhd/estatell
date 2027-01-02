@@ -1,7 +1,7 @@
 import { useForm } from '@inertiajs/react';
-import { EnumSelect } from '@/components/pms/enum-select';
 import { FormOverlay } from '@/components/pms/form-overlay';
 import { ATTACHABLE_STATUSES } from '@/components/pms/reservations/guest-rows';
+import { SearchableSelect } from '@/components/pms/searchable-select';
 import { KEEP_OPTIONS } from '@/components/pms/use-form-options';
 import { useFreshOnOpen } from '@/components/pms/use-fresh-on-open';
 import {
@@ -104,7 +104,7 @@ function MoveGuestForm({
         >
             <Field data-invalid={!!targetError}>
                 <FieldLabel htmlFor="move-guest-target">Move to</FieldLabel>
-                <EnumSelect
+                <SearchableSelect
                     id="move-guest-target"
                     options={targets.map((unit) => {
                         const open = ATTACHABLE_STATUSES.includes(
@@ -123,7 +123,8 @@ function MoveGuestForm({
                         form.setData('target_unit_id', value)
                     }
                     placeholder="Choose a unit"
-                    aria-invalid={!!targetError}
+                    invalid={!!targetError}
+                    clearable={false}
                 />
                 {!staying && (
                     <FieldDescription>
