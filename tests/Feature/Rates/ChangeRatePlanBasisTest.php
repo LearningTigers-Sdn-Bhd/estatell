@@ -29,6 +29,7 @@ use App\Models\RatePlan;
 use App\Models\RatePlanActivity;
 use App\Models\RatePlanInclusion;
 use App\Models\RatePlanPackageLeg;
+use App\Models\RatePlanPart;
 use App\Models\RatePlanStayDiscount;
 use App\Models\Reservation;
 use App\Models\ReservationUnit;
@@ -181,6 +182,18 @@ test('changing what a package is charged on clears its prices only', function ()
         ->and($package->childPrices()->count())->toBe(2)
         ->and($package->activities()->count())->toBe(1)
         ->and($package->packageLegs()->count())->toBe(1);
+});
+
+test('price parts go with the package, and keep only their names and items when its unit changes', function () {
+    $package = RatePlan::factory()->for($this->property)->package(PackageUnit::PerRoom, 2)->create(['single_supplement' => '90.00', 'split_policy_fees' => true]);
+    RatePlanPart::factory()->for($package)->create(['name' => 'River tour', 'single_supplement_amount' => '30.00']);
+
+    expect(($this->change)($package, PricingBasis::Package, PackageUnit::PerGuest))->toBeTrue()
+        ->and($package->parts()->sole()->only(['name', 'single_supplement_amount']))->toBe(['name' => 'River tour', 'single_supplement_amount' => '0.00'])
+        ->and($package->refresh()->split_policy_fees)->toBeTrue()
+        ->and(($this->change)($package, PricingBasis::PerRoom))->toBeTrue()
+        ->and($package->parts()->count())->toBe(0)
+        ->and($package->refresh()->split_policy_fees)->toBeFalse();
 });
 
 test('choosing the current pricing type changes nothing', function () {
